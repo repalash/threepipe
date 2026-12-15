@@ -12,6 +12,7 @@ import {
     IUniform,
     Material,
     Matrix3,
+    Matrix4,
     NormalBlending,
     Object3D,
     onChange,
@@ -43,17 +44,19 @@ import {
     UniformsUtils,
 } from 'threepipe'
 import {TransferFunction} from './TransferFunction'
-import {VolumeData} from './VolumeData'
+import {unitInMetres, VolumeData} from './VolumeData'
 import {defaultVolumePresetName, volumePresets} from './library'
 import {gradientMaxLength} from './derived/GradientField'
 import {VolumeDerivedFields} from './derived/VolumeDerivedFields'
 import {VolumeDepthMaterial} from './VolumeDepthMaterial'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
+import {LabelTable} from './LabelTable'
+import {LabelTableFormat, parseLabelTable} from './library/labelFormats'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
+import {scaleValue, valueScales, VolumeValueScale} from './scaling'
+import {voxelModelGLSL} from './shaders/voxelModel'
 import {lightDepthGLSL} from './derived/lightDepth'
-import samplingGLSL from './shaders/sampling.glsl'
-import classifyGLSL from './shaders/classify.glsl'
 
 /**
  * How samples along a ray become a pixel.
@@ -160,6 +163,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (!force && this.userData.disposeOnIdle === false) return this
         // the fields are made again when drawn
         this._derived.dispose()
+        this.labels.dispose()
         this._gbufferMaterial?.dispose()
         this._gbufferMaterial = undefined
         this._depthMaterial?.dispose()
@@ -277,6 +281,81 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     /**
+     * Name of a label map field of the volume (a key of {@link VolumeObject.fields}) to show with the look of each
+     * label from {@link labels}: smooth, lit surfaces per label. When it is the field the material shows
+     * ({@link resolveField}), only the labels show; else the labels show over the scan, in the label colours where they
+     * are. Composite mode only. Empty: no labels. The field is used as a label map ({@link VolumeData.labelMap}).
+     */
+    @uiInput('Label Field')
+    @onChange(VolumeMaterial.prototype._labelsChanged)
+    @serialize() labelField = ''
+
+    /**
+     * The look of each label of {@link labelField}: colour, opacity, visibility, name.
+     */
+    readonly labels = new LabelTable()
+
+    /**
+     * Opacity of the labels, a multiplier of the opacity of each label.
+     */
+    @uiSlider('Label Opacity', [0, 1], 0.01)
+    @onChange(VolumeMaterial.prototype._labelsChanged)
+    @serialize() labelOpacity = 1
+
+    /**
+     * Round label surfaces: the label colours are blurred by one voxel, so surfaces do not show the voxel steps. Off
+     * keeps every voxel exact (thin structures, small labels).
+     */
+    @uiToggle('Smooth Labels')
+    @onChange(VolumeMaterial.prototype._labelsChanged)
+    @serialize() labelSmoothing = true
+
+    /**
+     * The label map this material shows with {@link labels} on an object, from {@link labelField}.
+     */
+    resolveLabelField(object?: Object3D | null): VolumeData | undefined {
+        const o = object as any
+        if (!this.labelField) return undefined
+        const f = o?.isVolumeObject ? o.fields[this.labelField] as VolumeData | undefined : this._field?.name === this.labelField ? this._field : undefined
+        if (f && !f.labelMap) f.labelMap = true
+        return f
+    }
+
+    /**
+     * Read a label table file into {@link labels}: a NiiVue label colour map (JSON), an ITK-SNAP label description, a
+     * 3D Slicer or a FreeSurfer colour table ({@link parseLabelTable}).
+     */
+    importLabelTable(text: string, name = '', format?: LabelTableFormat) {
+        const parsed = parseLabelTable(text, format)
+        this.labels.setAll(parsed.labels, name)
+        return parsed
+    }
+
+    /**
+     * Texture coordinate of the field shown to that of the label map: from their patient spaces
+     * ({@link VolumeData.patientMatrix}), so a label map on another grid (cropped, another resolution) lines up;
+     * identity (the same box) when either has none.
+     */
+    labelTransform(field: VolumeData, labels: VolumeData, target = new Matrix4()): Matrix4 {
+        const a = field.patientMatrix, b = labels.patientMatrix
+        if (!a || !b || field === labels) return target.identity()
+        // each patient matrix is in its field's units: compare them in metres when both are lengths
+        const ma = unitInMetres(field.units), mb = unitInMetres(labels.units)
+        if (ma !== undefined && mb !== undefined && ma !== mb) {
+            a.premultiply(new Matrix4().makeScale(ma, ma, ma))
+            b.premultiply(new Matrix4().makeScale(mb, mb, mb))
+        }
+        return target.copy(b).invert().multiply(a)
+    }
+
+    private _labelsChanged() {
+        this._definesChanged()
+        this.setDirty({change: 'labels'})
+    }
+
+    private _labelsUpdate = () => this.setDirty({change: 'labels'})
+
+    /**
      * The value range used: {@link range} once set (by the user, a preset with a range, or a saved file), else the value
      * range of the field.
      */
@@ -357,6 +436,22 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      */
     @uiSlider('Interactive Rate', [0.1, 4], 0.05)
     @serialize() interactiveSamplingRate = 0.5
+
+    /**
+     * How values over the {@link range} spread over the transfer function: `linear`, or `log`, `sqrt` and `asinh` to
+     * give faint values more of it (data with a large dynamic range: astronomy, fluorescence microscopy, simulations).
+     * The functions of SAOImage DS9. The transfer function, the iso value and the empty space maps use the scaled value.
+     */
+    @uiDropdown('Value Scale', valueScales.map(label => ({label})))
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() valueScale: VolumeValueScale = 'linear'
+
+    /**
+     * The exponent `a` of the `log` scale, `log10(a x + 1) / log10(a)`: higher stretches faint values more. Default
+     * 1000, as DS9.
+     */
+    @uiNumber('Log Exponent')
+    @serialize() logExponent = 1000
 
     /**
      * The value of the isosurface in `iso` mode, in data units.
@@ -524,7 +619,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader: samplingGLSL + '\n' + classifyGLSL + '\n' + lightDepthGLSL + '\n' + fragmentShader,
+            fragmentShader: voxelModelGLSL + '\n' + lightDepthGLSL + '\n' + fragmentShader,
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
@@ -537,6 +632,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uPhysicalSize: {value: new Vector3(1, 1, 1)},
                 uOpacityUnit: {value: 1},
                 uIsoValue: {value: 0.5},
+                uIsoRaw: {value: 0.5},
                 uCropMin: {value: new Vector3(0, 0, 0)},
                 uCropMax: {value: new Vector3(1, 1, 1)},
                 uResolution: {value: new Vector2(1, 1)},
@@ -571,9 +667,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uAOMap: {value: null},
                 uAOReady: {value: 0},
                 uAOBias: {value: 3},
+                uLogExponent: {value: 1000},
+                uLabelMap: {value: null},
+                uLabelReady: {value: 0},
+                uLabelsOnly: {value: 0},
+                uLabelOpacity: {value: 1},
+                uLabelTransform: {value: new Matrix4()},
             }]),
             defines: {
                 VOLUME_MODE: 0,
+                VOL_VALUE_SCALE: 0,
                 VOL_GRADIENT_MAX: gradientMaxLength.toFixed(7),
                 VOL_TF_WIDTH: TransferFunction.TextureWidth.toFixed(1),
             },
@@ -588,6 +691,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.userData.renderToGBuffer = false
         this.userData.renderToDepth = false
         this.transferFunction.addEventListener('update', this._tfUpdate)
+        this.labels.addEventListener('update', this._labelsUpdate)
         if (parameters?.mode) this.mode = parameters.mode
         if (parameters?.field) this.field = parameters.field
         // an explicit preset also sets its range (the CT presets are in HU); the default one stretches over the field
@@ -734,6 +838,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         set('VOL_AO', shading > 0 && this.ambientOcclusion)
         set('VOL_GRADIENT_MAP', this.gradientTexture)
         set('VOL_DEBUG_STEPS', this.debugSteps)
+        set('VOL_LABELS', !!this.labelField)
+        const scale = Math.max(0, valueScales.indexOf(this.valueScale))
+        if (d.VOL_VALUE_SCALE !== scale) {
+            d.VOL_VALUE_SCALE = scale
+            this.needsUpdate = true
+        }
         this.setDirty({change: 'defines'})
     }
 
@@ -755,17 +865,23 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     /**
-     * {@link isoValue} on the transfer function coordinate.
+     * {@link isoValue} on the transfer function coordinate before the value scale, not clamped: the crossing is found
+     * on it.
+     * @internal
      */
-    /** @internal */
-    _isoCoordinate(field: VolumeData) {
+    _isoRaw(field: VolumeData) {
         const [r0, r1] = this.effectiveRange(field)
         return (this.isoValue - r0) / (r1 - r0 || 1)
     }
 
-
-
-
+    /**
+     * {@link isoValue} on the transfer function coordinate (after the value scale), for its colour.
+     * @internal
+     */
+    _isoCoordinate(field: VolumeData) {
+        const [r0, r1] = this.effectiveRange(field)
+        return scaleValue((this.isoValue - r0) / (r1 - r0 || 1), this.valueScale, this.logExponent)
+    }
 
     /**
      * Builds the GPU maps the march uses ({@link emptySpaceSkipping}, {@link gradientTexture}, and with `context.object`
@@ -793,20 +909,31 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
 
     /**
-     * The values of the uniforms of classify.glsl for a field: those the march draws with ({@link onBeforeRender}) and
-     * the lighting kernels read ({@link _opacityParams}), from one place.
+     * The values of the uniforms of classify.glsl for a field drawn on a volume object: those the march draws with
+     * ({@link onBeforeRender}) and the lighting kernels read (`VolumeDerivedFields`), from one place.
+     * @internal
      */
-    /** @internal */
-    _classifyValues(field: VolumeData | undefined): Record<string, any> {
+    _classifyValues(field: VolumeData | undefined, object?: Object3D | null): Record<string, any> {
         const values: Record<string, any> = {
             transferMap: this.transferFunction.texture,
             uCropMin: this.cropMin.clone(),
             uCropMax: this.cropMax.clone(),
+            uLogExponent: this.logExponent,
         }
         if (field) {
             values.volumeMap = field.texture
             values.uValueMap = new Vector2(...this._valueMap(field))
         }
+        // the labels of this volume (a shared material draws volumes with and without labels); a label map shown alone
+        // shows nothing until its colours are built
+        const labels = this.resolveLabelField(object)
+        const lcv = labels ? this._derived._labelVolumes.get(labels) : undefined
+        const ready = !!(labels && lcv?.texture)
+        values.uLabelsOnly = labels && labels === field ? 1 : 0
+        values.uLabelReady = ready ? 1 : 0
+        values.uLabelMap = ready ? lcv!.texture : null
+        values.uLabelOpacity = this.labelOpacity
+        values.uLabelTransform = ready && field ? this.labelTransform(field, labels!) : new Matrix4()
         return values
     }
 
@@ -958,12 +1085,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             u.uPhysicalSize.value.set(px, py, pz)
             u.uOpacityUnit.value = this._opacityUnit(field)
             u.uIsoValue.value = this._isoCoordinate(field)
+            u.uIsoRaw.value = this._isoRaw(field)
         }
         // the skip maps, gradients, light and occlusion volumes that are ready
         this._derived.bind(u, object, field)
-        // volumeMap, transferMap, uValueMap, crop: the values the lighting kernels read too
-        for (const [name, value] of Object.entries(this._classifyValues(field))) {
-            if (value?.isVector2 || value?.isVector3) u[name].value.copy(value)
+        // the voxel model (classify.glsl): the values the lighting kernels read too
+        for (const [name, value] of Object.entries(this._classifyValues(field, object))) {
+            const target = u[name].value
+            if (value && !value.isTexture && typeof target?.copy === 'function') target.copy(value)
             else u[name].value = value
         }
         const box = (geometry as any)?.parameters
@@ -1045,6 +1174,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 ...ThreeSerialization.Serialize(this, meta, true),
                 // whether the range was set (by the user, a preset with a range, a file) or follows the data
                 rangeSet: this._rangeSet,
+                labels: this.labelField || this.labels.ids.length ? this.labels.toJSON() : undefined,
             }
         }
         return ThreeSerialization.Serialize(this, meta, false)
@@ -1060,6 +1190,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 if (d[k] !== undefined) (this as any)[k] = d[k]
                 delete d[k]
             }
+            delete d.labels
+            if (data.labels) this.labels.fromJSON(data.labels)
             ThreeSerialization.Deserialize(d, this, meta, true)
             if (preset !== undefined) {
                 this._skipPresetChange = true
@@ -1097,6 +1229,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.samplingRate = source.samplingRate
         this.interactiveSamplingRate = source.interactiveSamplingRate
         this.isoValue = source.isoValue
+        this.valueScale = source.valueScale
+        this.logExponent = source.logExponent
         this.jitter = source.jitter
         this.cropMin.copy(source.cropMin)
         this.cropMax.copy(source.cropMax)
@@ -1105,6 +1239,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.skipBlockSize = source.skipBlockSize
         this.gradientTexture = source.gradientTexture
         this.sourceField = source.sourceField
+        this.labelField = source.labelField
+        this.labelOpacity = source.labelOpacity
+        this.labelSmoothing = source.labelSmoothing
+        this.labels.copy(source.labels)
         this.opacityUnitDistance = source.opacityUnitDistance
         this.sampling = source.sampling
         this.shading = source.shading
@@ -1137,6 +1275,26 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 type: 'button',
                 label: 'Fit range to data',
                 value: () => this.resetRange(),
+            },
+            {
+                type: 'button',
+                label: 'Load label table',
+                hidden: () => !this.labelField || typeof document === 'undefined',
+                value: () => {
+                    const input = document.createElement('input')
+                    input.type = 'file'
+                    input.accept = '.json,.txt,.ctbl,.lut'
+                    input.addEventListener('change', async() => {
+                        const file = input.files?.[0]
+                        if (!file) return
+                        try {
+                            this.importLabelTable(await file.text(), file.name.replace(/\.[^.]+$/, ''))
+                        } catch (err) {
+                            console.error('VolumeMaterial: could not read the label table', file.name, err)
+                        }
+                    })
+                    input.click()
+                },
             },
             {
                 // a DOM editor, shown by renderers that support domChildren (Tweakpane); made on first show

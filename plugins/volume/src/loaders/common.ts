@@ -11,8 +11,9 @@ export interface VolumeLoadOptions {
      */
     volumeDataOnly?: boolean
     /**
-     * Treat the file as a label map (segmentation): nearest sampling. Default false (files that say they hold labels,
-     * like a NIfTI with the label intent, are label maps anyway).
+     * Treat the file as a label map (segmentation, {@link VolumeData.labelMap}): the volume shows each label with its
+     * own look ({@link VolumeMaterial.labelField}). Default false; files that say they hold labels (a NIfTI with the
+     * label intent, a 3D Slicer `.seg.nrrd`) are label maps anyway.
      */
     segmentation?: boolean
     /**
@@ -34,11 +35,14 @@ export function volumeFilePath(options: AnyOptions | undefined, url?: string) {
  */
 export function volumeLoadResult(data: VolumeData, path: string, options?: AnyOptions & VolumeLoadOptions): VolumeObject | VolumeData {
     if (path) data.filePath = path
-    if (options?.segmentation) data.interpolate = false
+    if (options?.segmentation) data.labelMap = true
     if (options?.volumeDataOnly) return data
     const object = new VolumeObject(data)
-    // the material applies its interpolation to the field it draws
-    if (!data.interpolate) object.material.interpolate = false
+    if (data.labelMap) {
+        // a label map alone: each label with its own look (from the file when it gives them)
+        object.material.labelField = data.name
+        if (data.labelLooks) object.material.labels.setAll(data.labelLooks)
+    } else if (!data.interpolate) object.material.interpolate = false
     const name = path ? path.split('/').pop()?.split('?')[0] : ''
     if (name) object.name = name
     return object

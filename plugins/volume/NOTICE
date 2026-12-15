@@ -65,3 +65,16 @@ src/loaders/metaImage.ts
   The MetaImage fields and their meaning (TransformMatrix as the axis directions, the LPS patient space, HeaderSize,
   element types) follow MetaIO (metaImage.cxx, metaObject.cxx), https://github.com/Kitware/MetaIO, and ITK
   MetaImageIO, https://github.com/InsightSoftwareConsortium/ITK, Copyright NumFOCUS, Apache License 2.0 (no code copied).
+
+src/library/labelFormats.ts
+  NiiVue label colour maps follow NiiVue colortables.ts (makeLabelLut), https://github.com/niivue/niivue, BSD 2-Clause
+  License. The ITK-SNAP label description, 3D Slicer colour table and FreeSurfer colour table layouts are read from
+  their documented file formats (no code copied); FreeSurfer's last column is the transparency (alpha = 255 - t, as
+  in its colortab).
+
+src/VolumeData.ts (slicerSegments)
+  The 3D Slicer segmentation fields (Segment<i>_LabelValue, _Name, _Color, _Layer) follow its documented file format.
+
+src/scaling.ts
+  The log, sqrt and asinh scales are the formulas of SAOImage DS9 (Smithsonian Astrophysical Observatory), as given
+  in its reference manual (no code copied).

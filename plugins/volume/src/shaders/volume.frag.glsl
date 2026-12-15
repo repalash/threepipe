@@ -26,7 +26,8 @@ uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
 uniform vec3 uPhysicalSize;        // size of the field in its units (voxel counts times spacing)
 uniform float uOpacityUnit;        // distance in field units over which a sample has the transfer function opacity
-uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate
+uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate (for its colour)
+uniform float uIsoRaw;             // the threshold before the value scale, not clamped: the crossing is found on it
 uniform vec2 uResolution;          // size of the target, for the depth lookup
 uniform vec2 cameraNearFar;
 uniform float frameCount;
@@ -120,6 +121,22 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
 vec3 volGradient(vec3 uvw);
 vec3 volLight(vec3 albedo, vec3 uvw, int model);
 
+#ifdef VOL_LABELS_ON
+// derivative of the label opacity per texture unit: the normal of label surfaces
+vec3 volLabelGradient(vec3 uvw) {
+    vec3 l = (uLabelTransform * vec4(uvw, 1.0)).xyz;
+    vec3 size = vec3(textureSize(uLabelMap, 0));
+    vec3 e = 1.0 / size;
+    vec3 g = vec3(
+        texture(uLabelMap, l + vec3(e.x, 0., 0.)).a - texture(uLabelMap, l - vec3(e.x, 0., 0.)).a,
+        texture(uLabelMap, l + vec3(0., e.y, 0.)).a - texture(uLabelMap, l - vec3(0., e.y, 0.)).a,
+        texture(uLabelMap, l + vec3(0., 0., e.z)).a - texture(uLabelMap, l - vec3(0., 0., e.z)).a
+    ) * (0.5 * size * uLabelOpacity);
+    // per label texture unit to per texture unit (chain rule)
+    return transpose(mat3(uLabelTransform)) * g;
+}
+#endif
+
 #ifdef VOL_SKIP
 // the block of a texture coordinate: blocks of uBlockSize voxels, with voxel centres at integer coordinates. Block 0
 // and the last block also cover the half voxel at the edges of the box.
@@ -151,8 +168,9 @@ vec2 volBlockRange(vec3 blk) {
     vec2 mm = texelFetch(uMinMaxMap, ivec3(blk), 0).rg;
     float t0 = uOpenEnds > 0.5 && mm.x <= 0.0 ? min(uOpenExtent.x, 0.0) : mm.x;
     float t1 = uOpenEnds > 0.5 && mm.y >= 1.0 ? max(uOpenExtent.y, 1.0) : mm.y;
-    float v0 = t0 * uValueMap.x + uValueMap.y;
-    float v1 = t1 * uValueMap.x + uValueMap.y;
+    // the scales are monotonic: the range of the scaled values is that of the scaled ends
+    float v0 = volScale(t0 * uValueMap.x + uValueMap.y);
+    float v1 = volScale(t1 * uValueMap.x + uValueMap.y);
     return vec2(min(v0, v1), max(v0, v1));
 }
 #endif
@@ -240,6 +258,10 @@ void main() {
     // texture space ray: sample k is at base + stepTex * k, for k from 0 to steps - 1 (up to kEnd, the end of the ray)
     vec3 dirTex = vDirection / uBoxSize;
     float voxelsPerUnit = length(dirTex * uVolumeSize); // voxels crossed per unit of t'
+    #ifdef VOL_LABELS_ON
+    // a label map finer than the scan sets the step too, so thin labelled structures are not stepped over
+    if (uLabelReady > 0.5) voxelsPerUnit = max(voxelsPerUnit, length((mat3(uLabelTransform) * dirTex) * vec3(textureSize(uLabelMap, 0))));
+    #endif
     float dtRate = 1.0 / (max(uSamplingRate, 1e-3) * voxelsPerUnit);
     // a ray longer than VOLUME_MAX_STEPS samples takes longer steps, so it still reaches the end
     float dt = max(dtRate, (bounds.y - bounds.x) / float(VOLUME_MAX_STEPS));
@@ -268,7 +290,8 @@ void main() {
 
     // empty space skipping: only samples that add nothing are skipped, so the image is the same. Off with a custom
     // volSample or volClassify, which the block maps know nothing about.
-    #if defined(VOL_SKIP) && !defined(VOL_CUSTOM_SAMPLE) && !defined(VOL_CUSTOM_CLASSIFY)
+    // the maps know the transfer function, not the labels
+    #if defined(VOL_SKIP) && !defined(VOL_CUSTOM_SAMPLE) && !defined(VOL_CUSTOM_CLASSIFY) && !defined(VOL_LABELS_ON)
     #define VOL_SKIP_ON
     #endif
 
@@ -358,20 +381,22 @@ void main() {
         uvw = base + stepTex * k;
         if (!VOL_CLIPPED(k)) {
             VOL_COUNT(nSamples)
-            sum += volValue(uvw);
+            sum += volRawValue(uvw);
             count += 1.0;
         }
         k += 1.0;
     }
     if (count == 0.0) discard;
-    vec4 s = volClassify(sum / count, uvw);
+    // the mean of the values, then the value scale (the scale of the mean, not the mean of the scaled values)
+    vec4 s = volClassify(volScale(sum / count), uvw);
     acc = vec4(s.rgb * s.a, s.a);
 
     #elif VOLUME_MODE == 4 // isosurface: the first crossing between a sample and the next one (or the end of the ray)
     // k is the start of the pair searched: the entry of the ray (k = -offset) first, so a crossing before the first
     // sample is found too, then each sample; the pair ends at the next sample, or the end of the ray
     k = -offset;
-    float prevV = volValue(startTex);
+    // (on the values before the value scale, which clamps to the range: a threshold outside it stays apart)
+    float prevV = volRawValue(startTex);
     bool hit = false;
     #ifdef VOL_SKIP_ON
     float kCheck = 0.0;
@@ -387,7 +412,7 @@ void main() {
             // to the last sample in the empty cube: no crossing is inside it, but there can be one between that
             // sample and the next
             float kLast = min(ceil(kExit) - 1.0, fsteps - 1.0);
-            if (kLast > k) { k = kLast; prevV = volValue(base + stepTex * k); kCheck = k + 1.0; continue; }
+            if (kLast > k) { k = kLast; prevV = volRawValue(base + stepTex * k); kCheck = k + 1.0; continue; }
             kCheck = max(floor(k) + 1.0, floor(volBlocksExit(blk, blk + 1.0, base, stepTex)));
         }
         #endif
@@ -396,7 +421,7 @@ void main() {
         if (kNext <= k) break;
         VOL_COUNT(nSamples)
         vec3 next = base + stepTex * kNext;
-        float v = volValue(next);
+        float v = volRawValue(next);
         // the parts of the pair outside the clipped interval of the intersection planes (empty without them), in
         // order: [k, min(kNext, c0)] and [max(k, c1), kNext]. Only those are searched for the crossing.
         float c0 = (clipped.x - bounds.x) / dt - offset;
@@ -410,14 +435,14 @@ void main() {
             if (pb <= pa) continue;
             vec3 a = base + stepTex * pa;
             vec3 b = base + stepTex * pb;
-            float va = pa == k ? prevV : volValue(a);
-            float vb = pb == kNext ? v : volValue(b);
-            if ((va - uIsoValue) * (vb - uIsoValue) > 0.0 || va == vb) continue;
+            float va = pa == k ? prevV : volRawValue(a);
+            float vb = pb == kNext ? v : volRawValue(b);
+            if ((va - uIsoRaw) * (vb - uIsoRaw) > 0.0 || va == vb) continue;
             // refine between a and b by bisection
             for (int j = 0; j < 6; j++) {
                 vec3 m = 0.5 * (a + b);
-                float vm = volValue(m);
-                if ((va - uIsoValue) * (vm - uIsoValue) <= 0.0) { b = m; } else { a = m; va = vm; }
+                float vm = volRawValue(m);
+                if ((va - uIsoRaw) * (vm - uIsoRaw) <= 0.0) { b = m; } else { a = m; va = vm; }
             }
             uvw = 0.5 * (a + b);
             hit = true;
@@ -500,10 +525,25 @@ void main() {
 
 // derivative of the transfer function coordinate per texture unit
 vec3 volGradient(vec3 uvw) {
+    #ifdef VOL_LABELS_ON
+    // label surfaces take their normal from the label opacity, where the labels are more opaque than the scan
+    if (uLabelReady > 0.5) {
+        if (uLabelsOnly > 0.5) return volLabelGradient(uvw);
+        float la = volLabel(uvw).a;
+        if (la > 0.0 && la >= volClassifyTransfer(volValue(uvw)).a) return volLabelGradient(uvw);
+    }
+    #endif
+    // the value scale stretches the gradient by its slope (chain rule); an isosurface needs only its direction (the
+    // slope is 0 outside the range, where a threshold can be)
+    #if VOL_VALUE_SCALE != 0 && VOLUME_MODE != 4
+    float slope = volScaleSlope(volSample(uvw) * uValueMap.x + uValueMap.y);
+    #else
+    float slope = 1.0;
+    #endif
     #if defined(VOL_GRADIENT_MAP) && !defined(VOL_CUSTOM_SAMPLE)
     if (uGradientReady > 0.5) {
         vec4 g = texture(uGradientMap, uvw);
-        return (g.rgb * 2.0 - 1.0) * (max(g.a, 1.0 / 255.0) * VOL_GRADIENT_MAX) * uVolumeSize * uValueMap.x;
+        return (g.rgb * 2.0 - 1.0) * (max(g.a, 1.0 / 255.0) * VOL_GRADIENT_MAX) * uVolumeSize * uValueMap.x * slope;
     }
     #endif
     vec3 e = 1.0 / uVolumeSize;
@@ -511,7 +551,7 @@ vec3 volGradient(vec3 uvw) {
         volSample(uvw + vec3(e.x, 0., 0.)) - volSample(uvw - vec3(e.x, 0., 0.)),
         volSample(uvw + vec3(0., e.y, 0.)) - volSample(uvw - vec3(0., e.y, 0.)),
         volSample(uvw + vec3(0., 0., e.z)) - volSample(uvw - vec3(0., 0., e.z))
-    ) * (0.5 * uVolumeSize * uValueMap.x);
+    ) * (0.5 * uVolumeSize * uValueMap.x * slope);
 }
 
 #ifdef VOL_LIGHTING

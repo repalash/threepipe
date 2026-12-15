@@ -1,6 +1,5 @@
 import {getOrCall, MaterialExtender, type MaterialExtension, Vector4} from 'threepipe'
-import samplingGLSL from '../shaders/sampling.glsl'
-import classifyGLSL from '../shaders/classify.glsl'
+import {voxelModelGLSL} from '../shaders/voxelModel'
 
 /**
  * What the lighting fields ({@link LightVolume}, {@link AmbientOcclusionVolume}) need to find the opacity of a volume
@@ -9,13 +8,13 @@ import classifyGLSL from '../shaders/classify.glsl'
  */
 export interface VolumeOpacityParams {
     /**
-     * The values of the uniforms of classify.glsl (`volumeMap`, `transferMap`, `uValueMap`, `uCropMin`, `uCropMax`)
-     * for the field and the volume drawn: those the march draws with.
+     * The values of the uniforms of classify.glsl (`volumeMap`, `transferMap`, `uValueMap`, the crop, the value scale,
+     * the labels) for the field and the volume drawn: those the march draws with.
      */
     classify: Record<string, any>
     /**
-     * The defines of classify.glsl and sampling.glsl the material draws with (`VOL_TF_WIDTH`, `VOL_CUBIC`,
-     * `VOL_FETCH_LINEAR`, the `VOL_CUSTOM_*` of its hooks).
+     * The defines of the voxel model the material draws with (`VOL_TF_WIDTH`, `VOL_CUBIC`, `VOL_FETCH_LINEAR`,
+     * `VOL_VALUE_SCALE`, `VOL_LABELS`, `VOLUME_MODE`, the `VOL_CUSTOM_*` of its hooks).
      */
     defines: Record<string, number | string>
     /**
@@ -33,7 +32,7 @@ export interface VolumeOpacityParams {
      */
     mode: 'transfer' | 'iso'
     /**
-     * Iso value on the transfer function coordinate.
+     * Iso value on the transfer function coordinate before the value scale (not clamped).
      */
     iso: number
     /**
@@ -64,8 +63,7 @@ export function opacityParamsKey(p: VolumeOpacityParams) {
  * `units` opacity unit distances long with it (`volOpticalDepth(alpha, units)`, its optical depth).
  */
 export const opacityKernelGLSL = `
-${samplingGLSL}
-${classifyGLSL}
+${voxelModelGLSL}
 uniform int uOpacityMode;   // 0 the voxel model, 1 solid above the iso value
 uniform float uIso;
 uniform float uDensity;
@@ -88,9 +86,10 @@ float volOpacity(vec3 uvw) {
     #ifdef VOL_CLIP_PLANES
     if (volClipped(uvw)) return 0.0;
     #endif
-    float v = volValue(uvw);
-    if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, v);
-    return volClassify(v, uvw).a;
+    float raw = volRawValue(uvw);
+    // iso: on the value before the scale (uIso is too: the scale clamps to the range)
+    if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, raw);
+    return volClassify(volScale(raw), uvw).a;
 }
 float volTransmittance(float alpha, float units) {
     return pow(max(1.0 - alpha, 0.0), uDensity * units);

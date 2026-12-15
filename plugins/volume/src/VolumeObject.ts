@@ -1,5 +1,5 @@
 import {BoxGeometry, IGeometry, IObject3D, Intersection, Material, Matrix3, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
-import {VolumeData} from './VolumeData'
+import {unitInMetres, VolumeData} from './VolumeData'
 import {VolumeMaterial, VolumeRenderMode} from './VolumeMaterial'
 
 /**
@@ -365,14 +365,11 @@ export interface VolumeFieldLink {
 }
 
 /**
- * Object units per data unit: millimetres and centimetres to metres, anything else as it is.
+ * Object units per data unit: lengths ({@link unitInMetres}: mm, cm, µm, nm, in, ...) to metres, anything else (voxels,
+ * `px`) as it is.
  */
 export function defaultUnitScale(units: string) {
-    const u = (units || '').trim().toLowerCase()
-    if (u === 'mm' || u === 'millimeter' || u === 'millimetre' || u === 'millimeters') return 0.001
-    if (u === 'cm' || u === 'centimeter' || u === 'centimetre') return 0.01
-    if (u === 'um' || u === 'µm' || u === 'micron' || u === 'microns') return 1e-6
-    return 1
+    return unitInMetres(units) ?? 1
 }
 
 const _inv = new Matrix4()

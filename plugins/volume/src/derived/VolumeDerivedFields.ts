@@ -5,6 +5,7 @@ import {findShadowLight, lightDirectionInTexture} from '../lighting'
 import {AmbientOcclusionVolume} from './AmbientOcclusionVolume'
 import {EmptySpaceMap} from './EmptySpaceMap'
 import {GradientField} from './GradientField'
+import {LabelColorVolume} from './LabelColorVolume'
 import {LightVolume} from './LightVolume'
 import {MinMaxBlocks} from './MinMaxBlocks'
 import type {VolumeOpacityParams} from './opacityParams'
@@ -44,8 +45,24 @@ export class VolumeDerivedFields {
     _lightingVersion = 0
     // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
     _fieldDisposeListeners = new Map<VolumeData, () => void>()
+    // the colour volume of each label map, from the material's label table
+    _labelVolumes = new Map<VolumeData, LabelColorVolume>()
     _hooksWarned = false
     _lightingPending = false
+    _labelsPending = false
+
+    _labelVolume(labels: VolumeData) {
+        let lcv = this._labelVolumes.get(labels)
+        if (!lcv) {
+            this._labelVolumes.set(labels, lcv = new LabelColorVolume())
+            this._watchField(labels)
+        }
+        // the table covers the largest id in the data (valueRange can be set narrower)
+        const ids = labels.labelIds
+        const maxId = ids.length ? ids[ids.length - 1] : 0
+        lcv.setParams({source: labels, table: this.m.labels.texture(maxId), tableVersion: this.m.labels.version, smooth: this.m.labelSmoothing})
+        return lcv
+    }
 
     _watchField(field: VolumeData) {
         if (this._fieldDisposeListeners.has(field)) return
@@ -54,6 +71,8 @@ export class VolumeDerivedFields {
             this._fieldDisposeListeners.delete(field)
             this._emptySpace.get(field)?.dispose()
             this._emptySpace.delete(field)
+            this._labelVolumes.get(field)?.dispose()
+            this._labelVolumes.delete(field)
             // the light and occlusion volumes built from it
             for (const [object, f] of this._objectFields) if (f === field) this.release(object)
             this.m._fieldDisposed(field)
@@ -67,7 +86,8 @@ export class VolumeDerivedFields {
     }
 
     _usesMinMax() {
-        return this.m.emptySpaceSkipping && this.m.mode !== 'average'
+        // the maps know the transfer function, not the labels: with labels every sample is read (to do)
+        return this.m.emptySpaceSkipping && this.m.mode !== 'average' && !(this.m.labelField && this.m.mode === 'composite')
     }
 
     _blocks(field: VolumeData) {
@@ -90,8 +110,10 @@ export class VolumeDerivedFields {
         emptySpace.setParams({
             mode: this.m.mode === 'iso' ? 'iso' : 'transfer',
             valueMap: this.m._valueMap(field),
-            iso: this.m._isoCoordinate(field),
+            iso: this.m._isoRaw(field),
             transferTexture: this.m.transferFunction.texture,
+            valueScale: this.m.valueScale,
+            logExponent: this.m.logExponent,
         })
     }
 
@@ -113,13 +135,23 @@ export class VolumeDerivedFields {
     }
 
     _opacityParams(field: VolumeData, object?: IObject3D, renderer?: WebGLRenderer): VolumeOpacityParams {
-        const classify = this.m._classifyValues(field)
+        const classify = this.m._classifyValues(field, object)
         const extensions = this._kernelExtensions() ?? undefined
-        const defines: Record<string, number | string> = {VOL_TF_WIDTH: this.m.defines.VOL_TF_WIDTH, ...this.m._samplingDefines(field)}
+        const md = this.m.defines
+        const defines: Record<string, number | string> = {VOL_TF_WIDTH: md.VOL_TF_WIDTH, VOL_VALUE_SCALE: md.VOL_VALUE_SCALE ?? 0, ...this.m._samplingDefines(field)}
+        // the labels, with the mode classify.glsl reads them in (composite only): another mode with no labels does not
+        // build the fields again
+        if (md.VOL_LABELS) {
+            defines.VOL_LABELS = 1
+            defines.VOLUME_MODE = md.VOLUME_MODE
+        }
         for (const e of extensions ?? []) for (const n of ['VOL_CUSTOM_SAMPLE', 'VOL_CUSTOM_CLASSIFY']) if (getOrCall(e.extraDefines?.[n])) defines[n] = 1
         // the data texture by its uuid and the filter the material reads it with; the transfer function and the
         // extensions' uniforms by their values and versions
+        // the label colours by the build count of their volume
+        const labels = this.m.resolveLabelField(object)
         const key = [uniformsKey(classify, false), classify.transferMap.version, field.linearFor(this.m.interpolate) ? 'linear' : 'nearest',
+            labels ? this._labelVolumes.get(labels)?.version ?? '' : '',
             JSON.stringify(defines),
             ...(extensions ?? []).map(e => MaterialExtender.CacheKeyForExtension(this.m, e) + ':' + (e.updateVersion ?? 0) + ':' +
                 uniformsKey(Object.fromEntries(Object.entries(e.extraUniforms ?? {}).map(([n, u]) => [n, (getOrCall(u) as IUniform)?.value])), true)),
@@ -128,7 +160,7 @@ export class VolumeDerivedFields {
             classify, defines, extensions, key,
             clip: object && renderer ? this._textureClipPlanes(object, renderer) : undefined,
             mode: this.m.mode === 'iso' ? 'iso' : 'transfer',
-            iso: this.m._isoCoordinate(field),
+            iso: this.m._isoRaw(field),
             density: this.m.density,
             unitScale: this._unitScale(field),
         }
@@ -267,7 +299,17 @@ export class VolumeDerivedFields {
      */
     update(renderer: WebGLRenderer, budget: number, field: VolumeData, context: VolumeDerivedContext): number {
         let spent = 0
-        spent += this._updateLighting(renderer, budget, field, context)
+        this._labelsPending = false
+        const labels = this.m.resolveLabelField(context.object)
+        if (labels) {
+            const lcv = this._labelVolume(labels)
+            const v = lcv.version
+            if (budget - spent > 0) spent += lcv.update(renderer, budget - spent)
+            // the lighting fields read the label opacity: build them again with the new colour volume
+            if (lcv.version !== v) this._lightingVersion++
+            if (!lcv.ready) this._labelsPending = true
+        }
+        spent += this._updateLighting(renderer, budget - spent, field, context)
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
             spent += minMax.update(renderer, budget - spent)
@@ -351,6 +393,11 @@ export class VolumeDerivedFields {
             }
         }
         if (object ? this._lightingPendingFor(object as IObject3D) : this._lightingPending) return true
+        if (object) {
+            // the colour volume of this object's label map
+            const labels = this.m.resolveLabelField(object)
+            if (labels && !this._labelVolumes.get(labels)?.ready) return true
+        } else if (this._labelsPending) return true
         return this.m.gradientTexture && !GradientField.of(field).ready
     }
 
@@ -364,6 +411,7 @@ export class VolumeDerivedFields {
         }
         for (const v of this._lightVolumes.values()) v.invalidate()
         for (const v of this._aoVolumes.values()) v.invalidate()
+        for (const v of this._labelVolumes.values()) v.invalidate()
     }
 
     /**
@@ -402,6 +450,7 @@ export class VolumeDerivedFields {
         for (const m of this._emptySpace.values()) b += m.gpuBytes
         for (const v of this._lightVolumes.values()) b += v.gpuBytes
         for (const v of this._aoVolumes.values()) b += v.gpuBytes
+        for (const v of this._labelVolumes.values()) b += v.gpuBytes
         return b
     }
 
@@ -412,6 +461,8 @@ export class VolumeDerivedFields {
         this._lightVolumes.clear()
         this._aoVolumes.clear()
         this._shadowLights.clear()
+        for (const v of this._labelVolumes.values()) v.dispose()
+        this._labelVolumes.clear()
         this._objectFields.clear()
         for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
         this._fieldDisposeListeners.clear()

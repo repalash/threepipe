@@ -237,6 +237,6 @@ export function readNifti(buffer: ArrayBuffer, options: ReadNiftiOptions = {}): 
         res.direction = rasDirection([0, 1, 2].map(c => [affine[0][c], affine[1][c], affine[2][c]]))
         res.origin = [affine[0][3], affine[1][3], affine[2][3]]
     }
-    if (h.intentCode === NIFTI_INTENT_LABEL) res.interpolate = false
+    if (h.intentCode === NIFTI_INTENT_LABEL) res.labelMap = true
     return res
 }

@@ -6,6 +6,7 @@ import {
     FloatType,
     HalfFloatType,
     Matrix3,
+    Matrix4,
     LinearFilter,
     NearestFilter,
     RedFormat,
@@ -15,6 +16,7 @@ import {
 } from 'threepipe'
 import {Volume} from 'three/examples/jsm/misc/Volume.js'
 import type {DerivedField} from './derived/DerivedField'
+import type {VolumeLabelInput} from './LabelTable'
 
 /**
  * How the values of a {@link VolumeData} are stored on the GPU.
@@ -189,6 +191,13 @@ export class VolumeData extends Volume {
             const o = v.header.space_origin as string[] | undefined
             if (o?.length === 3) res.origin = [0, 1, 2].map(i => parseFloat(o[i]) * space[i]) as [number, number, number]
         }
+        // a 3D Slicer segmentation (.seg.nrrd): the segments, each a label value with a name and a colour
+        const segments = slicerSegments(v.header)
+        if (segments.length) {
+            res._labelMap = true
+            res._interpolate = false
+            res.labelLooks = segments
+        }
         res.setData({
             data: v.data,
             size: [v.xLength, v.yLength, v.zLength],
@@ -274,8 +283,88 @@ export class VolumeData extends Volume {
      * The GPU format used for the texture, after resolving `auto`.
      */
     get resolvedGpuFormat(): Exclude<VolumeGpuFormat, 'auto'> {
+        const u8 = this.data instanceof Uint8Array || this.data instanceof Uint8ClampedArray
+        // label ids are stored as they are, exact: bytes, half floats up to 2048 (exact integers), else floats
+        // (from the values in the data: valueRange can be set narrower)
+        if (this._labelMap) {
+            if (u8) return 'r8'
+            const [lo, hi] = this._dataExtent()
+            return lo >= -2048 && hi <= 2048 ? 'r16f' : 'r32f'
+        }
         if (this.gpuFormat !== 'auto') return this.gpuFormat
-        return this.data instanceof Uint8Array || this.data instanceof Uint8ClampedArray ? 'r8' : 'r16f'
+        return u8 ? 'r8' : 'r16f'
+    }
+
+    private _labelMap = false
+    private _labelIds?: number[]
+    private _extent?: [number, number]
+
+    // the smallest and largest value in the data (kept until the data changes)
+    private _dataExtent(): [number, number] {
+        if (!this._extent) {
+            let lo = Infinity, hi = -Infinity
+            for (const v of this.data as TypedArray) {
+                if (v < lo) lo = v
+                if (v > hi) hi = v
+            }
+            this._extent = [lo, hi]
+        }
+        return this._extent
+    }
+
+    /**
+     * The look of the labels as the file gives them (the segments of a 3D Slicer `.seg.nrrd`), for the
+     * {@link VolumeMaterial.labels} of the volume made at load.
+     */
+    labelLooks?: [number, VolumeLabelInput][]
+
+    /**
+     * The values are label ids (a segmentation): integers, each a region with its own look ({@link LabelTable}). A
+     * label map is stored exactly on the GPU (its ids as they are, bytes for 8-bit data, half floats up to id 2048,
+     * else floats; {@link gpuFormat} is not used), sampled without interpolation, and downsampled by picking voxels
+     * instead of averaging them. Show it with {@link VolumeMaterial.labelField}. The loaders set it for files that
+     * say they hold labels.
+     */
+    get labelMap() {
+        return this._labelMap
+    }
+    set labelMap(v: boolean) {
+        if (v === this._labelMap) return
+        this._labelMap = v
+        if (v) this._interpolate = false
+        this.setDirty()
+    }
+
+    /**
+     * Texture coordinate (0..1 over the box) to patient space (RAS, in {@link units}), from {@link direction},
+     * {@link origin} and the spacing; undefined without a patient space.
+     */
+    get patientMatrix(): Matrix4 | undefined {
+        if (!this.direction || !this.origin) return undefined
+        const d = this.direction.elements
+        const [nx, ny, nz] = this.size
+        const [sx, sy, sz] = this.spacing
+        const [ox, oy, oz] = this.origin
+        // voxel index i = uvw * n - 0.5 (the first voxel centre at origin), p = origin + D * spacing * i
+        const toIndex = new Matrix4().makeScale(nx, ny, nz).premultiply(new Matrix4().makeTranslation(-0.5, -0.5, -0.5))
+        const axes = new Matrix4().set(
+            d[0] * sx, d[3] * sy, d[6] * sz, ox,
+            d[1] * sx, d[4] * sy, d[7] * sz, oy,
+            d[2] * sx, d[5] * sy, d[8] * sz, oz,
+            0, 0, 0, 1)
+        return axes.multiply(toIndex)
+    }
+
+    /**
+     * The label ids in the data, sorted (counted once, then kept until the data changes).
+     */
+    get labelIds(): number[] {
+        if (!this._labelIds) {
+            const set = new Set<number>()
+            for (const v of this.data as TypedArray) set.add(v)
+            this._labelIds = [...set].filter(v => Number.isInteger(v) && v >= 0).sort((a, b) => a - b)
+        }
+        return this._labelIds
     }
 
     /**
@@ -298,10 +387,11 @@ export class VolumeData extends Volume {
 
     /**
      * Whether the texture is filtered linearly for a material with `interpolate` (else nearest): float textures need
-     * OES_texture_float_linear.
+     * OES_texture_float_linear, and label maps are nearest.
      */
     linearFor(interpolate: boolean): boolean {
-        return interpolate && this.linearFilterSupported
+        // label ids are never blended
+        return interpolate && !this._labelMap && this.linearFilterSupported
     }
 
     private _applyFilter(t: Data3DTexture) {
@@ -443,6 +533,14 @@ export class VolumeData extends Volume {
         const isU8 = src instanceof Uint8Array || src instanceof Uint8ClampedArray
         const out = isU8 ? new Uint8Array(mx * my * mz) : new Float32Array(mx * my * mz)
         let o = 0
+        if (this._labelMap) {
+            // label ids cannot be averaged: the voxel at the middle of each output texel
+            const mid = (r: Int32Array, j: number) => (r[j] + r[j + 1] - 1) >> 1
+            for (let k = 0; k < mz; k++) for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+                out[o++] = src[(mid(rz, k) * ny + mid(ry, j)) * nx + mid(rx, i)]
+            }
+            return out
+        }
         for (let k = 0; k < mz; k++) for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
             let sum = 0
             let count = 0
@@ -474,6 +572,21 @@ export class VolumeData extends Volume {
             data = src.length === n ? src : src.subarray(0, n)
             type = UnsignedByteType
             this._textureRange = [0, 255]
+        } else if (this._labelMap) {
+            // ids as they are (exact as half floats up to 2048, as floats beyond): the texture holds the ids' extent
+            this._textureRange = [0, 1]
+            const [eMin, eMax] = this._dataExtent()
+            this._textureOutside = eMin < 0 || eMax > 1
+            if (this._textureOutside) this._textureExtent = [eMin, eMax]
+            if (format === 'r16f') {
+                const out = new Uint16Array(n)
+                for (let i = 0; i < n; i++) out[i] = DataUtils.toHalfFloat(src[i])
+                data = out
+                type = HalfFloatType
+            } else {
+                data = src instanceof Float32Array && src.length === n ? src : Float32Array.from(src.subarray(0, n))
+                type = FloatType
+            }
         } else {
             const [lo, hi] = this.valueRange
             const scale = hi > lo ? 1 / (hi - lo) : 0
@@ -572,6 +685,8 @@ export class VolumeData extends Volume {
      * Call after changing {@link data} or {@link valueRange} in place: the texture is rebuilt on its next use.
      */
     setDirty() {
+        this._labelIds = undefined
+        this._extent = undefined
         this._baseHistogram = undefined
         this._lastHistogram = undefined
         this._texture?.dispose()
@@ -632,4 +747,48 @@ export function rasDirection(axes: number[][]): Matrix3 | undefined {
     if (cols.some(c => !c)) return undefined
     const [i, j, k] = cols as number[][]
     return new Matrix3().set(i[0], j[0], k[0], i[1], j[1], k[1], i[2], j[2], k[2])
+}
+
+/**
+ * The segments of a 3D Slicer segmentation (`.seg.nrrd` header fields `Segment<i>_LabelValue`, `_Name`, `_Color`,
+ * `_Layer`, as in Slicer's segmentation file format). Only layer 0, the one a 3D file holds.
+ */
+export function slicerSegments(header?: Record<string, any>): [number, VolumeLabelInput][] {
+    if (!header) return []
+    // three.js keeps unknown fields; Slicer writes them as `key:=value`, so the value starts with '='
+    const get = (k: string) => typeof header[k] === 'string' ? (header[k] as string).replace(/^=/, '').trim() : undefined
+    const out: [number, VolumeLabelInput][] = []
+    for (let i = 0; get(`Segment${i}_ID`) !== undefined || get(`Segment${i}_LabelValue`) !== undefined; i++) {
+        if ((parseInt(get(`Segment${i}_Layer`) ?? '0') || 0) !== 0) continue
+        const value = parseInt(get(`Segment${i}_LabelValue`) ?? String(i + 1))
+        const c = (get(`Segment${i}_Color`) ?? '').split(/\s+/).map(Number)
+        const color = c.length >= 3 && c.every(x => Number.isFinite(x)) ? `rgb(${c.slice(0, 3).map(x => Math.round(x * 255)).join(', ')})` : undefined
+        if (Number.isInteger(value) && value > 0) out.push([value, {name: get(`Segment${i}_Name`) ?? 'Segment ' + i, color, visible: true}])
+    }
+    return out
+}
+
+/**
+ * Metres per one of `units` (a length unit of {@link VolumeData.units}), or undefined for units that are not a known
+ * length (voxels, `px`, none).
+ */
+export function unitInMetres(units: string): number | undefined {
+    const u = (units || '').trim().toLowerCase()
+    // a plural name (not a symbol: `ms` is not metres)
+    return lengthUnits[u] ?? (u.length > 3 ? lengthUnits[u.replace(/s$/, '')] : undefined)
+}
+
+// metres per unit, by symbol and name (the OME UnitsLength symbols in use, and their names, also plural)
+const lengthUnits: Record<string, number> = {
+    km: 1e3, kilometer: 1e3, kilometre: 1e3,
+    m: 1, meter: 1, metre: 1,
+    dm: 0.1, decimeter: 0.1, decimetre: 0.1,
+    cm: 0.01, centimeter: 0.01, centimetre: 0.01,
+    mm: 1e-3, millimeter: 1e-3, millimetre: 1e-3,
+    'µm': 1e-6, 'μm': 1e-6, um: 1e-6, micron: 1e-6, micrometer: 1e-6, micrometre: 1e-6,
+    nm: 1e-9, nanometer: 1e-9, nanometre: 1e-9,
+    'å': 1e-10, angstrom: 1e-10, 'ångström': 1e-10,
+    pm: 1e-12, picometer: 1e-12, picometre: 1e-12,
+    in: 0.0254, inch: 0.0254, inches: 0.0254,
+    ft: 0.3048, foot: 0.3048, feet: 0.3048,
 }
