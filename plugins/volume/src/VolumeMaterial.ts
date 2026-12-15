@@ -640,6 +640,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group): void {
         super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+        // before the beforeRender event: the extensions' onObjectRender (the unpack extension's uniforms) run on
+        // the frame the extension changes too
+        const rm = (renderer as any).renderManager
+        this._updateDepthSource(rm)
         iMaterialCommons.onBeforeRender.call(this, renderer, scene, camera, geometry, object, group)
         const u = this.uniforms as Record<string, IUniform>
         const field = this.resolveField(object)
@@ -709,31 +713,39 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         ;(camera as ICamera).updateShaderProperties?.(this as any)
         // the march stops at the near and far planes: also for a camera that is not threepipe's
         u.cameraNearFar.value.set((camera as any).near ?? 0.1, (camera as any).far ?? 1000)
-        const rm = (renderer as any).renderManager
-        if (rm) {
-            rm.updateShaderProperties?.(this) // frameCount
-            // stop the ray at opaque geometry when the viewer has a G-buffer with depth
-            // (the extension of the viewer's primary G-buffer: one registered for another G-buffer, or another viewer, is
-            // replaced, as SSAOPlugin does; two define getDepth)
-            const ext = rm.gbufferUnpackExtension as MaterialExtension | undefined
-            if (ext !== this._unpackExtension) {
-                if (this._unpackExtension) this.unregisterMaterialExtensions([this._unpackExtension])
+        rm?.updateShaderProperties?.(this) // frameCount
+    }
+
+    /**
+     * The scene depth the ray stops at: the depth unpack extension of the viewer drawing this material, its primary
+     * G-buffer (GBufferPlugin) or depth buffer (DepthBufferPlugin). An extension registered for another G-buffer is
+     * replaced, as SSAOPlugin does (two would define getDepth). Drawn by a renderer with no render manager, the
+     * material has no scene depth and uses the hardware depth test.
+     *
+     * One material drawn by two viewers in the same frame swaps the extension at each draw: the two programs are
+     * both cached (the extension is in the program cache key), so a swap switches the program, it does not compile.
+     */
+    private _updateDepthSource(rm: any) {
+        const ext = rm?.gbufferUnpackExtension as MaterialExtension | undefined
+        if (ext !== this._unpackExtension) {
+            // only the extension this material registered itself is removed: one registered by the user stays
+            if (this._unpackExtension) this.unregisterMaterialExtensions([this._unpackExtension])
+            this._unpackExtension = undefined
+            if (ext && !this.materialExtensions.includes(ext)) {
+                this.registerMaterialExtensions([ext])
                 this._unpackExtension = ext
-                if (ext && !this.materialExtensions.includes(ext)) this.registerMaterialExtensions([ext])
-            }
-            // only when the shader reads the scene depth: the G-buffer depth (GBufferPlugin) or the depth buffer
-            // (DepthBufferPlugin); another primary G-buffer keeps the hardware depth test
-            const def = (k: string) => {
-                const v = ext?.extraDefines?.[k]
-                return typeof v === 'function' ? v() : v
-            }
-            const hasDepth = !!rm.gbufferTarget && !!(def('HAS_NORMAL_DEPTH_BUFFER') || def('HAS_DEPTH_BUFFER'))
-            if (this.depthTest === hasDepth) {
-                // with scene depth in the shader, the back faces must not be depth tested: a mesh inside the
-                // volume would hide the part of the volume in front of it
-                this.depthTest = !hasDepth
             }
         }
+        // only when the shader reads the scene depth: the G-buffer depth or the depth buffer; another primary
+        // G-buffer keeps the hardware depth test
+        const def = (k: string) => {
+            const v = ext?.extraDefines?.[k]
+            return typeof v === 'function' ? v() : v
+        }
+        const hasDepth = !!rm?.gbufferTarget && !!(def('HAS_NORMAL_DEPTH_BUFFER') || def('HAS_DEPTH_BUFFER'))
+        // with scene depth in the shader, the back faces must not be depth tested: a mesh inside the volume would
+        // hide the part of the volume in front of it
+        if (this.depthTest === hasDepth) this.depthTest = !hasDepth
     }
 
     // region serialization
