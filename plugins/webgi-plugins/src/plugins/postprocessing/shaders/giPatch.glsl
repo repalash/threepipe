@@ -22,25 +22,19 @@ if (ssgiApply) {
     ssgi = tSSGIMapTexelToLinear( texture2D( tSSGIMap, screenPos_gi.xy) );
     float ssgiVisibility = pow(clamp(1. - ssgi.a, 0., 1.), ssaoPower);
 #ifdef GI_COMPOSER
-    // The environment light of this pixel came from a GI module that includes the occlusion of the scene (a
-    // lightmap, environment shadows; GIComposer.ts): only the material's own map applies, not the screen-space one.
+    // environment light already includes occlusion
     if (giEnvOwned < 0.5)
 #endif
     ambientOcclusion = min(ambientOcclusion, ssgiVisibility);
 }
-// Near occlusion (baked map, screen space), for the specular term below.
 float nearOcclusion = ambientOcclusion;
 #ifdef GI_COMPOSER
-// World occlusion from the GI modules (a sky visibility grid; GIComposer.ts): far occluders that the screen does not
-// show. The darker of near and far wins, as for the baked map, so an occluder that both see is not counted twice.
-// A separate module, so the split view's left side keeps it too.
 ambientOcclusion = min(ambientOcclusion, giOcclusion);
 #endif
 
 reflectedLight.indirectDiffuse *= ambientOcclusion;
 
 #if defined( USE_CLEARCOAT )
-// a reflection lobe: the near occlusion, as three.js applies the AO map, and the providers' reflection visibility
 float clearcoatOcclusion = nearOcclusion;
 #ifdef GI_COMPOSER
 clearcoatOcclusion = min(clearcoatOcclusion, giSpecVisibility);
@@ -55,8 +49,7 @@ sheenSpecularIndirect *= ambientOcclusion;
 #if defined(SSGI_ENABLED) && SSGI_ENABLED > 0
 vec3 ssgiColor = ssgi.rgb * ssgiIntensity;
 #ifdef GI_COMPOSER
-// The environment light of this pixel includes the bounce of the static scene (a baked bounce sees off-screen
-// surfaces, which SSGI cannot): SSGI's bounce would count part of it twice.
+// environment light already includes bounce
 if (giBounceOwned > 0.5) ssgiColor = vec3(0.0);
 #endif
 reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseColor.rgb);
@@ -82,7 +75,6 @@ reflectedLight.indirectSpecular += ssgiColor * material.specularColor;
 #endif
 
 #elif defined(GI_COMPOSER)
-// no environment map: a provider can still give its own light, and its multiscattering goes to the specular term
 reflectedLight.indirectSpecular *= giSpecVisibility;
 #endif
 

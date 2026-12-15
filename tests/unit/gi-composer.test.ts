@@ -1,14 +1,8 @@
-/**
- * GIComposer: the material extension is registered with the first provider and removed with the last; the shader
- * takes the environment light providers by priority and the minimum of the occlusion providers; providers apply to the
- * materials they accept; the cache key follows their flags; and the declarations that SSGI's patch reads are added
- * whenever the define is set.
- */
 import {beforeAll, expect, test, vi} from 'vitest'
 
 let GIComposer: any, tp: any
 beforeAll(async() => {
-    // through the package entry first: importing a plugin module alone runs into an import cycle
+    // import the package first to avoid an import cycle
     tp = await import('../../src/index')
     GIComposer = (await import('../../plugins/webgi-plugins/src/utils/GIComposer')).GIComposer
 }, 60_000)
@@ -47,7 +41,6 @@ test('one composer per viewer; the extension comes with the first provider and g
     c.register(a)
     c.register(b)
     c.register(a)
-    // once per new provider (MaterialManager ignores a second registration), so it comes back after clearExtensions
     expect(materials.registerMaterialExtension).toHaveBeenCalledTimes(2)
     expect(materials.registerMaterialExtension.mock.calls.every((call: any[]) => call[0] === c.materialExtension)).toBe(true)
     expect(c.providers).toEqual([b, a])
@@ -69,7 +62,6 @@ test('environment light by priority, occlusion as the minimum; the define and th
     expect(ext.extraDefines.GI_COMPOSER()).toBe(1)
     const material = {}
     expect(ext.computeCacheKey(material)).toBe('gic[["b","se",""],["a","oe",""],["v","v",""]]')
-    // an id that ends like a flag gives another key than the same letters as id and flags
     c.register(envProvider('ao', 0))
     expect(ext.computeCacheKey(material)).not.toContain('"aoe"')
     expect(ext.computeCacheKey(material)).toContain('["ao","e",""]')
@@ -80,26 +72,21 @@ test('environment light by priority, occlusion as the minimum; the define and th
     const f = s.fragmentShader
     expect(f).toContain('uniform float aScale;')
     expect(f).not.toContain('offScale')
-    // b (priority 2) is tried before a; the occlusion is not applied where a's light includes it
+    // priority
     expect(f.indexOf('{ // b')).toBeLessThan(f.indexOf('{ // a'))
     expect(f).toContain('giEnvOwned = 1.0;')
     expect(f).toMatch(/if \(giEnvOwned < 0\.5\) \{\s*\{ \/\/ v/)
-    // the flags are globals; the block goes in between the environment light and its use
     expect(f.indexOf('float giEnvOwned')).toBeLessThan(f.indexOf('void main()'))
     expect(f.indexOf('#include <lights_fragment_maps>')).toBeLessThan(f.indexOf('{ // b'))
     expect(f.indexOf('{ // v')).toBeLessThan(f.indexOf('#include <lights_fragment_end>'))
-    // without SSGI, the occlusion applies after the AO map
     expect(f.indexOf('#include <aomap_fragment>')).toBeLessThan(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;'))
     expect(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;')).toBeLessThan(f.indexOf('vec3 totalDiffuse'))
     expect(f).toContain('#if !defined(SSRTAO_ENABLED) || SSRTAO_ENABLED < 1')
-    // also without an environment map (a provider can give its own light)
     expect(f).toContain('#if defined( RE_IndirectDiffuse )\n{')
     expect(f).not.toContain('USE_ENVMAP')
-    // the clearcoat is a reflection lobe: the reflection visibility
     expect(f).toContain('clearcoatSpecularIndirect *= giSpecVisibility;')
 
     for (const p of [a, b, off]) c.unregister(p)
-    // no occlusion block without an occlusion provider
     c.unregister(v)
     c.register(envProvider('e', 1))
     const s2 = shader()
@@ -131,7 +118,6 @@ test('a provider applies only to the materials it accepts', () => {
     const s = shader()
     ext.shaderExtender(s, glass)
     expect(s.fragmentShader).not.toContain('opaqueScale')
-    // the declarations that SSGI's patch reads are there all the same
     expect(s.fragmentShader).toContain('float giEnvOwned = 0.0, giBounceOwned = 0.0, giOcclusion = 1.0, giSpecVisibility = 1.0;')
     ext.onObjectRender({}, glass, {})
     expect(onObjectRender).not.toHaveBeenCalled()
