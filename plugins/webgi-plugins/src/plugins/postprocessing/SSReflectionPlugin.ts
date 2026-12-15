@@ -306,6 +306,7 @@ varying vec2 vSsrRoughnessUv;
         if (viewer.getPlugin('Ground') || viewer.getPlugin('BaseGroundPlugin')) console.warn('GroundPlugin must be added after SSReflectionPlugin')
         this._gbufferUnpackExtensionChanged()
         viewer.renderManager.addEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
+        viewer.addEventListener('preRender', this._requestBackfaces)
         viewer.forPlugin(VelocityBufferPlugin, (vbp) => {
             this._pass?.material.registerMaterialExtensions([vbp.unpackExtension])
             this._pass?.denoiser.setVelocityUnpackExtension(vbp.unpackExtension)
@@ -325,6 +326,7 @@ varying vec2 vSsrRoughnessUv;
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.removeEventListener('preRender', this._requestBackfaces)
         viewer.getPlugin(GBufferPlugin)?.requestBackfaces?.(this, false)
         this._pass?.denoiser.dispose(viewer.renderManager)
         this._pass?.upsamplePass?.dispose()
@@ -333,12 +335,17 @@ varying vec2 vSsrRoughnessUv;
         return super.onRemove(viewer)
     }
 
+    // The back faces while they are read, for the thickness of the objects, asked before each frame: the render calls
+    // beforeRender only for an enabled pass, so a disabled plugin lets them go here (a request that does not change is a
+    // no-op)
+    private _requestBackfaces = () => {
+        this._viewer?.getPlugin(GBufferPlugin)?.requestBackfaces?.(this, !this.isDisabled() && this.backfaceThickness)
+    }
+
     protected _beforeRender(_?: IScene, _1?: ICamera, _2?: IRenderManager): boolean {
         if (!this._viewer) return false
         const e = super._beforeRender(_, _1, _2)
-        // the back faces while they are used, for the thickness of the objects (a request that does not change is a no-op)
         const gbuffer = this._viewer.getPlugin(GBufferPlugin)
-        gbuffer?.requestBackfaces?.(this, e && this.backfaceThickness)
         // only on a change: the define's setter recompiles and asks for a new frame on every assignment
         const backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
         if (this._pass && this._pass.backfaces !== backfaces) this._pass.backfaces = backfaces

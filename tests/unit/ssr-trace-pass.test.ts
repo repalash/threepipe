@@ -168,7 +168,8 @@ test('thickness: shared with the inline materials; back faces asked from the G-b
     const gbuffer = {requestBackfaces: vi.fn(), backfaceTexture: undefined as any}
     ;(plugin as any)._viewer = {getPlugin: (c: any) => c === tp.GBufferPlugin ? gbuffer : undefined, setDirty: () => undefined}
     ;(plugin as any)._pass = pass
-    const frame = () => (plugin as any)._beforeRender()
+    // a frame: the preRender event of the viewer, then the beforeRender of the pass (only while it is enabled)
+    const frame = () => { (plugin as any)._requestBackfaces(); if (!plugin.isDisabled()) (plugin as any)._beforeRender() }
     // asked, not drawn yet: nothing read
     frame()
     expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, true)
@@ -188,9 +189,17 @@ test('thickness: shared with the inline materials; back faces asked from the G-b
     frame()
     expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, false)
     expect([pass.backfaces, pass.material.uniforms.tSSRBackface.value]).toEqual([false, null])
+    // released in the next frame when the plugin is disabled (the render calls beforeRender only for enabled passes)
     plugin.backfaceThickness = true
+    frame()
+    expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, true)
     plugin.enabled = false
     frame()
     expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, false)
-    expect(pass.backfaces).toBe(false)
+    plugin.enabled = true
+    frame()
+    expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, true)
+    plugin.disable('test')
+    frame()
+    expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, false)
 })
