@@ -835,6 +835,22 @@ describe('ProjectedDecalsPlugin placement', () => {
         expect(added[0].x).toBeCloseTo(0.05, 2)
         expect(added[0].z).toBeCloseTo(0.9987, 3)
     })
+
+    test('a click on a turned instance of an InstancedMesh: the projector faces the surface clicked', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const added: Vector3[] = []
+        plugin.addProjector = ((_point: Vector3, normal: Vector3) => added.push(normal.clone())) as any
+        const instanced = new tp.InstancedMesh(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial(), 2)
+        instanced.setMatrixAt(0, new Matrix4())
+        instanced.setMatrixAt(1, new Matrix4().makeRotationY(Math.PI / 2).setPosition(5, 0, 0)) // its local +z faces world +x
+        instanced.updateMatrixWorld(true)
+        ;(plugin as any)._frontHit = () => ({object: instanced, instanceId: 1, point: new Vector3(5.5, 0, 0), face: {normal: new Vector3(0, 0, 1)}})
+        ;(plugin as any)._onHit({kind: 'select', time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}})
+        expect(added[0].x).toBeCloseTo(1)
+        expect(added[0].z).toBeCloseTo(0)
+    })
 })
 
 describe('ProjectedDecalsPlugin enabled', () => {

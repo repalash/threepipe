@@ -9,7 +9,7 @@ import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import type {HotspotLayout, HotspotRect} from '../geometry/helpers/HotspotUV'
 import {HotspotUVPlugin} from '../geometry/HotspotUVPlugin'
-import {frontSurfaceHit} from '../geometry/helpers/Decals'
+import {frontSurfaceHit, surfaceMatrix} from '../geometry/helpers/Decals'
 import {Object3DWidgetsPlugin} from '../extras/Object3DWidgetsPlugin'
 import {DecalProjectorHelper} from '../../three/widgets/DecalProjectorHelper'
 
@@ -329,8 +329,9 @@ uniform sampler2D projectedDecalAtlas;
         // the frontmost surface, not the picker's hit (it can cycle past the selected object, or give none)
         const hit = this._frontHit(e.intersects.mouse)
         if (!hit?.face) return
-        // the face normal in world space: with the normal matrix, right under a scale that is not uniform
-        const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
+        // the face normal in world space: with the normal matrix of the surface (the instance's for an InstancedMesh),
+        // right under a scale that is not uniform
+        const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(surfaceMatrix(hit.object, hit.instanceId))).normalize()
         this.addProjector(hit.point, normal)
         e.intersects.consumed = true // a projector, not a selection
     }
