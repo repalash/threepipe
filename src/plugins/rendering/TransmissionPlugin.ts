@@ -12,6 +12,7 @@ import {SSAAPlugin} from '../pipeline/SSAAPlugin'
 import {BVHPlugin} from '../extras/BVHPlugin'
 import unpackGbuffer from '../pipeline/shaders/GBufferPlugin.unpack.glsl'
 import cameraHelpers from '../../utils/shaders/cameraHelpers.glsl'
+import blueNoiseHelpers from '../../utils/shaders/blueNoiseHelpers.glsl'
 import transmissionDepthAware from './shaders/transmissionDepthAware.glsl'
 import transmissionRefraction from './shaders/transmissionRefraction.glsl'
 import transmissionBtdf from './shaders/transmissionBtdf.glsl'
@@ -265,6 +266,11 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     @serialize()
     @onChange(TransmissionPlugin.prototype.setDirty)
         sortedGlassDepth: TransmissionGlassDepthMode = 'refresh'
+
+    /** The renderer's blue-noise tile (`viewer.renderManager.blueNoiseTexture`), for the sampled exit of the refraction */
+    get blueNoiseTexture(): Texture | null {
+        return this._viewer?.renderManager.blueNoiseTexture ?? null
+    }
 
     /**
      * The frame of the sampling and the blur each sample keeps ({@link sampled}): frame 0 (not sampled) while moving,
@@ -725,6 +731,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         transmissionGlassDepthSelector: {value: new Vector4(0, 0, 0, 0)},
         transmissionRayThickness: {value: 1},
         transmissionSampleFrame: {value: 0},
+        blueNoiseTexture: {value: null as Texture | null},
         transmissionSampleBlurScale: {value: 1},
         transmissionExitAlphaScale: {value: 1.6},
         tTransmissionDenoised: {value: null as Texture | null},
@@ -781,7 +788,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 unpackGbuffer + '\n' + cameraHelpers + '\n' +
                 // three-mesh-bvh's shader BVH (structs, bvhIntersectFirstHit) for the 'traced' model
                 (traced && bvhLib ? '#ifndef TRANSMISSION_BVH\n#define TRANSMISSION_BVH\n' + bvhLib.shaderStructs + '\n' + tracedIntersectFunction(bvhLib.shaderIntersectFunction) + '\n#endif\n' : '') +
-                transmissionDepthAware + '\n' + (refraction ? transmissionBtdf + '\n' + transmissionRefraction + '\n' : ''), {prepend: true})
+                transmissionDepthAware + '\n' + (refraction ? blueNoiseHelpers + '\n' + transmissionBtdf + '\n' + transmissionRefraction + '\n' : ''), {prepend: true})
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <transmission_pars_fragment>', chunk)
             if (refraction) {
                 // the medium around the object (sorted glass: ice in water), for the refraction and the Fresnel of
@@ -844,6 +851,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 uniforms.transmissionRayThickness.value = plugin.traceThickness
                 const sample = plugin.sampleState()
                 uniforms.transmissionSampleFrame.value = sample.frame
+                uniforms.blueNoiseTexture.value = plugin.blueNoiseTexture
                 uniforms.transmissionSampleBlurScale.value = sample.blurScale
                 uniforms.transmissionExitAlphaScale.value = plugin.sampleRoughnessScale
                 const backfacePass = plugin.backfacePass
