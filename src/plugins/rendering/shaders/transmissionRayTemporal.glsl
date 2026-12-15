@@ -4,8 +4,12 @@
 // blended with the new light (at most 0.97 of the history, less where the new light is less noisy).
 //
 // Inputs:  tSpatial (rgb light, a variance), tHit (r the view z of the hit point, see transmissionRaySpatial.glsl),
-//          tHistory (rgb the last output, a 1 on glass), tHistoryVariance (r), tNormalDepth (this frame's glass)
-// Outputs: location 0 rgb the light, a 1 on glass; location 1 r the variance
+//          tHistory (rgb the last output, a the frames it holds, 0: not glass), tHistoryVariance (r), tNormalDepth
+// Outputs: location 0 rgb the light, a the frames it holds (>= 1 on glass); location 1 r the variance
+//
+// In a still frame (nothing moved) the history is this pixel's own and holds every frame since the view stopped: the
+// output is their plain running mean (frame n weighs 1 / n), unclamped, so it converges to the lobe's light as the
+// accumulation of the sampled glass does.
 
 layout(location = 0) out highp vec4 outRadiance;
 layout(location = 1) out highp vec4 outVariance;
@@ -22,6 +26,7 @@ uniform mat4 lastProjectionViewMatrix; // previous world -> clip
 uniform bool historyValid;
 uniform bool staticFrame;
 uniform float historyMax; // EEVEE: 0.97
+uniform float maxFrames; // the frames a still pixel's running mean holds at most
 
 vec2 rayReproject(const in vec3 viewPos) {
     if (staticFrame) return vUv;
@@ -108,18 +113,26 @@ void main() {
     }
 
     float blend = 0.0;
+    float frames = 1.0;
     if (historyWeight > 1e-3) {
-        // clamped to the new light's range (the mean +- one deviation), against stale history in motion. Not in a still
-        // frame: where few rays reach a light (the tails of a blur), the range of the new light around the pixel is
-        // near 0 and the clamp would cut what the history gathered (the blur gets narrower than the lobe)
-        if (!staticFrame) history = rayLinearFromYCoCg(clamp(rayYCoCgFromLinear(history), m1 - deviation, m1 + deviation));
-        // more history where the new light is noisy, in motion; the same share in a still frame: a share that follows the
-        // noise of each frame weighs the frames unevenly (a frame with a rare bright ray in the tail of a blur is noisier
-        // and counts less), which narrows the blur
-        blend = staticFrame ? historyMax : historyMax * mix(0.75, 1.0, clamp(20.0 * current.a, 0.0, 1.0));
+        if (staticFrame) {
+            // the running mean of the frames since the view stopped (and the history it started from). Not clamped:
+            // where few rays reach a light (the tails of a blur), the range of the new light around the pixel is near 0
+            // and the clamp would cut what the history gathered (the blur gets narrower than the lobe); not weighed by
+            // the noise of each frame, which would count the frames unevenly
+            float held = max(1.0, texelFetch(tHistory, px, 0).a);
+            blend = held / (held + 1.0);
+            frames = min(held + 1.0, maxFrames);
+        } else {
+            // in motion, as EEVEE: clamped to the new light's range (the mean +- one deviation) against stale history,
+            // more of it where the new light is noisy
+            history = rayLinearFromYCoCg(clamp(rayYCoCgFromLinear(history), m1 - deviation, m1 + deviation));
+            blend = historyMax * mix(0.75, 1.0, clamp(20.0 * current.a, 0.0, 1.0));
+            frames = 1.0 / (1.0 - blend);
+        }
     }
     vec3 light = mix(clamp(current.rgb, 0.0, 1e20), clamp(history, 0.0, 1e20), blend);
     float variance = sqrt(mix(current.a * current.a, historyVariance * historyVariance, varianceValid ? 0.85 : 0.0));
-    outRadiance = vec4(light, 1.0);
+    outRadiance = vec4(light, frames);
     outVariance = vec4(clamp(variance, 0.0, 100.0), 0.0, 0.0, 1.0);
 }

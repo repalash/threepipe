@@ -145,6 +145,7 @@ export class TransmissionRayDenoiser {
                 historyValid: {value: false},
                 staticFrame: {value: false},
                 historyMax: {value: 0.97},
+                maxFrames: {value: 2048},
             },
             defines: {['PERSPECTIVE_CAMERA']: 1},
             depthTest: false,
