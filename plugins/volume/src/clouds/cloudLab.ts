@@ -514,3 +514,127 @@ export function cloudSkyTexture(rig: CloudLightingRig, width = 1024): DataTextur
     texture.needsUpdate = true
     return texture
 }
+
+/**
+ * A view of Cloud Lab: a position (km, Cloud Lab's coordinates), a yaw and a pitch (radians; the camera looks along
+ * `cloudLabDirection(yaw, pitch)` once turned to three.js), and a vertical field of view (degrees).
+ */
+export interface CloudLabView {
+    position: [number, number, number]
+    yaw: number
+    pitch: number
+    fov: number
+}
+
+function orbitView(target: readonly number[], distance: number, yaw: number, pitch: number, fov: number): CloudLabView {
+    const f = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
+    return {position: target.map((x, i) => x - distance * f[i]) as [number, number, number], yaw, pitch, fov}
+}
+
+/**
+ * Cloud Lab's view of a cloud form (engine/library.mjs `frame`): from its focus, back along its z, widened for a narrow
+ * canvas.
+ */
+export function cloudLabFrame(form: CloudFormName, aspect = 16 / 9): CloudLabView {
+    const {focus, distance, pitch, fov} = cloudForms[form]
+    return orbitView(focus, distance * Math.pow(Math.max(1, 1.53 / aspect), 0.68), 0, pitch, fov)
+}
+
+/**
+ * Seconds of one of Cloud Lab's flights round a cloud ({@link cloudLabFlight}).
+ */
+export const CLOUD_FLIGHT_DURATION = 54
+
+/**
+ * Cloud Lab's flight round a cloud form at a time (examples/camera.mjs `flight`): a Catmull-Rom path through 12 keys
+ * that grazes the lit edge, enters a gap and circles home, with its own corridors for the towers, the shelf and the
+ * decks. Loops every {@link CLOUD_FLIGHT_DURATION} seconds.
+ */
+export function cloudLabFlight(form: CloudFormName, time: number, aspect = 16 / 9): CloudLabView {
+    const {focus: [x, y, z], distance, pitch, fov} = cloudForms[form]
+    const home = cloudLabFrame(form, aspect)
+    const s = distance / 9.27
+    const low = form === 'mammatus', layer = form === 'sea' || form === 'stratocumulus'
+    const lift = low ? -0.82 : layer ? 0.77 : 1
+    const under = low ? -0.87 : layer ? 0.4 : 0
+    const tilt = low ? 0.3 : layer ? -0.24 : 0.08
+    // position, unwrapped yaw, elevation and vertical field of view
+    const keys: number[][] = [
+        [...home.position, 0, pitch, fov],
+        [x - 0.42 * s, y - 0.42 * s * lift, z - 5.76 * s, 0.14, pitch * 0.63, 48],
+        [x - 0.28 * s, y + 0.51 * s * lift, z - 3.45 * s, 0.38, tilt * 0.22, 56],
+        [x + 0.19 * s, y + 0.03 * s + under, z - 1.26 * s, 0.53, tilt, 65],
+        [x + 0.58 * s, y + 0.31 * s * lift, z + 0.34 * s, -0.48, tilt + 0.075, 66],
+        [x + 2.05 * s, y + 0.67 * s * lift, z + 1.67 * s, -2.04, -0.095 * lift, 61],
+        [x + 3.54 * s, y + 1.1 * s * lift, z + 4.7 * s, -2.47, -0.16 * lift, 54],
+        [x + 0.81 * s, y + 1.8 * s * lift, z + 7.3 * s, -3.01, -0.29 * lift, 49],
+        [x - 4.8 * s, y + 2.84 * s * lift, z + 5.84 * s, -3.83, -0.39 * lift, 51],
+        [x - 7.94 * s, y + 2.55 * s * lift, z + 0.07 * s, -4.71, -0.31 * lift, 47],
+        [x - 6.78 * s, y + 1.14 * s * lift, z - 4.85 * s, -5.32, -0.13 * lift, 45],
+        [x - 3.74 * s, y - 0.3 * s * lift, z - 8 * s, -5.84, pitch * 0.81, 43],
+    ]
+    // the clear corridors of some forms: across a tower at its outer wall, under a shelf, over the decks
+    const routes: Partial<Record<CloudFormName, number[][]>> = {
+        cumulonimbus: [[0.8, 5, -11, 0.12, 0.035], [1.72, 5.38, -6, 0.19, 0.17], [2.34, 5.1, -2.8, 0.48, 0.21], [2.66, 5.6, 0.19, -0.79, 0.18], [3.88, 6.03, 3.1, -2.13, 0.11]],
+        supercell: [[0.2, 1.06, -11.4, 0.06, 0.19], [1.5, 0.38, -7.36, 0.16, 0.24], [2.13, 0.58, -3.91, 0.37, 0.26], [2.82, 1.1, -1.59, -0.72, 0.22], [3.81, 1.68, 2.29, -2.16, 0.21]],
+        mammatus: [[-0.55, -0.75, -6.86, 0.2, 0.47], [-0.12, 0.11, -4.61, 0.48, 0.38], [0.4, 0.77, -2.94, 0.51, 0.32], [0.68, 0.51, -1.16, -0.29, 0.29], [1.85, 0.14, 1.34, -1.92, 0.34], [2.59, -0.12, 3.5, -2.51, 0.38]],
+        lenticular: [[-0.34, 2.61, -7.6, 0.17, 0.04], [0.32, 2.08, -4.6, 0.24, 0.08], [0.76, 2.18, -1.95, 0.33, 0.045], [1.19, 2.2, -0.03, -0.57, 0.015], [2.95, 2.55, 1.97, -2.08, 0.1]],
+        stratocumulus: [[0.09, 3.17, -5.35, 0.14, -0.31], [0.4, 2.24, -3.76, 0.38, -0.17]],
+        sea: [[0.19, 3.22, -5.02, 0.17, -0.17], [0.29, 2.69, -3.26, 0.21, -0.11]],
+    }
+    routes[form]?.forEach((v, i) => {
+        keys[i + 1] = [...v, keys[i + 1][5]]
+    })
+    const d = CLOUD_FLIGHT_DURATION
+    const k = ((time % d + d) % d) * keys.length / d
+    const i = Math.floor(k), t = k - i
+    const at = (j: number, l: number) => keys[(j + keys.length) % keys.length][l] - (l === 3 ? 2 * Math.PI * Math.floor(j / keys.length) : 0)
+    const values = keys[i].map((b, l) => {
+        const a = at(i - 1, l), c = at(i + 1, l), e = at(i + 2, l)
+        return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - e + t * (3 * (b - c) + e - a)))
+    })
+    return {position: values.slice(0, 3) as [number, number, number], yaw: values[3], pitch: values[4], fov: values[5]}
+}
+
+/**
+ * One of Cloud Lab's six motion presets (examples/experiences.mjs): a form, a light, the motion, and the camera: a
+ * flight ahead by `lead` seconds, or a slow pan round the form (`pan`, radians of swing).
+ */
+export interface CloudLabExperience {
+    name: string
+    form: CloudFormName
+    lighting: CloudLightingName
+    wind: number
+    lift?: number
+    shear?: number
+    swirl?: number
+    bearing?: number
+    elevation?: number
+    exposure?: number
+    lead?: number
+    pan?: number
+}
+
+/**
+ * Cloud Lab's six motion presets.
+ */
+export const cloudLabExperiences: Record<string, CloudLabExperience> = {
+    passage: {name: 'Sun gate', form: 'cumulus', lighting: 'gold', wind: 1.6, lift: 0.6, lead: 7.4},
+    thermal: {name: 'Updraft', form: 'cumulonimbus', lighting: 'dawn', wind: 18, lift: 1.85, shear: 1.6, swirl: 0.75, pan: 0.31},
+    vortex: {name: 'Mesocyclone', form: 'supercell', lighting: 'storm', bearing: -55, elevation: 15, exposure: 0.52, wind: 10, lift: 0.42, swirl: 1.85, shear: 0.7, pan: -0.45},
+    tide: {name: 'Solar tide', form: 'sea', lighting: 'ember', wind: 4.6, lift: 1.36, shear: 1.78, swirl: 0.19, lead: 1.8},
+    wave: {name: 'Standing wave', form: 'lenticular', lighting: 'moon', wind: 8, lift: 1.7, swirl: 0.7, shear: 0.6, lead: 2},
+    vault: {name: 'Cathedral', form: 'mammatus', lighting: 'gold', wind: 2.5, lift: 0.85, swirl: 1.3, shear: 0.5, lead: 3.7},
+}
+
+/**
+ * The camera of a Cloud Lab experience at a time: its pan round the form, or its flight `lead` seconds ahead.
+ */
+export function cloudLabExperienceView(id: string, time: number, aspect = 16 / 9): CloudLabView {
+    const e = cloudLabExperiences[id]
+    if (e.pan === undefined) return cloudLabFlight(e.form, time + (e.lead ?? 0), aspect)
+    const home = cloudLabFrame(e.form, aspect), f = cloudForms[e.form]
+    const phase = time * Math.PI / 27
+    const dist = Math.hypot(...home.position.map((x, i) => x - f.focus[i]))
+    return orbitView(f.focus, dist * (0.97 + 0.048 * Math.cos(phase)), e.pan * Math.sin(phase), home.pitch + 0.063 * Math.sin(phase), home.fov)
+}

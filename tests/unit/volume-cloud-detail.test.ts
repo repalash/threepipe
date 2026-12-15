@@ -152,3 +152,33 @@ describe('render-time cloud detail (C3)', () => {
         map.dispose()
     })
 })
+
+describe('Cloud Lab flights (C3)', () => {
+    // Cloud Lab's own examples/camera.mjs flight() and experiences.mjs panView() (ca81df1), run in Node: position, yaw,
+    // pitch, fov
+    const flights: Record<string, number[]> = {
+        'cumulus@0@1.778': [0.17, 1.615616238, -9.264322705, 0, 0.035, 40.5],
+        'cumulus@13.7@1.778': [0.377937339, 1.966947929, -1.176662497, 0.509167517, 0.083384391, 65.212433471],
+        'supercell@31.2@1.200': [2.000252255, 7.072123754, 13.367030881, -2.965392593, -0.282702222, 49.125925926],
+        'mammatus@50@2.000': [-2.317208039, 2.107702895, -7.6483642, -5.896143788, 0.407872702, 44.135802469],
+        'sea@7@1.500': [0.267542939, 2.94607152, -4.074592105, 0.180150892, -0.126927298, 51.827160494],
+    }
+    const pans: Record<string, number[]> = {
+        'thermal@5': [-3.76867309, 3.976284948, -19.874287608, 0.170347783, 0.059619066, 40],
+        'vortex@20': [5.111622912, 1.855035005, -15.054947385, -0.327318139, 0.124824539, 42],
+    }
+
+    test('the flights and pans are Cloud Lab\'s', async() => {
+        const {cloudLabFlight, cloudLabExperienceView} = await import('../../plugins/volume/src/clouds/cloudLab')
+        for (const [k, want] of Object.entries(flights)) {
+            const [form, t, a] = k.split('@')
+            const v = cloudLabFlight(form as CloudFormName, +t, +a)
+            ;[...v.position, v.yaw, v.pitch, v.fov].forEach((x, i) => expect(x, k).toBeCloseTo(want[i], 7))
+        }
+        for (const [k, want] of Object.entries(pans)) {
+            const [id, t] = k.split('@')
+            const v = cloudLabExperienceView(id, +t, 16 / 9)
+            ;[...v.position, v.yaw, v.pitch, v.fov].forEach((x, i) => expect(x, k).toBeCloseTo(want[i], 7))
+        }
+    })
+})

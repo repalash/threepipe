@@ -9,6 +9,7 @@ Volume rendering for [threepipe](https://threepipe.org): scans, microscopy, simu
 [Nebula](https://threepipe.org/examples/#volume-nebula/) &mdash;
 [Clouds](https://threepipe.org/examples/#volume-clouds/) &mdash;
 [Cloud forms](https://threepipe.org/examples/#volume-cloud-forms/) &mdash;
+[Cloud flight](https://threepipe.org/examples/#volume-cloud-flight/) &mdash;
 [Fractal](https://threepipe.org/examples/#volume-fractal/) &mdash;
 [Transfer function](https://threepipe.org/examples/#volume-transfer-function/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/plugins/volume/src/index.ts) &mdash;
