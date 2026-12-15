@@ -5,11 +5,12 @@ import VideoToolbox
 // Run on a Mac by scripts/sample-assets/render-catalog.mjs (--hevc-host).
 //
 //   swiftc encode-hevc-alpha.swift -o encode-hevc-alpha
-//   ./encode-hevc-alpha <folder of PNGs> <out.mov> <quality 0-1> <alpha quality 0-1>
+//   ./encode-hevc-alpha <folder of PNG or WebP frames> <out.mov> <quality 0-1> <alpha quality 0-1> [<size>]
+// <size>: the video's width and height, the frames scaled to it (hevc-batch.mjs sends 1024 px frames for every size)
 let a = CommandLine.arguments
-let files = try FileManager.default.contentsOfDirectory(atPath: a[1]).filter{$0.hasSuffix(".png")}.sorted()
+let files = try FileManager.default.contentsOfDirectory(atPath: a[1]).filter{$0.hasSuffix(".png") || $0.hasSuffix(".webp")}.sorted()
 func img(_ p:String)->CGImage{ NSImage(contentsOfFile:a[1]+"/"+p)!.cgImage(forProposedRect:nil,context:nil,hints:nil)! }
-let first=img(files[0]); let w=first.width,h=first.height
+let first=img(files[0]); let w=a.count > 5 ? Int(a[5])! : first.width, h=a.count > 5 ? Int(a[5])! : first.height
 let url=URL(fileURLWithPath:a[2]); try? FileManager.default.removeItem(at:url)
 let writer=try AVAssetWriter(outputURL:url,fileType:.mov); writer.shouldOptimizeForNetworkUse=true
 let q=Float(a[3])!, aq=Float(a[4])!
@@ -36,6 +37,7 @@ for (i,f) in files.enumerated(){ while !input.isReadyForMoreMediaData { Thread.s
  var pb:CVPixelBuffer?; CVPixelBufferPoolCreatePixelBuffer(nil,ad.pixelBufferPool!,&pb); let b=pb!
  CVPixelBufferLockBaseAddress(b,[])
  let ctx=CGContext(data:CVPixelBufferGetBaseAddress(b),width:w,height:h,bitsPerComponent:8,bytesPerRow:CVPixelBufferGetBytesPerRow(b),space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedFirst.rawValue|CGBitmapInfo.byteOrder32Little.rawValue)!
+ ctx.interpolationQuality = .high
  ctx.clear(CGRect(x:0,y:0,width:w,height:h)); ctx.draw(img(f),in:CGRect(x:0,y:0,width:w,height:h))
  CVPixelBufferUnlockBaseAddress(b,[])
  if !ad.append(b,withPresentationTime:CMTime(value:CMTimeValue(i),timescale:24)){ print("append failed",writer.error ?? ""); exit(1) } }
