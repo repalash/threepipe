@@ -61,7 +61,7 @@ export function opacityParamsKey(p: VolumeOpacityParams) {
 /**
  * GLSL for the kernels: `volOpacity(uvw)`, the opacity at a texture coordinate (per opacity unit distance) of the voxel
  * model (classify.glsl, the code the march uses), and `volTransmittance(alpha, units)`, what passes through a segment
- * `units` opacity unit distances long with it.
+ * `units` opacity unit distances long with it (`volOpticalDepth(alpha, units)`, its optical depth).
  */
 export const opacityKernelGLSL = `
 ${samplingGLSL}
@@ -94,6 +94,11 @@ float volOpacity(vec3 uvw) {
 }
 float volTransmittance(float alpha, float units) {
     return pow(max(1.0 - alpha, 0.0), uDensity * units);
+}
+// the optical depth of the same segment: volTransmittance = exp(-volOpticalDepth); an opaque sample is finite (about
+// 14 per opacity unit distance), so the depth stays a number
+float volOpticalDepth(float alpha, float units) {
+    return -uDensity * units * log(max(1.0 - alpha, 1e-6));
 }
 `
 
