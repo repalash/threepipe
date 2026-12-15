@@ -16,7 +16,12 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 ### Removed
 
-- `TiltLoadPlugin` — three.js r169 removed `TiltLoader` (Tilt Brush `.tilt` files)
+- `TiltLoadPlugin` (Tilt Brush `.tilt` files): three.js removed `TiltLoader` in r169, and the loader read its brush textures from a fixed `./textures/tiltbrush/` next to the page, so outside the three.js examples its strokes had no textures (a 404 for each). The upgrade lanes (r172 and later) remove it too
+
+### Added
+
+- `AmbientCGLoadPlugin` with `AmbientCGZipLoader`: an [ambientCG](https://ambientcg.com) zip with `fileExtension: 'acgzip'`. A material zip (like `Fabric087_1K-JPG.zip`) loads as a `PhysicalMaterial` with its maps (Color, NormalGL, or NormalDX with the green channel flipped, Roughness, Metalness, AmbientOcclusion, Opacity, Emission, Displacement with `displacementScale` 0), repeating, with the colour spaces set; an HDRI zip (like `NightEnvironmentHDRI011_1K.zip`) loads as its equirectangular `_HDR.exr` texture, for `viewer.setEnvironmentMap(url, {fileExtension: 'acgzip'})` or `viewer.load`, and is saved as a reference to the zip. Ported from cc0textures-threejs. `PolyhavenMaterialGLTFLoader` and `AmbientCGZipLoader` are exported, and the website guide (Loading files) documents both. Example: `examples/polyhaven-ambientcg-material-load`
+- `PolyhavenMaterialLoadPlugin` with `PolyhavenMaterialGLTFLoader` (`phmatgltf`, moved from core): a material glTF from Poly Haven's CDN loads its textures (the CDN keeps them in `Textures/<jpg|png>/<res>/<id>/`, not in the `textures/` folder the glTF names; the loader maps each url by that rule)
 
 ### Fixed
 
@@ -41,7 +46,7 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/extra-importers
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/extra-importers
 [0.2.7]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugins-extra-importers-0.2.7
 [0.2.5]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugins-extra-importers-0.2.5
 [0.2.4]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugins-extra-importers-0.2.4

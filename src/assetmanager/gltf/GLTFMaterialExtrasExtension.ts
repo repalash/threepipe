@@ -384,14 +384,18 @@ export class GLTFMaterialExtrasExtension {
 /**
  * Whether a glTF file was written with the three.js < r158 bump map scale (before three.js #26899 normalized `dFdx/dFdy` in `perturbNormalArb`),
  * for materials that have no own flag. threepipe <= 0.0.43 and webgi <= 0.12.0-dev.4 used r157.
- * Both wrote `asset.version` "2.001" from their r158 update and `asset.subversion` 1 from June 2025, so files without either and
- * written by three.js GLTFExporter are from before r158. Files re-written by another tool (glTF-Transform/draco drops `asset.subversion`) are
- * treated as modern unless the viewer config (WEBGI_viewer) says otherwise.
+ * Both wrote `asset.version` "2.001" from their r158 update and `asset.subversion` 1 from June 2025 (threepipe until November 2026:
+ * its bump mapped materials now carry their own flag), so files without either and written by three.js GLTFExporter are from
+ * before r158, unless they use `EXT_materials_bump`: three.js GLTFExporter writes it since r159, so such a file has the new
+ * scale. Files re-written by another tool (glTF-Transform/draco drops `asset.subversion`) are treated as modern unless the viewer
+ * config (WEBGI_viewer) says otherwise.
  */
 function isLegacyBumpScaleFile(json: any): boolean {
     const asset = json?.asset || {}
     if (asset.subversion !== undefined) return asset.subversion < 1
     if (parseFloat(asset.version) > 2) return false
+    // written by three.js r159 or later (the first GLTFExporter with EXT_materials_bump), after the r158 scale change
+    if (Array.isArray(json?.extensionsUsed) && json.extensionsUsed.includes(GLTFMaterialsBumpMapExtension.ExtMaterialsBumpExtension)) return false
     let vc: any
     for (const sc of json?.scenes || []) {
         if (sc?.extensions?.WEBGI_viewer) { vc = sc.extensions.WEBGI_viewer; break }

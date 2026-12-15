@@ -92,5 +92,5 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/tweakpane
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/tweakpane
 [0.8.1]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-tweakpane-0.8.1

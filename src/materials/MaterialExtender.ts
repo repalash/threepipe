@@ -98,12 +98,19 @@ export class MaterialExtender {
         return exts
     }
 
-    static UnregisterExtensions(material: IMaterial, customMaterialExtensions?: MaterialExtension[]) {
-        if (customMaterialExtensions) {
-            material.materialExtensions = material.materialExtensions?.filter((v)=>!customMaterialExtensions.includes(v)) || []
-            for (const ext of customMaterialExtensions) {
+    /**
+     * Removes the extensions of `customMaterialExtensions` from the `materialExtensions` of `material`, and recompiles
+     * the material (`needsUpdate`) when one was removed, so its shader changes go too. Returns the removed ones.
+     */
+    static UnregisterExtensions(material: IMaterial, customMaterialExtensions?: MaterialExtension[]): MaterialExtension[] {
+        const removed = customMaterialExtensions && material.materialExtensions?.filter(ext => customMaterialExtensions.includes(ext)) || []
+        if (removed.length) {
+            material.materialExtensions = material.materialExtensions.filter(ext => !removed.includes(ext))
+            for (const ext of removed) {
                 ext.onUnregister && ext.onUnregister(material)
             }
+            removeExtensionDefines(material, removed)
+            material.needsUpdate = true
         }
 
         if (!material.materialExtensions?.length && (material as any).__extListen) {
@@ -115,6 +122,27 @@ export class MaterialExtender {
 
             delete (material as any).__extListen
         }
+        return removed
+    }
+}
+
+/** The defines of an extension: the keys of its extraDefines and its ownedDefines. */
+function extensionDefineKeys(ext: MaterialExtension): string[] {
+    const own = getOrCall(ext.ownedDefines) ?? []
+    return ext.extraDefines ? [...Object.keys(ext.extraDefines), ...own] : own
+}
+
+/**
+ * Removes the defines of the removed extensions from the material, except the ones that an extension still on the
+ * material lists too (a define such as PERSPECTIVE_CAMERA is set by several).
+ */
+function removeExtensionDefines(material: IMaterial, removed: MaterialExtension[]) {
+    const defines = material.defines
+    if (!defines) return
+    const kept = new Set<string>()
+    for (const ext of material.materialExtensions || []) for (const key of extensionDefineKeys(ext)) kept.add(key)
+    for (const ext of removed) {
+        for (const key of extensionDefineKeys(ext)) if (!kept.has(key)) delete defines[key]
     }
 }
 
