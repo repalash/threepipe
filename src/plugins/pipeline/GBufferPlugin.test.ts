@@ -5,6 +5,8 @@
  * directly, with the parts of a renderer they use.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
+import type {WebGLProgramParametersWithUniforms, WebGLRenderer} from 'three'
+import type {GBufferMaterial} from './GBufferMaterial'
 
 let tp: any
 
@@ -243,6 +245,27 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(v.uniforms.alphaTest.value).toBe(0.5)
     })
 
+    test('the alpha cut takes the opacity of the source material, as the render', () => {
+        const {pass} = plugin()
+        const o = mesh(opaque({opacity: 0.5, alphaTest: 0.4}))
+        const v = pass.preprocessObject(o)
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        expect(v.uniforms.opacity.value).toBe(0.5)
+        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('vec4diffuseColor=vec4(1.,1.,1.,opacity);')
+        v.reset()
+        expect(v.uniforms.opacity.value).toBe(1)
+    })
+
+    test('the alpha hash of the source material is in the shader, with its vPosition (three\'s begin_vertex sets it)', () => {
+        const {p} = plugin()
+        const frag = p.material.fragmentShader.replace(/\s+/g, ''), vert = p.material.vertexShader.replace(/\s+/g, '')
+        expect(frag).toContain('#include<alphahash_pars_fragment>')
+        expect(frag).toContain('#include<alphahash_fragment>')
+        expect(frag).toContain('#ifdefUSE_ALPHAHASHvaryingvec3vPosition;')
+        expect(vert).toContain('#ifdefUSE_ALPHAHASHvaryingvec3vPosition;')
+    })
+
     test('a new extension on the shared material drops the variants; removing the plugin disposes them', () => {
         const {p, pass} = plugin()
         const o = mesh(opaque())
@@ -260,5 +283,36 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         v2.addEventListener('dispose', () => disposed2++)
         p.onRemove(p._viewer)
         expect(disposed2).toBe(1)
+    })
+})
+
+describe('GBufferMaterial of fat lines', {timeout}, () => {
+    // createLineGBufferMaterial copies the declarations after `#glMarker importsEnd` into the line's own shader, which
+    // already has `uniform float opacity`: a second one does not compile (redefinition)
+    test('the merged fragment shader declares opacity once', async() => {
+        const {createLineGBufferMaterial} = await import('../../utils/line-material')
+        const line = new tp.LineSegments2(new tp.LineSegmentsGeometry(), new tp.LineMaterial2())
+        const m = createLineGBufferMaterial(line) as GBufferMaterial
+        const shader = {vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: {...m.uniforms}, defines: {...m.defines}}
+        // the parts of the program parameters that the merge reads and writes
+        m.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, {} as WebGLRenderer)
+        expect(shader.fragmentShader).toContain('IS_DEPTH_MATERIAL') // merged
+        expect(shader.fragmentShader.match(/uniform\s+float\s+opacity\s*;/g)).toHaveLength(1)
+    })
+    // the line's <common> declares vPosition with USE_ALPHAHASH: the G-buffer shader's own declaration is not merged
+    test('the merged shaders take vPosition from the line\'s common, not a second declaration', async() => {
+        const {createLineGBufferMaterial} = await import('../../utils/line-material')
+        const line = new tp.LineSegments2(new tp.LineSegmentsGeometry(), new tp.LineMaterial2())
+        const m = createLineGBufferMaterial(line) as GBufferMaterial
+        const shader = {vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: {...m.uniforms}, defines: {...m.defines}}
+        m.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, {} as WebGLRenderer)
+        for (const source of [shader.vertexShader, shader.fragmentShader]) {
+            expect(source).toContain('IS_DEPTH_MATERIAL') // merged
+            expect(source).toContain('#include <common>')
+            expect(source).not.toMatch(/varying\s+vec3\s+vPosition\s*;/)
+        }
+        // the G-buffer shader of meshes, which does not include common, still declares it
+        expect(m.vertexShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
+        expect(m.fragmentShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
     })
 })
