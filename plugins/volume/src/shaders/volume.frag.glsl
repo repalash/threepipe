@@ -61,7 +61,7 @@ uniform mat4 modelViewMatrix;
 uniform mat4 projectionMatrix;
 
 #ifdef VOL_SHADOWS
-uniform highp sampler3D uLightMap; // LightVolume: transmittance toward the shadow light
+uniform highp sampler3D uLightMap; // LightVolume: optical depth toward the shadow light (encoded, lightDepth.ts)
 uniform float uLightReady;
 uniform mat3 uLightPerm;           // texture coordinate to light volume coordinate (its axes are permuted)
 uniform vec3 uLightOffset;         // shadow bias toward the light, in texture coordinates
@@ -518,7 +518,7 @@ vec3 volGradient(vec3 uvw) {
 
 float volShadow(vec3 uvw, int type, int index) {
     #ifdef VOL_SHADOWS
-    if (uLightReady > 0.5 && type == uShadowLightType && index == uShadowLightIndex) return texture(uLightMap, uLightPerm * (uvw + uLightOffset)).r;
+    if (uLightReady > 0.5 && type == uShadowLightType && index == uShadowLightIndex) return exp(-volDecodeLightDepth(texture(uLightMap, uLightPerm * (uvw + uLightOffset)).r));
     #endif
     return 1.0;
 }
