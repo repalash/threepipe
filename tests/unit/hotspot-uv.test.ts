@@ -709,6 +709,44 @@ describe('ProjectedDecalsPlugin', () => {
     })
 })
 
+describe('ProjectedDecalsPlugin placement', () => {
+    test('a parent with its own transform (as modelRootScale): the projector is still where it was asked, in world space', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        const root = new tp.Object3D2()
+        root.scale.setScalar(0.01)
+        root.position.set(5, 0, 0)
+        root.updateMatrixWorld(true)
+        const p = plugin.addProjector(new Vector3(1, 2, 3), new Vector3(0, 0, 1), {size: 2, parent: root, trackUndo: false})
+        expect(p.parent).toBe(root)
+        p.updateMatrixWorld(true)
+        const pos = new Vector3(), scale = new Vector3()
+        p.matrixWorld.decompose(pos, new tp.Quaternion(), scale)
+        expect(pos.toArray().map(x => +x.toFixed(6))).toEqual([1, 2, 3])
+        expect(scale.x).toBeCloseTo(2)
+        expect(new Vector3().setFromMatrixColumn(p.matrixWorld, 2).normalize().z).toBeCloseTo(1)
+    })
+
+    test('a click adds a projector, a hover does not; the normal is right under a scale that is not uniform', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const added: any[] = []
+        plugin.addProjector = ((point: Vector3, normal: Vector3) => added.push(normal.clone())) as any
+        const mesh = new tp.Mesh2(new PlaneGeometry(1, 1), new tp.PhysicalMaterial())
+        mesh.scale.set(20, 1, 1)
+        mesh.updateMatrixWorld(true)
+        const hit = (kind: 'select' | 'hover') => (plugin as any)._onHit({kind, time: 0, intersects: {selectedObject: mesh, intersect: {object: mesh, point: new Vector3(), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}, intersects: [], mouse: new tp.Vector2()}})
+        hit('hover')
+        expect(added.length).toBe(0)
+        hit('select')
+        expect(added.length).toBe(1)
+        // the world normal of a face with local normal (0.71, 0, 0.71) under scale (20, 1, 1): (0.05, 0, 1) normalized
+        expect(added[0].x).toBeCloseTo(0.05, 2)
+        expect(added[0].z).toBeCloseTo(0.9987, 3)
+    })
+})
+
 describe('ProjectedDecalsPlugin enabled', () => {
     test('setting enabled marks the materials and the viewer dirty', () => {
         const plugin = new tp.ProjectedDecalsPlugin()
