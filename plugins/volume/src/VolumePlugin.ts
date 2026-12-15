@@ -26,7 +26,7 @@ import {volumeGLTFExtension} from './gltf'
  * frame is not still.
  *
  * Volumes themselves are scene objects ({@link VolumeObject}) and can be created and shown without this plugin;
- * the load plugins (like {@link NRRDLoadPlugin}, {@link NIfTILoadPlugin} and {@link MetaImageLoadPlugin}) add it as a dependency.
+ * the load plugins (like {@link NRRDLoadPlugin}, {@link NIfTILoadPlugin}, {@link MetaImageLoadPlugin} and {@link DICOMLoadPlugin}) add it as a dependency.
  *
  * While the camera or a setting changes, volumes march with their `interactiveSamplingRate`. When the frame is
  * still, one more frame is rendered at the full `samplingRate` (and `ProgressivePlugin`, if added, then averages the

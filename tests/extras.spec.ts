@@ -217,3 +217,4 @@ test('volume-fractal', async({page}) => expect(page).toHaveTitle('Volume Fractal
 test('volume-transfer-function', async({page}) => expect(page).toHaveTitle('Volume Transfer Function'))
 test('volume-mri', async({page}) => expect(page).toHaveTitle('Volume MRI'))
 test('volume-labels', async({page}) => expect(page).toHaveTitle('Volume Labels'))
+test('volume-dicom', async({page}) => expect(page).toHaveTitle('Volume DICOM'))

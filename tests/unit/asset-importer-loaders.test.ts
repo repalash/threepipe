@@ -39,6 +39,94 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('scan.niixgz')).toBeUndefined()
     })
 
+    it('a group read from an archive loaded from a url gets the archive as its rootPath', async() => {
+        const seen: any[] = []
+        class GroupLoader extends LoaderA {
+            async loadGroupAsync(files: Map<string, Blob>) {
+                return {files: [...files.keys()]}
+            }
+            transform(res: any, options: any) {
+                seen.push(options.rootPath)
+                return res
+            }
+        }
+        const importer = new tp.AssetImporter()
+        const group = new tp.Importer(GroupLoader, ['dcm'], [], true)
+        group.group = async(files) => [{path: 'study', files: [...files.keys()]}]
+        importer.addImporter(group)
+        const file = (name: string) => Object.assign(new File([new Uint8Array(4)], name), {ext: 'dcm'})
+        // the zip loader's map, with the url it was loaded from
+        const zip = new Map<string, any>([['a.dcm', file('a.dcm')], ['b.dcm', file('b.dcm')]]) as any
+        zip.__rootPath = 'https://example.com/study.zip'
+        await importer.importFiles(zip, {})
+        expect(seen).toEqual(['https://example.com/study.zip'])
+        // a rootPath given wins; dropped files (no url) have none
+        await importer.importFiles(zip, {rootPath: 'https://example.com/other.zip'} as any)
+        await importer.importFiles(new Map([['c.dcm', file('c.dcm')]]), {})
+        expect(seen.slice(1)).toEqual(['https://example.com/other.zip', undefined])
+    })
+
+    it('loads files claimed by an importer as one asset (IImporter.group), the rest one by one', async() => {
+        const groupLoads: string[][] = []
+        class SliceLoader extends LoaderA {
+            async loadAsync(url: string) {
+                return {single: url}
+            }
+            async loadGroupAsync(files: Map<string, Blob>) {
+                const names = [...files.keys()]
+                groupLoads.push(names)
+                return {slices: names, bytes: (await Promise.all([...files.values()].map(f => f.arrayBuffer()))).map(b => b.byteLength)}
+            }
+        }
+        class OtherLoader extends LoaderB {
+            async loadAsync(url: string) {
+                return {other: url}
+            }
+        }
+        const importer = new tp.AssetImporter()
+        const slices = new tp.Importer(SliceLoader, ['slice'], [], true)
+        // claims the files without an extension and .slice files of the folder 'scan', as one group
+        slices.group = async(files) => {
+            const paths = [...files.keys()].filter(p => p.startsWith('scan/'))
+            return paths.length ? [{path: 'scan', files: paths}] : []
+        }
+        importer.addImporter(slices, new tp.Importer(OtherLoader, ['xyz'], [], true))
+        const file = (name: string, n: number) => Object.assign(new File([new Uint8Array(n)], name), {ext: name.includes('.') ? name.split('.').pop() : undefined})
+        const files = new Map<string, any>([
+            ['scan/IM0001', file('scan/IM0001', 3)], ['scan/IM0002', file('scan/IM0002', 4)], ['scan/a.slice', file('scan/a.slice', 5)],
+            ['model.xyz', file('model.xyz', 1)],
+        ])
+        const states: string[] = []
+        importer.addEventListener('importFile', (e: any) => e.path === 'scan' && states.push(e.state))
+        const res = await importer.importFiles(files, {processRaw: false})
+        // the group's load ends with done (it does not go through the loading manager)
+        expect(states.at(-1)).toBe('done')
+        expect(groupLoads).toEqual([['scan/IM0001', 'scan/IM0002', 'scan/a.slice']])
+        expect(res.get('scan')).toEqual([{slices: ['scan/IM0001', 'scan/IM0002', 'scan/a.slice'], bytes: [3, 4, 5]}])
+        expect(res.has('scan/a.slice')).toBe(false) // claimed: not loaded on its own
+        expect(res.get('model.xyz')?.[0]).toMatchObject({other: expect.any(String)})
+    })
+
+    it('an extension allowlist applies to the files of groups too', async() => {
+        const groups: string[][] = []
+        const importer = new tp.AssetImporter()
+        const slices = new tp.Importer(LoaderA, ['slice'], [], true)
+        slices.group = async(files) => {
+            groups.push([...files.keys()])
+            return []
+        }
+        importer.addImporter(slices)
+        ;(importer as any)._loadFile = async() => undefined
+        const file = (name: string) => Object.assign(new File([''], name), {ext: name.includes('.') ? name.split('.').pop() : undefined})
+        await importer.importFiles(new Map([['scan/a.slice', file('scan/a.slice')], ['scan/IM0001', file('scan/IM0001')], ['m.glb', file('m.glb')]]) as any, {allowedExtensions: ['glb']})
+        expect(groups).toEqual([['m.glb']])
+        await importer.importFiles(new Map([['scan/a.slice', file('scan/a.slice')]]) as any, {allowedExtensions: ['slice']})
+        expect(groups[1]).toEqual(['scan/a.slice'])
+        // browser File objects (no ext yet): the extension is found from the name first
+        await importer.importFiles(new Map([['scan/b.slice', new File([''], 'b.slice')], ['m.glb', new File([''], 'm.glb')]]) as any, {allowedExtensions: ['slice']})
+        expect(groups[2]).toEqual(['scan/b.slice'])
+    })
+
     it('importFiles loads a two-part extension (nii.gz) dropped with other root files', async() => {
         const importer = new tp.AssetImporter()
         importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true))
@@ -50,6 +138,14 @@ describe('AssetImporter loaders', () => {
         const file = (name: string) => Object.assign(new File([''], name), {ext: name.split('.').pop()})
         await importer.importFiles(new Map([['a.nii', file('a.nii')], ['b.nii.gz', file('b.nii.gz')]]) as any)
         expect(loaded.sort()).toEqual(['a.nii', 'b.nii.gz'])
+    })
+
+    it('registerFile picks the loader by the mime of a file without an extension', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['abc'], ['application/x-abc'], true))
+        const file = Object.assign(new File([''], 'scan'), {mime: 'application/x-abc'})
+        expect(importer.registerFile('scan', file)).toBeInstanceOf(LoaderA)
+        importer.unregisterFile('scan')
     })
 
     it('does not use the loader of a removed importer', () => {

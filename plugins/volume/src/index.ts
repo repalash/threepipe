@@ -10,6 +10,7 @@
  * - {@link NRRDLoadPlugin}: `.nrrd` files through the three.js `NRRDLoader`.
  * - {@link NIfTILoadPlugin}: NIfTI files (`.nii`, `.nii.gz`).
  * - {@link MetaImageLoadPlugin}: MetaImage files (`.mha`, `.mhd`).
+ * - {@link DICOMLoadPlugin}: DICOM series and multi-frame files.
  * - Derived fields, computed on the GPU: {@link MinMaxBlocks}, {@link EmptySpaceMap}, {@link GradientField},
  *   {@link LightVolume} (shadows), {@link AmbientOcclusionVolume}, and
  *   {@link DerivedField} / {@link VolumeKernel} for your own.
@@ -40,6 +41,12 @@ export type {NIfTILoadOptions} from './loaders/NIfTILoadPlugin'
 export {MetaImageLoadPlugin} from './loaders/MetaImageLoadPlugin'
 export type {MetaImageLoadOptions} from './loaders/MetaImageLoadPlugin'
 export type {VolumeLoadOptions} from './loaders/common'
+export {DICOMLoadPlugin} from './loaders/DICOMLoadPlugin'
+export type {DICOMLoadOptions} from './loaders/DICOMLoadPlugin'
+export {parseDicomImage, buildDicomSeries, readDicomSeries, registerDicomDecoder, getDicomDecoder, isDicom, DICOM_NATIVE_SYNTAXES, DICOM_RLE_SYNTAX} from './loaders/dicom/dicom'
+export type {DicomImage, DicomFrame, DicomSeries, DicomSeriesInfo, DicomDecoder, DicomFrameInfo} from './loaders/dicom/dicom'
+export {dicomCodecs, registerDefaultDicomDecoders} from './loaders/dicom/codecs'
+export {decodeDicomRle} from './loaders/dicom/rle'
 export {readMetaImage, parseMetaImageHeader, metaImageDataFile} from './loaders/metaImage'
 export type {MetaImageHeader, ReadMetaImageOptions} from './loaders/metaImage'
 export {readNifti, parseNiftiHeader, niftiAffine, niftiScale, niftiUnits, NIFTI_INTENT_LABEL} from './loaders/nifti'
