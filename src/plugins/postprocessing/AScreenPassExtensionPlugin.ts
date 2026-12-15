@@ -53,7 +53,7 @@ export abstract class AScreenPassExtensionPlugin<TE extends AViewerPluginEventMa
         return this.uiConfig
     }
 
-    computeCacheKey = (_: IMaterial) => this.isDisabled() ? '0' : '1'
+    computeCacheKey = (_: IMaterial): string => this.isDisabled() ? '0' : '1'
 
     isCompatible(_: IMaterial): boolean {
         return true // (material as MeshStandardMaterial2).isMeshStandardMaterial2
