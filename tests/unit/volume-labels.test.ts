@@ -229,3 +229,25 @@ describe('review fixes (#250)', () => {
         m.dispose()
     })
 })
+
+describe('review fixes (#250, fifth pass)', () => {
+    test('a shared material sets labels-only per volume, also while the label colours are built', () => {
+        const seg = new VolumeData({data: new Uint8Array([0, 1, 1, 0, 0, 2, 0, 0]), size: [2, 2, 2], name: 'seg'})
+        seg.labelMap = true
+        const scan = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'scan'})
+        const labelsOnly = new VolumeObject(seg)
+        const m = labelsOnly.material
+        m.labelField = 'seg'
+        const plain = new VolumeObject(scan, {material: m})
+        const renderer = {getRenderTarget: () => null, getDrawingBufferSize: (v: any) => v.set(1, 1), extensions: {has: () => true}} as any
+        const draw = (o: VolumeObject) => m.onBeforeRender(renderer, null as any, {near: 0.1, far: 10} as any, o.geometry, o, null as any)
+        const u = m.uniforms as any
+        draw(labelsOnly)
+        expect(u.uLabelsOnly.value).toBe(1)
+        draw(plain)
+        expect(u.uLabelsOnly.value).toBe(0)
+        expect(u.uLabelReady.value).toBe(0)
+        labelsOnly.dispose()
+        plain.dispose()
+    })
+})
