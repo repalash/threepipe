@@ -316,3 +316,40 @@ describe('GBufferMaterial of fat lines', {timeout}, () => {
         expect(m.fragmentShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
     })
 })
+
+describe('GBufferPlugin disabled', {timeout}, () => {
+    test('the unpack extension gives no G-buffer defines while the plugin is disabled, and asks its materials to compile again', () => {
+        const {p} = plugin()
+        const ext = p.unpackExtension
+        let dirty = 0
+        ext.setDirty = () => dirty++
+        const defines = () => Object.fromEntries(Object.entries(ext.extraDefines).map(([k, v]: [string, any]) => [k, typeof v === 'function' ? v() : v]))
+        // the viewer's preRender of a frame
+        const frame = () => p._viewerListeners.preRender()
+        frame()
+        // (the target of this test has one texture: no flags)
+        expect(defines().HAS_NORMAL_DEPTH_BUFFER).toBe(1)
+        expect(defines().HAS_GBUFFER).toBe(1)
+        expect(dirty).toBe(0)
+        // disabled: the pass does not draw, so the textures hold an old frame or nothing
+        p.enabled = false
+        frame()
+        expect(defines()).toEqual({HAS_NORMAL_DEPTH_BUFFER: undefined, GBUFFER_HAS_DEPTH_TEXTURE: undefined, GBUFFER_HAS_FLAGS: undefined, HAS_GBUFFER: undefined})
+        expect(dirty).toBe(1)
+        // the next frame: nothing to compile
+        frame()
+        expect(dirty).toBe(1)
+        p.enabled = true
+        frame()
+        expect(defines().HAS_NORMAL_DEPTH_BUFFER).toBe(1)
+        expect(dirty).toBe(2)
+        // disabled by another plugin, then enabled
+        p.disable('test')
+        frame()
+        expect(defines().HAS_GBUFFER).toBe(undefined)
+        p.enable('test')
+        frame()
+        expect(defines().HAS_GBUFFER).toBe(1)
+        expect(dirty).toBe(4)
+    })
+})

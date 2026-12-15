@@ -197,6 +197,22 @@ export class GBufferPlugin
     //     this.setDirty()
     // }
 
+    /** Whether the pass draws the G-buffer (the plugin is not disabled): the unpack extension gives its defines only then */
+    private _drawn = true
+
+    protected _viewerListeners = {
+        // before the render of a frame (also while disabled: then the pass's beforeRender is not called): the defines of
+        // the unpack extension follow whether the pass draws; a change compiles the materials and passes that use it
+        // again, with or without the G-buffer
+        preRender: () => {
+            const drawn = !this.isDisabled()
+            if (drawn === this._drawn) return
+            this._drawn = drawn
+            this.unpackExtension.setDirty?.()
+        },
+    }
+
+
     unpackExtension: MaterialExtension = {
         /**
          * Use this in shader to get the snippet
@@ -223,13 +239,15 @@ export class GBufferPlugin
             tGBufferFlags: ()=>({value: this.flagsTexture}),
             tGBufferDepthTexture: ()=>({value: this.depthTexture}),
         },
+        // none while the plugin is disabled: its pass does not draw, so its textures hold an old frame or nothing (on
+        // some GPUs, uninitialised memory), and a shader that read them would get garbage
         extraDefines: {
             // ['GBUFFER_PACKING']: BasicDepthPacking,
-            ['HAS_NORMAL_DEPTH_BUFFER']: ()=>this.normalDepthTexture ? 1 : undefined,
-            ['GBUFFER_HAS_DEPTH_TEXTURE']: ()=>this.depthTexture ? 1 : undefined,
-            ['GBUFFER_HAS_FLAGS']: ()=>this.flagsTexture ? 1 : undefined,
+            ['HAS_NORMAL_DEPTH_BUFFER']: ()=>this._drawn && this.normalDepthTexture ? 1 : undefined,
+            ['GBUFFER_HAS_DEPTH_TEXTURE']: ()=>this._drawn && this.depthTexture ? 1 : undefined,
+            ['GBUFFER_HAS_FLAGS']: ()=>this._drawn && this.flagsTexture ? 1 : undefined,
             // ['HAS_FLAGS_BUFFER']: ()=>this.flagsTexture ? 1 : undefined,
-            ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.normalDepthTexture ? 1 : undefined,
+            ['HAS_GBUFFER']: ()=>this._drawn && this.isPrimaryGBuffer && this.normalDepthTexture ? 1 : undefined,
             // LINEAR_DEPTH: 1, // to tell that the depth is linear. todo; see SSAOPlugin. also add support in DepthBufferPlugin?
         },
         priority: 100,
