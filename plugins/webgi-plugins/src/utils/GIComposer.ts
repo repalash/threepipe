@@ -56,6 +56,9 @@ export class GIComposer {
     private _providers: GIEnvProvider[] = []
     // uniforms of all providers, updated in place
     private _uniforms: NonNullable<MaterialExtension['extraUniforms']> = {}
+    // last uniform object of each name, the materials bind them only when compiling
+    private _bound = new Map<string, unknown>()
+    private _uniformsGen = 0
 
     private constructor(private _viewer: ThreeViewer) {}
 
@@ -87,6 +90,12 @@ export class GIComposer {
         this._providers.sort((a, b) => b.priority - a.priority)
         for (const k of Object.keys(this._uniforms)) delete this._uniforms[k]
         for (const p of this._providers) Object.assign(this._uniforms, p.uniforms ?? {})
+        let changed = false
+        for (const [k, u] of Object.entries(this._uniforms)) {
+            if (this._bound.has(k) && this._bound.get(k) !== u) changed = true
+            this._bound.set(k, u)
+        }
+        if (changed) this._uniformsGen++ // recompile to bind the new objects
         this.materialExtension.setDirty?.()
         this._viewer.setDirty()
     }
@@ -177,7 +186,7 @@ reflectedLight.indirectSpecular *= giSpecVisibility;
                 if (p.onObjectRender && p.isActive() && (!p.appliesTo || p.appliesTo(material))) p.onObjectRender(object, material, renderer)
             }
         },
-        computeCacheKey: (material) => 'gic' + JSON.stringify(this._active(material as IMaterial).map(p => [p.id,
+        computeCacheKey: (material) => 'gic' + this._uniformsGen + JSON.stringify(this._active(material as IMaterial).map(p => [p.id,
             (p.includesOcclusion?.() ? 'o' : '') + (p.includesBounce?.() ? 'b' : '') + (p.specularOcclusion?.() ? 's' : '') +
             (p.fragmentSample ? 'e' : '') + (p.fragmentOcclusion ? 'v' : ''), p.cacheKey?.() ?? ''])),
         uuid: 'GIComposer',

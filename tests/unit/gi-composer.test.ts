@@ -61,7 +61,7 @@ test('environment light by priority, occlusion as the minimum; the define and th
     for (const p of [a, b, off, v]) c.register(p)
     expect(ext.extraDefines.GI_COMPOSER()).toBe(1)
     const material = {}
-    expect(ext.computeCacheKey(material)).toBe('gic[["b","se",""],["a","oe",""],["v","v",""]]')
+    expect(ext.computeCacheKey(material)).toBe('gic0[["b","se",""],["a","oe",""],["v","v",""]]')
     c.register(envProvider('ao', 0))
     expect(ext.computeCacheKey(material)).not.toContain('"aoe"')
     expect(ext.computeCacheKey(material)).toContain('["ao","e",""]')
@@ -113,8 +113,8 @@ test('a provider applies only to the materials it accepts', () => {
     const p = envProvider('opaque', 1, {appliesTo: (m: any) => !m.transparent, onObjectRender})
     c.register(p)
     const opaque = {transparent: false}, glass = {transparent: true}
-    expect(ext.computeCacheKey(opaque)).toBe('gic[["opaque","e",""]]')
-    expect(ext.computeCacheKey(glass)).toBe('gic[]')
+    expect(ext.computeCacheKey(opaque)).toBe('gic0[["opaque","e",""]]')
+    expect(ext.computeCacheKey(glass)).toBe('gic0[]')
     const s = shader()
     ext.shaderExtender(s, glass)
     expect(s.fragmentShader).not.toContain('opaqueScale')
@@ -175,4 +175,24 @@ test('setDirty re-sorts by priority and rebuilds the uniforms from the providers
     c.unregister(a)
     expect(Object.keys(uniforms)).toEqual(['bScale'])
     c.unregister(b)
+})
+
+test('a new uniform object for a name changes the cache key, so the materials bind it', () => {
+    const c = GIComposer.Get(mockViewer())
+    const material = new tp.PhysicalMaterial()
+    const ext = c.materialExtension
+    const a = envProvider('a', 1, {uniforms: {aScale: {value: 1}}})
+    c.register(a)
+    const key = ext.computeCacheKey(material)
+    expect(ext.extraUniforms.aScale).toBe(a.uniforms.aScale)
+    c.setDirty()
+    expect(ext.computeCacheKey(material)).toBe(key)
+    a.uniforms.aScale = {value: 2}
+    c.setDirty()
+    expect(ext.computeCacheKey(material)).not.toBe(key)
+    // the same provider again as a new instance
+    const key2 = ext.computeCacheKey(material)
+    c.unregister(a)
+    c.register(envProvider('a', 1, {uniforms: {aScale: {value: 1}}}))
+    expect(ext.computeCacheKey(material)).not.toBe(key2)
 })
