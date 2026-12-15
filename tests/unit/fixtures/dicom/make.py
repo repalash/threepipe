@@ -112,6 +112,30 @@ out['enhanced.dcm'] = {'size': [NX, NY, NZ], 'spacing': [0.6, 0.9, 1.25], 'origi
                        'direction': np.eye(3).tolist(), 'min': float(a.min()), 'max': float(a.max()), 'v': float(a[2, 3, 4]),
                        'idx': 4 + 3 * NX + 2 * NX * NY}
 
+# Enhanced multi-frame over time: 3 positions x 2 time points, TemporalPositionIndex (UL) in each frame's
+# FrameContentSequence; at the first position the time points are stored in the other order, so matching frames by
+# their order mixes them. Each frame holds 100 * t + position.
+ds = base(EnhancedCTImageStorage, generate_uid(), ExplicitVRLittleEndian)
+order = [(0, 2), (0, 1), (1, 1), (1, 2), (2, 1), (2, 2)]  # (position, time point)
+ds.NumberOfFrames = len(order)
+ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 16, 15, 0
+shared = Dataset()
+pm = Dataset(); pm.PixelSpacing = [1, 1]; pm.SliceThickness = 2
+po = Dataset(); po.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
+shared.PixelMeasuresSequence = [pm]; shared.PlaneOrientationSequence = [po]
+ds.SharedFunctionalGroupsSequence = [shared]
+per = []
+for pos, t in order:
+    f = Dataset()
+    pp = Dataset(); pp.ImagePositionPatient = [0.0, 0.0, 2.0 * pos]; f.PlanePositionSequence = [pp]
+    fc = Dataset(); fc.TemporalPositionIndex = t; f.FrameContentSequence = [fc]
+    per.append(f)
+ds.PerFrameFunctionalGroupsSequence = per
+ds.PixelData = np.stack([np.full((NY, NX), 100 * t + pos) for pos, t in order]).astype(np.uint16).tobytes()
+ds.save_as('enhanced_time.dcm', enforce_file_format=True)
+# not read by ITK (one volume per file there): the test checks the values of each time point
+assert pydicom.dcmread('enhanced_time.dcm').PerFrameFunctionalGroupsSequence[0].FrameContentSequence[0]['TemporalPositionIndex'].VR == 'UL'
+
 # the same CT series in the compressed lossless transfer syntaxes, written by GDCM (pip install python-gdcm): the
 # browser test decodes them with the codecs fetched on demand and compares with 'ct'
 try:

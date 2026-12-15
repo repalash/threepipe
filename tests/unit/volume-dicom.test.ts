@@ -93,3 +93,29 @@ describe('review fixes (#358)', () => {
         for (let i = 0; i < 3; i++) for (let a = 0; a < 3; a++) expect(s.origin![a] + k[a] * s.spacing[2] * i).toBeCloseTo(s.frames[i].position![a], 6)
     })
 })
+
+describe('review fixes (#358, fourth pass)', () => {
+    test('enhanced frames over time split by TemporalPositionIndex (UL), whatever their order', async() => {
+        const img = parseDicomImage(buffer('enhanced_time.dcm'), 'enhanced_time.dcm')!
+        const series = buildDicomSeries([img])
+        expect(series.length).toBe(2)
+        for (const s of series) {
+            const d = await readDicomSeries(s)
+            const v = d.data as any
+            const n = d.size[0] * d.size[1]
+            // one time point per volume: 100 * t + position, positions 0, 1, 2 along z
+            const t = Math.floor(v[0] / 100)
+            expect([0, 1, 2].map(z => v[z * n])).toEqual([0, 1, 2].map(z => 100 * t + z))
+        }
+    })
+
+    test('each volume of a file keeps its series index', async() => {
+        const {DICOMLoadPlugin} = await import('../../plugins/volume/src/loaders/DICOMLoadPlugin')
+        const Loader = (new DICOMLoadPlugin() as any)._importer.cls
+        const loader = new Loader()
+        const img = parseDicomImage(buffer('enhanced_time.dcm'), 'enhanced_time.dcm')!
+        const all = await loader.transform({images: [img]}, {volumeDataOnly: true})
+        expect(all.map((d: any) => d.fieldIndex)).toEqual([0, 1])
+        expect((await loader.transform({images: [img]}, {volumeDataOnly: true, fieldIndex: 1})).fieldIndex).toBe(1)
+    })
+})

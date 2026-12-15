@@ -176,7 +176,7 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
     const temporal = ds.intString('x00200100')
     for (let i = 0; i < nFrames; i++) {
         const content = fg(i, 'x00209111') // FrameContentSequence
-        const time = content?.intString('x00209128') ?? temporal // TemporalPositionIndex
+        const time = content?.uint32('x00209128') ?? temporal // TemporalPositionIndex (UL, binary)
         const stackKey = echo !== undefined || time !== undefined ? `${echo ?? ''}/${time ?? ''}` : undefined
         // rescale: per frame (enhanced), else the file's
         const vt = fg(i, 'x00289145') // PixelValueTransformationSequence
