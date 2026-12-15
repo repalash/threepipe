@@ -341,6 +341,34 @@ describe('HotspotUVPlugin', () => {
         }
     })
 
+    test('a geometry shared with a mesh without a layout is still mapped for the mesh with one', () => {
+        const {plugin} = setup()
+        const geometry = new tp.BoxGeometry(1, 1, 1)
+        const plain = new tp.Mesh2(geometry, new tp.PhysicalMaterial()) // first in the traversal, no layout
+        const hot = new tp.PhysicalMaterial()
+        plugin.setLayout(hot, layout())
+        const mesh = new tp.Mesh2(geometry, hot)
+        const root = new tp.Object3D2()
+        root.add(plain, mesh)
+        expect(plugin.apply(root)).toBe(1)
+    })
+
+    test('flipY from the atlas the material has, also without a color map; the options can set it', () => {
+        const {plugin} = setup()
+        const normal = new tp.Texture()
+        normal.flipY = false // a glTF texture
+        const material = new tp.PhysicalMaterial({normalMap: normal})
+        plugin.setLayout(material, layout())
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), material)
+        plugin.apply(mesh)
+        const expected = tp.hotspotUV(new tp.BoxGeometry(1, 1, 1), layout(), {flipY: false, matrix: mesh.matrixWorld}).geometry.getAttribute('uv')
+        expect(Array.from(mesh.geometry.getAttribute('uv').array)).toEqual(Array.from(expected.array))
+        const mesh2 = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), material)
+        plugin.apply(mesh2, {flipY: true})
+        const expected2 = tp.hotspotUV(new tp.BoxGeometry(1, 1, 1), layout(), {flipY: true, matrix: mesh2.matrixWorld}).geometry.getAttribute('uv')
+        expect(Array.from(mesh2.geometry.getAttribute('uv').array)).toEqual(Array.from(expected2.array))
+    })
+
     test('a layout in the options maps every mesh, without layouts on the materials', () => {
         const {plugin} = setup()
         const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial())

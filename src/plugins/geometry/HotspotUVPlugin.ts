@@ -8,7 +8,7 @@ import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import {HotspotLayout, hotspotUV, HotspotUVOptions} from './helpers/HotspotUV'
 import {HotspotGuideOptions, hotspotGuideSVG, hotspotLayoutPresets} from './helpers/HotspotLayouts'
 
-export interface HotspotUVApplyOptions extends Omit<HotspotUVOptions, 'matrix' | 'materialIndices' | 'flipY'> {
+export interface HotspotUVApplyOptions extends Omit<HotspotUVOptions, 'matrix' | 'materialIndices'> {
     /**
      * Map every triangle with this layout. Without it, the triangles of each material that has a layout
      * (`material.userData.hotspotLayout`) are mapped with that layout, and the others are left as they are.
@@ -115,18 +115,17 @@ export class HotspotUVPlugin extends AViewerPluginSync {
             const geometry = o.geometry
             // instanced geometries (like the ones of fat lines) have positions of another kind
             if (!geometry || !(o as any).isMesh || (geometry as any).isInstancedBufferGeometry || done.has(geometry) || !geometry.getAttribute('position')) return
-            done.add(geometry)
             const materials: (IMaterial | undefined)[] = Array.isArray(o.material) ? o.material : [o.material]
 
             // one run per layout, each maps the triangles of the materials that have it
             const runs: {layout: HotspotLayout, materialIndices?: number[], flipY: boolean}[] = []
             if (options.layout) {
-                runs.push({layout: options.layout, flipY: materials[0]?.map?.flipY ?? true})
+                runs.push({layout: options.layout, flipY: textureFlipY(materials[0])})
             } else {
                 materials.forEach((material, i) => {
                     const layout = this.getLayout(material)
                     if (!layout) return
-                    const flipY = material?.map?.flipY ?? true
+                    const flipY = textureFlipY(material)
                     const run = runs.find(r => r.layout === layout && r.flipY === flipY)
                     if (run) run.materialIndices!.push(i)
                     else runs.push({layout, materialIndices: [i], flipY})
@@ -134,7 +133,8 @@ export class HotspotUVPlugin extends AViewerPluginSync {
                 // a single (not array) material is used for all the triangles, whatever their groups say
                 if (!Array.isArray(o.material) && runs.length) runs[0].materialIndices = undefined
             }
-            if (!runs.length) return
+            if (!runs.length) return // a later mesh with this geometry may have a layout
+            done.add(geometry)
 
             let result: BufferGeometry = geometry
             for (const run of runs) {
@@ -147,7 +147,7 @@ export class HotspotUVPlugin extends AViewerPluginSync {
                     ...options,
                     matrix: o.matrixWorld,
                     materialIndices: run.materialIndices,
-                    flipY: run.flipY,
+                    flipY: options.flipY ?? run.flipY,
                 }).geometry
             }
             changes.push({geometry, before: getGeometryData(geometry), after: getGeometryData(result)})
@@ -263,6 +263,20 @@ export class HotspotUVPlugin extends AViewerPluginSync {
         const blob = new Blob([JSON.stringify(layout ?? this.getPreset(), null, 2)], {type: 'application/json'})
         await this._viewer?.exportBlob(blob, `hotspot-layout-${layout ? 'layout' : this.preset}.json`)
     }
+}
+
+/**
+ * The `flipY` of the atlas of a material: of its color map, else of the first other texture it has (a normal or
+ * roughness atlas without a color map). True without textures (three.js loaders).
+ */
+function textureFlipY(material?: IMaterial): boolean {
+    if (!material) return true
+    const m = material as any
+    for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) {
+        if (m[key]?.isTexture) return m[key].flipY
+    }
+    for (const value of Object.values(m)) if ((value as any)?.isTexture) return (value as any).flipY
+    return true
 }
 
 function getGeometryData(geometry: BufferGeometry): GeometryData {
