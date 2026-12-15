@@ -72,5 +72,12 @@ tifffile.imwrite('units.ome.tif', units, ome=True, metadata={'axes': 'ZYX', 'Phy
                                                              'PhysicalSizeY': 500, 'PhysicalSizeYUnit': 'nm', 'PhysicalSizeZ': 2, 'PhysicalSizeZUnit': 'µm'})
 record('units.ome.tif', units, [500, 500, 2000], 'nm')
 
+# numbered RGB slices: the volume is one sample of the pixels; the test reads green (fieldIndex 1)
+os.makedirs('slices_rgb', exist_ok=True)
+slrgb = rng.integers(0, 255, (Z, Y, X, 3)).astype(np.uint8)
+for k in range(Z):
+    tifffile.imwrite('slices_rgb/slice_%03d.tif' % (k + 1), slrgb[k], photometric='rgb', metadata=None)
+record('slices_rgb', slrgb[:, :, :, 1], [1, 1, 1], 'px', frame=1)
+
 json.dump(out, open('expect.json', 'w'), indent=1)
 print({k: v['size'] for k, v in out.items()})

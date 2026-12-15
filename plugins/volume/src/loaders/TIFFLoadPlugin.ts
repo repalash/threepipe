@@ -7,7 +7,7 @@ import {isTiffStack, loadGeoTiff, readTiffTexture, readTiffVolume, stackPages, t
 
 /**
  * Options of `viewer.load` for TIFF files, see {@link VolumeLoadOptions}. `fieldIndex` picks the channel and time point
- * of a hyperstack (`t * channels + c`).
+ * of a hyperstack (`t * channels + c`), and the sample (0 red, 1 green, 2 blue) of numbered RGB slices.
  */
 export interface TIFFLoadOptions extends VolumeLoadOptions {
     /**
@@ -37,7 +37,7 @@ function sliceKey(path: string) {
  * {@link VolumeObject}, with the voxel size the file gives (OME physical sizes, ImageJ spacing, the resolution tags).
  * A single-page TIFF becomes a texture (TIFF images load in every browser, not only Safari), unless `tiffAsVolume`.
  * Numbered single-page files loaded together (a dropped folder or zip of `slice_0001.tif`, `slice_0002.tif`, ...)
- * become one stack.
+ * become one stack (of one sample of RGB slices: `fieldIndex`).
  *
  * The files are decoded with geotiff.js, fetched the first time it is needed ({@link tiffLibrary}).
  *
@@ -90,14 +90,21 @@ export class TIFFLoadPlugin extends BaseImporterPlugin {
                 const layout = await tiffLayout(tiffs[0])
                 // numbered files that are stacks themselves: a volume each
                 if (isTiffStack(layout)) return Promise.all(tiffs.map(async t => volumeLoadResult(await readTiffVolume(t, {frame: options?.fieldIndex}), path, options))) as any
+                // fieldIndex is the sample of the pixels (an RGB image: 0 red, 1 green, 2 blue), as for a multipage file
+                const samples = (await tiffs[0].getImage(0)).getSamplesPerPixel()
+                const sample = Math.floor(options?.fieldIndex ?? 0)
+                if (sample < 0 || sample >= samples) throw new Error(`TIFF: volume ${sample} is out of the ${samples} in the slices`)
                 const pages: TypedArray[] = []
                 for (const t of tiffs) {
                     const img = await t.getImage(0)
                     if (img.getWidth() !== layout.width || img.getHeight() !== layout.height) throw new Error('TIFF: the slices have different sizes')
-                    const r = await img.readRasters({samples: [0]})
+                    const r = await img.readRasters({samples: [sample]})
                     pages.push(Array.isArray(r) ? r[0] : r)
                 }
-                return volumeLoadResult(stackPages(pages, {...layout, sizeZ: pages.length}), path, options)
+                const d = stackPages(pages, {...layout, sizeZ: pages.length})
+                // saved with the volume, to read the same one when the scene is opened again
+                d.fieldIndex = sample
+                return volumeLoadResult(d, path, options)
             }
             const tiff = await lib.fromArrayBuffer(res.buffer!)
             const layout = await tiffLayout(tiff)

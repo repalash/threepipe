@@ -201,3 +201,24 @@ describe('review fixes (#359, eighth pass)', () => {
         expect(raw.buffer).toBe(bytes)
     })
 })
+
+describe('review fixes (#359, ninth pass)', () => {
+    const slicesLoader = async() => {
+        const {TIFFLoadPlugin} = await import('../../plugins/volume/src/loaders/TIFFLoadPlugin')
+        const Loader = (new TIFFLoadPlugin() as any)._importer.cls
+        return new Loader()
+    }
+    const rgbSlices = () => [1, 2, 3, 4].map(k => buffer(`slices_rgb/slice_00${k}.tif`))
+
+    test('numbered RGB slices read the sample the fieldIndex names, and save it', async() => {
+        const e = expected.slices_rgb
+        const d = await (await slicesLoader()).transform({slices: rgbSlices()}, {volumeDataOnly: true, fieldIndex: e.frame})
+        expect(d.size).toEqual(e.size)
+        expect(at(e, d)).toBe(e.v)
+        expect(d.fieldIndex).toBe(e.frame)
+    })
+
+    test('a fieldIndex past the samples of the slices fails', async() => {
+        await expect((await slicesLoader()).transform({slices: rgbSlices()}, {volumeDataOnly: true, fieldIndex: 3})).rejects.toThrow(/volume 3 is out of the 3/)
+    })
+})
