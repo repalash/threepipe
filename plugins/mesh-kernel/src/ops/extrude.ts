@@ -89,6 +89,11 @@ export interface ExtrudeOptions {
      * winding from the region face.
      */
     useNormalFromAdjacent?: boolean
+    /**
+     * Only for {@link extrudeEdgeOnly}: duplicates already made for some vertices (by an extrusion of faces in the
+     * same step), used instead of new ones, so edges and faces sharing a vertex are extruded as one operator does.
+     */
+    vertMap?: Map<BMVert, BMVert>
 }
 
 /**
@@ -306,7 +311,7 @@ export function extrudeEdgeOnly(
 ): ExtrudeResult | null {
     if (!edges.length) return null
 
-    const vertMap = new Map<BMVert, BMVert>()
+    const vertMap = new Map<BMVert, BMVert>(options.vertMap ?? [])
     const ensure = (v: BMVert): BMVert => {
         let nv = vertMap.get(v)
         if (!nv) {

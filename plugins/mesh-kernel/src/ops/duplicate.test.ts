@@ -125,6 +125,21 @@ describe('splitSelection', () => {
 })
 
 describe('deleteSelection', () => {
+    it('keeps the selection counts of what it deletes (Codex)', () => {
+        const {bm} = cube()
+        selectAll(bm)
+        deleteSelection(bm, 'verts')
+        expect([bm.totvert, bm.totedge, bm.totface]).toEqual([0, 0, 0])
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([0, 0, 0])
+        const {bm: two} = cube()
+        two.selectMode = SelectMode.Face
+        faceSelectSet(two, [...two.faces][0], true)
+        deleteSelection(two, 'faces')
+        // the face, its 4 edges and 4 vertices go with it only where nothing else uses them: the face alone here
+        expect([two.totvertsel, two.totedgesel, two.totfacesel]).toEqual([
+            [...two.verts].filter(v => v.hflag & 1).length, [...two.edges].filter(e => e.hflag & 1).length, 0])
+    })
+
     it('verts context takes the surrounding faces with it', () => {
         const {bm, verts} = cube()
         vertSelectSet(bm, verts[0], true)

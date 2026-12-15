@@ -260,6 +260,10 @@ export class BMesh {
     // endregion
 
     // region kill
+    //
+    // The kills keep totvertsel / totedgesel / totfacesel: a selected element that goes takes its count with it.
+    // Blender's bm_kill_only_* leave the counts to the operator, which recounts afterwards (recount_totsels); the
+    // kernel has no layer above its operators, and the counts are public, so they are kept right here.
 
     /** Port of `BM_face_kill`. Removes the face and its loops; edges and vertices are untouched. */
     faceKill(f: BMFace): void {
@@ -271,6 +275,7 @@ export class BMesh {
             }
         }
         if (this.actFace === f) this.actFace = null
+        if (f.hflag & ElemFlag.Select) this.totfacesel--
         this.faces.delete(f)
         this._removeFromHistory(f)
         this._invalidateTables()
@@ -282,6 +287,7 @@ export class BMesh {
         for (const l of [...radialLoops(e)]) this.faceKill(l.f)
         diskEdgeRemove(e, e.v1)
         diskEdgeRemove(e, e.v2)
+        if (e.hflag & ElemFlag.Select) this.totedgesel--
         this.edges.delete(e)
         this._removeFromHistory(e)
         this._invalidateTables()
@@ -291,6 +297,7 @@ export class BMesh {
     vertKill(v: BMVert): void {
         if (!this.verts.has(v)) return
         for (const e of [...diskEdges(v)]) this.edgeKill(e)
+        if (v.hflag & ElemFlag.Select) this.totvertsel--
         this.verts.delete(v)
         this._removeFromHistory(v)
         this._invalidateTables()

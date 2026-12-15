@@ -378,3 +378,32 @@ describe('spin - shared edges', () => {
         expect(boundaryEdgeCount(bm)).toBe(2 * 12)
     })
 })
+
+describe('spin - faces and wire edges together (Codex)', () => {
+    // Blender's spin extrudes faces, wire edges and loose vertices in one extrude_face_region, so a wire is swept into
+    // a ribbon beside the faces. Counts from Blender 5.3's bmesh.ops.spin on the same input (90°, 2 steps).
+    const quad = (bm: BMesh) => {
+        const q = [[1, 0, 0], [2, 0, 0], [2, 0, 1], [1, 0, 1]].map(([x, y, z]) => bm.vertCreate(x, y, z))
+        return {q, f: bm.faceCreate(q)}
+    }
+
+    it('a wire apart from the face', () => {
+        const bm = new BMesh()
+        const {q, f} = quad(bm)
+        const w = [bm.vertCreate(3, 0, 0), bm.vertCreate(3, 0, 1)]
+        const e = bm.edgeCreate(w[0], w[1])
+        spin(bm, {verts: [...q, ...w], edges: [...f.edges(), e], faces: [f]}, {axis: [0, 0, 1], angle: Math.PI / 2, steps: 2})
+        expect([bm.totvert, bm.totedge, bm.totface]).toEqual([18, 27, 12])
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('a wire hanging off a corner of the face, sharing its duplicates', () => {
+        const bm = new BMesh()
+        const {q, f} = quad(bm)
+        const w = bm.vertCreate(3, 0, 1)
+        const e = bm.edgeCreate(q[2], w)
+        spin(bm, {verts: [...q, w], edges: [...f.edges(), e], faces: [f]}, {axis: [0, 0, 1], angle: Math.PI / 2, steps: 2})
+        expect([bm.totvert, bm.totedge, bm.totface]).toEqual([15, 25, 12])
+        expect(bm.validate()).toEqual([])
+    })
+})
