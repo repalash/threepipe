@@ -1,4 +1,4 @@
-import {Data3DTexture, HalfFloatType, RGFormat, UnsignedByteType, WebGL3DRenderTarget, WebGLRenderer} from 'threepipe'
+import {Data3DTexture, FloatType, HalfFloatType, RGFormat, TextureDataType, UnsignedByteType, WebGL3DRenderTarget, WebGLRenderer} from 'threepipe'
 import type {VolumeData} from '../VolumeData'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
@@ -6,7 +6,7 @@ import {VolumeKernel} from './VolumeKernel'
 const minMaxKernel = `
 uniform sampler3D uSource;
 uniform int uBlockSize;
-uniform int uFloat;           // 1: half float target, values as they are
+uniform int uFloat;           // 1: float target (half or 32-bit), values as they are
 vec4 kernel(ivec3 b) {
     ivec3 size = textureSize(uSource, 0);
     // the voxels of the block and one more on each side: a sample in the block interpolates its neighbours too
@@ -48,6 +48,7 @@ export class MinMaxBlocks extends DerivedField {
     private _target?: WebGL3DRenderTarget
     private _kernel?: VolumeKernel
     private _float = false
+    private _type: TextureDataType = UnsignedByteType
 
     constructor(readonly source: VolumeData, readonly blockSize = 8) {
         super()
@@ -78,8 +79,9 @@ export class MinMaxBlocks extends DerivedField {
 
     /**
      * Whether a stored 0 or 1 also stands for any value below 0 or above 1: when the texture has values outside
-     * 0..1 ({@link VolumeData.textureOutsideUnitRange}) and the ranges are in 8 bits. Such a texture gets half float
-     * ranges instead where the GPU can render to them, which skip more.
+     * 0..1 ({@link VolumeData.textureOutsideUnitRange}) and the ranges are in 8 bits. Such a texture gets float ranges
+     * instead where the GPU can render to them, which skip more: 32-bit floats, or half floats when its values fit them
+     * ({@link VolumeData.textureExtent}).
      */
     get openEnds(): boolean {
         return this.source.textureOutsideUnitRange && !this._float
@@ -87,13 +89,21 @@ export class MinMaxBlocks extends DerivedField {
 
     get gpuBytes() {
         const [x, y, z] = this.size
-        return this._target ? x * y * z * (this._float ? 4 : 2) : 0
+        return this._target ? x * y * z * (this._type === FloatType ? 8 : this._type === HalfFloatType ? 4 : 2) : 0
     }
 
     protected _createPasses(renderer: WebGLRenderer): DerivedFieldPass[] {
         const ext = renderer.extensions
-        this._float = this.source.textureOutsideUnitRange && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'))
-        this._target = this._makeTarget(this._target, this.size, {format: RGFormat, type: this._float ? HalfFloatType : UnsignedByteType, name: this.source.name + '-minmax'})
+        const float32 = ext.has('EXT_color_buffer_float')
+        const half = float32 || ext.has('EXT_color_buffer_half_float')
+        // values outside 0..1: 32-bit float ranges, else half floats when the values fit them (with the widening of the
+        // kernel), else 8 bits with open ends (always conservative)
+        const [lo, hi] = this.source.textureExtent
+        const fitsHalf = Math.max(Math.abs(lo), Math.abs(hi)) < 60000
+        this._type = !this.source.textureOutsideUnitRange ? UnsignedByteType :
+            float32 ? FloatType : half && fitsHalf ? HalfFloatType : UnsignedByteType
+        this._float = this._type !== UnsignedByteType
+        this._target = this._makeTarget(this._target, this.size, {format: RGFormat, type: this._type, name: this.source.name + '-minmax'})
         if (!this._kernel) this._kernel = new VolumeKernel({
             name: 'VolumeMinMaxBlocks',
             fragment: minMaxKernel,
