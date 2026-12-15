@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `BasicSVGRendererPlugin.render()` updates the scene bounds and the camera's near/far first (`RootScene.flushSceneBounds()`, #214), so a render right after a change of the scene, between frames, uses the new near/far. With a core older than #214, which refits them on every change, it skips that
+
 ### Changed
 
 - `license` in `package.json` is the SPDX id `GPL-3.0-only` (was `GPLV3`, not an SPDX id), as the bundled `three-svg-renderer` is GPLv3 with no "or any later version" notice (the bundled CGAL build is GPL-3.0-or-later, which allows it); the same in the README and the docs
@@ -37,7 +41,7 @@ All notable changes to this plugin will be documented in this file.
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/svg-renderer
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/svg-renderer
 [0.2.6]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-svg-renderer-0.2.6
 [0.2.4]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-svg-renderer-v0.2.4
 [0.2.5]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-svg-renderer-0.2.5

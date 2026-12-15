@@ -67,6 +67,7 @@ export default defineConfig({
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
           {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
           {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
+          {text: 'Miniature Worlds with a Coding Agent', link: 'notes/miniature-worlds'},
         ]
       },
       {
@@ -184,7 +185,9 @@ export default defineConfig({
               {text: 'Object3DWidgetsPlugin', link: 'plugin/Object3DWidgetsPlugin'},
               {text: 'Object3DGeneratorPlugin', link: 'plugin/Object3DGeneratorPlugin'},
               {text: 'GeometryGeneratorPlugin', link: 'plugin/GeometryGeneratorPlugin'},
+              {text: 'RuntimeGeneratorPlugin', link: 'plugin/RuntimeGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
+              {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},

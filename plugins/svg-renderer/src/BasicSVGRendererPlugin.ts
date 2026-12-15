@@ -82,8 +82,9 @@ export class BasicSVGRendererPlugin extends AViewerPluginSync {
         if (!this._viewer) return
         if (this.isDisabled()) return
         // the camera's automatic near/far follow the scene once per frame (RootScene.flushSceneBounds); render() can
-        // be called between frames (the button), right after a change
-        this._viewer.scene.flushSceneBounds()
+        // be called between frames (the button), right after a change. A core without it (before #214) refits on
+        // every scene change, so there is nothing to flush
+        this._viewer.scene.flushSceneBounds?.()
         this.renderer.render(this._viewer.scene, this._viewer.scene.mainCamera)
     }
 
