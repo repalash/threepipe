@@ -14,12 +14,14 @@ import {
     Vector3,
     WebGLCubeRenderTarget,
     UndoManagerPlugin,
+    TonemapPlugin,
 } from 'threepipe'
 import {LightProbeGenerator} from 'three/examples/jsm/lights/LightProbeGenerator.js'
 import type {VolumeObject} from './VolumeObject'
 import type {VolumeMaterial} from './VolumeMaterial'
 import {VolumeData} from './VolumeData'
 import {volumeGLTFExtension} from './gltf'
+import {cloudLabFilm, CloudLabFilmToneMapping} from './clouds/cloudLab'
 
 /**
  * Adds volume rendering to the viewer: saving and loading volumes in glTF files, and the quality switch while the
@@ -90,6 +92,8 @@ export class VolumePlugin extends AViewerPluginSync {
         const max3d = gl?.getParameter?.(gl.MAX_3D_TEXTURE_SIZE)
         if (typeof max3d === 'number' && max3d > 0) VolumeData.maxTextureSize = max3d
         viewer.assetManager.registerGltfExtension(volumeGLTFExtension)
+        // Cloud Lab's tone curve, for TonemapPlugin (a scene file can name it)
+        TonemapPlugin.RegisterToneMapping(CloudLabFilmToneMapping, cloudLabFilm)
         viewer.object3dManager.addEventListener('objectAdd', this._objectAdd)
         viewer.object3dManager.addEventListener('objectRemove', this._objectRemove)
         viewer.object3dManager.getObjects().forEach(object => this._objectAdd({object}))

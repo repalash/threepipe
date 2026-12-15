@@ -1,4 +1,4 @@
-import {DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat} from 'threepipe'
+import {DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat, type ToneMapping, type TonemapCurve} from 'threepipe'
 
 /**
  * Clouds from Cloud Lab (lovisdotio/cloud-lab, MIT License, Copyright (c) 2026 Lovis Odin): its catalog of cloud
@@ -637,4 +637,28 @@ export function cloudLabExperienceView(id: string, time: number, aspect = 16 / 9
     const phase = time * Math.PI / 27
     const dist = Math.hypot(...home.position.map((x, i) => x - f.focus[i]))
     return orbitView(f.focus, dist * (0.97 + 0.048 * Math.cos(phase)), e.pan * Math.sin(phase), home.pitch + 0.063 * Math.sin(phase), home.fov)
+}
+
+/**
+ * The `toneMapping` value of Cloud Lab's film curve ({@link cloudLabFilm}) in `TonemapPlugin`, registered by
+ * {@link VolumePlugin}.
+ */
+export const CloudLabFilmToneMapping = 1001 as number as ToneMapping
+
+/**
+ * Cloud Lab's tone curve (engine/trace.glsl `film`): a rational shoulder, then a gamma of 0.48 to the screen. As a
+ * `TonemapPlugin` curve ({@link CloudLabFilmToneMapping}): the screen pass encodes to sRGB after it, so it returns the
+ * linear value of Cloud Lab's screen value. The exposure is Cloud Lab's `exp2(exposure)`.
+ */
+export const cloudLabFilm: TonemapCurve = {
+    name: 'Cloud Lab film',
+    functionName: 'CloudLabFilm',
+    glsl: /* glsl */`
+vec3 CloudLabFilm(vec3 x) {
+    x = max(x, vec3(0.0)) * toneMappingExposure;
+    vec3 v = x * (1.32 * x + 0.159) / (x * (1.32 * x + 0.95) + 0.224);
+    vec3 screen = pow(max(v, vec3(0.0)), vec3(0.48));
+    return mix(screen / 12.92, pow((screen + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), screen));
+}
+`,
 }

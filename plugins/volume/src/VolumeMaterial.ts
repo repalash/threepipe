@@ -628,6 +628,30 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() cloudDebug: VolumeCloudDebug = 'none'
 
     /**
+     * Composite mode: the distance from the camera, in world units, over which the opacity fades in (from nothing at
+     * about a ninth of it), so a camera inside a dense medium (flying through a cloud) sees through what is next to it.
+     * 0 (default) is off.
+     */
+    @uiNumber('Near Fade')
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() nearFade = 0
+
+    /**
+     * Composite mode: haze between the camera and the volume, as extinction per world unit of air: what the volume
+     * shows fades toward {@link hazeColor} with the distance its light travels (Cloud Lab's haze, 0.0062 per km times
+     * its `haze`). 0 (default) is off. The haze of the rest of the scene is not drawn here.
+     */
+    @uiNumber('Haze')
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() haze = 0
+
+    /**
+     * The colour of the air for {@link haze}, radiance (the sky near the horizon).
+     */
+    @uiColor('Haze Color')
+    @serialize() hazeColor = new Color(0.6, 0.65, 0.75)
+
+    /**
      * Scale of the colour in every mode. Unlit (`shading: 'none'`), the transfer function colour is emitted light, and
      * above 1 it glows with `BloomPlugin`; lit, it scales the shaded result.
      */
@@ -754,6 +778,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uCloudHeight: {value: new Vector4(0, 1, 0, 0)},
                 uCloudScattering: {value: 1},
                 uCloudSkyLight: {value: new Color()},
+                uNearFade: {value: 0},
+                uHaze: {value: 0},
+                uHazeColor: {value: new Color()},
                 uCloudGroundLight: {value: new Color()},
                 uCloudLightType: {value: 0},
                 uCloudLightIndex: {value: 0},
@@ -877,6 +904,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this.userData.renderToGBuffer = iso
             this.userData.renderToDepth = iso
         }
+        // the defines that depend on the mode (VOL_NEAR_FADE, VOL_HAZE)
+        this._definesChanged()
         this.needsUpdate = true
         this.setDirty({change: 'mode'})
     }
@@ -928,6 +957,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         set('VOL_MULTIPLE_SCATTERING', shading > 0 && this.multipleScattering > 0 && !cloud)
         set('VOL_AO', shading > 0 && this.ambientOcclusion && !cloud)
         set('VOL_CLOUD_LIGHT', cloud)
+        set('VOL_NEAR_FADE', this.mode === 'composite' && this.nearFade > 0)
+        set('VOL_HAZE', this.mode === 'composite' && this.haze > 0)
         const debug = cloud ? Math.max(0, cloudDebugViews.indexOf(this.cloudDebug)) : 0
         if ((d.VOL_CLOUD_DEBUG ?? 0) !== debug) {
             if (debug) d.VOL_CLOUD_DEBUG = debug
@@ -1185,6 +1216,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uCloudScattering.value = this.cloudScattering
         u.uCloudSkyLight.value.copy(this.cloudSkyLight)
         u.uCloudGroundLight.value.copy(this.cloudGroundLight)
+        u.uNearFade.value = this.nearFade
+        u.uHaze.value = this.haze
+        u.uHazeColor.value.copy(this.hazeColor)
         u.uIntensity.value = this.intensity
         u.uSpecular.value = this.specular
         if (field) {
@@ -1375,6 +1409,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.cloudSkyLight.copy(source.cloudSkyLight)
         this.cloudGroundLight.copy(source.cloudGroundLight)
         this.cloudDebug = source.cloudDebug
+        this.nearFade = source.nearFade
+        this.haze = source.haze
+        this.hazeColor.copy(source.hazeColor)
         this.intensity = source.intensity
         this.roughness = source.roughness
         this.specular = source.specular

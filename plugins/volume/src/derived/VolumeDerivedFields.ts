@@ -177,6 +177,16 @@ export class VolumeDerivedFields {
         return exts
     }
 
+    /**
+     * The extensions that replace a hook (`volSample`, `volWarp`, `volClassify`) and whose code works in the kernels
+     * (with `lightingKernels`, `'base'` too): the volume as it is drawn, for passes that trace it, such as the air of
+     * `VolumeShaftsPlugin`.
+     */
+    _drawnExtensions(): VolumeMaterialExtension[] {
+        return (this.m.materialExtensions ?? []).filter(e => (e as VolumeMaterialExtension).lightingKernels &&
+            ['VOL_CUSTOM_SAMPLE', 'VOL_CUSTOM_WARP', 'VOL_CUSTOM_CLASSIFY'].some(n => getOrCall(e.extraDefines?.[n]))) as VolumeMaterialExtension[]
+    }
+
     _opacityParams(field: VolumeData, object?: IObject3D, renderer?: WebGLRenderer): VolumeOpacityParams {
         const classify = this.m._classifyValues(field, object)
         const extensions = this._kernelExtensions() ?? undefined
