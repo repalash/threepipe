@@ -66,4 +66,12 @@ with open('prefixed.mhd', 'w') as f:
             'ElementType = MET_USHORT\nCompressedDataSize = %d\nHeaderSize = 100\nElementDataFile = prefixed.zraw\n' % len(z))
 record('prefixed.mhd')
 
+# 6) LOCAL data with HeaderSize = -1: padding after the header, the image in the last bytes (written by hand)
+a = rng.integers(0, 250, (4, 5, 6)).astype(np.uint8)
+with open('tail.mha', 'wb') as f:
+    f.write(b'ObjectType = Image\nNDims = 3\nBinaryData = True\nDimSize = 6 5 4\nElementSpacing = 1 1 1\n'
+            b'TransformMatrix = 1 0 0 0 1 0 0 0 1\nOffset = 0 0 0\nElementType = MET_UCHAR\nHeaderSize = -1\nElementDataFile = LOCAL\n')
+    f.write(bytes([255] * 37) + a.tobytes())
+record('tail.mha')
+
 json.dump(out, open('expect.json', 'w'), indent=1)
