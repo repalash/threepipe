@@ -43,10 +43,7 @@ uniform vec2 cameraNearFar;
 uniform vec4 flags;
 
 #if defined(GBUFFER_BACKFACES) && GBUFFER_BACKFACES > 0
-// The back-face render (GBufferPlugin.requestBackfaces): only the back faces behind what the first render drew at the
-// pixel. A back face in front of it (the outside of a one-sided wall between the camera and the room) is not the back
-// of the object seen there.
-uniform sampler2D tFrontDepth; // the normal and depth of the first render
+uniform sampler2D tFrontDepth;
 uniform vec2 frontDepthSize;
 #endif
 
@@ -82,7 +79,7 @@ void main() {
     #include <clipping_planes_fragment>
 
     #if defined(GBUFFER_BACKFACES) && GBUFFER_BACKFACES > 0
-    // first, before the maps and the normal: most back faces are in front of the visible surface or hidden, and leave here
+    // discard back faces in front of the front faces (like the outside of a one-sided wall)
     {
         #ifdef FORCED_LINEAR_DEPTH
         float backZ = float(FORCED_LINEAR_DEPTH);
@@ -90,10 +87,8 @@ void main() {
         float backZ = linstep(-cameraNearFar.x, -cameraNearFar.y, -vViewPosition.z);
         #endif
         vec2 frontZ = texture2D(tFrontDepth, gl_FragCoord.xy / frontDepthSize).xy;
-        float frontSqrt = frontZ.x + frontZ.y / 255.0; // the packed depth is its square root (unpackDepth, GBufferPlugin.unpack.glsl)
-        // a plane drawn from both sides is its own back face: kept. The slack is the precision of the packed front depth: in
-        // 8 bits a step of 1/255^2 of its square root (4 of them: 2 frontSqrt / 255^2 each in linear depth), in half float
-        // about 0.1% of the depth (its 11-bit mantissa); a back face farther in front is discarded
+        float frontSqrt = frontZ.x + frontZ.y / 255.0; // packed depth is sqrt
+        // slack for the precision of the packed depth (4 steps in 8 bit, 0.1% in half float)
         if (backZ < frontSqrt * frontSqrt * (1.0 - 2e-3) - frontSqrt * 1.25e-4) discard;
     }
     #endif
@@ -135,7 +130,6 @@ void main() {
     float linearZ = linstep(-cameraNearFar.x, -cameraNearFar.y, -vViewPosition.z);
     #endif
     vec2 packedZ = pack16(pow(max(0.,linearZ), 0.5));
-
     vec2 packedNormal = packNormal(normal);
 
     #if IS_GLSL3 > 0

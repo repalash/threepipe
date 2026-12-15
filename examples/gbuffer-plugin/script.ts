@@ -29,8 +29,7 @@ async function init() {
         true, // render depth texture
         FloatType)) // render depth texture as Float type. available - UnsignedShort(16 bits), UnsignedInt(24 bits) or Float(32 bits)
 
-    // also the back faces: the nearest one behind each pixel (normal and depth), the thickness of the objects for
-    // screen-space effects like SSReflectionPlugin. A second draw of the objects, done while someone asks for it.
+    // render back faces also (used for thickness in SSR)
     gbufferPlugin.requestBackfaces('gbuffer-plugin example')
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
