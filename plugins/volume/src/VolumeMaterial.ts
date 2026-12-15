@@ -96,6 +96,13 @@ export interface VolumeDerivedContext {
 
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
 
+const _noShear = new Matrix3()
+
+// the shear of the opacity params: undefined for a square box (most volumes), so their key is unchanged
+function shearParam(m: Matrix3): number[] | undefined {
+    return m.equals(_noShear) ? undefined : m.toArray()
+}
+
 /**
  * Linear filtering of float textures needs `OES_texture_float_linear`: without it a float texture filtered linearly is
  * incomplete and reads as 0. Sets {@link VolumeData.floatLinearFiltering} from the renderer.
@@ -637,6 +644,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 volumeMap: {value: null},
                 transferMap: {value: null},
                 uBoxSize: {value: new Vector3(1, 1, 1)},
+                uShear: {value: new Matrix3()},
+                uShearInv: {value: new Matrix3()},
                 uVolumeSize: {value: new Vector3(1, 1, 1)},
                 uValueMap: {value: new Vector2(1, 0)},
                 uSamplingRate: {value: 1},
@@ -988,6 +997,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             iso: this._isoRaw(field),
             density: this.density,
             unitScale: this._unitScale(field),
+            shear: object ? shearParam(this._boxShear(object)) : undefined,
             samplingDefines: this._samplingDefines(field),
             filter: field.linearFor(this.interpolate) ? 'linear' : 'nearest',
             cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
@@ -1037,7 +1047,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (object) this._shadowLights.set(object, null)
         if (this._usesShadows() && context.scene && object) {
             const found = findShadowLight(context.scene, context.camera)
-            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object))
+            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object), this._boxShear(object))
             // a light at the centre of the volume has no direction to sweep along: it is drawn without shadows
             if (found && dir && dir.lengthSq() > 1e-12) {
                 this._shadowLights.set(object, {type: found.type, index: found.index})
@@ -1119,8 +1129,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (!this._clipActive(renderer)) return undefined
         object.updateWorldMatrix(true, false)
         const size = this._boxSize(object)
-        // texture coordinate -> world: the box is centred on the object, size `size`
-        const toWorld = new Matrix4().copy(object.matrixWorld).multiply(new Matrix4().makeScale(size.x, size.y, size.z))
+        // texture coordinate -> world: the box is centred on the object, size `size`, slanted by its shear
+        const toWorld = new Matrix4().copy(object.matrixWorld).multiply(new Matrix4().setFromMatrix3(this._boxShear(object)))
+            .multiply(new Matrix4().makeScale(size.x, size.y, size.z))
             .multiply(new Matrix4().makeTranslation(-0.5, -0.5, -0.5))
         const toTexture = toWorld.clone().invert()
         const planes: number[] = []
@@ -1131,9 +1142,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         return {planes, intersection: this.clipIntersection}
     }
 
-    // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform)
+    // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform) or
+    // its box is slanted (the shear depends on the object's fields)
     private _aoKey(object: IObject3D | undefined, field: VolumeData, renderer?: WebGLRenderer): VolumeData | IObject3D {
-        return object && this._clipActive(renderer) ? object : field
+        return object && (this._clipActive(renderer) || !this._boxShear(object).equals(_noShear)) ? object : field
+    }
+
+    // the shear of a volume object's box (VolumeObject.boxShear), else none
+    private _boxShear(object?: Object3D | null): Matrix3 {
+        const m = (object as any)?.boxShear
+        return m?.isMatrix3 ? m : _noShear
     }
 
     private _boxSize(object: IObject3D): Vector3 {
@@ -1350,6 +1368,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         const box = (geometry as any)?.parameters
         if (box && box.width !== undefined) u.uBoxSize.value.set(box.width, box.height, box.depth)
+        const shear = this._boxShear(object)
+        u.uShear.value.copy(shear)
+        u.uShearInv.value.copy(shear).invert()
         const rate = Math.max(0.01, this.interactive ? this.interactiveSamplingRate : this.samplingRate)
         u.uSamplingRate.value = rate
         u.uDensity.value = this.density

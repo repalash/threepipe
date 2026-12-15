@@ -1,4 +1,4 @@
-import {Data3DTexture, RedFormat, UnsignedByteType, WebGL3DRenderTarget} from 'threepipe'
+import {Data3DTexture, Matrix3, RedFormat, UnsignedByteType, WebGL3DRenderTarget} from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
 import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
@@ -38,6 +38,7 @@ const aoKernel = `
 ${opacityKernelGLSL}
 uniform vec3 uSourceSize;
 uniform vec3 uUnitScale;     // opacity unit distances per source texel along x, y, z
+uniform mat3 uShear;         // the shear of a slanted box (identity for a square grid)
 uniform vec3 uRadius;        // in source texels along x, y, z
 const vec3 aoDirs[14] = vec3[14](${directions.join(', ')});
 vec4 kernel(ivec3 p) {
@@ -50,7 +51,7 @@ vec4 kernel(ivec3 p) {
         for (int s = 1; s <= ${STEPS}; s++) {
             vec3 q = uvw + stepTex * float(s);
             if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) break;
-            t *= volTransmittance(volOpacity(q), length(aoDirs[d] * h * uUnitScale));
+            t *= volTransmittance(volOpacity(q), length(uShear * (aoDirs[d] * h * uUnitScale)));
         }
         sum += t;
     }
@@ -120,7 +121,7 @@ export class AmbientOcclusionVolume extends DerivedField {
         if (!this._kernel) this._kernel = new VolumeKernel({
             name: 'VolumeAmbientOcclusion',
             fragment: aoKernel,
-            uniforms: {...opacityUniforms(), uSourceSize: {value: [1, 1, 1]}, uUnitScale: {value: [1, 1, 1]}, uRadius: {value: [8, 8, 8]}},
+            uniforms: {...opacityUniforms(), uSourceSize: {value: [1, 1, 1]}, uUnitScale: {value: [1, 1, 1]}, uShear: {value: new Matrix3()}, uRadius: {value: [8, 8, 8]}},
         })
         setOpacityDefines([this._kernel], p)
         // the radius is in data voxels: a downsampled texture has fewer texels over the same reach
@@ -135,6 +136,8 @@ export class AmbientOcclusionVolume extends DerivedField {
                 setOpacityUniforms(u, p)
                 u.uSourceSize.value = p.sourceSize
                 u.uUnitScale.value = p.unitScale
+                if (p.shear) u.uShear.value.fromArray(p.shear)
+                else u.uShear.value.identity()
                 u.uRadius.value = radius
             },
         }]

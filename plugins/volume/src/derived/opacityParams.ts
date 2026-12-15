@@ -37,6 +37,11 @@ export interface VolumeOpacityParams {
      */
     unitScale: [number, number, number]
     /**
+     * The shear of a slanted box (`VolumeObject.boxShear`, column major): a step along the texture axes scaled by
+     * {@link unitScale} is `shear * step` long. Default: none (a square grid).
+     */
+    shear?: number[]
+    /**
      * The reconstruction of the field, as the material samples it: the `VOL_CUBIC` and `VOL_FETCH_LINEAR` defines of
      * shaders/sampling.glsl, with the texture filtered as the material sets it. Default: none (the texture's own
      * filtering).
@@ -85,7 +90,7 @@ export function opacityParamsKey(p: VolumeOpacityParams) {
     // (the source by its uuid: VolumeData makes a new texture when its data changes, and its version also counts filter
     // changes, made by the materials sharing it)
     return [p.source.uuid, p.transferTexture.uuid, p.transferTexture.version, p.valueMap[0], p.valueMap[1], p.mode,
-        p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), JSON.stringify(p.samplingDefines ?? {}), p.filter ?? 'linear',
+        p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), p.shear?.map(v => v.toFixed(6)).join(' ') ?? '', JSON.stringify(p.samplingDefines ?? {}), p.filter ?? 'linear',
         (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
         p.valueScale ?? 'linear', p.valueScale === 'log' ? p.logExponent ?? 1000 : '',
         p.labelMode ?? 'none', p.labelMode && p.labelMode !== 'none' ? [p.labelTexture?.uuid, p.labelVersion, p.labelOpacity ?? 1, p.labelTransform?.elements.map(x => x.toFixed(6)).join(' ')].join('/') : '',
