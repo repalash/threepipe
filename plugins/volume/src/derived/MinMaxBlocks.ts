@@ -86,8 +86,8 @@ export class MinMaxBlocks extends DerivedField {
     /**
      * Whether a stored 0 or 1 also stands for any value below 0 or above 1: when the texture has values outside
      * 0..1 ({@link VolumeData.textureOutsideUnitRange}) and the ranges are in 8 bits. Such a texture gets float ranges
-     * instead where the GPU can render to them, which skip more: 32-bit floats, or half floats when its values fit them
-     * ({@link VolumeData.textureExtent}).
+     * instead where the GPU can render to them, which skip more: half floats when its values fit them
+     * ({@link VolumeData.textureExtent}), else 32-bit floats.
      */
     get openEnds(): boolean {
         return this.source.textureOutsideUnitRange && !this._float
@@ -102,12 +102,12 @@ export class MinMaxBlocks extends DerivedField {
         const ext = renderer.extensions
         const float32 = ext.has('EXT_color_buffer_float')
         const half = float32 || ext.has('EXT_color_buffer_half_float')
-        // values outside 0..1: 32-bit float ranges, else half floats when the values fit them (with the widening of the
-        // kernel), else 8 bits with open ends (always conservative)
+        // values outside 0..1: half float ranges when the values fit them (with the widening of the kernel), else 32-bit
+        // floats, else 8 bits with open ends (always conservative)
         const [lo, hi] = this.source.textureExtent
         const fitsHalf = Math.max(Math.abs(lo), Math.abs(hi)) < 60000
         this._type = !this.source.textureOutsideUnitRange ? UnsignedByteType :
-            float32 ? FloatType : half && fitsHalf ? HalfFloatType : UnsignedByteType
+            half && fitsHalf ? HalfFloatType : float32 ? FloatType : UnsignedByteType
         this._float = this._type !== UnsignedByteType
         this._target = this._makeTarget(this._target, this.size, {format: RGFormat, type: this._type, name: this.source.name + '-minmax'})
         if (!this._kernel) this._kernel = new VolumeKernel({
