@@ -39,6 +39,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `SSAAPlugin` keeps a camera's view offset (`setViewOffset`: a lens shift, a tile of a larger render): the jitter replaced the view with its own and then cleared it, so every jittered frame showed the whole view instead. It now moves the view by the sample, in the view's own units (as `GPUPickingPlugin` does with a pixel), and puts the view back after the render
 - `GBufferMaterial` draws materials with `alphaHash`: their program did not compile (`vPosition`, which three's `begin_vertex` sets for the hash, was not declared), so they were missing from the G-buffer; the hash now cuts the same pixels as the render
 - `GBufferMaterial` multiplies the alpha of its alpha cut by the material's `opacity`, as three.js does: a pixel the render discards (`alphaTest` above the opacity times the alpha of the `map` and `alphaMap`, or `alphaHash`) was still written to the G-buffer
 - Removing a material extension left its defines on the material, so it compiled with them although the code that reads them was gone (after removing `SSGIPlugin`, its `SSRTAO_ENABLED` kept the occlusion of other modules from applying). `MaterialExtender.UnregisterExtensions` removes the keys of the extension's `extraDefines` and its `ownedDefines`, except the ones that an extension still on the material lists too
