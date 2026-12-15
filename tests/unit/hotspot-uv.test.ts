@@ -408,6 +408,17 @@ describe('hotspotUV trims', () => {
         expect(length * sides[0].trim!.uScale).toBeCloseTo(Math.round(8.5 * 0.25)) // 2.125 repeats round to 2
     })
 
+    test('with padding, u and v advance at the same rate (the row height inside its padding)', () => {
+        const l = {...trimLayout(), padding: 1 / 64} // the 1/16 row keeps 1/32 of the texture for v
+        const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(4, 0.25), l)
+        const cs = islandUVs(geometry, islands[0])
+        const us = cs.map(c => c.u), vs = cs.map(c => c.v)
+        const uPerMetre = (Math.max(...us) - Math.min(...us)) / 4 * 4 // u units are worldSize (4 m) wide
+        const vPerMetre = (Math.max(...vs) - Math.min(...vs)) / 0.25 * 4
+        expect(uPerMetre).toBeCloseTo(vPerMetre)
+        expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(1 / 32)
+    })
+
     test('a tall thin face is laid along the row by its long side', () => {
         const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(0.25, 4), trimLayout())
         const front = islandWithNormal(islands, new Vector3(0, 0, 1))

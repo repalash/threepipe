@@ -341,8 +341,10 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     const eps = 1e-9
     const bestAspectError = (logAspect: number) => placements.reduce((m, p) => Math.min(m, Math.abs(p.logAspect - logAspect)), Infinity)
     /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
+    /** The height of a row inside its padding (v is laid over it), in UV units */
+    const rowHeight = (r: HotspotRect) => Math.max(r.h - 2 * Math.min(padding, r.h / 2), eps)
     const pickRow = (height: number, force: boolean) => {
-        const errors = rows.map(i => Math.abs(Math.log(rects[i].h * worldH) - Math.log(Math.max(height, eps))))
+        const errors = rows.map(i => Math.abs(Math.log(rowHeight(rects[i]) * worldH) - Math.log(Math.max(height, eps))))
         const best = Math.min(...errors)
         if (!rows.length || !force && best > trimFit + eps) return -1
         const equal = rows.filter((_, k) => errors[k] <= best + sizeSlack + eps)
@@ -476,7 +478,7 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
             const row = pickRow(height, !placements.length)
             if (row < 0) continue
             const r = rects[row]
-            let uScale = r.h * worldH / Math.max(height, eps) / worldW // even scale: the height fills the row
+            let uScale = rowHeight(r) * worldH / Math.max(height, eps) / worldW // even scale: the height fills the row inside its padding
             if (chain.closed) uScale = Math.max(1, Math.round(length * uScale)) / length // whole repeats around a loop
             let u0 = random()
             for (const i of chain.islands) {
@@ -503,7 +505,7 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
             const row = pickRow(frame.height, !placements.length)
             if (row >= 0) {
                 const r = rects[row]
-                trimOf[i] = {row, u0: random(), uScale: r.h * worldH / Math.max(frame.height, eps) / worldW, chain: -1}
+                trimOf[i] = {row, u0: random(), uScale: rowHeight(r) * worldH / Math.max(frame.height, eps) / worldW, chain: -1}
                 continue
             }
             frame = frames[i] = islandData[i].frame // no row fits: a rectangle after all
