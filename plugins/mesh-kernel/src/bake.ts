@@ -484,17 +484,13 @@ function computeNormals(
             if (cosAngle !== null && faceNormals[f1 * 3] * faceNormals[f2 * 3] + faceNormals[f1 * 3 + 1] * faceNormals[f2 * 3 + 1]
                 + faceNormals[f1 * 3 + 2] * faceNormals[f2 * 3 + 2] < cosAngle) continue
 
-            // The edge's two vertices, found in each face, then matched up.
-            const a = cornerVerts[c1]
-            const c1Next = nextCorner(c1)
-            const c2Next = nextCorner(c2)
-            if (cornerVerts[c2] === a) {
-                union(c1, c2)
-                union(c1Next, c2Next)
-            } else {
-                union(c1, c2Next)
-                union(c1Next, c2)
-            }
+            // Two faces that walk the edge the same way disagree on their winding: `add_corner_to_edge` treats that
+            // as sharp, so smooth normals do not flow across it.
+            if (cornerVerts[c2] === cornerVerts[c1]) continue
+
+            // The edge's two vertices, found in each face, then matched up (opposite directions).
+            union(c1, nextCorner(c2))
+            union(nextCorner(c1), c2)
         }
     }
 

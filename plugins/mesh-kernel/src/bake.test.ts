@@ -321,3 +321,14 @@ describe('Auto Smooth options', () => {
         expect(distinctNormals(primitiveCube({size: 2}), {ignoreSharp: true})).toBe(8)
     })
 })
+
+describe('smooth normals do not cross an edge both faces wind the same way (add_corner_to_edge)', () => {
+    it('two faces walking 0 -> 1 keep their own normals', () => {
+        const mesh = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], faces: [[0, 1, 2], [0, 1, 3]]})
+        const n = bakeGeometry(mesh).data.normal!
+        for (let i = 0; i < n.length; i += 3) {
+            const v = [n[i], n[i + 1], n[i + 2]].map(x => Math.round(x * 1000) / 1000 + 0)
+            expect([[0, 0, 1], [0, -1, 0]]).toContainEqual(v)
+        }
+    })
+})
