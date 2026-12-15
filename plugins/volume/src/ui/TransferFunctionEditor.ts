@@ -127,6 +127,8 @@ export class TransferFunctionEditor {
 
         material.transferFunction.addEventListener('update', this._queueDraw)
         ;(material as any).addEventListener('materialUpdate', this._queueDraw)
+        // the drawn field (its histogram, its value range) changes with the volume, not with the material
+        ;(material as any).addEventListener('lastFieldChange', this._queueDraw)
         if (typeof ResizeObserver !== 'undefined') {
             this._resize = new ResizeObserver(() => this._queueDraw())
             this._resize.observe(canvas)
@@ -140,6 +142,7 @@ export class TransferFunctionEditor {
         clearTimeout(this._longPress)
         this.material.transferFunction.removeEventListener('update', this._queueDraw)
         ;(this.material as any).removeEventListener('materialUpdate', this._queueDraw)
+        ;(this.material as any).removeEventListener('lastFieldChange', this._queueDraw)
         this._resize?.disconnect()
         this.element.remove()
     }
