@@ -373,7 +373,11 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                 continue
             }
             const groupFiles = new Map(group.files.map(p => [p, files.get(p)!]))
-            let res = await this._loadFile(group.path, undefined, {...options, fileHandler: loader, fileExtension: getOrCall(importer.ext)?.[0]}, undefined, true, groupFiles)
+            // the files of an archive loaded from a url (a zip, its url on the map): the group is read again from it
+            const archive = (files as any).__rootPath as string | undefined
+            const groupOptions = {...options, fileHandler: loader, fileExtension: getOrCall(importer.ext)?.[0]}
+            if (archive && groupOptions.rootPath === undefined) groupOptions.rootPath = archive
+            let res = await this._loadFile(group.path, undefined, groupOptions, undefined, true, groupFiles)
             if (res) res = await this.processRaw(res, options, group.path)
             loaded.set(group.path, res)
         }

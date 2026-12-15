@@ -39,6 +39,33 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('scan.niixgz')).toBeUndefined()
     })
 
+    it('a group read from an archive loaded from a url gets the archive as its rootPath', async() => {
+        const seen: any[] = []
+        class GroupLoader extends LoaderA {
+            async loadGroupAsync(files: Map<string, Blob>) {
+                return {files: [...files.keys()]}
+            }
+            transform(res: any, options: any) {
+                seen.push(options.rootPath)
+                return res
+            }
+        }
+        const importer = new tp.AssetImporter()
+        const group = new tp.Importer(GroupLoader, ['dcm'], [], true)
+        group.group = async(files) => [{path: 'study', files: [...files.keys()]}]
+        importer.addImporter(group)
+        const file = (name: string) => Object.assign(new File([new Uint8Array(4)], name), {ext: 'dcm'})
+        // the zip loader's map, with the url it was loaded from
+        const zip = new Map<string, any>([['a.dcm', file('a.dcm')], ['b.dcm', file('b.dcm')]]) as any
+        zip.__rootPath = 'https://example.com/study.zip'
+        await importer.importFiles(zip, {})
+        expect(seen).toEqual(['https://example.com/study.zip'])
+        // a rootPath given wins; dropped files (no url) have none
+        await importer.importFiles(zip, {rootPath: 'https://example.com/other.zip'} as any)
+        await importer.importFiles(new Map([['c.dcm', file('c.dcm')]]), {})
+        expect(seen.slice(1)).toEqual(['https://example.com/other.zip', undefined])
+    })
+
     it('loads files claimed by an importer as one asset (IImporter.group), the rest one by one', async() => {
         const groupLoads: string[][] = []
         class SliceLoader extends LoaderA {
