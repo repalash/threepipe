@@ -113,6 +113,8 @@ export function applyCloudMaterial(material: VolumeMaterial, form: CloudFormName
     material.density = cloudForms[form].extinction * density / c
     material.shading = 'volume'
     material.lightModel = 'cloud'
+    // Cloud Lab's steps grow 4% per km from the camera
+    material.stepGrowth = 0.04
     return material
 }
 

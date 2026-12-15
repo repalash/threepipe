@@ -78,10 +78,15 @@ vec3 volWarp(vec3 uvw) {
     return cloudUvw(cloudAdvect(cloudKm(uvw)));
 }
 
-// the stored value is the field plus 0.5 (generateCloudVolume); clear air far from a cloud and the inside are kept
+// the stored value is the field plus 0.5 (generateCloudVolume); clear air far from a cloud and the inside are kept.
+// volSampleDetail (classify.glsl): the cloud light's taps toward the sun read as Cloud Lab's scatter does, the first
+// with the coarse erosion close to the surface (only when the fine octave is on, Cloud Lab's quality above 0), the
+// second the stored field
 float volSample(vec3 uvw) {
     float v = volReconstruct(volumeMap, uvw);
     float d = v - 0.5;
+    if (volSampleDetail <= 0.0) return v;
+    if (volSampleDetail < 1.0) return uCloudFine > 0.5 && abs(d) < 0.28 ? cloudBoundary(cloudKm(uvw), d, false) + 0.5 : v;
     float skirt = 0.15 * cloudTextureStrength() * min(1.48, uCloudErosion * 0.74);
     if (d < -skirt - 0.016 || d >= 0.39) return v;
     return cloudBoundary(cloudKm(uvw), d, uCloudFine > 0.5) + 0.5;

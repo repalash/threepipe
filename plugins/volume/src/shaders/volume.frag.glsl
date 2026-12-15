@@ -28,6 +28,9 @@ uniform mat3 uShearInv;
 uniform vec3 uVolumeSize;          // texel counts of the texture
 uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
+#ifdef VOL_STEP_GROWTH
+uniform float uStepGrowth;         // VolumeMaterial.stepGrowth: relative growth of the step per view unit from the camera
+#endif
 #ifdef VOL_NEAR_FADE
 uniform float uNearFade;           // distance from the camera over which the opacity fades in, view units
 #endif
@@ -361,8 +364,24 @@ void main() {
     #if VOLUME_MODE == 0 && defined(VOL_HAZE)
     float hazeFirst = 0.0; // the distance from the camera, weighted by what each sample adds
     #endif
+    #if VOLUME_MODE == 0 && defined(VOL_STEP_GROWTH)
+    // steps that grow with the distance from the camera, dt (1 + g d) (Cloud Lab: g 0.04 per km). Sample n is at
+    // t_n = (t_0 + C) (1 + b)^n - C (b = g dt per unit of t in view units, C = dt / b), a lattice fixed for the pixel:
+    // a skip lands on the sample the march without skipping reads. k stays the position in base steps
+    float growB = max(uStepGrowth * dt * length(vDirectionView), 1e-7);
+    float growC = dt / growB;
+    float growT0 = bounds.x + offset * dt + growC;
+    float growL = log(1.0 + growB);
+    #define VOL_GROW_K(n) ((growT0 * exp((n) * growL) - growC - bounds.x) / dt - offset)
+    float n = 0.0;
+    #endif
     for (int i = 0; i < VOLUME_MAX_STEPS; i++) {
+        #if VOLUME_MODE == 0 && defined(VOL_STEP_GROWTH)
+        k = VOL_GROW_K(n);
+        if (k > kEnd) break;
+        #else
         if (k >= fsteps) break;
+        #endif
         VOL_COUNT(nIter)
         uvw = base + stepTex * k;
         #ifdef VOL_SKIP_ON
@@ -370,11 +389,20 @@ void main() {
             vec3 blk = volBlockOf(uvw);
             float kExit = volEmptyExit(blk, base, stepTex);
             // samples before kExit are in the empty cube and have zero opacity
+            #if VOLUME_MODE == 0 && defined(VOL_STEP_GROWTH)
+            // the first sample of the lattice at or past kExit
+            if (kExit > k) { n = max(n + 1.0, ceil(log((bounds.x + (offset + kExit) * dt + growC) / growT0) / growL - 1e-4)); continue; }
+            #else
             if (kExit > k) { k = ceil(kExit); continue; }
+            #endif
             kCheck = max(k + 1.0, floor(volBlocksExit(blk, blk + 1.0, base, stepTex)));
         }
         #endif
+        #if VOLUME_MODE == 0 && defined(VOL_STEP_GROWTH)
+        if (VOL_CLIPPED(k)) { n += 1.0; continue; } // intersection clip planes
+        #else
         if (VOL_CLIPPED(k)) { k += 1.0; continue; } // intersection clip planes
+        #endif
         VOL_COUNT(nSamples)
         // where the field and its light are read for this point (volWarp: the content can move, the box stays)
         vec3 q = volWarp(uvw);
@@ -389,7 +417,12 @@ void main() {
         s.a *= smoothstep(0.114 * uNearFade, uNearFade, dView);
         #endif
         if (s.a > 0.0) {
+            #ifdef VOL_STEP_GROWTH
+            // the opacity of this step's length, in base steps
+            s.a = 1.0 - pow(max(1.0 - s.a, 0.0), opacityExp * (VOL_GROW_K(n + 1.0) - k));
+            #else
             s.a = 1.0 - pow(max(1.0 - s.a, 0.0), opacityExp);
+            #endif
             s.rgb = volShade(s.rgb, q, dirN) * s.a;
             #ifdef VOL_HAZE
             float aBefore = acc.a;
@@ -403,7 +436,11 @@ void main() {
         #else
         tau += s.a;
         #endif
+        #if VOLUME_MODE == 0 && defined(VOL_STEP_GROWTH)
+        n += 1.0;
+        #else
         k += 1.0;
+        #endif
     }
     #if VOLUME_MODE == 0 && defined(VOL_HAZE)
     // the air between the camera and what the volume shows (Cloud Lab): the distance its light travels, the weighted
@@ -732,10 +769,15 @@ vec3 volSkyRadiance(vec3 dirWorld) {
 }
 
 // the optical depth toward the sun: two short taps of the field near the sample (the detail finer than the cache),
-// then the cache from 1.78 of its voxels on (Cloud Lab: 0.035 and 0.128 km, the cache at 0.205 km)
+// then the cache from 1.78 of its voxels on (Cloud Lab: 0.035 and 0.128 km, the cache at 0.205 km). As Cloud Lab's
+// scatter, the first tap reads a coarser detail and the second the stored field (volSampleDetail, classify.glsl)
 float volCloudSunDepth(vec3 uvw) {
     vec3 st = uCloudSunStep;
-    float near = (volSigma(uvw + st * 0.3) * 0.67 + volSigma(uvw + st * 1.11) * 1.11) * uCloudSunUnits;
+    volSampleDetail = 0.5;
+    float near = volSigma(uvw + st * 0.3) * 0.67;
+    volSampleDetail = 0.0;
+    near = (near + volSigma(uvw + st * 1.11) * 1.11) * uCloudSunUnits;
+    volSampleDetail = 1.0;
     return near + volDecodeLightDepth(textureLod(uCloudCache, uvw + st * 1.78, 0.0).r);
 }
 

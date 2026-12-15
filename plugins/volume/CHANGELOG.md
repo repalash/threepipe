@@ -34,6 +34,7 @@ All notable changes to this plugin will be documented in this file.
 - Cloud Lab's render-time detail: `CloudDetailExtension` (erosion finer than the voxels, motion with `time`, `wind`, `shear`, `lift`, `swirl`; `generateCloudVolume` returns `data.cloudLab` for it); the `volWarp` hook of the march; `VolumeMaterialExtension.lightingKernels: 'base'` and `skipBounds` (empty space skipping with hooks, exact); `EmptySpaceParams.margin`. Example `volume-cloud-forms`: Detail, Play, Wind, Shear, Lift, Swirl
 - Cloud Lab's flights: `cloudLabFrame`, `cloudLabFlight` (its 54 s path round each form), `cloudLabExperiences` and `cloudLabExperienceView` (its six motion presets). Example `volume-cloud-flight`
 - Cloud Lab's air: `VolumeMaterial.nearFade` and `haze` (`hazeColor`); `VolumeShaftsPlugin` (light shafts and beams through the openings, from a half resolution trace of the volume as drawn and the `LightCache`); `cloudLabFilm` and `CloudLabFilmToneMapping`, Cloud Lab's tone curve, registered with `TonemapPlugin` by `VolumePlugin`; `LightCache.params`. The cloud examples use them, with `TemporalAAPlugin`
+- Faster clouds: `VolumeMaterial.stepGrowth` (steps that grow with the distance from the camera, on a fixed series per pixel so skipping stays exact; Cloud Lab's 0.04 per km set by `applyCloudMaterial`), and Cloud Lab's taps toward the sun in the cloud light (the hook level `volSampleDetail`: coarse erosion for the first tap, the stored field for the second). The cloud examples went from 28 to 21 ms a frame on an Apple M4 Pro (Cloud Lab: 23 ms)
 
 ### Fixed
 
