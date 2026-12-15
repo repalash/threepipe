@@ -108,7 +108,7 @@ export class SpatioTemporalDenoiser {
      * Reflection mode only: clamps the history to the 3x3 mean +- this many standard deviations of the new samples on
      * changing frames, so a reflection that left a pixel does not linger. 0 turns it off.
      */
-    @uiSlider('History clamp (reflections)', [0, 4], 0.05)
+    @uiSlider('History clamp (reflections)', [0, 4], 0.05, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
     @serialize() historyClamp = 1.5
 
@@ -117,7 +117,7 @@ export class SpatioTemporalDenoiser {
      * pixels per frame) between the surface and the reflected point, divided by the size of the reflection lobe on screen
      * (both in pixels, so it does not depend on the resolution). 0 turns it off. Default: 2 in reflection mode.
      */
-    @uiSlider('Parallax history (reflections)', [0, 32], 0.5)
+    @uiSlider('Parallax history (reflections)', [0, 32], 0.5, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
     @serialize() parallaxHistory = 0
 
@@ -129,14 +129,14 @@ export class SpatioTemporalDenoiser {
      * 960x540 in a camera orbit, 0.5 flickered least (frame-to-frame flicker of fine detail 0.71, without the
      * prefilter 1.02) and blurred less than 1.
      */
-    @uiSlider('Prefilter radius (reflections)', [0, 4], 0.05)
+    @uiSlider('Prefilter radius (reflections)', [0, 4], 0.05, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
     @serialize() prefilterRadius = 0.5
 
     /**
      * Reflection mode only: upper bound of the prefilter radius, as a fraction of the screen height.
      */
-    @uiSlider('Prefilter max radius (reflections)', [0, 0.1], 0.001)
+    @uiSlider('Prefilter max radius (reflections)', [0, 0.1], 0.001, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
     @serialize() prefilterMaxRadius = 0.03
 
