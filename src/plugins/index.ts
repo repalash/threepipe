@@ -32,7 +32,7 @@ export {DropzonePlugin, type DropzonePluginOptions} from './interaction/Dropzone
 export {FullScreenPlugin} from './interaction/FullScreenPlugin'
 export {LoadingScreenPlugin} from './interaction/LoadingScreenPlugin'
 export {InteractionPromptPlugin} from './interaction/InteractionPromptPlugin'
-export {PickingPlugin, isPickable, type PickingPluginEventMap} from './interaction/PickingPlugin'
+export {PickingPlugin, isPickable, selectWholeTarget, type PickingPluginEventMap} from './interaction/PickingPlugin'
 export {GPUPickingPlugin, type GPUPickResult, type IGPUPicker} from './interaction/GPUPickingPlugin'
 export {DuplicateTracker, type DuplicateMode} from './interaction/DuplicateTracker'
 export {ObjectClipboard, type ClipboardState, type ClipboardMode} from './interaction/ObjectClipboard'
@@ -106,6 +106,7 @@ export {SwitchNodeBasePlugin, type ObjectSwitchNode} from './configurator/Switch
 // geometry
 export {GeometryGeneratorPlugin, type IGeometryGeneratorMap} from './geometry/GeometryGeneratorPlugin'
 export {AGeometryGenerator, updateUi, type GeometryGenerator} from './geometry/AGeometryGenerator'
+export {RuntimeGeneratorPlugin, type GeneratorParam, type GeneratorInfo, type GenerateContext, type GenerateResult, type GeneratorModule, type ImportedGeneratorModule, type GeneratorRecipe, type GeneratorImportOptions, type RuntimeGeneratorPluginEventMap} from './geometry/RuntimeGeneratorPlugin'
 export {BoxGeometryGenerator, type BoxGeometryGeneratorParams} from './geometry/primitives/BoxGeometryGenerator'
 export {CircleGeometryGenerator, type CircleGeometryGeneratorParams} from './geometry/primitives/CircleGeometryGenerator'
 export {CylinderGeometryGenerator, type CylinderGeometryGeneratorParams} from './geometry/primitives/CylinderGeometryGenerator'

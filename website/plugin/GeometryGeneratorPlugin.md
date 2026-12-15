@@ -4,8 +4,8 @@ prev:
     link: './Object3DGeneratorPlugin'
 
 next:
-    text: 'ShapeTubeExtrudePlugin'
-    link: './ShapeTubeExtrudePlugin'
+    text: 'RuntimeGeneratorPlugin'
+    link: './RuntimeGeneratorPlugin'
 
 ---
 

@@ -507,18 +507,27 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * inside three's render). In the sorted transmission render ({@link sortedTransmission}), makes the chain again from
      * the scene with the glass drawn so far when the object overlaps glass drawn since the last refresh, and renders the
      * back faces of its layer when the layers above TransmissionBackfacePass.MaxLayers - 1 share a target (once per
-     * layer). The render target of three's render is restored. Does nothing otherwise.
+     * layer). In the raw render of the denoiser of a sorted frame, only those back faces (its rays need them; the chain
+     * is the one made before). The render target of three's render is restored. Does nothing otherwise.
      */
     beforeTransmissiveObject(object: Object3D, renderer: WebGLRenderer): void {
         const sceneSoFar = this._sceneSoFar
         const blurPass = this._pass
-        if (!sceneSoFar || !blurPass) return // not in the sorted transmission render
+        const raw = !sceneSoFar && this._sortedFrame && !!this._denoisePass?.rawActive
+        if (!raw && (!sceneSoFar || !blurPass)) return // not in the sorted transmission render or its raw render
         const renderPass = this._viewer?.renderManager.renderPass
         const scene = renderPass?.scene, camera = renderPass?.camera
         const lastTarget = renderer.getRenderTarget()
         if (!lastTarget || !scene || !camera) return
         const lastCubeFace = renderer.getActiveCubeFace()
         const lastMipLevel = renderer.getActiveMipmapLevel()
+        const backfacePass = this._backfacePass?.enabled ? this._backfacePass : undefined
+        if (raw || !sceneSoFar || !blurPass) {
+            // with the groups the raw render hides (smooth faces of the same mesh are back faces too)
+            if (backfacePass) this._denoisePass!.withOtherGroupsShown(() => backfacePass.renderLayerOf(renderer, scene, camera, object))
+            renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
+            return
+        }
         this._sceneSoFar = undefined // the renders below draw no glass, but they must not come back here
         // smooth glass (roughness 0) reads only level 0 of the chain: the other levels wait for rough glass
         const levels = chainLevelsOf(object)
@@ -532,7 +541,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         } else if (levels > 1 && blurPass.hasPendingLevels) blurPass.render(renderer, sceneSoFar(emptyRect), emptyRect, levels)
         // the back faces of the layer of this object, when it shares a target with other layers (above
         // TransmissionBackfacePass.MaxLayers - 1): once per layer
-        const backfacePass = this._backfacePass?.enabled ? this._backfacePass : undefined
         backfacePass?.renderLayerOf(renderer, scene, camera, object)
         renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
         this._sceneSoFar = sceneSoFar
