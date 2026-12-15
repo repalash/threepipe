@@ -5,7 +5,7 @@ import {ElemFlag} from '../constants'
 import {joinEdgeKillVert, joinFaceKillEdge, splitEdgeMakeVert, splitFaceMakeEdge} from './euler'
 import {diskCount, diskEdgeExists, edgeIsManifold, radialLength, radialLoops} from './structure'
 import {getComponent, setValue} from './customdata'
-import {selectAll, selectHistoryActive, selectHistoryStore} from './marking'
+import {faceSelectSet, selectAll, selectHistoryActive, selectHistoryStore, selectNone} from './marking'
 
 function quad() {
     const bm = new BMesh()
@@ -505,5 +505,19 @@ describe('Euler operators keep the selection bookkeeping', () => {
         expect(real).toEqual([4, 4, 1])
         expect(bm.selectHistory.length).toBe(0)
         expect(bm.validate()).toEqual([])
+    })
+})
+
+describe('splitFaceMakeEdge and the selection', () => {
+    it('the split-off face starts unselected (BM_elem_attrs_copy keeps the new face its own select), counts agree', () => {
+        const {bm, a, c, f} = quad()
+        faceSelectSet(bm, f, true)
+        const lA = [...f.eachLoop()].find(l => l.v === a)!
+        const lC = [...f.eachLoop()].find(l => l.v === c)!
+        const {fNew} = splitFaceMakeEdge(bm, f, lA, lC)
+        expect(fNew.hflag & ElemFlag.Select).toBe(0)
+        expect(bm.totfacesel).toBe([...bm.faces].filter(x => x.hflag & ElemFlag.Select).length)
+        selectNone(bm)
+        expect(bm.totfacesel).toBe(0)
     })
 })

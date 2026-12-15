@@ -160,13 +160,32 @@ export class BMCustomDataLayout {
 export function ensureBlocks(elem: BMElem, layout: BMCustomDataLayout): void {
     if (layout.floatSize > 0 && (!elem.fdata || elem.fdata.length < layout.floatSize)) {
         const next = new Float32Array(layout.floatSize)
+        fillDefaults(next, elem.fdata?.length ?? 0, layout, 'float')
         if (elem.fdata) next.set(elem.fdata)
         elem.fdata = next
     }
     if (layout.intSize > 0 && (!elem.idata || elem.idata.length < layout.intSize)) {
         const next = new Int32Array(layout.intSize)
+        fillDefaults(next, elem.idata?.length ?? 0, layout, 'int')
         if (elem.idata) next.set(elem.idata)
         elem.idata = next
+    }
+}
+
+/**
+ * A new slot holds its layer's default, as a missing block reads (`getComponent`): a byte colour is white, not
+ * transparent black, until something writes it. Blender sets each layer's default when it allocates a block
+ * (`CustomData_bmesh_set_default`).
+ */
+function fillDefaults(block: Float32Array | Int32Array, from: number, layout: BMCustomDataLayout, storage: 'float' | 'int'): void {
+    for (const layer of layout.layers) {
+        if (layer.storage !== storage) continue
+        const d = ATTR_TYPE_INFO[layer.type].defaultValue
+        if (d === 0) continue
+        for (let c = 0; c < layer.components; c++) {
+            const i = layer.offset + c
+            if (i >= from && i < block.length) block[i] = d
+        }
     }
 }
 

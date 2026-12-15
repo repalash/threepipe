@@ -34,7 +34,7 @@ import {
     radialLoopAppend,
     radialLoops,
 } from './structure'
-import {copyElemAttrs} from './customdata'
+import {copyElemAttrs, copyElemHeader} from './customdata'
 import {dataInterpFaceVertEdge, dataInterpFromVerts} from './interp'
 
 /** Remove a loop from its radial cycle without clearing `l.e`. Blender's `bmesh_radial_loop_unlink`. */
@@ -271,8 +271,10 @@ export function splitFaceMakeEdge(bm: BMesh, f: BMFace, lv1: BMLoop, lv2: BMLoop
     const v2 = lv2.v
     const eNew = bm.edgeCreate(v1, v2)
 
+    // bm_face_create__sfme copies the header with BM_elem_attrs_copy, which keeps the new face's own
+    // (unset) selection: the split-off half starts unselected, as every other created face.
     const fNew = new BMFace(bm.nextId())
-    fNew.hflag = f.hflag
+    copyElemHeader(f, fNew, 'face')
     fNew.matNr = f.matNr
     copyElemAttrs(f, fNew, bm.pdata)
 

@@ -192,8 +192,9 @@ export function lathe(bm: BMesh, opts: LatheOptions): LatheResult {
         angle,
         steps: segments,
         useMerge: fullTurn,
-        // With the profile advancing along +axis, the unflipped sweep faces the axis. See the header.
-        useNormalFlip: true,
+        // With the profile advancing along +axis, the unflipped sweep of a positive angle faces the axis (see the
+        // header); a negative angle sweeps the other way, so its faces already point out.
+        useNormalFlip: angle >= 0,
     })
 
     // Group every surviving vertex under the profile point it came from. `originOf` is filled input

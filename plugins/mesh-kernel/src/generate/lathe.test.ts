@@ -437,3 +437,15 @@ describe('primitiveTorus', () => {
         assertSound(bm)
     })
 })
+
+describe('lathe - negative angle', () => {
+    it('sweeping the other way still faces outward, caps included', () => {
+        for (const angle of [-2 * Math.PI, -Math.PI]) {
+            const bm = new BMesh()
+            const res = lathe(bm, {profile: [[1, 0], [1, 1]], axis: Z, segments: 4, angle, capEnds: true})
+            assertSound(bm)
+            assertFacesOutward(bm, ORIGIN, Z, res.caps)
+            if (Math.abs(angle) === 2 * Math.PI) expect(signedVolume6(bm)).toBeGreaterThan(0)
+        }
+    })
+})
