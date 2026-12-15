@@ -1126,3 +1126,89 @@ describe('review fixes (#244, sixth pass)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#244, seventh pass)', () => {
+    test('the global clip planes of the renderer reach the lighting fields, each cutting on its own', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(d, {material: m})
+        const globalPlane = new Plane(new Vector3(0, 1, 0), 0)
+        // global planes only (no local clipping)
+        let clip = (m as any)._textureClipPlanes(o, {clippingPlanes: [globalPlane], localClippingEnabled: false})
+        expect(clip.planes.length).toBe(4)
+        expect(clip.unionCount).toBe(1)
+        expect((m as any)._aoKey(o, d, {clippingPlanes: [globalPlane]})).toBe(o)
+        // with the material's planes in intersection: the global one on its own, the material's together
+        m.clippingPlanes = [new Plane(new Vector3(1, 0, 0), 0), new Plane(new Vector3(0, 0, 1), 0)]
+        m.clipIntersection = true
+        clip = (m as any)._textureClipPlanes(o, {clippingPlanes: [globalPlane], localClippingEnabled: true})
+        expect(clip.planes.length).toBe(12)
+        expect(clip.unionCount).toBe(1)
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...(m as any)._opacityParams(d, o, {clippingPlanes: [globalPlane], localClippingEnabled: true}), source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CLIP_PLANES).toBe(3)
+        expect(pass.kernel.uniforms.uClipUnion.value).toBe(1)
+        ao.dispose()
+        // a material that does not clip: none
+        m.clipping = false
+        expect((m as any)._textureClipPlanes(o, {clippingPlanes: [globalPlane]})).toBeUndefined()
+    })
+})
+
+describe('review fixes (#244, seventh pass): extension hooks in the lighting kernels', () => {
+    const classify = (snippet?: string) => ({
+        uuid: 'hide-top', isCompatible: () => true,
+        extraDefines: {VOL_CUSTOM_CLASSIFY: 1},
+        extraUniforms: {uCut: {value: 0.5}},
+        parsFragmentSnippet: 'uniform float uCut;\nvec4 volClassify(float v, vec3 uvw) { return uvw.y > uCut ? vec4(0.0) : vec4(1.0); }',
+        volumeKernelSnippet: snippet,
+    }) as any
+
+    test('an extension without a kernel snippet turns the lighting fields off', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        Object.assign(m, {shading: 'hybrid', ambientOcclusion: true, shadows: true})
+        m.registerMaterialExtensions([classify()])
+        expect(m._kernelHooks()).toBeNull()
+        expect(m._lightingPendingFor(o, d)).toBe(false)
+        m._shadowLights.set(o, {type: 0, index: 0})
+        m._updateLighting({extensions: {has: () => true}}, 100, d, {object: o, scene: {}})
+        expect(m._shadowLights.get(o)).toBeNull()
+        expect(m._aoVolumes.size).toBe(0)
+        o.dispose()
+    })
+
+    test('the kernels get the snippet, its defines and the shared uniforms, and rebuild when a uniform changes', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        const ext = classify('vec4 volClassify(float v, vec3 uvw) { return uvw.y > uCut ? vec4(0.0) : vec4(1.0); }')
+        m.registerMaterialExtensions([ext])
+        const hooks = m._kernelHooks()
+        expect(hooks.defines).toEqual({VOL_CUSTOM_CLASSIFY: 1})
+        expect(hooks.uniforms.uCut).toBe(ext.extraUniforms.uCut)
+        const params = m._opacityParams(d, o) as VolumeOpacityParams
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params, source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        const k = pass.kernel.material
+        expect(k.defines.VOL_CUSTOM_CLASSIFY).toBe(1)
+        expect(k.fragmentShader).toContain('uvw.y > uCut')
+        expect(k.uniforms.uCut).toBe(ext.extraUniforms.uCut)
+        const key = opacityParamsKey(params)
+        ext.extraUniforms.uCut.value = 0.25
+        expect(opacityParamsKey(m._opacityParams(d, o))).not.toBe(key)
+        // the extension removed: the kernel goes back to its own code
+        m.unregisterMaterialExtensions([ext])
+        expect(m._kernelHooks()).toBeUndefined()
+        ao.setParams({...m._opacityParams(d, o), source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        ;(ao as any)._createPasses()
+        expect(k.defines.VOL_CUSTOM_CLASSIFY).toBeUndefined()
+        expect(k.fragmentShader).not.toContain('uvw.y > uCut')
+        ao.dispose()
+        o.dispose()
+    })
+})

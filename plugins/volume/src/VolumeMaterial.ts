@@ -7,12 +7,14 @@ import {
     ICamera,
     IMaterialEventMap,
     IObject3D,
+    getOrCall,
     IUniform,
     Material,
     Matrix4,
     Matrix3,
     NormalBlending,
     Object3D,
+    Plane,
     onChange,
     Scene,
     iMaterialCommons,
@@ -49,7 +51,7 @@ import {EmptySpaceMap} from './derived/EmptySpaceMap'
 import {GradientField, gradientMaxLength} from './derived/GradientField'
 import {LightVolume} from './derived/LightVolume'
 import {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
-import type {VolumeOpacityParams} from './derived/opacityParams'
+import type {VolumeKernelHooks, VolumeOpacityParams} from './derived/opacityParams'
 import {VolumeDepthMaterial} from './VolumeDepthMaterial'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 import {findShadowLight, lightDirectionInTexture} from './lighting'
@@ -86,6 +88,34 @@ export interface VolumeDerivedContext {
     object?: IObject3D
     scene?: Scene
     camera?: Camera
+}
+
+/**
+ * A material extension of a {@link VolumeMaterial}. One that replaces `volSample` or `volClassify` (it defines
+ * `VOL_CUSTOM_SAMPLE` or `VOL_CUSTOM_CLASSIFY` and the function in its `parsFragmentSnippet`) gives the same functions
+ * in `volumeKernelSnippet`, so the shadow and ambient occlusion volumes see the opacity the march draws: the code is
+ * the same (`volumeMap` and `transferMap` are the field and the transfer function there too), and it reads the
+ * extension's `extraUniforms`, which the kernels share. Without it, shadows and ambient occlusion are not drawn for the
+ * material. The volumes are built again when the snippet or a uniform value changes.
+ */
+export interface VolumeMaterialExtension extends MaterialExtension {
+    volumeKernelSnippet?: string | (() => string)
+}
+
+// a key of uniform values, for the cache of the lighting fields
+function uniformsKey(uniforms: Record<string, IUniform>) {
+    const v = (x: any): string => x === null || x === undefined ? '' :
+        typeof x === 'number' || typeof x === 'boolean' || typeof x === 'string' ? String(x) :
+            x.isTexture ? x.uuid + '@' + x.version :
+                typeof x.toArray === 'function' ? x.toArray().join(' ') :
+                    Array.isArray(x) ? x.map(v).join(' ') : JSON.stringify(x)
+    return Object.keys(uniforms).sort().map(k => k + '=' + v(uniforms[k]?.value)).join(';')
+}
+
+function hashCode(s: string) {
+    let h = 0
+    for (let i = 0; i < s.length; i++) h = Math.imul(31, h) + s.charCodeAt(i) | 0
+    return h
 }
 
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
@@ -786,6 +816,35 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._field?.invalidateDerived()
     }
 
+    /**
+     * The `volSample` and `volClassify` hooks of the material's extensions for the lighting kernels: undefined when no
+     * extension replaces them, null when one does without a {@link VolumeMaterialExtension.volumeKernelSnippet} (the
+     * shadow and occlusion volumes are then not built: they would not match what is drawn).
+     */
+    private _kernelHooks(): VolumeKernelHooks | null | undefined {
+        const hookNames = ['VOL_CUSTOM_SAMPLE', 'VOL_CUSTOM_CLASSIFY'] as const
+        const defines: Record<string, number> = {}
+        const exts = (this.materialExtensions ?? []).filter(e => {
+            let any = false
+            for (const k of hookNames) if (getOrCall(e.extraDefines?.[k])) {
+                defines[k] = 1
+                any = true
+            }
+            return any
+        }) as VolumeMaterialExtension[]
+        if (!exts.length) return undefined
+        if (exts.some(e => !getOrCall(e.volumeKernelSnippet))) {
+            if (!this._hooksWarned) console.warn('VolumeMaterial: an extension replaces volSample or volClassify without a volumeKernelSnippet: shadows and ambient occlusion are not drawn', this.name)
+            this._hooksWarned = true
+            return null
+        }
+        const uniforms: Record<string, IUniform> = {}
+        for (const e of exts) for (const [name, u] of Object.entries(e.extraUniforms ?? {})) uniforms[name] = getOrCall(u) as IUniform
+        const snippet = exts.map(e => getOrCall(e.volumeKernelSnippet)!).join('\n')
+        return {snippet, uniforms, defines, key: snippet.length + ':' + hashCode(snippet) + ':' + uniformsKey(uniforms)}
+    }
+    private _hooksWarned = false
+
     private _opacityParams(field: VolumeData, object?: IObject3D, renderer?: WebGLRenderer): VolumeOpacityParams {
         return {
             clip: object && renderer ? this._textureClipPlanes(object, renderer) : undefined,
@@ -800,6 +859,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             filter: field.linearFor(this.interpolate) ? 'linear' : 'nearest',
             cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
             cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
+            hooks: this._kernelHooks() ?? undefined,
         }
     }
 
@@ -836,6 +896,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._lightingPending = false
         const object = context.object
         if (object) this._shadowLights.set(object, null)
+        // hooks the kernels cannot follow: no shadow or occlusion volume (drawn without them)
+        if (this._kernelHooks() === null) return spent
         if (this._usesShadows() && context.scene && object) {
             const found = findShadowLight(context.scene, context.camera)
             const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object))
@@ -884,6 +946,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     // the lighting fields of one volume object are still being built (one not updated yet is too)
     private _lightingPendingFor(object: IObject3D, field: VolumeData) {
+        if (this._kernelHooks() === null) return false // not built
         if (this._usesShadows()) {
             if (!this._shadowLights.has(object)) return true
             if (this._shadowLights.get(object) && !this._lightVolumes.get(object)?.ready) return true
@@ -899,7 +962,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     // local clipping is on for this material: the clip planes cut the volume (three.js applies them per object)
     private _clipActive(renderer?: WebGLRenderer) {
-        return !!renderer?.localClippingEnabled && this.clipping && !!this.clippingPlanes?.length
+        if (!renderer || !this.clipping) return false
+        // the global planes of the renderer, and the planes of the material with local clipping
+        return !!renderer.clippingPlanes?.length || renderer.localClippingEnabled && !!this.clippingPlanes?.length
     }
 
     /**
@@ -915,11 +980,18 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             .multiply(new Matrix4().makeTranslation(-0.5, -0.5, -0.5))
         const toTexture = toWorld.clone().invert()
         const planes: number[] = []
-        for (const p of this.clippingPlanes!) {
-            const q = p.clone().applyMatrix4(toTexture)
-            planes.push(q.normal.x, q.normal.y, q.normal.z, q.constant)
+        const add = (list: Plane[]) => {
+            for (const p of list) {
+                const q = p.clone().applyMatrix4(toTexture)
+                planes.push(q.normal.x, q.normal.y, q.normal.z, q.constant)
+            }
         }
-        return {planes, intersection: this.clipIntersection}
+        // as three.js: the global planes each cut on their own, then the material's, all of them with clipIntersection
+        const global = renderer.clippingPlanes ?? []
+        add(global)
+        const local = renderer.localClippingEnabled ? this.clippingPlanes ?? [] : []
+        add(local)
+        return {planes, intersection: this.clipIntersection, unionCount: this.clipIntersection ? global.length : global.length + local.length}
     }
 
     // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform)
@@ -1065,7 +1137,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             u.uShadowLightIndex.value = shadowLight.index
             u.uLightReady.value = 1
         }
-        const ao = field ? this._aoVolumes.get(this._aoKey(object as IObject3D, field, renderer)) : undefined
+        // (none built when the kernels cannot follow the material's hooks; an occlusion built before is not drawn)
+        const ao = field && this._kernelHooks() !== null ? this._aoVolumes.get(this._aoKey(object as IObject3D, field, renderer)) : undefined
         if (this._usesAO() && ao?.texture) {
             u.uAOMap.value = ao.texture
             // about 1.5 voxels of the occlusion volume
