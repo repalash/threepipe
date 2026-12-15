@@ -103,6 +103,10 @@ curl -sS -X PUT -H "Authorization: Bearer $TP_CLOUD_KEY" -H "x-content-sha256: $
 
 \`DELETE ${api}/api/v1/uploads/<prefix>/<path>\` (your own \`s\`, \`b\`, \`p\` files).
 
+## Findings (staff)
+
+Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any other). Staff list them with \`GET ${api}/api/v1/findings\` (path, url, size, date) and read one as text with \`GET ${api}/api/v1/findings/text/<path>\`; people search them on ${api}/findings.
+
 ## Drive
 
 Your own files, private unless you share them (quota). Each upload is an **item** (a file, or a folder of files that belong together) with a fixed id; folders and names are labels you can change.
@@ -113,5 +117,10 @@ Your own files, private unless you share them (quota). Each upload is an **item*
 - Rename, move, share: \`PATCH ${api}/api/v1/drive/items/<id>\` \`{"name"?, "folder"?, "visibility": "link" | "private"}\`. With \`link\`, the item's \`url\` works for anyone.
 - Read a private item: \`POST ${api}/api/v1/drive/items/<id>/sign\` \`{"ttl": <seconds>}\` gives a URL ending in \`/\`; add the file path (relative files load too).
 - Delete: \`DELETE ${api}/api/v1/drive/items/<id>\`. New id (old URLs stop working): \`POST ${api}/api/v1/drive/items/<id>/new-id\`.
+
+## Sample assets
+
+Free 3D models, environments, materials and more, each with its licence and credit (no key needed; browse them at ${api}/samples).
+Find them with \`GET ${api}/api/v1/catalog/assets?kind=model&tag=style:gothic&q=chair\` (the tags and facets in use: \`GET ${api}/api/v1/catalog/tags\`), one with \`GET ${api}/api/v1/catalog/assets/<source>/<name>\`, and load a file by its stable link \`${api}/api/v1/assets/<source>/<name>\` (\`?format=&variant=&res=&lod=\`). Check \`license\` before using one in public work. Guide: https://threepipe.org/guide/asset-catalog.html
 `
 }
