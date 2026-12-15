@@ -46,8 +46,21 @@ export function createCamera(object: any, ctx: Ctx, renderAspect?: number): Obje
         camera = new ctx.PerspectiveCamera(vfov * (180 / Math.PI), aspect, near, far)
     }
 
-    // Lens shift (film offset). three.js can apply this via camera.setViewOffset/projection; stash for now.
-    if (typeof cdata.shiftx === 'number') camera.userData.shiftX = cdata.shiftx
-    if (typeof cdata.shifty === 'number') camera.userData.shiftY = cdata.shifty
+    // Lens shift: `BKE_camera_params_compute_viewplane` moves the frame by `shift * viewfac`, the frame's width with a
+    // horizontal fit and its height with a vertical one. As fractions of the frame's width and height that is the
+    // shift, and the shift times the aspect across. three's view offset moves the frustum by fractions of it, so
+    // `setViewOffset(aspect, 1, dx * aspect, -dy, aspect, 1)` (+y down in three's offset); the full size keeps the
+    // aspect, which a perspective camera's setViewOffset sets from it.
+    const shiftX = typeof cdata.shiftx === 'number' ? cdata.shiftx : 0
+    const shiftY = typeof cdata.shifty === 'number' ? cdata.shifty : 0
+    camera.userData.shiftX = shiftX
+    camera.userData.shiftY = shiftY
+    if (shiftX || shiftY) {
+        const dx = horizontal ? shiftX : shiftX / aspect
+        const dy = horizontal ? shiftY * aspect : shiftY
+        const cam = camera as any
+        cam.setViewOffset(aspect, 1, dx * aspect, -dy, aspect, 1)
+        cam.updateProjectionMatrix()
+    }
     return camera
 }
