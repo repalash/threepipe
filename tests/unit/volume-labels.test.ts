@@ -300,3 +300,24 @@ describe('review of the voxel model refactor (#250)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#250, ninth pass)', () => {
+    test('the lighting fields get the budget the label colours left', () => {
+        const scan = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'scan'})
+        const seg = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'seg'})
+        seg.labelMap = true
+        const o = new VolumeObject([scan, seg])
+        o.activeField = 'scan'
+        const m = o.material as any
+        m.labelField = 'seg'
+        m.emptySpaceSkipping = false
+        // the colour volume spends the whole budget
+        m._derived._labelVolume = () => ({version: 0, ready: false, update: (_r: any, budget: number) => budget})
+        const budgets: number[] = []
+        m._derived._updateLighting = (_r: any, budget: number) => { budgets.push(budget); return 0 }
+        const spent = m._derived.update({extensions: {has: () => true}}, 100, scan, {object: o})
+        expect(budgets).toEqual([0])
+        expect(spent).toBe(100)
+        o.dispose()
+    })
+})

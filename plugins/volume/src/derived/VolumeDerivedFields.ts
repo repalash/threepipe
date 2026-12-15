@@ -309,7 +309,7 @@ export class VolumeDerivedFields {
             if (lcv.version !== v) this._lightingVersion++
             if (!lcv.ready) this._labelsPending = true
         }
-        spent += this._updateLighting(renderer, budget, field, context)
+        spent += this._updateLighting(renderer, budget - spent, field, context)
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
             spent += minMax.update(renderer, budget - spent)
