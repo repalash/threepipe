@@ -18,12 +18,6 @@ void rayCameraRay(const in vec2 uv, const in mat4 proj, out vec3 origin, out vec
     }
 }
 
-// Interleaved gradient noise (Jimenez 2014) per pixel, moved each frame: in [0, 1)
-float rayNoise(const in vec2 pixel, const in float frame, const in float seed) {
-    vec2 p = pixel + (frame + seed) * vec2(5.588238, 5.588238 * 1.61803);
-    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
-
 // Van der Corput radical inverse in base 2 of i < 65536
 float rayRadicalInverse(const in int i) {
     int b = i;

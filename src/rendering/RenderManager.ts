@@ -5,6 +5,7 @@ import {
     ColorSpace,
     ConstantAlphaFactor,
     CustomBlending,
+    DataTexture,
     FloatType,
     HalfFloatType,
     IUniform,
@@ -28,6 +29,7 @@ import {
 import {EffectComposer2, IPassID, IPipelinePass, sortPasses} from '../postprocessing'
 import {IRenderTarget} from './RenderTarget'
 import {RenderTargetManager} from './RenderTargetManager'
+import {makeBlueNoiseTexture} from './blueNoise'
 import {IShaderPropertiesUpdater} from '../materials'
 import {
     IRenderManager,
@@ -576,12 +578,29 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
 
     dispose(clear = true): void {
         this._hiddenClock.dispose()
+        this._blueNoise?.dispose()
+        this._blueNoise = undefined
         super.dispose(clear)
         this._renderer.dispose()
     }
 
+    private _blueNoise?: DataTexture
+
+    /**
+     * A tile of blue noise (64x64 RGBA8, four independent channels, nearest filter, repeat wrap), to tile over the screen:
+     * per-pixel random numbers whose error is fine-grained, so a blur or temporal accumulation removes it faster than
+     * white noise, and it changes evenly from frame to frame.
+     * Read it in a shader with the `blueNoiseHelpers` chunk (`#include <blueNoiseHelpers>`, `blueNoise2(gl_FragCoord.xy, frameCount)`),
+     * {@link updateShaderProperties} sets its `blueNoiseTexture` uniform. Made on first use.
+     * The noise is by Christoph Peters (https://momentsingraphics.de/BlueNoise.html, CC0).
+     */
+    get blueNoiseTexture(): DataTexture {
+        return this._blueNoise ??= makeBlueNoiseTexture()
+    }
+
     updateShaderProperties(material: {defines: Record<string, string|number|undefined>, uniforms: {[name: string]: IUniform}}): this {
         if (material.uniforms.currentFrameCount) material.uniforms.currentFrameCount.value = this.frameCount
+        if (material.uniforms.blueNoiseTexture) material.uniforms.blueNoiseTexture.value = this.blueNoiseTexture
         if (!this.stableNoise) {
             if (material.uniforms.frameCount) material.uniforms.frameCount.value = this._totalFrameCount
             else console.warn('RenderManager: no uniform: frameCount')
