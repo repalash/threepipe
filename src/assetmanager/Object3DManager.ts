@@ -224,6 +224,8 @@ export class Object3DManager extends EventDispatcher<Object3DManagerEventMap> {
                 const compatible = ext.isCompatible ? ext.isCompatible(obj) : true
                 if (compatible) {
                     obj.objectExtensions.push(ext)
+                    // as in registerObject: onRegister runs when the extension is added to an object, whichever comes first
+                    ext.onRegister && ext.onRegister(obj)
                 }
             }
         }
