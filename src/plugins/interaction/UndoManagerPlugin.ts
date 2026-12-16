@@ -3,7 +3,9 @@ import {
     ActionUndoCommand,
     AnyFunction,
     getUrlQueryParam,
+    IDialogToast,
     JSUndoManager,
+    JSUndoManagerChangeEvent,
     onChange,
     PrimitiveVal,
     recordUndoCommand,
@@ -49,6 +51,60 @@ export class UndoManagerPlugin extends AViewerPluginSync {
     ]
     private _unregisterActions?: () => void
 
+    /**
+     * Show a toast in the viewer's container ("Undoing…", "Redoing…") while an undo or redo step is still running after
+     * {@link busyToastDelay} ms, like a step that loads a file or waits for a frame. It says how many more wait after it,
+     * and goes away when all of them are done. Steps that are done at once never show it. The toast options have
+     * `source: 'UndoManagerPlugin'`, for an app that wraps `toast` (`ThreeViewer.Dialog`) to change or hide it.
+     */
+    busyToast = true
+
+    /** How long, in ms, a step runs before the {@link busyToast} shows. */
+    busyToastDelay = 300
+
+    private _busyTimer?: ReturnType<typeof setTimeout>
+    private _busy?: {toast: IDialogToast | void, message: string}
+    private _busyUpdate = false
+    private _lastAction: 'undo' | 'redo' = 'undo'
+
+    private _undoChanged = (e: JSUndoManagerChangeEvent) => {
+        if (e.action === 'undo' || e.action === 'redo') this._lastAction = e.action
+        else if (e.action !== 'pending') return
+        if (!e.manager.pending) return this._hideBusy()
+        if (this._busy) {
+            // an undo tells 'pending' then 'undo': one new toast for both, in a microtask
+            if (!this._busyUpdate) {
+                this._busyUpdate = true
+                queueMicrotask(() => {
+                    this._busyUpdate = false
+                    if (this._busy) this._showBusy()
+                })
+            }
+            return
+        }
+        if (this._busyTimer === undefined && this.busyToast) this._busyTimer = setTimeout(() => {
+            this._busyTimer = undefined
+            this._showBusy()
+        }, this.busyToastDelay)
+    }
+
+    private _showBusy() {
+        const pending = this.undoManager?.pending ?? 0
+        const viewer = this._viewer
+        if (!pending || !viewer || !this.busyToast) return this._hideBusy()
+        const message = (this._lastAction === 'undo' ? 'Undoing' : 'Redoing') + '…' + (pending > 1 ? ` (${pending - 1} more waiting)` : '')
+        if (this._busy?.message === message) return
+        this._busy?.toast?.close()
+        this._busy = {message, toast: viewer.dialog.toast?.(message, {duration: 0, container: viewer.container, source: UndoManagerPlugin.PluginType})}
+    }
+
+    private _hideBusy() {
+        clearTimeout(this._busyTimer)
+        this._busyTimer = undefined
+        this._busy?.toast?.close()
+        this._busy = undefined
+    }
+
     undo() {
         this.undoManager?.undo()
     }
@@ -71,6 +127,7 @@ export class UndoManagerPlugin extends AViewerPluginSync {
         super.onAdded(viewer)
         // the keys are the actions: the hot keys of JSUndoManager would also act in a text field
         this.undoManager = new JSUndoManager({bindHotKeys: false, limit: this.limit, debug: viewer.debug || getUrlQueryParam('debugUndo') !== null})
+        this.undoManager.addChangeListener(this._undoChanged)
         this._refresh()
         this._unregisterActions = viewer.actions.register(this.actions)
     }
@@ -78,6 +135,7 @@ export class UndoManagerPlugin extends AViewerPluginSync {
     onRemove(viewer: ThreeViewer) {
         this._unregisterActions?.()
         this._unregisterActions = undefined
+        this._hideBusy()
         this.undoManager?.dispose()
         this.undoManager = undefined
         super.onRemove(viewer)
@@ -156,7 +214,6 @@ export class UndoManagerPlugin extends AViewerPluginSync {
             }
             return {
                 undo: ()=>{
-                    console.log('undo', c.lastVal)
                     if (!c.binding) return
                     this.setValue(c.binding, c.lastVal, c.props, c.uid, undefined, false)
                     // .then(ref)
