@@ -95,9 +95,17 @@ for (const [id, p] of Object.entries(PROPS)) {
             const slot = name.startsWith(`${id}-`) ? name.slice(id.length + 1) : slotOf.get(name)
             const mv = moving.get(name)
             n.setExtras(mv ? {axis: mv.axis, speed: 0, ...mv.limits ? {limits: mv.limits} : {}} : {})
-            if (!mv) n.setName(slot)
+            if (!mv && !b.attached?.has(name)) n.setName(slot)
             for (const prim of n.getMesh()?.listPrimitives() ?? []) { prim.getMaterial()?.setName(slot).setExtras({}); mats.push(slot) }
             n.getMesh()?.setExtras({}).setName(n.getName())
+        }
+        // parts attached to a moving part go under its node, placed relative to its pivot
+        for (const [child, parent] of b.attached ?? []) {
+            const cn = rootNode.listChildren().find(n => n.getName() === child), pn = rootNode.listChildren().find(n => n.getName() === parent)
+            if (!cn || !pn) continue
+            const ct = cn.getTranslation(), pt = pn.getTranslation()
+            rootNode.removeChild(cn); pn.addChild(cn)
+            cn.setTranslation([ct[0] - pt[0], ct[1] - pt[1], ct[2] - pt[2]]).setExtras({})
         }
         const measured = measures(lod)
         const all = measured[0]

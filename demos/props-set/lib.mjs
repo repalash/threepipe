@@ -26,7 +26,21 @@ export const SLOTS = {
     brass: {color: '#b8964a', roughness: 0.35, metalness: 1},
     'plastic-abs': {color: '#2f4f6f', roughness: 0.35, metalness: 0},
     'plastic-orange': {color: '#e8541c', roughness: 0.55, metalness: 0},
+    // building kit (set 2)
+    siding: {color: '#c9d3d6', roughness: 0.7, metalness: 0},
+    plaster: {color: '#eeebe4', roughness: 0.9, metalness: 0},
+    trim: {color: '#f3f2ee', roughness: 0.5, metalness: 0},
+    'door-paint': {color: '#6e2620', roughness: 0.45, metalness: 0},
+    glass: {color: '#b9c7cc', roughness: 0.05, metalness: 0, opacity: 0.35},
+    shingle: {color: '#4b4c4f', roughness: 0.95, metalness: 0},
+    brick: {color: '#8f4c37', roughness: 0.9, metalness: 0},
+    mortar: {color: '#b7b0a4', roughness: 0.95, metalness: 0},
+    'fabric-a': {color: '#2c6a4e', roughness: 0.8, metalness: 0},
+    'fabric-b': {color: '#efe9dc', roughness: 0.8, metalness: 0},
+    aluminium: {color: '#e9e8e4', roughness: 0.4, metalness: 0.3},
 }
+
+export const IN = 0.0254
 
 export function signedArea(pts) {
     let a = 0
@@ -125,6 +139,27 @@ export class Builder {
 
     /** A moving part: its origin is moved onto the pivot (geometry stays put), it is exported as its own mesh, and
      *  run.mjs turns a copy through `angles` (degrees, about `axis` through the pivot) and checks it hits nothing. */
+    /** `child` moves with the moving part `parent` (a knob on a door): exported under it, turned with it in the checks. */
+    attach(child, parent) {
+        this.separate.add(child)
+        ;(this.attached ??= new Map()).set(child, parent)
+    }
+
+    /** A part that slides along `dir` (a unit vector) by each of `distances` (m); checked like a turning part. */
+    slides(name, dir, distances) {
+        this.separate.add(name)
+        ;(this.checks.motion ??= []).push({name, pivot: [0, 0, 0], dir, distances, angles: distances})
+    }
+
+    /** Consecutive parts along an axis leave gaps under `limit` (a guard's 4 in sphere rule). */
+    gapsUnder(label, names, axis, limit) { (this.checks.gaps ??= []).push({label, names, axis, limit}) }
+
+    /**
+     * An opening of `object` is exactly [min, max]: a box 0.25 mm inside it must not touch the object, one 0.5 mm
+     * bigger on the two open axes must (run.mjs checks both with a real intersection). `through` is the open axis.
+     */
+    opening(label, object, min, max, through) { (this.checks.openings ??= []).push({label, object, min, max, through}) }
+
     moves(name, pivot, axis, angles) {
         this.run({op: 'transform', object: name, move: pivot.map(v => -v)})
         this.run({op: 'applyTransform', object: name})

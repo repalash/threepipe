@@ -54,6 +54,21 @@ for (const lod of lods) {
         {op: 'measure', mode: 'topology'},
         {op: 'validate'},
         ...[...new Set((b.checks.sections ?? []).map(c => c.object))].map(o => ({op: 'inspect', object: o, detail: true, limit: 1000000})),
+        // openings: a probe just inside must not touch, one just outside (on the two closed axes) must
+        ...(b.checks.openings ?? []).flatMap((o, k) => {
+            const ti = axisI[o.through]
+            const box = (name, grow) => {
+                const mn = o.min.map((v, i) => i === ti ? v - 0.05 : v - grow), mx = o.max.map((v, i) => i === ti ? v + 0.05 : v + grow)
+                return {op: 'primitive', type: 'cube', name, width: mx[0] - mn[0], height: mx[1] - mn[1], depth: mx[2] - mn[2], position: mn.map((v, i) => (v + mx[i]) / 2)}
+            }
+            return ['in', 'out'].flatMap(w => [
+                box(`__open${k}-${w}`, w === 'in' ? -0.25 * MM : 0.5 * MM),
+                {op: 'duplicate', object: o.object, name: `__open${k}-${w}-wall`},
+                {op: 'boolean', object: `__open${k}-${w}-wall`, with: `__open${k}-${w}`, operation: 'INTERSECT'},
+                {op: 'measure', mode: 'topology', object: `__open${k}-${w}-wall`},
+                {op: 'delete', object: `__open${k}-${w}-wall`},
+            ])
+        }),
         // touching pairs: a real intersection of copies, which must have no volume
         ...touchPairs(b).flatMap(([a, c], k) => [
             {op: 'duplicate', object: a, name: `__touch-${k}`},
@@ -75,14 +90,19 @@ for (const lod of lods) {
         })() : []),
         // motion: each moving part, turned through its angles about its pivot, must not pass into any other closed part
         ...(b.checks.motion ?? []).flatMap((m, mi) => {
-            const others = b.checks.closed.filter(n => n !== m.name && !(b.checks.motion ?? []).some(o => o.name === n))
+            const kids = [...(b.attached ?? new Map())].filter(([, p]) => p === m.name).map(([c]) => c)
+            // everything else stays where it is, the other moving parts too (at rest)
+            const others = b.checks.closed.filter(n => n !== m.name && !kids.includes(n))
             const steps = []
             steps.push(...others.map(n => ({op: 'duplicate', object: n, name: `__m${mi}-${n}`})))
             if (others.length > 1) steps.push({op: 'boolean', object: `__m${mi}-${others[0]}`, with: others.slice(1).map(n => `__m${mi}-${n}`), operation: 'UNION'})
             for (const a of m.angles) {
                 const t = `__m${mi}-at${a}`
                 steps.push({op: 'duplicate', object: m.name, name: t},
-                    {op: 'transform', object: t, angle: a * Math.PI / 180, axis: m.axis, pivot: m.pivot},
+                    // the parts attached to it move with it: fused into the copy that turns
+                    ...kids.flatMap(c => [{op: 'duplicate', object: c, name: `${t}-${c}`}]),
+                    ...kids.length ? [{op: 'boolean', object: t, with: kids.map(c => `${t}-${c}`), operation: 'UNION'}] : [],
+                    m.dir ? {op: 'transform', object: t, move: m.dir.map(v => v * a)} : {op: 'transform', object: t, angle: a * Math.PI / 180, axis: m.axis, pivot: m.pivot},
                     {op: 'boolean', object: t, with: `__m${mi}-${others[0]}`, operation: 'INTERSECT', cutters: 'keep'},
                     {op: 'measure', mode: 'topology', object: t},
                     {op: 'delete', object: t})
@@ -117,10 +137,12 @@ for (const lod of lods) {
     const data = op => res.results.filter(r => r.op === op).map(r => r.data)
     const measures = data('measure')
     const [boundsList, overlapRes, topoList] = measures
+    const nOpen = (b.checks.openings ?? []).length * 2
+    const openRes = measures.slice(3, 3 + nOpen)
     const pairs = touchPairs(b)
-    const touchRes = measures.slice(3, 3 + pairs.length)
-    const tileRes = b.tile ? measures[3 + pairs.length] : null
-    let mi = 3 + pairs.length + (b.tile ? 1 : 0)
+    const touchRes = measures.slice(3 + nOpen, 3 + nOpen + pairs.length)
+    const tileRes = b.tile ? measures[3 + nOpen + pairs.length] : null
+    let mi = 3 + nOpen + pairs.length + (b.tile ? 1 : 0)
     const motionRes = (b.checks.motion ?? []).map(m => m.angles.map(a => [a, measures[mi++]?.[0]]))
     const exportTopo = measures[mi]
     const bounds = Object.fromEntries((boundsList ?? []).map(x => [x.name, x]))
@@ -134,8 +156,10 @@ for (const lod of lods) {
     const size = [0, 1, 2].map(i => max[i] - min[i])
     const env = b.checks.envelope
     if (env) row('envelope x, y, z', size.map(fmt).join(', '), env.size.map(fmt).join(', ') + ` ±${fmt(env.tol)}`, size.every((s, i) => Math.abs(s - env.size[i]) <= env.tol))
-    row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
-    row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
+    if (mod.meta.origin !== 'wall') row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
+    if (mod.meta.origin === 'wall') // a product in a wall: its panel's origin (centred on x, the wall's centre line at z = 0)
+        row('centred on x (the wall panel\'s origin)', fmt((min[0] + max[0]) / 2), '0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM)
+    else row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
 
     for (const l of b.checks.landmarks) {
         const bb = bounds[l.object]
@@ -176,6 +200,18 @@ for (const lod of lods) {
     row('no unexpected overlaps (> 0.05 mm on every axis)', `${bad.length} found`, '0', bad.length === 0)
     for (const o of bad.slice(0, 8)) rows.push(`|  - ${JSON.stringify(o).slice(0, 160)} | | | |`)
 
+    ;(b.checks.openings ?? []).forEach((o, k) => {
+        const vin = openRes[2 * k]?.[0]?.volume ?? 0, vout = openRes[2 * k + 1]?.[0]?.volume ?? 0
+        const size = o.max.map((v, i) => v - o.min[i]).filter((_, i) => i !== axisI[o.through])
+        row(`opening: ${o.label}`, `inside probe ${vin > 1e-9 ? 'touches' : 'clear'}, outside probe ${vout > 1e-9 ? 'touches' : 'clear'}`, `${size.map(fmt).join(' x ')} (-0.25 / +0.5)`, vin <= 1e-9 && vout > 1e-9)
+    })
+    for (const g of b.checks.gaps ?? []) {
+        const i = axisI[g.axis]
+        const bs = g.names.map(n => bounds[n]).filter(Boolean).sort((a, c) => a.min[i] - c.min[i])
+        const gaps = bs.slice(1).map((x, k) => x.min[i] - bs[k].max[i])
+        const worst = Math.max(...gaps)
+        row(g.label, `largest ${fmt(worst)} of ${gaps.length}`, `< ${fmt(g.limit)}`, gaps.length > 0 && worst < g.limit)
+    }
     if (pairs.length) {
         // faces in contact leave a float-thin sliver: a clash has volume and is thicker than 0.01 mm on every axis
         const clash = pairs.map((p, k) => [p, touchRes[k]?.[0]?.volume ?? 0, thickness(touchRes[k]?.[0])]).filter(([, v, thin]) => v > 1e-9 && thin >= 0.01 * MM)
@@ -189,7 +225,7 @@ for (const lod of lods) {
     }
     ;(b.checks.motion ?? []).forEach((m, k) => {
         const bad = motionRes[k].filter(([, t]) => (t?.volume ?? 0) > 1e-9 && thickness(t) >= 0.01 * MM)
-        row(`${m.name} turns ${m.angles.join(', ')}° about ${m.axis} without hitting anything`, bad.length ? bad.map(([a, t]) => `${a}°: ${(t.volume * 1e9).toFixed(0)} mm³`).join('; ') : 'clear', 'clear', !bad.length)
+        row(m.dir ? `${m.name} slides ${m.distances.map(d => fmt(d)).join(', ')} mm without hitting anything` : `${m.name} turns ${m.angles.join(', ')}° about ${m.axis} without hitting anything`, bad.length ? bad.map(([a, t]) => `${a}°: ${(t.volume * 1e9).toFixed(0)} mm³`).join('; ') : 'clear', 'clear', !bad.length)
     })
     const invalid = (validate?.objects ?? validate ?? []).filter?.(v => v.valid === false || v.ok === false) ?? []
     row('validate (BM_mesh_is_valid) on every object', `${invalid.length} invalid`, '0', invalid.length === 0)
