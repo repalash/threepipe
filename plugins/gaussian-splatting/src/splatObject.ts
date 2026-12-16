@@ -144,7 +144,9 @@ function shareStore(store?: {dispose(): void}) {
 function cloneSplatMesh(this: SplatMesh, recursive?: boolean): SplatMesh {
     const source = this.paged ? {paged: this.paged} :
         this.extSplats ? {extSplats: this.extSplats, covSplats: this.covSplats} :
-            this.packedSplats ? {packedSplats: this.packedSplats} :
+            // with its encoding: Spark's constructor sets the store's splatEncoding from the options (defaults otherwise),
+            // which would change how the source decodes its splats too
+            this.packedSplats ? {packedSplats: this.packedSplats, splatEncoding: {...this.packedSplats.splatEncoding}} :
                 this.splats ? {splats: this.splats} : {}
     shareStore(this.packedSplats)
     shareStore(this.extSplats)

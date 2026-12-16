@@ -230,6 +230,13 @@ describe('splat object: picking, bounds, saving', {timeout}, () => {
         const b0 = new tp.Box3B().expandByObject(o, true, true)
         expect(b.min.toArray()).toEqual(b0.min.toArray())
         expect(b.max.toArray()).toEqual(b0.max.toArray())
+        // the encoding of the shared PackedSplats is kept (Spark's constructor sets it from its options)
+        const encoded = gs.setupSplatObject(splatMesh([[0, 0, 0]]))
+        encoded.packedSplats!.splatEncoding = {...encoded.packedSplats!.splatEncoding, rgbMin: -1, rgbMax: 2, lnScaleMin: -9, lnScaleMax: 3}
+        const encoding = {...encoded.packedSplats!.splatEncoding}
+        const encodedClone = encoded.clone(true) as any
+        expect(encodedClone.packedSplats).toBe(encoded.packedSplats)
+        expect(encoded.packedSplats!.splatEncoding).toEqual(encoding)
         // the shared splats are freed only with the last SplatMesh that uses them
         const packed = o.packedSplats!
         const free = vi.spyOn(packed, 'dispose')
