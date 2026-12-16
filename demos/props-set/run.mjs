@@ -156,7 +156,7 @@ for (const lod of lods) {
     const size = [0, 1, 2].map(i => max[i] - min[i])
     const env = b.checks.envelope
     if (env) row('envelope x, y, z', size.map(fmt).join(', '), env.size.map(fmt).join(', ') + ` ±${fmt(env.tol)}`, size.every((s, i) => Math.abs(s - env.size[i]) <= env.tol))
-    if (mod.meta.origin !== 'wall') row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
+    if (mod.meta.origin !== 'wall' && mod.meta.ground !== false) row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
     if (mod.meta.origin === 'wall') // a product in a wall: its panel's origin (centred on x, the wall's centre line at z = 0)
         row('centred on x (the wall panel\'s origin)', fmt((min[0] + max[0]) / 2), '0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM)
     else row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
