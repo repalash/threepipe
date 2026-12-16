@@ -22,7 +22,11 @@ export function build(b) {
     b.box('jamb-l', 'trim', [-ux, y0 + SILL[0], zb], [-ux + FRAME, y1, zf])
     b.box('jamb-r', 'trim', [ux - FRAME, y0 + SILL[0], zb], [ux, y1, zf])
     b.box('head', 'trim', [-ux + FRAME, y1 - FRAME, zb], [ux - FRAME, y1, zf])
-    b.prismX('sill', 'trim', [[zb, y0], [zf + SILL[1], y0], [zf + SILL[1], y0 + 12 * MM], [zf, y0 + SILL[0] - 4 * MM], [zb + 20 * MM, y0 + SILL[0]], [zb, y0 + SILL[0]]], -ux - CASING[0] - HORN, ux + CASING[0] + HORN)
+    // the sill: in the opening it is the unit's width; outside the wall's face it runs on as horns under the casing
+    // (the kit house found horns cut into the wall when they ran through it)
+    b.prismX('sill', 'trim', [[zb, y0], [zf, y0], [zf, y0 + SILL[0] - 4 * MM], [zb + 20 * MM, y0 + SILL[0]], [zb, y0 + SILL[0]]], -ux, ux)
+    b.prismX('sill-nose', 'trim', [[zf, y0], [zf + SILL[1], y0], [zf + SILL[1], y0 + 12 * MM], [zf, y0 + SILL[0] - 4 * MM]], -ux - CASING[0] - HORN, ux + CASING[0] + HORN)
+    b.touches('sill-nose', 'sill', 'one piece with the sill')
     b.contact('jamb-l', 'sill'); b.contact('jamb-r', 'sill'); b.contact('head', 'jamb-l', 'x')
     b.touches('jamb-l', 'sill', 'on the sill'); b.touches('jamb-r', 'sill', 'on the sill')
 
@@ -31,7 +35,7 @@ export function build(b) {
     b.box('casing-l', 'trim', [-ux - CASING[0], cy0, zf], [-ux, y1, zf + CASING[1]])
     b.box('casing-r', 'trim', [ux, cy0, zf], [ux + CASING[0], y1, zf + CASING[1]])
     b.box('casing-h', 'trim', [-ux - CASING[0], y1, zf], [ux + CASING[0], y1 + CASING[0], zf + CASING[1]], {round: lod === 0 ? 2 * MM : 0})
-    for (const n of ['casing-l', 'casing-r']) b.touches(n, 'sill', 'the casing stands on the sill')
+    for (const n of ['casing-l', 'casing-r']) b.touches(n, 'sill-nose', 'the casing stands on the sill\'s horn')
     b.contact('casing-h', 'casing-l')
     // inside: a stool on the sill and casing round the opening on the drywall
     {

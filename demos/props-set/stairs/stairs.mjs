@@ -11,6 +11,12 @@ const N = 17, R = STOREY / N, G = 10 * IN, NOSE = 1 * IN, CLEAR = 36 * IN // IRC
 const TREAD_T = 32 * MM, RISER_T = 19 * MM, STRINGER = [38 * MM, 0.32], RAIL_H = 0.9 // handrail 34-38 in: 0.9 m = 35.4 in
 const RAIL_R = 19 * MM, WALL_GAP = 38 * MM, BAL = 20 * MM, NEWEL = 80 * MM, GUARD_RAIL = [60 * MM, 40 * MM]
 
+/** the flight's layout in its own frame (for the kit house: the floor opening and the headroom probes) */
+export function stairsGeometry() {
+    const run = (N - 1) * G, zA = (run + RISER_T - NOSE - NEWEL) / 2
+    return {N, R, G, NOSE, CLEAR, RISER_T, zA, zT: zA - run, nosing: k => ({y: k * R, z: zA - (k - 1) * G + NOSE})}
+}
+
 export const meta = {id: 'stairs', label: 'Stairs (straight flight, one storey)', colors: {'wood-raw': '#b98a5a'}}
 
 export function build(b) {

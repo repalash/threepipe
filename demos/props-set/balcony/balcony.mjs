@@ -9,8 +9,8 @@ import {PANEL, T, railing} from '../kit/kit.mjs'
 const DEPTH = 1.2, SLAB = 0.15, DRIP = [10 * MM, 10 * MM, 25 * MM] // (chosen): depth, thickness; groove w, h, from the edge
 const H = 42 * IN, RAIL_D = 60 * MM
 
-// two levels: under 1k triangles at LOD 0 (lod.md)
-export const meta = {id: 'balcony', label: 'Balcony (cantilevered, 2 m)', colors: {}, origin: 'wall', lods: [0, 1]}
+// one level: under 1k triangles, and the railing's balusters must not become a panel (it popped at LOD 1)
+export const meta = {id: 'balcony', label: 'Balcony (cantilevered, 2 m)', colors: {}, origin: 'wall', lods: [0]}
 
 export function build(b) {
     const lod = b.lod
@@ -49,6 +49,6 @@ export function build(b) {
     b.landmark('slab 150 mm', 'slab', 'size', 'y', SLAB)
     b.landmark('1.2 m deep', 'slab', 'size', 'z', DEPTH)
     b.landmark('guard 42 in above the slab', 'front-post-0', 'max', 'y', H)
-    b.budget([2000, 250][lod])
+    b.budget(2000)
     return b
 }

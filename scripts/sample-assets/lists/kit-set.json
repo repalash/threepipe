@@ -1,0 +1,17 @@
+{
+ "about": "threepipe's building kit, set 2 (2026-12-16): seventeen kit pieces on one grid (1 m; 2 m wall panels, 3.0 m storeys, 0.2 m walls), sized from the US residential code and standard products, built with the modelling command API on the mesh kernel (demos/props-set, one builder per piece) and checked by measurement (kit-set.spec.md, checks/<id>.md next to the manifest), and the kit house that assembles them to check they fit. No generator module yet: the builders need the modelling plugins, which are not merged (Palash, 2026-12-16: \"add it, when its merged it will start working\"). Licence and credit as the procedural models: CC BY 4.0, threepipe. Previews in p/samples/threepipe/<name>/.",
+ "tag": "procedural",
+ "assets": [
+  {
+   "manifest": "https://files.threepipe.org/p/kit-set/v2/manifest.json",
+   "license": "CC-BY-4.0",
+   "authors": [
+    "threepipe"
+   ]
+  }
+ ],
+ "source": "threepipe",
+ "folders": {
+  "props-set": "threepipe"
+ }
+}

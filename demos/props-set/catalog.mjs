@@ -23,12 +23,13 @@ const {NodeIO} = require('@gltf-transform/core')
 const {dedup, prune} = require('@gltf-transform/functions')
 const args = process.argv.slice(2)
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d }
-const out = path.resolve(root, opt('--out', 'tmp/props-set-catalog'))
-const base = opt('--base', 'https://files.threepipe.org/p/props-set/')
+const SET = opt('--set', 'props') // props: set 1; kit: set 2, the building kit
+const out = path.resolve(root, opt('--out', SET === 'kit' ? 'tmp/kit-set-catalog' : 'tmp/props-set-catalog'))
+const base = opt('--base', SET === 'kit' ? 'https://files.threepipe.org/p/kit-set/' : 'https://files.threepipe.org/p/props-set/')
 
 // catalog name (underscores, as the props library's), label, description and facets (scripts/sample-assets/facets.mjs:
 // only values in its vocabulary; it has no plastic or rubber, so those props carry no material facet)
-const PROPS = {
+const PROPS1 = {
     'pallet': {name: 'pallet', label: 'EUR pallet', tags: ['category:decoration', 'setting:harbour', 'setting:urban', 'era:modern', 'palette:warm', 'material:wood'],
         doc: 'A EUR pallet (EPAL 1), 1200 x 800 x 144 mm: five deck boards on three stringer boards, nine blocks and three chamfered bottom boards, nailed; four-way fork entry.'},
     'traffic-cone': {name: 'traffic_cone', label: 'Traffic cone (750 mm)', tags: ['category:street', 'setting:urban', 'era:modern', 'palette:saturated'],
@@ -55,6 +56,29 @@ const PROPS = {
         doc: 'A hard-shell cabin suitcase, 550 x 400 x 200 mm with wheels and handles: two shells on a zip, four spinner wheels, a telescopic grip and a carry handle.'},
 }
 
+// set 2, the building kit (kit-set.spec.md): one grid, US residential code sizes
+const K = ['category:building', 'setting:urban', 'setting:rural', 'era:modern']
+const KIT = {
+    'wall-panel': {name: 'wall_panel', label: 'Wall panel (2 m)', tags: [...K, 'palette:neutral', 'material:wood'], doc: 'A 2 x 3 m exterior wall panel of the building kit (1 m grid, 3.0 m storeys, 0.2 m walls): lap siding courses, the stud wall, drywall inside. Panels tile along their length.'},
+    'wall-panel-door': {name: 'wall_panel_door', label: 'Wall panel (2 m, door opening)', tags: [...K, 'palette:neutral', 'material:wood'], doc: 'The kit\'s 2 m wall panel with the rough opening for a 36 x 80 in door (38 x 82 in), centred, on the floor.'},
+    'wall-panel-window': {name: 'wall_panel_window', label: 'Wall panel (2 m, window opening)', tags: [...K, 'palette:neutral', 'material:wood'], doc: 'The kit\'s 2 m wall panel with the rough opening for a 36 x 60 in window, its sill at 0.9 m.'},
+    'door': {name: 'exterior_door', label: 'Exterior door (six-panel, 36 x 80 in)', tags: [...K, 'palette:warm', 'material:wood'], doc: 'A 36 x 80 in six-panel exterior door, 1 3/4 in thick, in its frame with stops, threshold and brickmould; it swings in on three hinges and carries its knob and deadbolt. Fits the kit\'s door panel.'},
+    'window': {name: 'double_hung_window', label: 'Double-hung window (36 x 60 in)', tags: [...K, 'palette:white', 'material:wood', 'material:glass'], doc: 'A 36 x 60 in double-hung window: frame, sloped sill with horns, casing outside and in, two glazed sashes; the lower one slides up. Fits the kit\'s window panel.'},
+    'shutter': {name: 'louvred_shutters', label: 'Louvred shutter pair', tags: [...K, 'palette:dark', 'material:wood'], doc: 'A pair of louvred shutters for the kit\'s window, open flat on the siding; each leaf turns on its hinge to close over the window.'},
+    'railing': {name: 'railing', label: 'Railing (guard, 2 m)', tags: ['category:structure', 'setting:urban', 'era:modern', 'palette:dark', 'material:metal'], doc: 'A 2 m guard section, 42 in high: an end post, top and bottom rails, square balusters no 4 in sphere passes. Sections tile.'},
+    'balcony': {name: 'balcony', label: 'Balcony (cantilevered, 2 m)', tags: [...K, 'palette:neutral', 'material:concrete', 'material:metal'], doc: 'A cantilevered concrete balcony, 2 x 1.2 m, with drip grooves and the kit\'s 42 in railing on its three open sides.'},
+    'stairs': {name: 'straight_stairs', label: 'Stairs (straight flight, one storey)', tags: ['category:structure', 'setting:interior', 'era:modern', 'palette:warm', 'material:wood'], doc: 'A straight flight for a 3.0 m storey to the US residential code: 17 risers of 176.5 mm, 10 in treads with nosings, 36 in clear between closed stringers, a handrail on brackets and a balustered guard.'},
+    'ladder': {name: 'fixed_ladder', label: 'Fixed ladder (steel)', tags: ['category:structure', 'setting:urban', 'era:modern', 'palette:neutral', 'material:metal'], doc: 'A fixed steel ladder, 3 m: rungs every 12 in, 16 in clear between the rails, brackets 7 in off the wall (OSHA 1910.23).'},
+    'gutter': {name: 'k_gutter', label: 'Gutter (5 in K-style, 2 m)', tags: [...K, 'palette:white', 'material:metal'], doc: 'A 2 m run of 5 in K-style gutter on hidden hangers, to hang on the kit roof\'s fascia. Runs tile.'},
+    'downspout': {name: 'downspout', label: 'Downspout (2 x 3 in)', tags: [...K, 'palette:white', 'material:metal'], doc: 'A 2 x 3 in downspout from the gutter\'s outlet, back to the wall in two bends, down it on straps, with a kick-out at the foot.'},
+    'roof': {name: 'gable_roof', label: 'Gable roof section (2 m, 6:12)', tags: [...K, 'palette:dark'], doc: 'A 2 m section of 6:12 gable roof over a 6 m deep house, 0.3 m eaves: decks with shingle courses, a ridge cap, fascia and soffit. Sections tile along the ridge.'},
+    'roof-end': {name: 'gable_roof_end', label: 'Gable roof end (0.5 m)', tags: [...K, 'palette:dark'], doc: 'The end of the kit\'s gable roof: 0.5 m that covers the gable wall and overhangs it, closed with barge boards.'},
+    'gable-wall': {name: 'gable_wall', label: 'Gable wall (6 m, 6:12)', tags: [...K, 'palette:neutral', 'material:wood'], doc: 'The triangular end wall under the kit\'s gable roof, 6 m wide and 1.5 m high, sided like the wall panels, with rake boards.'},
+    'chimney': {name: 'brick_chimney', label: 'Chimney (brick, one flue)', tags: [...K, 'palette:warm', 'material:brick', 'material:concrete'], doc: 'A brick chimney stack: modular bricks in running bond (real bricks at LOD 0), a concrete crown and a clay flue liner. Its height is set by the roof it goes through (3 ft over it, 2 ft over the ridge).'},
+    'awning': {name: 'shop_awning', label: 'Shop awning (2 m)', tags: [...K, 'palette:saturated', 'material:metal', 'material:fabric'], doc: 'A fixed shop awning, 2 m wide and 1 m out: a steel frame, striped cover and a scalloped valance, its lowest point over 7 ft.'},
+}
+const PROPS = SET === 'kit' ? KIT : PROPS1
+
 const io = new NodeIO()
 const r6 = v => +(+v).toFixed(6)
 const items = []
@@ -74,8 +98,11 @@ for (const [id, p] of Object.entries(PROPS)) {
     // moving parts: the motion the checks turned (lids, doors), and wheels about their axle
     const moving = new Map()
     for (const b of builders) {
-        for (const m of b.checks.motion ?? []) moving.set(m.name, {name: m.name, pivot: m.pivot.map(r6), axis: {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]}[m.axis],
-            limits: [Math.min(0, ...m.angles), Math.max(0, ...m.angles)].map(a => r6(a * Math.PI / 180)), speed: 0})
+        for (const m of b.checks.motion ?? []) moving.set(m.name, m.dir
+            // a sliding part (a sash): along dir, from 0 to its longest checked travel (m)
+            ? {name: m.name, dir: m.dir, limits: [0, r6(Math.max(...m.distances))], speed: 0}
+            : {name: m.name, pivot: m.pivot.map(r6), axis: {x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]}[m.axis],
+                limits: [Math.min(0, ...m.angles), Math.max(0, ...m.angles)].map(a => r6(a * Math.PI / 180)), speed: 0})
         for (const n of b.separate) if (!moving.has(n) && /^wheel/.test(n)) moving.set(n, {name: n, axis: [1, 0, 0], speed: 0})
     }
 
@@ -94,7 +121,7 @@ for (const [id, p] of Object.entries(PROPS)) {
             const name = n.getName()
             const slot = name.startsWith(`${id}-`) ? name.slice(id.length + 1) : slotOf.get(name)
             const mv = moving.get(name)
-            n.setExtras(mv ? {axis: mv.axis, speed: 0, ...mv.limits ? {limits: mv.limits} : {}} : {})
+            n.setExtras(mv ? {...mv.dir ? {dir: mv.dir} : {axis: mv.axis}, speed: 0, ...mv.limits ? {limits: mv.limits} : {}} : {})
             if (!mv && !b.attached?.has(name)) n.setName(slot)
             for (const prim of n.getMesh()?.listPrimitives() ?? []) { prim.getMaterial()?.setName(slot).setExtras({}); mats.push(slot) }
             n.getMesh()?.setExtras({}).setName(n.getName())
@@ -129,10 +156,10 @@ for (const [id, p] of Object.entries(PROPS)) {
     const used = [...new Set(builders[0].slots.keys())]
     items.push({
         kind: 'model', set_name: 'props-set', name: p.name, label: p.label,
-        tags: ['procedural', 'prop', ...p.tags],
+        tags: ['procedural', SET === 'kit' ? 'kit' : 'prop', ...p.tags],
         url: files[0].url,
         metadata: {recipe: {generator: `demos/props-set/${id}`, version: '1.0.0', params: {}, seed: 0},
-            spec: `${base}props-set.spec.md`, checks: `${base}checks/${id}.md`},
+            spec: `${base}${SET === 'kit' ? 'kit-set' : 'props-set'}.spec.md`, checks: `${base}checks/${id}.md`},
         doc: p.doc, params: {},
         slots: Object.fromEntries(used.map(s => [s, {material: s, color: (mod.meta.colors ?? {})[s] ?? SLOTS[s].color}])),
         size, files, lods: lodInfo,
@@ -142,7 +169,29 @@ for (const [id, p] of Object.entries(PROPS)) {
     console.log(p.name, files.map(f => `${f.triangles} tris ${(f.bytes / 1024).toFixed(0)} KB`).join(' | '))
 }
 
-const manifest = {
+if (SET === 'kit') {
+    // the kit house: every piece assembled (kit/house.mjs), a scene that uses them
+    const src = path.join(root, 'tmp/props-set/kit-house/kit-house.glb')
+    const doc = await io.read(src)
+    for (const ext of doc.getRoot().listExtensionsUsed()) ext.dispose()
+    await doc.transform(dedup(), prune())
+    fs.mkdirSync(path.join(out, 'files', 'kit_house'), {recursive: true})
+    await io.write(path.join(out, 'files', 'kit_house', 'kit_house.glb'), doc)
+    const bytes = fs.statSync(path.join(out, 'files', 'kit_house', 'kit_house.glb')).size
+    let tris = 0
+    for (const m of doc.getRoot().listMeshes()) for (const pr of m.listPrimitives()) tris += (pr.getIndices()?.getCount() ?? pr.getAttribute('POSITION').getCount()) / 3
+    items.push({kind: 'scene', set_name: 'props-set', name: 'kit_house', label: 'Kit house (the building kit assembled)', tags: ['procedural', 'kit', ...K, 'palette:neutral'],
+        url: `${base}kit_house/kit_house.glb`, metadata: {recipe: {generator: 'demos/props-set/kit/house', version: '1.0.0', params: {}, seed: 0}, checks: `${base}checks/kit-house.md`},
+        doc: 'A two-storey house, 4.4 x 6 m, assembled from the building kit to check that its pieces fit: no two share volume, the stairs have 6 ft 8 in headroom, the chimney clears its roof and ridge by the code.',
+        files: [{lod: 0, url: `${base}kit_house/kit_house.glb`, bytes, triangles: tris}], lods: [{lod: 0, triangles: tris}], uses: Object.values(KIT).map(k => k.name)})
+    console.log('kit_house', `${(bytes / 1024).toFixed(0)} KB`)
+}
+
+const manifest = SET === 'kit' ? {
+    name: 'threepipe building kit (set 2)', version: '1.0.0', generated: new Date().toISOString(), license: 'CC-BY-4.0',
+    note: 'A building kit on one grid (1 m; 2 m wall panels, 3.0 m storeys, 0.2 m walls), sized from the US residential code and standard products (kit-set.spec.md), built with the modelling command API from demos/props-set and checked by measurement, then assembled into a house to check that the pieces fit. Each GLB is one level of detail: one mesh per material slot, moving parts (the door, the lower sash, the shutter leaves) as child nodes at their pivot (extras.axis, extras.limits in rad; a slide has extras.dir), collision boxes in the root node extras. No live generator yet: the builders need the modelling plugins, which are not merged.',
+    gallery: `${base}kit-set-sheet.png`, props: items,
+} : {
     name: 'threepipe shared props (set 1)', version: '1.0.0', generated: new Date().toISOString(), license: 'CC-BY-4.0',
     note: 'Twelve generic props many game genres need (asset inventory, 2026-12-16), built with the modelling command API on the mesh kernel from demos/props-set (one builder per prop) and sized from standards and makers\' sheets (props-set.spec.md). Each GLB is one level of detail: one mesh per material slot with a plain standard material, moving parts as child nodes at their pivot (extras.axis, extras.limits in rad), collision boxes in the root node extras. No live generator yet: the builders need the modelling plugins, which are not merged.',
     gallery: `${base}props-set-sheet.png`,

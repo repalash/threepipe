@@ -5,8 +5,8 @@
 import {MM, IN} from '../lib.mjs'
 import {PANEL, railing} from '../kit/kit.mjs'
 
-// two levels: about 300 triangles at LOD 0 (lod.md)
-export const meta = {id: 'railing', label: 'Railing (guard, 2 m)', colors: {}, lods: [0, 1]}
+// one level: about 300 triangles; a flat infill at LOD 1 popped (the gaps are ~15 px where LOD 1 takes over)
+export const meta = {id: 'railing', label: 'Railing (guard, 2 m)', colors: {}, lods: [0]}
 
 export function build(b) {
     const lod = b.lod, H = 42 * IN
@@ -15,7 +15,7 @@ export function build(b) {
     b.landmark('guard 42 in', 'post-0', 'max', 'y', H)
     if (lod === 0) b.gapsUnder('no gap passes a 4 in sphere (balusters)', ['post-0', ...names], 'x', 4 * IN)
     b.landmark('the bottom rail leaves under 4 in at the floor', 'bottom', 'min', 'y', 50 * MM, 1 * MM)
-    b.budget([1500, 100][lod])
+    b.budget(1500)
     b.tile = {step: [PANEL, 0, 0]}
     return b
 }

@@ -8,7 +8,7 @@ import {T, WINDOW} from '../kit/kit.mjs'
 // (chosen) below; the window's casing (76) and sill (40) are window.mjs's
 const CASING = 76 * MM, SILL = 40 * MM, LEAF_T = 28 * MM, STILE = 57 * MM, RAIL = 57 * MM, PITCH = 40 * MM, SLAT = [34 * MM, 6 * MM]
 
-export const meta = {id: 'shutter', label: 'Louvred shutter pair', colors: {trim: '#2f4a3a'}, origin: 'wall', lods: [0, 1]}
+export const meta = {id: 'shutter', label: 'Louvred shutter pair', colors: {trim: '#2f4a3a'}, origin: 'wall', lods: [0]} // one level: the louvres read where a LOD 1 would take over
 
 export function build(b) {
     const lod = b.lod
@@ -46,13 +46,14 @@ export function build(b) {
                 b.attach(name, leaf); b.touches(name, leaf, 'in the frame')
             }
         }
-        if (slats.length) b.run({op: 'boolean', object: leaf, with: slats, operation: 'UNION'})
+        // joined, not fused: one mesh a leaf at a quarter of a boolean union's triangles
+        if (slats.length) b.run({op: 'join', object: [leaf, ...slats], name: leaf})
         // the leaf closes over the window, turning outward about its hinge at the casing's edge
         b.moves(leaf, [xa, 0, zt], 'y', s < 0 ? [45, 90, 135] : [-45, -90, -135])
     }
     b.envelope([2 * (WINDOW.w / 2 + CASING + w), y1 - y0, LEAF_T], 1 * MM)
     b.landmark('leaf half the window wide', 'leaf-0', 'size', 'x', w)
     b.landmark('leaf from the sill to the head', 'leaf-1', 'size', 'y', y1 - y0)
-    b.budget([4000, 200][lod])
+    b.budget(4000)
     return b
 }

@@ -1,4 +1,4 @@
-# Shared props set 1: open items (2026-12-16)
+# Shared props set 1 and the building kit (set 2): open items (2026-12-16)
 
 Twelve props (demos/props-set, spec props-set.spec.md) are built, checked and ready for the catalog. What is left, in order.
 
@@ -61,3 +61,19 @@ module (tpgen) with its params, pinned by hash like the props library's (`assets
 `imageio-ffmpeg`: ffmpeg 7.1 with libx264 and libvpx; Homebrew is not allowed for that user). The render command:
 `npm run assets -- render --out <out> --page http://127.0.0.1:8805 --browser launch --pw ~/threepipe-catalog --ffmpeg <venv ffmpeg> --video-sizes 512,1024`
 (`~/ij-work/render-props.sh`).
+
+## 7. Set 2, the building kit: the same steps
+
+Seventeen kit pieces and the kit house (demos/props-set, kit-set.spec.md; `node demos/props-set/kit/house.mjs`) are
+built, checked and uploaded to `https://files.threepipe.org/p/kit-set/v2/` (the first upload at `p/kit-set/` is stale:
+delete it). The rows (`scripts/sample-assets/lists/kit-set.json`):
+
+```bash
+mkdir -p tmp/kit-set-cat && curl -fsS -o tmp/kit-set-cat/catalog.json https://files.threepipe.org/p/kit-set/v2/catalog.json
+npm run assets -- insert --out tmp/kit-set-cat --remote --token-file <.prod.vars> --apply --purge
+```
+
+Kit gaps found by the kit house and the renders (to do):
+- A corner piece: the house works only with the side walls running past the ends of the front and back walls.
+- The kit house is not linked to its pieces in the catalog (`uses` links): manifestRows links only a gallery page.
+- Overwriting a p/ file serves the old copy from the CDN: version the path (v2/) or add a purge for p/ files.
