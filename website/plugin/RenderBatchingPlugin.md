@@ -28,7 +28,16 @@ In the `render-batching-world` example, an open world of separate copies of cata
 | large | 21,959 | 44,191 | 44,949 draws, 320 ms (3 fps) | 1,386 draws, 37 ms (27 fps) |
 | huge | 43,858 | 87,525 | 88,864 draws, 710 ms (1.4 fps) | 1,455 draws, 74 ms (14 fps) |
 
-A batch is culled as a whole chunk, so it draws more triangles (105 M against 41 M at the large size, all passes); there the GPU time is about the frame time, and levels of detail would be the next step.
+A batch is culled as a whole chunk, so it draws more triangles (105 M against 41 M at the large size, all passes), and the GPU becomes the limit. Levels of detail and static props fix both sides. The large world again, trees, rocks and plants as LODs of the catalog's lod0/lod1/lod2 files, batching on, post-processing on (frame = the longer of CPU and GPU):
+
+| Large world | Triangles | CPU | GPU | Frame |
+| --- | --- | --- | --- | --- |
+| lod0 only | 105 M | 34 ms | 37 ms | 37 ms |
+| lod0 only, static props | 105 M | 8 ms | 41 ms | 41 ms |
+| LODs | 26 M | 93 ms | 14 ms | 93 ms |
+| LODs, static props | 26 M | 17 ms | 15 ms | 17 ms (60 fps) |
+
+LODs cut the triangles four times, but each LOD level is a few more objects in the scene (217,000 at this size), and three.js updates the world matrix of every one every frame: 60 ms. [Static subtrees](#static-subtrees) skip that.
 
 At this many objects, walking the scene graph costs more than the draws. The plugin marks each subtree that the batches draw whole (a placed copy of a model) with `proxiedSubtree`, and the renderer, the shadow maps and the G-buffer pass skip it; `RenderManager.updateMatricesOncePerFrame` updates the world matrices once per frame, not in every pass.
 

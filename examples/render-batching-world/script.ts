@@ -506,8 +506,11 @@ async function benchmark(frames: number, onProgress: (s: string) => void): Promi
                 gl.deleteQuery(q)
             }
         }
-        const f = median(frame)
-        rows.push({config, batches: batching.batchCount, draws: Math.round(median(draws)), triangles: Math.round(median(tris)), cpu: median(cpu), gpu: gpu.length ? median(gpu) : undefined, frame: f, fps: 1000 / f})
+        // gl.finish() does not wait for the GPU everywhere (Chrome on macOS returns at once): with a GPU time, a frame
+        // takes at least the longer of the two
+        const g = gpu.length ? median(gpu) : undefined
+        const f = Math.max(median(frame), median(cpu), g ?? 0)
+        rows.push({config, batches: batching.batchCount, draws: Math.round(median(draws)), triangles: Math.round(median(tris)), cpu: median(cpu), gpu: g, frame: f, fps: 1000 / f})
     }
     batching.enabled = before.batching
     setPost(before.post)
@@ -644,7 +647,7 @@ async function init() {
         const f = (x: number | undefined, d = 1) => x === undefined ? '–' : x.toFixed(d)
         table.innerHTML = `<table><tr><th></th><th>draws</th><th>tris</th><th>CPU ms</th><th>GPU ms</th><th>frame ms</th><th>fps</th></tr>${
             rows.map(r => `<tr><td>${r.config}</td><td>${r.draws.toLocaleString()}</td><td>${(r.triangles / 1e6).toFixed(1)} M</td><td>${f(r.cpu)}</td><td>${f(r.gpu)}</td><td>${f(r.frame)}</td><td>${f(r.fps, 0)}</td></tr>`).join('')
-        }</table><p>Median of ${state.frames} frames along the same path. CPU: preRender to postRender, without waiting for the GPU. GPU: timer query (Chrome, where available). Frame: until the GPU is done (gl.finish).</p>`
+        }</table><p>Median of ${state.frames} frames along the same path. CPU: preRender to postRender, without waiting for the GPU. GPU: timer query (Chrome, where available). Frame: until the GPU is done (gl.finish), and at least the longer of CPU and GPU (gl.finish returns at once in some browsers).</p>`
         ;(window as any).benchmarkRows = rows
     }
     createExampleCard(viewer, {
