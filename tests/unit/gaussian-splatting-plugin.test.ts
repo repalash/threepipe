@@ -9,13 +9,14 @@ import {beforeAll, describe, expect, test, vi} from 'vitest'
 const timeout = 60_000
 
 let tp: typeof import('threepipe')
-let spark: typeof import('@sparkjsdev/spark')
+// Spark through the plugin's `spark` export: the package is a dependency of the plugin (its node_modules), not of the root
+let spark: typeof import('../../plugins/gaussian-splatting/src')['spark']
 let gs: typeof import('../../plugins/gaussian-splatting/src')
 
 beforeAll(async() => {
     tp = await import('threepipe')
-    spark = await import('@sparkjsdev/spark')
     gs = await import('../../plugins/gaussian-splatting/src')
+    spark = gs.spark
 }, timeout)
 
 // ---- PLY files
