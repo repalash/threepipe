@@ -4,6 +4,7 @@ import {
     ITexture,
     NearestFilter,
     NearestMipmapNearestFilter,
+    PMREMGenerator,
     RedFormat,
     Texture,
     WebGLRenderer,
@@ -16,8 +17,15 @@ import {VolumeKernel} from './VolumeKernel'
 const importanceKernel = `
 uniform sampler2D uEnv;
 uniform ivec2 uSamples;
+// the intense light sources only (US 9,905,042 B2: a threshold relative to the mean intensity of the probe): the
+// luminance pyramid of the whole probe, its 1 x 1 level, and the threshold (0: all of the probe)
+uniform sampler2D uMean;
+uniform int uMeanMip;
+uniform float uThreshold;
 #define PI 3.14159265358979323846
 vec4 kernel(ivec3 p) {
+    // the mean luminance over the sphere: the mean of luminance sin(theta) over the square, over the mean of sin(theta)
+    float meanLum = uThreshold > 0.0 ? texelFetch(uMean, ivec2(0), uMeanMip).r * PI / 2.0 : 0.0;
     vec2 n = vec2(uOutputSize.xy);
     float sum = 0.0;
     for (int y = 0; y < 64; y++) {
@@ -27,7 +35,8 @@ vec4 kernel(ivec3 p) {
             vec2 uv = (vec2(p.xy) + (vec2(x, y) + 0.5) / vec2(uSamples)) / n;
             vec3 c = textureLod(uEnv, uv, 0.0).rgb;
             float lat = (uv.y - 0.5) * PI;
-            sum += max(0.0, dot(c, vec3(0.212671, 0.715160, 0.072169))) * cos(lat);
+            float lum = max(0.0, dot(c, vec3(0.212671, 0.715160, 0.072169)));
+            if (lum > uThreshold * meanLum) sum += lum * cos(lat);
         }
     }
     return vec4(sum / float(uSamples.x * uSamples.y));
@@ -70,12 +79,34 @@ export class PathEnvironment {
     readonly size: number
     private _level0?: WebGLRenderTarget
     private _pyramid?: WebGLRenderTarget
+    private _intense?: WebGLRenderTarget
+    private _pmrem?: WebGLRenderTarget
     private _importance?: VolumeKernel
     private _levels?: VolumeKernel
     private _key = ''
 
+    /**
+     * The intense light sources of the probe: texels brighter than this many times its mean luminance
+     * (US 9,905,042 B2). Changing it builds the maps again.
+     */
+    intenseThreshold = 4
+
     constructor(size = 256) {
         this.size = 2 ** Math.round(Math.log2(Math.max(1, size)))
+    }
+
+    /**
+     * The importance map of the intense light sources only, with its mips (its 1 x 1 level is 0 when there are none).
+     */
+    get intense(): ITexture | undefined {
+        return this._key ? this._intense?.texture as ITexture : undefined
+    }
+
+    /**
+     * The probe prefiltered by three.js PMREMGenerator (cube UV), for the slightly blurred probe of reflected rays.
+     */
+    get prefiltered(): ITexture | undefined {
+        return this._key ? this._pmrem?.texture as ITexture : undefined
     }
 
     /**
@@ -103,7 +134,7 @@ export class PathEnvironment {
             this._key = ''
             return false
         }
-        const key = env.uuid + ';' + env.version
+        const key = env.uuid + ';' + env.version + ';' + this.intenseThreshold
         if (key === this._key) return true
         const n = this.size
         const levels = Math.round(Math.log2(n)) + 1
@@ -112,16 +143,20 @@ export class PathEnvironment {
         if (!this._level0 || this._level0.texture.type !== type) {
             this._level0?.dispose()
             this._pyramid?.dispose()
+            this._intense?.dispose()
             this._level0 = new WebGLRenderTarget(n, n, {format: RedFormat, type, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false})
             this._level0.texture.name = 'pathtrace-importance-0'
             this._pyramid = new WebGLRenderTarget(n, n, {format: RedFormat, type, minFilter: NearestMipmapNearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false})
             this._pyramid.texture.name = 'pathtrace-importance'
             // a framebuffer per level (three.js renders into the level given to setRenderTarget)
             this._pyramid.texture.mipmaps = Array.from({length: levels}, () => ({})) as any
+            this._intense = this._pyramid.clone()
+            this._intense.texture.name = 'pathtrace-intense'
+            this._intense.texture.mipmaps = Array.from({length: levels}, () => ({})) as any
         }
         if (!this._importance) this._importance = new VolumeKernel({
             name: 'PathEnvironmentImportance', fragment: importanceKernel,
-            uniforms: {uEnv: {value: null}, uSamples: {value: [1, 1]}},
+            uniforms: {uEnv: {value: null}, uSamples: {value: [1, 1]}, uMean: {value: null}, uMeanMip: {value: 0}, uThreshold: {value: 0}},
         })
         if (!this._levels) this._levels = new VolumeKernel({
             name: 'PathEnvironmentPyramid', fragment: pyramidKernel,
@@ -132,18 +167,31 @@ export class PathEnvironment {
         iu.uEnv.value = env
         // a sample per environment texel at least, up to 64 per axis
         iu.uSamples.value = [Math.min(64, Math.max(1, Math.ceil(img.width / n))), Math.min(64, Math.max(1, Math.ceil(img.height / n)))]
-        this._importance.run(renderer, this._level0)
-        const lu = this._levels.uniforms
-        lu.uLevel0.value = this._level0.texture
-        const pyramid = this._pyramid!
-        for (let l = 0; l < levels; l++) {
-            const s = Math.max(1, n >> l)
-            lu.uLevel.value = l
-            pyramid.viewport.set(0, 0, s, s)
-            this._levels.run(renderer, pyramid, 0, 1, l)
+        const build = (pyramid: WebGLRenderTarget, threshold: number) => {
+            iu.uThreshold.value = threshold
+            iu.uMean.value = this._pyramid!.texture
+            iu.uMeanMip.value = levels - 1
+            this._importance!.run(renderer, this._level0!)
+            const lu = this._levels!.uniforms
+            lu.uLevel0.value = this._level0!.texture
+            for (let l = 0; l < levels; l++) {
+                const s = Math.max(1, n >> l)
+                lu.uLevel.value = l
+                pyramid.viewport.set(0, 0, s, s)
+                this._levels!.run(renderer, pyramid, 0, 1, l)
+            }
+            pyramid.viewport.set(0, 0, n, n)
         }
-        pyramid.viewport.set(0, 0, n, n)
+        // the whole probe, then its intense sources (the threshold reads the mean of the first)
+        build(this._pyramid!, 0)
+        build(this._intense!, this.intenseThreshold)
         iu.uEnv.value = null
+        iu.uMean.value = null
+        // the prefiltered probe for reflected rays
+        this._pmrem?.dispose()
+        const gen = new PMREMGenerator(renderer)
+        this._pmrem = gen.fromEquirectangular(env as Texture)
+        gen.dispose()
         this._key = key
         return true
     }
@@ -151,9 +199,11 @@ export class PathEnvironment {
     dispose() {
         this._level0?.dispose()
         this._pyramid?.dispose()
+        this._intense?.dispose()
+        this._pmrem?.dispose()
         this._importance?.dispose()
         this._levels?.dispose()
-        this._level0 = this._pyramid = this._importance = this._levels = undefined
+        this._level0 = this._pyramid = this._intense = this._pmrem = this._importance = this._levels = undefined
         this._key = ''
     }
 }

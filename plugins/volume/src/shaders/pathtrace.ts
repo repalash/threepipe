@@ -1,3 +1,8 @@
+import {ShaderChunk} from 'threepipe'
+
+// three.js textureCubeUV, for the cinematic style's prefiltered probe
+const cubeUV = ShaderChunk.cube_uv_reflection_fragment.replace('#ifdef ENVMAP_TYPE_CUBE_UV', '#if 1')
+
 /**
  * Volumetric path tracing of the volume ({@link VolumeMaterial.lightModel} `pathtrace`), a port of volren
  * (github.com/nihofm/volren, MIT License, Copyright (c) 2020 Nikolai Hofmann), shader/common.glsl and
@@ -109,31 +114,42 @@ float ptWarpChoice(ivec2 base, int mip, out float w0, out float w1, out float w2
     float q0 = w0 + w2, q1 = w1 + w3;
     return q0 / max(1e-30, q0 + q1);
 }
-// volren's warp of a sample over the mips of the importance map; returns the radiance and the pdf of the direction.
-// The pdf is the product of the probabilities of the choices the warp made (times the texels of level 0, uniform in
-// the last texel), so it is the density of the samples exactly, whatever the rounding of the map
-vec4 ptSampleEnvironment(vec2 r, out vec3 wWorld) {
+// volren's warp of a sample over the mips of an importance map: the texel and the uv in the map, and the product of
+// the probabilities of the warp's choices
+vec2 ptWarp(sampler2D imp, vec2 r, out float prob) {
     ivec2 pos = ivec2(0);
     vec2 p = r;
-    float prob = 1.0;
+    prob = 1.0;
     for (int mip = 16; mip >= 0; mip--) {
         if (mip >= uPtImpBaseMip) continue;
         pos *= 2;
-        float w0, w1, w2, w3;
-        float d = ptWarpChoice(pos, mip, w0, w1, w2, w3);
+        float w0 = texelFetch(imp, pos + ivec2(0, 0), mip).r;
+        float w1 = texelFetch(imp, pos + ivec2(1, 0), mip).r;
+        float w2 = texelFetch(imp, pos + ivec2(0, 1), mip).r;
+        float w3 = texelFetch(imp, pos + ivec2(1, 1), mip).r;
+        float d = (w0 + w2) / max(1e-30, w0 + w1 + w2 + w3);
         float e;
         if (p.x < d) { p.x = p.x / d; prob *= d; e = w0 / max(1e-30, w0 + w2); }
         else { pos.x += 1; p.x = (p.x - d) / (1.0 - d); prob *= 1.0 - d; e = w1 / max(1e-30, w1 + w3); }
         if (p.y < e) { p.y = p.y / e; prob *= e; }
         else { pos.y += 1; p.y = (p.y - e) / (1.0 - e); prob *= 1.0 - e; }
     }
-    p = clamp(p, 0.0, 1.0);
-    vec2 uv = (vec2(pos) + p) / uPtImpSize;
+    return (vec2(pos) + clamp(p, 0.0, 1.0)) / uPtImpSize;
+}
+// the world direction of a uv of the equirectangular environment, turned back by its rotation
+vec3 ptEquirectDirection(vec2 uv) {
     float lat = (uv.y - 0.5) * PT_PI, phi = (uv.x - 0.5) * 2.0 * PT_PI;
-    vec3 envDir = vec3(cos(phi) * cos(lat), sin(lat), sin(phi) * cos(lat));
-    wWorld = transpose(uEnvRotation) * envDir;
+    return transpose(uEnvRotation) * vec3(cos(phi) * cos(lat), sin(lat), sin(phi) * cos(lat));
+}
+// a direction of the environment by its luminance; returns the radiance and the pdf of the direction. The pdf is the
+// product of the probabilities of the warp's choices (times the texels of level 0, uniform in the last texel), so it is
+// the density of the samples exactly, whatever the rounding of the map
+vec4 ptSampleEnvironment(vec2 r, out vec3 wWorld) {
+    float prob;
+    vec2 uv = ptWarp(uPtImportance, r, prob);
+    wWorld = ptEquirectDirection(uv);
     vec3 Le = uPtEnvStrength * texture(uPtEnv, uv).rgb;
-    return vec4(Le, ptMapPdfToDirection(prob * uPtImpSize * uPtImpSize, lat));
+    return vec4(Le, ptMapPdfToDirection(prob * uPtImpSize * uPtImpSize, (uv.y - 0.5) * PT_PI));
 }
 // the pdf of ptSampleEnvironment for a direction: the same choices, down to its texel
 float ptPdfEnvironment(vec3 wWorld) {
@@ -450,5 +466,98 @@ vec4 volPathTrace(vec3 pos, vec3 dir, float tMax) {
     }
     return vec4(L, 1.0);
 }
+
+#ifdef VOL_PT_CINEMATIC
+// Cinematic style: the method of Siemens Healthineers' Cinematic Rendering as K. Engel's patents describe it
+// (US 10,068,368 B2, US 9,905,042 B2): one unbranched path per sample, its colour multiplied by the transfer function's
+// at each scatter; a surface (reflective) scatter with the hybrid's probability, else a transmissive one by the phase
+// function; with the probability shadowStrength the direction is turned toward one of the intense light sources (of
+// the probe, and the scene's directional lights); absorbed after pathBounces scatters; and on leaving the volume the
+// light of the probe chosen by the path's history: the probe itself after a turn toward an intense source, the probe
+// prefiltered by the surface's GGX lobe (three.js PMREM, roughness) when it was only reflected, the diffuse probe
+// (irradiance, from the spherical harmonics) once it scattered in the tissue.
+uniform sampler2D uPtIntense;       // the importance pyramid of the probe's intense sources (PathEnvironment)
+uniform sampler2D uPtPrefiltered;   // the probe prefiltered by PMREMGenerator, cube UV
+uniform float uPtShadowStrength;
+#ifndef CUBEUV_MAX_MIP
+#define CUBEUV_TEXEL_WIDTH 0.0
+#define CUBEUV_TEXEL_HEIGHT 0.0
+#define CUBEUV_MAX_MIP 0.0
+#endif
+${cubeUV}
+vec3 ptProbeReflected(vec3 wWorld) {
+    return uPtEnvStrength * textureCubeUV(uPtPrefiltered, normalize(uEnvRotation * wWorld), uRoughness).rgb;
+}
+vec3 ptProbeDiffuse(vec3 wWorld) {
+    return shGetIrradianceAt(normalize(uEnvRotation * wWorld), uEnvSH) * RECIPROCAL_PI;
+}
+// a direction toward an intense source, picked by its intensity (the probe's intense texels by their light,
+// directional lights by their colour); the light it brings when the path leaves toward it (0: read the probe)
+bool ptPickIntense(inout uint seed, out vec3 wi, out vec3 Ls) {
+    float wEnv = uPtEnvReady > 0.5 ? texelFetch(uPtIntense, ivec2(0), uPtImpBaseMip).r * 2.0 * PT_PI * PT_PI * uPtEnvStrength : 0.0;
+    float total = wEnv;
+    #if NUM_DIR_LIGHTS > 0
+    IncidentLight light;
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+        getDirectionalLightInfo(directionalLights[i], light);
+        if (light.visible) total += ptLuma(light.color);
+    }
+    #endif
+    if (total <= 0.0) return false;
+    float u = ptRng(seed) * total;
+    Ls = vec3(0.0);
+    if (u < wEnv) {
+        float prob;
+        vec2 uv = ptWarp(uPtIntense, ptRng2(seed), prob);
+        wi = normalize(uWorldToObject * ptEquirectDirection(uv));
+        return true;
+    }
+    u -= wEnv;
+    #if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+        getDirectionalLightInfo(directionalLights[i], light);
+        if (!light.visible) continue;
+        float w = ptLuma(light.color);
+        if (u < w) {
+            wi = normalize(uWorldToObject * inverseTransformDirection(light.direction, viewMatrix));
+            Ls = light.color;
+            return true;
+        }
+        u -= w;
+    }
+    #endif
+    return false;
+}
+vec4 volPathTraceCinematic(vec3 pos, vec3 dir, float tMax) {
+    uint seed = ptTea(uint(uPtSeed) * uint(gl_FragCoord.y * uPtResolution.x + gl_FragCoord.x) + 1u, uint(frameCount), 32u);
+    vec3 color = vec3(1.0);
+    int history = 0;            // 0 not scattered, 1 only reflected, 2 scattered in the tissue
+    bool toIntense = false;
+    vec3 intenseL = vec3(0.0);
+    float t;
+    for (int n = 0; n < 1024; n++) {
+        vec3 albedo;
+        if (!ptSampleVolume(pos, dir, n == 0 ? tMax : 1e20, t, albedo, seed)) {
+            if (n == 0) return vec4(0.0);
+            vec3 dWorld = normalize(uObjectToWorld * dir);
+            vec3 L = toIntense ? (any(greaterThan(intenseL, vec3(0.0))) ? intenseL : ptLookupEnvironment(dWorld))
+                : history == 1 ? ptProbeReflected(dWorld) : ptProbeDiffuse(dWorld);
+            return vec4(color * L, 1.0);
+        }
+        // absorbed after the most scatters
+        if (n >= uPtBounces) return vec4(0.0, 0.0, 0.0, 1.0);
+        pos += t * dir;
+        color *= albedo;
+        PtScatter sc = ptScatterAt(volObjectToTex(pos), dir, albedo, seed);
+        history = sc.surface ? max(history, 1) : 2;
+        toIntense = ptRng(seed) < uPtShadowStrength && ptPickIntense(seed, dir, intenseL);
+        if (!toIntense) {
+            if (sc.surface) dir = reflect(dir, sc.n); // the mirror direction; the lobe is in the prefiltered probe
+            else dir = ptSamplePhaseHG(dir, uAnisotropy, ptRng2(seed));
+        }
+    }
+    return vec4(0.0, 0.0, 0.0, 1.0);
+}
+#endif
 #endif
 `

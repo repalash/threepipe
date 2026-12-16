@@ -360,7 +360,11 @@ void main() {
     #if VOLUME_MODE == 0 || VOLUME_MODE == 5 // composite (direct volume rendering), x-ray
     #ifdef VOL_PATHTRACE
     // volumetric path tracing: one path per pixel and frame, averaged by ProgressivePlugin
+    #ifdef VOL_PT_CINEMATIC
+    acc = volPathTraceCinematic(vOrigin + vDirection * bounds.x, normalize(vDirection), (bounds.y - bounds.x) * length(vDirection));
+    #else
     acc = volPathTrace(vOrigin + vDirection * bounds.x, normalize(vDirection), (bounds.y - bounds.x) * length(vDirection));
+    #endif
     #else
     #if VOLUME_MODE == 5
     float tau = 0.0;

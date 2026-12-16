@@ -262,7 +262,8 @@ export class VolumePlugin extends AViewerPluginSync {
             }
         }
         const importance = ready ? this._pathEnv!.importance : undefined
-        const pathEnv = importance ? {radiance: env!, importance, size: this._pathEnv!.size, strength: viewer.scene.environmentIntensity ?? 1} : undefined
+        const pe = this._pathEnv
+        const pathEnv = importance ? {radiance: env!, importance, size: pe!.size, strength: viewer.scene.environmentIntensity ?? 1, intense: pe!.intense, prefiltered: pe!.prefiltered} : undefined
         for (const m of materials) m.setPathEnvironment(pathEnv)
     }
 

@@ -57,7 +57,7 @@ describe('VolumeMaterial lightModel pathtrace', () => {
 
     test('the march hands the composite ray to the path tracer', () => {
         const s = flat(new VolumeMaterial().fragmentShader)
-        expect(s).toContain('#ifdefVOL_PATHTRACEacc=volPathTrace(vOrigin+vDirection*bounds.x,normalize(vDirection),(bounds.y-bounds.x)*length(vDirection));#else')
+        expect(s).toContain('#ifdefVOL_PT_CINEMATICacc=volPathTraceCinematic(vOrigin+vDirection*bounds.x,normalize(vDirection),(bounds.y-bounds.x)*length(vDirection));#elseacc=volPathTrace(vOrigin+vDirection*bounds.x,normalize(vDirection),(bounds.y-bounds.x)*length(vDirection));#endif')
         expect(s).toContain('vec4volPathTrace(vec3pos,vec3dir,floattMax)')
     })
 })
@@ -179,7 +179,7 @@ describe('the path tracer\'s sampling of the environment', () => {
 
     test('the shader takes the pdf from the warp\'s choices and PBRT\'s Jacobian', () => {
         const g = flat(pathtraceGLSL)
-        expect(g).toContain('returnvec4(Le,ptMapPdfToDirection(prob*uPtImpSize*uPtImpSize,lat));')
+        expect(g).toContain('returnvec4(Le,ptMapPdfToDirection(prob*uPtImpSize*uPtImpSize,(uv.y-0.5)*PT_PI));')
         expect(g).toContain('returnsinT>1e-6?mapPdf/(2.0*PT_PI*PT_PI*sinT):0.0;')
     })
 })

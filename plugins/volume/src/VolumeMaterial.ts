@@ -672,6 +672,29 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() pathAlbedo = 1
 
     /**
+     * {@link lightModel} `pathtrace`: how paths are traced.
+     * - `physical`: physically based (volren): next event estimation with multiple importance sampling to the sharp
+     *   environment, Russian roulette, an energy conserving surface. The ground truth of the real-time light.
+     * - `cinematic`: the method of Siemens Healthineers' Cinematic Rendering as K. Engel's patents describe it
+     *   (US 10,068,368 B2, US 9,905,042 B2): unbranched paths whose colour is multiplied by the transfer function's at
+     *   each scatter, mirror reflections at surfaces, turns toward the intense light sources ({@link shadowStrength}),
+     *   absorption after {@link pathBounces} scatters, and on leaving the light of the probe chosen by the path's history:
+     *   the probe after a turn toward an intense source, the probe prefiltered by the surface's GGX lobe
+     *   ({@link roughness}) after reflections only, the diffuse (irradiance) probe after scattering in the tissue.
+     */
+    @uiDropdown('Path Style', ['physical', 'cinematic'].map(label => ({label})))
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() pathStyle: 'physical' | 'cinematic' = 'physical'
+
+    /**
+     * {@link pathStyle} `cinematic`: the probability that a scatter turns toward an intense light source (the
+     * environment's texels brighter than `PathEnvironment.intenseThreshold` times its mean, and the scene's directional
+     * lights), the "shadow strength" of US 9,905,042 B2. 0: no turns; 1: every scatter.
+     */
+    @uiSlider('Shadow Strength', [0, 1], 0.01)
+    @serialize() shadowStrength = 0.5
+
+    /**
      * Composite mode: haze between the camera and the volume, as extinction per world unit of air: what the volume
      * shows fades toward {@link hazeColor} with the distance its light travels (Cloud Lab's haze, 0.0062 per km times
      * its `haze`). 0 (default) is off. The haze of the rest of the scene is not drawn here.
@@ -827,6 +850,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uPtEnvReady: {value: 0},
                 uPtBounces: {value: 64},
                 uPtAlbedo: {value: 1},
+                uPtIntense: {value: null},
+                uPtPrefiltered: {value: null},
+                uPtShadowStrength: {value: 0.5},
                 uObjectToWorld: {value: new Matrix3()},
                 uWorldToObject: {value: new Matrix3()},
                 uPtResolution: {value: new Vector2(1, 1)},
@@ -1013,6 +1039,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         set('VOL_CLOUD_LIGHT', cloud)
         set('VOL_CINEMATIC', cloud && this.lightModel === 'cinematic')
         set('VOL_PATHTRACE', this._pathTrace())
+        set('VOL_PT_CINEMATIC', this._pathTrace() && this.pathStyle === 'cinematic')
         set('VOL_NEAR_FADE', this.mode === 'composite' && this.nearFade > 0)
         set('VOL_HAZE', this.mode === 'composite' && this.haze > 0)
         set('VOL_STEP_GROWTH', this.mode === 'composite' && this.stepGrowth > 0)
@@ -1167,10 +1194,28 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * importance map (luminance times sin(theta), square, power of two, with mips), set by `VolumePlugin`. Undefined:
      * no environment light.
      */
-    setPathEnvironment(env: {radiance: ITexture, importance: ITexture, size: number, strength: number} | undefined) {
+    setPathEnvironment(env: {radiance: ITexture, importance: ITexture, size: number, strength: number, intense?: ITexture, prefiltered?: ITexture} | undefined) {
         const u = this.uniforms as Record<string, IUniform>
         u.uPtEnv.value = env?.radiance ?? null
         u.uPtImportance.value = env?.importance ?? null
+        u.uPtIntense.value = env?.intense ?? env?.importance ?? null
+        u.uPtPrefiltered.value = env?.prefiltered ?? null
+        // the cube UV layout of the prefiltered probe, as three.js WebGLProgram defines it for an envMap
+        const h = (env?.prefiltered?.image as {height?: number} | undefined)?.height
+        const d = this.defines as Record<string, any>
+        const maxMip = h ? Math.log2(h) - 2 : undefined
+        if (d.CUBEUV_MAX_MIP !== (maxMip !== undefined ? maxMip.toFixed(1) : undefined)) {
+            if (h && maxMip !== undefined) {
+                d.CUBEUV_TEXEL_WIDTH = 1 / (3 * Math.max(2 ** maxMip, 7 * 16))
+                d.CUBEUV_TEXEL_HEIGHT = 1 / h
+                d.CUBEUV_MAX_MIP = maxMip.toFixed(1)
+            } else {
+                delete d.CUBEUV_TEXEL_WIDTH
+                delete d.CUBEUV_TEXEL_HEIGHT
+                delete d.CUBEUV_MAX_MIP
+            }
+            this.needsUpdate = true
+        }
         u.uPtImpSize.value = env?.size ?? 1
         u.uPtImpBaseMip.value = env ? Math.round(Math.log2(env.size)) : 0
         u.uPtEnvStrength.value = env?.strength ?? 1
@@ -1325,6 +1370,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uStepGrowth.value = this.stepGrowth
         u.uPtBounces.value = Math.max(1, Math.round(this.pathBounces))
         u.uPtAlbedo.value = this.pathAlbedo
+        u.uPtShadowStrength.value = this.shadowStrength
         u.uHaze.value = this.haze
         u.uHazeColor.value.copy(this.hazeColor)
         u.uIntensity.value = this.intensity
@@ -1528,6 +1574,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.stepGrowth = source.stepGrowth
         this.pathBounces = source.pathBounces
         this.pathAlbedo = source.pathAlbedo
+        this.pathStyle = source.pathStyle
+        this.shadowStrength = source.shadowStrength
         this.haze = source.haze
         this.hazeColor.copy(source.hazeColor)
         this.intensity = source.intensity
