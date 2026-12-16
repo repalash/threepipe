@@ -1,0 +1,17 @@
+{
+ "about": "threepipe's shared props, set 1 (2026-12-16): twelve generic props many game genres need (asset inventory), built with the modelling command API on the mesh kernel (demos/props-set, one builder per prop), sized from standards and makers' sheets and checked by measurement (props-set.spec.md, checks/<id>.md next to the manifest). One row per prop with its GLB levels. No generator module yet: the builders need the modelling plugins, which are not merged (Palash, 2026-12-16: \"add it, when its merged it will start working\"). Licence and credit as the procedural models: CC BY 4.0, threepipe. Previews in p/samples/threepipe/<name>/.",
+ "tag": "procedural",
+ "assets": [
+  {
+   "manifest": "https://files.threepipe.org/p/props-set/manifest.json",
+   "license": "CC-BY-4.0",
+   "authors": [
+    "threepipe"
+   ]
+  }
+ ],
+ "source": "threepipe",
+ "folders": {
+  "props-set": "threepipe"
+ }
+}

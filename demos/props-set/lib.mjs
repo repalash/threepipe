@@ -1,0 +1,189 @@
+/**
+ * props-set: shared helpers for the 12 shared props (props-set.spec.md, approved 2026-12-16).
+ *
+ * A prop module exports `build(b)`; `b.lod` is 0, 1 or 2. The builder collects modelling commands
+ * (metres, y up, origin on the ground at the centre of the footprint, front +z) and the checks the
+ * spec asks for, which run.mjs scores against the CLI's measure / validate results.
+ */
+
+export const MM = 0.001
+
+// The set's shared material slots (spec section 0). Colours are base colours; `color` params override.
+export const SLOTS = {
+    'wood-raw': {color: '#c8a676', roughness: 0.85, metalness: 0},
+    'wood-end': {color: '#b48f5e', roughness: 0.9, metalness: 0},
+    card: {color: '#b88a57', roughness: 0.9, metalness: 0},
+    tape: {color: '#c9a66b', roughness: 0.35, metalness: 0},
+    'plastic-hdpe': {color: '#3a3d40', roughness: 0.55, metalness: 0},
+    rubber: {color: '#1d1d1d', roughness: 0.9, metalness: 0},
+    'rubber-yellow': {color: '#e2b007', roughness: 0.85, metalness: 0},
+    reflective: {color: '#f2f2ee', roughness: 0.3, metalness: 0.1},
+    'reflective-yellow': {color: '#f2c300', roughness: 0.3, metalness: 0.1},
+    'steel-paint': {color: '#7b2f25', roughness: 0.5, metalness: 0.2},
+    'steel-galv': {color: '#a7abad', roughness: 0.45, metalness: 0.85},
+    'steel-dark': {color: '#2a2b2d', roughness: 0.6, metalness: 0.6},
+    concrete: {color: '#b9b6ae', roughness: 0.95, metalness: 0},
+    brass: {color: '#b8964a', roughness: 0.35, metalness: 1},
+    'plastic-abs': {color: '#2f4f6f', roughness: 0.35, metalness: 0},
+    'plastic-orange': {color: '#e8541c', roughness: 0.55, metalness: 0},
+}
+
+export function signedArea(pts) {
+    let a = 0
+    for (let i = 0; i < pts.length; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length]
+        a += ax * by - bx * ay
+    }
+    return a / 2
+}
+
+/** A rounded rectangle outline centred on the origin: w x d, corner radius r, n segments per corner. */
+export function roundedRect(w, d, r, n) {
+    if (r <= 0 || n < 1) return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
+    const pts = []
+    const corners = [[w / 2 - r, d / 2 - r, 0], [-w / 2 + r, d / 2 - r, 1], [-w / 2 + r, -d / 2 + r, 2], [w / 2 - r, -d / 2 + r, 3]]
+    for (const [cx, cy, q] of corners) for (let i = 0; i <= n; i++) {
+        const a = (q + i / n) * Math.PI / 2
+        pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])
+    }
+    return pts
+}
+
+export class Builder {
+    constructor(lod = 0, params = {}) {
+        this.lod = lod
+        this.params = params
+        this.cmds = []
+        this.slots = new Map() // slot -> [object names]
+        this.objects = []
+        this.smooth = new Map() // object -> byAngle threshold (degrees)
+        this.separate = new Set() // moving parts: exported as their own meshes, with their pivots
+        this.checks = {envelope: null, landmarks: [], contacts: [], allowOverlap: [], tiles: null, budget: null, closed: []}
+    }
+
+    run(c) { this.cmds.push(c); return c }
+    add(name, slot, closed = true) {
+        if (slot === null) return name // a cutter or helper: not a part, never exported
+        this.objects.push(name)
+        if (slot) { if (!this.slots.has(slot)) this.slots.set(slot, []); this.slots.get(slot).push(name) }
+        if (closed) this.checks.closed.push(name)
+        return name
+    }
+
+    /** An axis-aligned box from its min and max corners (metres). */
+    box(name, slot, min, max, opts = {}) {
+        const size = [0, 1, 2].map(i => max[i] - min[i])
+        const c = [0, 1, 2].map(i => (min[i] + max[i]) / 2)
+        this.run({op: 'primitive', type: 'cube', name, width: size[0], height: size[1], depth: size[2], position: c})
+        if (opts.round && this.lod === 0) this.run({op: 'bevel', object: name, offset: opts.round, segments: opts.roundSegments ?? 1})
+        return this.add(name, slot, opts.closed ?? true)
+    }
+
+    /** A cylinder standing on its base centre (axis y unless given). */
+    cyl(name, slot, base, r, h, opts = {}) {
+        const axis = opts.axis ?? 'y'
+        const ai = {x: 0, y: 1, z: 2}[axis]
+        const c = [...base]; c[ai] += h / 2
+        this.smooth.set(name, 360 / (opts.segments ?? 32) + 5)
+        this.run({op: 'primitive', type: 'cylinder', name, radius: r, height: h, axis, segments: opts.segments ?? 32, position: c,
+            ...(opts.radiusTop !== undefined ? {radiusTop: opts.radiusTop, radiusBottom: opts.radiusBottom ?? r} : {})})
+        return this.add(name, slot, opts.closed ?? true)
+    }
+
+    /** Lathe a [radial, axial] profile. A profile that runs up the axis winds outward (eurorack finding). */
+    lathe(name, slot, profile, opts = {}) {
+        // Measured (tmp/props-set/lathetest.json): a profile counter-clockwise in (radial, axial), read as a closed
+        // polygon, gives positive volume. Fix the winding here so no builder has to.
+        if (signedArea(profile) < 0) profile = [...profile].reverse()
+        this.smooth.set(name, Math.max(opts.smooth ?? 30, 360 / (opts.segments ?? 32) + 5))
+        this.run({op: 'lathe', name, profile, axis: opts.axis ?? 'y', center: opts.center ?? [0, 0, 0], segments: opts.segments ?? 32,
+            ...(opts.capEnds !== undefined ? {capEnds: opts.capEnds} : {}), ...(opts.closed ? {closed: true} : {})})
+        return this.add(name, slot, opts.closedMesh ?? true)
+    }
+
+    /**
+     * A prism: a closed 2D section extruded along world x from x0 to x1. The section is given as [z, y]
+     * points in world units, in either winding, so the caller never has to think about sweep frames.
+     */
+    prismX(name, slot, section, x0, x1, opts = {}) {
+        // Measured with a sweep along +x (tmp/props-set/sweeptest.json): profile x -> world +z, profile y -> world -y,
+        // and a counter-clockwise profile gives positive volume (outward winding).
+        let profile = section.map(([z, y]) => [z, -y])
+        if (signedArea(profile) < 0) profile = profile.reverse()
+        this.run({op: 'sweep', name, path: [[x0, 0, 0], [x1, 0, 0]], profile, capEnds: true})
+        return this.add(name, slot, opts.closed ?? true)
+    }
+
+    /** A prism along world y from y0 to y1, from a closed [x, z] section in either winding. */
+    prismY(name, slot, section, y0, y1, opts = {}) {
+        // Measured (tmp/props-set/sweeptest2.json): along +y, profile x -> world +x, profile y -> world -z.
+        let profile = section.map(([x, z]) => [x, -z])
+        if (signedArea(profile) < 0) profile = profile.reverse()
+        this.run({op: 'sweep', name, path: [[0, y0, 0], [0, y1, 0]], profile, capEnds: true})
+        return this.add(name, slot, opts.closed ?? true)
+    }
+
+    /** A moving part: its origin is moved onto the pivot (geometry stays put), it is exported as its own mesh, and
+     *  run.mjs turns a copy through `angles` (degrees, about `axis` through the pivot) and checks it hits nothing. */
+    moves(name, pivot, axis, angles) {
+        this.run({op: 'transform', object: name, move: pivot.map(v => -v)})
+        this.run({op: 'applyTransform', object: name})
+        this.run({op: 'transform', object: name, move: pivot})
+        this.separate.add(name)
+        ;(this.checks.motion ??= []).push({name, pivot, axis, angles})
+    }
+
+    /** A prism along world z from z0 to z1, from a closed [x, y] section in either winding. */
+    prismZ(name, slot, section, z0, z1, opts = {}) {
+        // Measured (tmp/props-set/sweeptest3.json): along +z, profile x -> world -x, profile y -> world -y.
+        let profile = section.map(([x, y]) => [-x, -y])
+        if (signedArea(profile) < 0) profile = profile.reverse()
+        this.run({op: 'sweep', name, path: [[0, 0, z0], [0, 0, z1]], profile, capEnds: true})
+        return this.add(name, slot, opts.closed ?? true)
+    }
+
+    /** Move every part (and the moving parts' pivots) by v: for centring a footprint at the end of a build. */
+    shift(v) {
+        this.run({op: 'transform', object: [...this.objects], move: v})
+        for (const m of this.checks.motion ?? []) m.pivot = m.pivot.map((p, i) => p + v[i])
+    }
+
+    /** Boolean difference of every listed cutter from `object`; cutters are removed by the boolean. */
+    cut(object, cutters) {
+        if (!cutters.length) return
+        this.run({op: 'boolean', object, with: cutters, operation: 'DIFFERENCE'})
+    }
+
+    // ---- checks (spec section 2) ----
+    envelope(size, tol = 1 * MM) { this.checks.envelope = {size, tol} }
+    /** A landmark: a named object's world bound (min/max/size/centre on an axis) equals a value. */
+    landmark(label, object, what, axis, value, tol = 0.5 * MM) { this.checks.landmarks.push({label, object, what, axis, value, tol}) }
+    /** `top` sits on `bottom` along an axis (default y): top.min == bottom.max within tol, and their footprints overlap. */
+    contact(top, bottom, axis = 'y', tol = 0.1 * MM) { this.checks.contacts.push({top, bottom, axis, tol}) }
+    /** Pairs whose bounds may overlap by design (inset, welded, through a hole). Names or prefix*. */
+    allowOverlap(a, b, why) { this.checks.allowOverlap.push({a, b, why}) }
+    /** Boxes overlap but the meshes only touch (a part in a pocket, a valve inside a collar): verified by a real
+     *  Manifold intersection, whose volume must be under 1 mm³. */
+    touches(a, b, why) { this.checks.allowOverlap.push({a, b, why, touch: true}) }
+    /** A cross-section width: the spread along `axis` of the object's vertices lying at height y (within 0.5 mm). */
+    sectionWidth(label, object, y, axis, value, tol = 0.5 * MM) { (this.checks.sections ??= []).push({label, object, y, axis, value, tol}) }
+    budget(maxTris) { this.checks.budget = maxTris }
+    /** A slot whose only parts are tertiary and dropped at this level (lod.md); reported as a warning, never hidden. */
+    dropSlot(slot, why) { (this.checks.droppedSlots ??= []).push({slot, why}) }
+
+    finish() {
+        // shade by angle: curved parts smooth across their segments, real corners stay crisp
+        const byAngle = new Map()
+        for (const n of this.objects) {
+            const a = Math.round(this.smooth.get(n) ?? 30)
+            if (!byAngle.has(a)) byAngle.set(a, [])
+            byAngle.get(a).push(n)
+        }
+        for (const [angle, names] of byAngle) this.run({op: 'shade', object: names, mode: 'byAngle', angle})
+        for (const [slot, names] of this.slots) {
+            const m = {...SLOTS[slot], ...(this.colors?.[slot] ? {color: this.colors[slot]} : {}), ...(this.params.slotColors?.[slot] ? {color: this.params.slotColors[slot]} : {})}
+            this.run({op: 'material', object: names, ...m})
+        }
+        return this
+    }
+}

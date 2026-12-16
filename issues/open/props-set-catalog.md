@@ -1,0 +1,63 @@
+# Shared props set 1: open items (2026-12-16)
+
+Twelve props (demos/props-set, spec props-set.spec.md) are built, checked and ready for the catalog. What is left, in order.
+
+## 1. Write the catalog rows (needs the admin token)
+
+The GLBs, previews and `catalog.json` are uploaded and checked (`insert --remote`: 130 URLs, 12 rows `ok`). From a
+`master` checkout:
+
+```bash
+mkdir -p tmp/props-set-cat && curl -fsS -o tmp/props-set-cat/catalog.json https://files.threepipe.org/p/props-set/catalog.json
+npm run assets -- insert --out tmp/props-set-cat --remote --token-file <.prod.vars> --apply --purge
+```
+
+Then set the 12 inventory assets to `done` with their model names (`npm run assets:inventory -- pull`, edit, `check`,
+`push`): pallet → pallet, traffic-cone → traffic_cone, bollard → bollard, speed-bump → speed_bump, gas-cylinder →
+gas_cylinder, cardboard-box → cardboard_box, road-barrier (jersey) → jersey_barrier, guard-rail → guard_rail,
+wheelie-bin → wheelie_bin, dumpster → dumpster, shipping-container → shipping_container, suitcase → suitcase.
+
+## 2. Where the code goes
+
+For now on PR 313's branch (Palash, 2026-12-16: "same pr for now"). It belongs elsewhere:
+- `demos/props-set/` and `demos/eurorack-vco/` run on the modelling stack (`modelling-editor`: mesh-kernel, modelling,
+  modelling-parts, modelling-cli): they move with it when it lands.
+- `scripts/sample-assets/lists/props-set.json` belongs on `master`, next to the other lists.
+- `demos/props-set/catalog.mjs` needs `@gltf-transform/core` and `@gltf-transform/functions` 4.2.0 as dev dependencies
+  of the modelling stack's package.json.
+
+## 3. A fix for the modelling plugin (not on this branch)
+
+`measure` with `mode: topology` rounds area and volume to 1e-5, so a metre-scale part under 1e-5 m³ (a 7 mm nail head)
+reads as volume 0 and fails "closed and outward". Fix, made locally on `modelling-editor`, to land with the stack:
+
+```diff
++function roundSig(n: number): number {
++    return n === 0 || !Number.isFinite(n) ? n : Number(n.toPrecision(6))
++}
+-        area: round(m.area), volume: round(m.volume),
++        area: roundSig(m.area), volume: roundSig(m.volume),
+```
+(plugins/modelling/src/commands/checks.ts, `summariseMeasure`)
+
+## 4. Live generators
+
+The rows have the GLBs only (no `generator` tag). When the modelling stack is merged, each builder becomes a generator
+module (tpgen) with its params, pinned by hash like the props library's (`assets -- patch-generators`).
+
+## 5. Gaps
+
+- No Safari videos with alpha (`video-*-alpha.mov`): the render ran without `--hevc-host`. Run `assets -- hevc-batch` on a
+  Mac with Swift.
+- Facet vocabulary (scripts/sample-assets/facets.mjs) has no `material:plastic` or `material:rubber`, and no container
+  category: the cone, bin, bump and suitcase have no material facet; the shipping container is `category:structure`.
+- Materials are flat colours: no textures, wear, labels or wood grain.
+- No photo comparisons: checks are against the standards' numbers.
+- The container doors are checked to 180°, not the fold back (~270°): the hinge offset is chosen.
+
+## 6. GPU host (palash-mac2-utm-mac-1-s) set-up made for the render
+
+`~/ij-work/tp-master` (a shallow clone of master with `npm ci`) and `~/ij-work/ffenv` (a Python venv with
+`imageio-ffmpeg`: ffmpeg 7.1 with libx264 and libvpx; Homebrew is not allowed for that user). The render command:
+`npm run assets -- render --out <out> --page http://127.0.0.1:8805 --browser launch --pw ~/threepipe-catalog --ffmpeg <venv ffmpeg> --video-sizes 512,1024`
+(`~/ij-work/render-props.sh`).
