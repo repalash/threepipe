@@ -6,7 +6,7 @@
  * object with `drawnBy`) is checked in the render-batching example.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import {Box3, BufferAttribute, BufferGeometry, EventDispatcher, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera} from 'three'
+import {Box3, BufferAttribute, BufferGeometry, DirectionalLight, EventDispatcher, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera} from 'three'
 
 let tp: typeof import('threepipe')
 const timeout = 60_000
@@ -750,5 +750,120 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
             expect(o.proxiedSubtree).toBe(false)
         })
         expect(p.root.children.length).toBe(0)
+    })
+})
+
+describe('RenderBatchingPlugin: heavy instances culled for each camera', {timeout}, () => {
+    /** The instance matrices drawn now (the first count), as strings, sorted */
+    const drawn = (batch: any) => {
+        const out: string[] = []
+        const m = new Matrix4()
+        for (let i = 0; i < batch.count; i++) {
+            batch.getMatrixAt(i, m)
+            out.push(m.elements.map(v => v.toFixed(3)).join(','))
+        }
+        return out.sort()
+    }
+    const key = (o: Object3D) => o.matrixWorld.elements.map(v => v.toFixed(3)).join(',')
+
+    test('a batch of heavy meshes draws only the ones in view of each render\'s camera, and a shadow caster the ones a shadow camera sees', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = triangleGeometry()
+        const m = new tp.PhysicalMaterial()
+        const front = [-1, 0, 1].map(x => mesh(g, m, x))
+        const behind = mesh(g, m, 0)
+        behind.position.z = 30
+        modelRoot.add(...front, behind)
+        const camera = scene.mainCamera as PerspectiveCamera
+        camera.position.set(0, 0, 10)
+        camera.updateMatrixWorld(true)
+        const p = makePlugin(viewer, x => x.cullTriangles = 1)
+        step(p, viewer)
+        const batch = front[0].drawnBy as any
+        expect(behind.drawnBy).toBe(batch)
+        const renderer = {userData: {}, shadowMap: {enabled: false}}
+        p._cull(renderer, camera)
+        expect(batch.count).toBe(3)
+        expect(drawn(batch)).toEqual(front.map(key).sort())
+        // the bounds are all the copies', not the drawn ones'
+        expect(batch.boundingBox.max.z).toBeGreaterThan(29)
+        // the same view: nothing uploaded again
+        const version = batch.instanceMatrix.version
+        p._cull(renderer, camera)
+        expect(batch.instanceMatrix.version).toBe(version)
+        // turned around: only the one behind
+        camera.lookAt(0, 0, 40)
+        camera.updateMatrixWorld(true)
+        p._cull(renderer, camera)
+        expect(drawn(batch)).toEqual([key(behind)])
+        expect(batch.instanceMatrix.version).toBeGreaterThan(version)
+        // a light whose shadow camera sees the one behind: drawn for a caster with shadows on
+        camera.lookAt(0, 0, -40)
+        camera.updateMatrixWorld(true)
+        const sun = new DirectionalLight()
+        sun.castShadow = true
+        sun.position.set(0, 40, 30)
+        sun.target.position.set(0, 0, 30)
+        for (const k of ['left', 'bottom'] as const) sun.shadow.camera[k] = -5
+        for (const k of ['right', 'top'] as const) sun.shadow.camera[k] = 5
+        sun.shadow.camera.updateProjectionMatrix()
+        scene.add(sun, sun.target)
+        scene.updateMatrixWorld(true)
+        p._build(p._groups())
+        batch.castShadow = true
+        p._cull({userData: {}, shadowMap: {enabled: true}}, camera)
+        // one buffer for the shadow maps and the scene of one render: the ones in view first; a shadow map draws all
+        const c = p._culled.get(batch)
+        expect(c.mainCount).toBe(3)
+        expect(c.visibleCount).toBe(4)
+        expect(batch.count).toBe(3)
+        batch.onBeforeShadow()
+        expect(batch.count).toBe(4)
+        expect(drawn(batch)).toEqual([...front, behind].map(key).sort())
+        batch.onBeforeRender()
+        expect(batch.count).toBe(3)
+        expect(drawn(batch)).toEqual(front.map(key).sort())
+        batch.castShadow = false
+        p._cull({userData: {}, shadowMap: {enabled: true}}, camera)
+        expect(c.visibleCount).toBe(3)
+        batch.onBeforeShadow()
+        expect(batch.count).toBe(3)
+        // GPU picking draws the meshes themselves: the batches are left as they are
+        p._cull({userData: {drawProxiedObjects: true}}, camera)
+        expect(batch.count).toBe(3)
+    })
+
+    test('a heavy LOD level is culled for each camera, the light ones by chunk', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = [triangleGeometry(), triangleGeometry(), triangleGeometry()], m = [new tp.PhysicalMaterial(), new tp.PhysicalMaterial()]
+        const big = new BufferGeometry()
+        big.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), 3))
+        big.setIndex([0, 1, 2, 2, 1, 3])
+        const trees = [-4, 0, 4].map(x => lodTree(x, 0, [big, g[1], g[2]], m, 0))
+        const back = lodTree(0, 0, [big, g[1], g[2]], m, 0)
+        back.position.z = 14
+        modelRoot.add(...trees, back)
+        const camera = scene.mainCamera as PerspectiveCamera
+        camera.position.set(0, 0, 10)
+        camera.updateMatrixWorld(true)
+        // level 0 (2 triangles) culled per camera, level 1 (1 triangle) by chunk
+        const p = makePlugin(viewer, x => x.cullTriangles = 2)
+        step(p, viewer)
+        const b = p._lodBatches[0]
+        expect(Array.from(b.level)).toEqual([0, 0, 0, 0]) // all within 20 m
+        const l0 = b.levels[0].parts[0], l1 = b.levels[1].parts[0]
+        expect(p._culled.has(l0)).toBe(true)
+        expect(p._culled.has(l1)).toBe(false)
+        p._cull({userData: {}, shadowMap: {enabled: false}}, camera)
+        expect(l0.count).toBe(3) // the one behind the camera is not drawn
+        expect(drawn(l0)).toEqual(trees.map(t => key(t.levels[0].object.children[0])).sort())
+        // the back copy moves away to level 1: the culled level keeps the others
+        back.position.z = 40
+        viewer.scene.updateMatrixWorld(true)
+        p._sync()
+        p._cull({userData: {}, shadowMap: {enabled: false}}, camera)
+        expect(b.level[3]).toBe(1)
+        expect(l0.count).toBe(3)
+        expect(l1.count).toBe(1)
     })
 })

@@ -637,8 +637,9 @@ async function init() {
     viewer.addPluginSync(new PerfPanelPlugin({position: 'bottom-left', collapsed: false,
         container: window.TESTING ? document.body.appendChild(Object.assign(document.createElement('div'), {hidden: true})) : undefined}))
     const batching = viewer.addPluginSync(new RenderBatchingPlugin(startBatching))
-    // the second level of the scans (120k triangles) in the batches too; the first (600k) is culled and drawn by three.js
-    batching.maxTriangles = 130000
+    // every level of the scans in the batches, the first (600k triangles) too: the heavy levels (cullTriangles, 4k) are
+    // culled copy by copy for each camera, the light ones by chunk
+    batching.maxTriangles = 1000000
     postPlugins.push(viewer.getPlugin(GBufferPlugin)!, viewer.addPluginSync(SSAOPlugin), viewer.addPluginSync(SSReflectionPlugin), viewer.addPluginSync(BloomPlugin), viewer.addPluginSync(TemporalAAPlugin))
     viewer.getPlugin(BloomPlugin)!.pass!.intensity = 0.12
     setPost(startPost)

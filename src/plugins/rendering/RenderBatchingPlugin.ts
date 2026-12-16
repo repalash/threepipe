@@ -1,4 +1,4 @@
-import {Box3, BufferGeometry, Camera, DynamicDrawUsage, InstancedMesh, LOD, Matrix4, Object3D, Sphere, Vector3} from 'three'
+import {Box3, BufferGeometry, Camera, DynamicDrawUsage, Frustum, InstancedMesh, Light, LOD, Matrix4, Object3D, Sphere, Vector3} from 'three'
 import {onChange, serialize} from 'ts-browser-helpers'
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiToggle} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -88,7 +88,40 @@ export interface RenderBatchingGroups {
     lods: Map<string, {lods: LOD[], parts: (IObject3D[] | null)[][]}>
 }
 
+/**
+ * A proxy whose instances are culled one by one for each camera: all its instances are kept here, and before each
+ * render the ones in view go to the front of its instance buffer ({@link RenderBatchingPlugin.cullTriangles})
+ */
+interface CulledProxy {
+    /** The matrices of all the instances, 16 per instance */
+    full: Float32Array
+    fullCount: number
+    /**
+     * The instances in the buffer now (indices in {@link full}): the ones in view of the camera first
+     * ({@link mainCount}), then the ones only a shadow camera sees
+     */
+    visible: Int32Array
+    visibleCount: number
+    mainCount: number
+    /** {@link full} changed since the instance buffer was written */
+    dirty: boolean
+}
+
 const mirror = new Matrix4().makeScale(-1, 1, 1)
+const cullFrustum = new Frustum()
+const cullMatrix = new Matrix4()
+
+/**
+ * One render of three.js draws the shadow maps and then the scene from the same instance buffer (uploaded once): a
+ * culled proxy's buffer has the instances in view first, and these hooks, called right before each draw, set how many
+ * are drawn: all of them for a shadow map, the ones in view for the scene
+ */
+function culledOnBeforeRender(this: InstancedMesh & {__culled?: CulledProxy}) {
+    if (this.__culled) this.count = this.__culled.mainCount
+}
+function culledOnBeforeShadow(this: InstancedMesh & {__culled?: CulledProxy}) {
+    if (this.__culled) this.count = this.__culled.visibleCount
+}
 const tempMatrix = new Matrix4()
 const tempSphere = new Sphere()
 const tempBox = new Box3()
@@ -174,6 +207,16 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     @onChange(RenderBatchingPlugin.prototype.refresh)
         chunksPerAxis = 4
 
+    /**
+     * A batch whose instances have at least this many triangles (the near levels of a dense scan) is culled instance by
+     * instance for each render (the camera, and the shadow cameras for a shadow caster) instead of by chunk: a few
+     * heavy copies, each worth the test. 0: chunks only.
+     */
+    @uiNumber('Cull instances from (triangles)', {stepSize: 1})
+    @serialize()
+    @onChange(RenderBatchingPlugin.prototype.refresh)
+        cullTriangles = 4000
+
     /** The number of batches (an LOD batch counts once) */
     @uiNumber('Batches', {readOnly: true, stepSize: 1})
     get batchCount() {
@@ -201,6 +244,10 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
 
     private _batches: Batch[] = []
     private _lodBatches: LodBatch[] = []
+    /** The proxies culled instance by instance ({@link cullTriangles}) */
+    private _culled = new Map<InstancedMesh, CulledProxy>()
+    /** The lights that cast shadows, found in the last build */
+    private _shadowLights: Light[] = []
     /** A change was seen: compare the groups with the batches before the next render */
     private _needsCheck = true
     /** Check the members in static subtrees for moves in the next sync (a change in the scene, or refresh()) */
@@ -252,6 +299,8 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                 this._syncPending = false
                 this._sync()
             }
+            // every render: the heavy instances in view of this one's camera (before three.js uploads the buffers)
+            this._cull(args[0] as any, args[2] as Camera)
             return before.apply(scene, args)
         }
         this._hookedBeforeRender = scene.onBeforeRender
@@ -330,7 +379,9 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         const grid = this._grid()
         const meshes = new Map<string, IObject3D[]>()
         const lods: RenderBatchingGroups['lods'] = new Map()
+        const lights: Light[] = []
         const visit = (o: IObject3D) => {
+            if ((o as any).isLight && o.castShadow) lights.push(o as any as Light)
             if (!o.visible) return
             if (RenderBatchingPlugin._isAutoLod(o)) {
                 // the LOD shows and hides its levels every frame (no event): its meshes are never batched one by one
@@ -354,6 +405,11 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             for (const c of o.children) visit(c as IObject3D)
         }
         visit(viewer.scene.modelRoot)
+        // the shadow casters' lights, for the culled batches: in the model and around it (CascadedShadowsPlugin's)
+        for (const c of viewer.scene.children) if (c !== viewer.scene.modelRoot && c !== this.root) c.traverse(o => {
+            if ((o as any).isLight && o.castShadow) lights.push(o as Light)
+        })
+        this._shadowLights = lights
         const min = Math.max(2, this.minInstances)
         for (const [key, g] of meshes) if (g.length < min) meshes.delete(key)
         for (const [key, g] of lods) if (g.lods.length < min) lods.delete(key)
@@ -504,7 +560,106 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         // and each instance is the mirror (its own inverse) times the mesh's world matrix
         mesh.matrixAutoUpdate = false
         if (mirrored) mesh.matrix.copy(mirror)
+        const g = first.geometry as BufferGeometry
+        const triangles = (g.index ? g.index.count : g.attributes.position.count) / 3
+        if (this.cullTriangles > 0 && triangles >= this.cullTriangles) {
+            const c: CulledProxy = {full: new Float32Array(count * 16), fullCount: 0, visible: new Int32Array(count), visibleCount: 0, mainCount: 0, dirty: true}
+            this._culled.set(mesh, c)
+            ;(mesh as any).__culled = c
+            mesh.onBeforeRender = culledOnBeforeRender
+            mesh.onBeforeShadow = culledOnBeforeShadow
+            mesh.count = 0 // until the first render
+        }
         return mesh
+    }
+
+    /** Writes an instance's matrix: to the instance buffer, or to the full list of a culled proxy */
+    private _writeInstance(mesh: InstancedMesh, i: number, m: Matrix4) {
+        const c = this._culled.get(mesh)
+        if (!c) return mesh.setMatrixAt(i, m)
+        m.toArray(c.full, i * 16)
+        c.dirty = true
+    }
+
+    /**
+     * Before each render: the instances of each culled proxy in the camera's frustum, or in a shadow camera's for a
+     * shadow caster, go to the front of its instance buffer, and its count is theirs. Nothing is uploaded when the
+     * same instances are in view.
+     */
+    protected _cull(renderer: {userData?: any, shadowMap?: {enabled: boolean}} | undefined, camera: Camera | undefined) {
+        if (!this._culled.size || !camera || renderer?.userData?.drawProxiedObjects) return
+        cullMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        cullFrustum.setFromProjectionMatrix(cullMatrix)
+        const shadows = renderer?.shadowMap?.enabled ? this._shadowFrusta() : []
+        for (const [mesh, c] of this._culled) {
+            if (!mesh.parent || !mesh.visible) continue
+            const g = mesh.geometry
+            if (!g.boundingSphere) g.computeBoundingSphere()
+            const casts = mesh.castShadow && shadows.length > 0
+            let k = 0, changed = c.dirty
+            const put = (i: number) => {
+                if (c.visible[k] !== i) {
+                    c.visible[k] = i
+                    changed = true
+                }
+                k++
+            }
+            // the instances in view first, then (for a caster) the ones only a shadow camera sees
+            const shadowOnly: number[] = []
+            for (let i = 0; i < c.fullCount; i++) {
+                tempMatrix.fromArray(c.full, i * 16).premultiply(mesh.matrixWorld)
+                tempSphere.copy(g.boundingSphere!).applyMatrix4(tempMatrix)
+                if (cullFrustum.intersectsSphere(tempSphere)) put(i)
+                else if (casts) for (const f of shadows) if (f === null || f.intersectsSphere(tempSphere)) {
+                    shadowOnly.push(i)
+                    break
+                }
+            }
+            if (k !== c.mainCount) changed = true
+            c.mainCount = k
+            for (const i of shadowOnly) put(i)
+            if (k !== c.visibleCount) changed = true
+            c.visibleCount = k
+            if (!changed) continue
+            c.dirty = false
+            const a = mesh.instanceMatrix.array as Float32Array
+            for (let j = 0; j < k; j++) a.set(c.full.subarray(c.visible[j] * 16, c.visible[j] * 16 + 16), j * 16)
+            mesh.count = c.mainCount // the shadow maps draw visibleCount (culledOnBeforeShadow)
+            if (k) {
+                mesh.instanceMatrix.clearUpdateRanges()
+                mesh.instanceMatrix.addUpdateRange(0, k * 16)
+                mesh.instanceMatrix.needsUpdate = true
+            }
+        }
+    }
+
+    /**
+     * The frustums of the lights that cast shadows, as three.js computes them for its shadow maps; null for a light
+     * without one (a point light: every caster)
+     */
+    private _shadowFrusta(): (Frustum | null)[] {
+        const out: (Frustum | null)[] = []
+        for (const l of this._shadowLights) {
+            if (!l.visible || !l.castShadow || !l.shadow || !l.parent) continue
+            if ((l as any).isDirectionalLight || (l as any).isSpotLight) {
+                l.shadow.updateMatrices(l)
+                out.push(l.shadow.getFrustum())
+            } else out.push(null)
+        }
+        return out
+    }
+
+    /** The bounds of a culled proxy: all its instances (three.js would compute them from the ones in view) */
+    private _fullBounds(mesh: InstancedMesh, c: CulledProxy) {
+        const g = mesh.geometry
+        if (!g.boundingSphere) g.computeBoundingSphere()
+        tempBox.makeEmpty()
+        for (let i = 0; i < c.fullCount; i++) {
+            tempSphere.copy(g.boundingSphere!).applyMatrix4(tempMatrix.fromArray(c.full, i * 16))
+            tempBox.union(tempSphere.getBoundingBox(tempBox2))
+        }
+        mesh.boundingBox = (mesh.boundingBox ?? new Box3()).copy(tempBox)
+        mesh.boundingSphere = tempBox.getBoundingSphere(mesh.boundingSphere ?? new Sphere())
     }
 
     protected _makeBatch(key: string, members: IObject3D[]): Batch {
@@ -516,6 +671,11 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             this._setInstance(batch, i)
             members[i].drawnBy = mesh
         }
+        const c = this._culled.get(mesh)
+        if (c) {
+            c.fullCount = members.length
+            this._fullBounds(mesh, c)
+        }
         this.root.add(mesh)
         mesh.updateMatrixWorld(true)
         return batch
@@ -526,7 +686,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         batch.last.set(world.elements, i * 16)
         tempMatrix.copy(world)
         if (batch.mirrored) tempMatrix.premultiply(mirror)
-        batch.mesh.setMatrixAt(i, tempMatrix)
+        this._writeInstance(batch.mesh, i, tempMatrix)
     }
 
     /**
@@ -572,9 +732,13 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                 moved = true
             }
             if (moved) {
-                b.mesh.instanceMatrix.needsUpdate = true
-                b.mesh.boundingSphere = null
-                b.mesh.boundingBox = null
+                const c = this._culled.get(b.mesh)
+                if (c) this._fullBounds(b.mesh, c)
+                else {
+                    b.mesh.instanceMatrix.needsUpdate = true
+                    b.mesh.boundingSphere = null
+                    b.mesh.boundingBox = null
+                }
             }
         }
         this._syncLods(all)
@@ -681,6 +845,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             }
             for (const lv of b.levels) {
                 if (lv.dirtyMax >= lv.dirtyMin) for (const p of lv.parts) {
+                    if (this._culled.has(p)) continue // written before each render (_cull)
                     p.instanceMatrix.addUpdateRange(lv.dirtyMin * 16, (lv.dirtyMax - lv.dirtyMin + 1) * 16)
                     p.instanceMatrix.needsUpdate = true
                 }
@@ -688,7 +853,11 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                 lv.dirtyMax = -1
                 const count = lv.slots.length
                 for (const p of lv.parts) {
-                    p.count = count
+                    const c = this._culled.get(p)
+                    if (c) {
+                        if (c.fullCount !== count) c.dirty = true
+                        c.fullCount = count
+                    } else p.count = count
                     p.visible = count > 0
                 }
             }
@@ -741,7 +910,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             b.last.set(world.elements, base + (k + 1) * 16)
             tempMatrix.copy(world)
             if (lv.mirrored[k]) tempMatrix.premultiply(mirror)
-            lv.parts[k].setMatrixAt(s, tempMatrix)
+            this._writeInstance(lv.parts[k], s, tempMatrix)
         }
         if (s < lv.dirtyMin) lv.dirtyMin = s
         if (s > lv.dirtyMax) lv.dirtyMax = s
@@ -768,7 +937,9 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         b.slot[moved] = s
         for (const p of lv.parts) {
             const a = p.instanceMatrix.array
-            a.copyWithin(s * 16, end * 16, end * 16 + 16)
+            const c = this._culled.get(p)
+            ;(c ? c.full : a).copyWithin(s * 16, end * 16, end * 16 + 16)
+            if (c) c.dirty = true
         }
         if (s < lv.dirtyMin) lv.dirtyMin = s
         if (s > lv.dirtyMax) lv.dirtyMax = s
@@ -845,6 +1016,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     private _removeBatch(b: Batch) {
         for (const o of b.members) if (o.drawnBy === b.mesh) o.drawnBy = null
         b.mesh.removeFromParent()
+        this._culled.delete(b.mesh)
         // the geometry and the material belong to the meshes: dispose only the instance buffers
         b.mesh.dispose()
     }
@@ -856,6 +1028,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                 if (o && o.drawnBy === mesh) o.drawnBy = null
             }
             mesh.removeFromParent()
+            this._culled.delete(mesh)
             mesh.dispose()
         }))
     }

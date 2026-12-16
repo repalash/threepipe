@@ -2873,19 +2873,18 @@ test('render-batching-showcase', async({page}, testInfo) => {
     const s = await page.evaluate(() => {
         const v = (window as any).threeViewers[0]
         const p = v.getPlugin('RenderBatchingPlugin')
-        let lods = 0, own = 0
+        let lods = 0
         v.scene.modelRoot.traverse((o: any) => {
             if (o.isLOD) lods++
         })
-        for (const b of p._lodBatches) for (const l of b.levels) if (l.own) own++
-        return {stats: (window as any).showcaseStats, batches: p.batchCount, batchedLods: p.batchedLodCount, lods, own}
+        return {stats: (window as any).showcaseStats, batches: p.batchCount, batchedLods: p.batchedLodCount, lods, culled: p._culled.size}
     })
     expect(s.stats.scene).toBe('cove')
     expect(s.stats.scans).toBeGreaterThan(15)
     expect(s.lods).toBeGreaterThan(80)
     // most copies are in an LOD batch (98% at full density; at the test's 5% of the rocks and grass, the walls' few
-    // copies split by scale and chunk, and single ships stay alone); the near levels (over maxTriangles) are left to three.js
+    // copies split by scale and chunk, and single ships stay alone); the heavy levels are culled copy by copy
     expect(s.batchedLods / s.lods).toBeGreaterThan(0.5)
-    expect(s.own).toBeGreaterThan(0)
+    expect(s.culled).toBeGreaterThan(0)
     await screenshotMatch(page, testInfo, 'cove', {waitConvergence: true})
 })

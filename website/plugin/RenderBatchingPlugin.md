@@ -101,12 +101,15 @@ viewer.scene.addObject(props)
 
 ## Chunks
 
+
 A batch is culled by the camera as a whole, so the plugin splits the scene into chunks, and a batch only holds the meshes of one chunk:
 - `auto` (default): `chunksPerAxis` cells (default 4) along the longest side of the scene bounds.
 - `fixed`: cells of `chunkSize` world units.
 - `none`: one batch per key for the whole scene.
 
 More chunks cull better and draw more calls.
+
+A batch whose instances are heavy (at least `cullTriangles`, default 4,000: the near levels of a dense scan) is culled instance by instance before each render instead: the instances in view of that render's camera go to the front of its buffer, then the ones only a shadow camera sees (for a shadow caster), and each draw takes its share (the scene the first, the shadow maps all). Without it, a chunk of heavy copies around the camera is drawn whole, behind it too: in the forest of the `render-batching-showcase` example, 58 M triangles a frame against 23 M for three.js culling each object; with it, 27 M. Set `cullTriangles` to 0 to cull by chunk only.
 
 ## Changes
 
