@@ -461,7 +461,7 @@ export interface IObject3D<
      * @param compensateSharedGeometry - adjust positions of other meshes sharing the same geometry so they stay in place @default true
      * @returns undo function
      */
-    pivotToPoint?(point: Vector3, setDirty?: boolean, compensateSharedGeometry?: boolean): this
+    pivotToPoint?(point: Vector3, setDirty?: boolean, compensateSharedGeometry?: boolean): () => void
 
     objectProcessor?: IObjectProcessor
     objectExtensions?: IObjectExtension[]
