@@ -5,6 +5,8 @@ import {
     CascadedShadowsPlugin,
     CircleGeometry,
     DataUtils,
+    ITexture,
+    RepeatWrapping,
     Color,
     DirectionalLight2,
     FogExp2,
@@ -153,10 +155,18 @@ function kit(name: string): Promise<Kit> {
         lod.name = name
         // each level from where its triangles would be about 2 pixels on screen (their edge: the square root of the
         // surface over the triangles), and not before a few times the scan's size
-        const area = surfaceArea(levels[3])
+        // the surface the triangles cover, at most the scan's box: foliage cards add up to many times its silhouette
+        const boxArea = 2 * (size.x * size.y + size.y * size.z + size.z * size.x)
+        const area = Math.min(surfaceArea(levels[3]), boxArea)
         const tris = manifest[name]?.levels ?? [600000, 120000, 24000, 5000]
         const distances = [0, 4, 12, 30].map((f, l) => l ? Math.max(f * radius, Math.sqrt(area / tris[l]) * PIXEL_DISTANCE) : 0)
         levels.forEach((o, l) => lod.addLevel(o, distances[l], 0.1))
+        // small scans (grass, moss, ferns, pebbles) cast no shadow, as in games: thousands of them in every cascade
+        lod.traverse(m => {
+            if (!(m as Mesh).isMesh) return
+            m.castShadow = radius > 1.2
+            m.receiveShadow = true
+        })
         return {name, lod, size, radius}
     })())
     return k
@@ -224,6 +234,16 @@ function place(group: Object3D, k: Kit, x: number, y: number, z: number, rotY: n
 
 // region terrain and water
 
+/** A Poly Haven ground texture's relief (its normal map), tiled every `tile` metres: detail under the terrain's colours */
+async function groundRelief(id: string, size: number, tile: number) {
+    const t = (await viewer.load<ITexture>(`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${id}/${id}_nor_gl_2k.jpg`))!
+    t.wrapS = t.wrapT = RepeatWrapping
+    t.repeat.set(size / tile, size / tile)
+    t.anisotropy = 8
+    t.needsUpdate = true
+    return t
+}
+
 function terrain(size: number, segments: number, height: (x: number, z: number) => number, color: (x: number, y: number, z: number, slope: number, c: Color) => void, roughness = 0.95) {
     const g = new PlaneGeometry(size, size, segments, segments).rotateX(-Math.PI / 2)
     const pos = g.attributes.position
@@ -243,6 +263,7 @@ function terrain(size: number, segments: number, height: (x: number, z: number) 
     g.setAttribute('color', new BufferAttribute(colors, 3))
     const m = new Mesh(g, new PhysicalMaterial({vertexColors: true, roughness, metalness: 0}))
     m.name = 'Terrain'
+    m.userData.size = size
     m.castShadow = true
     m.receiveShadow = true
     return m
@@ -268,11 +289,15 @@ interface Built {
     /** The benchmark's path, as points */
     path: number[][]
     sky: string
+    /** The ground's relief: a Poly Haven texture id and its tile in metres */
+    relief: [string, number]
     /** The sun's direction; none: the brightest point of the sky */
     sun?: Vector3
     sunColor: string
     sunIntensity: number
     fog: [string, number]
+    /** Shadows: how far (m) and in how many cascades; a forest's trees fill every cascade */
+    shadows?: [number, number]
     exposure: number
 }
 
@@ -374,7 +399,7 @@ async function buildCove(): Promise<Built> {
             'Fort': {position: [fx * 0.8, height(fx * 0.8, fz * 0.8) + 12, fz * 0.8], target: [0, 0, 120]},
         },
         path: [[0, 70, 360], [60, 30, 180], [80, 8, 40], [20, 5, -80], [-100, 6, -100], [-150, 20, 40], [-60, 60, 180], [0, 90, 300]],
-        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/belfast_sunset_puresky_2k.hdr',
+        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/belfast_sunset_puresky_2k.hdr', relief: ['coast_sand_01', 4],
         sunColor: '#ffc48a', sunIntensity: 3.4,
         fog: ['#c6b2a0', 0.0012], exposure: 1,
     }
@@ -384,8 +409,8 @@ async function buildCove(): Promise<Built> {
 async function buildForest(): Promise<Built> {
     const height = (x: number, z: number) => 30 * fbm(x / 300 + 3, z / 300 + 7, 5) + 6 * fbm(x / 40, z / 40, 3)
     const ground = terrain(900, 300, height, (x, _y, z, slope, c) => {
-        c.set('#4c3f2c') // needles and soil
-        c.lerp(new Color('#4f5e2c'), smooth(0.45, 0.65, fbm(x / 18, z / 18, 3)) * 0.8) // moss
+        c.set('#2e261d') // needles and soil
+        c.lerp(new Color('#3f4f22'), smooth(0.4, 0.6, fbm(x / 18, z / 18, 3)) * 0.9) // moss
         c.lerp(new Color('#6a655a'), smooth(0.3, 0.5, slope))
     })
     const trees = new Object3D(), under = new Object3D(), floor = new Object3D()
@@ -395,25 +420,25 @@ async function buildForest(): Promise<Built> {
     const [firs, pines, saplings] = await Promise.all([kitsOf('fir_tree_01'), kitsOf('pine_tree_01'),
         Promise.all(['fir_sapling', 'fir_sapling_medium', 'pine_sapling_medium', 'pine_sapling_small'].map(kitsOf)).then(a => a.flat())])
     const clearing = (x: number, z: number) => Math.hypot(x - 20, z - 30) < 22
-    for (let i = 0; i < many(4200); i++) {
-        const x = rand(-430, 430), z = rand(-430, 430)
+    for (let i = 0; i < many(2600); i++) {
+        const x = rand(-340, 340), z = rand(-340, 340)
         if (clearing(x, z)) continue
         place(trees, pick(rng() < 0.6 ? firs : pines), x, height(x, z) - 0.3, z, rng() * Math.PI * 2, rand(0.8, 1.3), 0.06)
     }
-    for (let i = 0; i < many(2500); i++) {
-        const x = rand(-300, 300), z = rand(-300, 300)
+    for (let i = 0; i < many(1200); i++) {
+        const x = rand(-200, 200), z = rand(-200, 200)
         place(under, pick(saplings), x, height(x, z), z, rng() * Math.PI * 2, rand(0.7, 1.4))
     }
     const [stump1, stump2, dead, roots, rock1, rock2] = await Promise.all(['tree_stump_01', 'tree_stump_02',
         'dead_tree_trunk', 'pine_roots', 'rock_moss_set_01', 'rock_moss_set_02'].map(kit))
     const [mosses, ferns, grass1s, grass2s, branchess] = await Promise.all(['moss_01', 'fern_02', 'grass_medium_01', 'grass_medium_02', 'dry_branches_medium_01'].map(kitsOf))
     const [moss, fern, grass1, grass2, branches] = [mosses, ferns, grass1s, grass2s, branchess].map(ks => () => pick(ks))
-    for (let i = 0; i < many(700); i++) {
-        const x = rand(-260, 260), z = rand(-260, 260)
+    for (let i = 0; i < many(450); i++) {
+        const x = rand(-180, 180), z = rand(-180, 180)
         place(floor, pick([stump1, stump2, dead, roots, rock1, rock2]), x, height(x, z) - 0.2, z, rng() * Math.PI * 2, rand(0.7, 1.5), 0.2)
     }
-    for (let i = 0; i < many(16000); i++) {
-        const r = Math.sqrt(rng()) * 170, a = rng() * Math.PI * 2
+    for (let i = 0; i < many(9000); i++) {
+        const r = Math.sqrt(rng()) * 100, a = rng() * Math.PI * 2
         const x = 20 + Math.sin(a) * r, z = 30 + Math.cos(a) * r
         const k = (clearing(x, z) ? pick([grass1, grass2, grass2, fern]) : pick([moss, fern, fern, branches, grass1]))()
         place(floor, k, x, height(x, z), z, rng() * Math.PI * 2, rand(0.7, 1.4))
@@ -428,9 +453,9 @@ async function buildForest(): Promise<Built> {
             'Hill': {position: [300, y(300, 300) + 25, 300], target: [0, 0, 0]},
         },
         path: [[300, y(300, 300) + 30, 300], [150, y(150, 150) + 8, 150], [60, y(60, 70) + 2, 70], [20, y(20, 30) + 1.8, 30], [-40, y(-40, -30) + 2, -30], [-130, y(-130, -100) + 2, -100], [-250, y(-250, -200) + 25, -200]],
-        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_28d_misty_puresky_2k.hdr',
+        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr', relief: ['forest_ground_04', 3],
         sunColor: '#ffe2b8', sunIntensity: 3.2,
-        fog: ['#b7c3c4', 0.0055], exposure: 1,
+        fog: ['#aebfc8', 0.004], exposure: 1.15, shadows: [250, 3],
     }
 }
 
@@ -445,7 +470,7 @@ async function buildCanyon(): Promise<Built> {
         return floor + wall
     }
     const ground = terrain(1600, 320, height, (_x, y, _z, slope, c) => {
-        c.set('#c9a982') // sand on the floor
+        c.set('#b5946c') // sand on the floor
         c.lerp(new Color('#5f5852'), smooth(3, 12, y)) // grey rock up the walls, as the scans
         c.lerp(new Color('#4c4641'), smooth(0.35, 0.7, slope) * 0.6)
         c.lerp(new Color('#a08a6c'), smooth(150, 180, y)) // the plateau
@@ -458,19 +483,18 @@ async function buildCanyon(): Promise<Built> {
     const [nc1, nc2, mount, face2, r7, r9, b2, b3, b4, b6, bs, rocks, stones] = await Promise.all(['namaqualand_cliff_01', 'namaqualand_cliff_02',
         'mountainside', 'rock_face_02', 'rock_07', 'rock_09', 'namaqualand_boulder_02', 'namaqualand_boulder_03',
         'namaqualand_boulder_04', 'namaqualand_boulder_06', 'namaqualand_boulders_01', 'namaqualand_rocks_01', 'namaqualand_stones_01'].map(kit))
-    // the walls: the rock face scans (facing +z) scaled 4 to 12 times, facing the floor, sunk half into the slope and
-    // overlapping along it, four rows up to the rim: the slope does not show between them
-    for (const side of [1, -1]) {
-        for (const [off, target] of [[W + 2, 36], [W + 22, 50], [W + 46, 66], [W + 74, 80], [W + 104, 90]] as const) {
-            for (let x = -820; x <= 820;) {
-                const k = pick([mount, mount, nc2, nc2, nc1])
-                const scale = target / k.size.y * rand(0.85, 1.2)
-                const z = bend(x) + side * (off + rand(-5, 5))
-                const facing = side > 0 ? Math.PI : 0
-                place(walls, k, x, height(x, z) - k.size.y * scale * 0.45, z, facing + rand(-0.3, 0.3), scale, 0.1)
-                x += k.size.x * scale * rand(0.3, 0.45)
-            }
-        }
+    // the walls: the rock face scans (facing +z) scaled 3 to 9 times, facing the floor, sunk half into the slope,
+    // scattered over its whole band about three deep: the slope does not show between them
+    for (let i = 0; i < 900; i++) {
+        const side = i % 2 ? 1 : -1
+        const x = rand(-830, 830)
+        // more near the foot, where the camera looks
+        const off = W - 2 + Math.pow(rng(), 1.4) * 115
+        const z = bend(x) + side * off
+        const k = pick([mount, mount, nc2, nc2, nc1])
+        const scale = (30 + off * 0.45) / k.size.y * rand(0.8, 1.2)
+        const facing = side > 0 ? Math.PI : 0
+        place(walls, k, x, height(x, z) - k.size.y * scale * 0.5, z, facing + rand(-0.35, 0.35), scale, 0.12)
     }
     // the floor: fields of boulders and rubble (noise), fallen blocks at the foot of the walls
     const field = (x: number, z: number) => fbm(x / 70 + 13, z / 70 + 5, 3)
@@ -505,7 +529,7 @@ async function buildCanyon(): Promise<Built> {
         },
         path: [-500, -350, -200, -80, 40, 160, 300, 450].map((x, i) => [x, y(x) + (i === 0 || i === 7 ? 60 : 10), bend(x)]),
         // Goegap, Namaqualand: where the rock and plant scans were made
-        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/goegap_2k.hdr',
+        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/goegap_2k.hdr', relief: ['gravelly_sand', 4],
         sunColor: '#fff0dc', sunIntensity: 4.2,
         fog: ['#d8c6aa', 0.0013], exposure: 0.95,
     }
@@ -604,6 +628,8 @@ async function init() {
     viewer.addPluginSync(new PerfPanelPlugin({position: 'bottom-left', collapsed: false,
         container: window.TESTING ? document.body.appendChild(Object.assign(document.createElement('div'), {hidden: true})) : undefined}))
     const batching = viewer.addPluginSync(new RenderBatchingPlugin(startBatching))
+    // the second level of the scans (120k triangles) in the batches too; the first (600k) is culled and drawn by three.js
+    batching.maxTriangles = 130000
     postPlugins.push(viewer.getPlugin(GBufferPlugin)!, viewer.addPluginSync(SSAOPlugin), viewer.addPluginSync(SSReflectionPlugin), viewer.addPluginSync(BloomPlugin), viewer.addPluginSync(TemporalAAPlugin))
     viewer.getPlugin(BloomPlugin)!.pass!.intensity = 0.12
     setPost(startPost)
@@ -633,17 +659,19 @@ async function init() {
     sun.name = 'Sun'
     viewer.scene.addObject(sun)
     const csm = viewer.getPlugin(CascadedShadowsPlugin)!
-    csm.maxFar = 600
-    csm.setLightParams({cascades: 4, shadowMapSize: 2048, lightMargin: 300, lightFar: 2500})
+    const [shadowFar, cascades] = built.shadows ?? [600, 4]
+    csm.maxFar = shadowFar
+    csm.setLightParams({cascades, shadowMapSize: 2048, lightMargin: 300, lightFar: 2500})
 
+    const terrainMesh = built.ground.find(g => g.name === 'Terrain')
+    if (terrainMesh) {
+        const mat = terrainMesh.material as PhysicalMaterial
+        mat.normalMap = await groundRelief(built.relief[0], terrainMesh.userData.size, built.relief[1])
+        mat.normalScale.set(0.9, 0.9)
+        mat.needsUpdate = true
+    }
     for (const g of built.ground) viewer.scene.addObject(g)
     for (const g of built.groups) {
-        g.traverse(o => {
-            const m = o as Mesh
-            if (!m.isMesh) return
-            m.castShadow = true
-            m.receiveShadow = true
-        })
         ;(g as IObject3D).matrixWorldStatic = true
         viewer.scene.addObject(g, {autoScale: false, autoCenter: false})
     }
