@@ -81,8 +81,7 @@ export const DRIVE_LIST_MAX = 1000
 export const FOLDER_DEPTH_MAX = 64
 
 // ---- invites (src/invites.ts) ----
-/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days (Palash,
- * 2026-12-14: "remove the limits, keep it simple, we can add limits and all if its a prob later"). */
+/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days. */
 export const INVITE_DRIVE_QUOTA = 10 * GB
 
 /** Names people give a project, an access link or an invite: characters kept. */
