@@ -26,6 +26,7 @@ import {UiTags} from '../../ui/uiconfig'
  */
 export class PerspectiveCamera2<TE extends ICameraEventMap = ICameraEventMap> extends PerspectiveCamera<TE&ICameraEventMap> implements ICamera<TE&ICameraEventMap> {
     assetType = 'camera' as const
+    declare readonly isCamera: true // the three.js r183 types declare it as boolean
     get controls(): ICameraControls | undefined {
         return this._controls
     }
@@ -406,7 +407,8 @@ export class PerspectiveCamera2<TE extends ICameraEventMap = ICameraEventMap> ex
     dispose(): void {
         this._disposeCameraControls()
         // todo: anything else?
-        // iObjectCommons.dispose and dispatch event dispose is called automatically because of updateObject3d
+        // iObjectCommons.dispose (set up in upgradeObject3D) calls this, removes the camera from its parent and disposes the children
+        super.dispose() // dispatches the dispose event (three.js r186)
     }
 
     setCanvas(canvas: HTMLCanvasElement|undefined, refresh = true) {

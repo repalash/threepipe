@@ -1,4 +1,5 @@
 import {
+    bakeNormalScaleSign,
     CustomContextMenu,
     DataTexture,
     EXRExporter2,
@@ -145,8 +146,29 @@ const setterTex = (v1: any, config: UiObjectConfig, renderer: TweakpaneUiPlugin)
         }
     }
     config.__proxy.value_ = v1
-    renderer.methods.setValue(config, v1, {last: true}, false, true)
+    const setValue = renderer.methods.setValue(config, v1, {last: true}, false, true)
+    const [target, key] = renderer.methods.getBinding(config)
+    if (key === 'normalMap' && target?.isMaterial && v1?.isTexture) {
+        setValue.then(async()=>renderer.methods.performAction(undefined, bakeNormalMap, [target], config))
+            .catch((e: any)=>console.error('bakeNormalScaleSign', e))
+    }
     config.uiRefresh?.(false, 'postFrame')
+}
+
+// A normal map set from the UI is baked into standard glTF form (see bakeNormalScaleSign), as its own undo step.
+const bakeNormalMap = (material: any)=>{
+    if (!material.normalScale) return undefined
+    const map = material.normalMap
+    const scale = material.normalScale.clone()
+    if (!bakeNormalScaleSign(material)) return undefined
+    const baked = material.normalMap
+    const bakedScale = material.normalScale.clone()
+    const set = (m: any, s: any)=>{
+        material.normalMap = m
+        material.normalScale.copy(s)
+        material.setDirty?.()
+    }
+    return {undo: ()=>set(map, scale), redo: ()=>set(baked, bakedScale)}
 }
 
 function setterFile(viewer: ThreeViewer, file: File, path: string | undefined, config: UiObjectConfig, renderer: TweakpaneUiPlugin) {
@@ -235,7 +257,7 @@ function removeImage(config: UiObjectConfig, renderer: TweakpaneUiPlugin) {
     setterTex(isStr ? '' : null, config, renderer)
 }
 
-function downloadImage(config: UiObjectConfig, _: TweakpaneUiPlugin, viewer: ThreeViewer) {
+async function downloadImage(config: UiObjectConfig, _: TweakpaneUiPlugin, viewer: ThreeViewer) {
     CustomContextMenu.Remove()
     const tex: ITexture&Partial<ImportResultExtras> = config.__proxy.value_
     if (!tex) return
@@ -256,7 +278,7 @@ function downloadImage(config: UiObjectConfig, _: TweakpaneUiPlugin, viewer: Thr
     if (!src && tex.isRenderTargetTexture) {
         const target1 = tex._target
         if (target1?.isWebGLRenderTarget) {
-            const val = viewer.renderManager.exportRenderTarget(target1 as WebGLRenderTarget)
+            const val = await viewer.renderManager.exportRenderTarget(target1 as WebGLRenderTarget)
             if (!val) {
                 console.error('cannot export render target', vcv, tex, target1, config)
                 return
@@ -277,7 +299,7 @@ function downloadImage(config: UiObjectConfig, _: TweakpaneUiPlugin, viewer: Thr
             return
         }
         // todo: use viewer.export directly (check threepipe Readme)
-        const buffer = new EXRExporter2().parse(undefined as any, tex as DataTexture&ITexture)
+        const buffer = await new EXRExporter2().parse(tex as DataTexture&ITexture)
         const val: Blob|undefined = new Blob([buffer as Uint8Array<ArrayBuffer>], {type: 'image/x-exr'})
         if (!val) {
             console.error('cannot export data texture', vcv, tex, config)
@@ -392,7 +414,7 @@ export const tpImageInputGenerator: (viewer: ThreeViewer) => (parent: any, confi
         const cv = config.uiRef.controller_.valueController.value.rawValue
         const isPlaceholder = cv === staticData.placeholderVal || cv?.isPlaceholder
         const items: any = isPlaceholder ? {} : {
-            ['download image']: () => downloadImage(config, renderer, viewer),
+            ['download image']: async() => downloadImage(config, renderer, viewer),
         }
         const readOnly = getOrCall(config.readOnly)
         if (!isPlaceholder && !readOnly) Object.assign(items, {

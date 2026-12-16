@@ -761,9 +761,8 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 chunk = shaderReplaceString(chunk, callDispersion, 'getTransmissionSampleDepthAware( refractionCoords, roughness, iors[ i ], ' + args)
             }
             chunk = shaderReplaceString(chunk, 'vec4 getIBLVolumeRefraction(',
-                // <packing> is already included by the physical shader, cameraHelpers.glsl must not include it again
-                '\n#ifndef THREE_PACKING_INCLUDED\n#define THREE_PACKING_INCLUDED\n#endif\n' +
-                unpackGbuffer + '\n' + cameraHelpers + '\n' +
+                // cameraHelpers.glsl includes <packing> once (packingOnce): the physical shader does not since three.js r182
+                '\n' + unpackGbuffer + '\n' + cameraHelpers + '\n' +
                 // three-mesh-bvh's shader BVH (structs, bvhIntersectFirstHit) for the 'traced' model
                 (traced && bvhLib ? '#ifndef TRANSMISSION_BVH\n#define TRANSMISSION_BVH\n' + bvhLib.shaderStructs + '\n' + tracedIntersectFunction(bvhLib.shaderIntersectFunction) + '\n#endif\n' : '') +
                 transmissionDepthAware + '\n' + (refraction ? transmissionRefraction + '\n' : ''), {prepend: true})

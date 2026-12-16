@@ -10,6 +10,7 @@ import {
     Object3D,
     Scene,
     TangentSpaceNormalMap,
+    Texture,
     Vector2,
     WebGLProgramParametersWithUniforms,
     WebGLRenderer,
@@ -200,6 +201,12 @@ export class PhysicalMaterial<TE extends IMaterialEventMap = IMaterialEventMap> 
         }
 
         if ((parameters as any).ior !== undefined) this.ior = (parameters as any).ior // ior is not serialized in MeshPhysicalMaterial.toJSON, so we need to set it here
+        // iridescenceThicknessRange (saved before three.js r187, which replaced it with iridescenceThicknessMinimum and Maximum)
+        const range = !(parameters as Material).isMaterial ? (parameters as any).iridescenceThicknessRange : undefined
+        if (Array.isArray(range) && (parameters as any).iridescenceThicknessMinimum === undefined && (parameters as any).iridescenceThicknessMaximum === undefined) {
+            this.iridescenceThicknessMinimum = range[0]
+            this.iridescenceThicknessMaximum = range[1]
+        }
         iMaterialCommons.setValues(super.setValues).call(this, parameters, allowInvalidType, clearCurrentUserData, time)
 
         if (!isFinite(this.attenuationDistance)) this.attenuationDistance = 0 // hack for ui
@@ -229,11 +236,14 @@ export class PhysicalMaterial<TE extends IMaterialEventMap = IMaterialEventMap> 
      * Deserializes the material from JSON.
      * Note: some properties that are not serialized in Material.toJSON when they are default values (like side, alphaTest, blending, maps), they wont be reverted back if not present in JSON
      * If _internal = true, Textures should be loaded and in meta.textures before calling this method.
+     * When called as three.js's MaterialLoader calls it (r185), with the textures by uuid in place of `meta`, it is
+     * three.js's `Material.fromJSON(json, textures)`.
      * @param data
      * @param meta
      * @param _internal
      */
-    fromJSON(data: any, meta?: SerializationMetaType, _internal = false): this | null {
+    fromJSON(data: any, meta?: SerializationMetaType | Record<string, Texture>, _internal = false): this {
+        if (iMaterialCommons.isThreeTexturesMap(meta)) return super.fromJSON(data, meta)
         if (_internal) {
             ThreeSerialization.Deserialize(data, this, meta, true)
             this.setValues(data)
@@ -309,13 +319,17 @@ export class PhysicalMaterial<TE extends IMaterialEventMap = IMaterialEventMap> 
         clearcoatNormalMap: null,
 
         dispersion: 0,
+        diffuseRoughness: 0, // three.js r187
+        diffuseRoughnessMap: null,
+        retroreflectivity: 0, // three.js r186
 
         reflectivity: 0.5, // because this is used in Material.js->toJSON and fromJSON instead of ior
 
         iridescence: 0,
         iridescenceMap: null,
         iridescenceIOR: 1.3,
-        iridescenceThicknessRange: [100, 400],
+        iridescenceThicknessMinimum: 100, // iridescenceThicknessRange before three.js r187
+        iridescenceThicknessMaximum: 400,
         iridescenceThicknessMap: null,
 
         sheen: 0,
@@ -359,6 +373,7 @@ export class PhysicalMaterial<TE extends IMaterialEventMap = IMaterialEventMap> 
         'clearcoatNormalMap',
         'iridescenceMap',
         'iridescenceThicknessMap',
+        'diffuseRoughnessMap',
         'sheenColorMap',
         'sheenRoughnessMap',
         'transmissionMap',
@@ -390,7 +405,10 @@ export class PhysicalMaterial<TE extends IMaterialEventMap = IMaterialEventMap> 
         'clearcoatNormalScale',
         'iridescence',
         'iridescenceIOR',
-        'iridescenceThicknessRange',
+        'iridescenceThicknessMinimum',
+        'iridescenceThicknessMaximum',
+        'diffuseRoughness',
+        'retroreflectivity',
         'sheen',
         'sheenColor',
         'sheenRoughness',

@@ -119,6 +119,21 @@ export abstract class AHelperWidget extends Group2 implements IWidget {
 
     }
 
+    /**
+     * The local {@link matrix} is the `matrixWorld` of the object, which changes without the widget knowing, so the
+     * world matrix is always recomputed (since three.js r185 `updateWorldMatrix`, used by `lookAt`, honours
+     * `matrixWorldNeedsUpdate`).
+     */
+    updateMatrixWorld(force?: boolean) {
+        this.matrixWorldNeedsUpdate = true
+        super.updateMatrixWorld(force)
+    }
+
+    updateWorldMatrix(updateParents: boolean, updateChildren: boolean, force?: boolean) {
+        this.matrixWorldNeedsUpdate = true
+        super.updateWorldMatrix(updateParents, updateChildren, force)
+    }
+
     update(setDirty = true) {
         this._updateIcon()
         setDirty && iObjectCommons.setDirty.call(this)

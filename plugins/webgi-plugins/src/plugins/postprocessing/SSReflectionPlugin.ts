@@ -762,7 +762,6 @@ ${ssrUpsample}`,
             #endif
             #endif
             #if defined(SSR_INLINE) && SSR_INLINE > 0
-#define THREE_PACKING_INCLUDED // by threejs
 #include <cameraHelpers>
 #include <randomHelpers>
 ${samplePointHelpers}

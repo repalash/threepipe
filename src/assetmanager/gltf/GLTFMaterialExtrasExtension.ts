@@ -2,7 +2,7 @@ import type {GLTF, GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loader
 import {ThreeSerialization} from '../../utils/serialization'
 import {Color, DoubleSide, Material} from 'three'
 import type {GLTFExporterPlugin, GLTFWriter} from 'three/examples/jsm/exporters/GLTFExporter.js'
-import {ITexture, LineMaterial2, PhysicalMaterial} from '../../core'
+import {iMaterialCommons, ITexture, LineMaterial2, PhysicalMaterial} from '../../core'
 import {threeMaterialPropList} from '../../core/material/threeMaterialPropList'
 import {isNonRelativeUrl} from '../../utils'
 import {GLTFMaterialsBumpMapExtension} from './GLTFMaterialsBumpMapExtension'
@@ -191,7 +191,7 @@ export class GLTFMaterialExtrasExtension {
      * @constructor
      */
     static Export = (w: GLTFWriter): GLTFExporterPlugin&{materialExternalResources:any, serializedMeta: any}=> ({
-        writeMaterial(material: Material & any, matDef: any) {
+        async writeMaterialAsync(material: Material & any, matDef: any) {
             if (!material?.isMaterial) return
             if (!matDef.extensions) matDef.extensions = {}
             const dat: any = {}
@@ -272,14 +272,17 @@ export class GLTFMaterialExtrasExtension {
             if (material.dithering !== undefined && material.dithering !== threeMaterialPropList.dithering) dat.dithering = material.dithering
 
             if (material.alphaToCoverage !== undefined && material.alphaToCoverage !== threeMaterialPropList.alphaToCoverage) dat.alphaToCoverage = material.alphaToCoverage
-            if (material.premultipliedAlpha !== undefined && material.premultipliedAlpha !== threeMaterialPropList.premultipliedAlpha) dat.premultipliedAlpha = material.premultipliedAlpha
+            const premultipliedAlpha = iMaterialCommons.userPremultipliedAlpha(material) // not the one Multiply and Subtractive blending force
+            if (premultipliedAlpha !== undefined && premultipliedAlpha !== threeMaterialPropList.premultipliedAlpha) dat.premultipliedAlpha = premultipliedAlpha
 
             // if (material.visible !== undefined && material.visible !== threeMaterialPropList.visible) dat.visible = material.visible
 
             if (material.toneMapped !== undefined && material.toneMapped !== threeMaterialPropList.toneMapped) dat.toneMapped = material.toneMapped
 
             // ignoring data from the GLTFExporter.
-            if (material.normalScale !== undefined && material.normalScale.isVector2 && (material.normalScale.x !== PhysicalMaterial.MaterialProperties.normalScale.x || material.normalScale.y !== PhysicalMaterial.MaterialProperties.normalScale.y)) dat.normalScale = [material.normalScale.x, material.normalScale.y]
+            // Always written with a normal map: the extras stop GLTFLoader from negating normalScale.y on meshes without
+            // tangents, and GLTFWriter2 does not bake that flip into the map (see GLTFWriter2.buildNormalMapTextureAsync).
+            if (material.normalScale !== undefined && material.normalScale.isVector2 && (material.normalMap || material.normalScale.x !== PhysicalMaterial.MaterialProperties.normalScale.x || material.normalScale.y !== PhysicalMaterial.MaterialProperties.normalScale.y)) dat.normalScale = [material.normalScale.x, material.normalScale.y]
 
             // if (material.reflectivity !== undefined) dat.reflectivity = material.reflectivity // see KHR_materials_ior, and comments in parser.
 

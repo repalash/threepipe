@@ -1,9 +1,12 @@
 import {
+    Blending,
     ColorManagement,
     Event,
     Material,
     MaterialParameters,
+    MultiplyBlending,
     Scene,
+    SubtractiveBlending,
     Texture,
     WebGLProgramParametersWithUniforms,
     WebGLRenderer,
@@ -19,9 +22,22 @@ import {lerpParams} from '../../utils/lerp'
 import {ITexture} from '../ITexture'
 import {checkTexMapReference} from '../../three'
 
+/**
+ * The `premultipliedAlpha` set on each material (by code, the UI, `copy()` or a file), apart from the one it reads.
+ * See {@link premultipliedAlphaForBlending}.
+ */
+const premultipliedAlphaValues = new WeakMap<Material, boolean>()
+
 export const iMaterialCommons = {
     threeMaterialPropList,
     threeMaterialInterpolateProps,
+    /**
+     * Whether the second parameter of a `material.fromJSON()` call is the map of textures by uuid that three.js's
+     * MaterialLoader passes to `Material.fromJSON(json, textures)` (three.js r185), and not threepipe's
+     * `SerializationMetaType` (which has `_context`, and objects, not textures, as values).
+     */
+    isThreeTexturesMap: (meta?: any): meta is Record<string, Texture> =>
+        !!meta && typeof meta === 'object' && !meta._context && Object.values(meta).every((t: any) => !!t?.isTexture),
     setDirty: function(this: IMaterial, options?: IMaterialSetDirtyOptions): void {
         if (options?.needsUpdate !== false) this.needsUpdate = true
         iMaterialCommons.refreshTextureRefs.call(this)
@@ -45,6 +61,9 @@ export const iMaterialCommons = {
 
             // remove undefined values
             for (const key of Object.keys(params)) if (params[key] === undefined) delete params[key]
+
+            // from a material, the premultipliedAlpha set on it, not the one its blending forces
+            if (params.premultipliedAlpha !== undefined && (parameters as Material).isMaterial) params.premultipliedAlpha = iMaterialCommons.userPremultipliedAlpha(parameters as Material)
 
             const userData = params.userData
             delete params.userData
@@ -266,6 +285,12 @@ export const iMaterialCommons = {
         }
     },
 
+    /**
+     * `premultipliedAlpha` as set on the material, without the `true` that Multiply and Subtractive blending force while
+     * they are set (three.js r178). This is what is saved and copied.
+     */
+    userPremultipliedAlpha: (material: Material): boolean => premultipliedAlphaValues.get(material) ?? material.premultipliedAlpha,
+
     // todo;
 } as const
 
@@ -281,6 +306,50 @@ export const materialTexturePropertiesUserData: Set<string> = new Set<string>([]
 /**
  * Convert a standard three.js {@link Material} to {@link IMaterial}
  */
+/**
+ * MultiplyBlending and SubtractiveBlending need `premultipliedAlpha` since three.js r178: without it WebGLState logs an
+ * error and the draw keeps the last blend function. While `blending` is one of them, `premultipliedAlpha` reads true, in
+ * whatever order the two are set (the UI, code, `copy()`, `setValues()`, a loaded material). The value set on the
+ * material is kept: it is what `premultipliedAlpha` reads with the other modes (so changing `blending` back restores it),
+ * and what `toJSON()`, the glTF extras and `copy()` take ({@link iMaterialCommons.userPremultipliedAlpha}).
+ */
+function premultipliedAlphaForBlending(material: IMaterial) {
+    let blending: Blending = material.blending
+    const lastPremultipliedAlpha = material.premultipliedAlpha
+    premultipliedAlphaValues.set(material, lastPremultipliedAlpha)
+    const getPremultipliedAlpha = () => premultipliedAlphaValues.get(material) || blending === MultiplyBlending || blending === SubtractiveBlending
+    const change = (set: () => void) => {
+        const last = getPremultipliedAlpha()
+        set()
+        if (getPremultipliedAlpha() !== last) material.needsUpdate = true // the PREMULTIPLIED_ALPHA define of the shader
+    }
+    Object.defineProperty(material, 'blending', {
+        get: () => blending,
+        set: (value: Blending) => change(() => blending = value),
+        configurable: true,
+        enumerable: true,
+    })
+    Object.defineProperty(material, 'premultipliedAlpha', {
+        get: getPremultipliedAlpha,
+        set: (value: boolean) => change(() => premultipliedAlphaValues.set(material, value)),
+        configurable: true,
+        enumerable: true,
+    })
+    // three.js writes premultipliedAlpha when it reads true: the file keeps the value set instead
+    const toJSON = material.toJSON
+    Object.defineProperty(material, 'toJSON', {
+        value: function(this: IMaterial, ...args: Parameters<IMaterial['toJSON']>) {
+            const json = toJSON.apply(this, args)
+            if (json?.premultipliedAlpha === true && premultipliedAlphaValues.get(this) === false) delete json.premultipliedAlpha
+            return json
+        },
+        configurable: true,
+        writable: true,
+        enumerable: false,
+    })
+    if (getPremultipliedAlpha() !== lastPremultipliedAlpha) material.needsUpdate = true
+}
+
 export function upgradeMaterial(this: IMaterial): IMaterial {
     if (!this.isMaterial) {
         console.error('Material is not a material', this)
@@ -293,6 +362,7 @@ export function upgradeMaterial(this: IMaterial): IMaterial {
 
     if (!(this as any).__upgradeSetup) {
         this.dispatchEvent = iMaterialCommons.dispatchEvent(this.dispatchEvent)
+        premultipliedAlphaForBlending(this)
         ;(this as any).__upgradeSetup = true
     }
     // legacy
