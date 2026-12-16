@@ -181,7 +181,10 @@ export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): st
  * generator may be in (generatorProblem). Anyone signed in can upload to a/, so not all of it. A new build: add its folder
  * here and deploy before its rows are written.
  */
-export const GENERATOR_FOLDERS = ['d985790a6625dea0']
+export const GENERATOR_FOLDERS = [
+    'd985790a6625dea0', // 2026-12-14: the first catalog build (every model returns update)
+    '3b718d36386fb195', // 2026-12-16: update only for the models that change over time (threepipe-webgi#48)
+]
 
 /**
  * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash:
