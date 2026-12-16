@@ -49,7 +49,10 @@ uniform float uPtSeed;
 
 #define PT_PI 3.14159265358979323846
 #define PT_INV_4PI (1.0 / (4.0 * PT_PI))
-#define PT_MAX_STEPS 1024
+// a safety bound on the steps of one walk (tentative collisions and block crossings): a dense transfer function makes
+// thousands of null collisions in blocks that hold a little bone (a lower bound ends such rays early, as misses; much
+// higher stalls the GPU there: tighter majorants, a hierarchy over the blocks as volren walks its bricks, are the fix)
+#define PT_MAX_STEPS 4096
 
 float ptSqr(float x) { return x * x; }
 float ptLuma(vec3 c) { return dot(c, vec3(0.212671, 0.715160, 0.072169)); }
