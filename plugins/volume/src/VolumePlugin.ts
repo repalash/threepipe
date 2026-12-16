@@ -22,6 +22,7 @@ import type {VolumeMaterial} from './VolumeMaterial'
 import {VolumeData} from './VolumeData'
 import {volumeGLTFExtension} from './gltf'
 import {cloudLabFilm, CloudLabFilmToneMapping} from './clouds/cloudLab'
+import {PathEnvironment} from './derived/PathEnvironment'
 
 /**
  * Adds volume rendering to the viewer: saving and loading volumes in glTF files, and the quality switch while the
@@ -85,6 +86,8 @@ export class VolumePlugin extends AViewerPluginSync {
     private _envKey = ''
     private _envSH?: Vector3[]
     private readonly _envRotation = new Matrix3()
+    private _pathEnv?: PathEnvironment
+    private _pathEnvWarned?: ITexture
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
@@ -116,6 +119,8 @@ export class VolumePlugin extends AViewerPluginSync {
         viewer.renderManager.removeEventListener('contextRestored', this._contextRestored)
         for (const v of this.volumes) v.material.interactive = false
         this.volumes.clear()
+        this._pathEnv?.dispose()
+        this._pathEnv = undefined
         super.onRemove(viewer)
     }
 
@@ -180,6 +185,8 @@ export class VolumePlugin extends AViewerPluginSync {
 
     // render targets lose their contents with the context
     private _contextRestored = () => {
+        this._pathEnv?.dispose()
+        this._pathEnv = undefined
         for (const v of this.volumes) {
             // also the fields not drawn now: their maps are kept, and would read as built when drawn again
             for (const f of Object.values(v.fields)) f.invalidateDerived()
@@ -236,6 +243,27 @@ export class VolumePlugin extends AViewerPluginSync {
             else this._envRotation.identity()
         }
         for (const m of materials) m.setEnvironment(this._envSH, this._envRotation)
+        this._updatePathEnvironment(materials.filter(m => m._pathTrace()), env)
+    }
+
+    /**
+     * The importance map of the environment for the materials that path trace, built again when it changes.
+     */
+    private _updatePathEnvironment(materials: VolumeMaterial[], env: ITexture | null) {
+        if (!materials.length) return
+        const viewer = this._viewer!
+        let ready = false
+        if (env) {
+            if (!this._pathEnv) this._pathEnv = new PathEnvironment()
+            ready = this._pathEnv.update(viewer.renderManager.webglRenderer, env)
+            if (!ready && this._pathEnvWarned !== env) {
+                this._pathEnvWarned = env
+                console.warn('VolumePlugin: the path tracer needs an equirectangular environment; cube environments are not supported yet')
+            }
+        }
+        const importance = ready ? this._pathEnv!.importance : undefined
+        const pathEnv = importance ? {radiance: env!, importance, size: this._pathEnv!.size, strength: viewer.scene.environmentIntensity ?? 1} : undefined
+        for (const m of materials) m.setPathEnvironment(pathEnv)
     }
 
     private _postRender = () => {

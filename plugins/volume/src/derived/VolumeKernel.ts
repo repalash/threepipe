@@ -83,8 +83,11 @@ void main() {
     /**
      * Runs the kernel for the layers `from` to `to - 1` of `target` (a 2D target has one layer, 0). The render target,
      * the viewport and the clear settings of the renderer are restored after.
+     *
+     * `level` draws into a mip level of a 2D target that has a framebuffer per level (`texture.mipmaps` with an entry per
+     * level, `generateMipmaps` off); set `target.viewport` to the level's size first. `uOutputSize` is the level's.
      */
-    run(renderer: WebGLRenderer, target: WebGL3DRenderTarget | WebGLRenderTarget, from = 0, to = (target as WebGL3DRenderTarget).depth ?? 1) {
+    run(renderer: WebGLRenderer, target: WebGL3DRenderTarget | WebGLRenderTarget, from = 0, to = (target as WebGL3DRenderTarget).depth ?? 1, level = 0) {
         const depth = (target as WebGL3DRenderTarget).isWebGL3DRenderTarget ? (target as WebGL3DRenderTarget).depth : 1
         const prevTarget = renderer.getRenderTarget()
         const prevFace = renderer.getActiveCubeFace()
@@ -94,11 +97,11 @@ void main() {
         renderer.autoClear = false
         renderer.xr.enabled = false
         const u = this.material.uniforms
-        u.uOutputSize.value = [target.width, target.height, depth]
+        u.uOutputSize.value = [Math.max(1, target.width >> level), Math.max(1, target.height >> level), depth]
         for (let z = Math.max(0, from); z < Math.min(to, depth); z++) {
             u.uLayer.value = z
             // for 3D targets three.js uses the second argument as the layer
-            renderer.setRenderTarget(target, z)
+            renderer.setRenderTarget(target, z, level)
             this._quad.render(renderer)
         }
         renderer.setRenderTarget(prevTarget, prevFace, prevMip)

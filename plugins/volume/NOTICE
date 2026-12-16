@@ -116,3 +116,14 @@ src/shaders/volume.frag.glsl (VOL_CLOUD_LIGHT, VOL_NEAR_FADE, VOL_HAZE)
   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+src/shaders/pathtrace.ts, src/derived/PathEnvironment.ts
+  The path tracer ports volren (shader/common.glsl, shader/pathtracer_brick_tf.glsl): tea, the linear congruential
+  generator, the Henyey-Greenstein phase function and its sampling, delta and ratio tracking over brick majorants,
+  next event estimation to the environment with the power heuristic, the path loop with Russian roulette, and the
+  hierarchical warp over the mips of the environment's importance map. https://github.com/nihofm/volren,
+  Copyright (c) 2020 Nikolai Hofmann, MIT License.
+  The environment's pdf with sin(theta) follows M. Pharr, W. Jakob and G. Humphreys, "Physically Based Rendering",
+  3rd ed., InfiniteAreaLight (method). Ratio tracking: J. Novak, A. Selle and W. Jarosz, "Residual Ratio Tracking for
+  Estimating Attenuation in Participating Media", SIGGRAPH Asia 2014 (method). The block walk: J. Amanatides and
+  A. Woo, "A Fast Voxel Traversal Algorithm for Ray Tracing", Eurographics 1987 (method).

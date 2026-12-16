@@ -3,6 +3,7 @@ import {
     Data3DTexture,
     DataTexture,
     FloatType,
+    HalfFloatType,
     NearestFilter,
     RedFormat,
     Texture,
@@ -44,6 +45,12 @@ export interface EmptySpaceParams {
      * the range of each block is widened by it, so a block that could show after them is kept. Default 0.
      */
     margin?: number
+    /**
+     * Also build the majorant of each block ({@link EmptySpaceMap.majorantTexture}): the largest optical depth per
+     * opacity unit distance (before the material's density) that the transfer function gives a value in the block's
+     * range, for the delta tracking of the path tracer ({@link VolumeMaterial.lightModel} `pathtrace`). Default off.
+     */
+    majorant?: boolean
 }
 
 const occupancyKernel = `
@@ -82,6 +89,38 @@ vec4 kernel(ivec3 b) {
         occupied = c1 - c0 > 0.5;
     }
     return vec4(occupied ? 0.0 : 1.0); // 1: empty
+}
+`
+
+// the largest optical depth per opacity unit (before the density) over the transfer function texels a block's range
+// can touch, as the occupancy finds them: the majorant of the block for delta tracking (volren's brick majorants, with
+// the transfer function's maximum over the range instead of its value at the largest density, which holds for any
+// transfer function)
+const majorantKernel = `
+uniform sampler3D uMinMax;
+uniform sampler2D uTf;        // the baked transfer function (RGBA)
+uniform vec2 uValueMap;
+${valueScaleGLSL}
+uniform int uOpenEnds;
+uniform vec2 uOpenExtent;
+uniform float uMargin;
+vec4 kernel(ivec3 b) {
+    vec2 mm = texelFetch(uMinMax, b, 0).rg;
+    float t0 = (uOpenEnds == 1 && mm.x <= 0.0 ? min(uOpenExtent.x, 0.0) : mm.x) - uMargin;
+    float t1 = (uOpenEnds == 1 && mm.y >= 1.0 ? max(uOpenExtent.y, 1.0) : mm.y) + uMargin;
+    float v0 = volScale(t0 * uValueMap.x + uValueMap.y);
+    float v1 = volScale(t1 * uValueMap.x + uValueMap.y);
+    int w = textureSize(uTf, 0).x;
+    float fw = float(w - 1);
+    int i0 = clamp(int(floor(clamp(min(v0, v1), 0.0, 1.0) * fw)), 0, w - 1);
+    int i1 = clamp(int(floor(clamp(max(v0, v1), 0.0, 1.0) * fw)) + 1, 0, w - 1);
+    float a = 0.0;
+    for (int i = 0; i < 4096; i++) {
+        if (i0 + i > i1) break;
+        a = max(a, texelFetch(uTf, ivec2(i0 + i, 0), 0).a);
+    }
+    // a little up, so that half float rounding never leaves it under the medium (delta tracking needs a bound)
+    return vec4(-log(max(1.0 - a, 1e-6)) * (1.0 + 1.0 / 1024.0));
 }
 `
 
@@ -127,6 +166,8 @@ export class EmptySpaceMap extends DerivedField {
     private _b?: WebGL3DRenderTarget
     private _occupancy?: VolumeKernel
     private _distance?: VolumeKernel
+    private _majorant?: WebGL3DRenderTarget
+    private _majorantKernel?: VolumeKernel
     private _tfCount?: DataTexture
     private _tfVersion = -1
     // the transfer texture the counts were made from: another texture can have the same version and width
@@ -154,9 +195,16 @@ export class EmptySpaceMap extends DerivedField {
         return this._b?.texture
     }
 
+    /**
+     * The majorant of each block (R16F; with {@link EmptySpaceParams.majorant}, valid when {@link ready}).
+     */
+    get majorantTexture(): Data3DTexture | undefined {
+        return this._params?.majorant ? this._majorant?.texture : undefined
+    }
+
     get gpuBytes() {
         const [x, y, z] = this.size
-        return (this._a ? x * y * z : 0) + (this._b ? x * y * z : 0) + (this._tfCount ? this._tfCount.image.width * 4 : 0)
+        return (this._a ? x * y * z : 0) + (this._b ? x * y * z : 0) + (this._majorant ? x * y * z * 2 : 0) + (this._tfCount ? this._tfCount.image.width * 4 : 0)
     }
 
     /**
@@ -166,7 +214,7 @@ export class EmptySpaceMap extends DerivedField {
     setParams(params: EmptySpaceParams) {
         const tex = params.transferTexture
         const key = [params.mode, this.minMax.openEnds, this.minMax.openEnds ? this.minMax.source.textureExtent.join(':') : '', params.valueMap[0], params.valueMap[1], params.mode === 'iso' ? params.iso : '', tex.uuid, tex.version,
-            params.valueScale ?? 'linear', params.valueScale === 'log' ? params.logExponent ?? 1000 : '', params.margin ?? 0].join(',')
+            params.valueScale ?? 'linear', params.valueScale === 'log' ? params.logExponent ?? 1000 : '', params.margin ?? 0, params.majorant ? 'majorant' : ''].join(',')
         this._params = params
         if (key !== this._key) {
             this._key = key
@@ -251,16 +299,45 @@ export class EmptySpaceMap extends DerivedField {
         {kernel: dist, target: b, cost: size[0], before: axis(a, [1, 0, 0], 1)},
         {kernel: dist, target: a, cost: size[1], before: axis(b, [0, 1, 0], 0)},
         {kernel: dist, target: b, cost: size[2], before: axis(a, [0, 0, 1], 0)},
+        ...this._majorantPasses(),
         ]
+    }
+
+    private _majorantPasses(): DerivedFieldPass[] {
+        const p = this._params!
+        if (!p.majorant || p.mode !== 'transfer') return []
+        this._majorant = this._makeTarget(this._majorant, this.size, {format: RedFormat, type: HalfFloatType, name: 'majorant'})
+        if (!this._majorantKernel) this._majorantKernel = new VolumeKernel({
+            name: 'VolumeMajorant',
+            fragment: majorantKernel,
+            uniforms: {uMinMax: {value: null}, uTf: {value: null}, uValueMap: {value: [1, 0]}, uOpenEnds: {value: 0}, uOpenExtent: {value: [0, 1]}, uMargin: {value: 0}, ...valueScaleUniforms()},
+        })
+        const k = this._majorantKernel
+        return [{
+            kernel: k, target: this._majorant, cost: p.transferTexture.image.width,
+            before: () => {
+                const q = this._params!
+                k.uniforms.uMinMax.value = this.minMax.texture
+                k.uniforms.uTf.value = q.transferTexture
+                k.uniforms.uValueMap.value = q.valueMap
+                k.uniforms.uOpenEnds.value = this.minMax.openEnds ? 1 : 0
+                k.uniforms.uOpenExtent.value = this.minMax.source.textureExtent
+                k.uniforms.uMargin.value = q.margin ?? 0
+                setValueScaleUniforms(k.uniforms, q.valueScale ?? 'linear', q.logExponent ?? 1000)
+            },
+        }]
     }
 
     protected _releaseGpu() {
         this._a?.dispose()
         this._b?.dispose()
         this._a = this._b = undefined
+        this._majorant?.dispose()
+        this._majorant = undefined
         this._occupancy?.dispose()
         this._distance?.dispose()
-        this._occupancy = this._distance = undefined
+        this._majorantKernel?.dispose()
+        this._occupancy = this._distance = this._majorantKernel = undefined
         this._tfCount?.dispose()
         this._tfCount = undefined
         this._tfSource = undefined

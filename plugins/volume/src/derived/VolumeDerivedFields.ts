@@ -123,6 +123,8 @@ export class VolumeDerivedFields {
             valueScale: this.m.valueScale,
             logExponent: this.m.logExponent,
             margin: this._skipBounds()?.value ?? 0,
+            // the path tracer's delta tracking reads the largest optical depth of each block
+            majorant: this.m._pathTrace(),
         })
     }
 
@@ -232,11 +234,11 @@ export class VolumeDerivedFields {
     }
 
     _usesShadows() {
-        return this.m.shading !== 'none' && this.m.shadows && !this._usesCloud()
+        return this.m.shading !== 'none' && this.m.shadows && !this._usesCloud() && !this.m._pathTrace()
     }
 
     _usesAO() {
-        return this.m.shading !== 'none' && this.m.ambientOcclusion && !this._usesCloud()
+        return this.m.shading !== 'none' && this.m.ambientOcclusion && !this._usesCloud() && !this.m._pathTrace()
     }
 
     _usesCloud() {
@@ -442,6 +444,7 @@ export class VolumeDerivedFields {
      */
     bind(u: Record<string, IUniform>, object: Object3D, field: VolumeData | undefined) {
         u.uSkipReady.value = 0
+        u.uMajorantReady.value = 0
         u.uMinMaxReady.value = 0
         u.uGradientReady.value = 0
         u.uLightReady.value = 0
@@ -499,6 +502,10 @@ export class VolumeDerivedFields {
             if (this._usesEmptySpaceMap() && emptySpace.ready) {
                 u.uSkipMap.value = emptySpace.texture
                 u.uSkipReady.value = 1
+                // the block majorants know the transfer function: not with a volClassify hook
+                const majorant = bounds ? emptySpace.majorantTexture : undefined
+                u.uMajorantMap.value = majorant ?? null
+                u.uMajorantReady.value = majorant ? 1 : 0
             }
         }
         if (this.m.gradientTexture) {

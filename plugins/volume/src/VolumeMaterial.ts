@@ -40,6 +40,7 @@ import {
     UiObjectConfig,
     uiVector,
     Vector2,
+    ITexture,
     Vector3,
     Vector4,
     WebGLRenderer,
@@ -60,6 +61,7 @@ import fragmentShader from './shaders/volume.frag.glsl'
 import {scaleValue, valueScales, VolumeValueScale} from './scaling'
 import {voxelModelGLSL} from './shaders/voxelModel'
 import {lightDepthGLSL} from './derived/lightDepth'
+import {pathtraceGLSL} from './shaders/pathtrace'
 
 /**
  * How samples along a ray become a pixel.
@@ -96,8 +98,13 @@ const shadingDefine: Record<VolumeShading, number> = {none: 0, surface: 1, volum
  *   below). The phase function is Henyey-Greenstein with {@link VolumeMaterial.anisotropy} instead of the cloud's
  *   droplets, and backlit parts are not darkened as Cloud Lab does for clouds. With `hybrid` shading, surfaces keep
  *   their gradient shading under the same soft shadows.
+ * - `pathtrace`: volumetric path tracing (a port of volren, github.com/nihofm/volren, MIT): light from the environment
+ *   scattered any number of times through the medium, with the transfer function's colour as the albedo and
+ *   {@link VolumeMaterial.anisotropy} as the phase function. One path per pixel and frame, averaged by
+ *   `ProgressivePlugin`: noisy while moving, converged when still. Composite mode; the environment of the scene
+ *   (equirectangular) lights it, through `VolumePlugin`.
  */
-export type VolumeLightModel = 'standard' | 'cloud' | 'cinematic'
+export type VolumeLightModel = 'standard' | 'cloud' | 'cinematic' | 'pathtrace'
 
 /**
  * Views of the cloud light for checking it ({@link VolumeMaterial.cloudDebug}): the light that reaches each point from
@@ -601,7 +608,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * {@link lightingResolution}; {@link shadows}, {@link ambientOcclusion} and {@link multipleScattering} are then
      * not used, nor {@link anisotropy} with `cloud`.
      */
-    @uiDropdown('Light Model', (['standard', 'cloud', 'cinematic'] as VolumeLightModel[]).map(label => ({label})))
+    @uiDropdown('Light Model', (['standard', 'cloud', 'cinematic', 'pathtrace'] as VolumeLightModel[]).map(label => ({label})))
     @onChange(VolumeMaterial.prototype._definesChanged)
     @serialize() lightModel: VolumeLightModel = 'standard'
 
@@ -650,6 +657,19 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @uiNumber('Step Growth')
     @onChange(VolumeMaterial.prototype._definesChanged)
     @serialize() stepGrowth = 0
+
+    /**
+     * {@link lightModel} `pathtrace`: the most times a path scatters (Russian roulette ends most paths sooner).
+     */
+    @uiNumber('Path Bounces')
+    @serialize() pathBounces = 64
+
+    /**
+     * {@link lightModel} `pathtrace`: the albedo of the medium, times the transfer function's colour (1: no light lost
+     * where it scatters).
+     */
+    @uiNumber('Path Albedo')
+    @serialize() pathAlbedo = 1
 
     /**
      * Composite mode: haze between the camera and the volume, as extinction per world unit of air: what the volume
@@ -734,7 +754,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader: voxelModelGLSL + '\n' + lightDepthGLSL + '\n' + fragmentShader,
+            fragmentShader: voxelModelGLSL + '\n' + lightDepthGLSL + '\n' + fragmentShader.replace('#include <vol_pathtrace>', pathtraceGLSL),
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
@@ -795,6 +815,22 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uCloudSkyLight: {value: new Color()},
                 uNearFade: {value: 0},
                 uStepGrowth: {value: 0},
+                // the path tracer (lightModel 'pathtrace')
+                uMajorantMap: {value: null},
+                uMajorantReady: {value: 0},
+                uGlobalMajorant: {value: 0},
+                uPtEnv: {value: null},
+                uPtImportance: {value: null},
+                uPtImpBaseMip: {value: 0},
+                uPtImpSize: {value: 1},
+                uPtEnvStrength: {value: 1},
+                uPtEnvReady: {value: 0},
+                uPtBounces: {value: 64},
+                uPtAlbedo: {value: 1},
+                uObjectToWorld: {value: new Matrix3()},
+                uWorldToObject: {value: new Matrix3()},
+                uPtResolution: {value: new Vector2(1, 1)},
+                uPtSeed: {value: 1973},
                 uHaze: {value: 0},
                 uHazeColor: {value: new Color()},
                 uCloudGroundLight: {value: new Color()},
@@ -968,12 +1004,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this.needsUpdate = true
         }
         const cloud = this._cloudLight()
-        set('VOL_SHADOWS', shading > 0 && this.shadows && !cloud)
+        // the path tracer finds the shadows and the scattering itself
+        const own = cloud || this._pathTrace()
+        set('VOL_SHADOWS', shading > 0 && this.shadows && !own)
         // compiled in only when used: the octaves cost three more phase functions per light and sample
-        set('VOL_MULTIPLE_SCATTERING', shading > 0 && this.multipleScattering > 0 && !cloud)
-        set('VOL_AO', shading > 0 && this.ambientOcclusion && !cloud)
+        set('VOL_MULTIPLE_SCATTERING', shading > 0 && this.multipleScattering > 0 && !own)
+        set('VOL_AO', shading > 0 && this.ambientOcclusion && !own)
         set('VOL_CLOUD_LIGHT', cloud)
         set('VOL_CINEMATIC', cloud && this.lightModel === 'cinematic')
+        set('VOL_PATHTRACE', this._pathTrace())
         set('VOL_NEAR_FADE', this.mode === 'composite' && this.nearFade > 0)
         set('VOL_HAZE', this.mode === 'composite' && this.haze > 0)
         set('VOL_STEP_GROWTH', this.mode === 'composite' && this.stepGrowth > 0)
@@ -1123,6 +1162,53 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * The environment light as spherical harmonics (radiance, world space, 9 coefficients) and the rotation from world
      * to environment directions. Set by {@link VolumePlugin} from `scene.environment`.
      */
+    /**
+     * The environment for the path tracer ({@link lightModel} `pathtrace`): an equirectangular radiance texture and its
+     * importance map (luminance times sin(theta), square, power of two, with mips), set by `VolumePlugin`. Undefined:
+     * no environment light.
+     */
+    setPathEnvironment(env: {radiance: ITexture, importance: ITexture, size: number, strength: number} | undefined) {
+        const u = this.uniforms as Record<string, IUniform>
+        u.uPtEnv.value = env?.radiance ?? null
+        u.uPtImportance.value = env?.importance ?? null
+        u.uPtImpSize.value = env?.size ?? 1
+        u.uPtImpBaseMip.value = env ? Math.round(Math.log2(env.size)) : 0
+        u.uPtEnvStrength.value = env?.strength ?? 1
+        u.uPtEnvReady.value = env ? 1 : 0
+    }
+
+    private _majorantCache = {version: -1, uuid: '', value: 0}
+
+    /**
+     * The largest optical depth per opacity unit (before the density) of the whole transfer function: the majorant of
+     * the path tracer while the per-block majorants are built.
+     */
+    _globalMajorant() {
+        // a volClassify hook can return any opacity: the bound of the medium itself (its opacity stops at 1 - 1e-6)
+        if (this._derived._skipBounds() === null) return -Math.log(1e-6) * (1 + 1 / 1024)
+        const tex = this.transferFunction.texture
+        const c = this._majorantCache
+        if (c.version !== tex.version || c.uuid !== tex.uuid) {
+            const data = tex.image.data as Uint8Array
+            let a = 0
+            for (let i = 3; i < data.length; i += 4) a = Math.max(a, data[i] / 255)
+            c.value = a
+            c.version = tex.version
+            c.uuid = tex.uuid
+        }
+        // labels lay their opacity (at most labelOpacity) over the scan's
+        const a = this.labelField ? Math.max(c.value, Math.min(1, this.labelOpacity)) : c.value
+        // a little up, as the block majorants (the shader's opacity is a float of its own)
+        return -Math.log(Math.max(1 - a, 1e-6)) * (1 + 1 / 1024)
+    }
+
+    /**
+     * Path tracing is on: composite mode, lit, {@link lightModel} `pathtrace`.
+     */
+    _pathTrace() {
+        return this.mode === 'composite' && this.shading !== 'none' && this.lightModel === 'pathtrace'
+    }
+
     setEnvironment(coefficients: Vector3[] | undefined, rotation?: Matrix3) {
         const u = this.uniforms as Record<string, IUniform>
         const sh = u.uEnvSH.value as Vector3[]
@@ -1237,6 +1323,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uCloudGroundLight.value.copy(this.cloudGroundLight)
         u.uNearFade.value = this.nearFade
         u.uStepGrowth.value = this.stepGrowth
+        u.uPtBounces.value = Math.max(1, Math.round(this.pathBounces))
+        u.uPtAlbedo.value = this.pathAlbedo
         u.uHaze.value = this.haze
         u.uHazeColor.value.copy(this.hazeColor)
         u.uIntensity.value = this.intensity
@@ -1284,6 +1372,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         const target = renderer.getRenderTarget()
         if (target) u.uResolution.value.set(target.width, target.height)
         else renderer.getDrawingBufferSize(u.uResolution.value)
+        if (this._pathTrace()) {
+            // directions between object and world space, for the environment of the path tracer
+            u.uObjectToWorld.value.setFromMatrix4(object.matrixWorld)
+            u.uWorldToObject.value.copy(u.uObjectToWorld.value).invert()
+            u.uPtResolution.value.copy(u.uResolution.value)
+            u.uGlobalMajorant.value = this._globalMajorant()
+        }
 
         ;(camera as ICamera).updateShaderProperties?.(this as any)
         // the march stops at the near and far planes: also for a camera that is not threepipe's
@@ -1431,6 +1526,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.cloudDebug = source.cloudDebug
         this.nearFade = source.nearFade
         this.stepGrowth = source.stepGrowth
+        this.pathBounces = source.pathBounces
+        this.pathAlbedo = source.pathAlbedo
         this.haze = source.haze
         this.hazeColor.copy(source.hazeColor)
         this.intensity = source.intensity

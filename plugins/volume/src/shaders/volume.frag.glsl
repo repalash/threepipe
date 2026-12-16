@@ -228,6 +228,9 @@ vec2 volBlockRange(vec3 blk) {
 }
 #endif
 
+// the path tracer (lightModel 'pathtrace', shaders/pathtrace.ts)
+#include <vol_pathtrace>
+
 void main() {
     // ray in object space, parametrized by t' along the unnormalized direction (same as the view-space ray); the box
     // (slanted by its shear) and the crop are a box in texture coordinates, and the map is affine: same t'
@@ -355,6 +358,10 @@ void main() {
     float nSamples = 0.0; // samples read
 
     #if VOLUME_MODE == 0 || VOLUME_MODE == 5 // composite (direct volume rendering), x-ray
+    #ifdef VOL_PATHTRACE
+    // volumetric path tracing: one path per pixel and frame, averaged by ProgressivePlugin
+    acc = volPathTrace(vOrigin + vDirection * bounds.x, normalize(vDirection), (bounds.y - bounds.x) * length(vDirection));
+    #else
     #if VOLUME_MODE == 5
     float tau = 0.0;
     #endif
@@ -454,6 +461,7 @@ void main() {
     acc = vec4(s.rgb * a, a);
     #endif
 
+    #endif // VOL_PATHTRACE
     #elif VOLUME_MODE == 1 || VOLUME_MODE == 2 // maximum / minimum intensity projection
     float best = VOLUME_MODE == 1 ? -1e20 : 1e20;
     float read = 0.0;
