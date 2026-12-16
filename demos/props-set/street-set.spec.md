@@ -146,7 +146,7 @@ Two blades crossed at 90° (two streets) on a cap bracket. The legend is a textu
 | Prop | LOD 0 | LOD 1 | LOD 2 |
 | --- | --- | --- | --- |
 | floodlight | 2k | 600 | 150 |
-| string lights | 3k (bulbs) | 800 | 200 |
+| string lights | 5k (16 bulbs) | 2.2k | 700 |
 | fuel pump | 5k | 1.5k | 300 |
 | flagpole | 2k | 600 | 150 |
 | picnic table | 1.5k | 400 | 100 |
@@ -160,3 +160,25 @@ Two blades crossed at 90° (two streets) on a cap bracket. The legend is a textu
 
 Under 1k triangles a prop ships one or two levels (as the kit). Wire mesh at LOD 1+ keeps its wires (a flat panel
 pops, as the kit's railing showed) but with fewer, or the panel keeps the frame and a see-through mesh material later.
+
+## 4. As built (all twelve pass run.mjs)
+
+Triangles per level, measured (LOD 0 / 1 / 2; under 1k triangles a prop ships one or two levels):
+
+| Prop | Triangles | Notes |
+| --- | --- | --- |
+| floodlight | 644 / 164 | the anchor bolts (steel-galv) drop at LOD 1 |
+| string lights | 4360 / 2180 / 624 | sockets set down for the cable's slope; bulbs checked apart (> 0) |
+| fuel pump | 2060 / 716 / 212 | hoses are a centripetal Catmull-Rom spline (lib `spline`); price windows (led) drop at LOD 2 |
+| flagpole | 1044 / 468 / 192 | the origin is on the pole (`meta.originPart`), the flag flies to +x; the halyard drops at LOD 2 |
+| picnic table | 824 / 216 | legs from z ±0.62 at the ground to ±0.20 under the top: my first spread (±0.70, chosen) put the leg 19 mm into the inner seat board; the real-intersection check caught it |
+| vending machine | 3288 / 1304 / 160 | 48 cans; cans and shelves drop at LOD 2 (behind glass); the door turns to 100° clear |
+| scaffolding | 1576 / 668 / 300 | bays tile sharing a frame (`b.tile.shared`: the next bay's a-* frame is this bay's b-*); the brace ends have eyes on the lock pins so two bays share pins; one deck at LOD 1 and 2 |
+| construction fence | 1298 / 594 / 60 | the tiling unit is a panel and the foot at its +x end; the mesh drops at LOD 2 (3.3 mm wires) |
+| mailbox | 336 / 156 | the door opens to 90°, the flag turns up 90°, both clear |
+| bike rack | 596 / 212 | 2-3/8 in outside (a 2 in pipe's real size); two in a row 36 in apart do not touch |
+| bus shelter | 264 | one level; the roof falls 100 mm from front to back (drains to the back) |
+| street name sign | 420 / 196 | the legend is not there yet: `decal` has no rasteriser in Node (issues/open/props-set-catalog.md) |
+
+Not done: scaffold stacking in y (a lift on a lift needs a bay without the guardrail lift: a param); the post box and
+the fence's hoarding variant; textures (none of the three sets has any).

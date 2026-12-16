@@ -1,4 +1,4 @@
-# Shared props set 1 and the building kit (set 2): open items (2026-12-16)
+# Props sets 1 to 3 (shared props, building kit, street furniture): open items (2026-12-16)
 
 Twelve props (demos/props-set, spec props-set.spec.md) are built, checked and ready for the catalog. What is left, in order.
 
@@ -77,3 +77,29 @@ Kit gaps found by the kit house and the renders (to do):
 - A corner piece: the house works only with the side walls running past the ends of the front and back walls.
 - The kit house is not linked to its pieces in the catalog (`uses` links): manifestRows links only a gallery page.
 - Overwriting a p/ file serves the old copy from the CDN: version the path (v2/) or add a purge for p/ files.
+
+## 8. Set 3, street furniture: the same steps
+
+Twelve street props (demos/props-set, street-set.spec.md, its section 4 has the measured numbers) are built, checked and
+uploaded to `https://files.threepipe.org/p/street-set/v1/`. The rows (`scripts/sample-assets/lists/street-set.json`):
+
+```bash
+mkdir -p tmp/street-set-cat && curl -fsS -o tmp/street-set-cat/catalog.json https://files.threepipe.org/p/street-set/v1/catalog.json
+npm run assets -- insert --out tmp/street-set-cat --remote --token-file <.prod.vars> --apply --purge
+```
+
+Then the inventory: floodlight, string lights, fuel pump, flagpole, picnic table, vending machine, scaffolding,
+construction fence, mailbox, bike rack, bus shelter, street name sign → `done` with their catalog names
+(floodlight_mast, string_lights, fuel_dispenser, flagpole, picnic_table, vending_machine, scaffold_bay,
+construction_fence, mailbox, bike_rack, bus_shelter, street_name_sign).
+
+Street gaps (to do):
+- The street sign has no legend: `decal` rasterises its SVG text in a browser only, and the props are built in Node.
+  Build the sign's LOD 0 in a browser session (modelling-cli `--browser`), or give the Node session a rasteriser.
+- The scaffold bay does not stack: a lift on a lift needs the bay without its guardrail lift (a param).
+- The fence's tiling unit has one foot: a run needs one more at its start (a param, or a separate foot item).
+- Changes made to the props-set tools for this set: `b.tile.shared` (parts two tiles share, checked to coincide),
+  `meta.originPart` (a prop placed by one part, the flagpole by its pole), `spline` (Catmull-Rom paths for hoses), and
+  `add()` now throws on a slot missing from SLOTS (the vending machine's red cans rendered uncoloured until then).
+- The GPU host fetches p/ files through the CDN, which caches them for 60 s: a render started right after an upload
+  can use the previous views list (it did once here). Wait a minute, or upload each render's files under a new path.

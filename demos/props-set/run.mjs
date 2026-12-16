@@ -77,12 +77,18 @@ for (const lod of lods) {
             {op: 'delete', object: `__touch-${k}`},
         ]),
         // tiling: the prop and a copy one step along fuse with no shared volume (they may touch)
+        // b.tile.shared: [start, end] pairs, a part at the unit's start that is the previous unit's end part (a frame two
+        // scaffold bays share): the copy leaves its start parts out, and each start part one step along must be its end part
         ...(b.tile ? (() => {
             const parts = b.checks.closed
+            const starts = new Set((b.tile.shared ?? []).map(p => p[0]))
+            const next = parts.filter(n => !starts.has(n))
             return [
                 ...parts.map(n => ({op: 'duplicate', object: n, name: `__tile-${n}`})),
                 ...(parts.length > 1 ? [{op: 'boolean', object: `__tile-${parts[0]}`, with: parts.slice(1).map(n => `__tile-${n}`), operation: 'UNION'}] : []),
-                {op: 'duplicate', object: `__tile-${parts[0]}`, name: '__tile-next', move: b.tile.step},
+                ...next.map(n => ({op: 'duplicate', object: n, name: `__tnext-${n}`, move: b.tile.step})),
+                ...(next.length > 1 ? [{op: 'boolean', object: `__tnext-${next[0]}`, with: next.slice(1).map(n => `__tnext-${n}`), operation: 'UNION'}] : []),
+                {op: 'rename', object: `__tnext-${next[0]}`, name: '__tile-next'},
                 {op: 'boolean', object: `__tile-${parts[0]}`, with: '__tile-next', operation: 'INTERSECT'},
                 {op: 'measure', mode: 'topology', object: `__tile-${parts[0]}`},
                 {op: 'delete', object: `__tile-${parts[0]}`},
@@ -159,7 +165,10 @@ for (const lod of lods) {
     if (mod.meta.origin !== 'wall' && mod.meta.ground !== false) row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
     if (mod.meta.origin === 'wall') // a product in a wall: its panel's origin (centred on x, the wall's centre line at z = 0)
         row('centred on x (the wall panel\'s origin)', fmt((min[0] + max[0]) / 2), '0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM)
-    else row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
+    else if (mod.meta.originPart) { // placed by one part (a flagpole by its pole): the origin is on that part's axis
+        const p = bounds[mod.meta.originPart], c = p ? [(p.min[0] + p.max[0]) / 2, (p.min[2] + p.max[2]) / 2] : [NaN, NaN]
+        row(`centred on ${mod.meta.originPart} (x, z)`, c.map(fmt).join(', '), '0, 0 ±0.5', c.every(v => Math.abs(v) <= 0.5 * MM))
+    } else row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
 
     for (const l of b.checks.landmarks) {
         const bb = bounds[l.object]
@@ -209,6 +218,7 @@ for (const lod of lods) {
         const i = axisI[g.axis]
         const bs = g.names.map(n => bounds[n]).filter(Boolean).sort((a, c) => a.min[i] - c.min[i])
         const gaps = bs.slice(1).map((x, k) => x.min[i] - bs[k].max[i])
+        if (g.min !== undefined) { const least = Math.min(...gaps); row(g.label, `smallest ${fmt(least)} of ${gaps.length}`, `> ${fmt(g.min)}`, gaps.length > 0 && least > g.min); continue }
         const worst = Math.max(...gaps)
         row(g.label, `largest ${fmt(worst)} of ${gaps.length}`, `< ${fmt(g.limit)}`, gaps.length > 0 && worst < g.limit)
     }
@@ -221,7 +231,12 @@ for (const lod of lods) {
     if (b.tile) {
         // faces that touch leave a float-thin sliver in the intersection: judge by its thinnest extent, not its volume
         const v = tileRes?.[0]?.volume ?? 0, thin = thickness(tileRes?.[0])
-        row(`tiles: a copy ${b.tile.step.map(fmt).join(', ')} along only touches`, `${(v * 1e9).toFixed(1)} mm³, thinnest ${fmt(thin)}`, '< 1 mm³ or thinner than 0.01', v <= 1e-9 || thin < 0.01 * MM)
+        for (const [a, e] of b.tile.shared ?? []) { // the next unit's start part is this unit's end part
+            const ba = bounds[a], be = bounds[e]
+            const d = ba && be ? Math.max(...[0, 1, 2].flatMap(i => [ba.min[i] + b.tile.step[i] - be.min[i], ba.max[i] + b.tile.step[i] - be.max[i]].map(Math.abs))) : NaN
+            row(`tiles: ${a} one step along is ${e}`, fmt(d), '0 ±0.05', d <= 0.05 * MM)
+        }
+        row(`tiles: a copy ${b.tile.step.map(fmt).join(', ')} along${b.tile.shared ? ' (its shared start parts left out)' : ''} only touches`, `${(v * 1e9).toFixed(1)} mm³, thinnest ${fmt(thin)}`, '< 1 mm³ or thinner than 0.01', v <= 1e-9 || thin < 0.01 * MM)
     }
     ;(b.checks.motion ?? []).forEach((m, k) => {
         const bad = motionRes[k].filter(([, t]) => (t?.volume ?? 0) > 1e-9 && thickness(t) >= 0.01 * MM)

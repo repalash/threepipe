@@ -1,0 +1,17 @@
+{
+ "about": "threepipe's street furniture, set 3 (2026-12-16): twelve street assets that 8 to 11 genres of the asset inventory need (a floodlight mast, string lights, a fuel dispenser, a flagpole, a picnic table, a vending machine, a scaffold bay, a construction fence panel, a mailbox, a bike rack, a bus shelter, a street name sign), sized from standards, agencies and makers' sheets with no brand, built with the modelling command API on the mesh kernel (demos/props-set, one builder per prop) and checked by measurement (street-set.spec.md, checks/<id>.md next to the manifest). No generator module yet: the builders need the modelling plugins, which are not merged. Licence and credit as the procedural models: CC BY 4.0, threepipe. Previews in p/samples/threepipe/<name>/.",
+ "tag": "procedural",
+ "assets": [
+  {
+   "manifest": "https://files.threepipe.org/p/street-set/v1/manifest.json",
+   "license": "CC-BY-4.0",
+   "authors": [
+    "threepipe"
+   ]
+  }
+ ],
+ "source": "threepipe",
+ "folders": {
+  "props-set": "threepipe"
+ }
+}

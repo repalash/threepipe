@@ -3,7 +3,7 @@
  * (https://files.threepipe.org/p/ssgi-worlds/props/manifest.json), for scripts/sample-assets (lists/props-set.json).
  *
  *     node demos/props-set/run.mjs <id>            (for every prop first: the GLBs and the check results)
- *     node demos/props-set/catalog.mjs [--out tmp/props-set-catalog] [--base https://files.threepipe.org/p/props-set/]
+ *     node demos/props-set/catalog.mjs [--set props|kit|street] [--out tmp/<set>-set-catalog] [--base https://files.threepipe.org/p/<set>-set/]
  *
  * Each GLB is one level of detail, as the props library's: a root node `<name>_lod<n>` with one mesh per material slot
  * (the material named by its slot), moving parts as child nodes at their pivot (rotate the node about `extras.axis`;
@@ -23,9 +23,10 @@ const {NodeIO} = require('@gltf-transform/core')
 const {dedup, prune} = require('@gltf-transform/functions')
 const args = process.argv.slice(2)
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d }
-const SET = opt('--set', 'props') // props: set 1; kit: set 2, the building kit
-const out = path.resolve(root, opt('--out', SET === 'kit' ? 'tmp/kit-set-catalog' : 'tmp/props-set-catalog'))
-const base = opt('--base', SET === 'kit' ? 'https://files.threepipe.org/p/kit-set/' : 'https://files.threepipe.org/p/props-set/')
+const SET = opt('--set', 'props') // props: set 1; kit: set 2, the building kit; street: set 3, street furniture
+if (!['props', 'kit', 'street'].includes(SET)) throw new Error(`--set ${SET}: props, kit or street`)
+const out = path.resolve(root, opt('--out', `tmp/${SET}-set-catalog`))
+const base = opt('--base', `https://files.threepipe.org/p/${SET}-set/`)
 
 // catalog name (underscores, as the props library's), label, description and facets (scripts/sample-assets/facets.mjs:
 // only values in its vocabulary; it has no plastic or rubber, so those props carry no material facet)
@@ -77,7 +78,45 @@ const KIT = {
     'chimney': {name: 'brick_chimney', label: 'Chimney (brick, one flue)', tags: [...K, 'palette:warm', 'material:brick', 'material:concrete'], doc: 'A brick chimney stack: modular bricks in running bond (real bricks at LOD 0), a concrete crown and a clay flue liner. Its height is set by the roof it goes through (3 ft over it, 2 ft over the ridge).'},
     'awning': {name: 'shop_awning', label: 'Shop awning (2 m)', tags: [...K, 'palette:saturated', 'material:metal', 'material:fabric'], doc: 'A fixed shop awning, 2 m wide and 1 m out: a steel frame, striped cover and a scalloped valance, its lowest point over 7 ft.'},
 }
-const PROPS = SET === 'kit' ? KIT : PROPS1
+
+// set 3, street furniture (street-set.spec.md)
+const S = ['category:street', 'setting:urban', 'era:modern']
+const STREET = {
+    'floodlight': {name: 'floodlight_mast', label: 'Floodlight mast (30 ft)', tags: ['category:light', 'setting:urban', 'era:modern', 'palette:dark', 'material:metal', 'material:concrete'],
+        doc: 'A 30 ft area-light mast: a 5 in square steel pole on a base plate with four anchor bolts over a concrete footing, a crossarm on its tenon carrying two LED floods aimed 30° down (emissive lenses).'},
+    'string-lights': {name: 'string_lights', label: 'String lights (7 m span)', tags: ['category:light', 'setting:urban', 'setting:garden', 'era:modern', 'palette:warm', 'material:wood'],
+        doc: 'Festoon lights between two 3 m 4x4 posts 7 m apart: a cable hanging in a catenary 0.4 m deep from hooks, sixteen S14 bulbs on E26 sockets every 16 in, hanging plumb (emissive bulbs).'},
+    'fuel-pump': {name: 'fuel_dispenser', label: 'Fuel dispenser on its island', tags: ['category:machine', 'setting:urban', 'setting:rural', 'era:modern', 'palette:white', 'material:metal', 'material:concrete'],
+        doc: 'A two-hose fuel dispenser, 2387 x 940 x 820 mm, on a 3.0 x 1.2 m concrete island with two bollards: a cabinet, an upper housing with blank displays and price windows on both faces, nozzles in boots at each end, hoses hanging in loops. No brand.'},
+    'flagpole': {name: 'flagpole', label: 'Flagpole (20 ft) with a flag', tags: ['category:decoration', 'setting:urban', 'setting:rural', 'era:modern', 'palette:cool', 'material:metal', 'material:fabric'],
+        doc: 'A 20 ft tapered aluminium flagpole (3 in to 2 in) in a ground collar, with a cleat, a halyard, the truck and a 3 in ball, flying a plain 3 x 5 ft flag with a gentle wave. The origin is on the pole: the flag flies towards +x. Its colour is the cloth slot.'},
+    'picnic-table': {name: 'picnic_table', label: 'Picnic table (6 ft)', tags: ['category:furniture', 'setting:urban', 'setting:garden', 'setting:forest', 'era:modern', 'palette:warm', 'material:wood'],
+        doc: 'A 6 ft A-frame picnic table of 2x6 and 2x4 lumber: five top boards at 30 in, two seat boards each side at 17.5 in on 60 in seat supports, legs crossing in an A, top cleats, a centre brace, carriage bolts.'},
+    'vending-machine': {name: 'vending_machine', label: 'Vending machine (glass front)', tags: ['category:machine', 'setting:urban', 'setting:interior', 'era:modern', 'palette:dark', 'material:metal', 'material:glass'],
+        doc: 'A glass-front cold drink machine, 72 x 39 x 33 in: a cabinet with six shelves of cans behind the glass, a full-front door that swings open on its left edge with the payment column (screen, card reader, coin entry, keypad), a T-handle and the pickup bin. No brand.'},
+    'scaffolding': {name: 'scaffold_bay', label: 'Scaffold bay (frame scaffold)', tags: ['category:structure', 'setting:urban', 'era:modern', 'palette:saturated', 'material:metal'],
+        doc: 'One bay of frame scaffold: two 5 ft x 6 ft 4 in walk-through frames 7 ft apart on base plates, crossed braces on lock pins on both sides, a deck of hook-on steel planks, guardrail posts with top rails at 42 in. Bays placed every 7 ft share a frame: from the second bay on, leave out the first frame (the parts named a-*).'},
+    'construction-fence': {name: 'construction_fence', label: 'Construction fence panel (3.5 m)', tags: ['category:street', 'setting:urban', 'era:modern', 'palette:neutral', 'material:metal'],
+        doc: 'A temporary mesh fence panel, 3.5 x 2.0 m: a 38 mm galvanised tube frame with welded 100 x 290 mm mesh of 3.3 mm wire, standing in a rubber foot, a coupler clamping it to the next panel. Panels placed every 3.5 m share the foot; a run needs one more foot at its start.'},
+    'mailbox': {name: 'mailbox', label: 'Curbside mailbox on a post', tags: ['category:street', 'setting:urban', 'setting:rural', 'era:modern', 'palette:dark', 'material:metal', 'material:wood'],
+        doc: 'A curbside mailbox, its bottom 43 in above the road (USPS): an arched 6.5 x 8.75 x 19 in box on a 2x6 arm on a 4x4 post with a brace; the door opens down on its hinge and the red flag turns up. The origin is on the post.'},
+    'bike-rack': {name: 'bike_rack', label: 'Bike rack (inverted U)', tags: ['category:street', 'setting:urban', 'era:modern', 'palette:dark', 'material:metal'],
+        doc: 'An inverted-U bike rack of 2 in pipe, 36 in high and 18 in wide, surface mounted on two flanges with four anchor bolts each. Racks in a row stand 36 in apart.'},
+    'bus-shelter': {name: 'bus_shelter', label: 'Bus shelter (glass)', tags: ['category:structure', 'setting:urban', 'era:modern', 'palette:dark', 'material:metal', 'material:glass', 'material:concrete'],
+        doc: 'A glass bus shelter, 4.2 x 1.6 x 2.5 m, on a concrete pad: four posts, a roof frame and glass roof falling to the back with a drip edge, a back wall of three glass panels and a glass end panel 100 mm clear of the pad, a timetable frame, a bench.'},
+    'street-name-sign': {name: 'street_name_sign', label: 'Street name sign', tags: ['category:street', 'setting:urban', 'era:modern', 'palette:saturated', 'material:metal'],
+        doc: 'Two 9 x 36 in street name blades crossed at 90° on a 2-3/8 in post, the lower one\'s bottom at 7 ft, held in a sleeve, a hub and clamp cheeks. The blades are plain green: the legend (white letters) is still to come as a decal.'},
+}
+const SETS = {
+    props: {props: PROPS1, tag: 'prop', spec: 'props-set.spec.md', gallery: 'props-set-sheet.png', name: 'threepipe shared props (set 1)',
+        note: 'Twelve generic props many game genres need (asset inventory, 2026-12-16), built with the modelling command API on the mesh kernel from demos/props-set (one builder per prop) and sized from standards and makers\' sheets (props-set.spec.md). Each GLB is one level of detail: one mesh per material slot with a plain standard material, moving parts as child nodes at their pivot (extras.axis, extras.limits in rad), collision boxes in the root node extras. No live generator yet: the builders need the modelling plugins, which are not merged.'},
+    kit: {props: KIT, tag: 'kit', spec: 'kit-set.spec.md', gallery: 'kit-set-sheet.png', name: 'threepipe building kit (set 2)',
+        note: 'A building kit on one grid (1 m; 2 m wall panels, 3.0 m storeys, 0.2 m walls), sized from the US residential code and standard products (kit-set.spec.md), built with the modelling command API from demos/props-set and checked by measurement, then assembled into a house to check that the pieces fit. Each GLB is one level of detail: one mesh per material slot, moving parts (the door, the lower sash, the shutter leaves) as child nodes at their pivot (extras.axis, extras.limits in rad; a slide has extras.dir), collision boxes in the root node extras. No live generator yet: the builders need the modelling plugins, which are not merged.'},
+    street: {props: STREET, tag: 'prop', spec: 'street-set.spec.md', gallery: 'street-set-sheet.png', name: 'threepipe street furniture (set 3)',
+        note: 'Twelve street assets that 8 to 11 genres of the asset inventory need, sized from standards, agencies and makers\' sheets (street-set.spec.md; generic: no brand), built with the modelling command API from demos/props-set and checked by measurement (contacts, clashes, openings, motion, tiling). Each GLB is one level of detail: one mesh per material slot, moving parts (the vending machine\'s door, the mailbox door and flag) as child nodes at their pivot (extras.axis, extras.limits in rad), collision boxes in the root node extras. The scaffold bay, fence panel and bike rack tile. No live generator yet: the builders need the modelling plugins, which are not merged.'},
+}
+const SET_DEF = SETS[SET]
+const PROPS = SET_DEF.props
 
 const io = new NodeIO()
 const r6 = v => +(+v).toFixed(6)
@@ -156,10 +195,10 @@ for (const [id, p] of Object.entries(PROPS)) {
     const used = [...new Set(builders[0].slots.keys())]
     items.push({
         kind: 'model', set_name: 'props-set', name: p.name, label: p.label,
-        tags: ['procedural', SET === 'kit' ? 'kit' : 'prop', ...p.tags],
+        tags: ['procedural', SET_DEF.tag, ...p.tags],
         url: files[0].url,
         metadata: {recipe: {generator: `demos/props-set/${id}`, version: '1.0.0', params: {}, seed: 0},
-            spec: `${base}${SET === 'kit' ? 'kit-set' : 'props-set'}.spec.md`, checks: `${base}checks/${id}.md`},
+            spec: `${base}${SET_DEF.spec}`, checks: `${base}checks/${id}.md`},
         doc: p.doc, params: {},
         slots: Object.fromEntries(used.map(s => [s, {material: s, color: (mod.meta.colors ?? {})[s] ?? SLOTS[s].color}])),
         size, files, lods: lodInfo,
@@ -187,15 +226,7 @@ if (SET === 'kit') {
     console.log('kit_house', `${(bytes / 1024).toFixed(0)} KB`)
 }
 
-const manifest = SET === 'kit' ? {
-    name: 'threepipe building kit (set 2)', version: '1.0.0', generated: new Date().toISOString(), license: 'CC-BY-4.0',
-    note: 'A building kit on one grid (1 m; 2 m wall panels, 3.0 m storeys, 0.2 m walls), sized from the US residential code and standard products (kit-set.spec.md), built with the modelling command API from demos/props-set and checked by measurement, then assembled into a house to check that the pieces fit. Each GLB is one level of detail: one mesh per material slot, moving parts (the door, the lower sash, the shutter leaves) as child nodes at their pivot (extras.axis, extras.limits in rad; a slide has extras.dir), collision boxes in the root node extras. No live generator yet: the builders need the modelling plugins, which are not merged.',
-    gallery: `${base}kit-set-sheet.png`, props: items,
-} : {
-    name: 'threepipe shared props (set 1)', version: '1.0.0', generated: new Date().toISOString(), license: 'CC-BY-4.0',
-    note: 'Twelve generic props many game genres need (asset inventory, 2026-12-16), built with the modelling command API on the mesh kernel from demos/props-set (one builder per prop) and sized from standards and makers\' sheets (props-set.spec.md). Each GLB is one level of detail: one mesh per material slot with a plain standard material, moving parts as child nodes at their pivot (extras.axis, extras.limits in rad), collision boxes in the root node extras. No live generator yet: the builders need the modelling plugins, which are not merged.',
-    gallery: `${base}props-set-sheet.png`,
-    props: items,
-}
+const manifest = {name: SET_DEF.name, version: '1.0.0', generated: new Date().toISOString(), license: 'CC-BY-4.0',
+    note: SET_DEF.note, gallery: `${base}${SET_DEF.gallery}`, props: items}
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 1))
 console.log(`${items.length} props → ${path.join(out, 'manifest.json')}`)

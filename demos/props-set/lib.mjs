@@ -38,6 +38,12 @@ export const SLOTS = {
     'fabric-a': {color: '#2c6a4e', roughness: 0.8, metalness: 0},
     'fabric-b': {color: '#efe9dc', roughness: 0.8, metalness: 0},
     aluminium: {color: '#e9e8e4', roughness: 0.4, metalness: 0.3},
+    // street furniture (set 3)
+    led: {color: '#fff7e6', roughness: 0.2, metalness: 0, emissive: '#fff1d6', emissiveIntensity: 2},
+    'sign-green': {color: '#0b6b3a', roughness: 0.35, metalness: 0.1},
+    cloth: {color: '#2a4d8f', roughness: 0.85, metalness: 0},
+    'paint-white': {color: '#ecebe7', roughness: 0.45, metalness: 0.1},
+    'paint-red': {color: '#c62a22', roughness: 0.45, metalness: 0.1},
 }
 
 export const IN = 0.0254
@@ -49,6 +55,30 @@ export function signedArea(pts) {
         a += ax * by - bx * ay
     }
     return a / 2
+}
+
+/**
+ * A smooth path through `pts` (3D): a centripetal Catmull-Rom spline (Barry-Goldman form, alpha 0.5), `n` samples per
+ * span, the ends extended by reflecting their neighbours. It passes through every point, so hoses and cables keep their
+ * ends where they are attached.
+ */
+export function spline(pts, n) {
+    if (pts.length < 3 || n < 2) return pts
+    const P = [pts[0].map((v, i) => 2 * v - pts[1][i]), ...pts, pts.at(-1).map((v, i) => 2 * v - pts.at(-2)[i])]
+    const lerp = (a, b, ta, tb, t) => a.map((v, i) => ((tb - t) * v + (t - ta) * b[i]) / (tb - ta))
+    const out = [pts[0]]
+    for (let k = 1; k < P.length - 2; k++) {
+        const [p0, p1, p2, p3] = [P[k - 1], P[k], P[k + 1], P[k + 2]]
+        const d = (a, b) => Math.max(Math.sqrt(Math.hypot(...a.map((v, i) => v - b[i]))), 1e-6)
+        const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3)
+        for (let j = 1; j <= n; j++) {
+            const t = t1 + (t2 - t1) * j / n
+            const a1 = lerp(p0, p1, t0, t1, t), a2 = lerp(p1, p2, t1, t2, t), a3 = lerp(p2, p3, t2, t3, t)
+            const b1 = lerp(a1, a2, t0, t2, t), b2 = lerp(a2, a3, t1, t3, t)
+            out.push(lerp(b1, b2, t1, t2, t))
+        }
+    }
+    return out
 }
 
 /** A rounded rectangle outline centred on the origin: w x d, corner radius r, n segments per corner. */
@@ -78,6 +108,7 @@ export class Builder {
     run(c) { this.cmds.push(c); return c }
     add(name, slot, closed = true) {
         if (slot === null) return name // a cutter or helper: not a part, never exported
+        if (slot && !SLOTS[slot]) throw new Error(`${name}: slot '${slot}' is not in the palette (SLOTS)`)
         this.objects.push(name)
         if (slot) { if (!this.slots.has(slot)) this.slots.set(slot, []); this.slots.get(slot).push(name) }
         if (closed) this.checks.closed.push(name)
@@ -153,6 +184,8 @@ export class Builder {
 
     /** Consecutive parts along an axis leave gaps under `limit` (a guard's 4 in sphere rule). */
     gapsUnder(label, names, axis, limit) { (this.checks.gaps ??= []).push({label, names, axis, limit}) }
+    /** Consecutive parts along an axis leave gaps over `min` (they do not touch). */
+    gapsOver(label, names, axis, min) { (this.checks.gaps ??= []).push({label, names, axis, min}) }
 
     /**
      * An opening of `object` is exactly [min, max]: a box 0.25 mm inside it must not touch the object, one 0.5 mm
