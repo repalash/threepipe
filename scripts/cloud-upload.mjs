@@ -106,6 +106,8 @@ if (drive) {
 }
 
 let done = 0, failed = 0, base = ''
+// a/ files are served under a content-addressed folder (a/<sha256 prefix>/<name>): the server's URL, printed at the end
+const permanent = []
 // s/ b/ p/ and an a/ folder: many files per request (one key check for all); a bigger file, a/, drive:/ and the staff
 // buckets: one PUT per file
 const batched = drive ? [] : files.filter(f => (folder || /^[sbp]\//.test(f.remote)) && size(f) <= BATCH_BYTES)
@@ -119,6 +121,7 @@ const send1 = async({what, send}) => {
     try {
         const res = await send()
         if (!base && res[0]?.url) base = res[0].url.slice(0, res[0].url.length - res[0].path.length) // the files host
+        if (!folder && !drive) for (const r of res) if (r?.path?.startsWith('a/') && r.url) permanent.push(r.url)
         done += res.length
         console.log(`  ${done} / ${files.length}`)
     } catch (e) {
@@ -132,6 +135,7 @@ if (requests.length && !folder) await send1(requests[0])
 await parallel(folder ? requests : requests.slice(1), send1)
 console.log(`${done} of ${files.length} uploaded${failed ? `, ${failed} request(s) failed` : ''}`)
 if (folder) console.log(failed ? `\nRun it again to upload the rest of a/${folder.id}/` : `\nThe folder: ${folder.url}`)
+if (permanent.length) console.log(`\n${permanent.length > 1 ? 'The files' : 'The file'}:\n${permanent.map(u => `  ${u}`).join('\n')}`)
 if (drive) console.log(`\nThe item: ${api}/drive (${drive.folder}, ${drive.name}; private until you share it)`)
 if (flag('--preview') && !failed) {
     const examples = `${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/`
