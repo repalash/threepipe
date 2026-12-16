@@ -115,9 +115,10 @@ describe('WidgetStagePass: layers during a render', {timeout}, () => {
         const before = masks(o)
         pass.beginRender(o.s)
         const bit = BIT()
-        for (const k of ['widget', 'widgetMesh', 'widgetLine', 'byAssetType', 'byAssetTypeMesh', 'optIn', 'optInChild']) expect([k, o[k as 'widget'].layers.mask]).toEqual([k, bit])
-        // kept out with userData.widgetStage false (and its children), cameras, hidden subtrees, the normal objects
-        for (const k of ['keptOut', 'keptOutChild', 'cameraInWidget', 'hidden', 'hiddenMesh', 'normal', 's']) expect([k, o[k as 'widget'].layers.mask]).toEqual([k, before[k]])
+        // hidden widget parts too: a widget can show them during the render (TransformControlsGizmo, in updateMatrixWorld)
+        for (const k of ['widget', 'widgetMesh', 'widgetLine', 'byAssetType', 'byAssetTypeMesh', 'optIn', 'optInChild', 'hidden', 'hiddenMesh']) expect([k, o[k as 'widget'].layers.mask]).toEqual([k, bit])
+        // kept out with userData.widgetStage false (and its children), cameras, the normal objects
+        for (const k of ['keptOut', 'keptOutChild', 'cameraInWidget', 'normal', 's']) expect([k, o[k as 'widget'].layers.mask]).toEqual([k, before[k]])
         // not seen by the camera: no layer, so that the stage does not draw it either
         expect(o.otherLayer.layers.mask).toBe(0)
         // lights that the camera sees light the stage too
@@ -126,9 +127,28 @@ describe('WidgetStagePass: layers during a render', {timeout}, () => {
         // the camera of the render does not see them now, the stage camera does
         expect(o.widgetMesh.layers.test(o.camera.layers)).toBe(false)
         // meshes, lines, points and sprites that can draw
-        expect(pass.objectCount).toBe(5)
+        expect(pass.objectCount).toBe(6)
         pass.endRender()
         expect(masks(o)).toEqual(before)
+    })
+    test('a widget part shown during the render (the gizmo of another transform mode) is in the stage', () => {
+        const {pass} = stagePass()
+        const o = scene()
+        pass.beginRender(o.s)
+        o.hidden.visible = true // as TransformControlsGizmo.updateMatrixWorld does after a mode change
+        expect(o.hiddenMesh.layers.test(o.camera.layers)).toBe(false)
+        pass.endRender()
+    })
+    test('a render camera that sees every layer does not see the stage layer during the render', () => {
+        const {pass} = stagePass()
+        const o = scene()
+        o.camera.layers.enableAll()
+        const all = o.camera.layers.mask
+        pass.beginRender(o.s)
+        expect(o.widgetMesh.layers.test(o.camera.layers)).toBe(false)
+        expect(o.normal.layers.test(o.camera.layers)).toBe(true)
+        pass.endRender()
+        expect(o.camera.layers.mask).toBe(all)
     })
 
     test('nested renders move them once and the outer one puts them back', () => {

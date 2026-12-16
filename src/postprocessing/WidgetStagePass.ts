@@ -118,6 +118,9 @@ export class WidgetStagePass extends Pass implements IPipelinePass<'widgets'> {
 
     // the layers of the objects moved during a render (beginRender / endRender)
     private _renderDepth = 0
+    // the render camera whose mask left out the stage layer during a render, and its mask
+    private _camera0?: Camera
+    private _cameraMask0 = 0
     private readonly _moved: Object3D[] = []
     private readonly _movedMasks: number[] = []
     private _drawables = 0
@@ -161,7 +164,16 @@ export class WidgetStagePass extends Pass implements IPipelinePass<'widgets'> {
         // in WebXR the widgets are drawn in the render pass, as with the stage off (the stage draws one view)
         if (!this.enabled || this.renderManager.renderer?.xr?.isPresenting) return
         const camera = scene.renderCamera as Camera | undefined
-        this._collect(scene, false, camera ? camera.layers.mask : 1)
+        const cameraMask = camera ? camera.layers.mask : 1
+        this._collect(scene, false, cameraMask)
+        // a camera that sees every layer (layers.enableAll()) would still draw the widgets in the render pass: the stage
+        // layer is left out of its mask during the render (the pass draws with only that layer)
+        const bit = 1 << WidgetStagePass.LAYER
+        if (camera && (cameraMask & bit) !== 0) {
+            this._camera0 = camera
+            this._cameraMask0 = cameraMask
+            camera.layers.mask = cameraMask & ~bit
+        }
     }
 
     /** Puts back the layers that {@link beginRender} changed */
@@ -172,10 +184,17 @@ export class WidgetStagePass extends Pass implements IPipelinePass<'widgets'> {
         for (let i = 0; i < moved.length; i++) moved[i].layers.mask = masks[i]
         moved.length = 0
         masks.length = 0
+        if (this._camera0) {
+            this._camera0.layers.mask = this._cameraMask0
+            this._camera0 = undefined
+        }
     }
 
+    /**
+     * Sorts the scene into the stage. Hidden objects are sorted too: a widget can show some of its parts during the render
+     * (`TransformControlsGizmo` shows the handles of its mode in `updateMatrixWorld`), after this.
+     */
     private _collect(o: Object3D, inStage: boolean, cameraMask: number) {
-        if (!o.visible) return // not drawn, nor its children
         const own = o.userData?.widgetStage
         if (own === true || own === false) inStage = own
         else if (!inStage && ((o as IObject3D).isWidget || (o as IObject3D).assetType === 'widget')) inStage = true
