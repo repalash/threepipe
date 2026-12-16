@@ -224,9 +224,10 @@ void ptWalkStep(inout PtWalk w) {
     #endif
 }
 
-// volren sample_volumeDDA: the distance to the first real collision (delta tracking against the block majorants);
-// the throughput takes the albedo there
-bool ptSampleVolume(vec3 pos, vec3 dir, float tMax, out float t, inout vec3 throughput, inout uint seed) {
+// volren sample_volumeDDA: the distance to the first real collision (delta tracking against the block majorants)
+// and the albedo there
+bool ptSampleVolume(vec3 pos, vec3 dir, float tMax, out float t, out vec3 albedo, inout uint seed) {
+    albedo = vec3(0.0);
     vec2 nf = ptBox(pos, dir);
     nf.y = min(nf.y, tMax);
     t = nf.x;
@@ -248,7 +249,7 @@ bool ptSampleVolume(vec3 pos, vec3 dir, float tMax, out float t, inout vec3 thro
         t += tau / majorant;
         vec4 m = ptMedium(w.tp + w.td * t);
         if (ptRng(seed) * majorant < m.a * w.units) {
-            throughput *= m.rgb;
+            albedo = m.rgb;
             return true;
         }
         tau = -log(1.0 - ptRng(seed));
@@ -286,40 +287,160 @@ float ptTransmittance(vec3 pos, vec3 dir, inout uint seed) {
     return Tr;
 }
 
-// volren trace_path; the camera ray is limited to tMax (clip planes, opaque meshes). Alpha 0: the camera ray left the
-// volume without a collision
+// the scattering at a collision. Exposure Render (Kroes et al. 2012) picks a surface BRDF or the phase function at
+// random, the surface with the probability of the hybrid model; here that probability is the real-time hybrid's
+// (1 - exp(-gradientFactor |gradient per voxel|), all surface for surface shading, none for volume shading) and the
+// surface is the real-time surface shading (Lambert and the GGX of volSpecularGGX), so that the path tracer is the
+// ground truth of the same material
+vec3 volSpecularGGX(vec3 l, vec3 v, vec3 n, vec3 f0, float roughness);
+struct PtScatter {
+    bool surface;
+    vec3 n;         // the surface's normal, object space, on the side the path comes from
+    vec3 albedo;
+};
+PtScatter ptScatterAt(vec3 q, vec3 dir, vec3 albedo, inout uint seed) {
+    PtScatter s;
+    s.albedo = albedo;
+    s.surface = false;
+    s.n = -dir;
+    #if VOL_LIGHTING == 1 || VOL_LIGHTING == 3
+    vec3 g = volGradient(q); // per texture unit
+    if (dot(g, g) > 0.0) {
+        #if VOL_LIGHTING == 1
+        float w = 1.0;
+        #else
+        float w = 1.0 - exp(-uGradientFactor * length(g / uVolumeSize));
+        #endif
+        if (ptRng(seed) < w) {
+            s.surface = true;
+            s.n = normalize(volGradientToObject(g));
+            if (dot(s.n, dir) > 0.0) s.n = -s.n;
+        }
+    }
+    #endif
+    return s;
+}
+// GGX: the density of a half vector over the solid angle, as volSpecularGGX's D
+float ptGGXAlpha() { return ptSqr(max(uRoughness, 0.03)); }
+float ptGGXD(float nh) {
+    float a2 = ptSqr(ptGGXAlpha());
+    return a2 / (PT_PI * ptSqr(nh * nh * (a2 - 1.0) + 1.0));
+}
+// f times the cosine (surface) or the phase function (volume), with the albedo, for light arriving from wi and leaving
+// toward wo; and the pdf of ptSampleScatter for wi
+vec3 ptEvalScatter(PtScatter s, vec3 wo, vec3 wi, out float pdf) {
+    if (!s.surface) {
+        float p = ptPhaseHG(dot(wo, wi), uAnisotropy);
+        pdf = p;
+        return s.albedo * p;
+    }
+    float nl = dot(s.n, wi), nv = dot(s.n, wo);
+    if (nl <= 0.0 || nv <= 0.0) { pdf = 0.0; return vec3(0.0); }
+    vec3 h = normalize(wi + wo);
+    float nh = max(dot(s.n, h), 0.0);
+    // half Lambert (cosine), half GGX (its half vector, reflected: the Jacobian 1 / (4 wo.h))
+    pdf = 0.5 * nl / PT_PI + 0.5 * ptGGXD(nh) * nh / (4.0 * max(dot(wo, h), 1e-6));
+    return (s.albedo / PT_PI + volSpecularGGX(wi, wo, s.n, vec3(0.04 * uSpecular), uRoughness)) * nl;
+}
+vec3 ptSampleScatter(PtScatter s, vec3 dir, inout uint seed) {
+    vec2 u = ptRng2(seed);
+    if (!s.surface) return ptSamplePhaseHG(dir, uAnisotropy, u);
+    if (ptRng(seed) < 0.5) {
+        // cosine weighted around the normal
+        float r = sqrt(u.x), phi = 2.0 * PT_PI * u.y;
+        return ptAlign(s.n, vec3(r * cos(phi), r * sin(phi), sqrt(max(0.0, 1.0 - u.x))));
+    }
+    // a GGX half vector (Walter et al. 2007), the view reflected on it
+    float a2 = ptSqr(ptGGXAlpha());
+    float cosT = sqrt((1.0 - u.x) / (1.0 + (a2 - 1.0) * u.x));
+    float sinT = sqrt(max(0.0, 1.0 - cosT * cosT)), phi = 2.0 * PT_PI * u.y;
+    vec3 h = ptAlign(s.n, vec3(sinT * cos(phi), sinT * sin(phi), cosT));
+    return reflect(dir, h);
+}
+
+// the light of the scene's lights at a collision (three.js light uniforms, in view space), with the transmittance
+// toward each; delta lights, so no multiple importance sampling
+vec3 ptSceneLights(PtScatter s, vec3 pos, vec3 wo, inout uint seed) {
+    vec3 L = vec3(0.0);
+    #if NUM_DIR_LIGHTS > 0 || NUM_POINT_LIGHTS > 0 || NUM_SPOT_LIGHTS > 0
+    vec3 posView = (modelViewMatrix * vec4(pos, 1.0)).xyz;
+    IncidentLight light;
+    float pdf;
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+        getDirectionalLightInfo(directionalLights[i], light);
+        if (!light.visible) continue;
+        vec3 wi = normalize(uWorldToObject * inverseTransformDirection(light.direction, viewMatrix));
+        vec3 f = ptEvalScatter(s, wo, wi, pdf);
+        if (any(greaterThan(f, vec3(0.0)))) L += f * light.color * ptTransmittance(pos, wi, seed);
+    }
+    #endif
+    #if NUM_POINT_LIGHTS > 0
+    for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+        getPointLightInfo(pointLights[i], posView, light);
+        if (!light.visible) continue;
+        vec3 wi = normalize(uWorldToObject * inverseTransformDirection(light.direction, viewMatrix));
+        vec3 f = ptEvalScatter(s, wo, wi, pdf);
+        if (any(greaterThan(f, vec3(0.0)))) L += f * light.color * ptTransmittance(pos, wi, seed);
+    }
+    #endif
+    #if NUM_SPOT_LIGHTS > 0
+    for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+        getSpotLightInfo(spotLights[i], posView, light);
+        if (!light.visible) continue;
+        vec3 wi = normalize(uWorldToObject * inverseTransformDirection(light.direction, viewMatrix));
+        vec3 f = ptEvalScatter(s, wo, wi, pdf);
+        if (any(greaterThan(f, vec3(0.0)))) L += f * light.color * ptTransmittance(pos, wi, seed);
+    }
+    #endif
+    return L;
+}
+
+// volren trace_path, with the scattering of ptScatterAt and the scene's lights; the camera ray is limited to tMax
+// (clip planes, opaque meshes). Alpha 0: the camera ray left the volume without a collision
 vec4 volPathTrace(vec3 pos, vec3 dir, float tMax) {
     uint seed = ptTea(uint(uPtSeed) * uint(gl_FragCoord.y * uPtResolution.x + gl_FragCoord.x) + 1u, uint(frameCount), 32u);
     vec3 L = vec3(0.0), throughput = vec3(1.0);
     bool freePath = true;
     int nPaths = 0;
     float t, fP = 0.0;
-    float g = uAnisotropy;
     for (int b = 0; b < 1024; b++) {
-        if (!ptSampleVolume(pos, dir, b == 0 ? tMax : 1e20, t, throughput, seed)) break;
+        vec3 albedo;
+        if (!ptSampleVolume(pos, dir, b == 0 ? tMax : 1e20, t, albedo, seed)) break;
         pos += t * dir;
-        // the environment, by next event estimation
+        vec3 wo = -dir;
+        PtScatter sc = ptScatterAt(volObjectToTex(pos), dir, albedo, seed);
+        // the scene's lights and the environment, by next event estimation
+        L += throughput * ptSceneLights(sc, pos, wo, seed);
         if (uPtEnvReady > 0.5) {
             vec3 wiWorld;
             vec4 LePdf = ptSampleEnvironment(ptRng2(seed), wiWorld);
             if (LePdf.w > 0.0) {
                 vec3 wi = normalize(uWorldToObject * wiWorld);
-                float f = ptPhaseHG(dot(-dir, wi), g);
-                float mis = ptPowerHeuristic(LePdf.w, f);
-                float Tr = ptTransmittance(pos, wi, seed);
-                L += throughput * mis * f * Tr * LePdf.rgb / LePdf.w;
+                float pdfS;
+                vec3 f = ptEvalScatter(sc, wo, wi, pdfS);
+                if (any(greaterThan(f, vec3(0.0)))) {
+                    float mis = ptPowerHeuristic(LePdf.w, pdfS);
+                    L += throughput * mis * f * ptTransmittance(pos, wi, seed) * LePdf.rgb / LePdf.w;
+                }
             }
         }
         if (++nPaths >= uPtBounces) { freePath = false; break; }
+        // the next direction: the throughput takes f over its pdf
+        vec3 wi = ptSampleScatter(sc, dir, seed);
+        float pdfS;
+        vec3 f = ptEvalScatter(sc, wo, wi, pdfS);
+        if (pdfS <= 0.0 || all(equal(f, vec3(0.0)))) { freePath = false; break; }
+        throughput *= f / pdfS;
+        fP = pdfS;
+        dir = wi;
         float rr = ptLuma(throughput);
         if (rr < 0.1) {
             float prob = 1.0 - rr;
             if (ptRng(seed) < prob) { freePath = false; break; }
             throughput /= 1.0 - prob;
         }
-        vec3 scatter = ptSamplePhaseHG(dir, g, ptRng2(seed));
-        fP = ptPhaseHG(dot(-dir, scatter), g);
-        dir = scatter;
     }
     if (nPaths == 0) return vec4(0.0);
     if (freePath && uPtEnvReady > 0.5) {

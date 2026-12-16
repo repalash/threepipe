@@ -62,6 +62,38 @@ describe('VolumeMaterial lightModel pathtrace', () => {
     })
 })
 
+describe('the path tracer\'s material', () => {
+    test('a collision is a surface with the real-time hybrid\'s probability, shaded as the real-time surface', () => {
+        const g = flat(pathtraceGLSL)
+        expect(g).toContain('floatw=1.0-exp(-uGradientFactor*length(g/uVolumeSize));')
+        expect(g).toContain('return(s.albedo/PT_PI+volSpecularGGX(wi,wo,s.n,vec3(0.04*uSpecular),uRoughness))*nl;')
+        // the mixture's pdf: half cosine, half GGX half vectors reflected
+        expect(g).toContain('pdf=0.5*nl/PT_PI+0.5*ptGGXD(nh)*nh/(4.0*max(dot(wo,h),1e-6));')
+        // the scene's lights by next event estimation
+        expect(g).toContain('L+=throughput*ptSceneLights(sc,pos,wo,seed);')
+    })
+
+    test('the GGX half vectors follow D(h) cos(theta_h)', () => {
+        // the sampling of ptSampleScatter: cos theta = sqrt((1 - u) / (1 + (a2 - 1) u)); its density over cos theta is
+        // 2 pi D cos theta (per solid angle D cos theta)
+        const a2 = 0.4 ** 4
+        const D = (c: number) => a2 / (Math.PI * (c * c * (a2 - 1) + 1) ** 2)
+        const N = 400000, bins = new Float64Array(20)
+        let s = 3
+        for (let i = 0; i < N; i++) {
+            const u = (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32
+            const c = Math.sqrt((1 - u) / (1 + (a2 - 1) * u))
+            bins[Math.min(19, Math.floor(c * 20))]++
+        }
+        for (let b = 10; b < 20; b++) {
+            // the expected count: the integral of 2 pi D(c) c over the bin
+            let e = 0
+            for (let k = 0; k < 200; k++) { const c = (b + (k + 0.5) / 200) / 20; e += 2 * Math.PI * D(c) * c / 200 / 20 }
+            expect(Math.abs(bins[b] / N - e)).toBeLessThan(5 * Math.sqrt(e / N) + 1e-4)
+        }
+    })
+})
+
 describe('the path tracer\'s sampling of the environment', () => {
     // the importance pyramid of a map: each level the mean of its children (PathEnvironment)
     function pyramid(level0: number[][]) {

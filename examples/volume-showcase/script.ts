@@ -27,6 +27,8 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: false,
+    // half float buffers: the path traced light averages hundreds of frames, which 8-bit RGBM rounds away
+    rgbm: false,
     // heavy for the software renderer of the screenshot tests
     renderScale: window.TESTING ? 0.5 : 'auto',
     // the temporal filter (with the G-buffer it reads) averages the noise of the march while the head turns
@@ -178,7 +180,7 @@ async function init() {
         {type: 'slider', label: 'Cut', property: [state, 'cut'], bounds: [0, 1], stepSize: 0.01, onChange: applyCut},
         {type: 'checkbox', label: 'Turn', icon: 'rotate-3d', property: [state, 'turn'], onChange: () => controls.autoRotate = state.turn},
         {type: 'dropdown', label: 'Studio', property: [state, 'studio'], children: (Object.keys(studioLightingRigs) as StudioLightingName[]).map(value => ({label: studioLightingRigs[value].name, value})), onChange: applyStudio},
-        {type: 'dropdown', label: 'Light', property: [state, 'light'], children: ['cinematic', 'standard'].map(label => ({label})), onChange: applyLook},
+        {type: 'dropdown', label: 'Light', property: [state, 'light'], children: ['cinematic', 'standard', 'pathtrace'].map(label => ({label})), onChange: applyLook},
         {type: 'checkbox', label: 'Shadows', property: [state, 'shadows'], onChange: applyLook},
     ]
     createExampleCard(viewer, {

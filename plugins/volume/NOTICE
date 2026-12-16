@@ -127,3 +127,7 @@ src/shaders/pathtrace.ts, src/derived/PathEnvironment.ts
   3rd ed., InfiniteAreaLight (method). Ratio tracking: J. Novak, A. Selle and W. Jarosz, "Residual Ratio Tracking for
   Estimating Attenuation in Participating Media", SIGGRAPH Asia 2014 (method). The block walk: J. Amanatides and
   A. Woo, "A Fast Voxel Traversal Algorithm for Ray Tracing", Eurographics 1987 (method).
+  The hybrid scattering (a surface BRDF or the phase function at each collision, picked at random by the gradient)
+  follows Exposure Render, T. Kroes, F. H. Post and C. P. Botha, PLoS ONE 2012,
+  https://github.com/ThomasKroes/exposure-render, Copyright (C) 2011 Thomas Kroes, GNU General Public License v3.
+  GGX sampling: B. Walter et al., "Microfacet Models for Refraction through Rough Surfaces", EGSR 2007 (method).
