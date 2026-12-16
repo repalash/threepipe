@@ -364,17 +364,17 @@ describe('RenderBatchingPlugin', {timeout}, () => {
         expect(drawnMatrix(still[1]).elements[12]).toBeCloseTo(1)
         const batch = still[0].drawnBy as any
         // the static members are not read in a frame without a change
-        let reads = 0
+        const reads = {n: 0}
         for (const o of still) {
             const w = o.matrixWorld
             Object.defineProperty(o, 'matrixWorld', {configurable: true, get: () => {
-                reads++
+                reads.n++
                 return w
             }})
         }
         viewer.scene.updateMatrixWorld()
         p._sync()
-        expect(reads).toBe(0)
+        expect(reads.n).toBe(0)
         // moved in code, its world matrix updated by hand: not seen until a change is signalled
         still[1].position.x = 20
         still[1].updateMatrixWorld()
@@ -385,7 +385,7 @@ describe('RenderBatchingPlugin', {timeout}, () => {
         expect(drawnMatrix(still[1]).elements[12]).toBeCloseTo(1)
         viewer.scene.dispatchEvent({type: 'sceneUpdate'})
         p._sync()
-        expect(reads).toBeGreaterThan(0)
+        expect(reads.n).toBeGreaterThan(0)
         expect(drawnMatrix(still[1]).elements[12]).toBeCloseTo(20)
         expect(still[1].drawnBy).toBe(batch)
         // and refresh()
@@ -435,11 +435,11 @@ function lodTree(x: number, z: number, geo: BufferGeometry[], mat: any[], hyster
 }
 
 /** The instance matrices of the first count instances of an InstancedMesh, as strings, sorted */
-function instances(mesh: any) {
+function instances(batch: any) {
     const out: string[] = []
     const m = new Matrix4()
-    for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, m)
+    for (let i = 0; i < batch.count; i++) {
+        batch.getMatrixAt(i, m)
         out.push(m.elements.map((v: number) => v.toFixed(3)).join(','))
     }
     return out.sort()
@@ -621,6 +621,50 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
         expect(b.levels[0].parts[0].count).toBe(1)
     })
 
+    test('a level over maxTriangles is left to three.js: its copies are shown, culled and drawn by three.js, the other levels batched', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = geo(), m = mat()
+        // level 0 of two triangles, over maxTriangles 1
+        const big = new BufferGeometry()
+        big.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), 3))
+        big.setIndex([0, 1, 2, 2, 1, 3])
+        const trees = [0, 1, 2].map(i => {
+            const t = lodTree(i * 2, 0, [big, g[1], g[2]], m, 0)
+            return t
+        })
+        modelRoot.add(...trees)
+        const camera = scene.mainCamera as PerspectiveCamera
+        camera.position.set(0, 0, 5)
+        camera.updateMatrixWorld(true)
+        const p = makePlugin(viewer, x => x.maxTriangles = 1)
+        step(p, viewer)
+        expect(p.batchedLodCount).toBe(3)
+        const b = p._lodBatches[0]
+        expect(b.levels.map((l: any) => l.own)).toEqual([true, false, false])
+        expect(b.levels[0].parts.length).toBe(0)
+        for (const t of trees) {
+            expect(t.levels[0].object.children[0].drawnBy ?? null).toBe(null) // three.js draws it
+            expect(t.levels[1].object.drawnBy).toBe(b.levels[1].parts[0])
+            expect(t.proxiedSubtree).toBe(false) // walked: the renderer updates it and draws level 0
+        }
+        expect(modelRoot.proxiedSubtree).toBe(false)
+        // near: level 0, shown for three.js; nothing in the batch's instances
+        expect(Array.from(b.level)).toEqual([0, 0, 0])
+        expect(trees.every(t => t.levels[0].object.visible && !t.levels[1].object.visible)).toBe(true)
+        expect(b.levels[1].parts[0].count).toBe(0)
+        // far: level 1 in the batch, level 0 hidden
+        camera.position.set(0, 0, 30)
+        camera.updateMatrixWorld(true)
+        p._sync()
+        expect(Array.from(b.level)).toEqual([1, 1, 1])
+        expect(b.levels[1].parts[0].count).toBe(3)
+        expect(trees.every(t => !t.levels[0].object.visible && t.levels[1].object.visible)).toBe(true)
+        // a LOD with no level batched is not an LOD batch
+        p.maxTriangles = 0
+        step(p, viewer)
+        expect(p.batchedLodCount).toBe(0)
+    })
+
     test('a level change uploads only the instances that changed', () => {
         const {viewer, modelRoot, scene} = makeViewer()
         const g = geo(), m = mat()
@@ -675,6 +719,7 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
         expect(p.batchedLodCount).toBe(2)
         trees[0].traverse(o => expect(o.drawnBy ?? null).toBe(null))
         expect(trees[0].proxiedSubtree).toBe(false)
+        // trees[0]: its transparent level is left to three.js, which makes it another key (alone: not batched)
         // the meshes of the manual LOD: no other mesh has their key (those of the copies are in the LOD batch)
         manual.traverse(o => expect(o.drawnBy ?? null).toBe(null))
         // a copy that turns autoUpdate off leaves its batch

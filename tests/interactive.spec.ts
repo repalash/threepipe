@@ -2865,3 +2865,26 @@ test('render-batching-world', async({page}, testInfo) => {
     // the render above starts the progressive frames again: wait until they are done
     await screenshotMatch(page, testInfo, 'valley', {waitConvergence: true})
 })
+
+test('render-batching-showcase', async({page}, testInfo) => {
+    test.slow() // scans of millions of triangles and software WebGL
+    await expect(page).toHaveTitle('Render Batching: Scanned Worlds')
+    // the cove at a low density (window.TESTING), without post-processing: the cliff walls, ships and a share of the rocks
+    const s = await page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const p = v.getPlugin('RenderBatchingPlugin')
+        let lods = 0, own = 0
+        v.scene.modelRoot.traverse((o: any) => {
+            if (o.isLOD) lods++
+        })
+        for (const b of p._lodBatches) for (const l of b.levels) if (l.own) own++
+        return {stats: (window as any).showcaseStats, batches: p.batchCount, batchedLods: p.batchedLodCount, lods, own}
+    })
+    expect(s.stats.scene).toBe('cove')
+    expect(s.stats.scans).toBeGreaterThan(15)
+    expect(s.lods).toBeGreaterThan(80)
+    // nearly every copy is in an LOD batch; the near levels of the scans (over maxTriangles) are left to three.js
+    expect(s.batchedLods / s.lods).toBeGreaterThan(0.85)
+    expect(s.own).toBeGreaterThan(0)
+    await screenshotMatch(page, testInfo, 'cove', {waitConvergence: true})
+})

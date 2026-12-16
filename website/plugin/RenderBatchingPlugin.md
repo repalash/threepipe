@@ -13,6 +13,7 @@ next:
 
 [Example](https://threepipe.org/examples/#render-batching/) &mdash;
 [Open world example](https://threepipe.org/examples/#render-batching-world/) &mdash;
+[Scanned worlds example](https://threepipe.org/examples/#render-batching-showcase/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/rendering/RenderBatchingPlugin.ts) &mdash;
 [API Reference](https://threepipe.org/docs/classes/RenderBatchingPlugin.html)
 
@@ -69,7 +70,7 @@ Copies of a three.js `LOD` (with `autoUpdate` and two levels or more) whose leve
 
 A level may be empty (an `Object3D` with no mesh): the copy is not drawn past that distance, as ground cover in a game. The copies keep `getCurrentLevel()` and the visibility of their levels as `LOD.update` sets them.
 
-A LOD that cannot be batched (a level with a transparent or selected mesh, a light, a hidden part) is left to three.js, and none of its meshes is batched on its own: the LOD shows and hides them every frame.
+A level with a mesh that cannot be batched (more than `maxTriangles`, as the near levels of a dense scan, or transparent) is left to three.js: it culls and draws each copy at that level, and the other levels are batched. Near copies are few and heavy, so culling each one is worth its draw call; far copies are many and light, and go in the batches. A LOD that cannot be batched at all (a light, a hidden or selected part, no batchable level) is left to three.js, and none of its meshes is batched on its own: the LOD shows and hides them every frame.
 
 ```typescript
 const tree = new LOD()
@@ -83,6 +84,8 @@ for (const p of positions) {
 }
 // the copies are batched by level
 ```
+
+The `render-batching-showcase` example builds scenes of dense photogrammetry in this way: Poly Haven scans of 1 to 17 million triangles (cliffs, rocks, trees, ships), each as a LOD of four levels made by `npm run assets -- scan-lods` (meshoptimizer: 600k, 120k, 24k and 5k triangles; foliage thinned by leaf instead of simplified), placed thousands of times. Each level's switching distance is where its triangles would be about 2 pixels on screen.
 
 ## Static subtrees
 
