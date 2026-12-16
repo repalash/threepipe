@@ -27,6 +27,7 @@ import {
     SSAAPlugin,
     SSAOPlugin,
     ThreeViewer,
+    TonemapPlugin,
     Vector3,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
@@ -135,7 +136,7 @@ interface AssetEntry {url: string, from: string, authors: string[], triangles: n
 let manifest: Record<string, AssetEntry> = {}
 
 /** A scan's four levels as a LOD, and its size (from its farthest level) */
-interface Kit {name: string, lod: LOD, size: Vector3, radius: number}
+interface Kit {name: string, lod: LOD, box: Box3, size: Vector3, radius: number}
 const kits = new Map<string, Promise<Kit>>()
 const counts = {objects: 0, triangles0: 0}
 
@@ -149,7 +150,8 @@ function kit(name: string): Promise<Kit> {
             o.removeFromParent()
             return o
         }))
-        const size = new Box3().setFromObject(levels[3]).getSize(new Vector3())
+        const box = new Box3().setFromObject(levels[3])
+        const size = box.getSize(new Vector3())
         const radius = size.length() / 2
         const lod = new LOD()
         lod.name = name
@@ -159,7 +161,9 @@ function kit(name: string): Promise<Kit> {
         const boxArea = 2 * (size.x * size.y + size.y * size.z + size.z * size.x)
         const area = Math.min(surfaceArea(levels[3]), boxArea)
         const tris = manifest[name]?.levels ?? [600000, 120000, 24000, 5000]
-        const distances = [0, 4, 12, 30].map((f, l) => l ? Math.max(f * radius, Math.sqrt(area / tris[l]) * PIXEL_DISTANCE) : 0)
+        // three.js measures from the LOD's origin: plus the radius, so the nearest part of a wide scan (a cliff scaled to
+        // hundreds of metres) is at that distance at least
+        const distances = [0, 4, 12, 30].map((f, l) => l ? radius + Math.max(f * radius, Math.sqrt(area / tris[l]) * PIXEL_DISTANCE) : 0)
         levels.forEach((o, l) => lod.addLevel(o, distances[l], 0.1))
         // small scans (grass, moss, ferns, pebbles) cast no shadow, as in games: thousands of them in every cascade
         lod.traverse(m => {
@@ -167,7 +171,7 @@ function kit(name: string): Promise<Kit> {
             m.castShadow = radius > 1.2
             m.receiveShadow = true
         })
-        return {name, lod, size, radius}
+        return {name, lod, box, size, radius}
     })())
     return k
 }
@@ -314,7 +318,7 @@ async function buildCove(): Promise<Built> {
         return land * (1 - o) + (-9 + 2 * fbm(x / 40, z / 40, 3)) * o
     }
     const ground = terrain(1400, 300, height, (_x, y, _z, slope, c) => {
-        c.set('#c9b48a') // sand
+        c.set('#a8936f') // sand
         c.lerp(new Color('#8a8a6a'), smooth(6, 12, y)) // above the beach
         c.lerp(new Color('#5f7040'), smooth(30, 40, y) * (1 - smooth(0.35, 0.6, slope))) // grass on the top
         c.lerp(new Color('#6e6458'), smooth(0.35, 0.6, slope)) // rock
@@ -332,14 +336,18 @@ async function buildCove(): Promise<Built> {
     // the walls: the cliff scans (wide, about 10 m tall, facing +z) scaled 3.5 to 5 times, turned to face the cove,
     // overlapping in two rows up the slope
     const walls = [c4, c2, c1, c4]
-    for (const [r0, pieces, y0] of [[R + 42, 30, 0.1], [R + 66, 26, 0.35]] as const) {
+    // the first row's faces at the back of the beach, tall (scaled 5 to 6.5: faces of 55 to 70 m), the second row's
+    // behind it, sunk deeper. A scan is placed by its face (its +z side), the rest of it reaching back into the land
+    for (const [front, pieces, y0, s0, s1] of [[R + 22, 30, 0.05, 5, 6.5], [R + 60, 26, 0.35, 3.5, 5]] as const) {
         for (let i = 0; i < pieces; i++) {
             const a = (i + rand(-0.3, 0.3)) / pieces * Math.PI * 2
-            const x = Math.sin(a) * r0, z = Math.cos(a) * r0
-            if (open(x, z) > 0.55) continue
+            const fx = Math.sin(a) * front, fz = Math.cos(a) * front
+            if (open(fx, fz) > 0.55) continue
             const k = pick(walls)
-            const scale = rand(3.5, 5)
-            place(cliffs, k, x, height(x, z) - k.size.y * scale * y0, z, a + Math.PI + rand(-0.25, 0.25), scale)
+            const scale = rand(s0, s1)
+            const back = front + k.box.max.z * scale
+            const x = Math.sin(a) * back, z = Math.cos(a) * back
+            place(cliffs, k, x, height(fx, fz) - k.box.min.y * scale - k.size.y * scale * y0, z, a + Math.PI + rand(-0.15, 0.15), scale)
         }
     }
     // the shore: flat rock shelves at the waterline, rocks on the beach
@@ -395,13 +403,13 @@ async function buildCove(): Promise<Built> {
         views: {
             'Cove': {position: [0, 70, 330], target: [0, 10, -40]},
             'Beach': {position: [px * 0.92, 6, pz * 0.92], target: [0, 4, 60]},
-            'Cliffs': {position: [-60, 3, -120], target: [-150, 30, -150]},
-            'Fort': {position: [fx * 0.8, height(fx * 0.8, fz * 0.8) + 12, fz * 0.8], target: [0, 0, 120]},
+            'Cliffs': {position: [-20, 4, -40], target: [-150, 35, -170]},
+            'Fort': {position: [fx * 1.25, height(fx * 1.25, fz * 1.25) + 25, fz * 1.25], target: [0, 0, 60]},
         },
         path: [[0, 70, 360], [60, 30, 180], [80, 8, 40], [20, 5, -80], [-100, 6, -100], [-150, 20, 40], [-60, 60, 180], [0, 90, 300]],
         sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/belfast_sunset_puresky_2k.hdr', relief: ['coast_sand_01', 4],
         sunColor: '#ffc48a', sunIntensity: 3.4,
-        fog: ['#c6b2a0', 0.0012], exposure: 1,
+        fog: ['#c6b2a0', 0.0012], exposure: 0.85,
     }
 }
 
@@ -440,7 +448,7 @@ async function buildForest(): Promise<Built> {
     for (let i = 0; i < many(9000); i++) {
         const r = Math.sqrt(rng()) * 100, a = rng() * Math.PI * 2
         const x = 20 + Math.sin(a) * r, z = 30 + Math.cos(a) * r
-        const k = (clearing(x, z) ? pick([grass1, grass2, grass2, fern]) : pick([moss, fern, fern, branches, grass1]))()
+        const k = (clearing(x, z) ? pick([grass1, grass2, grass2, fern]) : pick([moss, moss, fern, fern, branches, grass1]))()
         place(floor, k, x, height(x, z), z, rng() * Math.PI * 2, rand(0.7, 1.4))
     }
     const y = (x: number, z: number) => height(x, z)
@@ -453,7 +461,7 @@ async function buildForest(): Promise<Built> {
             'Hill': {position: [300, y(300, 300) + 25, 300], target: [0, 0, 0]},
         },
         path: [[300, y(300, 300) + 30, 300], [150, y(150, 150) + 8, 150], [60, y(60, 70) + 2, 70], [20, y(20, 30) + 1.8, 30], [-40, y(-40, -30) + 2, -30], [-130, y(-130, -100) + 2, -100], [-250, y(-250, -200) + 25, -200]],
-        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr', relief: ['forest_ground_04', 3],
+        sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr', relief: ['forest_leaves_02', 2.5],
         sunColor: '#ffe2b8', sunIntensity: 3.2,
         fog: ['#aebfc8', 0.004], exposure: 1.15, shadows: [250, 3],
     }
@@ -470,7 +478,7 @@ async function buildCanyon(): Promise<Built> {
         return floor + wall
     }
     const ground = terrain(1600, 320, height, (_x, y, _z, slope, c) => {
-        c.set('#b5946c') // sand on the floor
+        c.set('#a3845f') // sand on the floor
         c.lerp(new Color('#5f5852'), smooth(3, 12, y)) // grey rock up the walls, as the scans
         c.lerp(new Color('#4c4641'), smooth(0.35, 0.7, slope) * 0.6)
         c.lerp(new Color('#a08a6c'), smooth(150, 180, y)) // the plateau
@@ -513,7 +521,7 @@ async function buildCanyon(): Promise<Built> {
     const patch = (x: number, z: number) => fbm(x / 45 + 3, z / 45 + 9, 3)
     for (let i = 0; i < many(9000); i++) {
         const x = rand(-760, 760), z = bend(x) + rand(-W + 3, W - 3)
-        if (patch(x, z) < 0.55) continue
+        if (patch(x, z) < 0.5) continue
         place(plants, pick(pick(plantKits)), x, height(x, z), z, rng() * Math.PI * 2, rand(0.8, 1.5))
     }
     const [fort] = await Promise.all(['modular_fort_01'].map(kit))
@@ -524,14 +532,15 @@ async function buildCanyon(): Promise<Built> {
         views: {
             'Canyon': {position: [-260, y(-260) + 14, bend(-260)], target: [0, 30, bend(0)]},
             'Floor': {position: [40, y(40) + 0.5, bend(40) - 15], target: [140, 8, bend(140)]},
-            'Rim': {position: [0, 190, bend(0) + 200], target: [60, 20, bend(60)]},
+            // above the middle of the floor, higher than the walls, looking down the canyon
+            'Above': {position: [-60, 210, bend(-60)], target: [220, 10, bend(220)]},
             'Ruins': {position: [90, y(90) + 3, bend(90) + 20], target: [150, 10, bend(150) - 10]},
         },
         path: [-500, -350, -200, -80, 40, 160, 300, 450].map((x, i) => [x, y(x) + (i === 0 || i === 7 ? 60 : 10), bend(x)]),
         // Goegap, Namaqualand: where the rock and plant scans were made
         sky: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/goegap_2k.hdr', relief: ['gravelly_sand', 4],
         sunColor: '#fff0dc', sunIntensity: 4.2,
-        fog: ['#d8c6aa', 0.0013], exposure: 0.95,
+        fog: ['#d8c6aa', 0.0013], exposure: 0.88,
     }
 }
 
@@ -650,7 +659,10 @@ async function init() {
 
     const env = await viewer.setEnvironmentMap(built.sky, {setBackground: true})
     viewer.scene.fog = new FogExp2(...built.fog)
-    viewer.renderManager.renderer.toneMappingExposure = built.exposure
+    // the tonemap pass sets the renderer's exposure from its own
+    const tonemap = viewer.getPlugin(TonemapPlugin)
+    if (tonemap) tonemap.exposure = built.exposure
+    else viewer.renderManager.renderer.toneMappingExposure = built.exposure
     const sun = new DirectionalLight2(built.sunColor, built.sunIntensity)
     // the light where the sky's sun is, so the shadows fall the way the sky says
     sun.position.copy(built.sun ?? brightestDirection(env) ?? new Vector3(0.4, 0.6, 0.5)).normalize().multiplyScalar(600)
@@ -691,6 +703,8 @@ async function init() {
         cam.setDirty()
     }
     setView(Object.values(built.views)[0])
+    // for scripts and tests: the views and a way to show one
+    ;(window as any).showcase = {views: built.views, setView}
 
     const stats = {scene: sceneName, objects: counts.objects, triangles0: counts.triangles0, scans: kits.size, load: Math.round(loadMs)}
     ;(window as any).showcaseStats = stats
