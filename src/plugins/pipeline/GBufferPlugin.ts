@@ -86,8 +86,8 @@ export class GBufferPlugin
     /**
      * The key of the variant for a source material: what changes the program of a GBufferMaterial drawing it. Cached
      * until the material's version or its extensions change (three.js needs `needsUpdate` after adding or removing a map
-     * too; set it after changing the userData flags read here). The extensions are compared one by one: registering or
-     * unregistering one does not change the version.
+     * too; set it after changing the userData flags read here). The extensions are compared one by one too: setting
+     * `materialExtensions` directly does not change the version (registering or unregistering one does).
      */
     protected _variantKey(m: IMaterial) {
         const exts = m.materialExtensions || []

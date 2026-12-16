@@ -59,7 +59,7 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/gaussian-splatting
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/gaussian-splatting
 [0.2.6]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-gaussian-splatting-0.2.6
 [0.2.5]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-gaussian-splatting-0.2.5
 [0.2.4]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-gaussian-splatting-0.2.4

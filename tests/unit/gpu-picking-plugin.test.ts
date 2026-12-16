@@ -61,7 +61,15 @@ function setup(camera: Camera) {
     camera.position.set(0, 0, 10)
     camera.updateMatrixWorld(true)
 
-    const scene = {modelRoot, mainCamera: camera, overrideMaterial: null as any}
+    // RootScene.flushSceneBounds: a near/far refit waiting for the next frame, applied by the flush (pendingFar)
+    const scene = {modelRoot, mainCamera: camera, overrideMaterial: null as any, pendingFar: null as number | null,
+        flushSceneBounds() {
+            if (this.pendingFar === null) return false
+            const cam = camera as PerspectiveCamera
+            cam.far = this.pendingFar
+            this.pendingFar = null
+            return true
+        }}
     const clearColor = new Color(0x336699)
     const state = {target: 'screen' as any, clearAlpha: 0.5, renders: 0, layerMeshes: [] as string[], flatNormal: null as boolean | null}
     const renderer = {
@@ -132,7 +140,7 @@ function setup(camera: Camera) {
     const viewer = {canvas: {clientWidth: W, clientHeight: H}, scene, renderManager: {renderer}, addEventListener: () => undefined, removeEventListener: () => undefined} as any
     const plugin = new tp.GPUPickingPlugin()
     plugin.onAdded(viewer)
-    return {plugin, near, far, state, clearColor, renderer, camera}
+    return {plugin, near, far, state, clearColor, renderer, camera, scene}
 }
 
 /** The front hit of a three.js raycast through a canvas point, for comparison */
@@ -354,6 +362,19 @@ describe('GPUPickingPlugin', () => {
         expect(near.layers.isEnabled(tp.GPUPickingPlugin.Layer)).toBe(false)
         expect(far.layers.isEnabled(tp.GPUPickingPlugin.Layer)).toBe(true)
         expect(plugin.lastPickMs).toBeGreaterThanOrEqual(0)
+    })
+
+    test('a pick right after a scene change uses the near/far planes for it (the scene bounds are flushed first)', () => {
+        const camera = new PerspectiveCamera(50, W / H, 0.1, 20)
+        const {plugin, scene} = setup(camera)
+        // an object added far away: the automatic far plane grows at the next flush (before the next frame)
+        scene.pendingFar = 500
+        let farAtRender = 0
+        const r = (plugin as any)._viewer.renderManager.renderer
+        const render = r.render
+        r.render = (s: any, cam: PerspectiveCamera) => { farAtRender = cam.far; return render(s, cam) }
+        plugin.pick(W / 2, H / 2)
+        expect(farAtRender).toBe(500)
     })
 
     test('disabled: no render, null', () => {

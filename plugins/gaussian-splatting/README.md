@@ -2,7 +2,7 @@
 
 [threepipe](https://threepipe.org/) plugin to load and render [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files (`.spz`, `.splat`, `.ksplat`, `.sog`, `.ply`, and `.rad` streamed with level of detail), with [Spark](https://sparkjs.dev) (MIT License, World Labs) bundled in.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/gaussian-splatting) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/gaussian-splatting) &mdash;
 [Examples](https://threepipe.org/examples/?q=splat#splat-load/) &mdash;
 [API Reference](https://threepipe.org/docs/)
 
