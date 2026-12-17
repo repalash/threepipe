@@ -70,6 +70,7 @@
     "cloud:upload": "node scripts/cloud-upload.mjs",
     "cloud:upload-preview": "node scripts/cloud-upload.mjs --preview",
     "assets:inventory": "node scripts/asset-inventory.mjs",
+    "assets:ledger": "node scripts/asset-ledger.mjs",
     "test": "npm run test:unit && npm run test:e2e",
     "docs": "npx typedoc --skipErrorChecking --hostedBaseUrl https://threepipe.org/docs/ && npm run website:build",
     "docs-plugins": "turbo run docs --filter=./plugins/*",

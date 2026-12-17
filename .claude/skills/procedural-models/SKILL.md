@@ -62,7 +62,11 @@ proportions eyeballed from perspective photos, details pasted on as flat sticker
    `npm run cloud:upload` to `p/<set>-set/v<n>/`.
 7. **Catalog**: a list in `scripts/sample-assets/lists/<set>.json`, previews rendered and uploaded, rows written
    (needs the admin token: ask). Then set the assets' inventory status to `done` with their model ids.
-8. **Record**: the spec's "As built" numbers, open items in `issues/open/`, the stream doc.
+8. **Record**: the spec's "As built" numbers, open items in `issues/open/`, the stream doc, and one ledger line
+   per set or model: `npm run assets:ledger -- record --assets <ids> --set <set> --method <method> --outcome
+   <success|flawed|blocked|manual> --run tmp/props-set/<id> … --minutes … --tool-calls … --tokens-out … --note "…"`
+   (agent numbers from the session's own usage: `get_session`, `list_events`). Report:
+   https://files.threepipe.org/p/asset-factory/ledger.md (`npm run assets:ledger -- report --push`).
 
 Details, commands and where the modelling stack is: `references/kernel-pipeline.md`.
 
