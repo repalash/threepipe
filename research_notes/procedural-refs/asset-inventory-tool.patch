@@ -1,0 +1,187 @@
+--- asset-inventory.orig.mjs	2026-12-17 21:54:54.389026824 +0000
++++ asset-inventory.mjs	2026-12-17 22:13:34.418016788 +0000
+@@ -27,6 +27,13 @@
+ //            signature: [leaf ids]}. year: first release (early access counts); v1: the 1.0 year when later; early_access: still in it.
+ //            needs names whole branches or single assets; signature lists the assets that make the genre recognisable.
+ //   styles:  art styles genres use ({id, name, about, geometry, materials, games}); packs: reference asset packs.
++//   How things are made (any node, group or asset; a group's values hold for its children unless they set their own):
++//            method: [method ids], the first is the main one; how: one line (why that method, the hard parts);
++//            refs: [reference ids]. An asset that places others (a forest, a city block) lists them in uses: [node ids].
++//   methods: the method vocabulary ({id, name, about}). references: what to make things from ({id, name, kind, licence,
++//            url, use, covers?, runtime?, status?}); kind: library, paper, spec, book, dataset, tool, asset-pack;
++//            use: port, wrap, source (take the files as they are), reference, avoid. eras: style sets of a period or culture ({id, name, region?, period?, about,
++//            refs?}) that keep a set of buildings, characters and props consistent.
+ 
+ import fs from 'node:fs'
+ import os from 'node:os'
+@@ -41,7 +48,9 @@
+ const ENV_FILE = path.join(os.homedir(), '.config/threepipe-cloud/.env')
+ const STATUS = ['idea', 'planned', 'wip', 'done']
+ const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+-const NODE_KEYS = new Set(['id', 'name', 'note', 'children', 'variants', 'status', 'models', 'procedural'])
++const NODE_KEYS = new Set(['id', 'name', 'note', 'children', 'variants', 'status', 'models', 'procedural', 'method', 'how', 'refs', 'uses'])
++const REF_KINDS = ['library', 'paper', 'spec', 'book', 'dataset', 'tool', 'asset-pack']
++const REF_USES = ['port', 'wrap', 'source', 'reference', 'avoid']
+ const GENRE_KEYS = new Set(['id', 'name', 'group', 'about', 'camera', 'styles', 'games', 'pattern', 'needs', 'signature', 'note'])
+ 
+ const args = process.argv.slice(2)
+@@ -186,6 +195,35 @@
+     if (!Number.isInteger(doc.revision) || doc.revision < 0) errors.push('revision must be a whole number')
+     if (!Array.isArray(doc.library)) errors.push('library must be a list')
+     const nodes = new Map()
++    const methodIds = new Set()
++    for (const m of doc.methods || []) {
++        if (!ID.test(m.id ?? '') || methodIds.has(m.id)) errors.push(`methods: bad or repeated id "${m.id}"`)
++        if (!m.name || !m.about) errors.push(`method ${m.id}: name and about needed`)
++        methodIds.add(m.id)
++    }
++    const refIds = new Set()
++    for (const r of doc.references || []) {
++        const where = `reference ${r.id}`
++        if (!ID.test(r.id ?? '') || refIds.has(r.id)) errors.push(`references: bad or repeated id "${r.id}"`)
++        refIds.add(r.id)
++        for (const k of ['name', 'licence', 'url']) if (!r[k]) errors.push(`${where}: ${k} missing`)
++        if (!REF_KINDS.includes(r.kind)) errors.push(`${where}: kind must be one of ${REF_KINDS.join(', ')}`)
++        if (!REF_USES.includes(r.use)) errors.push(`${where}: use must be one of ${REF_USES.join(', ')}`)
++        if (r.url && !/^https?:\/\//.test(r.url)) errors.push(`${where}: url must be http(s)`)
++    }
++    const checkRefs = (where, refs) => {
++        if (refs === undefined) return
++        if (!Array.isArray(refs)) return errors.push(`${where}: refs must be a list of reference ids`)
++        for (const r of refs) if (!refIds.has(r)) errors.push(`${where}: unknown reference "${r}"`)
++    }
++    const eraIds = new Set()
++    for (const e of doc.eras || []) {
++        if (!ID.test(e.id ?? '') || eraIds.has(e.id)) errors.push(`eras: bad or repeated id "${e.id}"`)
++        eraIds.add(e.id)
++        if (!e.name || !e.about) errors.push(`era ${e.id}: name and about needed`)
++        checkRefs(`era ${e.id}`, e.refs)
++    }
++    const uses = []
+     const visit = (node, trail) => {
+         const where = [...trail, node?.id ?? '?'].join(' > ')
+         if (!node || typeof node !== 'object') return errors.push(`${where}: not an object`)
+@@ -194,6 +232,17 @@
+         else nodes.set(node.id, {node, where})
+         if (!node.name || typeof node.name !== 'string') errors.push(`${where}: name missing`)
+         for (const k of Object.keys(node)) if (!NODE_KEYS.has(k) && !k.startsWith('x-')) warnings.push(`${where}: unknown field "${k}"`)
++        if (node.method !== undefined) {
++            if (!Array.isArray(node.method) || !node.method.length) errors.push(`${where}: method must be a non-empty list of method ids`)
++            else for (const m of node.method) if (!methodIds.has(m)) errors.push(`${where}: unknown method "${m}"`)
++        }
++        if (node.how !== undefined && typeof node.how !== 'string') errors.push(`${where}: how must be text`)
++        checkRefs(where, node.refs)
++        if (node.uses !== undefined) {
++            if (node.children !== undefined) errors.push(`${where}: uses is for assets, not groups`)
++            else if (!Array.isArray(node.uses)) errors.push(`${where}: uses must be a list of node ids`)
++            else uses.push([where, node.uses])
++        }
+         if (node.children !== undefined) {
+             if (!Array.isArray(node.children) || !node.children.length) return errors.push(`${where}: children must be a non-empty list (leave it out for an asset)`)
+             stats.groups++
+@@ -210,6 +259,20 @@
+         if (node.procedural !== undefined && (typeof node.procedural !== 'object' || Array.isArray(node.procedural))) errors.push(`${where}: procedural must be an object`)
+     }
+     for (const n of doc.library || []) visit(n, [])
++    for (const [where, ids] of uses) for (const id of ids) if (!nodes.has(id)) errors.push(`${where}: uses unknown node "${id}"`)
++    // every asset should know how it is made, from itself or a group above it
++    const unmethodical = []
++    const visitMethod = (node, inherited) => {
++        const m = node.method ?? inherited
++        if (node.children) node.children.forEach(c => visitMethod(c, m))
++        else if (!m) unmethodical.push(node.id)
++    }
++    if (doc.methods?.length) for (const n of doc.library || []) visitMethod(n, undefined)
++    if (unmethodical.length) warnings.push(`${unmethodical.length} assets have no method (first: ${unmethodical.slice(0, 5).join(', ')})`)
++    const usedRefs = new Set([...(doc.eras || []).flatMap(e => e.refs || [])])
++    const collect = n => { (n.refs || []).forEach(r => usedRefs.add(r)); (n.children || []).forEach(collect) }
++    ;(doc.library || []).forEach(collect)
++    for (const r of refIds) if (!usedRefs.has(r)) warnings.push(`reference ${r}: not used by any node or era`)
+ 
+     const styleIds = new Set()
+     for (const s of doc.styles || []) {
+@@ -272,8 +335,22 @@
+     }, 0)]))
+     const statusOf = n => n.status || 'idea'
+     const mark = n => ({done: ' ✅', wip: ' 🚧', planned: ' 📌'})[statusOf(n)] || ''
++    const nodeById = new Map()
++    const index_ = n => { nodeById.set(n.id, n); (n.children || []).forEach(index_) }
++    doc.library.forEach(index_)
++    // the method an asset is made with: its own, or the nearest group's
++    const methodOf = id => {
++        for (let n = nodeById.get(id); n; n = parents.get(n.id)) if (n.method) return n.method
++        return undefined
++    }
++    const refById = new Map((doc.references || []).map(r => [r.id, r]))
++    const refLinks = refs => (refs || []).map(id => refById.get(id)).filter(Boolean).map(r => `[${r.name}](${r.url})`).join(', ')
++    const methodTag = n => n.method ? ` \`[${n.method.join(' + ')}]\`` : ''
+     const leafLine = (n, withCount) => {
+-        const bits = [`**${n.name}**${mark(n)} \`${n.id}\``]
++        const bits = [`**${n.name}**${mark(n)} \`${n.id}\`${methodTag(n)}`]
++        if (n.uses?.length) bits.push(`uses: ${n.uses.map(u => findName(doc, u)).join(', ')}`)
++        if (n.how) bits.push(n.how)
++        if (n.refs?.length) bits.push(`refs: ${refLinks(n.refs)}`)
+         if (n.variants?.length) bits.push(n.variants.join(', '))
+         if (n.models?.length) bits.push(`models: ${n.models.map(m => `\`${m}\``).join(' ')}`)
+         if (withCount) bits.push(`${genresOf.get(n.id).length} genres, score ${scoreOf.get(n.id)}`)
+@@ -284,7 +361,8 @@
+     const tree = (nodes, depth, keep, withCount) => nodes.filter(keep).map(n => {
+         const pad = '  '.repeat(depth)
+         if (!n.children) return `${pad}- ${leafLine(n, withCount)}`
+-        return `${pad}- ${n.name}${n.note ? ` _(${n.note})_` : ''}\n` + tree(n.children, depth + 1, keep, withCount)
++        const extra = [n.how, n.refs?.length ? `refs: ${refLinks(n.refs)}` : ''].filter(Boolean).join(' · ')
++        return `${pad}- ${n.name}${methodTag(n)}${n.note ? ` _(${n.note})_` : ''}${extra ? ` — ${extra}` : ''}\n` + tree(n.children, depth + 1, keep, withCount)
+     }).join('\n')
+     const counts = l => {
+         const done = l.filter(n => statusOf(n) === 'done').length
+@@ -296,6 +374,7 @@
+ 
+     const index = [`# Asset inventory\n`, head, doc.about ? doc.about + '\n' : '',
+         `${counts(leaves)}, in ${doc.library.length} top-level groups, for ${doc.genres.length} genres. ✅ done, 🚧 in progress, 📌 planned.\n`,
++        doc.methods?.length ? `How each kind is made: [methods](methods.md) · what to make it from: [references](references.md)${doc.eras?.length ? ' · consistent style sets: [eras and cultures](eras.md)' : ''}.\n` : '',
+         `## Genres\n`,
+         '| Genre | Games | Look | Assets |', '|---|---|---|---|',
+         ...doc.genres.map(g => {
+@@ -315,6 +394,42 @@
+     ].join('\n')
+ 
+     const pages = {'index.md': index}
++    if (doc.methods?.length) {
++        const byMethod = new Map(doc.methods.map(m => [m.id, []]))
++        for (const l of leaves) {
++            const m = methodOf(l.id)
++            if (m) byMethod.get(m[0])?.push(l)
++        }
++        const without = leaves.filter(l => !methodOf(l.id))
++        // the groups (and assets) that set a method themselves, per main method
++        const setters = new Map(doc.methods.map(m => [m.id, []]))
++        const walkSet = n => { if (n.method) setters.get(n.method[0])?.push(n); (n.children || []).forEach(walkSet) }
++        doc.library.forEach(walkSet)
++        pages['methods.md'] = [`# How each kind of asset is made\n`, head, `[Back to the inventory](index.md)\n`,
++            '| Method | About | Assets |', '|---|---|---|',
++            ...doc.methods.map(m => `| **${m.name}** \`${m.id}\` | ${m.about} | ${byMethod.get(m.id).length} |`),
++            without.length ? `\n${without.length} assets have no method yet.\n` : '',
++            ...doc.methods.map(m => [`\n## ${m.name}\n`, ...setters.get(m.id).map(n =>
++                `- **${n.name}** \`${n.id}\`${n.method.length > 1 ? ` (also ${n.method.slice(1).join(', ')})` : ''}${n.children ? `, ${leaves.filter(l => ancestry(l.id).includes(n.id)).length} assets` : ''}${n.how ? `: ${n.how}` : ''}${n.refs?.length ? ` · ${refLinks(n.refs)}` : ''}`)].join('\n')),
++            ''].join('\n')
++        const usedBy = new Map()
++        const walkRefs = n => { for (const r of n.refs || []) usedBy.set(r, [...(usedBy.get(r) || []), n.name]); (n.children || []).forEach(walkRefs) }
++        doc.library.forEach(walkRefs)
++        for (const e of doc.eras || []) for (const r of e.refs || []) usedBy.set(r, [...(usedBy.get(r) || []), e.name])
++        const cell = v => String(v ?? '').replace(/\|/g, '\\|')
++        pages['references.md'] = [`# References\n`, head, `[Back to the inventory](index.md)\n`,
++            'Libraries, papers, specs, books and datasets to make assets from. Use: port (rewrite on our stack), wrap (call it), source (take its files as they are), reference (read for numbers or ideas), avoid (licence or quality).\n',
++            ...REF_KINDS.map(k => {
++                const rs = (doc.references || []).filter(r => r.kind === k)
++                if (!rs.length) return ''
++                return [`\n## ${k[0].toUpperCase() + k.slice(1)}s\n`, '| Reference | Licence | Use | Runtime | Status | Covers | Used by |', '|---|---|---|---|---|---|---|',
++                    ...rs.map(r => `| [${cell(r.name)}](${r.url}) | ${cell(r.licence)} | ${r.use} | ${cell(r.runtime)} | ${cell(r.status)} | ${cell(r.covers)} | ${cell((usedBy.get(r.id) || []).join(', '))} |`)].join('\n')
++            }), ''].join('\n')
++        if (doc.eras?.length) pages['eras.md'] = [`# Eras and cultures\n`, head, `[Back to the inventory](index.md)\n`,
++            'Style sets that keep a set of buildings, characters and props consistent, as strategy games do per civilisation.\n',
++            '| Era or culture | Region | Period | About | References |', '|---|---|---|---|---|',
++            ...doc.eras.map(e => `| **${cell(e.name)}** \`${e.id}\` | ${cell(e.region)} | ${cell(e.period)} | ${cell(e.about)} | ${refLinks(e.refs)} |`), ''].join('\n')
++    }
+     for (const g of doc.genres) {
+         const needed = new Set(leaves.filter(l => genresOf.get(l.id).includes(g.id)).map(l => l.id))
+         for (const id of [...needed]) for (const a of ancestry(id)) needed.add(a)

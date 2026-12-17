@@ -1,0 +1,1522 @@
+{
+ "groups": {
+  "vegetation": {
+   "method": [
+    "generator",
+    "layout"
+   ],
+   "how": "most plants are one botanical kernel (skeleton + organs) with species presets; scenes are layouts of them; hard: sharing one kernel across trees, shrubs, flowers, crops without it turning into SpeedTree",
+   "refs": [
+    "casmo-tree-js",
+    "abop-1990",
+    "weber-penn-1995",
+    "poly-haven"
+   ]
+  },
+  "trees": {
+   "method": [
+    "generator"
+   ],
+   "how": "one tree generator (Weber-Penn levels + space-colonization/self-organising option) makes all real species as presets; LOD0-2 from one skeleton + far billboard/blob; hard: leaf cards that look good at 3 LODs, wind, bark UVs on branch joins, species look from few params",
+   "refs": [
+    "casmo-tree-js",
+    "ez-tree",
+    "three-treegenerator",
+    "weber-penn-1995",
+    "runions-2007",
+    "palubicki-2009",
+    "sapling",
+    "speedtree"
+   ]
+  },
+  "broadleaf": {
+   "method": [
+    "generator"
+   ],
+   "how": "14 species are presets of the tree kernel; Casmo tree.js already has oak, maple, birch, beech, cherry, chestnut, baobab, olive and fruit trees; hard: willow droop, banyan aerial roots, linden/poplar silhouettes; seasonal leaf colour + bare winter state",
+   "refs": [
+    "casmo-tree-js",
+    "ez-tree",
+    "weber-penn-1995",
+    "palubicki-2009",
+    "tree-gen",
+    "poly-haven",
+    "proctree-js",
+    "megascans-fab"
+   ]
+  },
+  "conifer": {
+   "method": [
+    "generator"
+   ],
+   "how": "monopodial whorls: simple rule-based generator (Weber-Penn shape ratios) with needle-cluster cards; hard: needles at LOD0 without millions of tris; cypress/juniper columnar forms; redwood scale",
+   "refs": [
+    "casmo-tree-js",
+    "ez-tree",
+    "weber-penn-1995",
+    "sapling",
+    "modular-tree",
+    "poly-haven"
+   ]
+  },
+  "tropical": {
+   "method": [
+    "generator"
+   ],
+   "how": "not branch-recursive like broadleaf: palms, bananas, bamboo, tree-ferns are axis + crown-of-leaves models (Hallé architectures) — a second small generator; hard: frond/leaf blade geometry with splits and droop; bamboo culm nodes; mangrove/banyan prop roots",
+   "refs": [
+    "halle-1978",
+    "abop-1990",
+    "sapling",
+    "casmo-tree-js",
+    "poly-haven"
+   ]
+  },
+  "arid": {
+   "method": [
+    "generator"
+   ],
+   "how": "acacia/mesquite are tree-kernel presets (flat crown, zig-zag branches); joshua and dragon tree are dichotomous forks with leaf rosettes (Hallé Leeuwenberg model); hard: leaf rosettes at tips; thorny small leaves read as texture not geometry",
+   "refs": [
+    "casmo-tree-js",
+    "halle-1978",
+    "weber-penn-1995",
+    "poly-haven"
+   ]
+  },
+  "special-trees": {
+   "method": [
+    "generator"
+   ],
+   "how": "same tree kernel with leaves off, broken/pruned branches, char/snow material layers; hard: broken-end caps, hollow trunks, believable char shader",
+   "refs": [
+    "palubicki-2009",
+    "ez-tree",
+    "poly-haven",
+    "ambientcg"
+   ]
+  },
+  "stylized-trees": {
+   "method": [
+    "generator"
+   ],
+   "how": "tiny generators: trunk + primitive crown (sphere/cone/voxel stack) with noise and spherical normals for toon shading; hard: consistent style across sets; fluffy look needs normal tricks not geometry",
+   "refs": [
+    "quaternius-stylized-nature",
+    "kenney-nature-kit",
+    "quaternius-ultimate-nature",
+    "fluffy-tree-thread",
+    "casmo-tree-js"
+   ]
+  },
+  "fantasy-trees": {
+   "method": [
+    "generator",
+    "graph"
+   ],
+   "how": "tree kernel with extreme params (giant scale, twisted trunks, emissive organs) + graph for crystal clusters; mushroom tree is a fungi-generator scaled up; hard: art direction more than algorithm; emissive/translucent materials; world-tree scale needs LOD + walkable roots",
+   "refs": [
+    "casmo-tree-js",
+    "palubicki-2009",
+    "runions-2007",
+    "space-colonization-js",
+    "lindenmayer",
+    "webb-space-colonization"
+   ]
+  },
+  "shrubs": {
+   "method": [
+    "generator"
+   ],
+   "how": "shrub = many stems from the ground (tree kernel with no trunk) + leaf/flower/berry organs; lavender and heather are dense spike clumps; hard: dense foliage at low cost; flowers and berries as instanced organs; tumbleweed is a sphere-packed twig ball",
+   "refs": [
+    "casmo-tree-js",
+    "ez-tree",
+    "abop-1990",
+    "lindenmayer",
+    "poly-haven"
+   ]
+  },
+  "ground-cover": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "single tufts are tiny generators (blade strips); at scale grass is a GPU instanced-blade shader, not baked meshes; hard: millions of blades, wind, LOD, trampling; matching baked tuft and runtime field look",
+   "refs": [
+    "quick-grass",
+    "wohllaib-2021",
+    "three-grass-demo",
+    "al-ro-grass",
+    "codrops-fluffy-grass",
+    "poly-haven",
+    "terra-grass"
+   ]
+  },
+  "flowers": {
+   "method": [
+    "generator"
+   ],
+   "how": "one flower generator from botanical structure: floral diagram (whorl counts) + inflorescence type + petal shape curves; species are presets; hard: petal shape and curl, many-petal roses, orchid zygomorphy; flower-bed is a layout",
+   "refs": [
+    "ijiri-2005",
+    "abop-1990",
+    "vogel-1979",
+    "nonflowers",
+    "procedural-flower",
+    "quaternius-stylized-nature"
+   ]
+  },
+  "succulents": {
+   "method": [
+    "generator"
+   ],
+   "how": "phyllotaxis on a body: ribs + areoles by spiral packing (saguaro, barrel); pads/segments by L-system (prickly pear, cholla); rosettes (agave, aloe, yucca); hard: spines as instanced micro-geometry or alpha cards; rosette leaf curl",
+   "refs": [
+    "fowler-1992",
+    "vogel-1979",
+    "abop-1990",
+    "poly-haven"
+   ]
+  },
+  "aquatic-plants": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "kelp/seagrass are ribbon chains with a current-sway vertex shader; water-lily a pad+flower generator; algae a surface shader/decal; hard: underwater motion; nothing open and good found for kelp specifically",
+   "refs": [
+    "abop-1990",
+    "quick-grass",
+    "wohllaib-2021"
+   ]
+  },
+  "fungi": {
+   "method": [
+    "generator"
+   ],
+   "how": "lathe profile (cap, gills, stem, volva) + spots; cluster = small layout; glowing = emissive variant; hard: gills detail at LOD0; no dedicated open library found — write it",
+   "refs": [
+    "abop-1990",
+    "poly-haven",
+    "quaternius-stylized-nature"
+   ]
+  },
+  "climbers": {
+   "method": [
+    "simulation",
+    "generator"
+   ],
+   "how": "climbers must grow over a host mesh (wall, trellis, tree): particle/turtle growth with adhesion + gravity, then leaf instancing; hard: host-mesh collision and adhesion; hanging curtains; baked variants need a canonical host",
+   "refs": [
+    "casmo-tree-js",
+    "haedrich-2017",
+    "ivygen",
+    "runions-2007"
+   ]
+  },
+  "potted": {
+   "method": [
+    "kit",
+    "generator"
+   ],
+   "how": "pot (lathe generator) + soil + plant from the plant generators; bonsai is a tree-kernel preset with pruning; hard: houseplant leaf shapes (monstera fenestration); bonsai styling rules",
+   "refs": [
+    "poly-haven",
+    "ez-tree",
+    "casmo-tree-js",
+    "abop-1990"
+   ]
+  },
+  "fantasy-plants": {
+   "method": [
+    "generator",
+    "graph"
+   ],
+   "how": "recombine organ generators (traps, bulbs, tentacles) under a graph; emissive variants; hard: art direction; avoid looking like noise",
+   "refs": [
+    "abop-1990",
+    "lindenmayer",
+    "nonflowers",
+    "casmo-tree-js"
+   ]
+  },
+  "agriculture": {
+   "method": [
+    "generator",
+    "layout",
+    "one-off"
+   ],
+   "how": "crops are plant generators with a growth-stage parameter; fields are layouts; props are one-offs with real dimensions; hard: consistent growth stages across 13 crops; real sizes for pens and tools",
+   "refs": [
+    "bbch-2018",
+    "fao-2011",
+    "quaternius-crops",
+    "quaternius-farm"
+   ]
+  },
+  "crops": {
+   "method": [
+    "generator",
+    "layout"
+   ],
+   "how": "each crop is a plant generator whose stage param follows BBCH codes (seeded, sprout, growing, ripe, harvested); fields are row layouts; hard: 13 morphologies (grass cereals, vines, bushes, root crops); stage continuity; row instancing at field scale",
+   "refs": [
+    "bbch-2018",
+    "openalea-adel",
+    "lpy",
+    "abop-1990",
+    "quaternius-crops",
+    "instanced-mesh"
+   ]
+  },
+  "field-elements": {
+   "method": [
+    "one-off",
+    "generator"
+   ],
+   "how": "mostly simple props: hay bale/haystack/trough/beehive as dimensioned generators; scarecrow and feed-sack one-off; plowed-field and ditch are terrain patches; hard: straw look (shader + cards); plowed furrows as displacement not geometry",
+   "refs": [
+    "tamu-ento-100",
+    "fao-2011",
+    "quaternius-farm",
+    "poly-haven",
+    "ambientcg"
+   ]
+  },
+  "livestock-pens": {
+   "method": [
+    "kit",
+    "generator"
+   ],
+   "how": "fences, planks, posts, roofs on a grid; coop/sty/hutch/stall are kit assemblies with size params from FAO dimensions; hard: sizes per animal; weathered wood variety",
+   "refs": [
+    "fao-2011",
+    "quaternius-farm",
+    "ambientcg"
+   ]
+  },
+  "farm-tools": {
+   "method": [
+    "one-off",
+    "source"
+   ],
+   "how": "handheld tools are simple one-offs (lathe handles + blade/bucket shapes); take CC0 scans where they exist; hard: era variants (wooden vs steel); nothing procedural needed",
+   "refs": [
+    "poly-haven",
+    "quaternius-farm",
+    "ambientcg"
+   ]
+  },
+  "willow": {
+   "method": [
+    "generator"
+   ],
+   "how": "broadleaf preset with long pendulous terminal branches (gravitropism < 0)",
+   "refs": [
+    "weber-penn-1995",
+    "sapling"
+   ]
+  },
+  "banyan": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "aerial roots drop from branches and thicken into pillar trunks: grow-down pass after the crown",
+   "refs": [
+    "halle-1978"
+   ]
+  },
+  "mangrove": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "stilt/prop roots arching from trunk into water; same grow-down pass as banyan",
+   "refs": [
+    "halle-1978"
+   ]
+  },
+  "palm": {
+   "method": [
+    "generator"
+   ],
+   "how": "single axis (Corner model), ringed trunk, frond arcs with leaflets; coconut lean",
+   "refs": [
+    "halle-1978",
+    "sapling"
+   ]
+  },
+  "bamboo": {
+   "method": [
+    "generator",
+    "layout"
+   ],
+   "how": "culm with nodes and leaf sprays; usually shipped as a clump layout",
+   "refs": [
+    "halle-1978",
+    "abop-1990"
+   ]
+  },
+  "tumbleweed": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "twig ball by space colonization inside a sphere; rolls with physics at runtime",
+   "refs": [
+    "runions-2007"
+   ]
+  },
+  "meadow-patch": {
+   "method": [
+    "layout"
+   ],
+   "how": "tufts + flowers scattered with Poisson density",
+   "refs": [
+    "poisson-disk-sampling",
+    "quick-grass"
+   ]
+  },
+  "moss": {
+   "method": [
+    "shader"
+   ],
+   "how": "a ground/bark material with a shell or decal layer, not a mesh",
+   "refs": [
+    "ambientcg",
+    "poly-haven"
+   ]
+  },
+  "flower-bed": {
+   "method": [
+    "layout"
+   ],
+   "how": "bed edge + flower presets in rows or clumps",
+   "refs": [
+    "poisson-disk-sampling",
+    "ijiri-2005"
+   ]
+  },
+  "algae": {
+   "method": [
+    "shader"
+   ],
+   "how": "surface film or decal on water/rock",
+   "refs": [
+    "ambientcg"
+   ]
+  },
+  "crystal-tree": {
+   "method": [
+    "graph"
+   ],
+   "how": "crystal clusters (prisms with pointed caps) along a tree skeleton",
+   "refs": [
+    "lindenmayer"
+   ]
+  },
+  "plowed-field": {
+   "method": [
+    "shader",
+    "layout"
+   ],
+   "how": "furrow displacement/normal on a terrain patch + clod scatter",
+   "refs": [
+    "ambientcg"
+   ]
+  },
+  "irrigation-ditch": {
+   "method": [
+    "kit"
+   ],
+   "how": "channel segments that follow a spline, with gates",
+   "refs": [
+    "fao-2011"
+   ]
+  },
+  "compost-heap": {
+   "method": [
+    "simulation",
+    "one-off"
+   ],
+   "how": "pile of debris settled by rigid-body drop, then decimated",
+   "refs": [
+    "ambientcg"
+   ]
+  },
+  "feed-sack": {
+   "method": [
+    "simulation"
+   ],
+   "how": "cloth/soft-body sack filled and settled",
+   "refs": [
+    "ambientcg"
+   ]
+  },
+  "beehive": {
+   "method": [
+    "generator"
+   ],
+   "how": "stacked Langstroth boxes from spec sizes: deep/medium/shallow + lid + stand",
+   "refs": [
+    "tamu-ento-100"
+   ]
+  },
+  "hay-bale": {
+   "method": [
+    "generator"
+   ],
+   "how": "square or round bale with straw cards/shader; strings",
+   "refs": [
+    "ambientcg"
+   ]
+  },
+  "bucket": {
+   "method": [
+    "source"
+   ],
+   "how": "CC0 wooden buckets exist",
+   "refs": [
+    "poly-haven"
+   ]
+  },
+  "watering-can": {
+   "method": [
+    "source"
+   ],
+   "how": "CC0 metal watering can exists",
+   "refs": [
+    "poly-haven"
+   ]
+  }
+ },
+ "references": [
+  {
+   "id": "casmo-tree-js",
+   "name": "tree.js (@casmo/tree.js)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/Casmo/tree.js",
+   "use": "wrap",
+   "runtime": "JS/TS, three.js >=0.187 WebGPURenderer + TSL (falls back to WebGL2)",
+   "status": "npm 1.1.0, 2026-12-11 (1.0 rename is weeks old)",
+   "covers": "29 tree species (oak, birch, beech, cherry, chestnut, baobab, olive, maple, cedar, juniper, pine, spruce, redwood…), 2 shrubs (rose, hydrangea), 6 climbers (ivy, wisteria…) that grow over host meshes; 7 styles (low-poly…painterly); growth, season, wind; instanced forests; Plant Definition JSON; glTF export"
+  },
+  {
+   "id": "ez-tree",
+   "name": "EZ-Tree",
+   "kind": "library",
+   "licence": "MIT (code; bark/leaf texture sources unverified)",
+   "url": "https://github.com/dgreenheck/ez-tree",
+   "use": "port",
+   "runtime": "JS, three.js",
+   "status": "npm 1.1.0 2026-01-15; last commit 2026-07-16",
+   "covers": "parametric trees and bushes, presets ash/aspen/oak/pine/bush/trellis, seed, LODs from one skeleton, raw branch+leaf geometry"
+  },
+  {
+   "id": "three-treegenerator",
+   "name": "three.js TreeGenerator (examples/jsm/generators)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/mrdoob/three.js/blob/master/examples/jsm/generators/TreeGenerator.js",
+   "use": "port",
+   "runtime": "JS, three.js r185+ (material uses three/webgpu TSL)",
+   "status": "in three 0.187.0, 2026-10-30",
+   "covers": "branch skeleton only: pipe-model radii, golden-angle roll, phototropism, droop, root flare, seed"
+  },
+  {
+   "id": "three-forestgenerator",
+   "name": "three.js ForestGenerator",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/mrdoob/three.js/blob/master/examples/jsm/generators/ForestGenerator.js",
+   "use": "port",
+   "runtime": "JS, three.js r185+ (TSL)",
+   "status": "in three 0.187.0, 2026-10-30",
+   "covers": "500k blob trees on a terrain in one instanced draw; altitude/slope/density-mask placement; stochastic distance cull"
+  },
+  {
+   "id": "proctree-js",
+   "name": "proctree.js",
+   "kind": "library",
+   "licence": "BSD-3-Clause-style (header of proctree.js)",
+   "url": "https://github.com/supereggbert/proctree.js",
+   "use": "reference",
+   "runtime": "JS",
+   "status": "last commit 2017-12-28; npm proctree 0.1.1 2017",
+   "covers": "classic SnappyTree parametric trunk + twig cards"
+  },
+  {
+   "id": "lindenmayer",
+   "name": "lindenmayer",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/nylki/lindenmayer",
+   "use": "wrap",
+   "runtime": "JS",
+   "status": "npm 1.5.4 2020-06-12; last commit 2024-07-03",
+   "covers": "parametric, stochastic, context-sensitive L-systems; string rewriting only (we write the 3D turtle)"
+  },
+  {
+   "id": "space-colonization-js",
+   "name": "space-colonization (npm)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/nicknikolov/space-colonization",
+   "use": "reference",
+   "runtime": "JS",
+   "status": "npm 0.2.0 2016-11-14 (dormant)",
+   "covers": "3D space-colonization skeleton growth"
+  },
+  {
+   "id": "webb-space-colonization",
+   "name": "2D space colonization experiments (Jason Webb)",
+   "kind": "tool",
+   "licence": "CC BY-NC-SA 4.0",
+   "url": "https://github.com/jasonwebb/2d-space-colonization-experiments",
+   "use": "avoid",
+   "runtime": "JS",
+   "status": "last commit 2025-11-27",
+   "covers": "2D venation/branching demos, attractor shapes, obstacles"
+  },
+  {
+   "id": "tree-gen",
+   "name": "tree-gen (Weber-Penn for Blender)",
+   "kind": "tool",
+   "licence": "GPL-3.0",
+   "url": "https://github.com/friggog/tree-gen",
+   "use": "reference",
+   "runtime": "Python (Blender)",
+   "status": "last commit 2025-07-11",
+   "covers": "full Weber & Penn 1995 parameter set with species presets"
+  },
+  {
+   "id": "sapling",
+   "name": "Sapling Tree Gen (Blender extension)",
+   "kind": "tool",
+   "licence": "GPL-3.0-or-later",
+   "url": "https://projects.blender.org/extensions/add_curve_sapling",
+   "use": "wrap",
+   "runtime": "Python (Blender >=5.2)",
+   "status": "v1.3.4; repo commit 2026-12-16",
+   "covers": "Weber & Penn trees, leaves, armature, presets (willow, palm, aspen…)"
+  },
+  {
+   "id": "modular-tree",
+   "name": "Modular Tree (MTree)",
+   "kind": "tool",
+   "licence": "GPL-3.0-or-later",
+   "url": "https://extensions.blender.org/add-ons/modular-tree/",
+   "use": "reference",
+   "runtime": "Python + C++ (Blender >=4.5)",
+   "status": "extension v5.6.0 (listed 2026-12-17)",
+   "covers": "node-based trunk/branch/leaf growth, wind, LOD"
+  },
+  {
+   "id": "ivygen",
+   "name": "IvyGen (Blender extension, after Thomas Luft)",
+   "kind": "tool",
+   "licence": "GPL-2.0-or-later",
+   "url": "https://projects.blender.org/extensions/add_curve_ivygen",
+   "use": "reference",
+   "runtime": "Python (Blender >=4.2)",
+   "status": "v0.1.5; repo commit 2025-03-09",
+   "covers": "ivy growing over meshes: adhesion, gravity, leaves"
+  },
+  {
+   "id": "lpy",
+   "name": "L-Py (OpenAlea)",
+   "kind": "tool",
+   "licence": "CeCILL (GPL-compatible)",
+   "url": "https://github.com/openalea/lpy",
+   "use": "reference",
+   "runtime": "Python + C++",
+   "status": "last commit 2026-11-23",
+   "covers": "L-systems with Python rules, plant architecture and crop examples"
+  },
+  {
+   "id": "openalea-adel",
+   "name": "ADEL (OpenAlea)",
+   "kind": "library",
+   "licence": "CeCILL-C",
+   "url": "https://github.com/openalea/adel",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "last commit 2026-09-01",
+   "covers": "wheat/maize 3D architecture over thermal time (leaf, stem, ear sizes per stage)"
+  },
+  {
+   "id": "quick-grass",
+   "name": "Quick_Grass (SimonDev)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/simondevyoutube/Quick_Grass",
+   "use": "port",
+   "runtime": "JS, three.js",
+   "status": "last commit 2023-11-15",
+   "covers": "GPU grass: instanced blades in tiles, LOD, wind, terrain"
+  },
+  {
+   "id": "three-grass-demo",
+   "name": "three-grass-demo",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/James-Smyth/three-grass-demo",
+   "use": "reference",
+   "runtime": "JS, three.js",
+   "status": "last commit 2021-08-13",
+   "covers": "instanced grass shader, wind, height field"
+  },
+  {
+   "id": "al-ro-grass",
+   "name": "al-ro grass",
+   "kind": "tool",
+   "licence": "no licence file found",
+   "url": "https://al-ro.github.io/projects/grass",
+   "use": "reference",
+   "runtime": "JS, WebGL",
+   "status": "site repo commit 2026-11-12",
+   "covers": "instanced blade grass with wind + write-up"
+  },
+  {
+   "id": "terra-grass",
+   "name": "terra (spacejack)",
+   "kind": "tool",
+   "licence": "CC BY-NC 4.0",
+   "url": "https://github.com/spacejack/terra",
+   "use": "avoid",
+   "runtime": "JS, three.js",
+   "status": "last commit 2020-04-04",
+   "covers": "large grass field + terrain demo"
+  },
+  {
+   "id": "codrops-fluffy-grass",
+   "name": "How to make the fluffiest grass with three.js (Codrops)",
+   "kind": "paper",
+   "licence": "article",
+   "url": "https://tympanus.net/codrops/2025/02/04/how-to-make-the-fluffiest-grass-with-three-js/",
+   "use": "reference",
+   "runtime": "JS, three.js",
+   "status": "2025-02-04",
+   "covers": "stylized grass: colour gradients, clumps, wind"
+  },
+  {
+   "id": "fluffy-tree-thread",
+   "name": "Fluffy tree, anime style (three.js forum)",
+   "kind": "paper",
+   "licence": "forum post",
+   "url": "https://discourse.threejs.org/t/fluffy-tree-anime-style/86626",
+   "use": "reference",
+   "runtime": "JS, three.js",
+   "status": "date unverified",
+   "covers": "stylized canopy: clusters of cards, spherical normals, alpha-cut leaves"
+  },
+  {
+   "id": "instanced-mesh",
+   "name": "@three.ez/instanced-mesh",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/three-ez/instanced-mesh",
+   "use": "wrap",
+   "runtime": "JS/TS, three.js",
+   "status": "npm 0.3.16 2026-07-26; last commit 2026-10-06",
+   "covers": "InstancedMesh2: per-instance frustum cull, BVH, LOD, sorting"
+  },
+  {
+   "id": "poisson-disk-sampling",
+   "name": "poisson-disk-sampling",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/kchapelier/poisson-disk-sampling",
+   "use": "wrap",
+   "runtime": "JS",
+   "status": "npm 2.3.1 2022-06-05",
+   "covers": "n-D Poisson disk with variable distance (density maps)"
+  },
+  {
+   "id": "nonflowers",
+   "name": "nonflowers",
+   "kind": "tool",
+   "licence": "MIT",
+   "url": "https://github.com/LingDong-/nonflowers",
+   "use": "reference",
+   "runtime": "JS (2D canvas)",
+   "status": "last commit 2018-12-14",
+   "covers": "procedural 2D plants, Chinese-painting style: leaf/petal/stem shape functions"
+  },
+  {
+   "id": "procedural-flower",
+   "name": "Procedural-Flower (Platane)",
+   "kind": "tool",
+   "licence": "MIT-style (LICENSE)",
+   "url": "https://github.com/Platane/Procedural-Flower",
+   "use": "reference",
+   "runtime": "JS",
+   "status": "last commit 2024-06-03",
+   "covers": "procedural flower drawing (petal curves, colours)"
+  },
+  {
+   "id": "poly-haven",
+   "name": "Poly Haven models",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://polyhaven.com/models",
+   "use": "wrap",
+   "runtime": "glTF/blend via api.polyhaven.com",
+   "status": "522 models on 2026-12-17",
+   "covers": "57 plants, 20 trees, 32 ground cover: Namaqualand succulents, dead/quiver trunks, fir, jacaranda, island trees, fern, moss, grass, nettle, houseplants (anthurium, calathea, pachira); props wooden_bucket_01/02, watering_can_metal_01"
+  },
+  {
+   "id": "quaternius-stylized-nature",
+   "name": "Quaternius Stylized Nature MegaKit",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://quaternius.com/packs/stylizednaturemegakit.html",
+   "use": "wrap",
+   "runtime": "FBX/OBJ/glTF/blend",
+   "status": "July 2024",
+   "covers": "116 models: 40 trees (7 swappable leaf types), 35 plants and flowers"
+  },
+  {
+   "id": "quaternius-ultimate-nature",
+   "name": "Quaternius Ultimate Nature Pack",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://quaternius.com/packs/ultimatenature.html",
+   "use": "wrap",
+   "runtime": "FBX/OBJ/blend",
+   "status": "June 2019",
+   "covers": "150 low-poly nature models"
+  },
+  {
+   "id": "quaternius-crops",
+   "name": "Quaternius Ultimate Crops",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://quaternius.com/packs/ultimatecrops.html",
+   "use": "wrap",
+   "runtime": "FBX/OBJ/glTF (unverified)",
+   "status": "January 2020",
+   "covers": "low-poly crops"
+  },
+  {
+   "id": "quaternius-farm",
+   "name": "Quaternius Farm Buildings",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://quaternius.com/packs/farmbuildings.html",
+   "use": "wrap",
+   "runtime": "FBX/OBJ (unverified)",
+   "status": "September 2018",
+   "covers": "low-poly farm buildings and props"
+  },
+  {
+   "id": "kenney-nature-kit",
+   "name": "Kenney Nature Kit",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://kenney.nl/assets/nature-kit",
+   "use": "wrap",
+   "runtime": "glTF/FBX/OBJ (formats not stated on page)",
+   "status": "released 2020-04-29",
+   "covers": "330 low-poly nature assets (trees, rocks, foliage)"
+  },
+  {
+   "id": "ambientcg",
+   "name": "ambientCG",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://ambientcg.com/",
+   "use": "wrap",
+   "runtime": "PBR textures",
+   "status": "live site (2026-12-17)",
+   "covers": "bark, leaf, ground, soil, hay, straw, wood textures for generated meshes"
+  },
+  {
+   "id": "megascans-fab",
+   "name": "Quixel Megascans on Fab",
+   "kind": "asset-pack",
+   "licence": "Fab Standard License: no standalone redistribution",
+   "url": "https://www.fab.com/",
+   "use": "avoid",
+   "runtime": "FBX/glTF",
+   "status": "free again since Nov 2026 (press)",
+   "covers": "photoscanned plants and ground cover"
+  },
+  {
+   "id": "speedtree",
+   "name": "SpeedTree",
+   "kind": "tool",
+   "licence": "commercial",
+   "url": "https://store.speedtree.com/",
+   "use": "reference",
+   "runtime": "C++ / Unreal / Unity",
+   "status": "unverified",
+   "covers": "industry tree modeller: generator nodes, wind, LOD, billboards"
+  },
+  {
+   "id": "weber-penn-1995",
+   "name": "Weber J., Penn J. Creation and rendering of realistic trees. SIGGRAPH 1995, 119-128",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1145/218380.218427",
+   "use": "port",
+   "runtime": "-",
+   "status": "1995; open code: tree-gen, Sapling, Arbaro (all GPL)",
+   "covers": "parametric multi-level branching: splits, curve, taper, leaf placement, pruning envelope"
+  },
+  {
+   "id": "runions-2007",
+   "name": "Runions A., Lane B., Prusinkiewicz P. Modeling trees with a space colonization algorithm. Eurographics Workshop on Natural Phenomena 2007, 63-70",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.2312/NPH/NPH07/063-070",
+   "use": "port",
+   "runtime": "-",
+   "status": "2007; many small MIT ports, no official code",
+   "covers": "crown-shape-driven branching from attractor points"
+  },
+  {
+   "id": "palubicki-2009",
+   "name": "Palubicki W., Horel K., Longay S., Runions A., Lane B., Mech R., Prusinkiewicz P. Self-organizing tree models for image synthesis. ACM TOG 28(3), SIGGRAPH 2009",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1145/1576246.1531364",
+   "use": "port",
+   "runtime": "-",
+   "status": "2009; no official code",
+   "covers": "bud fate by light and space competition; shade, pruning, wind-shaped and dead branches"
+  },
+  {
+   "id": "abop-1990",
+   "name": "Prusinkiewicz P., Lindenmayer A. The Algorithmic Beauty of Plants. Springer 1990",
+   "kind": "book",
+   "licence": "free PDF on algorithmicbotany.org (site unreachable from here: unverified)",
+   "url": "https://doi.org/10.1007/978-1-4613-8476-2",
+   "use": "port",
+   "runtime": "-",
+   "status": "1990",
+   "covers": "L-systems, turtle, phyllotaxis, inflorescences, leaves, flowers, cacti"
+  },
+  {
+   "id": "fowler-1992",
+   "name": "Fowler D.R., Prusinkiewicz P., Battjes J. A collision-based model of spiral phyllotaxis. SIGGRAPH 1992, 361-368",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1145/133994.134093",
+   "use": "port",
+   "runtime": "-",
+   "status": "1992; no code",
+   "covers": "spiral organ packing on cylinders/cones: cactus ribs and areoles, cones, flower heads"
+  },
+  {
+   "id": "vogel-1979",
+   "name": "Vogel H. A better way to construct the sunflower head. Mathematical Biosciences 44, 1979, 179-189",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1016/0025-5564(79)90080-4",
+   "use": "port",
+   "runtime": "-",
+   "status": "1979",
+   "covers": "golden-angle disc phyllotaxis r = c*sqrt(n)"
+  },
+  {
+   "id": "ijiri-2005",
+   "name": "Ijiri T., Owada S., Okabe M., Igarashi T. Floral diagrams and inflorescences: interactive flower modeling using botanical structural constraints. ACM TOG 24(3), SIGGRAPH 2005",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1145/1073204.1073253",
+   "use": "port",
+   "runtime": "-",
+   "status": "2005; no code",
+   "covers": "flower = floral diagram (whorls, organ counts) + inflorescence type (raceme, umbel, panicle…)"
+  },
+  {
+   "id": "haedrich-2017",
+   "name": "Hädrich T., Benes B., Deussen O., Pirk S. Interactive modeling and authoring of climbing plants. Computer Graphics Forum 36(2), Eurographics 2017, 49-61",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1111/cgf.13106",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2017; no code found",
+   "covers": "particle-based climbers: adhesion, light, gravity, collisions with supports"
+  },
+  {
+   "id": "halle-1978",
+   "name": "Hallé F., Oldeman R.A.A., Tomlinson P.B. Tropical Trees and Forests: An Architectural Analysis. Springer 1978",
+   "kind": "book",
+   "licence": "book (copyright)",
+   "url": "https://doi.org/10.1007/978-3-642-81190-6",
+   "use": "reference",
+   "runtime": "-",
+   "status": "1978",
+   "covers": "23 architectural models of tree growth (Corner, Rauh, Troll…); palms, mangroves, tropical forms"
+  },
+  {
+   "id": "deussen-1998",
+   "name": "Deussen O., Hanrahan P., Lintermann B., Mech R., Pharr M., Prusinkiewicz P. Realistic modeling and rendering of plant ecosystems. SIGGRAPH 1998, 275-286",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1145/280814.280898",
+   "use": "port",
+   "runtime": "-",
+   "status": "1998; no code",
+   "covers": "ecosystem by competition and self-thinning; instancing via approximate plant classes"
+  },
+  {
+   "id": "lane-2002",
+   "name": "Lane B., Prusinkiewicz P. Generating spatial distributions for multilevel models of plant communities. Graphics Interface 2002, 69-80",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.20380/GI2002.08",
+   "use": "port",
+   "runtime": "-",
+   "status": "2002; no code; DOI resolves, landing page behind Cloudflare (unverified)",
+   "covers": "multi-level (trees, shrubs, herbs) distributions with succession and clustering"
+  },
+  {
+   "id": "makowski-2019",
+   "name": "Makowski M., Hädrich T., Scheffczyk J., Michels D.L., Pirk S., Pałubicki W. Synthetic silviculture: multi-scale modeling of plant ecosystems. ACM TOG 38(4) 131, SIGGRAPH 2019",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://doi.org/10.1145/3306346.3323039",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2019; no public code (project page: paper, video, supplement)",
+   "covers": "up to ~90K plants: growth + competition, shade tolerance, forestry rules, reuse of self-similar modules"
+  },
+  {
+   "id": "van-muijden-2017",
+   "name": "van Muijden J. GPU-based run-time procedural placement in Horizon: Zero Dawn. GDC 2017",
+   "kind": "paper",
+   "licence": "talk",
+   "url": "https://www.gdcvault.com/play/1024120/",
+   "use": "port",
+   "runtime": "-",
+   "status": "2017 (GDC Vault)",
+   "covers": "density maps + footprints → per-tile GPU scatter of vegetation layers"
+  },
+  {
+   "id": "wohllaib-2021",
+   "name": "Wohllaib E. Procedural grass in Ghost of Tsushima. GDC 2021 Advanced Graphics Summit",
+   "kind": "paper",
+   "licence": "talk",
+   "url": "https://gdcvault.com/play/1027214/",
+   "use": "port",
+   "runtime": "-",
+   "status": "2021 (GDC Vault; slides paywalled)",
+   "covers": "GPU-generated blade grass: tiles, clumps, view-space widening, wind, LOD"
+  },
+  {
+   "id": "bbch-2018",
+   "name": "Meier U. (ed.) Growth stages of mono- and dicotyledonous plants, BBCH Monograph. Julius Kühn-Institut 2018",
+   "kind": "spec",
+   "licence": "CC BY 4.0",
+   "url": "https://www.openagrar.de/servlets/MCRFileNodeServlet/openagrar_derivate_00016780/BBCH%20ENGLISCH_%20.pdf",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2018 open edition (same content as 1997)",
+   "covers": "decimal codes 00-99 per crop (cereals, maize, rice, beet, potato, grape, hops, cotton…) for growth stages"
+  },
+  {
+   "id": "fao-2011",
+   "name": "FAO. Rural structures in the tropics: design and development. Rome 2011 (successor of Farm structures in tropical climates, 1986)",
+   "kind": "book",
+   "licence": "free to read; reuse non-commercial on request",
+   "url": "https://www.fao.org/3/i2433e/i2433e00.htm",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2011",
+   "covers": "livestock housing, pens, stalls, coops, stores, irrigation structures with dimensions"
+  },
+  {
+   "id": "tamu-ento-100",
+   "name": "Texas A&M AgriLife Extension. Beekeeping equipment: hive boxes (ENTO-100)",
+   "kind": "spec",
+   "licence": "extension publication",
+   "url": "https://extensionentomology.tamu.edu/wp-content/uploads/2021/01/Beekeeping-Equipment-Hive-Boxes-ENTO-100.pdf",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2021",
+   "covers": "Langstroth box sizes (10-frame deep ~18 3/8 x 14 3/4 in inside, 9 5/8 in tall; medium, shallow)"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "forest-temperate",
+   "name": "Temperate broadleaf forest",
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "multi-level placement (canopy → understorey → herbs) with competition/self-thinning; instanced LODs at runtime",
+   "uses": [
+    "oak",
+    "beech",
+    "birch",
+    "maple",
+    "linden",
+    "chestnut",
+    "bush",
+    "fern",
+    "moss",
+    "mushroom",
+    "grass-tuft",
+    "dead-tree"
+   ],
+   "refs": [
+    "deussen-1998",
+    "lane-2002",
+    "makowski-2019",
+    "van-muijden-2017",
+    "poisson-disk-sampling",
+    "instanced-mesh"
+   ],
+   "variants": [
+    "oak-beech",
+    "mixed",
+    "autumn",
+    "winter-bare"
+   ]
+  },
+  {
+   "id": "forest-boreal",
+   "name": "Boreal / conifer forest",
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "conifers by altitude/slope mask, deadfall and moss understorey; far field as blobs",
+   "uses": [
+    "pine",
+    "spruce",
+    "fir",
+    "larch",
+    "juniper",
+    "dead-tree",
+    "burnt-tree",
+    "moss",
+    "heather",
+    "fern"
+   ],
+   "refs": [
+    "three-forestgenerator",
+    "deussen-1998",
+    "lane-2002",
+    "instanced-mesh"
+   ],
+   "variants": [
+    "taiga",
+    "snowy",
+    "after-fire"
+   ]
+  },
+  {
+   "id": "rainforest-stand",
+   "name": "Tropical rainforest stand",
+   "method": [
+    "layout"
+   ],
+   "how": "emergent / canopy / understorey layers, lianas and epiphytes, dense ground ferns",
+   "uses": [
+    "rainforest-tree",
+    "palm",
+    "banana-plant",
+    "tree-fern",
+    "banyan",
+    "bamboo",
+    "hanging-vines",
+    "fern",
+    "orchid"
+   ],
+   "refs": [
+    "halle-1978",
+    "lane-2002",
+    "makowski-2019"
+   ],
+   "variants": [
+    "lowland",
+    "cloud-forest"
+   ]
+  },
+  {
+   "id": "mangrove-swamp",
+   "name": "Mangrove and cypress swamp",
+   "method": [
+    "layout"
+   ],
+   "how": "waterline band placement by depth; roots meet water plane",
+   "uses": [
+    "mangrove",
+    "bald-cypress",
+    "reeds",
+    "sedge",
+    "water-lily",
+    "algae"
+   ],
+   "refs": [
+    "halle-1978",
+    "deussen-1998"
+   ],
+   "variants": [
+    "tropical-mangrove",
+    "southern-cypress"
+   ]
+  },
+  {
+   "id": "meadow",
+   "name": "Meadow",
+   "method": [
+    "layout",
+    "shader"
+   ],
+   "how": "GPU grass field + flower clumps by density maps; seasons via colour",
+   "uses": [
+    "tall-grass",
+    "grass-tuft",
+    "meadow-patch",
+    "daisy",
+    "poppy",
+    "bluebell",
+    "sedge"
+   ],
+   "refs": [
+    "wohllaib-2021",
+    "quick-grass",
+    "van-muijden-2017",
+    "poisson-disk-sampling"
+   ],
+   "variants": [
+    "spring",
+    "summer-dry",
+    "alpine"
+   ]
+  },
+  {
+   "id": "orchard",
+   "name": "Orchard",
+   "method": [
+    "layout"
+   ],
+   "how": "jittered grid rows of fruit trees, grass alleys, hives, ladders",
+   "uses": [
+    "fruit-tree",
+    "cherry",
+    "olive",
+    "grass-tuft",
+    "beehive",
+    "wheelbarrow",
+    "bucket"
+   ],
+   "refs": [
+    "casmo-tree-js",
+    "bbch-2018",
+    "instanced-mesh"
+   ],
+   "variants": [
+    "apple",
+    "cherry-blossom",
+    "olive-grove"
+   ]
+  },
+  {
+   "id": "crop-field",
+   "name": "Crop field",
+   "method": [
+    "layout"
+   ],
+   "how": "rows along a field polygon, stage param per field, headlands and tracks",
+   "uses": [
+    "wheat",
+    "corn",
+    "root-crop",
+    "leaf-crop",
+    "cotton",
+    "sugarcane",
+    "plowed-field",
+    "scarecrow",
+    "irrigation-ditch",
+    "hay-bale"
+   ],
+   "refs": [
+    "bbch-2018",
+    "openalea-adel",
+    "quaternius-crops",
+    "instanced-mesh"
+   ],
+   "variants": [
+    "seeded",
+    "growing",
+    "ripe",
+    "stubble"
+   ]
+  },
+  {
+   "id": "rice-terraces",
+   "name": "Rice paddy terraces",
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "terraces cut along terrain contours, flooded paddies, bunds and ditches",
+   "uses": [
+    "rice",
+    "irrigation-ditch",
+    "sedge"
+   ],
+   "refs": [
+    "bbch-2018",
+    "van-muijden-2017"
+   ],
+   "variants": [
+    "flooded-seedling",
+    "green",
+    "ripe"
+   ]
+  },
+  {
+   "id": "vineyard",
+   "name": "Vineyard / hop yard",
+   "method": [
+    "layout"
+   ],
+   "how": "trellis rows with posts and wires; vines trained along wires",
+   "uses": [
+    "grape-vine",
+    "hops"
+   ],
+   "refs": [
+    "bbch-2018",
+    "lindenmayer"
+   ],
+   "variants": [
+    "trellis-rows",
+    "bush-vines",
+    "hop-poles"
+   ]
+  },
+  {
+   "id": "tea-plantation",
+   "name": "Tea plantation",
+   "method": [
+    "layout"
+   ],
+   "how": "clipped tea hedges following contours on slopes",
+   "uses": [
+    "tea-bush"
+   ],
+   "refs": [
+    "poisson-disk-sampling",
+    "instanced-mesh"
+   ],
+   "variants": [
+    "contour-rows"
+   ]
+  },
+  {
+   "id": "flower-garden",
+   "name": "Flower garden",
+   "method": [
+    "layout"
+   ],
+   "how": "beds, borders and pots arranged by a planting plan",
+   "uses": [
+    "flower-bed",
+    "rose",
+    "rosebush",
+    "tulip",
+    "lavender",
+    "holly",
+    "potted-plant",
+    "window-box"
+   ],
+   "refs": [
+    "ijiri-2005",
+    "casmo-tree-js"
+   ],
+   "variants": [
+    "cottage",
+    "formal",
+    "japanese"
+   ]
+  },
+  {
+   "id": "desert-scrubland",
+   "name": "Desert scrubland",
+   "method": [
+    "layout"
+   ],
+   "how": "sparse clustered placement (nurse-plant clumping), open ground",
+   "uses": [
+    "saguaro",
+    "barrel-cactus",
+    "prickly-pear",
+    "cholla",
+    "agave",
+    "yucca",
+    "joshua-tree",
+    "sagebrush",
+    "tumbleweed",
+    "mesquite"
+   ],
+   "refs": [
+    "lane-2002",
+    "fowler-1992",
+    "poly-haven"
+   ],
+   "variants": [
+    "sonoran",
+    "mojave",
+    "karoo"
+   ]
+  },
+  {
+   "id": "savanna-woodland",
+   "name": "Savanna woodland",
+   "method": [
+    "layout"
+   ],
+   "how": "scattered acacias/baobabs over tall grass, fire-shaped clearings",
+   "uses": [
+    "acacia",
+    "baobab",
+    "tall-grass",
+    "grass-tuft"
+   ],
+   "refs": [
+    "lane-2002",
+    "three-forestgenerator"
+   ],
+   "variants": [
+    "wet-season",
+    "dry-season"
+   ]
+  },
+  {
+   "id": "kelp-forest",
+   "name": "Kelp forest",
+   "method": [
+    "layout",
+    "shader"
+   ],
+   "how": "kelp stands rising to the surface, seagrass beds, current sway shader",
+   "uses": [
+    "kelp",
+    "seagrass",
+    "algae"
+   ],
+   "refs": [
+    "wohllaib-2021",
+    "instanced-mesh"
+   ],
+   "variants": [
+    "giant-kelp",
+    "seagrass-meadow"
+   ]
+  },
+  {
+   "id": "bamboo-grove",
+   "name": "Bamboo grove",
+   "method": [
+    "layout"
+   ],
+   "how": "clumping or running bamboo with leaf litter",
+   "uses": [
+    "bamboo",
+    "fern",
+    "moss"
+   ],
+   "refs": [
+    "halle-1978",
+    "poisson-disk-sampling"
+   ],
+   "variants": [
+    "clumping",
+    "running"
+   ]
+  },
+  {
+   "id": "enchanted-forest",
+   "name": "Enchanted forest",
+   "method": [
+    "layout"
+   ],
+   "how": "fantasy trees and glowing fungi placed like a forest, with light pools",
+   "uses": [
+    "giant-mushroom-tree",
+    "glowing-tree",
+    "world-tree",
+    "crystal-tree",
+    "glowing-mushroom",
+    "mushroom-cluster",
+    "glowing-flower"
+   ],
+   "refs": [
+    "casmo-tree-js",
+    "lane-2002"
+   ],
+   "variants": [
+    "glowing",
+    "haunted",
+    "crystal"
+   ]
+  },
+  {
+   "id": "farmstead-yard",
+   "name": "Farmstead yard",
+   "method": [
+    "layout"
+   ],
+   "how": "pens, coop, stacks and tools around a yard by FAO sizes",
+   "uses": [
+    "chicken-coop",
+    "pig-sty",
+    "animal-pen",
+    "haystack",
+    "hay-bale",
+    "trough",
+    "compost-heap",
+    "dog-house",
+    "milk-churn",
+    "pitchfork",
+    "wheelbarrow",
+    "feed-sack"
+   ],
+   "refs": [
+    "fao-2011",
+    "quaternius-farm"
+   ],
+   "variants": [
+    "smallholding",
+    "livestock-farm"
+   ]
+  },
+  {
+   "id": "hedgerow",
+   "name": "Hedgerow field boundary",
+   "method": [
+    "layout"
+   ],
+   "how": "linear shrub mix with trees at intervals along a field edge",
+   "uses": [
+    "bush",
+    "berry-bush",
+    "holly",
+    "ivy-ground",
+    "oak"
+   ],
+   "refs": [
+    "lane-2002",
+    "poisson-disk-sampling"
+   ],
+   "variants": [
+    "english",
+    "bocage"
+   ]
+  }
+ ],
+ "eras": []
+}

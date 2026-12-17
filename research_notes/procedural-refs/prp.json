@@ -1,0 +1,3007 @@
+{
+ "groups": {
+  "cars": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "One lofted-body generator (wheelbase, track, overhangs, roof/greenhouse, body style) covers all 15; wheels, lamps, mirrors are a shared parts kit. Hard: Fair body surface with panel lines and wheel arches (loft + OpenSubdiv), glazing as its own material, tyres from ETRTO size codes; future-car needs a free-form preset.",
+   "refs": [
+    "threejs-generators",
+    "etrto",
+    "uci-automobile",
+    "drivaernet",
+    "replicad",
+    "manifold-3d",
+    "kenney"
+   ]
+  },
+  "trucks": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Cab + chassis/axle-layout generator; bodies (box, tanker, tipper, ladder, crane boom, log bunks) as swappable kit modules. Hard: Axle configs (4x2..8x4), articulation for semi, legal envelope (2.55 m wide); service liveries via materials.",
+   "refs": [
+    "eu-96-53",
+    "etrto",
+    "threejs-generators",
+    "kenney",
+    "manifold-3d"
+   ]
+  },
+  "buses": {
+   "method": [
+    "generator"
+   ],
+   "how": "Rounded box loft with window-bay rhythm, door count/side, deck count and trolley poles as params. Hard: Window bay repetition and glazing bands; articulated/bendy variant; trolley pole contact.",
+   "refs": [
+    "eu-96-53",
+    "threejs-generators",
+    "kenney",
+    "quaternius"
+   ]
+  },
+  "two-wheelers": {
+   "method": [
+    "generator"
+   ],
+   "how": "Tube-frame generator: frame graph (head/seat angles, stack/reach) swept with tube profiles; spoked or cast wheels instanced. Hard: Thin tubes and spokes need LOD (spokes to alpha disc); rickshaw/golf-cart share a small-chassis preset.",
+   "refs": [
+    "etrto",
+    "bosl2",
+    "jscad",
+    "kenney"
+   ]
+  },
+  "rickshaw": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Cultural variants (cycle, auto, pulled) are bespoke bodies on the tube-frame chassis.",
+   "refs": []
+  },
+  "construction-vehicles": {
+   "method": [
+    "generator",
+    "rigged"
+   ],
+   "how": "Chassis generator (wheels or tracks) + articulated attachment kit (boom/stick/bucket, blade, drum, mast) with real joint hierarchy. Hard: Articulation pivots for animation, track links (instanced along a closed path); little open parametric reference beyond manufacturer spec sheets.",
+   "refs": [
+    "urdf-loader",
+    "robot-descriptions",
+    "kenney",
+    "manifold-3d",
+    "etrto"
+   ]
+  },
+  "tower-crane": {
+   "method": [
+    "kit"
+   ],
+   "how": "Lattice mast sections + jib modules on a fixed grid.",
+   "refs": []
+  },
+  "mobile-crane": {
+   "method": [
+    "generator",
+    "rigged"
+   ],
+   "how": "Telescopic boom with nested sections.",
+   "refs": []
+  },
+  "farm-vehicles": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Tractor generator (big rear/small front wheels, cab, hood) + implement kit (plough, seeder, baler, trailer). Hard: Lug tyre treads (normal map vs geometry by LOD); combine header/auger as hinged parts.",
+   "refs": [
+    "etrto",
+    "kenney",
+    "manifold-3d"
+   ]
+  },
+  "rail-vehicles": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Car-body extrusion on a loading-gauge cross-section + bogie/coupler kit; locomotive types as presets. Hard: Standard gauge 1435 mm alignment with track kit, window/door rhythm, pantograph; steam loco is a one-off-heavy preset.",
+   "refs": [
+    "kenney",
+    "quaternius",
+    "threejs-generators"
+   ]
+  },
+  "ore-cart": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Small mine cart; shares the props containers look.",
+   "refs": []
+  },
+  "watercraft": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Hull generator from a parametric lines definition (Ship-D-style 45 params or Wigley for simple hulls) + deck/superstructure kit; historic craft are bespoke one-offs on the same hull core. Hard: Fair hull surfaces, waterline placement, sails/rigging (cloth sim, ropes as instanced curves), LOD of rigging.",
+   "refs": [
+    "shipd",
+    "shipd-2023",
+    "wigley-1934",
+    "chapman-1768",
+    "kenney",
+    "replicad"
+   ]
+  },
+  "sailing-ship": {
+   "method": [
+    "one-off",
+    "simulation"
+   ],
+   "how": "Age-of-sail hull from Chapman lines; sails by cloth sim; rigging curves.",
+   "refs": []
+  },
+  "longship": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Clinker-built hull; Viking era style set.",
+   "refs": []
+  },
+  "junk": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Battened sails and flat stern; Chinese style set.",
+   "refs": []
+  },
+  "gondola": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Asymmetric hull, Venetian ferro.",
+   "refs": []
+  },
+  "aircraft": {
+   "method": [
+    "generator"
+   ],
+   "how": "Wing/fuselage/nacelle component generator as in OpenVSP: planform params + NACA sections lofted, fuselage cross-section loft, rotors as blade arrays. Hard: Airfoil loft fairing into fuselage (wing root fillet), propeller/rotor blur LOD; balloon/airship are envelope-of-revolution presets.",
+   "refs": [
+    "openvsp",
+    "naca-airfoils",
+    "nasa-3d-resources",
+    "smithsonian-open-access",
+    "kenney"
+   ]
+  },
+  "hot-air-balloon": {
+   "method": [
+    "generator"
+   ],
+   "how": "Gore-segmented envelope of revolution + basket.",
+   "refs": []
+  },
+  "airship": {
+   "method": [
+    "generator"
+   ],
+   "how": "Ellipsoid envelope + gondola + fins.",
+   "refs": []
+  },
+  "military-vehicles": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Reuse the car/truck, aircraft and hull generators with military presets; turrets, barrels, tracks and armour plates as a kit. Hard: Faceted armour reads best as low-poly planar plates (B-rep chamfers); keep era sets consistent (WW2 vs modern).",
+   "refs": [
+    "openvsp",
+    "shipd",
+    "quaternius",
+    "met-open-access",
+    "manifold-3d"
+   ]
+  },
+  "historic-vehicles": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Wooden cart generator (spoked wheel, axle, bed, shafts) covers carts, wagons, carriages, chariots; siege engines from Vitruvius' module proportions. Hard: Wood joinery detail at LOD0, canvas cover (cloth sim) on covered-wagon, rigging for horse attachment.",
+   "refs": [
+    "vitruvius",
+    "met-open-access",
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "covered-wagon": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "Canvas bonnet by cloth over hoops.",
+   "refs": []
+  },
+  "space-vehicles": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Rockets/capsules by lathe profiles (OpenRocket nose-cone equations) + stage kit; sci-fi ships by an extrude/greeble grammar like SpaceshipGenerator. Hard: Greeble density vs tri budget (instancing, normal maps at LOD1+), readable silhouettes; real craft (shuttle, lander) as NASA-sourced references.",
+   "refs": [
+    "spaceship-generator",
+    "spaceship-generator-ldo",
+    "openrocket",
+    "nasa-3d-resources",
+    "starshipwright",
+    "kenney",
+    "quaternius"
+   ]
+  },
+  "satellite": {
+   "method": [
+    "generator"
+   ],
+   "how": "Bus box + solar panel arrays + dishes.",
+   "refs": []
+  },
+  "ufo": {
+   "method": [
+    "generator"
+   ],
+   "how": "Saucer by revolve profile.",
+   "refs": []
+  },
+  "scifi-ground": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Reuse the greeble grammar on car/truck chassis; mech is rigged. Hard: Hover effects as shaders; mech needs a walking rig and IK.",
+   "refs": [
+    "spaceship-generator",
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "mech": {
+   "method": [
+    "rigged",
+    "one-off"
+   ],
+   "how": "Bipedal walker: skeleton, IK feet, armour shells.",
+   "refs": []
+  },
+  "service-vehicles": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Truck/car chassis presets + attachment kit (plough blade, brushes, mower deck, tow bar). Hard: Attachment pivots; snowmobile/ice-resurfacer need small bespoke bodies.",
+   "refs": [
+    "kenney",
+    "etrto",
+    "threejs-generators"
+   ]
+  },
+  "living-room": {
+   "method": [
+    "generator",
+    "graph"
+   ],
+   "how": "Per-family seeded generators (sofa, armchair, tables, shelves, TV stand) port well from Infinigen's geometry-node factories; sizes from Neufert/Panero. Hard: Soft upholstery (rounded boxes + subdivision, cushions), fabric materials; piano and fireplace are bespoke.",
+   "refs": [
+    "infinigen",
+    "infinigen-indoors-2024",
+    "neufert",
+    "panero-zelnik",
+    "shapeassembly",
+    "kaykit",
+    "kenney",
+    "polyhaven"
+   ]
+  },
+  "curtains": {
+   "method": [
+    "simulation"
+   ],
+   "how": "Cloth drape on a rail, baked.",
+   "refs": []
+  },
+  "rug": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "Flat mesh; pattern in material.",
+   "refs": []
+  },
+  "wall-art": {
+   "method": [
+    "source",
+    "generator"
+   ],
+   "how": "Frame generator + CC0 public-domain paintings (Met).",
+   "refs": []
+  },
+  "piano": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Bespoke upright/grand with lid params.",
+   "refs": []
+  },
+  "bedroom": {
+   "method": [
+    "generator"
+   ],
+   "how": "Bed/frame/mattress/pillow and case goods (wardrobe, dresser, nightstand) as box-carcass generators with drawers/doors kit. Hard: Bedding drape (cloth sim bake), drawer/door articulation for games.",
+   "refs": [
+    "infinigen",
+    "neufert",
+    "panero-zelnik",
+    "kaykit",
+    "kenney",
+    "infinigen-2023"
+   ]
+  },
+  "kitchen": {
+   "method": [
+    "kit",
+    "generator"
+   ],
+   "how": "Cabinet run kit on a 600 mm module (base, wall, tall, corner) with countertop generator; appliances and tableware as generators. Hard: Run assembly along walls with corners and gaps, sink/hob cut-outs (booleans), work-triangle rules.",
+   "refs": [
+    "infinigen",
+    "neufert",
+    "kaykit",
+    "kenney",
+    "polyhaven",
+    "three-bvh-csg"
+   ]
+  },
+  "cookware": {
+   "method": [
+    "generator"
+   ],
+   "how": "Lathe profiles: pot, pan, lid.",
+   "refs": []
+  },
+  "tableware": {
+   "method": [
+    "generator"
+   ],
+   "how": "Lathe profiles: plate, bowl, cup, glass; cutlery by sweep.",
+   "refs": []
+  },
+  "bathroom": {
+   "method": [
+    "generator"
+   ],
+   "how": "Toilet, bath, shower tray/enclosure, basin as parametric generators (Infinigen has bathtub/toilet/sink). Hard: Sanitary ceramics need smooth organic forms (subdivision on cage), glass enclosures.",
+   "refs": [
+    "infinigen",
+    "neufert",
+    "kenney",
+    "polyhaven"
+   ]
+  },
+  "office": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Desk/chair/storage generators sized from BIFMA/ISO ranges; cubicle panels as kit; IT gear as box+bevel generators. Hard: Office-chair mechanism (gas lift, 5-star base) detail; server rack U-grid (EIA-310).",
+   "refs": [
+    "bifma-x5-1",
+    "iso-9241-5",
+    "eia-310",
+    "infinigen",
+    "nopscadlib",
+    "kenney"
+   ]
+  },
+  "hospitality": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Booth and bar counters as profile sweeps along a path; register and menu board as small generators. Hard: Upholstered booth backs, counter runs with returns.",
+   "refs": [
+    "neufert",
+    "kaykit",
+    "kenney"
+   ]
+  },
+  "retail": {
+   "method": [
+    "kit",
+    "generator"
+   ],
+   "how": "Gondola shelving and display cases as kit modules; trolley and clothes rack as wire-frame generators. Hard: Wire mesh (instanced cylinders or alpha) for carts; fridge-display glass.",
+   "refs": [
+    "neufert",
+    "infinigen",
+    "kenney"
+   ]
+  },
+  "classroom": {
+   "method": [
+    "generator"
+   ],
+   "how": "School desk/chair and locker generators; globe by revolve + map texture. Hard: Size by age group (child vs adult).",
+   "refs": [
+    "neufert",
+    "iso-9241-5",
+    "infinigen"
+   ]
+  },
+  "hospital-interior": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Bed, cart, reception desk as generators; wheelchair as a tube-frame preset of the two-wheeler generator. Hard: Mechanisms (bed tilt) as joints; few open references.",
+   "refs": [
+    "neufert",
+    "infinigen",
+    "polyhaven"
+   ]
+  },
+  "church-interior": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Pews and choir stalls repeat a profile generator; altar and pulpit are bespoke per era. Hard: Gothic tracery and carving (one-off or normal-mapped) must match the building era set.",
+   "refs": [
+    "neufert",
+    "met-open-access",
+    "chippendale-1754"
+   ]
+  },
+  "medieval-interior": {
+   "method": [
+    "one-off",
+    "generator"
+   ],
+   "how": "Trestle table, chest, weapon rack by simple plank generators; throne, hearth bespoke. Hard: Wood plank variation and iron strapping; tapestry is cloth + public-domain texture.",
+   "refs": [
+    "met-open-access",
+    "kaykit",
+    "kenney"
+   ]
+  },
+  "tapestry": {
+   "method": [
+    "simulation",
+    "source"
+   ],
+   "how": "Cloth hang + CC0 museum tapestry image.",
+   "refs": []
+  },
+  "scifi-interior": {
+   "method": [
+    "kit",
+    "one-off"
+   ],
+   "how": "Panel/greeble kit shared with space-station interiors; hero pieces (cryo-pod, captain chair) bespoke. Hard: Emissive panels and screens as shaders; consistent panel grid with the corridor kit.",
+   "refs": [
+    "kenney",
+    "kaykit",
+    "spaceship-generator"
+   ]
+  },
+  "hologram-table": {
+   "method": [
+    "one-off",
+    "shader"
+   ],
+   "how": "Table mesh + volumetric hologram shader.",
+   "refs": []
+  },
+  "lighting": {
+   "method": [
+    "generator"
+   ],
+   "how": "Revolve profiles + arm/chain parts generate all lamp types; Infinigen has ceiling/desk/floor lamps. Hard: Shades (fabric, glass) and emissive materials; chandeliers need radial arrays and crystals.",
+   "refs": [
+    "infinigen",
+    "replicad",
+    "threejs-generators",
+    "polyhaven",
+    "opencascade-js"
+   ]
+  },
+  "candle": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "Wax lathe + flame shader.",
+   "refs": []
+  },
+  "decor": {
+   "method": [
+    "generator",
+    "source"
+   ],
+   "how": "Vases/trophies by lathe profiles, books as boxes with spine textures, clocks as generators; statuettes from CC0 scans. Hard: Profile libraries per era (Greek, Ming, modern) for vases.",
+   "refs": [
+    "infinigen",
+    "met-open-access",
+    "smithsonian-open-access",
+    "polyhaven"
+   ]
+  },
+  "statuette": {
+   "method": [
+    "source"
+   ],
+   "how": "CC0 museum scans.",
+   "refs": []
+  },
+  "electronics": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Box + bevel + screen/port insets covers TVs, radios, consoles; arcade cabinet from side-profile extrusion. Hard: Era styling (1950s radio vs flat TV); real proportions from NopSCADlib vitamins.",
+   "refs": [
+    "infinigen",
+    "nopscadlib",
+    "kenney"
+   ]
+  },
+  "containers": {
+   "method": [
+    "generator"
+   ],
+   "how": "Crate/box/pallet/container from dimensioned plank and corrugated-panel generators; barrel/amphora/cylinder by lathe profiles. Hard: Exact standard sizes (ISO 668, EUR pallet), corrugation and stave detail at LOD0.",
+   "refs": [
+    "iso-668",
+    "en-13698",
+    "infinigen",
+    "kenney",
+    "polyhaven"
+   ]
+  },
+  "sack": {
+   "method": [
+    "simulation"
+   ],
+   "how": "Filled cloth (cloth/pressure sim, baked).",
+   "refs": []
+  },
+  "suitcase": {
+   "method": [
+    "generator"
+   ],
+   "how": "Rounded box + handle/wheels.",
+   "refs": []
+  },
+  "tools": {
+   "method": [
+    "one-off",
+    "generator"
+   ],
+   "how": "Hand tools are bespoke shapes with a few params (head/handle length); workbench/anvil/toolbox generators. Hard: Realistic proportions per era; rope coil by helical sweep.",
+   "refs": [
+    "met-open-access",
+    "kaykit",
+    "kenney",
+    "polyhaven"
+   ]
+  },
+  "rope-coil": {
+   "method": [
+    "generator"
+   ],
+   "how": "Helical tube sweep.",
+   "refs": []
+  },
+  "food": {
+   "method": [
+    "source",
+    "generator"
+   ],
+   "how": "Organic food reads best as CC0 scans; dishes and piles are generators/layouts on top. Hard: Scan cleanup/decimation for LODs; produce-pile is a physics-settled scatter.",
+   "refs": [
+    "polyhaven",
+    "objaverse",
+    "infinigen",
+    "kenney"
+   ]
+  },
+  "produce-pile": {
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "Rigid-body settle of fruit/veg instances.",
+   "refs": []
+  },
+  "camping": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "Tent from pole frame + cloth drape; chairs/coolers generators; sleeping bag and backpack soft bodies. Hard: Cloth bake quality; campfire flame as shader.",
+   "refs": [
+    "kenney",
+    "polyhaven",
+    "infinigen"
+   ]
+  },
+  "campfire": {
+   "method": [
+    "one-off",
+    "shader"
+   ],
+   "how": "Log arrangement + fire shader.",
+   "refs": []
+  },
+  "firewood": {
+   "method": [
+    "layout"
+   ],
+   "how": "Stacked log instances.",
+   "refs": []
+  },
+  "music": {
+   "method": [
+    "one-off",
+    "generator"
+   ],
+   "how": "Instruments are bespoke; drum kit and brass bells generated from lathe profiles. Hard: Exact outlines (guitar body, violin scroll) from museum references; strings as thin curves.",
+   "refs": [
+    "met-open-access",
+    "smithsonian-open-access",
+    "polyhaven"
+   ]
+  },
+  "toys": {
+   "method": [
+    "generator"
+   ],
+   "how": "Simple rounded primitives with presets; toy vehicles reuse vehicle generators with toy proportions. Hard: Plush teddy needs soft sculpt (one-off).",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "teddy-bear": {
+   "method": [
+    "one-off"
+   ],
+   "how": "Plush sculpt.",
+   "refs": []
+  },
+  "debris": {
+   "method": [
+    "simulation",
+    "layout"
+   ],
+   "how": "Wrecks and scrap come from fracture/deform of other assets; piles are physics-settled scatters. Hard: Deterministic fracture with a seed; interior faces and UVs.",
+   "refs": [
+    "three-pinata",
+    "manifold-3d",
+    "kenney",
+    "polyhaven"
+   ]
+  },
+  "medieval-props": {
+   "method": [
+    "one-off",
+    "generator"
+   ],
+   "how": "Small bespoke pieces with plank/iron generators (stocks, notice board, hand-cart). Hard: Consistent wood/iron material set with medieval buildings.",
+   "refs": [
+    "kaykit",
+    "kenney",
+    "met-open-access"
+   ]
+  },
+  "torch": {
+   "method": [
+    "one-off",
+    "shader"
+   ],
+   "how": "Stick + flame shader.",
+   "refs": []
+  },
+  "nautical": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Anchor, wheel, life ring and cannon from profiles/arrays; lobster pot as wire frame. Hard: Era match with ships (age of sail vs modern).",
+   "refs": [
+    "kenney",
+    "met-open-access",
+    "chapman-1768"
+   ]
+  },
+  "science": {
+   "method": [
+    "generator"
+   ],
+   "how": "Lab glass by lathe profiles; microscope and bench as generators. Hard: Glass/liquid materials and refraction.",
+   "refs": [
+    "replicad",
+    "infinigen",
+    "polyhaven",
+    "opencascade-js"
+   ]
+  },
+  "regalia": {
+   "method": [
+    "one-off",
+    "layout"
+   ],
+   "how": "Crowns and jewellery bespoke from museum references; gold-pile is a physics-settled coin scatter. Hard: Gem cuts and metal materials; coin pile counts vs tri budget.",
+   "refs": [
+    "met-open-access",
+    "smithsonian-open-access"
+   ]
+  },
+  "gold-pile": {
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "Settled coin/gem instances.",
+   "refs": []
+  },
+  "safety": {
+   "method": [
+    "generator"
+   ],
+   "how": "Extinguisher by lathe; signs as plates with ISO 7010 pictograms. Hard: Correct sign shapes and colours.",
+   "refs": [
+    "iso-7010",
+    "polyhaven"
+   ]
+  },
+  "seasonal": {
+   "method": [
+    "generator"
+   ],
+   "how": "Snowman by stacked spheres, gift-box by box + ribbon sweep, festive decor by small generators. Hard: Ribbon/bow shape.",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "tabletop": {
+   "method": [
+    "generator"
+   ],
+   "how": "Chess pieces by lathe profiles at FIDE proportions; dice as polyhedra; cards/boards as plates. Hard: Knight piece is a one-off; pip/numbers on dice.",
+   "refs": [
+    "fide-equipment",
+    "dice-box",
+    "kaykit",
+    "replicad"
+   ]
+  },
+  "chess-piece": {
+   "method": [
+    "generator",
+    "one-off"
+   ],
+   "how": "Lathe set; knight bespoke.",
+   "refs": []
+  },
+  "oil-gas": {
+   "method": [
+    "generator"
+   ],
+   "how": "Truss/lattice generator (derrick, flare stack) + linkage generator (pumpjack beam, horsehead). Hard: Lattice members as instanced beams; pumpjack linkage animation.",
+   "refs": [
+    "bosl2",
+    "jscad",
+    "kenney"
+   ]
+  },
+  "manufacturing": {
+   "method": [
+    "generator",
+    "kit",
+    "rigged"
+   ],
+   "how": "Conveyor sections as kit; press/furnace/hopper/lathe as box-profile generators; robot arm from URDF-style joint chains. Hard: Belt/roller animation via UV scroll; arm joint limits.",
+   "refs": [
+    "urdf-loader",
+    "robot-descriptions",
+    "kenney",
+    "bosl2",
+    "cadquery",
+    "build123d"
+   ]
+  },
+  "robot-arm": {
+   "method": [
+    "rigged",
+    "generator"
+   ],
+   "how": "Link/joint chain; real models via URDF.",
+   "refs": []
+  },
+  "mining-equipment": {
+   "method": [
+    "generator"
+   ],
+   "how": "Drill rig mast and crusher as frame + box generators. Hard: Few open refs; keep industrial material set.",
+   "refs": [
+    "bosl2",
+    "kenney",
+    "cadquery"
+   ]
+  },
+  "water-machines": {
+   "method": [
+    "generator"
+   ],
+   "how": "Water wheel, windpump, pump and valve from radial arrays and lathe profiles; Vitruvius Book X gives historic proportions. Hard: Rotating parts pivots for animation.",
+   "refs": [
+    "vitruvius",
+    "bosl2",
+    "polyhaven"
+   ]
+  },
+  "steampunk": {
+   "method": [
+    "generator"
+   ],
+   "how": "Involute gear generator (BOSL2 maths) + boiler/cylinder/flywheel generators. Hard: Meshing gears (pitch matching) for animation.",
+   "refs": [
+    "bosl2",
+    "jscad",
+    "replicad",
+    "dotscad",
+    "openscad-wasm"
+   ]
+  },
+  "scifi-machines": {
+   "method": [
+    "one-off",
+    "kit",
+    "shader"
+   ],
+   "how": "Bespoke hero shapes with greeble kit; energy effects as shaders. Hard: Shield/teleporter effects are shaders, not meshes.",
+   "refs": [
+    "spaceship-generator",
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "melee": {
+   "method": [
+    "generator"
+   ],
+   "how": "Blade/guard/grip/pommel generator with Oakeshott-type presets (and other cultures' typologies); axes, maces, spears from head + haft generators. Hard: Blade cross-sections (diamond, lenticular, fuller) and taper; era consistency.",
+   "refs": [
+    "infiniforge",
+    "oakeshott",
+    "met-open-access",
+    "kaykit",
+    "smithsonian-open-access"
+   ]
+  },
+  "ranged": {
+   "method": [
+    "generator"
+   ],
+   "how": "Bow limbs as swept tapered profiles (draw state param); crossbow/sling/thrown from small part generators. Hard: Bow string as curve; draw animation.",
+   "refs": [
+    "met-open-access",
+    "vitruvius",
+    "kaykit"
+   ]
+  },
+  "firearms": {
+   "method": [
+    "kit",
+    "one-off"
+   ],
+   "how": "Stylised modular parts (receiver, barrel, stock, magazine, optics) assembled by rules; historic pieces as one-offs from museum refs. Hard: Keep game-stylised; era sets (flintlock to modern).",
+   "refs": [
+    "kenney",
+    "met-open-access",
+    "quaternius"
+   ]
+  },
+  "scifi-weapons": {
+   "method": [
+    "kit",
+    "shader"
+   ],
+   "how": "Same modular part kit with sci-fi parts; energy blade and beams as shaders. Hard: Emissive and glow consistency.",
+   "refs": [
+    "kenney",
+    "quaternius"
+   ]
+  },
+  "magic-items": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "Staff/wand by sweep with ornament kit; spellbook box generator; runes as decals; glow shaders. Hard: Ornament variety without bespoke work.",
+   "refs": [
+    "kaykit",
+    "kenney"
+   ]
+  },
+  "armour": {
+   "method": [
+    "source",
+    "one-off",
+    "rigged"
+   ],
+   "how": "Helmets/shields from CC0 museum scans or bespoke; armour sets must be rigged to the character skeleton. Hard: Fitting plates to body rigs; era/culture sets.",
+   "refs": [
+    "met-open-access",
+    "smithsonian-open-access",
+    "kaykit"
+   ]
+  },
+  "shield": {
+   "method": [
+    "generator"
+   ],
+   "how": "Outline + dish profile + boss: covers round/kite/heater/pavise.",
+   "refs": []
+  },
+  "toy-weapons": {
+   "method": [
+    "generator"
+   ],
+   "how": "Bright rounded primitives reusing the firearm kit with toy proportions. Hard: Readable silhouettes.",
+   "refs": [
+    "kenney"
+   ]
+  },
+  "collectibles": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "Simple primitives (coin, gem cuts, star, ring, heart) with bevel; spin/glow via shader. Hard: Gem facet generator; consistent style per game kit.",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "power-ups": {
+   "method": [
+    "generator"
+   ],
+   "how": "Small primitives with icons/decals; pads as plates with emissive arrows. Hard: Readable icons at small size.",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "loot": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "Chests/crates by plank generators; breakables pre-fractured with seeded Voronoi. Hard: Chest lid hinge; fracture pieces count vs perf.",
+   "refs": [
+    "three-pinata",
+    "kaykit",
+    "kenney"
+   ]
+  },
+  "mechanics": {
+   "method": [
+    "generator",
+    "kit"
+   ],
+   "how": "Platforms, plates, pads, doors and lifts as parametric primitives snapping to the platformer grid. Hard: Animation hooks (states, pivots) in the generator output.",
+   "refs": [
+    "kenney",
+    "kaykit",
+    "three-bvh-csg",
+    "polygonjs"
+   ]
+  },
+  "portal": {
+   "method": [
+    "one-off",
+    "shader"
+   ],
+   "how": "Frame mesh + portal shader.",
+   "refs": []
+  },
+  "hazards": {
+   "method": [
+    "generator",
+    "shader"
+   ],
+   "how": "Spikes, blades, crushers, pendulums as generators with motion params; lava/laser/fire as shaders. Hard: Collision shapes alongside visual meshes.",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "lava-pool": {
+   "method": [
+    "shader"
+   ],
+   "how": "Animated lava surface.",
+   "refs": []
+  },
+  "laser-grid": {
+   "method": [
+    "shader"
+   ],
+   "how": "Beam shader between emitters.",
+   "refs": []
+  },
+  "fire-jet": {
+   "method": [
+    "shader"
+   ],
+   "how": "Particle/volume flame.",
+   "refs": []
+  },
+  "tower-defense": {
+   "method": [
+    "kit"
+   ],
+   "how": "Towers as stacked modules (base, body, weapon) on a tile grid. Hard: Upgrade tiers as module swaps.",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  },
+  "markers": {
+   "method": [
+    "shader",
+    "generator"
+   ],
+   "how": "Rings and waypoints as decals/shaders; small arrow meshes. Hard: Projected decals on uneven ground.",
+   "refs": [
+    "kenney"
+   ]
+  },
+  "rts-objects": {
+   "method": [
+    "generator"
+   ],
+   "how": "Build-site scaffolding by frame generator; rally flag with cloth. Hard: Build progress stages.",
+   "refs": [
+    "kaykit",
+    "kenney"
+   ]
+  },
+  "racing-objects": {
+   "method": [
+    "kit",
+    "generator"
+   ],
+   "how": "Barriers and tyre walls as kit along a track spline; gantry, grandstand, pit as generators. Hard: Placement along track splines.",
+   "refs": [
+    "kenney",
+    "etrto"
+   ]
+  },
+  "grandstand": {
+   "method": [
+    "generator"
+   ],
+   "how": "Stepped seating rows from a section profile.",
+   "refs": []
+  },
+  "venues": {
+   "method": [
+    "generator",
+    "layout"
+   ],
+   "how": "Field/court generators draw line markings exactly from rulebooks; stadium/arena are layouts of stands kit around them. Hard: Exact markings per sport/level; seating bowl sightlines (C-value) for stands.",
+   "refs": [
+    "ifab-laws",
+    "fiba-equipment",
+    "itf-rules",
+    "wa-facilities",
+    "neufert",
+    "kenney"
+   ]
+  },
+  "stadium": {
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Pitch + stands bowl + roof.",
+   "refs": []
+  },
+  "arena": {
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Court + tiered seating.",
+   "refs": []
+  },
+  "equipment": {
+   "method": [
+    "generator"
+   ],
+   "how": "Balls, bats/rackets, boards and cones from rulebook dimensions; gym equipment as frame generators. Hard: Ball panel patterns (truncated icosahedron etc.) as geometry or texture.",
+   "refs": [
+    "ifab-laws",
+    "fiba-equipment",
+    "itf-rules",
+    "polyhaven"
+   ]
+  },
+  "celestial": {
+   "method": [
+    "shader",
+    "generator"
+   ],
+   "how": "Planets/stars/comets as shader spheres (noise terrain, atmosphere, emissive); asteroids and debris as displaced meshes. Hard: Scale and LOD (quadtree for landable planets); crater distributions.",
+   "refs": [
+    "threejs-procedural-planets",
+    "planettech",
+    "solar-system-scope",
+    "nasa-3d-resources",
+    "spacekit",
+    "lagrange"
+   ]
+  },
+  "asteroid": {
+   "method": [
+    "generator"
+   ],
+   "how": "Noise-displaced icosphere + craters; real shapes from NASA.",
+   "refs": []
+  },
+  "space-debris": {
+   "method": [
+    "generator",
+    "simulation"
+   ],
+   "how": "Fractured hull pieces.",
+   "refs": []
+  },
+  "space-structures": {
+   "method": [
+    "kit",
+    "generator"
+   ],
+   "how": "Station modules (cylinders, nodes, trusses, panels) as a kit; gates and shipyards are generators assembling the kit. Hard: Truss instancing; docking port alignment.",
+   "refs": [
+    "nasa-3d-resources",
+    "kenney",
+    "spaceship-generator"
+   ]
+  },
+  "planetary": {
+   "method": [
+    "kit",
+    "one-off"
+   ],
+   "how": "Base modules, pads and dishes as kit pieces; flag and comm dish small generators. Hard: Regolith ground blending; NASA references for realism.",
+   "refs": [
+    "nasa-3d-resources",
+    "kenney",
+    "kaykit"
+   ]
+  }
+ },
+ "references": [
+  {
+   "id": "manifold-3d",
+   "name": "Manifold (manifold-3d)",
+   "kind": "library",
+   "licence": "Apache-2.0",
+   "url": "https://github.com/elalish/manifold",
+   "use": "wrap",
+   "runtime": "JS/WASM (C++)",
+   "status": "v4.0.0, 2026-12-09 (npm)",
+   "covers": "robust booleans, hull, Minkowski, smooth/refine; already in our stack"
+  },
+  {
+   "id": "replicad",
+   "name": "replicad",
+   "kind": "library",
+   "licence": "MIT (wraps opencascade.js: LGPL-2.1)",
+   "url": "https://github.com/sgenoud/replicad",
+   "use": "wrap",
+   "runtime": "JS/TS (OCCT WASM)",
+   "status": "v1.2.2, 2026-12-09 (npm); repo 2026-12-09",
+   "covers": "B-rep fillets, chamfers, lofts, sweeps, revolve, shell; STEP/STL out"
+  },
+  {
+   "id": "opencascade-js",
+   "name": "opencascade.js",
+   "kind": "library",
+   "licence": "LGPL-2.1 (flag: keep as separate WASM module)",
+   "url": "https://github.com/donalffons/opencascade.js",
+   "use": "wrap",
+   "runtime": "WASM (OCCT 7.x)",
+   "status": "npm 1.1.1 2020-09-27; repo last commit 2023-03-27 (stale)",
+   "covers": "full OpenCascade B-rep kernel"
+  },
+  {
+   "id": "jscad",
+   "name": "JSCAD (@jscad/modeling)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/jscad/OpenJSCAD.org",
+   "use": "port",
+   "runtime": "JS",
+   "status": "v2.13.0, 2026-02-22 (npm); repo 2026-11-29",
+   "covers": "CSG primitives, extrude linear/rotate/along path, hull, expand/offset"
+  },
+  {
+   "id": "bosl2",
+   "name": "BOSL2 (OpenSCAD library)",
+   "kind": "library",
+   "licence": "BSD-2-Clause",
+   "url": "https://github.com/BelfrySCAD/BOSL2",
+   "use": "port",
+   "runtime": "OpenSCAD",
+   "status": "commit 2026-12-16",
+   "covers": "gears (involute, rack, worm), threads, hinges, rounding, path_sweep, skin, beziers, joiners"
+  },
+  {
+   "id": "openscad-wasm",
+   "name": "openscad-wasm",
+   "kind": "tool",
+   "licence": "GPL-2.0 (flag: do not bundle)",
+   "url": "https://github.com/openscad/openscad-wasm",
+   "use": "wrap",
+   "runtime": "WASM",
+   "status": "commit 2026-08-03",
+   "covers": "runs OpenSCAD headless in Node/Playwright to evaluate BOSL2 in the sandbox; outputs are ours, do not bundle the tool"
+  },
+  {
+   "id": "nopscadlib",
+   "name": "NopSCADlib",
+   "kind": "library",
+   "licence": "GPL-3.0 (flag)",
+   "url": "https://github.com/nophead/NopSCADlib",
+   "use": "reference",
+   "runtime": "OpenSCAD",
+   "status": "commit 2026-12-10",
+   "covers": "'vitamins': fans, PSUs, displays, PCBs, screws, bearings, extrusions with real dimensions"
+  },
+  {
+   "id": "dotscad",
+   "name": "dotSCAD",
+   "kind": "library",
+   "licence": "LGPL-3.0",
+   "url": "https://github.com/JustinSDK/dotSCAD",
+   "use": "reference",
+   "runtime": "OpenSCAD",
+   "status": "commit 2022-10-11 (quiet)",
+   "covers": "sweeps, curves, voronoi, mazes, turtle helpers"
+  },
+  {
+   "id": "cadquery",
+   "name": "CadQuery",
+   "kind": "library",
+   "licence": "Apache-2.0",
+   "url": "https://github.com/CadQuery/cadquery",
+   "use": "reference",
+   "runtime": "Python (OCCT)",
+   "status": "commit 2026-12-08",
+   "covers": "code-CAD idioms (workplanes, selectors) to mirror in a TS API"
+  },
+  {
+   "id": "build123d",
+   "name": "build123d",
+   "kind": "library",
+   "licence": "Apache-2.0",
+   "url": "https://github.com/gumyr/build123d",
+   "use": "reference",
+   "runtime": "Python (OCCT)",
+   "status": "commit 2026-12-15",
+   "covers": "code-CAD with builder contexts; parametric part examples"
+  },
+  {
+   "id": "three-bvh-csg",
+   "name": "three-bvh-csg",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/gkjohnson/three-bvh-csg",
+   "use": "wrap",
+   "runtime": "JS (three.js)",
+   "status": "v0.0.19, 2026-11-24",
+   "covers": "fast runtime CSG on BufferGeometry (cut-outs, windows)"
+  },
+  {
+   "id": "polygonjs",
+   "name": "Polygonjs",
+   "kind": "tool",
+   "licence": "repo LICENSE MIT (2019-23) but npm 1.5.98 declares PolyForm Shield (flag)",
+   "url": "https://github.com/polygonjs/polygonjs",
+   "use": "reference",
+   "runtime": "JS (three.js) node editor",
+   "status": "npm 1.5.98, 2025-07-10; repo 2026-08-08",
+   "covers": "node-based procedural geometry for three.js"
+  },
+  {
+   "id": "threejs-generators",
+   "name": "three.js examples/jsm/generators",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/mrdoob/three.js/tree/dev/examples/jsm/generators",
+   "use": "port",
+   "runtime": "JS (three.js r187)",
+   "status": "dev branch 2026-12-17",
+   "covers": "CarGenerator (lofted sedan/SUV/taxi), Bench, Hydrant, Streetlight, Trafficlight, Trashcan, City/Forest/Tree/Terrain generators"
+  },
+  {
+   "id": "infinigen",
+   "name": "Infinigen (incl. Indoors, 2.0 preview)",
+   "kind": "library",
+   "licence": "BSD-3-Clause",
+   "url": "https://github.com/princeton-vl/infinigen",
+   "use": "port",
+   "runtime": "Python + Blender (bpy 4.2) geometry nodes",
+   "status": "v2.0.0a4 preview; commit 2026-12-09",
+   "covers": "indoor factories: sofa, chair, office/bar chair, bed, tables, shelves, kitchen cabinet/space, countertop, appliances (fridge, dishwasher, microwave, oven, toaster, TV), bathtub, toilet, sink, tableware, lamps, rug, wall art, books, vase, windows, doors, stairs, pallet rack"
+  },
+  {
+   "id": "infinigen-2023",
+   "name": "Raistrick et al., Infinite Photorealistic Worlds using Procedural Generation, CVPR 2023",
+   "kind": "paper",
+   "licence": "paper; code BSD-3",
+   "url": "https://arxiv.org/abs/2306.09310",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2023 (arXiv 2306.09310)",
+   "covers": "procedural nature scenes; asset factory pattern (seeded generator classes)"
+  },
+  {
+   "id": "infinigen-indoors-2024",
+   "name": "Raistrick et al., Infinigen Indoors: Photorealistic Indoor Scenes using Procedural Generation, CVPR 2024",
+   "kind": "paper",
+   "licence": "paper; code BSD-3",
+   "url": "https://arxiv.org/abs/2406.11824",
+   "use": "port",
+   "runtime": "-",
+   "status": "2024 (arXiv 2406.11824)",
+   "covers": "constraint language + solver for furnishing rooms; indoor asset factories"
+  },
+  {
+   "id": "procthor",
+   "name": "ProcTHOR (Deitke et al., NeurIPS 2022)",
+   "kind": "library",
+   "licence": "Apache-2.0 (code)",
+   "url": "https://github.com/allenai/procthor",
+   "use": "port",
+   "runtime": "Python (AI2-THOR/Unity)",
+   "status": "repo commit 2022-12-14 (stale)",
+   "covers": "house floor plans from room specs + rule-based object placement"
+  },
+  {
+   "id": "holodeck",
+   "name": "Holodeck (Yang et al., CVPR 2024)",
+   "kind": "library",
+   "licence": "Apache-2.0 (code); assets from Objaverse (per-asset licences)",
+   "url": "https://github.com/allenai/Holodeck",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "repo commit 2024-08-26",
+   "covers": "LLM-written spatial constraints solved into room layouts"
+  },
+  {
+   "id": "atiss",
+   "name": "ATISS (Paschalidou et al., NeurIPS 2021)",
+   "kind": "paper",
+   "licence": "NVIDIA Source Code License: non-commercial (flag)",
+   "url": "https://github.com/nv-tlabs/ATISS",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "repo commit 2022-11-22",
+   "covers": "autoregressive transformer furniture layout"
+  },
+  {
+   "id": "diffuscene",
+   "name": "DiffuScene (Tang et al., CVPR 2024)",
+   "kind": "paper",
+   "licence": "Sony licence: non-commercial (flag)",
+   "url": "https://github.com/tangjiapeng/DiffuScene",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "repo commit 2025-04-02",
+   "covers": "diffusion-based indoor scene synthesis"
+  },
+  {
+   "id": "layoutgpt",
+   "name": "LayoutGPT (Feng et al., NeurIPS 2023)",
+   "kind": "paper",
+   "licence": "MIT (code)",
+   "url": "https://github.com/weixi-feng/LayoutGPT",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "repo commit 2024-04-09",
+   "covers": "LLM writes CSS-like layouts for rooms"
+  },
+  {
+   "id": "merrell-2011",
+   "name": "Merrell, Schkufza, Li, Agrawala, Koltun: Interactive Furniture Layout Using Interior Design Guidelines, SIGGRAPH 2011 (ToG 30:4)",
+   "kind": "paper",
+   "licence": "paper (no code)",
+   "url": "https://doi.org/10.1145/1964921.1964982",
+   "use": "port",
+   "runtime": "-",
+   "status": "2011 (DOI checked via Crossref)",
+   "covers": "design-guideline cost terms (circulation, conversation, alignment) + MCMC"
+  },
+  {
+   "id": "yu-2011",
+   "name": "Yu, Yeung, Tang, Terzopoulos, Chan, Osher: Make It Home, SIGGRAPH 2011 (ToG 30:4)",
+   "kind": "paper",
+   "licence": "paper (no code)",
+   "url": "https://doi.org/10.1145/1964921.1964981",
+   "use": "port",
+   "runtime": "-",
+   "status": "2011 (DOI checked via Crossref)",
+   "covers": "furniture arrangement by simulated annealing over accessibility/visibility/pairwise terms"
+  },
+  {
+   "id": "blueprint3d",
+   "name": "Blueprint3D",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/furnishup/blueprint3d",
+   "use": "reference",
+   "runtime": "JS (three.js)",
+   "status": "commit 2016-07-10 (stale)",
+   "covers": "floor planner: walls, rooms, item placement"
+  },
+  {
+   "id": "react-planner",
+   "name": "react-planner",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/cvdlab/react-planner",
+   "use": "reference",
+   "runtime": "JS (React + three.js)",
+   "status": "commit 2019-11-04 (stale)",
+   "covers": "floor plan editor with catalog of parametric items (doors, windows, furniture)"
+  },
+  {
+   "id": "shapeassembly",
+   "name": "ShapeAssembly (Jones et al., SIGGRAPH Asia 2020)",
+   "kind": "paper",
+   "licence": "Brown Univ. licence: no commercial use (flag)",
+   "url": "https://github.com/rkjones4/ShapeAssembly",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "repo commit 2023-05-05; arXiv 2009.08026",
+   "covers": "furniture as cuboid-assembly programs (chairs, tables, storage)"
+  },
+  {
+   "id": "wfc-mxgmn",
+   "name": "WaveFunctionCollapse (Gumin)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/mxgmn/WaveFunctionCollapse",
+   "use": "port",
+   "runtime": "C#",
+   "status": "commit 2026-03-21",
+   "covers": "tile/overlap WFC for kit assembly"
+  },
+  {
+   "id": "wfc-js",
+   "name": "wavefunctioncollapse (Chapelier)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/kchapelier/wavefunctioncollapse",
+   "use": "wrap",
+   "runtime": "JS",
+   "status": "v2.1.0, 2021-03-27",
+   "covers": "JS port of WFC (simple tiled + overlapping)"
+  },
+  {
+   "id": "objaverse",
+   "name": "Objaverse (Deitke et al., CVPR 2023)",
+   "kind": "dataset",
+   "licence": "ODC-By overall; per-object CC licences (filter to CC0/CC-BY)",
+   "url": "https://arxiv.org/abs/2212.08051",
+   "use": "wrap",
+   "runtime": "-",
+   "status": "arXiv 2212.08051 (2022)",
+   "covers": "800K+ annotated objects incl. furniture, vehicles, props"
+  },
+  {
+   "id": "abo",
+   "name": "Amazon Berkeley Objects (Collins et al., CVPR 2022)",
+   "kind": "dataset",
+   "licence": "CC BY-NC 4.0 (flag: non-commercial)",
+   "url": "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
+   "use": "reference",
+   "runtime": "-",
+   "status": "arXiv 2110.06199",
+   "covers": "real product furniture/home meshes with dimensions"
+  },
+  {
+   "id": "3d-front",
+   "name": "3D-FRONT / 3D-FUTURE (Fu et al., ICCV 2021)",
+   "kind": "dataset",
+   "licence": "Tianchi use agreement: revocable, no sublicence (flag)",
+   "url": "https://arxiv.org/abs/2011.09127",
+   "use": "reference",
+   "runtime": "-",
+   "status": "arXiv 2011.09127",
+   "covers": "18K furnished rooms + 16K furniture models; layout statistics"
+  },
+  {
+   "id": "partnet",
+   "name": "PartNet (Mo et al., CVPR 2019)",
+   "kind": "dataset",
+   "licence": "ShapeNet-derived research terms (unverified; treat non-commercial)",
+   "url": "https://arxiv.org/abs/1812.02713",
+   "use": "reference",
+   "runtime": "-",
+   "status": "arXiv 1812.02713",
+   "covers": "fine-grained part hierarchies of furniture and objects"
+  },
+  {
+   "id": "drivaernet",
+   "name": "DrivAerNet++ (Elrefaie et al., NeurIPS 2024 D&B)",
+   "kind": "dataset",
+   "licence": "data CC BY-NC 4.0 (flag); code MIT",
+   "url": "https://github.com/Mohamedelrefaie/DrivAerNet",
+   "use": "reference",
+   "runtime": "Python",
+   "status": "arXiv 2406.09624",
+   "covers": "8K parametric car bodies (fastback/notchback/estate) with morph params"
+  },
+  {
+   "id": "uci-automobile",
+   "name": "UCI Automobile dataset (Schlimmer 1985)",
+   "kind": "dataset",
+   "licence": "CC BY 4.0",
+   "url": "https://archive.ics.uci.edu/dataset/10/automobile",
+   "use": "reference",
+   "runtime": "CSV",
+   "status": "static (1985 data)",
+   "covers": "205 cars: wheelbase, length, width, height, body style"
+  },
+  {
+   "id": "shipd",
+   "name": "Ship-D hull dataset (Bagazinski & Ahmed 2023)",
+   "kind": "dataset",
+   "licence": "CC0-1.0 (Harvard Dataverse)",
+   "url": "https://github.com/noahbagz/ShipD",
+   "use": "port",
+   "runtime": "Python + meshes",
+   "status": "Dataverse v1 2024-07-12; repo 2025-01-29; arXiv 2305.08279",
+   "covers": "30K hulls from a 45-parameter hull parameterisation (bow, stern, bulb, midship)"
+  },
+  {
+   "id": "robot-descriptions",
+   "name": "robot_descriptions.py",
+   "kind": "dataset",
+   "licence": "Apache-2.0 list; each robot model has its own licence (check)",
+   "url": "https://github.com/robot-descriptions/robot_descriptions.py",
+   "use": "wrap",
+   "runtime": "Python index of URDF/MJCF",
+   "status": "commit 2026-12-15",
+   "covers": "index of 100+ arm/mobile robot models (UR, Franka, KUKA ...)"
+  },
+  {
+   "id": "urdf-loader",
+   "name": "urdf-loaders (urdf-loader)",
+   "kind": "library",
+   "licence": "Apache-2.0",
+   "url": "https://github.com/gkjohnson/urdf-loaders",
+   "use": "wrap",
+   "runtime": "JS (three.js)",
+   "status": "v0.13.1, 2026-07-08; repo 2026-12-17",
+   "covers": "load articulated URDF robots with joints in three.js"
+  },
+  {
+   "id": "nasa-3d-resources",
+   "name": "NASA 3D Resources",
+   "kind": "asset-pack",
+   "licence": "NASA: 'free and without copyright'; NASA media guidelines (no logos/endorsement)",
+   "url": "https://github.com/nasa/NASA-3D-Resources",
+   "use": "wrap",
+   "runtime": "GLB/OBJ/STL",
+   "status": "repo commit 2025-06-03",
+   "covers": "spacecraft, rovers, ISS modules, asteroids, planetary surfaces"
+  },
+  {
+   "id": "openvsp",
+   "name": "OpenVSP (NASA)",
+   "kind": "tool",
+   "licence": "NOSA 1.3 (flag: not GPL-compatible; run as tool, do not bundle)",
+   "url": "https://github.com/OpenVSP/OpenVSP",
+   "use": "reference",
+   "runtime": "C++ with Python API",
+   "status": "commit 2026-11-23",
+   "covers": "parametric aircraft: wings, fuselage, nacelles, rotors, airfoils; 'Airshow' model gallery"
+  },
+  {
+   "id": "naca-airfoils",
+   "name": "NACA 4-digit airfoils: Jacobs, Ward, Pinkerton, The characteristics of 78 related airfoil sections, NACA Report 460 (1933)",
+   "kind": "spec",
+   "licence": "US public domain",
+   "url": "https://ntrs.nasa.gov/citations/19930091108",
+   "use": "port",
+   "runtime": "formula",
+   "status": "1933 (NTRS record checked)",
+   "covers": "closed-form thickness and camber lines for wing sections"
+  },
+  {
+   "id": "openrocket",
+   "name": "OpenRocket",
+   "kind": "tool",
+   "licence": "GPL-3.0 (flag: do not bundle)",
+   "url": "https://github.com/openrocket/openrocket",
+   "use": "reference",
+   "runtime": "Java",
+   "status": "commit 2026-12-04",
+   "covers": "nose-cone shape equations (ogive, Von Karman, parabolic), fins, component database"
+  },
+  {
+   "id": "wigley-1934",
+   "name": "Wigley hull: Wigley, Proc. Royal Society A 144 (1934)",
+   "kind": "paper",
+   "licence": "public formula",
+   "url": "https://doi.org/10.1098/rspa.1934.0039",
+   "use": "port",
+   "runtime": "formula",
+   "status": "1934 (DOI checked via Crossref)",
+   "covers": "analytic parabolic hull y = B/2 (1-(2x/L)^2)(1-(z/T)^2)"
+  },
+  {
+   "id": "shipd-2023",
+   "name": "Bagazinski & Ahmed, Ship-D: Ship Hull Dataset for Design Optimization using ML, 2023",
+   "kind": "paper",
+   "licence": "paper",
+   "url": "https://arxiv.org/abs/2305.08279",
+   "use": "port",
+   "runtime": "-",
+   "status": "arXiv 2305.08279",
+   "covers": "the 45-parameter hull definition behind Ship-D"
+  },
+  {
+   "id": "chapman-1768",
+   "name": "af Chapman, Architectura Navalis Mercatoria (1768)",
+   "kind": "book",
+   "licence": "public domain (1768)",
+   "url": "https://en.wikipedia.org/wiki/Fredrik_Henrik_af_Chapman",
+   "use": "reference",
+   "runtime": "plates",
+   "status": "unverified (not opened)",
+   "covers": "lines plans of 18th-c. merchant ships, frigates, boats"
+  },
+  {
+   "id": "etrto",
+   "name": "ETRTO Standards Manual 2026",
+   "kind": "spec",
+   "licence": "paid standard (cite dimensions only)",
+   "url": "https://www.etrto.org/publications/available/standards-manual/",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2026 edition",
+   "covers": "tyre/rim size designations for car, truck, agricultural, motorcycle, bicycle tyres"
+  },
+  {
+   "id": "eu-96-53",
+   "name": "Council Directive 96/53/EC (max. vehicle dimensions in the EU)",
+   "kind": "spec",
+   "licence": "EU law, free",
+   "url": "https://eur-lex.europa.eu/eli/dir/1996/53/oj",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "max length/width/height for trucks, buses, articulated vehicles"
+  },
+  {
+   "id": "iso-668",
+   "name": "ISO 668 Series 1 freight containers",
+   "kind": "spec",
+   "licence": "paid standard",
+   "url": "https://www.iso.org/standard/76912.html",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "20/40 ft container external dimensions"
+  },
+  {
+   "id": "en-13698",
+   "name": "EN 13698-1 (EUR pallet)",
+   "kind": "spec",
+   "licence": "paid standard",
+   "url": "https://en.wikipedia.org/wiki/EUR-pallet",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "1200x800x144 mm EUR pallet construction"
+  },
+  {
+   "id": "spaceship-generator",
+   "name": "SpaceshipGenerator (a1studmuffin)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/a1studmuffin/SpaceshipGenerator",
+   "use": "port",
+   "runtime": "Blender Python",
+   "status": "commit 2020-12-23 (stale)",
+   "covers": "hull by repeated face extrude/scale; greebles, engines, antennas, panel materials"
+  },
+  {
+   "id": "spaceship-generator-ldo",
+   "name": "blender_spaceship_generator (ldo fork)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/ldo/blender_spaceship_generator",
+   "use": "reference",
+   "runtime": "Blender 2.8+ Python",
+   "status": "commit 2022-10-17",
+   "covers": "updated port of the same algorithm"
+  },
+  {
+   "id": "starshipwright",
+   "name": "starshipwright",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/joseprio/starshipwright",
+   "use": "reference",
+   "runtime": "JS",
+   "status": "npm 1.1.2 2020-12-22; repo 2024-11-15",
+   "covers": "2D top-down ship sprites only (silhouettes)"
+  },
+  {
+   "id": "infiniforge",
+   "name": "Infiniforge",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/ShiJbey/Infiniforge",
+   "use": "port",
+   "runtime": "TS (three.js), glTF out",
+   "status": "npm 2.2.1 2023-01-09; repo 2026-04-07",
+   "covers": "procedural fantasy swords (blade, guard, handle, pommel params)"
+  },
+  {
+   "id": "oakeshott",
+   "name": "Oakeshott, The Sword in the Age of Chivalry (1964); Oakeshott typology",
+   "kind": "book",
+   "licence": "copyright book (cite typology only)",
+   "url": "https://en.wikipedia.org/wiki/Oakeshott_typology",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "medieval sword types X-XXII: blade profile, taper, fuller, cross-section"
+  },
+  {
+   "id": "vitruvius",
+   "name": "Vitruvius, Ten Books on Architecture (Morgan tr. 1914), Book X",
+   "kind": "book",
+   "licence": "public domain (US), Gutenberg #20239",
+   "url": "https://www.gutenberg.org/ebooks/20239",
+   "use": "port",
+   "runtime": "text",
+   "status": "Gutenberg",
+   "covers": "catapult/ballista proportions from a calibre module; water wheels, water screw, Ctesibius pump, hoists"
+  },
+  {
+   "id": "met-open-access",
+   "name": "The Met Open Access (incl. 3D models)",
+   "kind": "dataset",
+   "licence": "CC0",
+   "url": "https://www.metmuseum.org/hubs/open-access",
+   "use": "wrap",
+   "runtime": "images, data, GLB",
+   "status": "100+ 3D models announced 2026-02-26; 492K+ CC0 images",
+   "covers": "arms & armor, furniture, instruments, regalia with measured dimensions"
+  },
+  {
+   "id": "smithsonian-open-access",
+   "name": "Smithsonian Open Access / 3D",
+   "kind": "dataset",
+   "licence": "CC0 (not opened this session: unverified)",
+   "url": "https://www.si.edu/openaccess",
+   "use": "wrap",
+   "runtime": "images, 3D",
+   "status": "unverified",
+   "covers": "aircraft, spacecraft, artefacts (3d.si.edu)"
+  },
+  {
+   "id": "chippendale-1754",
+   "name": "Chippendale, The Gentleman and Cabinet-Maker's Director (1754)",
+   "kind": "book",
+   "licence": "public domain (Met record, archive.org scan)",
+   "url": "https://www.metmuseum.org/art/collection/search/591840",
+   "use": "reference",
+   "runtime": "plates",
+   "status": "digitised",
+   "covers": "Georgian/Rococo furniture designs with proportions"
+  },
+  {
+   "id": "neufert",
+   "name": "Neufert, Architects' Data, 6th ed. (Wiley 2023)",
+   "kind": "book",
+   "licence": "copyright book (cite dimensions)",
+   "url": "https://www.wiley-vch.de/de/fachgebiete/ingenieurwesen/architects-39-data-978-1-119-87394-5",
+   "use": "reference",
+   "runtime": "-",
+   "status": "6th ed. 2023 (5th 2019)",
+   "covers": "room/furniture clearances, kitchens, bathrooms, offices, classrooms, hospitals, churches, sports"
+  },
+  {
+   "id": "panero-zelnik",
+   "name": "Panero & Zelnik, Human Dimension and Interior Space (1979)",
+   "kind": "book",
+   "licence": "copyright book",
+   "url": "https://openlibrary.org/search?q=Human+Dimension+and+Interior+Space",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "anthropometric tables for seating, tables, beds, counters"
+  },
+  {
+   "id": "bifma-x5-1",
+   "name": "ANSI/BIFMA X5.1-2017 (R2022) General-purpose office chairs",
+   "kind": "spec",
+   "licence": "paid standard",
+   "url": "https://www.bifma.org/page/standardsoverview",
+   "use": "reference",
+   "runtime": "-",
+   "status": "2017, reaffirmed 2022",
+   "covers": "office chair loads/dimensions (95th pct user 275 lb)"
+  },
+  {
+   "id": "iso-9241-5",
+   "name": "ISO 9241-5 / EN 1335 / EN 527 (workstation, chair, desk)",
+   "kind": "spec",
+   "licence": "paid standards",
+   "url": "https://www.iso.org/standard/16877.html",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "seat height ranges, desk heights, leg room"
+  },
+  {
+   "id": "eia-310",
+   "name": "EIA-310 19-inch rack (1U = 44.45 mm)",
+   "kind": "spec",
+   "licence": "paid standard",
+   "url": "https://en.wikipedia.org/wiki/19-inch_rack",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "server rack width, U-height, hole pattern"
+  },
+  {
+   "id": "iso-7010",
+   "name": "ISO 7010 safety signs",
+   "kind": "spec",
+   "licence": "paid standard",
+   "url": "https://www.iso.org/standard/72424.html",
+   "use": "reference",
+   "runtime": "-",
+   "status": "unverified (not opened)",
+   "covers": "safety sign shapes/colours/pictograms"
+  },
+  {
+   "id": "ifab-laws",
+   "name": "IFAB Laws of the Game 2026/27",
+   "kind": "spec",
+   "licence": "free to read; IFAB copyright",
+   "url": "https://www.theifab.com/laws",
+   "use": "reference",
+   "runtime": "PDF",
+   "status": "2026/27 edition",
+   "covers": "pitch markings (Law 1), ball (Law 2), goals"
+  },
+  {
+   "id": "fiba-equipment",
+   "name": "FIBA Official Basketball Rules 2026 - Basketball Equipment v1.0",
+   "kind": "spec",
+   "licence": "free to read; FIBA copyright",
+   "url": "https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf",
+   "use": "reference",
+   "runtime": "PDF",
+   "status": "valid from 2026-10-01",
+   "covers": "court markings, backstop units, rings, balls"
+  },
+  {
+   "id": "itf-rules",
+   "name": "ITF Rules of Tennis 2026",
+   "kind": "spec",
+   "licence": "free to read; ITF copyright",
+   "url": "https://www.itftennis.com/media/7221/2026-rules-of-tennis-english.pdf",
+   "use": "reference",
+   "runtime": "PDF",
+   "status": "2026 edition",
+   "covers": "court plan (App. IX), net, posts, ball, racket limits"
+  },
+  {
+   "id": "wa-facilities",
+   "name": "World Athletics Track and Field Facilities Manual (2019 ed. ch.1-3; 2008 ch.4-8)",
+   "kind": "spec",
+   "licence": "free to read",
+   "url": "https://worldathletics.org/about-iaaf/documents/technical-information",
+   "use": "reference",
+   "runtime": "PDF",
+   "status": "2019/2008 + 2026 short-track marking plan",
+   "covers": "400 m track geometry, lanes, jump/throw areas"
+  },
+  {
+   "id": "fide-equipment",
+   "name": "FIDE Handbook: chess equipment regulations",
+   "kind": "spec",
+   "licence": "free to read",
+   "url": "https://handbook.fide.com/chapter/ChessEquipmentWithoutElectronicComponenets032026",
+   "use": "reference",
+   "runtime": "web",
+   "status": "in force 2026-03-01",
+   "covers": "piece base 40-50% of height; recommended king 9.5 cm (2016 annex); board square sizes"
+  },
+  {
+   "id": "dice-box",
+   "name": "@3d-dice/dice-box",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/3d-dice/dice-box",
+   "use": "reference",
+   "runtime": "JS (BabylonJS)",
+   "status": "v1.1.4, 2024-08-24; repo 2024-10-21",
+   "covers": "polyhedral dice (d4-d20) meshes + physics rolling"
+  },
+  {
+   "id": "three-pinata",
+   "name": "three-pinata (@dgreenheck/three-pinata)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/dgreenheck/three-pinata",
+   "use": "wrap",
+   "runtime": "JS (three.js)",
+   "status": "v2.0.1, 2025-11-11; repo 2026-05-12",
+   "covers": "Voronoi/plane fracture of meshes with interior faces"
+  },
+  {
+   "id": "threejs-procedural-planets",
+   "name": "threejs-procedural-planets (Greenheck)",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/dgreenheck/threejs-procedural-planets",
+   "use": "port",
+   "runtime": "JS (three.js)",
+   "status": "commit 2025-02-02",
+   "covers": "noise-displaced planet sphere + atmosphere shader"
+  },
+  {
+   "id": "planettech",
+   "name": "PlanetTech",
+   "kind": "library",
+   "licence": "Apache-2.0",
+   "url": "https://github.com/InterstellarJS/PlanetTech",
+   "use": "reference",
+   "runtime": "JS (three.js)",
+   "status": "commit 2026-01-19",
+   "covers": "quadtree-LOD cube-sphere planets"
+  },
+  {
+   "id": "lagrange",
+   "name": "Lagrange planet builder",
+   "kind": "tool",
+   "licence": "custom 'I'm So Tired' no-resale licence (flag)",
+   "url": "https://github.com/EepyBerry/lagrange",
+   "use": "avoid",
+   "runtime": "Vue + three.js",
+   "status": "commit 2026-10-14",
+   "covers": "fBm planets with rings/clouds, glTF export"
+  },
+  {
+   "id": "spacekit",
+   "name": "spacekit.js",
+   "kind": "library",
+   "licence": "MIT",
+   "url": "https://github.com/typpo/spacekit",
+   "use": "reference",
+   "runtime": "JS (three.js)",
+   "status": "npm 0.1.1 2023-11; repo 2026-10-11",
+   "covers": "orbits, asteroids, planets visualisation from ephemerides"
+  },
+  {
+   "id": "solar-system-scope",
+   "name": "Solar System Scope textures",
+   "kind": "asset-pack",
+   "licence": "CC BY 4.0 (attribution)",
+   "url": "https://www.solarsystemscope.com/textures/",
+   "use": "wrap",
+   "runtime": "JPG",
+   "status": "page checked 2026-12-17",
+   "covers": "planet/moon/sun albedo maps from NASA data"
+  },
+  {
+   "id": "kenney",
+   "name": "Kenney 3D kits",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://kenney.nl/assets/category:3D",
+   "use": "wrap",
+   "runtime": "GLB/FBX/OBJ",
+   "status": "site checked 2026-12-17",
+   "covers": "Car, Toy Car, Racing, Train, Watercraft, Pirate, Space, Space Station, Modular Space, Furniture, Food, Survival, Factory, Tower Defense, Minigolf, Platformer, Prototype, Blaster, Holiday, Castle, Retro Fantasy, Mini Arcade/Shop/Arena kits"
+  },
+  {
+   "id": "kaykit",
+   "name": "KayKit (Kay Lousberg)",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://kaylousberg.itch.io/",
+   "use": "wrap",
+   "runtime": "GLB/FBX",
+   "status": "itch.io checked 2026-12-17",
+   "covers": "Furniture, Restaurant, Space Base, City Builder, Board Game, Fantasy Weapons, RPG Tools, Platformer, Prototype, Dungeon, Holiday, Medieval Hexagon bits"
+  },
+  {
+   "id": "quaternius",
+   "name": "Quaternius packs",
+   "kind": "asset-pack",
+   "licence": "Quaternius Asset License v1.0: no redistribution even modified (flag)",
+   "url": "https://quaternius.com/license.html",
+   "use": "avoid",
+   "runtime": "GLB/FBX",
+   "status": "site checked 2026-12-17",
+   "covers": "cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits"
+  },
+  {
+   "id": "polyhaven",
+   "name": "Poly Haven models",
+   "kind": "asset-pack",
+   "licence": "CC0",
+   "url": "https://polyhaven.com/models",
+   "use": "wrap",
+   "runtime": "glTF/blend",
+   "status": "site checked 2026-12-17",
+   "covers": "scanned/modelled furniture, props, food, tools"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "furnished-living-room",
+   "name": "Furnished living room",
+   "method": [
+    "layout"
+   ],
+   "how": "Room shell + furniture placed by guideline costs (circulation, conversation groups, TV sightline, wall alignment) then decor scatter on surfaces.",
+   "uses": [
+    "living-room",
+    "lighting",
+    "decor",
+    "electronics"
+   ],
+   "refs": [
+    "infinigen-indoors-2024",
+    "merrell-2011",
+    "yu-2011",
+    "procthor",
+    "holodeck",
+    "3d-front"
+   ],
+   "variants": [
+    "modern",
+    "victorian",
+    "mid-century",
+    "japanese",
+    "student-flat"
+   ]
+  },
+  {
+   "id": "furnished-bedroom",
+   "name": "Furnished bedroom",
+   "method": [
+    "layout"
+   ],
+   "how": "Bed against wall, nightstands paired, wardrobe access clearance; small-object scatter on dresser and shelves.",
+   "uses": [
+    "bedroom",
+    "lighting",
+    "decor"
+   ],
+   "refs": [
+    "infinigen-indoors-2024",
+    "merrell-2011",
+    "atiss",
+    "diffuscene"
+   ],
+   "variants": [
+    "master",
+    "child",
+    "hotel",
+    "dormitory"
+   ]
+  },
+  {
+   "id": "fitted-kitchen",
+   "name": "Fitted kitchen",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Cabinet run solver along walls (galley/L/U/island) on a 600 mm module, appliance slots, work triangle, then cookware/tableware scatter.",
+   "uses": [
+    "kitchen",
+    "lighting"
+   ],
+   "refs": [
+    "infinigen-indoors-2024",
+    "neufert",
+    "yu-2011"
+   ],
+   "variants": [
+    "galley",
+    "l-shape",
+    "u-shape",
+    "island",
+    "medieval-kitchen"
+   ]
+  },
+  {
+   "id": "fitted-bathroom",
+   "name": "Fitted bathroom",
+   "method": [
+    "layout"
+   ],
+   "how": "Fixtures placed by plumbing wall and clearances (Neufert), then towels and toiletries.",
+   "uses": [
+    "bathroom"
+   ],
+   "refs": [
+    "infinigen-indoors-2024",
+    "neufert"
+   ],
+   "variants": [
+    "family",
+    "en-suite",
+    "public-restroom"
+   ]
+  },
+  {
+   "id": "open-plan-office-floor",
+   "name": "Open-plan office floor",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Floor plate split into zones (desks, meeting, cores), desk clusters on a grid, cubicle kit, server room.",
+   "uses": [
+    "office",
+    "lighting",
+    "electronics"
+   ],
+   "refs": [
+    "neufert",
+    "bifma-x5-1",
+    "procthor",
+    "holodeck",
+    "layoutgpt"
+   ],
+   "variants": [
+    "open-plan",
+    "cubicle-farm",
+    "meeting-suite",
+    "server-room"
+   ]
+  },
+  {
+   "id": "furnished-classroom",
+   "name": "Furnished classroom",
+   "method": [
+    "layout"
+   ],
+   "how": "Desk rows or groups facing the board, teacher desk, lockers along the corridor wall.",
+   "uses": [
+    "classroom",
+    "office"
+   ],
+   "refs": [
+    "neufert",
+    "procthor"
+   ],
+   "variants": [
+    "primary",
+    "secondary",
+    "lecture-hall",
+    "lab"
+   ]
+  },
+  {
+   "id": "restaurant-dining-room",
+   "name": "Restaurant dining room",
+   "method": [
+    "layout"
+   ],
+   "how": "Tables on a service grid with aisle widths, booth runs along walls, bar counter and kitchen pass.",
+   "uses": [
+    "hospitality",
+    "kitchen",
+    "lighting"
+   ],
+   "refs": [
+    "neufert",
+    "holodeck"
+   ],
+   "variants": [
+    "diner",
+    "cafe",
+    "fine-dining",
+    "tavern",
+    "fast-food"
+   ]
+  },
+  {
+   "id": "retail-store-floor",
+   "name": "Retail store floor",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Gondola aisles, perimeter fridges, checkout bank by the door; product scatter on shelves.",
+   "uses": [
+    "retail",
+    "food"
+   ],
+   "refs": [
+    "neufert",
+    "layoutgpt",
+    "blueprint3d"
+   ],
+   "variants": [
+    "supermarket",
+    "convenience-store",
+    "boutique",
+    "market-stall-hall"
+   ]
+  },
+  {
+   "id": "warehouse-interior",
+   "name": "Warehouse interior",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Pallet racking rows with aisle widths for forklifts, pallets/crates fill by occupancy, loading docks.",
+   "uses": [
+    "containers",
+    "construction-vehicles"
+   ],
+   "refs": [
+    "infinigen",
+    "en-13698",
+    "iso-668"
+   ],
+   "variants": [
+    "racked",
+    "bulk-floor",
+    "cold-store",
+    "fulfilment"
+   ]
+  },
+  {
+   "id": "factory-floor",
+   "name": "Factory floor",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Production line along conveyor kit, machine cells with robot arms, walkways marked.",
+   "uses": [
+    "manufacturing",
+    "containers"
+   ],
+   "refs": [
+    "robot-descriptions",
+    "kenney",
+    "cadquery"
+   ],
+   "variants": [
+    "assembly-line",
+    "machine-shop",
+    "foundry"
+   ]
+  },
+  {
+   "id": "hospital-ward",
+   "name": "Hospital ward",
+   "method": [
+    "layout"
+   ],
+   "how": "Bed bays with curtain tracks and clearances, nurse station, carts.",
+   "uses": [
+    "hospital-interior"
+   ],
+   "refs": [
+    "neufert"
+   ],
+   "variants": [
+    "ward",
+    "er-bay",
+    "operating-room"
+   ]
+  },
+  {
+   "id": "church-nave-furnished",
+   "name": "Furnished church nave",
+   "method": [
+    "layout"
+   ],
+   "how": "Pews in rows on an aisle axis, choir stalls, altar and pulpit by era.",
+   "uses": [
+    "church-interior",
+    "lighting"
+   ],
+   "refs": [
+    "neufert",
+    "met-open-access"
+   ],
+   "variants": [
+    "gothic",
+    "baroque",
+    "modern-chapel"
+   ]
+  },
+  {
+   "id": "medieval-great-hall",
+   "name": "Medieval great hall",
+   "method": [
+    "layout"
+   ],
+   "how": "Trestle tables in rows, high table with throne, hearth, tapestries and weapon racks on walls.",
+   "uses": [
+    "medieval-interior",
+    "lighting",
+    "weapons"
+   ],
+   "refs": [
+    "met-open-access",
+    "kaykit"
+   ],
+   "variants": [
+    "feast",
+    "throne-room",
+    "tavern"
+   ]
+  },
+  {
+   "id": "spaceship-interior-deck",
+   "name": "Spaceship interior deck",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Corridor/room kit pieces assembled by WFC or graph grammar into a deck, then consoles, pods and crates placed.",
+   "uses": [
+    "scifi-interior",
+    "containers"
+   ],
+   "refs": [
+    "wfc-mxgmn",
+    "wfc-js",
+    "kenney",
+    "kaykit"
+   ],
+   "variants": [
+    "bridge",
+    "corridor-run",
+    "cargo-bay",
+    "med-bay",
+    "engine-room",
+    "crew-quarters"
+   ]
+  },
+  {
+   "id": "filled-parking-lot",
+   "name": "Filled parking lot",
+   "method": [
+    "layout"
+   ],
+   "how": "Car generator instances placed on the bld parking-lot bays with occupancy, type mix and colour distribution.",
+   "uses": [
+    "cars",
+    "trucks"
+   ],
+   "refs": [
+    "threejs-generators",
+    "uci-automobile"
+   ],
+   "variants": [
+    "supermarket",
+    "multi-storey-deck",
+    "dealership",
+    "truck-stop"
+   ]
+  },
+  {
+   "id": "container-terminal-yard",
+   "name": "Container terminal yard",
+   "method": [
+    "layout"
+   ],
+   "how": "Container stacks on ISO footprints with crane lanes, trucks queued.",
+   "uses": [
+    "containers",
+    "construction-vehicles",
+    "trucks"
+   ],
+   "refs": [
+    "iso-668"
+   ],
+   "variants": [
+    "port",
+    "rail-intermodal"
+   ]
+  },
+  {
+   "id": "rail-yard-scene",
+   "name": "Rail yard",
+   "method": [
+    "layout"
+   ],
+   "how": "Track kit fan with locomotives and wagons parked by type.",
+   "uses": [
+    "rail-vehicles"
+   ],
+   "refs": [
+    "kenney"
+   ],
+   "variants": [
+    "freight",
+    "passenger-depot",
+    "mine-rail"
+   ]
+  },
+  {
+   "id": "airfield-apron",
+   "name": "Airfield apron",
+   "method": [
+    "layout"
+   ],
+   "how": "Stands with aircraft, tugs and service vehicles; taxi markings.",
+   "uses": [
+    "aircraft",
+    "service-vehicles"
+   ],
+   "refs": [
+    "openvsp",
+    "kenney"
+   ],
+   "variants": [
+    "regional",
+    "international",
+    "airstrip",
+    "airbase"
+   ]
+  },
+  {
+   "id": "marina",
+   "name": "Marina",
+   "method": [
+    "layout"
+   ],
+   "how": "Pontoon kit with boats sized to berths.",
+   "uses": [
+    "watercraft"
+   ],
+   "refs": [
+    "shipd",
+    "kenney"
+   ],
+   "variants": [
+    "leisure",
+    "fishing-harbour",
+    "age-of-sail-port"
+   ]
+  },
+  {
+   "id": "junkyard",
+   "name": "Junkyard",
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "Wrecked cars and scrap piles settled by physics, crushed stacks.",
+   "uses": [
+    "debris",
+    "cars"
+   ],
+   "refs": [
+    "three-pinata",
+    "manifold-3d"
+   ],
+   "variants": [
+    "scrapyard",
+    "tyre-dump"
+   ]
+  },
+  {
+   "id": "battlefield-wreckage",
+   "name": "Battlefield wreckage",
+   "method": [
+    "layout",
+    "simulation"
+   ],
+   "how": "Destroyed military vehicles, craters and debris by era.",
+   "uses": [
+    "military-vehicles",
+    "debris"
+   ],
+   "refs": [
+    "three-pinata",
+    "met-open-access"
+   ],
+   "variants": [
+    "ww1",
+    "ww2",
+    "modern",
+    "sci-fi"
+   ]
+  },
+  {
+   "id": "siege-camp",
+   "name": "Siege camp",
+   "method": [
+    "layout"
+   ],
+   "how": "Siege engines, tents, carts and weapon racks around a besieged wall.",
+   "uses": [
+    "historic-vehicles",
+    "medieval-props",
+    "weapons",
+    "camping"
+   ],
+   "refs": [
+    "vitruvius",
+    "met-open-access"
+   ],
+   "variants": [
+    "roman",
+    "medieval"
+   ]
+  },
+  {
+   "id": "campsite",
+   "name": "Campsite",
+   "method": [
+    "layout"
+   ],
+   "how": "Tents, fire ring, chairs and gear scattered with spacing rules.",
+   "uses": [
+    "camping",
+    "food"
+   ],
+   "refs": [
+    "kenney"
+   ],
+   "variants": [
+    "scout",
+    "festival",
+    "expedition"
+   ]
+  },
+  {
+   "id": "racing-circuit-dressing",
+   "name": "Racing circuit dressing",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Barriers, tyre walls, gantry, grandstands and pits placed along a track spline.",
+   "uses": [
+    "racing-objects",
+    "cars"
+   ],
+   "refs": [
+    "kenney"
+   ],
+   "variants": [
+    "street-circuit",
+    "oval",
+    "kart-track",
+    "rally-stage"
+   ]
+  },
+  {
+   "id": "multi-sport-complex",
+   "name": "Multi-sport complex",
+   "method": [
+    "layout"
+   ],
+   "how": "Courts, pitch and track laid out to rulebook dimensions with run-off, stands and lighting.",
+   "uses": [
+    "venues",
+    "equipment"
+   ],
+   "refs": [
+    "wa-facilities",
+    "ifab-laws",
+    "fiba-equipment",
+    "itf-rules"
+   ],
+   "variants": [
+    "school",
+    "club",
+    "olympic-park"
+   ]
+  },
+  {
+   "id": "asteroid-field",
+   "name": "Asteroid field",
+   "method": [
+    "layout"
+   ],
+   "how": "Asteroid instances by size power law in a belt or cluster, debris sprinkled.",
+   "uses": [
+    "celestial"
+   ],
+   "refs": [
+    "threejs-procedural-planets",
+    "nasa-3d-resources"
+   ],
+   "variants": [
+    "belt",
+    "debris-ring",
+    "mining-claim"
+   ]
+  },
+  {
+   "id": "star-system",
+   "name": "Star system",
+   "method": [
+    "layout",
+    "shader"
+   ],
+   "how": "Star + planets + moons on orbits from parameters or ephemerides.",
+   "uses": [
+    "celestial",
+    "space-structures"
+   ],
+   "refs": [
+    "spacekit",
+    "solar-system-scope",
+    "planettech"
+   ],
+   "variants": [
+    "solar-system",
+    "fictional"
+   ]
+  },
+  {
+   "id": "lunar-colony",
+   "name": "Lunar colony",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Base modules, pads, rovers and dishes on regolith with paths.",
+   "uses": [
+    "planetary",
+    "space-vehicles"
+   ],
+   "refs": [
+    "nasa-3d-resources",
+    "kenney"
+   ],
+   "variants": [
+    "moon",
+    "mars",
+    "asteroid-outpost"
+   ]
+  },
+  {
+   "id": "platformer-level",
+   "name": "Platformer level",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Gameplay pieces assembled by WFC/grammar on a jump-distance graph.",
+   "uses": [
+    "mechanics",
+    "hazards",
+    "collectibles",
+    "power-ups"
+   ],
+   "refs": [
+    "wfc-js",
+    "kenney",
+    "kaykit"
+   ],
+   "variants": [
+    "grass",
+    "castle",
+    "factory",
+    "space"
+   ]
+  },
+  {
+   "id": "tower-defense-map",
+   "name": "Tower-defense map",
+   "method": [
+    "layout",
+    "kit"
+   ],
+   "how": "Path tiles, tower slots and gates generated on a grid.",
+   "uses": [
+    "tower-defense",
+    "markers"
+   ],
+   "refs": [
+    "wfc-js",
+    "kenney"
+   ],
+   "variants": [
+    "grassland",
+    "desert",
+    "snow"
+   ]
+  },
+  {
+   "id": "dungeon-loot-room",
+   "name": "Dungeon loot room",
+   "method": [
+    "layout"
+   ],
+   "how": "Chests, breakables and traps placed in a room by gameplay rules.",
+   "uses": [
+    "loot",
+    "hazards",
+    "regalia"
+   ],
+   "refs": [
+    "kaykit",
+    "partnet"
+   ],
+   "variants": [
+    "treasury",
+    "trap-room",
+    "armoury"
+   ]
+  },
+  {
+   "id": "oil-field",
+   "name": "Oil field",
+   "method": [
+    "layout"
+   ],
+   "how": "Pumpjacks on a well grid with pipes, tanks and a flare stack.",
+   "uses": [
+    "oil-gas",
+    "trucks"
+   ],
+   "refs": [
+    "bosl2"
+   ],
+   "variants": [
+    "onshore",
+    "desert"
+   ]
+  },
+  {
+   "id": "farmyard-machinery",
+   "name": "Farmyard with machinery",
+   "method": [
+    "layout"
+   ],
+   "how": "Tractors, implements and trailers parked around barns.",
+   "uses": [
+    "farm-vehicles",
+    "tools"
+   ],
+   "refs": [
+    "etrto"
+   ],
+   "variants": [
+    "modern",
+    "1950s"
+   ]
+  },
+  {
+   "id": "home-floorplan",
+   "name": "Furnished house floor",
+   "method": [
+    "layout"
+   ],
+   "how": "Floor plan from room program, then each room furnished with its room scene.",
+   "uses": [
+    "living-room",
+    "bedroom",
+    "kitchen",
+    "bathroom"
+   ],
+   "refs": [
+    "procthor",
+    "react-planner",
+    "blueprint3d",
+    "abo"
+   ],
+   "variants": [
+    "apartment",
+    "bungalow",
+    "townhouse"
+   ]
+  }
+ ],
+ "eras": [
+  {
+   "id": "bronze-age-mediterranean",
+   "name": "Bronze Age Mediterranean",
+   "region": "Eastern Mediterranean, Egypt",
+   "period": "c. 3300-1200 BCE",
+   "about": "Bronze leaf blades, khopesh, chariots with spoked wheels, wicker/hide shields.",
+   "refs": [
+    "met-open-access"
+   ]
+  },
+  {
+   "id": "classical-rome",
+   "name": "Classical Rome",
+   "region": "Mediterranean",
+   "period": "c. 500 BCE-476 CE",
+   "about": "Gladius, scutum, pilum; Vitruvian ballistae and onagers sized by calibre; amphorae; triremes.",
+   "refs": [
+    "vitruvius",
+    "met-open-access"
+   ]
+  },
+  {
+   "id": "viking-age",
+   "name": "Viking Age",
+   "region": "Scandinavia, North Atlantic",
+   "period": "793-1066",
+   "about": "Clinker longships, bearded axes, round shields with boss, Oakeshott type X swords.",
+   "refs": [
+    "oakeshott",
+    "met-open-access"
+   ]
+  },
+  {
+   "id": "high-medieval-europe",
+   "name": "High medieval Europe",
+   "region": "Western Europe",
+   "period": "c. 1000-1350",
+   "about": "Cruciform swords (Oakeshott X-XIV), kite then heater shields, mail, trebuchets, trestle halls.",
+   "refs": [
+    "oakeshott",
+    "met-open-access",
+    "kaykit"
+   ]
+  },
+  {
+   "id": "late-medieval-europe",
+   "name": "Late medieval Europe",
+   "region": "Western Europe",
+   "period": "c. 1350-1500",
+   "about": "Plate armour, longswords (XV-XVIII), crossbows, early cannon.",
+   "refs": [
+    "oakeshott",
+    "met-open-access"
+   ]
+  },
+  {
+   "id": "feudal-japan",
+   "name": "Feudal Japan",
+   "region": "Japan",
+   "period": "c. 1185-1868",
+   "about": "Katana/tachi, yari, yumi, lamellar o-yoroi; low furniture, shoji screens.",
+   "refs": [
+    "met-open-access",
+    "smithsonian-open-access"
+   ]
+  },
+  {
+   "id": "ming-qing-china",
+   "name": "Ming-Qing China",
+   "region": "China",
+   "period": "1368-1912",
+   "about": "Junks with battened sails, jian/dao, Ming hardwood furniture with clean profiles.",
+   "refs": [
+    "met-open-access",
+    "smithsonian-open-access"
+   ]
+  },
+  {
+   "id": "age-of-sail",
+   "name": "Age of sail",
+   "region": "Atlantic world",
+   "period": "c. 1570-1860",
+   "about": "Ship-rigged hulls from lines plans, carronades/cannon, flintlocks, nautical props.",
+   "refs": [
+    "chapman-1768",
+    "met-open-access"
+   ]
+  },
+  {
+   "id": "georgian-rococo",
+   "name": "Georgian and Rococo furniture",
+   "region": "Britain, Europe",
+   "period": "c. 1714-1837",
+   "about": "Cabriole legs, ball-and-claw feet, carved splats; pattern books give proportions.",
+   "refs": [
+    "chippendale-1754",
+    "met-open-access"
+   ]
+  },
+  {
+   "id": "industrial-steam",
+   "name": "Industrial steam age",
+   "region": "Global",
+   "period": "c. 1800-1910",
+   "about": "Steam locomotives, paddle steamers, beam engines, gears and rivets; Victorian interiors.",
+   "refs": [
+    "smithsonian-open-access",
+    "bosl2"
+   ]
+  },
+  {
+   "id": "world-wars",
+   "name": "World wars",
+   "region": "Global",
+   "period": "1914-1945",
+   "about": "Biplanes to monoplanes, riveted tanks, trucks; field gear.",
+   "refs": [
+    "smithsonian-open-access",
+    "openvsp"
+   ]
+  },
+  {
+   "id": "mid-century-modern",
+   "name": "Mid-century modern",
+   "region": "USA, Europe",
+   "period": "c. 1945-1970",
+   "about": "Tapered legs, molded plywood, chrome cars with fins, valve radios.",
+   "refs": [
+    "met-open-access",
+    "uci-automobile"
+   ]
+  },
+  {
+   "id": "contemporary",
+   "name": "Contemporary",
+   "region": "Global",
+   "period": "1990-now",
+   "about": "Ergonomic office furniture, modern car proportions, flat electronics.",
+   "refs": [
+    "neufert",
+    "bifma-x5-1",
+    "etrto"
+   ]
+  },
+  {
+   "id": "space-age",
+   "name": "Space age and near future",
+   "region": "Global",
+   "period": "1957-",
+   "about": "Real launchers, capsules, rovers and stations as the base for sci-fi.",
+   "refs": [
+    "nasa-3d-resources",
+    "spaceship-generator"
+   ]
+  },
+  {
+   "id": "stylised-low-poly",
+   "name": "Stylised low-poly (any era)",
+   "region": "-",
+   "period": "-",
+   "about": "Chunky bevels, flat colours, toy proportions: the house style of CC0 kits.",
+   "refs": [
+    "kenney",
+    "kaykit"
+   ]
+  }
+ ]
+}

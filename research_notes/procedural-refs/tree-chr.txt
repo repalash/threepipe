@@ -1,0 +1,25 @@
+characters (47)
+  civilians (8): adult, child, worker, emergency-worker, athlete, pilot-astronaut, tourist, crowd-figure
+  historical-people (13): knight, peasant, royalty, roman-soldier, viking, samurai, pirate, cowboy, ancient-egyptian, caveman, archer, monk, soldier
+  fantasy-people (8): elf, dwarf, orc, goblin, troll, wizard, giant, fairy
+  undead (5): skeleton, zombie, ghost, vampire, mummy
+  scifi-people (4): robot, android, alien, space-marine
+  mascots (4): jelly-bean, chibi-hero, mannequin, animatronic
+  character-parts (5): head, hair, headwear, outfit, accessory
+creatures (115)
+  pets (7): dog, cat, rabbit, small-pet, parrot, goldfish, tortoise
+  farm-animals (11): cow, pig, sheep, goat, chicken, duck-goose, turkey, horse, donkey, llama, ox
+  woodland (11): deer, fox, wolf, bear, boar, squirrel, beaver, raccoon, badger, hedgehog, owl
+  savanna (10): lion, elephant, giraffe, zebra, rhino, hippo, cheetah, wildebeest, hyena, ostrich
+  jungle (8): monkey, tiger, jaguar, snake, sloth, frog, toucan, chameleon
+  cold-climate (2): penguin, seal
+  desert-animals (4): camel, scorpion, meerkat, vulture
+  wetland (4): alligator, heron, flamingo, otter
+  birds (9): seagull, pigeon, crow, eagle, songbird, swan, hummingbird, pelican, peacock
+  marine (11): fish, koi, shark, dolphin, whale, octopus, jellyfish, crab, starfish, sea-turtle, ray
+  insects (9): butterfly, bee, ant, spider, beetle, dragonfly, snail, worm, firefly
+  prehistoric (7): t-rex, triceratops, stegosaurus, sauropod, raptor, pterosaur, mammoth
+  mythical (8): dragon, griffin, unicorn, phoenix, sea-serpent, hydra, minotaur, yeti
+  monsters (9): slime, golem, giant-spider, bat, werewolf, mimic, mushroom-creature, sandworm, floating-eye
+  alien-creatures (3): alien-beast, insectoid, tentacle-creature
+  australia (2): kangaroo, koala

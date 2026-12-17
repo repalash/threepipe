@@ -1,0 +1,11 @@
+terrain (30)
+  ground (11): terrain-tile, hex-tile, cliff, hill, mountain, volcano, crater, cave-entrance, rock-arch, canyon-wall, footpath
+  rocks (11): boulder, rock-cluster, pebbles, stone-slab, rock-pillar, crystal-cluster, ore-node, meteorite, stalagmite, rubble-heap, scree
+  ground-details (8): leaf-litter, fallen-log, tree-stump, branch-pile, puddle, snow-drift, mound, bone-scatter
+water (17)
+  water-bodies (7): water-surface, river-segment, waterfall, pond, hot-spring, geyser, ice-floe
+  shore (4): beach-segment, sea-cliff, tide-pool, shoreline-rocks
+  underwater (6): coral, sea-anemone, seabed-rock, shell-scatter, shipwreck, hydrothermal-vent
+sky-fx (8)
+  sky (3): cloud, rainbow, sky-disc
+  stylized-fx (5): smoke-puff, fire-mesh, explosion, splash, lightning

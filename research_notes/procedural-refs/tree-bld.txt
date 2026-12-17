@@ -1,0 +1,67 @@
+buildings (104)
+  residential (11): house, mansion, log-cabin, townhouse, apartment-block, mobile-home, hut, yurt, treehouse, shack, garage
+  commercial (15): shop, supermarket, mall, office-tower, office-low, restaurant, bar, hotel, gas-station, car-dealership, cinema, bank, kiosk, amusement-arcade, market-hall
+  industrial (15): factory, warehouse, power-plant, refinery, cooling-tower, chimney-stack, storage-tank, silo, mine-headframe, sawmill, quarry, corrugated-shed, recycling-plant, data-center, workshop
+  civic (13): town-hall, police-station, fire-station, hospital, school, university, library, post-office, courthouse, prison, museum, station, capitol
+  religious (8): church, mosque, temple, pagoda, shrine, stupa, synagogue, monastery
+  historic (12): castle, timber-house, windmill, watermill, barracks, manor, longhouse, villa, amphitheatre, pyramid, ziggurat, colonnade
+  farm-buildings (5): barn, farm-silo, greenhouse, tractor-shed, stable
+  coastal-buildings (6): lighthouse, boathouse, beach-hut, lifeguard-tower, fish-market, harbour-office
+  fantasy-buildings (6): wizard-tower, elven-hall, dwarven-gate, goblin-hut, witch-hut, portal-gate
+  scifi-buildings (5): habitat-dome, colony-module, research-outpost, megablock, futuristic-tower
+  ruins (5): ruin-wall, broken-column, ruined-house, overgrown-temple, abandoned-building
+  landmarks (3): clock-tower, tv-tower, observatory
+building-kits (31)
+  walls (2): wall-panel, glass-curtain-wall
+  floors (2): floor-tile, ceiling-panel
+  roofs (4): roof, dome, spire, tiered-roof
+  openings (3): window, door, gate
+  stairs-ramps (4): stairs, ladder, ramp, escalator
+  facade-details (14): balcony, awning, fire-escape, chimney, gutter, ac-unit, satellite-dish, antenna, shutter, cornice, column, railing, porch, water-tank-roof
+  foundations (2): plinth, stilts
+structures (37)
+  fences (11): picket-fence, rail-fence, chain-link, iron-fence, drystone-wall, garden-wall, hedge, palisade, bamboo-fence, fence-gate, retaining-wall
+  garden (13): gazebo, pergola, garden-arch, garden-shed, birdbath, raised-bed, planter-box, sundial, well, garden-gnome, bbq-grill, swing-hammock, clothesline
+  cemetery (3): gravestone, tomb, cemetery-gate
+  shelters (3): pavilion, carport, lean-to
+  towers (2): watchtower, water-tower
+  monuments (4): triumphal-arch, obelisk, statue, fountain
+  construction (1): construction-site
+infrastructure (63)
+  roads (9): road-segment, intersection, highway-ramp, overpass, sidewalk, crosswalk, parking-lot, tunnel-portal, toll-booth
+  rail (9): rail-track, level-crossing, platform, catenary, rail-signal, tram-stop, metro-entrance, monorail-track, engine-shed
+  bridges (11): beam-bridge, arch-bridge, girder-bridge, suspension-bridge, cable-stayed-bridge, truss-bridge, plank-bridge, drawbridge, footbridge, covered-bridge, viaduct
+  utilities (10): power-pole, pylon, substation, wind-turbine, solar-array, pipeline, cell-tower, sewage-plant, dam, canal-lock
+  ports (10): jetty, pier, quay-wall, container-crane, container-stack, bollard-mooring, buoy, breakwater, dry-dock, pontoon
+  airports (8): runway, control-tower, terminal, jet-bridge, windsock, radar-dish, helipad, hangar
+  signage (6): road-sign, traffic-signal, sign-gantry, signpost, billboard, milestone
+street (42)
+  street-lighting (5): streetlight, lantern, neon-sign, string-lights, floodlight
+  seating (3): park-bench, picnic-table, cafe-table-set
+  waste (4): litter-bin, dumpster, wheelie-bin, trash-bags
+  street-utilities (15): fire-hydrant, manhole, storm-drain, utility-box, parking-meter, phone-booth, mailbox, newspaper-box, vending-machine, atm, ev-charger, bike-rack, drinking-fountain, public-toilet, fuel-pump
+  traffic-control (5): traffic-cone, road-barrier, bollard, guard-rail, speed-bump
+  street-shelters (3): bus-shelter, market-stall, ticket-booth
+  street-signs (5): shop-sign, street-name-sign, flagpole, info-board, street-clock
+  street-misc (2): scaffolding, construction-fence
+leisure (30)
+  rides (11): coaster-track, coaster-car, ferris-wheel, carousel, drop-tower, swing-ride, bumper-cars, log-flume, pirate-ship-ride, water-slide, haunted-house
+  park-facilities (5): food-stall, park-entrance, queue-barrier, restroom-block, balloon-stand
+  playground (6): swing-set, slide, seesaw, climbing-frame, sandbox, spring-rider
+  zoo (5): enclosure-fence, habitat-rock, animal-shelter, viewing-platform, animal-toy
+  beach-leisure (3): beach-umbrella, sun-lounger, sandcastle
+level-kits (32)
+  platformer-kit (4): platform-block, floating-island, slope-block, pillar-block
+  dungeon-kit (7): dungeon-floor, dungeon-wall, dungeon-arch, portcullis, sarcophagus, cobweb, bone-pile
+  castle-kit (4): curtain-wall, castle-tower, gatehouse, battlement
+  scifi-kit (4): corridor, airlock, catwalk, vent
+  cave-kit (2): cave-wall, mine-support
+  track-kit (1): track-piece
+  obstacle-kit (5): wobble-platform, spinning-disc, falling-tile, fan-blower, slime-pit
+  city-tiles (1): city-block-tile
+  voxel-kit (1): voxel-block
+  test-chamber-kit (3): chamber-panel, puzzle-cube, laser-emitter
+military (14)
+  fortifications (6): bunker, trench, sandbags, barbed-wire, tank-trap, checkpoint
+  military-base (5): military-tent, ammo-crate, fuel-drum, camo-net, searchlight
+  static-weapons (3): aa-gun, mounted-gun, missile-launcher

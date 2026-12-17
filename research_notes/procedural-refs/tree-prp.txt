@@ -1,0 +1,78 @@
+vehicles (124)
+  cars (15): sedan, hatchback, sports-car, suv, pickup-truck, station-wagon, minivan, muscle-car, classic-car, limousine, off-roader, race-car, kart, microcar, future-car
+  trucks (10): van, box-truck, semi-truck, garbage-truck, fire-engine, ambulance, tow-truck, food-truck, armored-truck, logging-truck
+  buses (5): city-bus, school-bus, coach, double-decker, trolleybus
+  two-wheelers (6): bicycle, motorcycle, scooter, quad-bike, rickshaw, golf-cart
+  construction-vehicles (10): excavator, bulldozer, wheel-loader, dump-truck, mobile-crane, tower-crane, road-roller, forklift, cement-mixer, cherry-picker
+  farm-vehicles (4): tractor, combine-harvester, farm-trailer, farm-implement
+  rail-vehicles (7): locomotive, high-speed-train, passenger-car, freight-wagon, tram, subway-car, ore-cart
+  watercraft (18): rowboat, sailboat, yacht, fishing-boat, speedboat, ferry, cargo-ship, tugboat, cruise-ship, gondola, junk, sailing-ship, longship, submarine, jet-ski, raft, paddle-steamer, hovercraft
+  aircraft (10): light-plane, airliner, biplane, private-jet, cargo-plane, glider, helicopter, hot-air-balloon, airship, drone
+  military-vehicles (11): tank, apc, military-jeep, military-truck, artillery, fighter-jet, bomber, attack-helicopter, warship, aircraft-carrier, landing-craft
+  historic-vehicles (6): horse-cart, covered-wagon, carriage, chariot, siege-engine, sled
+  space-vehicles (13): rocket, space-shuttle, lander, rover, capsule, satellite, starfighter, space-freighter, capital-ship, ufo, shuttlecraft, rocket-part, ship-module
+  scifi-ground (3): hover-bike, mech, scifi-truck
+  service-vehicles (6): snowplow, street-sweeper, snowmobile, ice-resurfacer, airport-tug, ride-on-mower
+interiors (93)
+  living-room (12): sofa, armchair, coffee-table, tv-stand, bookshelf, side-table, fireplace, rug, curtains, cushion, wall-art, piano
+  bedroom (5): bed, wardrobe, dresser, nightstand, vanity
+  kitchen (10): kitchen-counter, kitchen-cabinet, fridge, stove, microwave, dining-table, dining-chair, cookware, tableware, small-appliance
+  bathroom (6): toilet, bathtub, shower, bathroom-sink, washing-machine, towel-rack
+  office (10): office-desk, office-chair, filing-cabinet, computer, printer, whiteboard, cubicle, water-cooler, conference-table, server-rack
+  hospitality (4): booth-seating, bar-counter, cash-register, menu-board
+  retail (6): shelf-unit, display-case, checkout, shopping-cart, clothes-rack, fridge-display
+  classroom (3): school-desk, locker, globe
+  hospital-interior (4): hospital-bed, wheelchair, medical-cart, reception-desk
+  church-interior (4): pew, altar, pulpit, choir-stall
+  medieval-interior (7): trestle-table, chest, throne, tapestry, cauldron, weapon-rack, hearth
+  scifi-interior (5): console, cryo-pod, hologram-table, captain-chair, med-bay
+  lighting (6): ceiling-lamp, chandelier, floor-lamp, table-lamp, candle, wall-sconce
+  decor (5): vase, clock, books, trophy, statuette
+  electronics (6): tv, radio, phone, game-console, fan-heater, arcade-cabinet
+props (75)
+  containers (10): crate, barrel, sack, basket, cardboard-box, amphora, pallet, shipping-container, gas-cylinder, suitcase
+  tools (10): hand-tool, axe, pickaxe, toolbox, workbench, anvil, grindstone, rope-coil, generator, paint-can
+  food (7): fruit, vegetable, bread, meat-fish, dish, drink, produce-pile
+  camping (7): camp-tent, campfire, sleeping-bag, cooler, camping-chair, backpack, firewood
+  music (5): guitar, drum-kit, violin, brass, harp
+  toys (5): ball, teddy-bear, toy-blocks, kite, toy-vehicle
+  debris (5): tire-pile, scrap-metal, car-wreck, trash-pile, plank-pile
+  medieval-props (4): torch, stocks, notice-board, hand-cart
+  nautical (5): anchor, ship-wheel, cannon, life-ring, lobster-pot
+  science (4): lab-glass, microscope, lab-bench, specimen-jar
+  regalia (3): crown, jewellery, gold-pile
+  safety (2): fire-extinguisher, warning-sign
+  seasonal (3): snowman, gift-box, festive-decor
+  tabletop (5): dice, playing-card, chess-piece, game-piece, game-board
+machines (22)
+  oil-gas (3): pumpjack, oil-derrick, flare-stack
+  manufacturing (7): conveyor, robot-arm, press, furnace, hopper, lathe, overhead-crane
+  mining-equipment (2): drill-rig, ore-crusher
+  water-machines (4): water-wheel, windpump, pump, valve
+  steampunk (2): steam-engine, gears
+  scifi-machines (4): reactor-core, shield-generator, antenna-array, teleporter
+weapons (30)
+  melee (6): sword, battle-axe, mace, spear, dagger, club
+  ranged (5): bow, crossbow, arrow, sling, throwing
+  firearms (6): pistol, rifle, shotgun, smg, launcher, grenade
+  scifi-weapons (3): blaster, energy-blade, ray-gun
+  magic-items (4): wand, magic-staff, spellbook, rune-stone
+  armour (3): shield, helmet, armour-set
+  toy-weapons (3): water-gun, foam-blaster, cartoon-bomb
+gameplay (54)
+  collectibles (8): coin, gem, star-pickup, ring-pickup, key, heart, orb, feather
+  power-ups (7): potion, health-pack, ammo-box, energy-cell, item-box, boost-pad, magnet
+  loot (4): treasure-chest, loot-crate, breakable-pot, breakable-crate
+  mechanics (12): lever, pressure-plate, portal, checkpoint-flag, spawn-pad, jump-pad, moving-platform, zipline, warp-pipe, rope-swing, elevator-platform, locked-door
+  hazards (10): spikes, spinning-blade, lava-pool, fire-jet, pendulum, crusher, laser-grid, landmine, sweeper-bar, bumper
+  tower-defense (4): defense-tower, barricade, enemy-gate, base-core
+  markers (2): waypoint, selection-ring
+  rts-objects (2): build-site, rally-flag
+  racing-objects (5): start-gantry, tire-barrier, track-barrier, grandstand, pit-stop
+sports (20)
+  venues (14): stadium, arena, court, pitch, golf-hole, mini-golf, running-track, swimming-pool, skate-park, ice-rink, boxing-ring, bowling-lane, scoreboard, goal
+  equipment (6): sports-ball, bat-racket, board-sport, gym-equipment, table-game, training-cone
+space (15)
+  celestial (6): planet, moon, asteroid, comet, sun-star, space-debris
+  space-structures (4): station-module, space-station, jump-gate, shipyard
+  planetary (5): lunar-base, landing-pad, comm-dish, space-flag, launch-pad

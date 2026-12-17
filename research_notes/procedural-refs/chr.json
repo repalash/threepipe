@@ -1,0 +1,1658 @@
+{
+  "groups": {
+    "characters": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "One CC0 parametric body (MPFB2/Anny data ported to a JS generator) + a standard humanoid skeleton (VRM 1.0 bones, Mixamo-name aliases) + layered outfit/prop kits; every family is presets of that. Hard: Skinning that survives outfit layering and extreme proportions; one skeleton for realistic, stylized and chibi; clean licences for motion data.",
+      "refs": [
+        "mpfb2",
+        "anny-2025",
+        "vrm-1",
+        "three-vrm",
+        "three-skeletonutils",
+        "soma-x",
+        "mhr",
+        "smpl-x"
+      ]
+    },
+    "civilians": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Base-body generator (age, sex, height, weight from ANSUR II percentiles) + modern clothing kit + mocap clips; presets per role. Hard: Children proportions (Anny covers all ages); believable variety without uncanny faces; role uniforms (hi-vis, flight suit).",
+      "refs": [
+        "anny-2025",
+        "ansur-ii",
+        "cmu-mocap",
+        "100style",
+        "kimodo",
+        "holden-2020",
+        "hy-motion",
+        "mdm-2022"
+      ]
+    },
+    "crowd-figure": {
+      "method": [
+        "rigged",
+        "shader"
+      ],
+      "how": "LOD-only body (<1k tris) on the same skeleton; runtime instanced skinning or baked vertex-animation texture; silhouette variant as an impostor shader. Hard: Thousands of animated instances per draw call; desync of identical clips.",
+      "refs": [
+        "instanced-mesh",
+        "recast-navigation-js",
+        "quaternius"
+      ]
+    },
+    "historical-people": {
+      "method": [
+        "rigged",
+        "kit"
+      ],
+      "how": "Same body + per-culture outfit/armour/weapon kits on attach points (0 A.D. actor model: body mesh + head/helmet/shield/weapon props + weighted texture variants); rank variants basic/advanced/elite. Hard: Period accuracy per culture; layered armour over cloth; mounted variants need a rider rig matched to the horse.",
+      "refs": [
+        "0ad",
+        "racinet-1888",
+        "hottenroth-1884",
+        "met-open-access",
+        "vinkhuijzen",
+        "rijksmuseum",
+        "aoe2-architecture"
+      ]
+    },
+    "fantasy-people": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Body-generator presets that push proportions (dwarf: short limbs; giant/troll: scale + mass; elf: ears/height) + race-specific heads and culture kits. Hard: Keeping the humanoid skeleton valid at 0.5x-3x scale and odd limb ratios; fairy wings need extra bones (VRM spring bones).",
+      "refs": [
+        "dnd-srd-5-2",
+        "mpfb2",
+        "charmorph",
+        "vrm-1",
+        "quaternius",
+        "kaykit",
+        "mb-lab"
+      ]
+    },
+    "undead": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Reuse humanoid rig: skeleton from anatomy meshes, zombie/mummy as body + decay/wrap modifiers, ghost as shader. Hard: Bone-only skinning (rigid per bone, no skin); wrap bandage generation along body.",
+      "refs": [
+        "bodyparts3d",
+        "z-anatomy",
+        "dnd-srd-5-2",
+        "kaykit"
+      ]
+    },
+    "skeleton": {
+      "method": [
+        "rigged",
+        "source"
+      ],
+      "how": "Simplify BodyParts3D bones (CC BY 4.0) and bind each bone rigidly to the humanoid skeleton. Hard: Decimating the full anatomical bone set to a game-ready set; attribution needed.",
+      "refs": [
+        "bodyparts3d",
+        "kaykit"
+      ]
+    },
+    "ghost": {
+      "method": [
+        "shader",
+        "rigged"
+      ],
+      "how": "Translucent fresnel/noise shader on a body or sheet mesh; trailing hem by vertex shader. Hard: Sorting and depth for transparent layered volumes.",
+      "refs": [
+        "dnd-srd-5-2"
+      ]
+    },
+    "scifi-people": {
+      "method": [
+        "rigged",
+        "kit"
+      ],
+      "how": "Humanoid body + hard-surface armour kit; robots as rigid-part kits on joints (URDF-like), no skinning. Hard: Hard-surface panels that do not intersect when posed; joint limits.",
+      "refs": [
+        "urdf-loaders",
+        "vrm-1",
+        "mpfb2",
+        "kimodo"
+      ]
+    },
+    "robot": {
+      "method": [
+        "kit",
+        "rigged"
+      ],
+      "how": "Rigid links + joints with limits (URDF model) from a part kit; walkers use IK. Hard: Mechanically plausible joints; legged gait without mocap.",
+      "refs": [
+        "urdf-loaders",
+        "closed-chain-ik",
+        "kimodo"
+      ]
+    },
+    "mascots": {
+      "method": [
+        "generator",
+        "rigged"
+      ],
+      "how": "Simple SDF/primitive body generators (bean, chibi 2-3 heads tall, mannequin) on a reduced humanoid rig. Hard: Retargeting realistic clips to big-head short-limb proportions.",
+      "refs": [
+        "mannequin-js",
+        "quaternius",
+        "kaykit",
+        "three-skeletonutils",
+        "mixamo",
+        "synty"
+      ]
+    },
+    "character-parts": {
+      "method": [
+        "kit",
+        "generator"
+      ],
+      "how": "Parts snap to named attach points/bones and share the body topology so they fit every body preset; layers (skin, under, outer, armour, headwear) with hide-masks. Hard: Fitting garments to any body (shrinkwrap + corrective morphs, or pattern-based simulation); hair cards vs strands.",
+      "refs": [
+        "garmentcode",
+        "mpfb2",
+        "flame-2023-open",
+        "ict-facekit",
+        "0ad",
+        "vrm-1",
+        "three-vrm",
+        "gltf-skins"
+      ]
+    },
+    "head": {
+      "method": [
+        "generator"
+      ],
+      "how": "Head shape and expression basis (FLAME 2023 Open or ICT FaceKit) + VRM expression presets for runtime. Hard: FLAME 2023 Open has a no-deepfake clause; non-open FLAME versions are non-commercial.",
+      "refs": [
+        "flame-2023-open",
+        "ict-facekit",
+        "anny-2025"
+      ]
+    },
+    "hair": {
+      "method": [
+        "graph",
+        "generator"
+      ],
+      "how": "Guide curves on the scalp + interpolation/clump/curl as a geometry-nodes graph (fits our GN evaluator), baked to hair cards or ribbons for runtime. Hard: Card UV/alpha sorting; physics via VRM spring bones.",
+      "refs": [
+        "mpfb2",
+        "vrm-1",
+        "three-vrm"
+      ]
+    },
+    "outfit": {
+      "method": [
+        "simulation",
+        "generator"
+      ],
+      "how": "Programmable sewing patterns (GarmentCode) draped on the body offline, then baked and skinned with weights transferred from the body. Hard: Cloth sim in Node.js (no stable JS cloth solver: port PBD); armour is rigid kit pieces, not cloth.",
+      "refs": [
+        "garmentcode",
+        "mpfb2",
+        "racinet-1888",
+        "met-open-access"
+      ]
+    },
+    "creatures": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "One generator per body plan (quadruped, bird, fish, serpent, arthropod, cephalopod) that builds mesh + skeleton + weights together; species are presets from real measurements and silhouettes; gaits by procedural IK + keyframes. Hard: No open-licence parametric animal model (SMAL is non-commercial); gait variety; fur/feathers at low cost.",
+      "refs": [
+        "phylopic",
+        "muybridge-1887",
+        "hecker-2008",
+        "johansen-2009",
+        "wampler-2009",
+        "unirig",
+        "quaternius",
+        "smal"
+      ]
+    },
+    "pets": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Quadruped generator presets (dog breeds via proportion params) + small-animal and bird/fish/tortoise presets. Hard: Breed variety (head shape, ears, tail) from few parameters; fur shells or cards.",
+      "refs": [
+        "phylopic",
+        "muybridge-1887",
+        "quaternius",
+        "closed-chain-ik"
+      ]
+    },
+    "farm-animals": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Quadruped generator (cow, pig, sheep, goat, horse, donkey, llama, ox) + bird generator (chicken, duck, turkey); horse also needs a rider attach and harness kit. Hard: Horse gaits (walk/trot/canter/gallop) and rider sync.",
+      "refs": [
+        "muybridge-1887",
+        "quaternius",
+        "phylopic",
+        "johansen-2009"
+      ]
+    },
+    "woodland": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Quadruped generator presets; owl via bird generator; plantigrade vs digitigrade foot option. Hard: Plantigrade gait (bear, raccoon, badger) differs from digitigrade.",
+      "refs": [
+        "phylopic",
+        "muybridge-1887",
+        "wampler-2009",
+        "smithsonian-3d"
+      ]
+    },
+    "savanna": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Quadruped generator presets with extreme proportions (giraffe neck, elephant columns); ostrich via bird generator. Hard: Elephant trunk (IK/spline chain), giraffe pacing gait.",
+      "refs": [
+        "phylopic",
+        "muybridge-1887",
+        "smithsonian-3d",
+        "closed-chain-ik"
+      ]
+    },
+    "jungle": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Quadruped/primate presets; snake via serpent generator; frog, toucan, chameleon presets. Hard: Arboreal climbing; snake lateral undulation.",
+      "refs": [
+        "phylopic",
+        "miller-1988",
+        "closed-chain-ik",
+        "muybridge-1887"
+      ]
+    },
+    "snake": {
+      "method": [
+        "generator",
+        "rigged"
+      ],
+      "how": "Spline body with a bone chain every N segments; travelling-wave locomotion (Miller 1988) driven at runtime. Hard: Ground contact on uneven terrain.",
+      "refs": [
+        "miller-1988",
+        "fullik"
+      ]
+    },
+    "cold-climate": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Penguin (upright bird) and seal (pinniped) presets; both need water and land locomotion. Hard: Two locomotion modes per animal.",
+      "refs": [
+        "phylopic",
+        "quaternius"
+      ]
+    },
+    "desert-animals": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Camel/meerkat via quadruped generator; scorpion via arthropod generator; vulture via bird generator. Hard: Camel pace gait; scorpion tail chain IK.",
+      "refs": [
+        "phylopic",
+        "muybridge-1887",
+        "closed-chain-ik"
+      ]
+    },
+    "wetland": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Alligator (sprawling quadruped), heron/flamingo (wader birds), otter (swimming quadruped) presets. Hard: Sprawling gait and swim cycles.",
+      "refs": [
+        "phylopic",
+        "wampler-2009",
+        "reynolds-1987"
+      ]
+    },
+    "birds": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Bird generator: body, neck, beak, wing (feather cards along the arm bones), tail; flight cycles procedural; flocks via boids. Hard: Wing fold/unfold with feather cards; flight vs perched.",
+      "refs": [
+        "wu-2003",
+        "reynolds-1987",
+        "muybridge-1887",
+        "phylopic"
+      ]
+    },
+    "marine": {
+      "method": [
+        "generator",
+        "shader"
+      ],
+      "how": "Fish generator (profile + cross-section curves) animated by a vertex-shader travelling wave (no skeleton); mammals rigged; jellyfish/octopus soft procedural; schools via boids. Hard: Cephalopod arms (IK chains); jellyfish bell pulsation and translucency.",
+      "refs": [
+        "phylopic",
+        "reynolds-1987",
+        "closed-chain-ik",
+        "smithsonian-3d"
+      ]
+    },
+    "octopus": {
+      "method": [
+        "generator",
+        "rigged"
+      ],
+      "how": "Mantle + 8 tapered arm chains with suckers; arms driven by IK/noise. Hard: Many-joint arms cheap at runtime.",
+      "refs": [
+        "closed-chain-ik",
+        "fullik"
+      ]
+    },
+    "jellyfish": {
+      "method": [
+        "shader",
+        "generator"
+      ],
+      "how": "Bell from a revolved profile, tentacles as strips; pulsing and drift in the vertex shader. Hard: Translucent sorting.",
+      "refs": [
+        "phylopic"
+      ]
+    },
+    "insects": {
+      "method": [
+        "generator",
+        "rigged"
+      ],
+      "how": "Arthropod generator (segments, 6/8 legs, wings, antennae); tripod/wave gaits via leg IK; snail/worm via serpent generator; firefly as shader. Hard: Many legs with ground contact; wing flap at high frequency (shader).",
+      "refs": [
+        "hecker-2008",
+        "closed-chain-ik",
+        "johansen-2009",
+        "phylopic",
+        "smithsonian-3d"
+      ]
+    },
+    "worm": {
+      "method": [
+        "generator"
+      ],
+      "how": "Serpent generator preset with peristaltic wave. Hard: None significant.",
+      "refs": [
+        "miller-1988"
+      ]
+    },
+    "firefly": {
+      "method": [
+        "shader"
+      ],
+      "how": "Points/sprites with glow and swarm motion; mesh only at close LOD. Hard: Bloom budget.",
+      "refs": [
+        "reynolds-1987"
+      ]
+    },
+    "prehistoric": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Quadruped/biped generator presets from skeletal proportions; fossil scans as proportion check. Hard: Up-to-date anatomy (feathered raptors, sauropod neck posture).",
+      "refs": [
+        "smithsonian-3d",
+        "phylopic",
+        "quaternius",
+        "dnd-srd-5-2"
+      ]
+    },
+    "mythical": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Compose body-plan generators (Spore-style): griffin = bird front + feline rear; hydra = quadruped + N necks; dragon = quadruped + wings; minotaur = humanoid + bull head. Hard: Retargeting gaits to composite morphologies (Hecker 2008); wing membranes.",
+      "refs": [
+        "hecker-2008",
+        "dnd-srd-5-2",
+        "racinet-1888",
+        "unirig"
+      ]
+    },
+    "monsters": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Mixed: golem as rock-part kit on a humanoid rig, giant-spider via arthropod generator, werewolf via humanoid with digitigrade legs, mimic as one-off, slime as shader/simulation. Hard: Each is a different body plan; keep one rig family per plan.",
+      "refs": [
+        "dnd-srd-5-2",
+        "hecker-2008",
+        "trellis-2",
+        "unirig",
+        "kaykit"
+      ]
+    },
+    "slime": {
+      "method": [
+        "shader",
+        "simulation"
+      ],
+      "how": "SDF/metaball or shape-matching soft body; wobble in a vertex shader. Hard: Volume preservation on squash.",
+      "refs": [
+        "dnd-srd-5-2"
+      ]
+    },
+    "mimic": {
+      "method": [
+        "one-off",
+        "rigged"
+      ],
+      "how": "Chest prop with a hinged lid jaw, teeth and tongue; a few bones. Hard: None significant.",
+      "refs": [
+        "dnd-srd-5-2",
+        "trellis-2"
+      ]
+    },
+    "alien-creatures": {
+      "method": [
+        "generator",
+        "rigged"
+      ],
+      "how": "Random but valid body plans from the generators (Spore creature creator idea) seeded per creature. Hard: Readable silhouettes from random graphs; animation for unknown morphologies.",
+      "refs": [
+        "hecker-2008",
+        "wampler-2009",
+        "unirig",
+        "closed-chain-ik"
+      ]
+    },
+    "australia": {
+      "method": [
+        "rigged",
+        "generator"
+      ],
+      "how": "Kangaroo (hopping biped) and koala (climber) presets. Hard: Hopping gait with tail balance.",
+      "refs": [
+        "phylopic",
+        "muybridge-1887"
+      ]
+    }
+  },
+  "references": [
+    {
+      "id": "mpfb2",
+      "name": "MPFB2 (MakeHuman plugin for Blender)",
+      "kind": "tool",
+      "licence": "code GPL-3.0; assets CC0 1.0",
+      "url": "https://github.com/makehumancommunity/mpfb2",
+      "use": "wrap",
+      "runtime": "Python (Blender add-on)",
+      "status": "active, last commit 2026-12-15",
+      "covers": "parametric human body (age, sex, weight, muscle, proportions, ethnicity targets), proxies, CC0 clothes, rigs with weights (default, game_engine, mixamo, cmu_mb, openpose, rigify)"
+    },
+    {
+      "id": "anny-2025",
+      "name": "Anny body model (NAVER LABS Europe, arXiv 2511.03589, 2025)",
+      "kind": "library",
+      "licence": "code Apache-2.0; data CC0 (from MPFB2)",
+      "url": "https://github.com/naver/anny",
+      "use": "port",
+      "runtime": "Python / PyTorch",
+      "status": "v0.6 (2026-08-06), last commit 2026-10-26",
+      "covers": "differentiable MakeHuman-based body for all ages, hands, face actions, 104-bone rig; SMPL/SMPL-X/SOMA topologies"
+    },
+    {
+      "id": "soma-x",
+      "name": "SOMA-X (NVIDIA)",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/NVlabs/SOMA-X",
+      "use": "reference",
+      "runtime": "Python (NVIDIA Warp)",
+      "status": "v0.3.6, last commit 2026-11-06",
+      "covers": "canonical topology and 77-joint rig that maps body models (incl. Anny, SMPL-X, MHR) to one animation pipeline"
+    },
+    {
+      "id": "mhr",
+      "name": "Momentum Human Rig (Meta)",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/facebookresearch/MHR",
+      "use": "reference",
+      "runtime": "Python / C++",
+      "status": "v1.2.2, last commit 2026-12-03",
+      "covers": "parametric body + skeleton with pose correctives; open alternative to SMPL"
+    },
+    {
+      "id": "smpl-x",
+      "name": "SMPL / SMPL-X (MPI-IS)",
+      "kind": "dataset",
+      "licence": "non-commercial research only; no redistribution; commercial via Meshcapade",
+      "url": "https://smpl-x.is.tue.mpg.de/modellicense.html",
+      "use": "avoid",
+      "runtime": "Python",
+      "status": "smplx code last commit 2023-10-12",
+      "covers": "the standard research body model; most motion datasets use it"
+    },
+    {
+      "id": "mb-lab",
+      "name": "MB-Lab (ManuelbastioniLAB fork)",
+      "kind": "tool",
+      "licence": "code GPL-3.0; mesh/data AGPL-3.0",
+      "url": "https://github.com/animate1978/MB-Lab",
+      "use": "avoid",
+      "runtime": "Python (Blender add-on)",
+      "status": "last commit 2024-06-08",
+      "covers": "character-creator style humans/anime/fantasy bases"
+    },
+    {
+      "id": "charmorph",
+      "name": "CharMorph",
+      "kind": "tool",
+      "licence": "code GPL-3.0; per-character data licences (some AGPL)",
+      "url": "https://github.com/Upliner/CharMorph",
+      "use": "reference",
+      "runtime": "Python (Blender add-on)",
+      "status": "v0.4.0-3, last commit 2024-10-10",
+      "covers": "character creator with morphs, hair, clothing fitting; MB-Lab successor"
+    },
+    {
+      "id": "mannequin-js",
+      "name": "mannequin.js",
+      "kind": "library",
+      "licence": "GPL-3.0",
+      "url": "https://github.com/boytchev/mannequin.js",
+      "use": "reference",
+      "runtime": "JS (three.js)",
+      "status": "v5.2.3 (npm 2024-10-06), last commit 2025-10-05",
+      "covers": "articulated mannequin figure with posable joints, male/female/child"
+    },
+    {
+      "id": "ansur-ii",
+      "name": "ANSUR II anthropometric survey (US Army, 2012)",
+      "kind": "dataset",
+      "licence": "US government public release (no licence stated)",
+      "url": "https://www.openlab.psu.edu/ansur2/",
+      "use": "reference",
+      "runtime": "CSV",
+      "status": "published data files, report NATICK/TR-15/007",
+      "covers": "93 body measurements of 6,068 adults (4,082 men, 1,986 women); scans not public"
+    },
+    {
+      "id": "caesar",
+      "name": "CAESAR 3D anthropometry (SAE / AFRL, 2002)",
+      "kind": "dataset",
+      "licence": "paid licence (SAE; WEAR resells US data at EUR 1,095)",
+      "url": "https://saemobilus.sae.org/content/RR-017",
+      "use": "avoid",
+      "runtime": "scans",
+      "status": "closed, unverified current terms",
+      "covers": "3D scans of ~4,400 North American and European civilians"
+    },
+    {
+      "id": "vrm-1",
+      "name": "VRM 1.0 (VRMC_vrm and related glTF extensions)",
+      "kind": "spec",
+      "licence": "spec licence not stated on page (unverified); UniVRM code MIT",
+      "url": "https://github.com/vrm-c/vrm-specification",
+      "use": "port",
+      "runtime": "glTF 2.0 extension",
+      "status": "spec repo last commit 2026-10-02",
+      "covers": "humanoid bone map, expressions, look-at, MToon, spring bones, node constraints"
+    },
+    {
+      "id": "three-vrm",
+      "name": "@pixiv/three-vrm (+ three-vrm-animation)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/pixiv/three-vrm",
+      "use": "wrap",
+      "runtime": "JS (three.js)",
+      "status": "v3.6.1 (npm 2026-12-01)",
+      "covers": "load VRM 0.x/1.0, normalized humanoid, spring bones, expressions, VRMA clips"
+    },
+    {
+      "id": "gltf-skins",
+      "name": "glTF 2.0 skins, morph targets and animation",
+      "kind": "spec",
+      "licence": "CC-BY-4.0",
+      "url": "https://github.com/KhronosGroup/glTF",
+      "use": "port",
+      "runtime": "glTF",
+      "status": "repo last commit 2026-12-08",
+      "covers": "joints, inverseBindMatrices, 4-weight skinning, morph targets, animation channels"
+    },
+    {
+      "id": "three-skeletonutils",
+      "name": "three.js SkeletonUtils.retargetClip + CCDIKSolver",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mrdoob/three.js/blob/dev/examples/jsm/utils/SkeletonUtils.js",
+      "use": "wrap",
+      "runtime": "JS (three.js)",
+      "status": "r187 (npm 0.187.0, 2026-10-30)",
+      "covers": "clip retargeting between skeletons by bone-name map; CCD IK chains"
+    },
+    {
+      "id": "mixamo",
+      "name": "Mixamo (Adobe)",
+      "kind": "tool",
+      "licence": "Adobe terms: use in projects OK, no redistribution of raw character/animation files",
+      "url": "https://www.mixamo.com/",
+      "use": "avoid",
+      "runtime": "web service",
+      "status": "running (terms per Adobe forum FAQ, unverified official page)",
+      "covers": "auto-rig + animation library; de facto bone naming mixamorig:*"
+    },
+    {
+      "id": "kimodo",
+      "name": "Kimodo text-to-motion (NVIDIA)",
+      "kind": "tool",
+      "licence": "code Apache-2.0; weights NVIDIA Open Model License; training data BONES-SEED licence gated (unverified)",
+      "url": "https://github.com/nv-tlabs/kimodo",
+      "use": "wrap",
+      "runtime": "Python (GPU)",
+      "status": "v1.2 (2026-10-15)",
+      "covers": "text + constraint driven human motion on SOMA 77-joint skeleton (also SMPL-X, Unitree G1)"
+    },
+    {
+      "id": "hy-motion",
+      "name": "HY-Motion 1.0 (Tencent Hunyuan)",
+      "kind": "tool",
+      "licence": "Tencent community licence; excludes EU, UK, South Korea",
+      "url": "https://github.com/Tencent-Hunyuan/HY-Motion-1.0",
+      "use": "avoid",
+      "runtime": "Python (GPU)",
+      "status": "released 2025-12-30, last commit 2026-11-13",
+      "covers": "text-to-motion"
+    },
+    {
+      "id": "mdm-2022",
+      "name": "Tevet et al., Human Motion Diffusion Model (ICLR 2023)",
+      "kind": "paper",
+      "licence": "code MIT; model needs SMPL + HumanML3D/AMASS (non-commercial)",
+      "url": "https://github.com/GuyTevet/motion-diffusion-model",
+      "use": "avoid",
+      "runtime": "Python",
+      "status": "last commit 2025-09-30",
+      "covers": "text-to-motion baseline"
+    },
+    {
+      "id": "cmu-mocap",
+      "name": "CMU Graphics Lab Motion Capture Database",
+      "kind": "dataset",
+      "licence": "\"free for all uses\" (CMU text); cgspeed BVH conversion adds no restrictions",
+      "url": "https://mocap.cs.cmu.edu/",
+      "use": "source",
+      "runtime": "BVH / ASF-AMC",
+      "status": "static archive (2003-2010s)",
+      "covers": "2,500+ human clips: walk, run, sports, dance, everyday actions"
+    },
+    {
+      "id": "100style",
+      "name": "100STYLE (Mason, Starke, Komura 2022)",
+      "kind": "dataset",
+      "licence": "CC BY 4.0",
+      "url": "https://ianxmason.github.io/100style/",
+      "use": "source",
+      "runtime": "BVH (Zenodo)",
+      "status": "v1, 2022-05-04",
+      "covers": "100 locomotion styles: walk/run/sidestep/idle/transitions, one actor"
+    },
+    {
+      "id": "holden-2020",
+      "name": "Holden et al., Learned Motion Matching (SIGGRAPH 2020) + Motion-Matching code",
+      "kind": "paper",
+      "licence": "code MIT",
+      "url": "https://github.com/orangeduck/Motion-Matching",
+      "use": "port",
+      "runtime": "C++ (raylib)",
+      "status": "paper 2020 (DOI 10.1145/3386569.3392440); code last commit 2025-02-05",
+      "covers": "motion matching runtime (Clavet GDC 2016 lineage) for responsive locomotion"
+    },
+    {
+      "id": "closed-chain-ik",
+      "name": "closed-chain-ik-js",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/gkjohnson/closed-chain-ik-js",
+      "use": "wrap",
+      "runtime": "JS (three.js)",
+      "status": "tag v0.0.7, last commit 2026-12-06 (npm 0.0.3, 2023-05)",
+      "covers": "general IK solver incl. closed chains, joint limits; legs, tentacles, mech rigs"
+    },
+    {
+      "id": "fullik",
+      "name": "Fullik (FABRIK port, Aristidou & Lasenby 2011)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/lo-th/fullik",
+      "use": "port",
+      "runtime": "JS (three.js)",
+      "status": "last commit 2025-05-17",
+      "covers": "FABRIK chain IK with constraints, multi-chain structures"
+    },
+    {
+      "id": "hecker-2008",
+      "name": "Hecker et al., Real-time Motion Retargeting to Highly Varied User-Created Morphologies (SIGGRAPH 2008, TOG 27(3):27)",
+      "kind": "paper",
+      "licence": "paper (no code)",
+      "url": "https://doi.org/10.1145/1360612.1360626",
+      "use": "reference",
+      "runtime": "n/a",
+      "status": "2008",
+      "covers": "Spore: semantic animation + IK retarget to any limb count; creature creator"
+    },
+    {
+      "id": "johansen-2009",
+      "name": "Johansen, Automated Semi-Procedural Animation for Character Locomotion (MSc thesis, Aarhus, 2009)",
+      "kind": "paper",
+      "licence": "thesis; Unity Locomotion System code (unverified licence)",
+      "url": "https://runevision.com/multimedia/unity/locomotion/",
+      "use": "reference",
+      "runtime": "C# (Unity)",
+      "status": "2009 (unverified)",
+      "covers": "foot placement + gait blending for any leg count on uneven ground"
+    },
+    {
+      "id": "wampler-2009",
+      "name": "Wampler & Popovic, Optimal Gait and Form for Animal Locomotion (SIGGRAPH 2009)",
+      "kind": "paper",
+      "licence": "paper (no code)",
+      "url": "https://doi.org/10.1145/1531326.1531366",
+      "use": "reference",
+      "runtime": "n/a",
+      "status": "2009 (Crossref)",
+      "covers": "gait synthesis for arbitrary quadrupeds/bipeds by optimisation"
+    },
+    {
+      "id": "miller-1988",
+      "name": "Miller, The Motion Dynamics of Snakes and Worms (SIGGRAPH 1988)",
+      "kind": "paper",
+      "licence": "paper (no code)",
+      "url": "https://doi.org/10.1145/378456.378508",
+      "use": "port",
+      "runtime": "n/a",
+      "status": "1988 (Crossref)",
+      "covers": "mass-spring travelling-wave locomotion for limbless bodies"
+    },
+    {
+      "id": "wu-2003",
+      "name": "Wu & Popovic, Realistic Modeling of Bird Flight Animations (SIGGRAPH 2003)",
+      "kind": "paper",
+      "licence": "paper (no code)",
+      "url": "https://doi.org/10.1145/882262.882360",
+      "use": "reference",
+      "runtime": "n/a",
+      "status": "2003 (Crossref)",
+      "covers": "wingbeat and feather model for bird flight"
+    },
+    {
+      "id": "muybridge-1887",
+      "name": "Muybridge, Animal Locomotion (1887)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://en.wikipedia.org/wiki/Animal_Locomotion",
+      "use": "reference",
+      "runtime": "plates (scans on Wikimedia Commons, LoC)",
+      "status": "1887",
+      "covers": "photo sequences of human and animal gaits (horse, dog, cat, birds, elephant...) for keyframe reference"
+    },
+    {
+      "id": "reynolds-1987",
+      "name": "Reynolds, Flocks, Herds and Schools: A Distributed Behavioral Model (SIGGRAPH 1987)",
+      "kind": "paper",
+      "licence": "paper; many open ports",
+      "url": "https://doi.org/10.1145/37402.37406",
+      "use": "port",
+      "runtime": "n/a",
+      "status": "1987 (Crossref)",
+      "covers": "boids: separation, alignment, cohesion for flocks, schools, herds"
+    },
+    {
+      "id": "yuka",
+      "name": "Yuka game AI",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/Mugen87/yuka",
+      "use": "wrap",
+      "runtime": "JS (three.js friendly)",
+      "status": "v0.7.8 (npm 2022-09), last commit 2023-01-16: stable, quiet",
+      "covers": "steering (seek, wander, offset pursuit for formations), FSM, goals, navmesh, perception"
+    },
+    {
+      "id": "recast-navigation-js",
+      "name": "recast-navigation-js (Recast/Detour WASM)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/isaac-mason/recast-navigation-js",
+      "use": "wrap",
+      "runtime": "JS/WASM (three.js helpers)",
+      "status": "v0.44.0 (npm 2026-10-30)",
+      "covers": "navmesh build + DetourCrowd agents (crowd steering, avoidance)"
+    },
+    {
+      "id": "instanced-mesh",
+      "name": "@three.ez/instanced-mesh (InstancedMesh2)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/agargaro/instanced-mesh",
+      "use": "wrap",
+      "runtime": "JS (three.js)",
+      "status": "v0.3.16 (npm 2026-07-26)",
+      "covers": "instancing with per-instance skinning (3k animated instances demo), LOD, BVH culling"
+    },
+    {
+      "id": "unirig",
+      "name": "UniRig (VAST-AI, \"One Model to Rig Them All\")",
+      "kind": "tool",
+      "licence": "MIT",
+      "url": "https://github.com/VAST-AI-Research/UniRig",
+      "use": "wrap",
+      "runtime": "Python (GPU)",
+      "status": "last commit 2026-06-04",
+      "covers": "automatic skeleton + skinning for any mesh (humans, animals, creatures)"
+    },
+    {
+      "id": "trellis-2",
+      "name": "TRELLIS.2 (Microsoft)",
+      "kind": "tool",
+      "licence": "MIT (code); check weights card",
+      "url": "https://github.com/microsoft/TRELLIS.2",
+      "use": "wrap",
+      "runtime": "Python (GPU)",
+      "status": "last commit 2026-06-05",
+      "covers": "image-to-3D for one-off creatures/characters before auto-rigging"
+    },
+    {
+      "id": "garmentcode",
+      "name": "GarmentCode (Korosteleva & Sorkine-Hornung, SIGGRAPH Asia 2023)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/maria-korosteleva/GarmentCode",
+      "use": "port",
+      "runtime": "Python",
+      "status": "v2.0.2, last commit 2025-06-29",
+      "covers": "programmable sewing patterns (skirts, shirts, trousers, hoods), parametric fit to body; GarmentCodeData"
+    },
+    {
+      "id": "flame-2023-open",
+      "name": "FLAME 2023 Open (MPI-IS)",
+      "kind": "dataset",
+      "licence": "FLAME 2023 Open: CC BY 4.0 + no porn/deepfake clause; all other FLAME versions non-commercial",
+      "url": "https://flame.is.tue.mpg.de/modellicense.html",
+      "use": "wrap",
+      "runtime": "Python / mesh",
+      "status": "2023",
+      "covers": "head shape, expression and jaw/eye pose basis"
+    },
+    {
+      "id": "ict-facekit",
+      "name": "ICT FaceKit (USC ICT)",
+      "kind": "dataset",
+      "licence": "MIT",
+      "url": "https://github.com/ICT-VGL/ICT-FaceKit",
+      "use": "port",
+      "runtime": "Python + OBJ",
+      "status": "last commit 2020-12-01",
+      "covers": "realistic head with ARKit-compatible expression blendshapes, eyes, teeth"
+    },
+    {
+      "id": "bodyparts3d",
+      "name": "BodyParts3D (DBCLS)",
+      "kind": "dataset",
+      "licence": "CC BY 4.0 (since 2025-02-27; older releases CC BY-SA 2.1 JP)",
+      "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "use": "source",
+      "runtime": "OBJ",
+      "status": "Release 4.0",
+      "covers": "full human anatomy meshes incl. every bone"
+    },
+    {
+      "id": "z-anatomy",
+      "name": "Z-Anatomy",
+      "kind": "dataset",
+      "licence": "licence in external Z-LICENSE doc (unverified; historically CC BY-SA 4.0)",
+      "url": "https://github.com/Z-Anatomy/Models-of-human-anatomy",
+      "use": "reference",
+      "runtime": "Blender / FBX",
+      "status": "last commit 2026-12-16",
+      "covers": "human and animal anatomy atlases"
+    },
+    {
+      "id": "urdf-loaders",
+      "name": "urdf-loaders",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/gkjohnson/urdf-loaders",
+      "use": "wrap",
+      "runtime": "JS (three.js)",
+      "status": "v0.13.1 (npm 2026-07-08)",
+      "covers": "load URDF robots: links, joints, limits; many open robot descriptions"
+    },
+    {
+      "id": "quaternius",
+      "name": "Quaternius packs (Universal Animation Library 1/2, Universal Base Characters, Modular Outfits, Animated Animals, Dinosaurs)",
+      "kind": "asset-pack",
+      "licence": "CC0 per pack page (some kits QAL: check each)",
+      "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+      "use": "source",
+      "runtime": "glTF/FBX/Blend",
+      "status": "active (UAL2 reported 2026-02)",
+      "covers": "low-poly characters on one retargetable rig + 130+ animations; farm animals, dinosaurs"
+    },
+    {
+      "id": "kaykit",
+      "name": "KayKit Character packs (Kay Lousberg)",
+      "kind": "asset-pack",
+      "licence": "CC0",
+      "url": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "use": "source",
+      "runtime": "glTF/FBX",
+      "status": "Adventurers 1.0 (2023-09)",
+      "covers": "chunky stylized adventurers, skeletons; modular weapons/props"
+    },
+    {
+      "id": "synty",
+      "name": "Synty POLYGON packs",
+      "kind": "asset-pack",
+      "licence": "paid EULA: no sharing for re-use by third parties",
+      "url": "https://syntystore.com/pages/licences-overview",
+      "use": "avoid",
+      "runtime": "FBX (Unity/Unreal)",
+      "status": "active",
+      "covers": "low-poly style reference (proportions, palette, modular outfits)"
+    },
+    {
+      "id": "0ad",
+      "name": "0 A.D. (Wildfire Games)",
+      "kind": "asset-pack",
+      "licence": "code GPL-2.0+; art CC BY-SA 3.0",
+      "url": "https://github.com/0ad/0ad",
+      "use": "reference",
+      "runtime": "XML/JSON + COLLADA",
+      "status": "Release 28 \"Boiorix\" (2026-02); GitHub mirror at A26",
+      "covers": "14+ researched ancient civilisations (500-1 BC); unit templates per civ with rank variants; actor files = body mesh + props at attach points + weighted texture variants"
+    },
+    {
+      "id": "aoe2-architecture",
+      "name": "Age of Empires II: civilisations and shared architecture sets",
+      "kind": "book",
+      "licence": "game design reference (fan wikis; not a licence to copy)",
+      "url": "https://ageofempires.fandom.com/wiki/Architecture",
+      "use": "reference",
+      "runtime": "n/a",
+      "status": "AoE II DE; set list from fan wikis (unverified, page blocks bots)",
+      "covers": "civs grouped into shared visual sets (Western/Central/Eastern European, Mediterranean, Middle Eastern, African, Central/South/East/Southeast Asian, Mesoamerican) + 1-2 unique units each"
+    },
+    {
+      "id": "dnd-srd-5-2",
+      "name": "D&D System Reference Document 5.2.1",
+      "kind": "book",
+      "licence": "CC BY 4.0",
+      "url": "https://www.dndbeyond.com/srd",
+      "use": "reference",
+      "runtime": "text",
+      "status": "v5.2.1 (SRD 5.2 April 2025)",
+      "covers": "species (elf, dwarf, orc, halfling...), monster sizes and descriptions (undead, dragons, golems, mimic...)"
+    },
+    {
+      "id": "racinet-1888",
+      "name": "Racinet, Le Costume historique (6 vols, Firmin-Didot 1888)",
+      "kind": "book",
+      "licence": "public domain (author d. 1893); check rights of each scan",
+      "url": "https://library.si.edu/digital-library/book/lecostumehistori03raci",
+      "use": "reference",
+      "runtime": "scans (Smithsonian Libraries, BLB Karlsruhe)",
+      "status": "1888",
+      "covers": "500 colour plates: dress, armour, arms, furniture of all periods and many cultures"
+    },
+    {
+      "id": "hottenroth-1884",
+      "name": "Hottenroth, Trachten, Haus-, Feld- und Kriegsgeraetschaften der Voelker alter und neuer Zeit (1884-1891)",
+      "kind": "book",
+      "licence": "public domain (1884-1891); scan host unverified",
+      "url": "https://www.europeana.eu/en/search?query=Hottenroth%20Trachten",
+      "use": "reference",
+      "runtime": "scans (Europeana record, unverified link)",
+      "status": "1884-1891",
+      "covers": "costume, household and war equipment of ancient to modern peoples"
+    },
+    {
+      "id": "vinkhuijzen",
+      "name": "NYPL Vinkhuijzen collection of military uniforms",
+      "kind": "dataset",
+      "licence": "public domain in US (NYPL); other countries undetermined",
+      "url": "https://digitalcollections.nypl.org/collections/the-vinkhuijzen-collection-of-military-uniforms",
+      "use": "reference",
+      "runtime": "images (NYPL Digital Collections)",
+      "status": "online",
+      "covers": "32,000+ pictures of uniforms, 17th c. to 1910, strongest on 19th c. Europe"
+    },
+    {
+      "id": "met-open-access",
+      "name": "The Met Open Access (incl. Arms and Armor, Costume Institute)",
+      "kind": "dataset",
+      "licence": "CC0",
+      "url": "https://www.metmuseum.org/hubs/open-access",
+      "use": "reference",
+      "runtime": "REST JSON API + images",
+      "status": "live, 492,000+ public-domain images",
+      "covers": "armour, weapons, garments, jewellery of all cultures with dates and dimensions"
+    },
+    {
+      "id": "rijksmuseum",
+      "name": "Rijksmuseum data services",
+      "kind": "dataset",
+      "licence": "CC0 (images and metadata)",
+      "url": "https://data.rijksmuseum.nl/",
+      "use": "reference",
+      "runtime": "OAI-PMH, Linked Data, IIIF",
+      "status": "live, 600,000+ object records",
+      "covers": "Dutch Golden Age dress, prints, weapons, ship models, Asian objects"
+    },
+    {
+      "id": "smithsonian-3d",
+      "name": "Smithsonian 3D Digitization (Open Access)",
+      "kind": "dataset",
+      "licence": "CC0 for items marked CC0",
+      "url": "https://3d.si.edu/cc0",
+      "use": "source",
+      "runtime": "glTF/OBJ",
+      "status": "live, ~3,500 CC0 models",
+      "covers": "scanned specimens and artefacts (fossils, animals, cultural objects) for proportion checks or direct source"
+    },
+    {
+      "id": "phylopic",
+      "name": "PhyloPic silhouettes",
+      "kind": "dataset",
+      "licence": "per image: CC0 / PDM / CC BY (filter by licence)",
+      "url": "https://www.phylopic.org/articles/image-usage",
+      "use": "reference",
+      "runtime": "SVG/PNG + API v2",
+      "status": "live",
+      "covers": "side-view silhouettes for almost every animal taxon: proportions for generators"
+    },
+    {
+      "id": "smal",
+      "name": "SMAL animal model (MPI-IS)",
+      "kind": "dataset",
+      "licence": "non-commercial only; no redistribution",
+      "url": "https://smal.is.tue.mpg.de/license.html",
+      "use": "avoid",
+      "runtime": "Python",
+      "status": "2017",
+      "covers": "parametric quadruped (cats, dogs, horses, cows, hippos)"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "crowd-street",
+      "name": "Street crowd",
+      "method": [
+        "layout",
+        "simulation"
+      ],
+      "how": "Pedestrians on a navmesh with DetourCrowd steering; instanced skinned crowd-figures, LOD by distance.",
+      "uses": [
+        "adult",
+        "child",
+        "tourist",
+        "worker",
+        "crowd-figure"
+      ],
+      "refs": [
+        "recast-navigation-js",
+        "instanced-mesh",
+        "yuka"
+      ],
+      "variants": [
+        "plaza",
+        "sidewalk",
+        "station",
+        "festival"
+      ]
+    },
+    {
+      "id": "stadium-crowd",
+      "name": "Stadium spectators",
+      "method": [
+        "layout",
+        "shader"
+      ],
+      "how": "Seat-grid placement + VAT/instanced idle/cheer loops; impostors beyond 50 m.",
+      "uses": [
+        "crowd-figure",
+        "athlete",
+        "adult"
+      ],
+      "refs": [
+        "instanced-mesh",
+        "quaternius"
+      ],
+      "variants": [
+        "football",
+        "concert",
+        "arena"
+      ]
+    },
+    {
+      "id": "army-formation",
+      "name": "Army formation by era",
+      "method": [
+        "layout",
+        "simulation"
+      ],
+      "how": "Formation templates (phalanx, testudo, shield wall, line, column, wedge) with rank-based unit kits; offset-pursuit steering keeps slots.",
+      "uses": [
+        "roman-soldier",
+        "knight",
+        "viking",
+        "samurai",
+        "archer",
+        "soldier",
+        "horse"
+      ],
+      "refs": [
+        "0ad",
+        "aoe2-architecture",
+        "yuka",
+        "instanced-mesh"
+      ],
+      "variants": [
+        "phalanx",
+        "legion",
+        "feudal host",
+        "napoleonic line",
+        "samurai army"
+      ]
+    },
+    {
+      "id": "village-population",
+      "name": "Village population by era and culture",
+      "method": [
+        "layout"
+      ],
+      "how": "Role table per culture (farmer, smith, priest, guard, children, elders) placed by building function and daily schedule.",
+      "uses": [
+        "peasant",
+        "monk",
+        "royalty",
+        "child",
+        "adult",
+        "chicken",
+        "cow",
+        "dog"
+      ],
+      "refs": [
+        "0ad",
+        "racinet-1888",
+        "hottenroth-1884",
+        "recast-navigation-js"
+      ],
+      "variants": [
+        "medieval Europe",
+        "Edo Japan",
+        "Ancient Egypt",
+        "Norse",
+        "Wild West"
+      ]
+    },
+    {
+      "id": "market-crowd",
+      "name": "Market crowd",
+      "method": [
+        "layout"
+      ],
+      "how": "Stall-centred clusters of buyers/sellers with idle and haggle loops; culture set picks outfits.",
+      "uses": [
+        "peasant",
+        "adult",
+        "worker",
+        "donkey",
+        "camel"
+      ],
+      "refs": [
+        "recast-navigation-js",
+        "yuka"
+      ],
+      "variants": [
+        "medieval",
+        "bazaar",
+        "modern farmers market"
+      ]
+    },
+    {
+      "id": "royal-procession",
+      "name": "Royal procession / parade",
+      "method": [
+        "layout"
+      ],
+      "how": "Ordered column along a path: guards, banner bearers, royalty on horse or litter, spectators either side.",
+      "uses": [
+        "royalty",
+        "knight",
+        "soldier",
+        "horse",
+        "crowd-figure"
+      ],
+      "refs": [
+        "yuka",
+        "racinet-1888"
+      ],
+      "variants": [
+        "coronation",
+        "triumph",
+        "festival parade"
+      ]
+    },
+    {
+      "id": "herd-grazing",
+      "name": "Grazing herd",
+      "method": [
+        "layout",
+        "simulation"
+      ],
+      "how": "Boids with grazing/alert states; leader-follower for migration.",
+      "uses": [
+        "cow",
+        "sheep",
+        "goat",
+        "zebra",
+        "wildebeest",
+        "deer"
+      ],
+      "refs": [
+        "reynolds-1987",
+        "yuka"
+      ],
+      "variants": [
+        "pasture",
+        "savanna migration",
+        "reindeer"
+      ]
+    },
+    {
+      "id": "waterhole-savanna",
+      "name": "Savanna waterhole",
+      "method": [
+        "layout"
+      ],
+      "how": "Species mix by role (grazers, predators, scavengers, birds) with distance rules around water.",
+      "uses": [
+        "elephant",
+        "giraffe",
+        "zebra",
+        "wildebeest",
+        "lion",
+        "hyena",
+        "vulture",
+        "flamingo"
+      ],
+      "refs": [
+        "reynolds-1987",
+        "phylopic"
+      ],
+      "variants": [
+        "dry season",
+        "wet season"
+      ]
+    },
+    {
+      "id": "farmyard-livestock",
+      "name": "Farmyard livestock",
+      "method": [
+        "layout"
+      ],
+      "how": "Pens and free-range areas filled by species with idle/peck/graze loops.",
+      "uses": [
+        "chicken",
+        "duck-goose",
+        "pig",
+        "cow",
+        "sheep",
+        "horse",
+        "dog",
+        "cat"
+      ],
+      "refs": [
+        "quaternius"
+      ],
+      "variants": [
+        "European farm",
+        "homestead",
+        "Asian rice farm"
+      ]
+    },
+    {
+      "id": "bird-flock",
+      "name": "Bird flock",
+      "method": [
+        "simulation",
+        "shader"
+      ],
+      "how": "Boids on GPU, wing flap in the vertex shader; murmuration and V-formation presets.",
+      "uses": [
+        "pigeon",
+        "seagull",
+        "crow",
+        "songbird"
+      ],
+      "refs": [
+        "reynolds-1987",
+        "wu-2003"
+      ],
+      "variants": [
+        "murmuration",
+        "V-formation",
+        "city pigeons"
+      ]
+    },
+    {
+      "id": "fish-school",
+      "name": "Fish school",
+      "method": [
+        "simulation",
+        "shader"
+      ],
+      "how": "Boids + vertex-shader swim; bait-ball and predator-avoid presets.",
+      "uses": [
+        "fish",
+        "koi",
+        "shark",
+        "dolphin"
+      ],
+      "refs": [
+        "reynolds-1987"
+      ],
+      "variants": [
+        "reef",
+        "open ocean",
+        "koi pond"
+      ]
+    },
+    {
+      "id": "insect-swarm",
+      "name": "Insect swarm",
+      "method": [
+        "simulation",
+        "shader"
+      ],
+      "how": "Point/instance swarm with noise fields; fireflies glow.",
+      "uses": [
+        "bee",
+        "firefly",
+        "butterfly",
+        "dragonfly",
+        "ant"
+      ],
+      "refs": [
+        "reynolds-1987"
+      ],
+      "variants": [
+        "bee hive",
+        "firefly meadow",
+        "ant trail"
+      ]
+    },
+    {
+      "id": "dungeon-encounter",
+      "name": "Dungeon encounter group",
+      "method": [
+        "layout"
+      ],
+      "how": "Monster groups by challenge budget (SRD-style) placed in rooms with patrol paths.",
+      "uses": [
+        "skeleton",
+        "zombie",
+        "goblin",
+        "orc",
+        "slime",
+        "mimic",
+        "giant-spider"
+      ],
+      "refs": [
+        "dnd-srd-5-2",
+        "recast-navigation-js"
+      ],
+      "variants": [
+        "crypt",
+        "goblin cave",
+        "dragon lair"
+      ]
+    },
+    {
+      "id": "monster-horde",
+      "name": "Monster horde",
+      "method": [
+        "layout",
+        "simulation"
+      ],
+      "how": "Large instanced mob with flow-field movement toward a target.",
+      "uses": [
+        "zombie",
+        "skeleton",
+        "orc",
+        "goblin"
+      ],
+      "refs": [
+        "instanced-mesh",
+        "recast-navigation-js"
+      ],
+      "variants": [
+        "zombie wave",
+        "orc army"
+      ]
+    }
+  ],
+  "eras": [
+    {
+      "id": "stone-age",
+      "name": "Stone Age",
+      "region": "Global",
+      "period": "c. 40,000-3,000 BC",
+      "about": "Hide and fur wraps, bone/stone tools, no metal; bare feet or hide wraps.",
+      "refs": [
+        "smithsonian-3d",
+        "met-open-access"
+      ]
+    },
+    {
+      "id": "ancient-egypt",
+      "name": "Ancient Egypt",
+      "region": "Nile valley",
+      "period": "c. 3100-30 BC",
+      "about": "White linen kilts and sheath dresses, broad collars, nemes headdress, kohl; bronze khopesh, wicker shields.",
+      "refs": [
+        "racinet-1888",
+        "hottenroth-1884",
+        "met-open-access"
+      ]
+    },
+    {
+      "id": "classical-greece",
+      "name": "Classical and Hellenistic Greece",
+      "region": "Aegean, Macedonia, Ptolemaic Egypt, Seleucid Asia",
+      "period": "c. 500-30 BC",
+      "about": "Chiton/himation, Corinthian/pilos helmets, aspis shields, linothorax; 0 A.D. has athen, spart, mace, ptol, sele sets.",
+      "refs": [
+        "0ad",
+        "racinet-1888",
+        "met-open-access"
+      ]
+    },
+    {
+      "id": "roman",
+      "name": "Roman Republic and Empire",
+      "region": "Mediterranean",
+      "period": "c. 509 BC-AD 476",
+      "about": "Tunic + segmented or mail armour, scutum, gladius, pilum; toga for civilians; red/white palette.",
+      "refs": [
+        "0ad",
+        "racinet-1888",
+        "hottenroth-1884"
+      ]
+    },
+    {
+      "id": "celtic-iron-age",
+      "name": "Celtic and Germanic Iron Age",
+      "region": "Gaul, Britain, Iberia, Germania",
+      "period": "c. 500 BC-AD 100",
+      "about": "Checked wool trousers and cloaks, torcs, oval shields, long swords; 0 A.D. brit, gaul, iber, Germans (R28).",
+      "refs": [
+        "0ad",
+        "hottenroth-1884"
+      ]
+    },
+    {
+      "id": "ancient-east",
+      "name": "Achaemenid Persia, Mauryan India, Kush, Carthage, Han China",
+      "region": "West, South and East Asia, Nile, North Africa",
+      "period": "c. 550 BC-AD 220",
+      "about": "Distinct non-European ancient sets with researched clothing and arms; 0 A.D. pers, maur, kush, cart, han.",
+      "refs": [
+        "0ad",
+        "met-open-access"
+      ]
+    },
+    {
+      "id": "norse",
+      "name": "Viking Age",
+      "region": "Scandinavia, North Atlantic",
+      "period": "c. 793-1066",
+      "about": "Wool tunics, round shields, spangenhelm (no horns), axes and spears; muted natural dyes.",
+      "refs": [
+        "racinet-1888",
+        "hottenroth-1884",
+        "met-open-access"
+      ]
+    },
+    {
+      "id": "high-medieval-europe",
+      "name": "High and Late Medieval Western Europe",
+      "region": "Western Europe",
+      "period": "c. 1000-1500",
+      "about": "Mail to plate progression, surcoats with heraldry, great helm then bascinet; peasants in tunic and hood; monks in habits.",
+      "refs": [
+        "racinet-1888",
+        "met-open-access",
+        "aoe2-architecture",
+        "rijksmuseum"
+      ]
+    },
+    {
+      "id": "feudal-japan",
+      "name": "Feudal Japan",
+      "region": "Japan",
+      "period": "c. 1185-1868",
+      "about": "Lamellar o-yoroi then tosei-gusoku, kabuto with maedate, katana/naginata/yumi; kimono and hakama for civilians.",
+      "refs": [
+        "met-open-access",
+        "racinet-1888",
+        "aoe2-architecture"
+      ]
+    },
+    {
+      "id": "medieval-middle-east",
+      "name": "Medieval Middle East and Ottoman",
+      "region": "Middle East, North Africa, Anatolia",
+      "period": "c. 750-1700",
+      "about": "Turbans and kaftans, mail and lamellar, conical helmets, sabres, composite bows.",
+      "refs": [
+        "racinet-1888",
+        "met-open-access",
+        "aoe2-architecture"
+      ]
+    },
+    {
+      "id": "mesoamerica",
+      "name": "Mesoamerica",
+      "region": "Central Mexico, Maya region",
+      "period": "c. 1200-1521",
+      "about": "Cotton armour (ichcahuipilli), feathered shields, macuahuitl, jaguar/eagle warrior suits.",
+      "refs": [
+        "racinet-1888",
+        "aoe2-architecture",
+        "met-open-access"
+      ]
+    },
+    {
+      "id": "age-of-sail",
+      "name": "Age of Sail and Golden Age of Piracy",
+      "region": "Atlantic, Caribbean",
+      "period": "c. 1650-1730",
+      "about": "Tricorn hats, long coats, breeches, cutlass and flintlock; naval uniforms emerging.",
+      "refs": [
+        "rijksmuseum",
+        "vinkhuijzen",
+        "racinet-1888"
+      ]
+    },
+    {
+      "id": "uniforms-18-19c",
+      "name": "18th-19th century uniforms",
+      "region": "Europe and colonies",
+      "period": "c. 1700-1910",
+      "about": "Regiment-coded uniform colours, shakos and bicornes, muskets/rifles; the Vinkhuijzen plates give exact colours per regiment.",
+      "refs": [
+        "vinkhuijzen",
+        "racinet-1888"
+      ]
+    },
+    {
+      "id": "american-old-west",
+      "name": "American Old West",
+      "region": "North America",
+      "period": "c. 1850-1900",
+      "about": "Stetson hats, vests, denim/wool trousers, gunbelts, boots; native nations need their own sets.",
+      "refs": [
+        "met-open-access",
+        "vinkhuijzen"
+      ]
+    },
+    {
+      "id": "modern",
+      "name": "Modern civilian and service",
+      "region": "Global",
+      "period": "1950-present",
+      "about": "Real-world uniforms (police, fire, medical, hi-vis) and casual wear; body proportions from ANSUR II (CAESAR is paid, not usable).",
+      "refs": [
+        "ansur-ii",
+        "anny-2025",
+        "caesar"
+      ]
+    },
+    {
+      "id": "high-fantasy",
+      "name": "High fantasy races",
+      "region": "Fictional",
+      "period": "n/a",
+      "about": "SRD species and monster descriptions give size classes and traits; keep each race on a culture set (elves: flowing, organic; dwarves: heavy, geometric; orcs: crude, spiked).",
+      "refs": [
+        "dnd-srd-5-2",
+        "kaykit",
+        "quaternius"
+      ]
+    }
+  ]
+}

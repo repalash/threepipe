@@ -1,0 +1,3004 @@
+{
+  "groups": {
+    "residential": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Footprint + floors + roof (S3DB params) + split-grammar facade; floor plan first for interiors. Hard: era-consistent detail, roofs on L/U footprints, windows that match rooms.",
+      "refs": [
+        "muller-2006",
+        "building-tools",
+        "osm-s3db",
+        "kelly-2011",
+        "infinigen",
+        "merrell-2010",
+        "sears-modern-homes",
+        "kenney-3d"
+      ]
+    },
+    "yurt": {
+      "method": [
+        "generator"
+      ],
+      "how": "Round lattice wall + crown ring + felt cover: a radial generator, not the box-house pipeline. No verified refs found; build from photos.",
+      "refs": []
+    },
+    "treehouse": {
+      "method": [
+        "one-off"
+      ],
+      "how": "Bespoke platform on a host tree from the vegetation generators.",
+      "refs": [
+        "building-tools"
+      ]
+    },
+    "mobile-home": {
+      "method": [
+        "one-off"
+      ],
+      "how": "Single extruded trailer body with few parameters. No refs needed.",
+      "refs": []
+    },
+    "commercial": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Ground-floor shopfront + upper-floor split grammar; towers as base/shaft/crown. Hard: signage, glazing, shopfront variety.",
+      "refs": [
+        "three-city-generators",
+        "muller-2006",
+        "wonka-2003",
+        "cga-reference",
+        "cgajs",
+        "neufert",
+        "ada-2010",
+        "kenney-3d"
+      ]
+    },
+    "industrial": {
+      "method": [
+        "generator"
+      ],
+      "how": "Sheds, tanks, silos, chimneys are simple parametric solids (box, cylinder, hyperboloid) plus trusses and pipes. Hard: pipe racks and believable process layout.",
+      "refs": [
+        "habs-haer",
+        "osm2world",
+        "neufert",
+        "kenney-3d"
+      ]
+    },
+    "cooling-tower": {
+      "method": [
+        "generator"
+      ],
+      "how": "Hyperboloid of revolution with lattice legs: pure math surface.",
+      "refs": [
+        "habs-haer"
+      ]
+    },
+    "civic": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "Same split grammar as commercial with civic presets (orders, porticoes, domes); capitol and station often one-off. Hard: symmetric classical composition.",
+      "refs": [
+        "muller-2006",
+        "schwarz-2015",
+        "american-vignola",
+        "ching-vda",
+        "habs-haer",
+        "ada-2010"
+      ]
+    },
+    "religious": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "One generator per tradition (basilica, mosque, Chinese/Japanese hall, pagoda, stupa, Hindu temple). Hard: culture-correct proportions and ornament.",
+      "refs": [
+        "dehio-bezold",
+        "viollet-le-duc",
+        "teoh-2009",
+        "trivedi-1989",
+        "kaplan-2004",
+        "fletcher-1905",
+        "ching-global",
+        "osm-s3db"
+      ]
+    },
+    "historic": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "Per-era generators (timber frame, Roman villa, longhouse, windmill); pyramid/ziggurat are simple stepped solids. Hard: structure detail (framing, sails, wheels).",
+      "refs": [
+        "viollet-le-duc",
+        "vitruvius",
+        "palladio-ware",
+        "haegler-2009",
+        "habs-haer",
+        "fletcher-1905"
+      ]
+    },
+    "farm-buildings": {
+      "method": [
+        "generator"
+      ],
+      "how": "Barns and sheds are footprint + gambrel/gable roof + doors; greenhouse is a frame grid. Hard: timber framing and siding detail.",
+      "refs": [
+        "habs-haer",
+        "osm-s3db",
+        "neufert",
+        "quaternius"
+      ]
+    },
+    "coastal-buildings": {
+      "method": [
+        "generator"
+      ],
+      "how": "Lighthouse = tapered tower + lantern generator; huts/boathouses reuse the house generator on stilts. Hard: lantern room detail.",
+      "refs": [
+        "habs-haer",
+        "osm2world",
+        "kenney-3d",
+        "quaternius"
+      ]
+    },
+    "fantasy-buildings": {
+      "method": [
+        "one-off",
+        "generator"
+      ],
+      "how": "Style presets of the house/tower generators (crooked, leaning, organic); hero pieces one-off. No specs exist; consistency comes from a shared style sheet.",
+      "refs": [
+        "kenney-3d",
+        "quaternius",
+        "buildify",
+        "viollet-le-duc"
+      ]
+    },
+    "scifi-buildings": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Domes, modules and towers from primitives + greebling kit. Hard: believable greeble placement.",
+      "refs": [
+        "nasa-hidh",
+        "three-city-generators",
+        "kenney-3d",
+        "quaternius"
+      ]
+    },
+    "ruins": {
+      "method": [
+        "simulation",
+        "generator"
+      ],
+      "how": "Run a building generator, then boolean damage (Manifold), fracture, rubble scatter and overgrowth from the vegetation tree. Hard: plausible collapse.",
+      "refs": [
+        "three-convex-breaker",
+        "peytavie-2009",
+        "quaternius",
+        "viollet-le-duc"
+      ]
+    },
+    "landmarks": {
+      "method": [
+        "one-off",
+        "generator"
+      ],
+      "how": "Few, iconic; parametric towers (clock, TV, observatory dome) with one-off detailing.",
+      "refs": [
+        "habs-haer",
+        "osm2world",
+        "ching-vda"
+      ]
+    },
+    "walls": {
+      "method": [
+        "kit",
+        "generator"
+      ],
+      "how": "Grid-snapped wall modules with openings cut by grammar; curtain wall as mullion grid generator. Hard: corner and trim pieces.",
+      "refs": [
+        "wonka-2003",
+        "building-tools",
+        "three-city-generators",
+        "neufert",
+        "kenney-3d",
+        "quaternius"
+      ]
+    },
+    "floors": {
+      "method": [
+        "kit"
+      ],
+      "how": "Flat tiles on the kit grid; polygon floors via triangulation. Trivial geometry, value is in materials.",
+      "refs": [
+        "earcut",
+        "neufert",
+        "kenney-3d"
+      ]
+    },
+    "roofs": {
+      "method": [
+        "generator"
+      ],
+      "how": "Straight-skeleton roofs from any footprint + S3DB shape set; domes, spires, East Asian curved roofs as profile sweeps. Hard: robust skeletons on messy polygons, tiered curved eaves.",
+      "refs": [
+        "osm-s3db",
+        "streets-gl",
+        "osm2world",
+        "campskeleton",
+        "kelly-2011",
+        "straight-skeleton",
+        "str8",
+        "teoh-2009"
+      ]
+    },
+    "openings": {
+      "method": [
+        "generator"
+      ],
+      "how": "Frame + sash/leaf + trim profile generators with era presets; gothic/islamic panels from pattern math. Hard: tracery and screens.",
+      "refs": [
+        "building-tools",
+        "american-vignola",
+        "havemann-2004",
+        "kaplan-2004",
+        "irc-ibc",
+        "ada-2010",
+        "neufert"
+      ]
+    },
+    "stairs-ramps": {
+      "method": [
+        "generator"
+      ],
+      "how": "Code-driven: rise/run from total height (Blondel 2R+G), ramps at 1:12, ladders and escalators from profiles. Hard: landings, spiral stairs.",
+      "refs": [
+        "irc-ibc",
+        "ada-2010",
+        "neufert",
+        "building-tools"
+      ]
+    },
+    "facade-details": {
+      "method": [
+        "kit",
+        "generator"
+      ],
+      "how": "Small parametric attachments placed by the facade grammar (balconies, cornices from order ratios, AC units, dishes). Hard: placement rules, not geometry.",
+      "refs": [
+        "muller-2006",
+        "american-vignola",
+        "ching-vda",
+        "owen-jones",
+        "building-tools",
+        "irc-ibc",
+        "kenney-3d"
+      ]
+    },
+    "foundations": {
+      "method": [
+        "generator"
+      ],
+      "how": "Plinth = offset extrusion of footprint; stilts = pile grid. Trivial.",
+      "refs": [
+        "neufert",
+        "ching-vda"
+      ]
+    },
+    "fences": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Path-following generator (post spacing, rails, panels) with OSM fence_type presets; drystone via stone packing. Hard: terrain following, gates and corners.",
+      "refs": [
+        "osm-tagging",
+        "osm2world",
+        "peytavie-2009",
+        "irc-ibc",
+        "kenney-3d"
+      ]
+    },
+    "hedge": {
+      "method": [
+        "generator"
+      ],
+      "how": "Path sweep volume filled by the vegetation foliage generator.",
+      "refs": [
+        "osm-tagging"
+      ]
+    },
+    "garden": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "Small parametric props (pergola grids, arches, beds, wells); gnome and BBQ one-off. Few dedicated refs exist.",
+      "refs": [
+        "neufert",
+        "kenney-3d",
+        "quaternius",
+        "poly-haven-models"
+      ]
+    },
+    "cemetery": {
+      "method": [
+        "generator",
+        "layout"
+      ],
+      "how": "Gravestone profile generator (era presets) + row layout. Few refs; style from pattern books.",
+      "refs": [
+        "kenney-3d",
+        "owen-jones",
+        "habs-haer"
+      ]
+    },
+    "shelters": {
+      "method": [
+        "generator"
+      ],
+      "how": "Post-and-roof frames from a footprint; reuse roof generator. Trivial.",
+      "refs": [
+        "neufert",
+        "ching-vda",
+        "osm-s3db"
+      ]
+    },
+    "towers": {
+      "method": [
+        "generator"
+      ],
+      "how": "Tank on legs / timber tower: parametric frame + bracing.",
+      "refs": [
+        "habs-haer",
+        "osm2world",
+        "viollet-le-duc"
+      ]
+    },
+    "monuments": {
+      "method": [
+        "one-off",
+        "source",
+        "generator"
+      ],
+      "how": "Obelisk and arches are parametric (order ratios); statues are scans; fountains one-off.",
+      "refs": [
+        "smithsonian-3d",
+        "american-vignola",
+        "vitruvius",
+        "fletcher-1905",
+        "poly-haven-models"
+      ]
+    },
+    "statue": {
+      "method": [
+        "source"
+      ],
+      "how": "Take CC0 scans; sculpting is not worth automating.",
+      "refs": [
+        "smithsonian-3d"
+      ]
+    },
+    "construction": {
+      "method": [
+        "layout"
+      ],
+      "how": "Composite of scaffolding, fences, crane, materials around a partial building.",
+      "refs": [
+        "osha-1926-l",
+        "kenney-3d"
+      ]
+    },
+    "roads": {
+      "method": [
+        "generator",
+        "kit",
+        "layout"
+      ],
+      "how": "Cross-section profile swept along OpenDRIVE-style reference lines (line/arc/clothoid), junction meshes from lane connections; kit tiles for grid games. Hard: junction surfaces, markings, terrain fit.",
+      "refs": [
+        "libopendrive",
+        "opendrive-spec",
+        "galin-2010",
+        "mutcd",
+        "nacto-usdg",
+        "osm2world",
+        "carla",
+        "kenney-3d"
+      ]
+    },
+    "rail": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Rail profile + sleepers swept along clothoid-eased curves with cant; catenary and signals placed along path. Hard: switches and crossings.",
+      "refs": [
+        "fra-213",
+        "osm-tagging",
+        "osm2world",
+        "wang-2008-rmf",
+        "kenney-3d",
+        "quaternius"
+      ]
+    },
+    "bridges": {
+      "method": [
+        "generator"
+      ],
+      "how": "One generator per structural type (beam, arch, truss, suspension, cable-stayed) spanning two anchors; catenary/parabola cables. Hard: member sizing that looks right.",
+      "refs": [
+        "fhwa-bridge",
+        "habs-haer",
+        "osm2world",
+        "galin-2010"
+      ]
+    },
+    "utilities": {
+      "method": [
+        "generator"
+      ],
+      "how": "Lattice pylons from OSM design types, poles from RUS assemblies, wind turbines from reference data, dams/locks from section profiles. Hard: lattice bracing patterns.",
+      "refs": [
+        "iea-15mw",
+        "osm-tagging",
+        "osm2world",
+        "rus-1728f-804",
+        "usbr-small-dams",
+        "usace-locks"
+      ]
+    },
+    "ports": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Quay/breakwater sections swept along shore; containers exact ISO boxes; cranes parametric. Hard: crane truss detail.",
+      "refs": [
+        "usace-cem",
+        "iso-668",
+        "habs-haer",
+        "kenney-3d"
+      ]
+    },
+    "airports": {
+      "method": [
+        "generator",
+        "layout"
+      ],
+      "how": "Runways/markings from FAA dimensions; terminal and hangar from building generators. Hard: marking layout rules.",
+      "refs": [
+        "faa-ac-5300-13",
+        "osm2world"
+      ]
+    },
+    "signage": {
+      "method": [
+        "generator"
+      ],
+      "how": "Sign blank shapes + post/gantry + text/glyph faces from fonts. Hard: correct sign faces per country (SVG source).",
+      "refs": [
+        "mutcd",
+        "uk-tsm",
+        "opentype-js",
+        "troika-three-text",
+        "three-city-generators",
+        "osm2world"
+      ]
+    },
+    "street-lighting": {
+      "method": [
+        "generator"
+      ],
+      "how": "Pole + arm + luminaire profiles; neon from font outlines swept as tubes.",
+      "refs": [
+        "three-city-generators",
+        "opentype-js",
+        "osm2world",
+        "poly-haven-models",
+        "kenney-3d"
+      ]
+    },
+    "seating": {
+      "method": [
+        "generator"
+      ],
+      "how": "Slat/frame generators; dimensions from accessibility rules.",
+      "refs": [
+        "three-city-generators",
+        "ada-2010",
+        "poly-haven-models",
+        "kenney-3d"
+      ]
+    },
+    "waste": {
+      "method": [
+        "generator",
+        "source"
+      ],
+      "how": "Bins are lathe/box solids; trash bags better as soft-body or source.",
+      "refs": [
+        "three-city-generators",
+        "poly-haven-models",
+        "kenney-3d"
+      ]
+    },
+    "street-utilities": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "Hydrants, meters, boxes are lathe + box assemblies; vending/ATM one-off with screen decals.",
+      "refs": [
+        "three-city-generators",
+        "osm2world",
+        "ada-2010",
+        "poly-haven-models",
+        "kenney-3d"
+      ]
+    },
+    "traffic-control": {
+      "method": [
+        "generator"
+      ],
+      "how": "Cones, barriers, guard rails from MUTCD dimensions; guard rail swept along road.",
+      "refs": [
+        "mutcd",
+        "osm2world",
+        "kenney-3d",
+        "poly-haven-models"
+      ]
+    },
+    "street-shelters": {
+      "method": [
+        "kit",
+        "generator"
+      ],
+      "how": "Frame + roof + panels; market stall reuses awning generator.",
+      "refs": [
+        "ada-2010",
+        "quaternius",
+        "kenney-3d"
+      ]
+    },
+    "street-signs": {
+      "method": [
+        "generator"
+      ],
+      "how": "Plate + post + text from fonts.",
+      "refs": [
+        "opentype-js",
+        "troika-three-text",
+        "mutcd",
+        "uk-tsm"
+      ]
+    },
+    "street-misc": {
+      "method": [
+        "generator"
+      ],
+      "how": "Scaffold grid wrapping a facade bbox; fence panels along path.",
+      "refs": [
+        "osha-1926-l",
+        "kenney-3d"
+      ]
+    },
+    "rides": {
+      "method": [
+        "generator",
+        "rigged"
+      ],
+      "how": "Coaster/flume tracks swept along splines with twist-free frames; wheels and carousels are radial generators with animation. Hard: supports and banking.",
+      "refs": [
+        "three-rollercoaster",
+        "wang-2008-rmf",
+        "openrct2",
+        "kenney-3d"
+      ]
+    },
+    "park-facilities": {
+      "method": [
+        "generator",
+        "kit"
+      ],
+      "how": "Stalls, gates, queue rails: small frame generators.",
+      "refs": [
+        "kenney-3d",
+        "ada-2010",
+        "quaternius"
+      ]
+    },
+    "playground": {
+      "method": [
+        "generator"
+      ],
+      "how": "Pipe-frame generators sized from CPSC dimensions.",
+      "refs": [
+        "cpsc-325",
+        "poly-haven-models"
+      ]
+    },
+    "zoo": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "Fences and shelters reuse structure generators; habitat rocks come from the environment tree. No dedicated refs.",
+      "refs": [
+        "osm-tagging",
+        "peytavie-2009"
+      ]
+    },
+    "beach-leisure": {
+      "method": [
+        "generator",
+        "one-off"
+      ],
+      "how": "Umbrella/lounger parametric; sandcastle as small CSG generator.",
+      "refs": [
+        "poly-haven-models"
+      ]
+    },
+    "platformer-kit": {
+      "method": [
+        "kit",
+        "generator"
+      ],
+      "how": "Grid blocks with bevel presets; levels from rhythm/reachability generators.",
+      "refs": [
+        "kenney-3d",
+        "quaternius",
+        "smith-2011-launchpad"
+      ]
+    },
+    "dungeon-kit": {
+      "method": [
+        "kit",
+        "layout"
+      ],
+      "how": "Grid wall/floor/arch modules; layouts from BSP, rot.js or WFC; props one-off. Hard: socket rules so any layout meshes cleanly.",
+      "refs": [
+        "rot-js",
+        "roguebasin-bsp",
+        "dungeon-generation-py",
+        "wfc-mxgmn",
+        "markovjunior",
+        "dormans-2010",
+        "kenney-3d",
+        "quaternius"
+      ]
+    },
+    "castle-kit": {
+      "method": [
+        "kit"
+      ],
+      "how": "Curtain wall, towers, gatehouse, crenellation modules on a grid or along a path.",
+      "refs": [
+        "viollet-le-duc",
+        "kenney-3d",
+        "towngenerator",
+        "quaternius"
+      ]
+    },
+    "scifi-kit": {
+      "method": [
+        "kit"
+      ],
+      "how": "Corridor/airlock modules with sockets; greeble kit. Dimensions from NASA habitability.",
+      "refs": [
+        "nasa-hidh",
+        "kenney-3d",
+        "quaternius",
+        "debroglie"
+      ]
+    },
+    "cave-kit": {
+      "method": [
+        "kit",
+        "simulation"
+      ],
+      "how": "Noise-carved volumes meshed per tile; supports from timber framing refs.",
+      "refs": [
+        "kenney-3d",
+        "habs-haer"
+      ]
+    },
+    "track-kit": {
+      "method": [
+        "kit",
+        "generator"
+      ],
+      "how": "Track pieces from a shared cross-section swept along standard arcs/slopes.",
+      "refs": [
+        "kenney-3d",
+        "openrct2",
+        "wang-2008-rmf"
+      ]
+    },
+    "obstacle-kit": {
+      "method": [
+        "generator"
+      ],
+      "how": "Simple parametric solids with animation hooks; no dedicated refs.",
+      "refs": [
+        "kenney-3d"
+      ]
+    },
+    "city-tiles": {
+      "method": [
+        "kit",
+        "layout"
+      ],
+      "how": "Road/lot tiles on a grid; assembled by WFC or the city generator.",
+      "refs": [
+        "wfc-mxgmn",
+        "wfc-js",
+        "sylves",
+        "stalberg-townscaper",
+        "marian42-wfc",
+        "model-synthesis",
+        "karth-2017",
+        "kenney-3d"
+      ]
+    },
+    "voxel-kit": {
+      "method": [
+        "generator"
+      ],
+      "how": "Voxel volumes greedy-meshed; structures from rewrite rules.",
+      "refs": [
+        "greedy-mesher",
+        "markovjunior"
+      ]
+    },
+    "test-chamber-kit": {
+      "method": [
+        "kit"
+      ],
+      "how": "Panel grid modules + emitter props; no dedicated refs beyond prototype kits.",
+      "refs": [
+        "kenney-3d"
+      ]
+    },
+    "fortifications": {
+      "method": [
+        "generator"
+      ],
+      "how": "Trenches and sandbag walls along paths, bunkers from FM sections.",
+      "refs": [
+        "fm-5-103",
+        "quaternius",
+        "kenney-3d"
+      ]
+    },
+    "military-base": {
+      "method": [
+        "one-off",
+        "source"
+      ],
+      "how": "Small props; tents parametric.",
+      "refs": [
+        "quaternius",
+        "kenney-3d",
+        "fm-5-103"
+      ]
+    },
+    "static-weapons": {
+      "method": [
+        "one-off",
+        "rigged"
+      ],
+      "how": "Bespoke models with a yaw/pitch pivot rig.",
+      "refs": [
+        "quaternius"
+      ]
+    }
+  },
+  "references": [
+    {
+      "id": "three-city-generators",
+      "name": "three.js city generators (CityGenerator, SkyscraperGenerator, Sidewalk/Streetlight/Trafficlight/Trashcan/Bench/Hydrant/StreetTree)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mrdoob/three.js/tree/dev/examples/jsm/generators",
+      "use": "port",
+      "runtime": "JS (three.js, WebGPU/TSL materials)",
+      "status": "three r187 (0.187.0, 2026-10-30); in examples/jsm/generators since r186",
+      "covers": "grid city layout, tower massing split into base/shaft/crown, floors and bays snapped to a masonry module; parametric street props"
+    },
+    {
+      "id": "three-rollercoaster",
+      "name": "three.js RollerCoaster.js",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mrdoob/three.js/blob/dev/examples/jsm/misc/RollerCoaster.js",
+      "use": "port",
+      "runtime": "JS (three.js)",
+      "status": "three r187 (0.187.0, 2026-10-30)",
+      "covers": "track, lift and support geometry swept along a parametric curve"
+    },
+    {
+      "id": "three-convex-breaker",
+      "name": "three.js ConvexObjectBreaker",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mrdoob/three.js/blob/dev/examples/jsm/misc/ConvexObjectBreaker.js",
+      "use": "port",
+      "runtime": "JS (three.js)",
+      "status": "three r187 (0.187.0, 2026-10-30)",
+      "covers": "cuts convex meshes into fragments (ruins, rubble, broken columns)"
+    },
+    {
+      "id": "osm2world",
+      "name": "OSM2World",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/tordanik/OSM2World",
+      "use": "port",
+      "runtime": "Java",
+      "status": "no release tags; last commit 2026-11-17",
+      "covers": "OSM to 3D: all S3DB roof shapes (+ sawtooth, side-hipped, spindle), bridges, tunnels, railways, power lines/towers, barriers, street furniture, aeroways, masts"
+    },
+    {
+      "id": "streets-gl",
+      "name": "Streets GL",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/StrandedKitty/streets-gl",
+      "use": "port",
+      "runtime": "TypeScript (WebGL2)",
+      "status": "v1.0.0; last commit 2025-08-21",
+      "covers": "browser OSM renderer with one builder per S3DB roof shape (gabled, hipped, gambrel, mansard, onion, dome, round, saltbox, skillion, pyramidal)"
+    },
+    {
+      "id": "straight-skeleton",
+      "name": "straight-skeleton (npm)",
+      "kind": "library",
+      "licence": "MIT wrapper; bundles CGAL Straight_skeleton_2 (GPL-3.0+) as Wasm: GPL if bundled",
+      "url": "https://github.com/StrandedKitty/straight-skeleton",
+      "use": "wrap",
+      "runtime": "TypeScript + Wasm",
+      "status": "3.0.0, 2026-03-24",
+      "covers": "straight skeleton of polygons with holes (hipped roofs, setbacks); v1 branch is pure TS (use: wrap (offline scripts only; do not bundle at runtime))"
+    },
+    {
+      "id": "str8",
+      "name": "@matthewjacobson/str8",
+      "kind": "library",
+      "licence": "MIT wrapper; CGAL 6.1 Straight_skeleton_2 inside (GPL-3.0+)",
+      "url": "https://github.com/matthewjacobson/str8",
+      "use": "wrap",
+      "runtime": "JS + Wasm (browser, Node)",
+      "status": "0.5.0, 2026-06-22",
+      "covers": "interior/exterior straight skeleton with per-vertex height (roof height) (use: wrap (offline only; GPL core))"
+    },
+    {
+      "id": "campskeleton",
+      "name": "campskeleton (Tom Kelly)",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/twak/campskeleton",
+      "use": "port",
+      "runtime": "Java",
+      "status": "tag 0.0.1; last commit 2023-10-03",
+      "covers": "weighted straight skeleton = procedural extrusions (gables, mansards, overhangs per edge)"
+    },
+    {
+      "id": "cgajs",
+      "name": "cgajs",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/gromgull/cgajs",
+      "use": "reference",
+      "runtime": "JS (three.js, PegJS)",
+      "status": "no releases; last commit 2017-04-03 (stale)",
+      "covers": "parser + interpreter for a subset of Esri CGA"
+    },
+    {
+      "id": "cga-reference",
+      "name": "Esri CityEngine CGA Shape Grammar reference",
+      "kind": "spec",
+      "licence": "docs (c) Esri; cityengine-sdk repo Apache-2.0, PRT binaries under Esri terms",
+      "url": "https://esri.github.io/cityengine-sdk/html/cgaref/cgareference/cgaindex.html",
+      "use": "reference",
+      "runtime": "CGA language",
+      "status": "SDK tag 3.5.12540; last commit 2026-11-11",
+      "covers": "operation set to copy for our split grammar: extrude, split, repeat, comp, setback, offset, roofGable/Hip, insert"
+    },
+    {
+      "id": "building-tools",
+      "name": "building_tools (Blender add-on)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/ranjian0/building_tools",
+      "use": "port",
+      "runtime": "Python (Blender bmesh)",
+      "status": "v1.0.13; last commit 2025-05-16",
+      "covers": "floorplan, floors, windows, doors, balconies, stairs, roofs, multigroups on a bmesh: maps onto our BMesh port"
+    },
+    {
+      "id": "buildify",
+      "name": "Buildify (Pavel Oliva)",
+      "kind": "tool",
+      "licence": "custom: free incl. commercial use, may not sell the graph or derivatives; redistribution not granted",
+      "url": "https://paveloliva.gumroad.com/l/buildify",
+      "use": "reference",
+      "runtime": "Blender geometry nodes",
+      "status": "1.0 (2022, Blender 3.2)",
+      "covers": "GN building generator from part libraries on footprints, works with blender-osm (use: reference (test graph for our GN evaluator; do not ship))"
+    },
+    {
+      "id": "citygen",
+      "name": "citygen (Parish & Müller roads)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/t-mw/citygen",
+      "use": "port",
+      "runtime": "JS",
+      "status": "no releases; last commit 2026-03-17",
+      "covers": "L-system-style road growth with local constraints, global goals (Parish & Müller 2001)"
+    },
+    {
+      "id": "mapgenerator",
+      "name": "MapGenerator (probabletrain)",
+      "kind": "library",
+      "licence": "GPL-3.0",
+      "url": "https://github.com/probabletrain/MapGenerator",
+      "use": "reference",
+      "runtime": "TypeScript",
+      "status": "no releases; last commit 2022-01-14",
+      "covers": "tensor-field streets (Chen 2008), parks, lots, building footprints, 3D export (use: reference (GPL))"
+    },
+    {
+      "id": "procedural-cities",
+      "name": "procedural-cities (phiresky)",
+      "kind": "library",
+      "licence": "AGPL-3.0",
+      "url": "https://github.com/phiresky/procedural-cities",
+      "use": "avoid",
+      "runtime": "TypeScript",
+      "status": "last commit 2020-11-12",
+      "covers": "Parish & Müller road network + buildings in the browser (use: avoid (AGPL))"
+    },
+    {
+      "id": "towngenerator",
+      "name": "Medieval Fantasy City Generator (TownGeneratorOS)",
+      "kind": "library",
+      "licence": "GPL-3.0",
+      "url": "https://github.com/watabou/TownGeneratorOS",
+      "use": "reference",
+      "runtime": "Haxe",
+      "status": "last commit 2019-04-07 (open-source snapshot; live site newer)",
+      "covers": "walled medieval towns: Voronoi wards, walls, gates, market, castle (use: reference (GPL))"
+    },
+    {
+      "id": "libopendrive",
+      "name": "libOpenDRIVE",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/pageldev/libOpenDRIVE",
+      "use": "wrap",
+      "runtime": "C++ (Wasm viewer odrviewer.io)",
+      "status": "0.5.0; last commit 2025-12-31",
+      "covers": "parses OpenDRIVE, meshes lanes, road marks, junctions, road objects"
+    },
+    {
+      "id": "opendrive-spec",
+      "name": "ASAM OpenDRIVE",
+      "kind": "spec",
+      "licence": "ASAM licence (free download; version not checked)",
+      "url": "https://www.asam.net/standards/detail/opendrive/",
+      "use": "reference",
+      "runtime": "XML schema",
+      "status": "page reachable 2026-12-17; version unverified",
+      "covers": "road reference lines (line, arc, clothoid, poly3), lanes, elevation, superelevation, junctions"
+    },
+    {
+      "id": "esmini",
+      "name": "esmini",
+      "kind": "library",
+      "licence": "MPL-2.0",
+      "url": "https://github.com/esmini/esmini",
+      "use": "reference",
+      "runtime": "C++",
+      "status": "v3.12.2; last commit 2026-12-08",
+      "covers": "OpenDRIVE road geometry evaluation and simple road meshes"
+    },
+    {
+      "id": "carla",
+      "name": "CARLA simulator assets",
+      "kind": "asset-pack",
+      "licence": "code MIT; assets CC-BY (attribution)",
+      "url": "https://github.com/carla-simulator/carla",
+      "use": "reference",
+      "runtime": "Unreal Engine",
+      "status": "last commit 2026-12-16",
+      "covers": "towns with roads, signs, traffic lights, street props (use: source (CC-BY, credit))"
+    },
+    {
+      "id": "3dstreet",
+      "name": "3DStreet",
+      "kind": "tool",
+      "licence": "AGPL-3.0",
+      "url": "https://github.com/3DStreet/3dstreet",
+      "use": "reference",
+      "runtime": "JS (A-Frame)",
+      "status": "last commit 2026-12-14",
+      "covers": "street cross-sections from Streetmix into 3D, segment vocabulary (use: reference (AGPL))"
+    },
+    {
+      "id": "streetmix",
+      "name": "Streetmix",
+      "kind": "tool",
+      "licence": "AGPL-3.0",
+      "url": "https://github.com/streetmix/streetmix",
+      "use": "reference",
+      "runtime": "JS",
+      "status": "last commit 2026-12-11",
+      "covers": "street section editor: lane/segment types and default widths (use: reference (AGPL))"
+    },
+    {
+      "id": "clipper2-js",
+      "name": "clipper2-js",
+      "kind": "library",
+      "licence": "BSL-1.0",
+      "url": "https://github.com/IRobot1/clipper2-ts",
+      "use": "wrap",
+      "runtime": "TypeScript",
+      "status": "1.2.4, 2024-01-01",
+      "covers": "polygon offset and booleans (sidewalks, setbacks, lot insets, parking bays)"
+    },
+    {
+      "id": "earcut",
+      "name": "earcut",
+      "kind": "library",
+      "licence": "ISC",
+      "url": "https://github.com/mapbox/earcut",
+      "use": "wrap",
+      "runtime": "JS",
+      "status": "3.2.5, 2026-12-15",
+      "covers": "fast polygon triangulation with holes (floors, roofs, plazas)"
+    },
+    {
+      "id": "wfc-mxgmn",
+      "name": "WaveFunctionCollapse (mxgmn)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mxgmn/WaveFunctionCollapse",
+      "use": "port",
+      "runtime": "C#",
+      "status": "v1.00; last commit 2026-03-21",
+      "covers": "overlapping and simple-tiled WFC, tileset XML format"
+    },
+    {
+      "id": "wfc-js",
+      "name": "wavefunctioncollapse (npm, kchapelier)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/kchapelier/wavefunctioncollapse",
+      "use": "wrap",
+      "runtime": "JS",
+      "status": "2.1.0, 2021-03-27 (stale)",
+      "covers": "JS port of mxgmn WFC (overlapping + simple tiled)"
+    },
+    {
+      "id": "debroglie",
+      "name": "DeBroglie",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/BorisTheBrave/DeBroglie",
+      "use": "port",
+      "runtime": "C#",
+      "status": "v2.0.0; last commit 2025-12-21",
+      "covers": "WFC with constraints (path connectivity, borders, counts), 3D and hex grids"
+    },
+    {
+      "id": "sylves",
+      "name": "Sylves",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/BorisTheBrave/sylves",
+      "use": "port",
+      "runtime": "C#",
+      "status": "v1.1.0; last commit 2026-11-02",
+      "covers": "grid maths for square/hex/irregular/relaxed grids (Townscaper-style deformed quads), cell-to-mesh deformation"
+    },
+    {
+      "id": "marian42-wfc",
+      "name": "Infinite city WFC (marian42)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/marian42/wavefunctioncollapse",
+      "use": "reference",
+      "runtime": "C# (Unity)",
+      "status": "v0.2; last commit 2021-03-28",
+      "covers": "3D modular building blocks with WFC, infinite city, module socket authoring"
+    },
+    {
+      "id": "markovjunior",
+      "name": "MarkovJunior",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mxgmn/MarkovJunior",
+      "use": "reference",
+      "runtime": "C#",
+      "status": "v1.0; last commit 2026-03-19",
+      "covers": "rewrite-rule language: dungeons, mazes, 3D voxel buildings"
+    },
+    {
+      "id": "model-synthesis",
+      "name": "Model Synthesis (Merrell 2007, I3D)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/merrell42/model-synthesis",
+      "use": "reference",
+      "runtime": "C++",
+      "status": "last commit 2024-02-25",
+      "covers": "original 3D example-based model synthesis (WFC predecessor) for buildings"
+    },
+    {
+      "id": "rot-js",
+      "name": "rot.js",
+      "kind": "library",
+      "licence": "BSD-3-Clause",
+      "url": "https://github.com/ondras/rot.js",
+      "use": "wrap",
+      "runtime": "JS/TS",
+      "status": "2.2.1, 2024-11-13",
+      "covers": "dungeon map generators (Digger, Uniform, Rogue, Cellular, mazes), FOV, pathfinding"
+    },
+    {
+      "id": "dungeon-generation-py",
+      "name": "dungeon-generation (AtTheMatinee)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/AtTheMatinee/dungeon-generation",
+      "use": "port",
+      "runtime": "Python",
+      "status": "last commit 2017-05-26",
+      "covers": "BSP tree, tunnelling, cellular automata, drunkard walk, messy BSP"
+    },
+    {
+      "id": "roguebasin-bsp",
+      "name": "RogueBasin: Basic BSP Dungeon generation",
+      "kind": "spec",
+      "licence": "wiki (c) contributors",
+      "url": "https://www.roguebasin.com/index.php/Basic_BSP_Dungeon_generation",
+      "use": "reference",
+      "runtime": "algorithm write-up",
+      "status": "page reachable 2026-12-17",
+      "covers": "BSP room/corridor layout step by step"
+    },
+    {
+      "id": "greedy-mesher",
+      "name": "greedy-mesher (Lysenko)",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/mikolalysenko/greedy-mesher",
+      "use": "port",
+      "runtime": "JS",
+      "status": "last commit 2016-02-12 (stable, small)",
+      "covers": "greedy meshing of voxel volumes"
+    },
+    {
+      "id": "infinigen",
+      "name": "Infinigen + Infinigen Indoors (Raistrick et al., CVPR 2024)",
+      "kind": "library",
+      "licence": "BSD-3-Clause",
+      "url": "https://github.com/princeton-vl/infinigen",
+      "use": "port",
+      "runtime": "Python (Blender)",
+      "status": "v2.0.0a1; last commit 2026-12-09",
+      "covers": "floor-plan room graph from a probabilistic grammar, simulated annealing on plans, constraint DSL for furniture"
+    },
+    {
+      "id": "procthor",
+      "name": "ProcTHOR (Deitke et al., NeurIPS 2022)",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/allenai/procthor",
+      "use": "reference",
+      "runtime": "Python",
+      "status": "0.0.1.dev2; last commit 2022-12-14",
+      "covers": "house floor plans from room specs, door/window placement, object placement"
+    },
+    {
+      "id": "holodeck",
+      "name": "Holodeck (Yang et al., CVPR 2024)",
+      "kind": "library",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/allenai/Holodeck",
+      "use": "reference",
+      "runtime": "Python (LLM-driven)",
+      "status": "last commit 2024-08-26",
+      "covers": "LLM to floor plan, doors, windows, object constraints"
+    },
+    {
+      "id": "houseganpp",
+      "name": "House-GAN++",
+      "kind": "library",
+      "licence": "GPL-3.0",
+      "url": "https://github.com/ennauata/houseganpp",
+      "use": "avoid",
+      "runtime": "Python (PyTorch)",
+      "status": "last commit 2021-11-18",
+      "covers": "graph-conditioned floor-plan generation (use: avoid (GPL, trained on RPLAN))"
+    },
+    {
+      "id": "house-diffusion",
+      "name": "HouseDiffusion",
+      "kind": "library",
+      "licence": "non-commercial (code and weights)",
+      "url": "https://github.com/aminshabani/house_diffusion",
+      "use": "avoid",
+      "runtime": "Python (PyTorch)",
+      "status": "last commit 2026-03-21",
+      "covers": "diffusion floor plans from bubble diagrams (use: avoid (non-commercial))"
+    },
+    {
+      "id": "swiss-dwellings",
+      "name": "Swiss Dwellings v3.0.0",
+      "kind": "dataset",
+      "licence": "CC-BY-4.0",
+      "url": "https://zenodo.org/records/7788422",
+      "use": "reference",
+      "runtime": "CSV/GeoJSON",
+      "status": "v3.0.0, 2022-09-20 (Zenodo)",
+      "covers": "42.5k real apartments (250k rooms) in ~3.1k buildings: room polygons, walls, doors, windows (use: reference (statistics and validation for plan generators))"
+    },
+    {
+      "id": "cubicasa5k",
+      "name": "CubiCasa5K",
+      "kind": "dataset",
+      "licence": "CC-BY-NC-4.0",
+      "url": "https://github.com/CubiCasa/CubiCasa5k",
+      "use": "avoid",
+      "runtime": "SVG + images",
+      "status": "last commit 2019-05-24",
+      "covers": "5k annotated floor plans (use: avoid (non-commercial))"
+    },
+    {
+      "id": "openrct2",
+      "name": "OpenRCT2",
+      "kind": "library",
+      "licence": "GPL-3.0",
+      "url": "https://github.com/OpenRCT2/OpenRCT2",
+      "use": "reference",
+      "runtime": "C++",
+      "status": "v0.5.8; last commit 2026-12-17",
+      "covers": "track element vocabulary (flat, slopes, banks, loops, helices) and ride types (use: reference (GPL; vocabulary only))"
+    },
+    {
+      "id": "opentype-js",
+      "name": "opentype.js",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/opentypejs/opentype.js",
+      "use": "wrap",
+      "runtime": "JS",
+      "status": "2.0.2, 2026-12-12",
+      "covers": "font glyph outlines to paths: extruded letters, neon tubes, engraved signs"
+    },
+    {
+      "id": "troika-three-text",
+      "name": "troika-three-text",
+      "kind": "library",
+      "licence": "MIT",
+      "url": "https://github.com/protectwise/troika",
+      "use": "wrap",
+      "runtime": "JS (three.js)",
+      "status": "0.54.0, 2026-11-25",
+      "covers": "SDF text for runtime sign faces"
+    },
+    {
+      "id": "iea-15mw",
+      "name": "IEA 15 MW reference wind turbine",
+      "kind": "dataset",
+      "licence": "Apache-2.0",
+      "url": "https://github.com/IEAWindTask37/IEA-15-240-RWT",
+      "use": "port",
+      "runtime": "YAML/CSV (windIO)",
+      "status": "v1.1.18; last commit 2026-10-21",
+      "covers": "blade airfoils, chord/twist, tower and nacelle dimensions"
+    },
+    {
+      "id": "kenney-3d",
+      "name": "Kenney 3D kits",
+      "kind": "asset-pack",
+      "licence": "CC0-1.0",
+      "url": "https://kenney.nl/assets/category:3D",
+      "use": "reference",
+      "runtime": "GLB/FBX/OBJ",
+      "status": "packs listed on kenney.nl 2026-12-17",
+      "covers": "City Kit (Roads/Commercial/Suburban/Industrial), Building Kit, Modular Buildings, Castle Kit, Fantasy Town Kit, Graveyard Kit, Modular Dungeon Kit, Mini Dungeon, Modular Cave Kit, Platformer Kit, Prototype Kit, Space Station Kit, Modular Space Kit, Coaster Kit, Racing Kit, Train Kit, Road Block Kit, Factory Kit, Watercraft Kit, Pirate Kit, Survival Kit, Retro Urban Kit, Furniture Kit, Brick Kit (use: source (and grid/socket reference for our kits))"
+    },
+    {
+      "id": "quaternius",
+      "name": "Quaternius packs",
+      "kind": "asset-pack",
+      "licence": "CC0-1.0 (free packs; check each pack page)",
+      "url": "https://quaternius.com",
+      "use": "reference",
+      "runtime": "GLB/FBX/OBJ",
+      "status": "site reachable 2026-12-17",
+      "covers": "Medieval Village MegaKit, Modular Medieval Buildings, Ultimate Modular Ruins, Modular Sci-Fi MegaKit, Modular Dungeon, Downtown City MegaKit, Modular Streets, Modular Train, Farm Buildings, Ultimate Fantasy RTS, Zombie Apocalypse Kit, Turret Pack, Modular Platformer, Pirate Kit (use: source)"
+    },
+    {
+      "id": "poly-haven-models",
+      "name": "Poly Haven models",
+      "kind": "asset-pack",
+      "licence": "CC0-1.0",
+      "url": "https://polyhaven.com/models",
+      "use": "reference",
+      "runtime": "glTF/blend",
+      "status": "licence page reachable 2026-12-17",
+      "covers": "scanned/modelled street and garden props (benches, bins, hydrants, lamps, barriers) (use: source)"
+    },
+    {
+      "id": "smithsonian-3d",
+      "name": "Smithsonian Open Access 3D",
+      "kind": "dataset",
+      "licence": "CC0-1.0 (items marked CC0)",
+      "url": "https://3d.si.edu/",
+      "use": "reference",
+      "runtime": "glTF/OBJ",
+      "status": "unverified (site 403 from here)",
+      "covers": "scanned statues, monuments, architectural fragments (use: source)"
+    },
+    {
+      "id": "muller-2006",
+      "name": "Müller, Wonka, Haegler, Ulmer, Van Gool. Procedural Modeling of Buildings. ACM TOG 25(3), SIGGRAPH 2006",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/1141911.1141931",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2006; no open code (CityEngine is commercial; cgajs partial)",
+      "covers": "CGA shape grammar: mass models, component split, occlusion queries, snapping"
+    },
+    {
+      "id": "wonka-2003",
+      "name": "Wonka, Wimmer, Sillion, Ribarsky. Instant Architecture. ACM TOG 22(3), SIGGRAPH 2003",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/882262.882324",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2003; no open code",
+      "covers": "split grammars + control grammar for facades, attribute matching for style consistency"
+    },
+    {
+      "id": "schwarz-2015",
+      "name": "Schwarz, Müller. Advanced Procedural Modeling of Architecture. ACM TOG 34(4), SIGGRAPH 2015",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/2766956",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2015; no open code",
+      "covers": "CGA++: shape trees with context queries, events, generalised splits"
+    },
+    {
+      "id": "kelly-2011",
+      "name": "Kelly, Wonka. Interactive Architectural Modeling with Procedural Extrusions. ACM TOG 30(2), 2011",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/1944846.1944854",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2011; code: campskeleton (Apache-2.0)",
+      "covers": "per-edge profiles on a weighted straight skeleton: roofs, mansards, dormers"
+    },
+    {
+      "id": "parish-2001",
+      "name": "Parish, Müller. Procedural Modeling of Cities. SIGGRAPH 2001",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/383259.383292",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2001; open impl: citygen (MIT)",
+      "covers": "extended L-system roads with global goals and local constraints, lots, buildings"
+    },
+    {
+      "id": "chen-2008",
+      "name": "Chen, Esch, Wonka, Müller, Zhang. Interactive Procedural Street Modeling. ACM TOG 27(3), SIGGRAPH 2008",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/1360612.1360702",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2008; open impl: MapGenerator (GPL)",
+      "covers": "tensor fields (grid, radial, boundary) traced into major/minor roads"
+    },
+    {
+      "id": "galin-2010",
+      "name": "Galin, Peytavie, Maréchal, Guérin. Procedural Generation of Roads. CGF 29(2), Eurographics 2010",
+      "kind": "paper",
+      "licence": "paper (c) Wiley",
+      "url": "https://doi.org/10.1111/j.1467-8659.2009.01612.x",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2010; no open code",
+      "covers": "terrain-aware road paths (anisotropic shortest path) with bridges and tunnels"
+    },
+    {
+      "id": "merrell-2010",
+      "name": "Merrell, Schkufza, Koltun. Computer-Generated Residential Building Layouts. ACM TOG 29(6), SIGGRAPH Asia 2010",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/1882261.1866203",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2010; no open code",
+      "covers": "Bayesian network room program + stochastic optimisation of floor plans, then exterior"
+    },
+    {
+      "id": "lopes-2010",
+      "name": "Lopes, Tutenel, Smelik, de Kraker, Bidarra. A Constrained Growth Method for Procedural Floor Plan Generation. GAME-ON 2010",
+      "kind": "paper",
+      "licence": "paper",
+      "url": "https://graphics.tudelft.nl/Publications-new/2010/LTSDB10a/",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2010; no open code",
+      "covers": "grid room growth from seeds with adjacency constraints (game-friendly, simple)"
+    },
+    {
+      "id": "karth-2017",
+      "name": "Karth, Smith. WaveFunctionCollapse is Constraint Solving in the Wild. FDG 2017",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/3102071.3110566",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2017",
+      "covers": "WFC as constraint solving; backtracking, global constraints"
+    },
+    {
+      "id": "stalberg-townscaper",
+      "name": "Stålberg: How Townscaper works (Game Developer, 2021)",
+      "kind": "paper",
+      "licence": "article (c) publisher",
+      "url": "https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making",
+      "use": "reference",
+      "runtime": "talk/article",
+      "status": "2021",
+      "covers": "irregular relaxed quad grid + WFC-style module matching on grid corners"
+    },
+    {
+      "id": "dormans-2010",
+      "name": "Dormans. Adventures in Level Design: Generating Missions and Spaces for Action Adventure Games. PCG Workshop 2010",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/1814256.1814257",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2010",
+      "covers": "mission graph grammar then space grammar (lock-and-key dungeons)"
+    },
+    {
+      "id": "smith-2011-launchpad",
+      "name": "Smith, Whitehead, Mateas, Treanor, March, Cha. Launchpad: A Rhythm-Based Level Generator for 2-D Platformers. IEEE TCIAIG 3(1), 2011",
+      "kind": "paper",
+      "licence": "paper (c) IEEE",
+      "url": "https://doi.org/10.1109/TCIAIG.2010.2095855",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2011",
+      "covers": "rhythm groups to platform geometry, jump reachability"
+    },
+    {
+      "id": "pcg-book",
+      "name": "Shaker, Togelius, Nelson. Procedural Content Generation in Games. Springer 2016",
+      "kind": "book",
+      "licence": "free online draft (c) authors",
+      "url": "https://www.pcgbook.com/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "2016; site reachable",
+      "covers": "dungeons (BSP, agents, grammars), L-systems, constraint solving, level generation"
+    },
+    {
+      "id": "wang-2008-rmf",
+      "name": "Wang, Jüttler, Zheng, Liu. Computation of Rotation Minimizing Frames. ACM TOG 27(1), 2008",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/1330511.1330513",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2008 (double reflection method)",
+      "covers": "twist-free frames for sweeping rails, coaster track, roads, pipes, cables"
+    },
+    {
+      "id": "peytavie-2009",
+      "name": "Peytavie, Galin, Grosjean, Mérillou. Procedural Generation of Rock Piles using Aperiodic Tiling. CGF 28(7), PG 2009",
+      "kind": "paper",
+      "licence": "paper (c) Wiley",
+      "url": "https://doi.org/10.1111/j.1467-8659.2009.01557.x",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2009",
+      "covers": "packed stone volumes: drystone walls, rubble, scree"
+    },
+    {
+      "id": "teoh-2009",
+      "name": "Teoh. Generalized Descriptions for the Procedural Modeling of Ancient East Asian Buildings. CAe 2009 (Eurographics)",
+      "kind": "paper",
+      "licence": "paper (c) Eurographics",
+      "url": "https://diglib.eg.org/items/7eaa54ec-b2b4-49b7-b117-3f662e977914",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2009; no open code",
+      "covers": "generalised parameter description of East Asian buildings (halls, pagodas, curved roofs); abstract read only"
+    },
+    {
+      "id": "muller-2006-puuc",
+      "name": "Müller, Vereenooghe, Wonka, Paap, Van Gool. Procedural 3D Reconstruction of Puuc Buildings in Xkipché. VAST 2006",
+      "kind": "paper",
+      "licence": "paper (c) Eurographics; PDF on author site",
+      "url": "https://peterwonka.net/Publications/pdfs/2006.VAST.Mueller.Xkipche.pdf",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2006",
+      "covers": "CGA rules for Maya Puuc-style buildings (mosaic friezes, vaults)"
+    },
+    {
+      "id": "haegler-2009",
+      "name": "Haegler, Müller, Van Gool. Procedural Modeling for Digital Cultural Heritage. EURASIP JIVP 2009",
+      "kind": "paper",
+      "licence": "open access",
+      "url": "https://jivp-eurasipjournals.springeropen.com/articles/10.1155/2009/852392",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "2009",
+      "covers": "CGA rule sets for Pompeii, Roman, Maya cities; workflow for era-consistent rule sets"
+    },
+    {
+      "id": "havemann-2004",
+      "name": "Havemann, Fellner. Generative Parametric Design of Gothic Window Tracery. Shape Modeling International (SMI) 2004",
+      "kind": "paper",
+      "licence": "paper",
+      "url": "https://doi.org/10.1109/SMI.2004.1314525",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2004; no open code",
+      "covers": "Gothic tracery from circle/arc constructions with offsets"
+    },
+    {
+      "id": "kaplan-2004",
+      "name": "Kaplan, Salesin. Islamic Star Patterns in Absolute Geometry. ACM TOG 23(2), 2004",
+      "kind": "paper",
+      "licence": "paper (c) ACM",
+      "url": "https://doi.org/10.1145/990002.990003",
+      "use": "port",
+      "runtime": "algorithm",
+      "status": "2004",
+      "covers": "star patterns from tilings (girih, jali screens, tile panels)"
+    },
+    {
+      "id": "trivedi-1989",
+      "name": "Trivedi. Hindu Temples: Models of a Fractal Universe. The Visual Computer 5(4), 1989",
+      "kind": "paper",
+      "licence": "paper (c) Springer",
+      "url": "https://doi.org/10.1007/BF02153753",
+      "use": "reference",
+      "runtime": "algorithm",
+      "status": "1989",
+      "covers": "self-similar shikhara towers (miniature repeats of the whole)"
+    },
+    {
+      "id": "neufert",
+      "name": "Neufert. Architects' Data, 5th ed. Wiley-Blackwell 2019",
+      "kind": "book",
+      "licence": "in copyright",
+      "url": "https://archive.org/details/architectsdata0003neuf",
+      "use": "reference",
+      "runtime": "—",
+      "status": "5th ed. 2019 (unverified); 3rd ed. 2000 lending copy on Internet Archive",
+      "covers": "dimensions for every building type, rooms, stairs, farm, sport, transport"
+    },
+    {
+      "id": "irc-ibc",
+      "name": "ICC International Residential Code / International Building Code 2024",
+      "kind": "spec",
+      "licence": "in copyright; free read-only online",
+      "url": "https://codes.iccsafe.org/content/IRC2024P1",
+      "use": "reference",
+      "runtime": "—",
+      "status": "2024 editions; site 403 from here (unverified)",
+      "covers": "stairs (IRC riser ≤ 7¾ in, tread ≥ 10 in), guards 36/42 in, egress windows, door sizes, occupancy"
+    },
+    {
+      "id": "ada-2010",
+      "name": "2010 ADA Standards for Accessible Design",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.ada.gov/law-and-regs/design-standards/2010-stds/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "2010; page reachable",
+      "covers": "ramps 1:12, door clear width 32 in, handrails 34–38 in, reach ranges, counters, toilets"
+    },
+    {
+      "id": "ching-vda",
+      "name": "Ching. A Visual Dictionary of Architecture, 2nd ed. Wiley 2011",
+      "kind": "book",
+      "licence": "in copyright",
+      "url": "https://www.wiley-vch.de/en/areas-interest/engineering/a-visual-dictionary-of-architecture-978-0-470-64885-8",
+      "use": "reference",
+      "runtime": "—",
+      "status": "2nd ed. 2011/2012",
+      "covers": "named parts of every building element: the vocabulary for kit pieces and parameters"
+    },
+    {
+      "id": "ching-global",
+      "name": "Ching, Jarzombek, Prakash. A Global History of Architecture, 3rd ed. Wiley 2017",
+      "kind": "book",
+      "licence": "in copyright",
+      "url": "https://search.worldcat.org/title/A-global-history-of-architecture/oclc/953222244",
+      "use": "reference",
+      "runtime": "—",
+      "status": "3rd ed. 2017",
+      "covers": "world architecture by period and region on one timeline: the era/culture index"
+    },
+    {
+      "id": "fletcher-1905",
+      "name": "Fletcher & Fletcher. A History of Architecture on the Comparative Method, 5th ed. 1905 (21st ed. 2019: Sir Banister Fletcher's Global History of Architecture)",
+      "kind": "book",
+      "licence": "public domain (1905 ed.)",
+      "url": "https://archive.org/details/cu31924014452225",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1905 scan on Internet Archive",
+      "covers": "plates comparing plans, sections, orders, roofs, ornament per style (Egyptian to Renaissance)"
+    },
+    {
+      "id": "vitruvius",
+      "name": "Vitruvius. The Ten Books on Architecture (Morgan trans. 1914)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://www.gutenberg.org/ebooks/20239",
+      "use": "reference",
+      "runtime": "—",
+      "status": "Project Gutenberg #20239",
+      "covers": "Roman temples, orders, theatres, basilicas, town planning, machines"
+    },
+    {
+      "id": "palladio-ware",
+      "name": "Palladio. The Four Books of Architecture (Ware trans. 1738)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://archive.org/details/gri_33125011569684",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1738 scan on Internet Archive",
+      "covers": "villa and palazzo plans, orders, proportion rules"
+    },
+    {
+      "id": "american-vignola",
+      "name": "Ware. The American Vignola (1904)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://archive.org/details/cu31924016228565",
+      "use": "port",
+      "runtime": "—",
+      "status": "1904 scan on Internet Archive",
+      "covers": "five classical orders as module ratios: columns, entablatures, arches, doors, windows, balustrades"
+    },
+    {
+      "id": "viollet-le-duc",
+      "name": "Viollet-le-Duc. Dictionnaire raisonné de l'architecture française du XIe au XVIe siècle (1854–68)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://fr.wikisource.org/wiki/Dictionnaire_raisonn%C3%A9_de_l%E2%80%99architecture_fran%C3%A7aise_du_XIe_au_XVIe_si%C3%A8cle",
+      "use": "reference",
+      "runtime": "—",
+      "status": "full text on fr.wikisource",
+      "covers": "Romanesque/Gothic churches, castles, walls, towers, timber houses, with section drawings"
+    },
+    {
+      "id": "dehio-bezold",
+      "name": "Dehio, von Bezold. Die kirchliche Baukunst des Abendlandes (1884–1901)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://archive.org/details/diekirchlicheba00bezogoog",
+      "use": "reference",
+      "runtime": "—",
+      "status": "scans on Internet Archive",
+      "covers": "plates of Early Christian, Romanesque, Gothic church plans and sections"
+    },
+    {
+      "id": "owen-jones",
+      "name": "Jones. The Grammar of Ornament (1856)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://archive.org/details/gri_33125008700086",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1856 scan on Internet Archive",
+      "covers": "ornament plates per culture: Egyptian, Greek, Roman, Byzantine, Arabian, Moorish, Persian, Indian, Chinese, Celtic, Gothic, Renaissance"
+    },
+    {
+      "id": "downing-1850",
+      "name": "Downing. The Architecture of Country Houses (1850)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://archive.org/details/mma_the_architecture_of_country_houses_348831",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1850 scan on Internet Archive",
+      "covers": "American cottages, farmhouses, villas (Gothic Revival, Italianate, bracketed)"
+    },
+    {
+      "id": "palliser-1878",
+      "name": "Palliser's American Cottage Homes (1878)",
+      "kind": "book",
+      "licence": "public domain",
+      "url": "https://archive.org/details/palliser.cottagehomes.1878",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1878 scan on Internet Archive",
+      "covers": "Victorian house pattern book: plans, elevations, costs"
+    },
+    {
+      "id": "sears-modern-homes",
+      "name": "Sears, Roebuck: Modern Homes / Honor Bilt catalogues (1908–1940)",
+      "kind": "book",
+      "licence": "public domain for pre-1931 issues (US)",
+      "url": "https://archive.org/details/honorbiltmodernh00sear_1",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1922 issue on Internet Archive",
+      "covers": "kit houses with plans and elevations (bungalow, foursquare, colonial)"
+    },
+    {
+      "id": "habs-haer",
+      "name": "HABS/HAER/HALS (Library of Congress)",
+      "kind": "dataset",
+      "licence": "public domain (US gov)",
+      "url": "https://www.loc.gov/pictures/collection/hh/",
+      "use": "reference",
+      "runtime": "measured drawings (TIFF/PDF), photos",
+      "status": "unverified (loc.gov 403 from here)",
+      "covers": "measured drawings of US houses, barns, mills, bridges, lighthouses, water towers, factories, mines"
+    },
+    {
+      "id": "yingzao-fashi",
+      "name": "Li Jie. Yingzao Fashi (1103)",
+      "kind": "book",
+      "licence": "public domain (original); modern annotated editions in copyright",
+      "url": "https://en.wikipedia.org/wiki/Yingzao_Fashi",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (no scan opened)",
+      "covers": "Song-dynasty building standard: cai-fen module, bracket sets, roof curvature"
+    },
+    {
+      "id": "liang-sicheng",
+      "name": "Liang Sicheng. A Pictorial History of Chinese Architecture. MIT Press 1984",
+      "kind": "book",
+      "licence": "in copyright",
+      "url": "https://search.worldcat.org/search?q=pictorial+history+of+chinese+architecture",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified",
+      "covers": "measured drawings of Chinese halls, pagodas, bracket sets by dynasty"
+    },
+    {
+      "id": "jaanus",
+      "name": "JAANUS: Japanese Architecture and Art Net Users System",
+      "kind": "dataset",
+      "licence": "(c) site, free to read",
+      "url": "https://www.aisf.or.jp/~jaanus/",
+      "use": "reference",
+      "runtime": "online dictionary",
+      "status": "site reachable 2026-12-17",
+      "covers": "illustrated terms for Japanese roofs, shrines, temples, joinery"
+    },
+    {
+      "id": "engel-japanese-house",
+      "name": "Engel. Measure and Construction of the Japanese House. Tuttle 1985 (and The Japanese House, 1964)",
+      "kind": "book",
+      "licence": "in copyright (lending copy)",
+      "url": "https://archive.org/details/measureconstruct0000enge",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1985 printing on Internet Archive (borrow)",
+      "covers": "ken grid, tatami module, post-and-beam joinery, roof framing, house types with dimensions"
+    },
+    {
+      "id": "manasara",
+      "name": "Acharya. Architecture of Mānasāra (1933–34; Mānasāra series)",
+      "kind": "book",
+      "licence": "copyright status unclear (DLI scan)",
+      "url": "https://archive.org/details/in.ernet.dli.2015.31242",
+      "use": "reference",
+      "runtime": "—",
+      "status": "scans on Internet Archive (DLI)",
+      "covers": "Indian silpa-sastra proportions for temples, houses, villages"
+    },
+    {
+      "id": "proskouriakoff",
+      "name": "Proskouriakoff. An Album of Maya Architecture (1946)",
+      "kind": "book",
+      "licence": "in copyright (lending copy)",
+      "url": "https://archive.org/details/albumofmayaarchi0000pros",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1963 printing on Internet Archive (borrow)",
+      "covers": "reconstruction drawings of Maya cities and temples"
+    },
+    {
+      "id": "eglash-1999",
+      "name": "Eglash. African Fractals: Modern Computing and Indigenous Design. Rutgers UP 1999",
+      "kind": "book",
+      "licence": "in copyright",
+      "url": "https://search.worldcat.org/search?q=african+fractals+eglash",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1999 (unverified page)",
+      "covers": "fractal settlement layouts and compound plans across Africa"
+    },
+    {
+      "id": "osm-s3db",
+      "name": "OSM Simple 3D Buildings (+ roof:shape)",
+      "kind": "spec",
+      "licence": "wiki CC-BY-SA; tags free to use",
+      "url": "https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings",
+      "use": "reference",
+      "runtime": "OSM tags",
+      "status": "page reachable 2026-12-17",
+      "covers": "building/building:part, height, levels, roof:shape (flat, skillion, gabled, half-hipped, hipped, pyramidal, gambrel, mansard, dome, onion, round, saltbox), roof:orientation/direction (use: reference (adopt as our roof/massing parameter names))"
+    },
+    {
+      "id": "osm-tagging",
+      "name": "OSM tag vocabularies: fence_type, barrier, power tower design, OpenRailwayMap",
+      "kind": "spec",
+      "licence": "wiki CC-BY-SA; tags free to use",
+      "url": "https://wiki.openstreetmap.org/wiki/Key:fence_type",
+      "use": "reference",
+      "runtime": "OSM tags",
+      "status": "pages reachable 2026-12-17",
+      "covers": "variant lists for fences/walls, pylon designs (donau, barrel, delta...), rail infrastructure, signals"
+    },
+    {
+      "id": "mutcd",
+      "name": "FHWA MUTCD 11th edition (2023)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://mutcd.fhwa.dot.gov/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (site unreachable from here)",
+      "covers": "sign shapes, sizes, colours, pavement markings, signals, work-zone devices (cones, barricades)"
+    },
+    {
+      "id": "uk-tsm",
+      "name": "UK Traffic Signs Manual",
+      "kind": "spec",
+      "licence": "OGL v3 (Crown copyright)",
+      "url": "https://www.gov.uk/government/publications/traffic-signs-manual",
+      "use": "reference",
+      "runtime": "—",
+      "status": "page reachable 2026-12-17",
+      "covers": "UK/European sign families, sizes, mounting, road markings"
+    },
+    {
+      "id": "nacto-usdg",
+      "name": "NACTO Urban Street Design Guide",
+      "kind": "book",
+      "licence": "in copyright; free to read online",
+      "url": "https://nacto.org/publication/urban-street-design-guide/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (403 from here)",
+      "covers": "lane widths, intersections, crosswalks, curb extensions, street furniture zones"
+    },
+    {
+      "id": "fra-213",
+      "name": "49 CFR Part 213 Track Safety Standards (FRA)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-II/part-213",
+      "use": "reference",
+      "runtime": "—",
+      "status": "eCFR current, reachable",
+      "covers": "gauge, alignment, curvature/superelevation limits, crossties, rail joints"
+    },
+    {
+      "id": "fhwa-bridge",
+      "name": "FHWA Bridge Inspector's Reference Manual",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.fhwa.dot.gov/bridge/inspection/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (site unreachable from here)",
+      "covers": "bridge types and named members: beam, girder, truss, arch, suspension, cable-stayed, bearings, piers"
+    },
+    {
+      "id": "rus-1728f-804",
+      "name": "USDA RUS Bulletin 1728F-804: distribution line construction drawings",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.rd.usda.gov/files/UEP_Bulletin_1728F-804.pdf",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (403 from here)",
+      "covers": "wood pole assemblies: crossarms, insulators, transformers, guys"
+    },
+    {
+      "id": "usbr-small-dams",
+      "name": "USBR Design of Small Dams, 3rd ed. (1987)",
+      "kind": "book",
+      "licence": "public domain (US gov)",
+      "url": "https://www.usbr.gov/tsc/techreferences/mands/mands-pdfs/SmallDams.pdf",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (site unreachable)",
+      "covers": "earth/rock/concrete dam sections, spillways, outlet works"
+    },
+    {
+      "id": "usace-locks",
+      "name": "USACE EM 1110-2-2602 Planning and Design of Navigation Locks (1995)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.publications.usace.army.mil/Portals/76/Publications/EngineerManuals/EM_1110-2-2602.pdf",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified (403 from here)",
+      "covers": "lock chamber, miter gates, walls, culverts"
+    },
+    {
+      "id": "usace-cem",
+      "name": "USACE Coastal Engineering Manual, Part VI Coastal Structure Design",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://archive.org/details/DTIC_ADA327738",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1997 DTIC scan on Internet Archive",
+      "covers": "breakwaters, jetties, seawalls, quay sections, armour units"
+    },
+    {
+      "id": "iso-668",
+      "name": "ISO 668 Series 1 freight containers: classification and dimensions",
+      "kind": "spec",
+      "licence": "paywalled (dimensions widely published)",
+      "url": "https://www.iso.org/standard/76912.html",
+      "use": "reference",
+      "runtime": "—",
+      "status": "ISO 668:2020; unverified (403)",
+      "covers": "20/40/45 ft container sizes, corner castings"
+    },
+    {
+      "id": "faa-ac-5300-13",
+      "name": "FAA AC 150/5300-13B Airport Design",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.faa.gov/airports/resources/advisory_circulars/index.cfm/go/document.current/documentNumber/150_5300-13",
+      "use": "reference",
+      "runtime": "—",
+      "status": "current AC page reachable",
+      "covers": "runway/taxiway widths, safety areas, aprons, heliport refs, windsock and marking refs"
+    },
+    {
+      "id": "osha-1926-l",
+      "name": "29 CFR 1926 Subpart L Scaffolds (OSHA)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1926/subpart-L",
+      "use": "reference",
+      "runtime": "—",
+      "status": "eCFR current, reachable",
+      "covers": "scaffold platforms, guardrails, planking, tube-and-coupler and frame scaffolds"
+    },
+    {
+      "id": "cpsc-325",
+      "name": "CPSC Public Playground Safety Handbook (Pub. 325)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.cpsc.gov/s3fs-public/325.pdf",
+      "use": "reference",
+      "runtime": "—",
+      "status": "PDF reachable",
+      "covers": "swings, slides, seesaws, climbers, spring rockers: dimensions, use zones"
+    },
+    {
+      "id": "nasa-hidh",
+      "name": "NASA Human Integration Design Handbook (NASA/SP-2010-3407)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://www.nasa.gov/organizations/ochmo/human-integration-design-handbook/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "page reachable 2026-12-17",
+      "covers": "habitat volumes, hatches, corridors, handholds, crew quarters"
+    },
+    {
+      "id": "fm-5-103",
+      "name": "US Army FM 5-103 Survivability (1985)",
+      "kind": "spec",
+      "licence": "public domain (US gov)",
+      "url": "https://archive.org/details/fm-5-103-survivability-1985",
+      "use": "reference",
+      "runtime": "—",
+      "status": "1985 scan on Internet Archive",
+      "covers": "fighting positions, trenches, bunkers, sandbag walls, revetments, obstacles"
+    },
+    {
+      "id": "aoe2-arch-sets",
+      "name": "Age of Empires II DE architecture sets",
+      "kind": "spec",
+      "licence": "game (c) Microsoft; fan wiki",
+      "url": "https://ageofempires.fandom.com/wiki/Architecture_set_(Age_of_Empires_II)",
+      "use": "reference",
+      "runtime": "—",
+      "status": "fan wiki 403 from here; set list from search snippets (partly verified)",
+      "covers": "13 regional building sets shared by civs: African, Central Asian, Central European, East Asian, Eastern European, Mediterranean, Middle Eastern, Mesoamerican, North European, South American, South Asian, Southeast Asian, Western European"
+    },
+    {
+      "id": "aoe4",
+      "name": "Age of Empires IV civilisations",
+      "kind": "spec",
+      "licence": "game (c) Microsoft",
+      "url": "https://www.ageofempires.com/games/age-of-empires-iv/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified",
+      "covers": "one full building set per civ; buildings restyle per age; two landmark choices per age"
+    },
+    {
+      "id": "civ-city-styles",
+      "name": "Civilization VI/VII city styles (CivFanatics notes)",
+      "kind": "spec",
+      "licence": "game (c) Firaxis; fan notes",
+      "url": "https://forums.civfanatics.com/threads/architecture.639601",
+      "use": "reference",
+      "runtime": "—",
+      "status": "fan forum, partly verified",
+      "covers": "regional city art styles shared by groups of civs; Civ VII: ~6 regional building styles + unique palace per civ"
+    },
+    {
+      "id": "anno-1800",
+      "name": "Anno 1800 residence tiers and regions",
+      "kind": "spec",
+      "licence": "game (c) Ubisoft",
+      "url": "https://www.ubisoft.com/en-us/game/anno/1800",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified",
+      "covers": "one building set per region (Old World, New World, Arctic, Enbesa); houses upgrade per population tier"
+    },
+    {
+      "id": "manor-lords",
+      "name": "Manor Lords burgage plots",
+      "kind": "spec",
+      "licence": "game (c) Slavic Magic",
+      "url": "https://store.steampowered.com/app/1363080/Manor_Lords/",
+      "use": "reference",
+      "runtime": "—",
+      "status": "unverified",
+      "covers": "organic medieval village: houses on drawn burgage plots with backyard extensions, by road frontage"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "city-block",
+      "name": "City block",
+      "method": [
+        "layout"
+      ],
+      "how": "Block polygon from the road network, lot subdivision, setbacks, building per lot by zoning, then sidewalk furniture along curbs.",
+      "uses": [
+        "road-segment",
+        "intersection",
+        "sidewalk",
+        "crosswalk",
+        "office-tower",
+        "office-low",
+        "shop",
+        "apartment-block",
+        "streetlight",
+        "park-bench",
+        "fire-hydrant",
+        "litter-bin",
+        "traffic-signal",
+        "bus-shelter"
+      ],
+      "refs": [
+        "three-city-generators",
+        "parish-2001",
+        "muller-2006",
+        "clipper2-js",
+        "nacto-usdg",
+        "3dstreet",
+        "streetmix"
+      ],
+      "variants": [
+        "downtown",
+        "european-perimeter-block",
+        "suburban-strip",
+        "asian-dense"
+      ]
+    },
+    {
+      "id": "road-network",
+      "name": "Road network / district plan",
+      "method": [
+        "layout"
+      ],
+      "how": "Tensor-field or L-system road growth over terrain, then OpenDRIVE-style geometry for meshing.",
+      "uses": [
+        "road-segment",
+        "intersection",
+        "highway-ramp",
+        "overpass",
+        "tunnel-portal",
+        "beam-bridge"
+      ],
+      "refs": [
+        "chen-2008",
+        "parish-2001",
+        "citygen",
+        "mapgenerator",
+        "procedural-cities",
+        "galin-2010",
+        "libopendrive"
+      ],
+      "variants": [
+        "grid",
+        "organic-medieval",
+        "radial",
+        "suburban-cul-de-sac"
+      ]
+    },
+    {
+      "id": "suburban-street",
+      "name": "Suburban street",
+      "method": [
+        "layout"
+      ],
+      "how": "Lots along a street, one house generator preset per era, garages, fences, mailboxes, bins.",
+      "uses": [
+        "house",
+        "garage",
+        "picket-fence",
+        "hedge",
+        "mailbox",
+        "wheelie-bin",
+        "streetlight",
+        "sidewalk",
+        "road-segment"
+      ],
+      "refs": [
+        "sears-modern-homes",
+        "osm-s3db",
+        "nacto-usdg",
+        "three-city-generators"
+      ],
+      "variants": [
+        "victorian",
+        "1920s-bungalow",
+        "1950s-ranch",
+        "modern"
+      ]
+    },
+    {
+      "id": "village-by-era",
+      "name": "Village by era and culture",
+      "method": [
+        "layout",
+        "generator"
+      ],
+      "how": "Road/footpath graph, plots along frontage, culture building set (houses, temple, well, market) chosen by era; one style sheet per culture.",
+      "uses": [
+        "hut",
+        "house",
+        "timber-house",
+        "longhouse",
+        "barn",
+        "well",
+        "temple",
+        "church",
+        "market-stall",
+        "rail-fence",
+        "drystone-wall"
+      ],
+      "refs": [
+        "manor-lords",
+        "aoe2-arch-sets",
+        "aoe4",
+        "eglash-1999",
+        "towngenerator",
+        "viollet-le-duc"
+      ],
+      "variants": [
+        "medieval-european",
+        "viking",
+        "japanese-edo",
+        "west-african",
+        "maya",
+        "roman-vicus",
+        "indian"
+      ]
+    },
+    {
+      "id": "city-by-era",
+      "name": "Town or city by era and culture",
+      "method": [
+        "layout",
+        "generator"
+      ],
+      "how": "Same pipeline as the city block, with era/culture building sets and street widths; upgrade tiers swap house presets.",
+      "uses": [
+        "town-hall",
+        "church",
+        "mosque",
+        "temple",
+        "market-hall",
+        "house",
+        "townhouse",
+        "colonnade",
+        "fountain",
+        "road-segment"
+      ],
+      "refs": [
+        "civ-city-styles",
+        "anno-1800",
+        "haegler-2009",
+        "fletcher-1905",
+        "ching-global"
+      ],
+      "variants": [
+        "ancient-rome",
+        "medieval",
+        "renaissance",
+        "industrial-1800s",
+        "modern"
+      ]
+    },
+    {
+      "id": "medieval-walled-town",
+      "name": "Medieval walled town",
+      "method": [
+        "layout"
+      ],
+      "how": "Voronoi wards inside a wall ring, gates on main roads, market square, castle and church as anchors.",
+      "uses": [
+        "curtain-wall",
+        "castle-tower",
+        "gatehouse",
+        "timber-house",
+        "church",
+        "market-stall",
+        "well",
+        "castle"
+      ],
+      "refs": [
+        "towngenerator",
+        "viollet-le-duc",
+        "kenney-3d"
+      ],
+      "variants": [
+        "small-burg",
+        "trading-city",
+        "hill-town"
+      ]
+    },
+    {
+      "id": "castle-compound",
+      "name": "Castle compound",
+      "method": [
+        "layout",
+        "kit"
+      ],
+      "how": "Wall ring on terrain contour, towers at corners/turns, gatehouse, keep, inner buildings.",
+      "uses": [
+        "castle",
+        "curtain-wall",
+        "castle-tower",
+        "gatehouse",
+        "battlement",
+        "barracks",
+        "stable",
+        "well",
+        "drawbridge"
+      ],
+      "refs": [
+        "viollet-le-duc",
+        "kenney-3d",
+        "quaternius"
+      ],
+      "variants": [
+        "motte-and-bailey",
+        "concentric",
+        "japanese-castle",
+        "desert-kasbah"
+      ]
+    },
+    {
+      "id": "market-square",
+      "name": "Market square",
+      "method": [
+        "layout"
+      ],
+      "how": "Open polygon framed by civic buildings, stalls on a jittered grid, fountain/monument at centre.",
+      "uses": [
+        "market-stall",
+        "market-hall",
+        "fountain",
+        "town-hall",
+        "church",
+        "street-clock",
+        "cafe-table-set",
+        "lantern",
+        "kiosk"
+      ],
+      "refs": [
+        "towngenerator",
+        "kenney-3d",
+        "nacto-usdg"
+      ],
+      "variants": [
+        "medieval",
+        "souk",
+        "asian-night-market",
+        "modern-plaza"
+      ]
+    },
+    {
+      "id": "harbour-front",
+      "name": "Harbour front",
+      "method": [
+        "layout"
+      ],
+      "how": "Quay line along shore, piers and jetties out, harbour buildings behind, cranes and containers for cargo ports.",
+      "uses": [
+        "quay-wall",
+        "pier",
+        "jetty",
+        "pontoon",
+        "bollard-mooring",
+        "lighthouse",
+        "fish-market",
+        "harbour-office",
+        "boathouse",
+        "container-crane",
+        "container-stack",
+        "breakwater"
+      ],
+      "refs": [
+        "usace-cem",
+        "iso-668",
+        "kenney-3d"
+      ],
+      "variants": [
+        "fishing-village",
+        "container-port",
+        "historic-harbour"
+      ]
+    },
+    {
+      "id": "industrial-estate",
+      "name": "Industrial estate",
+      "method": [
+        "layout"
+      ],
+      "how": "Large lots on a grid road, sheds, tanks, silos, rail spur, yards.",
+      "uses": [
+        "factory",
+        "warehouse",
+        "storage-tank",
+        "silo",
+        "chimney-stack",
+        "corrugated-shed",
+        "rail-track",
+        "container-stack",
+        "chain-link"
+      ],
+      "refs": [
+        "habs-haer",
+        "kenney-3d"
+      ],
+      "variants": [
+        "19th-century-mill-town",
+        "modern-logistics",
+        "refinery"
+      ]
+    },
+    {
+      "id": "farmstead",
+      "name": "Farmstead",
+      "method": [
+        "layout"
+      ],
+      "how": "House, barn, silo and sheds around a yard, fields and fences beyond.",
+      "uses": [
+        "house",
+        "barn",
+        "farm-silo",
+        "stable",
+        "tractor-shed",
+        "greenhouse",
+        "rail-fence",
+        "well"
+      ],
+      "refs": [
+        "habs-haer",
+        "quaternius"
+      ],
+      "variants": [
+        "american-midwest",
+        "european-courtyard",
+        "asian-rice-farm"
+      ]
+    },
+    {
+      "id": "temple-precinct",
+      "name": "Temple precinct",
+      "method": [
+        "layout"
+      ],
+      "how": "Axial or walled compound with gates, main hall, secondary halls and courtyards per tradition.",
+      "uses": [
+        "temple",
+        "pagoda",
+        "shrine",
+        "stupa",
+        "colonnade",
+        "garden-wall"
+      ],
+      "refs": [
+        "teoh-2009",
+        "trivedi-1989",
+        "muller-2006-puuc",
+        "yingzao-fashi",
+        "jaanus",
+        "liang-sicheng"
+      ],
+      "variants": [
+        "japanese-shrine",
+        "chinese-temple",
+        "hindu-temple",
+        "maya-plaza",
+        "greek-sanctuary"
+      ]
+    },
+    {
+      "id": "rail-station-yard",
+      "name": "Rail station and yard",
+      "method": [
+        "layout"
+      ],
+      "how": "Track layout with switches, platforms, catenary, signals, depot.",
+      "uses": [
+        "station",
+        "platform",
+        "rail-track",
+        "catenary",
+        "rail-signal",
+        "engine-shed",
+        "level-crossing"
+      ],
+      "refs": [
+        "fra-213",
+        "osm-tagging",
+        "osm2world"
+      ],
+      "variants": [
+        "country-halt",
+        "city-terminus",
+        "freight-yard"
+      ]
+    },
+    {
+      "id": "airfield",
+      "name": "Airfield",
+      "method": [
+        "layout"
+      ],
+      "how": "Runway(s) by FAA rules, taxiways, apron, terminal, tower, hangars.",
+      "uses": [
+        "runway",
+        "control-tower",
+        "terminal",
+        "hangar",
+        "windsock",
+        "radar-dish",
+        "helipad",
+        "jet-bridge"
+      ],
+      "refs": [
+        "faa-ac-5300-13",
+        "osm2world"
+      ],
+      "variants": [
+        "grass-strip",
+        "regional",
+        "international"
+      ]
+    },
+    {
+      "id": "highway-interchange",
+      "name": "Highway interchange",
+      "method": [
+        "layout",
+        "generator"
+      ],
+      "how": "Ramps and overpasses from OpenDRIVE geometry, signs and barriers along.",
+      "uses": [
+        "highway-ramp",
+        "overpass",
+        "sign-gantry",
+        "guard-rail",
+        "road-segment",
+        "viaduct"
+      ],
+      "refs": [
+        "libopendrive",
+        "opendrive-spec",
+        "esmini",
+        "mutcd"
+      ],
+      "variants": [
+        "diamond",
+        "cloverleaf",
+        "stack"
+      ]
+    },
+    {
+      "id": "theme-park",
+      "name": "Theme park",
+      "method": [
+        "layout"
+      ],
+      "how": "Paths from an entrance plaza to ride plots, queues, stalls, restrooms.",
+      "uses": [
+        "coaster-track",
+        "ferris-wheel",
+        "carousel",
+        "log-flume",
+        "food-stall",
+        "park-entrance",
+        "queue-barrier",
+        "restroom-block"
+      ],
+      "refs": [
+        "openrct2",
+        "three-rollercoaster",
+        "kenney-3d"
+      ],
+      "variants": [
+        "classic",
+        "water-park"
+      ]
+    },
+    {
+      "id": "dungeon-level",
+      "name": "Dungeon level",
+      "method": [
+        "layout",
+        "kit"
+      ],
+      "how": "Mission graph then room/corridor layout (BSP, rot.js, WFC), meshed with the dungeon kit.",
+      "uses": [
+        "dungeon-floor",
+        "dungeon-wall",
+        "dungeon-arch",
+        "portcullis",
+        "sarcophagus"
+      ],
+      "refs": [
+        "dormans-2010",
+        "rot-js",
+        "roguebasin-bsp",
+        "wfc-mxgmn",
+        "pcg-book"
+      ],
+      "variants": [
+        "crypt",
+        "cave-dungeon",
+        "sci-fi-base"
+      ]
+    },
+    {
+      "id": "house-interior",
+      "name": "House interior (floor plan)",
+      "method": [
+        "layout"
+      ],
+      "how": "Room program, floor-plan growth/optimisation, doors and windows placed from rooms, then furniture from the props tree.",
+      "uses": [
+        "wall-panel",
+        "floor-tile",
+        "ceiling-panel",
+        "door",
+        "window",
+        "stairs"
+      ],
+      "refs": [
+        "infinigen",
+        "merrell-2010",
+        "lopes-2010",
+        "swiss-dwellings",
+        "procthor",
+        "holodeck",
+        "houseganpp",
+        "house-diffusion",
+        "cubicasa5k"
+      ],
+      "variants": [
+        "apartment",
+        "detached-house",
+        "office-floor"
+      ]
+    },
+    {
+      "id": "field-camp",
+      "name": "Military field camp",
+      "method": [
+        "layout"
+      ],
+      "how": "Perimeter wire and sandbags, tents in rows, checkpoint at entry.",
+      "uses": [
+        "military-tent",
+        "sandbags",
+        "barbed-wire",
+        "checkpoint",
+        "watchtower",
+        "trench",
+        "ammo-crate"
+      ],
+      "refs": [
+        "fm-5-103",
+        "quaternius"
+      ],
+      "variants": [
+        "ww1-trench-line",
+        "modern-fob"
+      ]
+    },
+    {
+      "id": "city-park",
+      "name": "City park",
+      "method": [
+        "layout"
+      ],
+      "how": "Path network, lawns and trees from the vegetation tree, furniture along paths, playground and fountain.",
+      "uses": [
+        "park-bench",
+        "fountain",
+        "statue",
+        "gazebo",
+        "streetlight",
+        "litter-bin",
+        "swing-set",
+        "slide",
+        "drinking-fountain"
+      ],
+      "refs": [
+        "cpsc-325",
+        "ada-2010",
+        "poly-haven-models"
+      ],
+      "variants": [
+        "formal-garden",
+        "neighbourhood-park"
+      ]
+    },
+    {
+      "id": "wind-farm",
+      "name": "Wind farm and power corridor",
+      "method": [
+        "layout"
+      ],
+      "how": "Turbines on ridges with spacing rules, substation, pylon line to the grid.",
+      "uses": [
+        "wind-turbine",
+        "substation",
+        "pylon",
+        "power-pole",
+        "solar-array"
+      ],
+      "refs": [
+        "iea-15mw",
+        "osm-tagging"
+      ],
+      "variants": [
+        "onshore",
+        "solar-park"
+      ]
+    }
+  ],
+  "eras": [
+    {
+      "id": "ancient-egyptian",
+      "name": "Ancient Egyptian",
+      "region": "Nile valley",
+      "period": "c. 2700–30 BCE",
+      "about": "Massive battered walls, pylons, hypostyle halls, lotus/papyrus capitals, pyramids and obelisks.",
+      "refs": [
+        "fletcher-1905",
+        "owen-jones",
+        "ching-global"
+      ]
+    },
+    {
+      "id": "mesopotamian",
+      "name": "Mesopotamian",
+      "region": "Iraq, Iran",
+      "period": "c. 3500–539 BCE",
+      "about": "Mud-brick ziggurats, buttressed walls with niches, glazed-brick gates.",
+      "refs": [
+        "fletcher-1905",
+        "ching-global"
+      ]
+    },
+    {
+      "id": "greek-classical",
+      "name": "Greek classical",
+      "region": "Greece, Aegean",
+      "period": "c. 700–31 BCE",
+      "about": "Doric/Ionic/Corinthian orders on stylobates, peripteral temples, theatres in hillsides.",
+      "refs": [
+        "american-vignola",
+        "vitruvius",
+        "fletcher-1905"
+      ]
+    },
+    {
+      "id": "roman",
+      "name": "Roman",
+      "region": "Mediterranean",
+      "period": "c. 500 BCE–476 CE",
+      "about": "Arches, vaults, domes in concrete, atrium houses, insulae, amphitheatres, colonnaded streets.",
+      "refs": [
+        "vitruvius",
+        "haegler-2009",
+        "fletcher-1905"
+      ]
+    },
+    {
+      "id": "byzantine",
+      "name": "Byzantine",
+      "region": "Eastern Mediterranean, Balkans",
+      "period": "330–1453",
+      "about": "Central domes on pendentives, brick-and-stone banding, mosaics.",
+      "refs": [
+        "fletcher-1905",
+        "owen-jones"
+      ]
+    },
+    {
+      "id": "romanesque",
+      "name": "Romanesque",
+      "region": "Western Europe",
+      "period": "c. 1000–1150",
+      "about": "Thick walls, round arches, barrel vaults, small windows, twin towers.",
+      "refs": [
+        "dehio-bezold",
+        "viollet-le-duc"
+      ]
+    },
+    {
+      "id": "gothic",
+      "name": "Gothic",
+      "region": "Western Europe",
+      "period": "c. 1140–1500",
+      "about": "Pointed arches, rib vaults, flying buttresses, tracery windows, spires.",
+      "refs": [
+        "viollet-le-duc",
+        "dehio-bezold",
+        "havemann-2004"
+      ]
+    },
+    {
+      "id": "medieval-vernacular",
+      "name": "Medieval vernacular (timber frame, longhouse)",
+      "region": "Northern/Western Europe",
+      "period": "c. 800–1600",
+      "about": "Timber framing with jettied upper floors, thatch or tile roofs, longhouses with turf or plank walls.",
+      "refs": [
+        "viollet-le-duc",
+        "manor-lords",
+        "aoe2-arch-sets"
+      ]
+    },
+    {
+      "id": "renaissance",
+      "name": "Renaissance and Palladian",
+      "region": "Italy, then Europe",
+      "period": "c. 1400–1700",
+      "about": "Revived orders in strict proportion, symmetric facades, porticoes, domes.",
+      "refs": [
+        "palladio-ware",
+        "american-vignola"
+      ]
+    },
+    {
+      "id": "baroque",
+      "name": "Baroque",
+      "region": "Europe, Latin America",
+      "period": "c. 1600–1750",
+      "about": "Curved facades, giant orders, domes, sculptural ornament.",
+      "refs": [
+        "fletcher-1905",
+        "ching-global"
+      ]
+    },
+    {
+      "id": "islamic",
+      "name": "Islamic (Umayyad to Ottoman/Safavid)",
+      "region": "Middle East, North Africa, Iberia, Central Asia",
+      "period": "c. 650–1800",
+      "about": "Courtyards, iwans, domes, minarets, horseshoe/pointed arches, muqarnas, star-pattern tile and screens.",
+      "refs": [
+        "owen-jones",
+        "kaplan-2004",
+        "ching-global",
+        "aoe4"
+      ]
+    },
+    {
+      "id": "indian-temple",
+      "name": "Indian temple (Nagara, Dravida)",
+      "region": "South Asia",
+      "period": "c. 600–1300",
+      "about": "Stepped plinths, sanctum under a shikhara or vimana tower built of miniature repeats, gopuram gateways.",
+      "refs": [
+        "manasara",
+        "trivedi-1989",
+        "ching-global"
+      ]
+    },
+    {
+      "id": "mughal",
+      "name": "Mughal and Indo-Islamic",
+      "region": "South Asia",
+      "period": "1526–1857",
+      "about": "Bulbous domes, chhatris, red sandstone and marble, charbagh gardens, jali screens.",
+      "refs": [
+        "ching-global",
+        "owen-jones",
+        "kaplan-2004"
+      ]
+    },
+    {
+      "id": "chinese-imperial",
+      "name": "Chinese imperial",
+      "region": "China",
+      "period": "960–1912 (Song to Qing)",
+      "about": "Timber halls on platforms, dougong bracket sets, curved hip-and-gable roofs, axial walled courtyards.",
+      "refs": [
+        "yingzao-fashi",
+        "teoh-2009",
+        "liang-sicheng"
+      ]
+    },
+    {
+      "id": "japanese-traditional",
+      "name": "Japanese traditional",
+      "region": "Japan",
+      "period": "538–1868 (Asuka to Edo)",
+      "about": "Ken grid, raised timber floors, deep eaves, irimoya roofs, torii and shrine styles, tatami module.",
+      "refs": [
+        "jaanus",
+        "engel-japanese-house",
+        "teoh-2009"
+      ]
+    },
+    {
+      "id": "southeast-asian",
+      "name": "Southeast Asian (Khmer, Burmese, Thai)",
+      "region": "Southeast Asia",
+      "period": "c. 800–1800",
+      "about": "Temple mountains and prangs, stupas, multi-tiered stilt houses with steep layered roofs.",
+      "refs": [
+        "ching-global",
+        "aoe2-arch-sets"
+      ]
+    },
+    {
+      "id": "mesoamerican",
+      "name": "Mesoamerican (Maya, Aztec)",
+      "region": "Mexico, Central America",
+      "period": "c. 250–1521",
+      "about": "Stepped pyramids with temples on top, corbel vaults, Puuc mosaic friezes, plazas and ball courts.",
+      "refs": [
+        "muller-2006-puuc",
+        "proskouriakoff",
+        "haegler-2009"
+      ]
+    },
+    {
+      "id": "sahelian",
+      "name": "West African Sudano-Sahelian",
+      "region": "West Africa",
+      "period": "c. 1200–1900",
+      "about": "Mud-brick mosques with toron beams, buttress pinnacles, walled family compounds in fractal clusters.",
+      "refs": [
+        "eglash-1999",
+        "ching-global"
+      ]
+    },
+    {
+      "id": "georgian-colonial",
+      "name": "Georgian and Colonial",
+      "region": "Britain, North America",
+      "period": "1714–1830",
+      "about": "Symmetric brick facades, sash windows in a grid, pedimented doors, hipped roofs.",
+      "refs": [
+        "palladio-ware",
+        "american-vignola"
+      ]
+    },
+    {
+      "id": "victorian",
+      "name": "Victorian",
+      "region": "Britain, North America, colonies",
+      "period": "1837–1901",
+      "about": "Gothic Revival and Italianate cottages, bay windows, decorative bargeboards, porches, mixed materials.",
+      "refs": [
+        "downing-1850",
+        "palliser-1878",
+        "owen-jones"
+      ]
+    },
+    {
+      "id": "early-20th-american",
+      "name": "Early 20th-century American (bungalow, foursquare)",
+      "region": "North America",
+      "period": "1900–1940",
+      "about": "Low gabled bungalows with deep porches, square two-storey foursquares, kit-house catalogues.",
+      "refs": [
+        "sears-modern-homes"
+      ]
+    },
+    {
+      "id": "industrial",
+      "name": "Industrial",
+      "region": "Europe, North America",
+      "period": "1760–1914",
+      "about": "Brick mills with large window grids, iron trusses, sawtooth roofs, chimneys, water towers.",
+      "refs": [
+        "habs-haer",
+        "osm2world"
+      ]
+    },
+    {
+      "id": "modernist",
+      "name": "Modernist",
+      "region": "Global",
+      "period": "1920–1975",
+      "about": "Flat roofs, ribbon windows, pilotis, curtain walls, no ornament.",
+      "refs": [
+        "neufert",
+        "ching-vda"
+      ]
+    },
+    {
+      "id": "contemporary",
+      "name": "Contemporary",
+      "region": "Global",
+      "period": "1975–now",
+      "about": "Glass towers, parametric facades, code-driven dimensions.",
+      "refs": [
+        "neufert",
+        "irc-ibc",
+        "three-city-generators"
+      ]
+    }
+  ]
+}

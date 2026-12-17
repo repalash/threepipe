@@ -1,0 +1,23 @@
+vegetation (94)
+  trees (35): 
+    broadleaf (14): oak, maple, birch, beech, willow, cherry, fruit-tree, poplar, chestnut, baobab, banyan, eucalyptus, olive, linden
+    conifer (8): pine, spruce, fir, cedar, cypress, larch, redwood, juniper
+    tropical (6): palm, banana-plant, bamboo, mangrove, rainforest-tree, tree-fern
+    arid (4): acacia, joshua-tree, dragon-tree, mesquite
+    special-trees (3): dead-tree, burnt-tree, bald-cypress
+  stylized-trees (3): lollipop-tree, cone-tree, block-tree
+  fantasy-trees (6): giant-mushroom-tree, glowing-tree, world-tree, haunted-tree, crystal-tree, alien-tree
+  shrubs (9): bush, berry-bush, flowering-shrub, rosebush, lavender, sagebrush, tumbleweed, holly, heather
+  ground-cover (8): grass-tuft, meadow-patch, tall-grass, reeds, fern, moss, ivy-ground, sedge
+  flowers (9): tulip, rose, sunflower, daisy, poppy, lily, orchid, bluebell, flower-bed
+  succulents (7): saguaro, barrel-cactus, prickly-pear, cholla, agave, aloe, yucca
+  aquatic-plants (4): kelp, seagrass, water-lily, algae
+  fungi (3): mushroom, mushroom-cluster, glowing-mushroom
+  climbers (3): ivy-wall, hanging-vines, wisteria
+  potted (4): potted-plant, hanging-planter, bonsai, window-box
+  fantasy-plants (3): carnivorous-plant, glowing-flower, alien-plant
+agriculture (37)
+  crops (13): wheat, corn, rice, root-crop, leaf-crop, pumpkin, tomato-plant, strawberry, grape-vine, cotton, sugarcane, tea-bush, hops
+  field-elements (9): plowed-field, hay-bale, haystack, scarecrow, beehive, compost-heap, irrigation-ditch, trough, feed-sack
+  livestock-pens (7): chicken-coop, pig-sty, animal-pen, stable-stall, dog-house, rabbit-hutch, milk-churn
+  farm-tools (8): pitchfork, shovel, hoe-rake, watering-can, wheelbarrow, scythe, bucket, horse-plough
