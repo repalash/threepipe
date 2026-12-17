@@ -1,4 +1,22 @@
-import {Box3, BufferGeometry, Camera, DynamicDrawUsage, Frustum, InstancedMesh, Light, LOD, Matrix4, Object3D, Sphere, Vector3} from 'three'
+import {
+    Box3,
+    BufferGeometry,
+    Camera,
+    DynamicDrawUsage,
+    Frustum,
+    InstancedBufferAttribute,
+    InstancedInterleavedBuffer,
+    InstancedMesh,
+    InterleavedBufferAttribute,
+    Light,
+    LOD,
+    Matrix4,
+    Object3D,
+    ShadowMapType,
+    Sphere,
+    Vector3,
+    VSMShadowMap,
+} from 'three'
 import {onChange, serialize} from 'ts-browser-helpers'
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiToggle} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -90,21 +108,35 @@ export interface RenderBatchingGroups {
 
 /**
  * A proxy whose instances are culled one by one for each camera: all its instances are kept here, and before each
- * render the ones in view go to the front of its instance buffer ({@link RenderBatchingPlugin.cullTriangles})
+ * render the ones each camera sees are written to that camera's list in the instance buffer
+ * ({@link RenderBatchingPlugin.cullTriangles})
  */
 interface CulledProxy {
     /** The matrices of all the instances, 16 per instance */
     full: Float32Array
     fullCount: number
-    /**
-     * The instances in the buffer now (indices in {@link full}): the ones in view of the camera first
-     * ({@link mainCount}), then the ones only a shadow camera sees
-     */
-    visible: Int32Array
-    visibleCount: number
-    mainCount: number
-    /** {@link full} changed since the instance buffer was written */
+    /** {@link full} changed since the last cull */
     dirty: boolean
+    /** The instances a list can hold: the proxy's count */
+    capacity: number
+    /**
+     * The instance buffer: one list for each camera, list `j` from instance `j * capacity` on. List 0 is the view's,
+     * the others the shadow cameras' ({@link shadowLists}). A list keeps its place, so each view below is bound with
+     * the same offset every time.
+     */
+    buffer: InstancedInterleavedBuffer
+    /** The view of {@link buffer} for each list: the proxy's `instanceMatrix` while that list is drawn */
+    views: InterleavedBufferAttribute[]
+    /** The instances in each list (indices in {@link full}) */
+    lists: Int32Array[]
+    /** How many instances each list has */
+    counts: number[]
+    /** A list whose part of the buffer is out of date (the instances moved since it was written) */
+    stale: boolean[]
+    /** The lists the last cull wrote: the view's, and the shadow cameras' if a shadow map is drawn in that render */
+    kept: number
+    /** The list of each shadow camera, for this render (shared by the proxies of a plugin) */
+    shadowLists: Map<Camera, number>
 }
 
 const mirror = new Matrix4().makeScale(-1, 1, 1)
@@ -112,16 +144,35 @@ const cullFrustum = new Frustum()
 const cullMatrix = new Matrix4()
 
 /**
- * One render of three.js draws the shadow maps and then the scene from the same instance buffer (uploaded once): a
- * culled proxy's buffer has the instances in view first, and these hooks, called right before each draw, set how many
- * are drawn: all of them for a shadow map, the ones in view for the scene
+ * Draws one list of a culled proxy: its view of the instance buffer as the instance matrices (three.js binds them again
+ * when the attribute changes), and its count. The buffer is uploaded once per render, before the shadow maps.
+ */
+function drawList(mesh: InstancedMesh, c: CulledProxy, list: number) {
+    (mesh as {instanceMatrix: InstancedBufferAttribute | InterleavedBufferAttribute}).instanceMatrix = c.views[list]
+    mesh.count = c.counts[list]
+}
+/**
+ * One render of three.js draws the shadow maps and then the scene from the same instance buffer: these hooks, called
+ * right before each draw, pick the list of the camera that draws: the view's for the scene, a shadow camera's for its
+ * shadow map. A shadow camera with no list (a light added since the last render) draws the view's.
  */
 function culledOnBeforeRender(this: InstancedMesh & {__culled?: CulledProxy}) {
-    if (this.__culled) this.count = this.__culled.mainCount
+    if (this.__culled) drawList(this, this.__culled, 0)
 }
-function culledOnBeforeShadow(this: InstancedMesh & {__culled?: CulledProxy}) {
-    if (this.__culled) this.count = this.__culled.visibleCount
+function culledOnBeforeShadow(this: InstancedMesh & {__culled?: CulledProxy}, _r: unknown, _o: unknown, _c: unknown, shadowCamera: Camera) {
+    const c = this.__culled
+    if (!c) return
+    const j = c.shadowLists.get(shadowCamera)
+    // a list the cull did not write (shadows turned on for this proxy since) draws the view's
+    drawList(this, c, j !== undefined && j < c.kept ? j : 0)
 }
+/** Back to the view's list after a shadow map: what the proxy holds between draws (raycasting reads it) */
+function culledOnAfterShadow(this: InstancedMesh & {__culled?: CulledProxy}) {
+    if (this.__culled) drawList(this, this.__culled, 0)
+}
+/** The instances of each list in a cull, and whether the list changed */
+const cullCounts: number[] = []
+const cullChanged: boolean[] = []
 const tempMatrix = new Matrix4()
 const tempSphere = new Sphere()
 const tempBox = new Box3()
@@ -246,8 +297,10 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     private _lodBatches: LodBatch[] = []
     /** The proxies culled instance by instance ({@link cullTriangles}) */
     private _culled = new Map<InstancedMesh, CulledProxy>()
-    /** The lights that cast shadows, found in the last build */
-    private _shadowLights: Light[] = []
+    /** The lights in the model that cast shadows, found in the last build (the others are looked up in each cull) */
+    private _modelLights: Light[] = []
+    /** The list of each shadow camera in the culled proxies, for the current render */
+    private _shadowLists = new Map<Camera, number>()
     /** A change was seen: compare the groups with the batches before the next render */
     private _needsCheck = true
     /** Check the members in static subtrees for moves in the next sync (a change in the scene, or refresh()) */
@@ -381,7 +434,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         const lods: RenderBatchingGroups['lods'] = new Map()
         const lights: Light[] = []
         const visit = (o: IObject3D) => {
-            if ((o as any).isLight && o.castShadow) lights.push(o as any as Light)
+            if ((o as any).isLight) lights.push(o as any as Light)
             if (!o.visible) return
             if (RenderBatchingPlugin._isAutoLod(o)) {
                 // the LOD shows and hides its levels every frame (no event): its meshes are never batched one by one
@@ -405,11 +458,8 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             for (const c of o.children) visit(c as IObject3D)
         }
         visit(viewer.scene.modelRoot)
-        // the shadow casters' lights, for the culled batches: in the model and around it (CascadedShadowsPlugin's)
-        for (const c of viewer.scene.children) if (c !== viewer.scene.modelRoot && c !== this.root) c.traverse(o => {
-            if ((o as any).isLight && o.castShadow) lights.push(o as Light)
-        })
-        this._shadowLights = lights
+        // the lights in the model, for the culled batches (the ones around it are looked up in each cull: _shadowFrusta)
+        this._modelLights = lights
         const min = Math.max(2, this.minInstances)
         for (const [key, g] of meshes) if (g.length < min) meshes.delete(key)
         for (const [key, g] of lods) if (g.lods.length < min) lods.delete(key)
@@ -563,12 +613,17 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         const g = first.geometry as BufferGeometry
         const triangles = (g.index ? g.index.count : g.attributes.position.count) / 3
         if (this.cullTriangles > 0 && triangles >= this.cullTriangles) {
-            const c: CulledProxy = {full: new Float32Array(count * 16), fullCount: 0, visible: new Int32Array(count), visibleCount: 0, mainCount: 0, dirty: true}
+            const c: CulledProxy = {
+                full: new Float32Array(count * 16), fullCount: 0, dirty: true, capacity: count,
+                buffer: undefined as any, views: [], lists: [], counts: [], stale: [], kept: 0, shadowLists: this._shadowLists,
+            }
             this._culled.set(mesh, c)
             ;(mesh as any).__culled = c
+            // the view's list; the shadow cameras' are added in the first cull (_cull)
+            this._allocLists(mesh, c, 1)
             mesh.onBeforeRender = culledOnBeforeRender
             mesh.onBeforeShadow = culledOnBeforeShadow
-            mesh.count = 0 // until the first render
+            mesh.onAfterShadow = culledOnAfterShadow
         }
         return mesh
     }
@@ -582,70 +637,128 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     }
 
     /**
-     * Before each render: the instances of each culled proxy in the camera's frustum, or in a shadow camera's for a
-     * shadow caster, go to the front of its instance buffer, and its count is theirs. Nothing is uploaded when the
-     * same instances are in view.
+     * A culled proxy's instance buffer with room for `n` lists (the instances so far are written again in the next cull).
+     * The old buffer's GPU copy is freed (InstancedMesh.dispose: three.js uploads the new one in the next draw).
      */
-    protected _cull(renderer: {userData?: any, shadowMap?: {enabled: boolean}} | undefined, camera: Camera | undefined) {
+    private _allocLists(mesh: InstancedMesh, c: CulledProxy, n: number) {
+        if (c.buffer) mesh.dispose()
+        c.buffer = new InstancedInterleavedBuffer(new Float32Array(n * c.capacity * 16), 16, 1).setUsage(DynamicDrawUsage)
+        c.views = []
+        for (let j = 0; j < n; j++) {
+            c.views.push(new InterleavedBufferAttribute(c.buffer, 16, j * c.capacity * 16))
+            c.lists[j] ??= new Int32Array(c.capacity)
+            c.counts[j] ??= 0
+            c.stale[j] = true // written in the next cull
+        }
+        c.kept = 0
+        drawList(mesh, c, 0)
+        mesh.count = 0 // until the first cull
+    }
+
+    /**
+     * Before each render: for each culled proxy, the instances in the camera's frustum go to the view's list, and for a
+     * shadow caster the ones in each shadow camera's frustum to that camera's list, in a render that draws the shadow
+     * maps (three.js draws them only when asked: `shadowMap.autoUpdate` or `needsUpdate`). A list that did not change
+     * is not uploaded again.
+     */
+    protected _cull(renderer: {userData?: any, shadowMap?: {enabled: boolean, autoUpdate?: boolean, needsUpdate?: boolean, type?: ShadowMapType}} | undefined, camera: Camera | undefined) {
         if (!this._culled.size || !camera || renderer?.userData?.drawProxiedObjects) return
         cullMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         cullFrustum.setFromProjectionMatrix(cullMatrix)
-        const shadows = renderer?.shadowMap?.enabled ? this._shadowFrusta() : []
+        // a list for each shadow camera; the lights without a frustum (point lights: all the casters) share one
+        const tests: (Frustum | null)[] = [cullFrustum]
+        const lists = this._shadowLists
+        lists.clear()
+        let all = -1
+        const sm = renderer?.shadowMap
+        if (sm?.enabled && (sm.autoUpdate !== false || sm.needsUpdate)) for (const [shadowCamera, frustum] of this._shadowFrusta()) {
+            if (frustum) {
+                lists.set(shadowCamera, tests.length)
+                tests.push(frustum)
+            } else {
+                if (all < 0) {
+                    all = tests.length
+                    tests.push(null)
+                }
+                lists.set(shadowCamera, all)
+            }
+        }
         for (const [mesh, c] of this._culled) {
             if (!mesh.parent || !mesh.visible) continue
             const g = mesh.geometry
             if (!g.boundingSphere) g.computeBoundingSphere()
-            const casts = mesh.castShadow && shadows.length > 0
-            let k = 0, changed = c.dirty
-            const put = (i: number) => {
-                if (c.visible[k] !== i) {
-                    c.visible[k] = i
-                    changed = true
-                }
-                k++
+            // drawn in the shadow maps: a caster, and with VSM a receiver (as three.js does)
+            const inShadows = mesh.castShadow || mesh.receiveShadow && sm?.type === VSMShadowMap
+            const n = inShadows ? tests.length : 1
+            if (c.views.length < n) this._allocLists(mesh, c, n)
+            if (c.dirty) {
+                c.stale.fill(true)
+                c.dirty = false
             }
-            // the instances in view first, then (for a caster) the ones only a shadow camera sees
-            const shadowOnly: number[] = []
+            for (let j = 0; j < n; j++) {
+                cullCounts[j] = 0
+                cullChanged[j] = c.stale[j]
+            }
             for (let i = 0; i < c.fullCount; i++) {
                 tempMatrix.fromArray(c.full, i * 16).premultiply(mesh.matrixWorld)
                 tempSphere.copy(g.boundingSphere!).applyMatrix4(tempMatrix)
-                if (cullFrustum.intersectsSphere(tempSphere)) put(i)
-                else if (casts) for (const f of shadows) if (f === null || f.intersectsSphere(tempSphere)) {
-                    shadowOnly.push(i)
-                    break
+                for (let j = 0; j < n; j++) {
+                    const f = tests[j]
+                    if (f && !f.intersectsSphere(tempSphere)) continue
+                    const l = c.lists[j], k = cullCounts[j]++
+                    if (l[k] !== i) {
+                        l[k] = i
+                        cullChanged[j] = true
+                    }
                 }
             }
-            if (k !== c.mainCount) changed = true
-            c.mainCount = k
-            for (const i of shadowOnly) put(i)
-            if (k !== c.visibleCount) changed = true
-            c.visibleCount = k
-            if (!changed) continue
-            c.dirty = false
-            const a = mesh.instanceMatrix.array as Float32Array
-            for (let j = 0; j < k; j++) a.set(c.full.subarray(c.visible[j] * 16, c.visible[j] * 16 + 16), j * 16)
-            mesh.count = c.mainCount // the shadow maps draw visibleCount (culledOnBeforeShadow)
-            if (k) {
-                mesh.instanceMatrix.clearUpdateRanges()
-                mesh.instanceMatrix.addUpdateRange(0, k * 16)
-                mesh.instanceMatrix.needsUpdate = true
+            const a = c.buffer.array as Float32Array
+            let upload = false
+            for (let j = 0; j < n; j++) {
+                const k = cullCounts[j]
+                // more instances: the ones past the old count are not in the buffer (the others are, if not stale)
+                if (k > c.counts[j]) cullChanged[j] = true
+                c.counts[j] = k
+                if (!cullChanged[j]) continue
+                c.stale[j] = false
+                if (!k) continue
+                const base = j * c.capacity * 16, l = c.lists[j]
+                for (let q = 0; q < k; q++) a.set(c.full.subarray(l[q] * 16, l[q] * 16 + 16), base + q * 16)
+                c.buffer.addUpdateRange(base, k * 16)
+                upload = true
             }
+            if (upload) {
+                // ranges add up until three.js uploads them (in the next draw of the proxy): past a few, the whole buffer
+                if (c.buffer.updateRanges.length > 32) {
+                    c.buffer.clearUpdateRanges()
+                    c.buffer.addUpdateRange(0, a.length)
+                }
+                c.buffer.needsUpdate = true
+            }
+            c.kept = n
+            drawList(mesh, c, 0) // the shadow maps draw their own lists (culledOnBeforeShadow)
         }
     }
 
     /**
-     * The frustums of the lights that cast shadows, as three.js computes them for its shadow maps; null for a light
-     * without one (a point light: every caster)
+     * The shadow cameras of the lights that cast shadows, with their frustums as three.js computes them for its shadow
+     * maps (null for a light without one, a point light: every caster). The lights in the model are the ones of the
+     * last build; the others (CascadedShadowsPlugin's, around the model) are looked up now.
      */
-    private _shadowFrusta(): (Frustum | null)[] {
-        const out: (Frustum | null)[] = []
-        for (const l of this._shadowLights) {
-            if (!l.visible || !l.castShadow || !l.shadow || !l.parent) continue
+    private _shadowFrusta(): [Camera, Frustum | null][] {
+        const out: [Camera, Frustum | null][] = []
+        const add = (l: Light) => {
+            if (!l.visible || !l.castShadow || !l.shadow || !l.parent) return
             if ((l as any).isDirectionalLight || (l as any).isSpotLight) {
                 l.shadow.updateMatrices(l)
-                out.push(l.shadow.getFrustum())
-            } else out.push(null)
+                out.push([l.shadow.camera, l.shadow.getFrustum()])
+            } else out.push([l.shadow.camera, null])
         }
+        for (const l of this._modelLights) add(l)
+        const scene = this._viewer?.scene
+        if (scene) for (const c of scene.children) if (c !== scene.modelRoot && c !== this.root) c.traverse(o => {
+            if ((o as any).isLight) add(o as Light)
+        })
         return out
     }
 

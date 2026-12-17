@@ -39,7 +39,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 // levels made from Poly Haven's full scan (npm run assets -- scan-lods: 600k, 120k, 24k and 5k triangles, foliage
 // thinned): RenderBatchingPlugin draws the copies of a level as one instanced draw per chunk, each copy at the level of
 // its distance. The props do not move: their groups are static (matrixWorldStatic).
-// ?scene=cove|forest|canyon (default cove), ?batching=0, ?post=0, ?density=0.01..1, ?manifest=<url>
+// ?scene=cove|forest|canyon (default cove), ?batching=0, ?post=0, ?density=0.01..1, ?manifest=<url>, ?shadowLevels=0..4
 
 type SceneName = 'cove' | 'forest' | 'canyon'
 const sceneNames: SceneName[] = ['cove', 'forest', 'canyon']
@@ -49,6 +49,10 @@ const startPost = getUrlQueryParam('post') !== '0' && !window.TESTING
 // the share of the scattered copies (rocks, plants, trees); the walls and landmarks are always placed
 const density = Math.min(1, Math.max(0.01, parseFloat(getUrlQueryParam('density') ?? '') || (window.TESTING ? 0.05 : 1)))
 const many = (count: number) => Math.round(count * density)
+// the levels that cast shadows: the far ones (lod2, lod3) cast none, as in many games: the far cascades are drawn with
+// fewer triangles (the shadow maps cost more than the scene: every cascade draws its casters)
+const shadowParam = parseInt(getUrlQueryParam('shadowLevels') ?? '', 10)
+const shadowState = {levels: isNaN(shadowParam) ? 2 : Math.min(4, Math.max(0, shadowParam))}
 // the levels of the scans: their folders on threepipe cloud (assets.json, made by npm run assets -- scan-lods-publish),
 // or ?manifest=<url> for another manifest (local files)
 const manifestUrl = getUrlQueryParam('manifest') || new URL('./assets.json', location.href).href
@@ -166,11 +170,12 @@ function kit(name: string): Promise<Kit> {
         const distances = [0, 4, 12, 30].map((f, l) => l ? radius + Math.max(f * radius, Math.sqrt(area / tris[l]) * PIXEL_DISTANCE) : 0)
         levels.forEach((o, l) => lod.addLevel(o, distances[l], 0.1))
         // small scans (grass, moss, ferns, pebbles) cast no shadow, as in games: thousands of them in every cascade
-        lod.traverse(m => {
-            if (!(m as Mesh).isMesh) return
-            m.castShadow = radius > 1.2
+        levels.forEach((o, l) => o.traverse(m => {
+            if (!m.isMesh) return
+            m.userData.shadowLevel = radius > 1.2 ? l : -1 // the copies keep it (setShadowLevels)
             m.receiveShadow = true
-        })
+        }))
+        setShadowLevels(lod, shadowState.levels)
         return {name, lod, box, size, radius}
     })())
     return k
@@ -201,6 +206,14 @@ function surfaceArea(o: Object3D) {
         }
     })
     return area
+}
+
+/** The levels below `levels` cast shadows (the meshes of scans big enough to cast one) */
+function setShadowLevels(root: Object3D, levels: number) {
+    root.traverse(m => {
+        const l = m.userData.shadowLevel
+        if ((m as Mesh).isMesh && typeof l === 'number') m.castShadow = l >= 0 && l < levels
+    })
 }
 
 /** A scan's kits: its variants (fir_tree_01_a, _b, _c from fir_tree_01), or itself */
@@ -705,7 +718,15 @@ async function init() {
     }
     setView(Object.values(built.views)[0])
     // for scripts and tests: the views and a way to show one
-    ;(window as any).showcase = {views: built.views, setView}
+    const applyShadowLevels = () => {
+        for (const g of built.groups) setShadowLevels(g, shadowState.levels)
+        // as the object UI does for castShadow: the shadow maps are drawn again, the batches built again (a key has it)
+        viewer.scene.refreshScene({change: 'castShadow'})
+    }
+    ;(window as any).showcase = {views: built.views, setView, setShadowLevels: (n: number) => {
+        shadowState.levels = n
+        applyShadowLevels()
+    }}
 
     const stats = {scene: sceneName, objects: counts.objects, triangles0: counts.triangles0, scans: kits.size, load: Math.round(loadMs)}
     ;(window as any).showcaseStats = stats
@@ -744,6 +765,9 @@ async function init() {
             }},
             {type: 'checkbox', label: 'Batching', property: [batching, 'enabled']},
             {type: 'checkbox', label: 'Post-processing', property: [postState, 'on'], onChange: () => setPost(postState.on)},
+            {type: 'dropdown', label: 'Shadows from', property: [shadowState, 'levels'], children: [
+                {label: 'no level', value: 0}, {label: 'lod0', value: 1}, {label: 'lod0, lod1', value: 2}, {label: 'lod0–2', value: 3}, {label: 'all levels', value: 4},
+            ], onChange: applyShadowLevels},
             {type: 'folder', label: 'Views', children: Object.entries(built.views).map(([name, v]) => ({type: 'button', label: name, value: () => setView(v)}))},
             {type: 'button', label: 'Benchmark', value: async() => {
                 if (state.running) return

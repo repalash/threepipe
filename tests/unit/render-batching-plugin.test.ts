@@ -6,7 +6,7 @@
  * object with `drawnBy`) is checked in the render-batching example.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import {Box3, BufferAttribute, BufferGeometry, DirectionalLight, EventDispatcher, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera} from 'three'
+import {Box3, BufferAttribute, BufferGeometry, DirectionalLight, EventDispatcher, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera, PointLight} from 'three'
 
 let tp: typeof import('threepipe')
 const timeout = 60_000
@@ -754,15 +754,27 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
 })
 
 describe('RenderBatchingPlugin: heavy instances culled for each camera', {timeout}, () => {
-    /** The instance matrices drawn now (the first count), as strings, sorted */
+    /** The instance matrices drawn now (the first count of the bound list), as strings, sorted */
     const drawn = (batch: any) => {
         const out: string[] = []
         const m = new Matrix4()
+        const offset = batch.instanceMatrix.offset ?? 0
         for (let i = 0; i < batch.count; i++) {
-            batch.getMatrixAt(i, m)
+            m.fromArray(batch.instanceMatrix.array, offset + i * 16)
             out.push(m.elements.map(v => v.toFixed(3)).join(','))
         }
         return out.sort()
+    }
+    /** A directional light whose shadow camera looks down at (x, z), 2 × half m wide */
+    const sunAt = (x: number, z: number, half = 5) => {
+        const sun = new DirectionalLight()
+        sun.castShadow = true
+        sun.position.set(x, 40, z)
+        sun.target.position.set(x, 0, z)
+        for (const k of ['left', 'bottom'] as const) sun.shadow.camera[k] = -half
+        for (const k of ['right', 'top'] as const) sun.shadow.camera[k] = half
+        sun.shadow.camera.updateProjectionMatrix()
+        return sun
     }
     const key = (o: Object3D) => o.matrixWorld.elements.map(v => v.toFixed(3)).join(',')
 
@@ -788,49 +800,111 @@ describe('RenderBatchingPlugin: heavy instances culled for each camera', {timeou
         // the bounds are all the copies', not the drawn ones'
         expect(batch.boundingBox.max.z).toBeGreaterThan(29)
         // the same view: nothing uploaded again
-        const version = batch.instanceMatrix.version
+        const version = batch.instanceMatrix.data.version
         p._cull(renderer, camera)
-        expect(batch.instanceMatrix.version).toBe(version)
+        expect(batch.instanceMatrix.data.version).toBe(version)
         // turned around: only the one behind
         camera.lookAt(0, 0, 40)
         camera.updateMatrixWorld(true)
         p._cull(renderer, camera)
         expect(drawn(batch)).toEqual([key(behind)])
-        expect(batch.instanceMatrix.version).toBeGreaterThan(version)
-        // a light whose shadow camera sees the one behind: drawn for a caster with shadows on
-        camera.lookAt(0, 0, -40)
-        camera.updateMatrixWorld(true)
-        const sun = new DirectionalLight()
-        sun.castShadow = true
-        sun.position.set(0, 40, 30)
-        sun.target.position.set(0, 0, 30)
-        for (const k of ['left', 'bottom'] as const) sun.shadow.camera[k] = -5
-        for (const k of ['right', 'top'] as const) sun.shadow.camera[k] = 5
-        sun.shadow.camera.updateProjectionMatrix()
-        scene.add(sun, sun.target)
-        scene.updateMatrixWorld(true)
-        p._build(p._groups())
-        batch.castShadow = true
-        p._cull({userData: {}, shadowMap: {enabled: true}}, camera)
-        // one buffer for the shadow maps and the scene of one render: the ones in view first; a shadow map draws all
-        const c = p._culled.get(batch)
-        expect(c.mainCount).toBe(3)
-        expect(c.visibleCount).toBe(4)
-        expect(batch.count).toBe(3)
-        batch.onBeforeShadow()
-        expect(batch.count).toBe(4)
-        expect(drawn(batch)).toEqual([...front, behind].map(key).sort())
-        batch.onBeforeRender()
-        expect(batch.count).toBe(3)
-        expect(drawn(batch)).toEqual(front.map(key).sort())
-        batch.castShadow = false
-        p._cull({userData: {}, shadowMap: {enabled: true}}, camera)
-        expect(c.visibleCount).toBe(3)
-        batch.onBeforeShadow()
-        expect(batch.count).toBe(3)
+        expect(batch.instanceMatrix.data.version).toBeGreaterThan(version)
         // GPU picking draws the meshes themselves: the batches are left as they are
         p._cull({userData: {drawProxiedObjects: true}}, camera)
-        expect(batch.count).toBe(3)
+        expect(drawn(batch)).toEqual([key(behind)])
+    })
+
+    test('a shadow caster draws in each shadow map only the instances that shadow camera sees (one list per camera)', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = triangleGeometry()
+        const m = new tp.PhysicalMaterial()
+        const front = [-1, 0, 1].map(x => mesh(g, m, x))
+        const behind = mesh(g, m, 0)
+        behind.position.z = 30
+        const far = mesh(g, m, 60)
+        modelRoot.add(...front, behind, far)
+        const camera = scene.mainCamera as PerspectiveCamera
+        camera.position.set(0, 0, 10)
+        camera.updateMatrixWorld(true)
+        const p = makePlugin(viewer, x => x.cullTriangles = 1)
+        step(p, viewer)
+        const batch = front[0].drawnBy as any
+        batch.castShadow = true
+        // two cascades: one over the front copies, one over the one behind; a light added after the build (outside the
+        // model, as CascadedShadowsPlugin's) has its list from the next render on
+        const near = sunAt(0, 0), back = sunAt(0, 30)
+        scene.add(near, near.target)
+        scene.updateMatrixWorld(true)
+        const renderer = {userData: {}, shadowMap: {enabled: true}}
+        p._cull(renderer, camera)
+        scene.add(back, back.target)
+        scene.updateMatrixWorld(true)
+        p._cull(renderer, camera)
+        const c = p._culled.get(batch)
+        expect(c.views.length).toBe(3)
+        const shadow = (light: any) => {
+            batch.onBeforeShadow(null, batch, camera, light.shadow.camera)
+            return drawn(batch)
+        }
+        expect(shadow(near)).toEqual(front.map(key).sort())
+        expect(shadow(back)).toEqual([key(behind)])
+        // after a shadow map the view's list again, and for the scene
+        batch.onAfterShadow()
+        expect(drawn(batch)).toEqual(front.map(key).sort())
+        batch.onBeforeShadow(null, batch, camera, back.shadow.camera)
+        batch.onBeforeRender()
+        expect(drawn(batch)).toEqual(front.map(key).sort())
+        // one upload of one buffer for the render; the same views: none
+        const version = c.buffer.version
+        p._cull(renderer, camera)
+        expect(c.buffer.version).toBe(version)
+        // a cascade's change uploads its list only
+        c.buffer.clearUpdateRanges() // as three.js does once it uploaded them
+        back.position.set(60, 40, 0)
+        back.target.position.set(60, 0, 0)
+        scene.updateMatrixWorld(true)
+        p._cull(renderer, camera)
+        expect(c.buffer.version).toBe(version + 1)
+        expect(c.buffer.updateRanges).toEqual([{start: 2 * c.capacity * 16, count: 16}])
+        expect(shadow(back)).toEqual([key(far)])
+        // a point light (no frustum) draws all the copies
+        const point = new PointLight()
+        point.castShadow = true
+        scene.add(point)
+        p._cull(renderer, camera)
+        expect(shadow(point).length).toBe(5)
+        // a mesh that casts no shadow: the view's list for every shadow camera; shadows off: same
+        batch.castShadow = false
+        p._cull(renderer, camera)
+        expect(shadow(back)).toEqual(front.map(key).sort())
+        // a copy moves meanwhile: its shadow lists are written again when they are used
+        front[0].position.x = -1.5
+        viewer.scene.updateMatrixWorld(true)
+        p._sync()
+        p._cull(renderer, camera)
+        batch.castShadow = true
+        p._cull({userData: {}, shadowMap: {enabled: false}}, camera)
+        expect(shadow(back)).toEqual(front.map(key).sort())
+        p._cull(renderer, camera)
+        expect(shadow(back)).toEqual([key(far)])
+        expect(shadow(near)).toEqual(front.map(key).sort())
+        // a render that draws no shadow map (threepipe draws them only when asked): the view's list only
+        p._cull({userData: {}, shadowMap: {enabled: true, autoUpdate: false, needsUpdate: false}}, camera)
+        expect(c.kept).toBe(1)
+        p._cull({userData: {}, shadowMap: {enabled: true, autoUpdate: false, needsUpdate: true}}, camera)
+        expect(c.kept).toBe(4)
+        expect(shadow(back)).toEqual([key(far)])
+        // a list that grows into places it never had: written (a shadow camera that sees nothing, then the first copy)
+        const narrow = sunAt(200, 0, 0.3)
+        scene.add(narrow, narrow.target)
+        scene.updateMatrixWorld(true)
+        p._cull(renderer, camera)
+        expect(shadow(narrow)).toEqual([])
+        narrow.position.set(0.2, 40, 0)
+        narrow.target.position.set(0.2, 0, 0)
+        scene.updateMatrixWorld(true)
+        p._cull(renderer, camera)
+        expect(shadow(narrow)).toEqual([key(front[0])])
     })
 
     test('a heavy LOD level is culled for each camera, the light ones by chunk', () => {
