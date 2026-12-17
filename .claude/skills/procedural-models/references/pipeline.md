@@ -1,4 +1,7 @@
-# The generator pipeline
+# The webgi props pipeline (frozen 2026-12-15)
+
+> Frozen: no new models on the webgi PropBuilder library. This file is kept to read and fix the 97 old models. New
+> models follow `kernel-pipeline.md`.
 
 From the procedural-models context doc (2026-12-08) and what worked in practice.
 
