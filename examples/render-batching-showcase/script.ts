@@ -599,45 +599,77 @@ async function benchmark(path: number[][], frames: number, onProgress: (s: strin
             await sleep(60)
         }
         const cpu: number[] = [], frame: number[] = [], gpu: number[] = [], draws: number[] = [], tris: number[] = []
-        const queries: WebGLQuery[] = []
-        const count = b ? frames : Math.min(frames, 20)
-        for (let i = -3; i < count; i++) {
-            const t = Math.max(0, i) / count
-            cam.position.copy(at(t))
-            cam.target.copy(at(Math.min(1, t + 0.03)))
-            cam.setDirty()
-            rm.reset()
-            const q = timer && i >= 0 ? gl.createQuery() : null
-            if (q) gl.beginQuery(timer!.TIME_ELAPSED_EXT, q)
-            const t0 = performance.now()
-            viewer.dispatchEvent({type: 'preRender', target: viewer})
-            rm.render(viewer.scene, true)
-            viewer.dispatchEvent({type: 'postRender', target: viewer})
-            const t1 = performance.now()
-            if (q) {
-                gl.endQuery(timer!.TIME_ELAPSED_EXT)
-                queries.push(q)
+        // the GPU time of a frame: a query around each render call (shadow maps, scene passes, post), added up. One query
+        // around the whole frame counts the GPU's idle time between the calls in some browsers (Chrome on macOS)
+        const frameQueries: WebGLQuery[][] = []
+        let current: WebGLQuery[] | null = null
+        const renderer = rm.renderer
+        const render = renderer.render
+        renderer.render = function(...args: Parameters<typeof render>) {
+            if (!current || !timer) return render.apply(this, args)
+            const q = gl.createQuery()!
+            gl.beginQuery(timer.TIME_ELAPSED_EXT, q)
+            try {
+                return render.apply(this, args)
+            } finally {
+                gl.endQuery(timer.TIME_ELAPSED_EXT)
+                current.push(q)
             }
-            gl.finish()
-            const t2 = performance.now()
-            if (i < 0) continue
-            cpu.push(t1 - t0)
-            frame.push(t2 - t0)
-            draws.push(perf.stats.drawCalls)
-            tris.push(perf.stats.triangles)
-            if (i % 5 === 4) await sleep(0)
+        }
+        const pixel = new Uint8Array(4)
+        // reading a pixel waits for the GPU (gl.finish returns at once in some browsers): the frame's CPU and GPU time
+        const sync = () => {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+        }
+        const count = b ? frames : Math.min(frames, 20)
+        try {
+            for (let i = -3; i < count; i++) {
+                const t = Math.max(0, i) / count
+                cam.position.copy(at(t))
+                cam.target.copy(at(Math.min(1, t + 0.03)))
+                cam.setDirty()
+                rm.reset()
+                current = i >= 0 ? [] : null
+                const t0 = performance.now()
+                viewer.dispatchEvent({type: 'preRender', target: viewer})
+                rm.render(viewer.scene, true)
+                viewer.dispatchEvent({type: 'postRender', target: viewer})
+                const t1 = performance.now()
+                sync()
+                const t2 = performance.now()
+                if (current) frameQueries.push(current)
+                current = null
+                if (i < 0) continue
+                cpu.push(t1 - t0)
+                frame.push(t2 - t0)
+                draws.push(perf.stats.drawCalls)
+                tris.push(perf.stats.triangles)
+                if (i % 5 === 4) await sleep(0)
+            }
+        } finally {
+            current = null
+            renderer.render = render
         }
         if (timer) {
-            await sleep(100)
+            const all = frameQueries.flat()
+            const t0 = performance.now()
+            while (all.length && !gl.getQueryParameter(all[all.length - 1], gl.QUERY_RESULT_AVAILABLE) && performance.now() - t0 < 10000) await sleep(20)
             const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT)
-            for (const q of queries) {
-                if (!disjoint && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6)
-                gl.deleteQuery(q)
+            for (const qs of frameQueries) {
+                let ms = 0, ok = !disjoint
+                for (const q of qs) {
+                    if (ok && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) ms += gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6
+                    else ok = false
+                    gl.deleteQuery(q)
+                }
+                if (ok) gpu.push(ms)
             }
         }
         const g = gpu.length ? median(gpu) : undefined
-        // gl.finish() returns at once in some browsers: a frame takes at least the longer of CPU and GPU
-        rows.push({config, draws: Math.round(median(draws)), triangles: Math.round(median(tris)), cpu: median(cpu), gpu: g, frame: Math.max(median(frame), median(cpu), g ?? 0)})
+        // frame: the CPU, then the GPU, waited for in each frame (a browser overlaps them: a frame there takes at least the
+        // longer of the two)
+        rows.push({config, draws: Math.round(median(draws)), triangles: Math.round(median(tris)), cpu: median(cpu), gpu: g, frame: median(frame)})
     }
     batching.enabled = before.batching
     setPost(before.post)
@@ -777,7 +809,7 @@ async function init() {
                     const f = (x: number | undefined) => x === undefined ? '–' : x.toFixed(1)
                     table.innerHTML = `<table><tr><th></th><th>draws</th><th>tris</th><th>CPU ms</th><th>GPU ms</th><th>frame ms</th></tr>${
                         rows.map(r => `<tr><td>${r.config}</td><td>${r.draws.toLocaleString()}</td><td>${(r.triangles / 1e6).toFixed(1)} M</td><td>${f(r.cpu)}</td><td>${f(r.gpu)}</td><td>${f(r.frame)}</td></tr>`).join('')
-                    }</table><p>Median of the frames along the scene's path. Frame: at least the longer of CPU and GPU.</p>`
+                    }</table><p>Median of the frames along the scene's path. GPU: the render calls of a frame, timed one by one. Frame: CPU, then GPU, waited for in each frame.</p>`
                     ;(window as any).benchmarkRows = rows
                 } finally {
                     state.running = false
