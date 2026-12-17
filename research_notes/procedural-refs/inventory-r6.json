@@ -1,7 +1,7 @@
 {
  "format": "threepipe-asset-inventory/1",
- "revision": 4,
- "updated": "2026-12-09T00:14:00.133Z",
+ "revision": 6,
+ "updated": "2026-12-17T22:17:34.262Z",
  "updated_by": "claude",
  "about": "What threepipe's procedural model library should contain, so that people can build games and scenes of many kinds from it. The library is one tree of assets shared by every genre; each genre lists the branches it needs, the real games it is modelled on, the art styles they use and how their asset libraries stay consistent. An asset's variants become the style presets of its model; the art styles become looks a model can take. status: idea (default), planned, wip, done (a procedural model makes it, maybe not every variant yet; models lists them, ids of p/ssgi-worlds/props/manifest.json). Licence of the models: CC BY 4.0, credit threepipe.",
  "rules": [
@@ -4953,6 +4953,18 @@
  ],
  "changes": [
   {
+   "revision": 6,
+   "date": "2026-12-17",
+   "by": "claude",
+   "note": "Quaternius packs are CC0 (each pack page says so; the Quaternius Asset License covers only assets released under it): use source, not avoid. Revision 5 had this wrong."
+  },
+  {
+   "revision": 5,
+   "date": "2026-12-17",
+   "by": "claude",
+   "note": "How things are made: a method on every asset (generator, graph, kit, layout, simulation, shader, one-off, rigged, source) with a one-line why; 356 references (libraries, papers, specs, books, datasets, packs) with licence and use; 50 eras and cultures; 107 scene-scale composites (forests, landscapes, settlements, crowds, furnished rooms). Quaternius marked avoid (no-redistribution licence since 2026-08-28)."
+  },
+  {
    "revision": 4,
    "date": "2026-12-09",
    "by": "claude",
@@ -4995,11 +5007,11 @@
   {"id":"nasa-3d-resources","name":"NASA 3D Resources","kind":"asset-pack","licence":"NASA: 'free and without copyright'; NASA media guidelines (no logos/endorsement)","url":"https://github.com/nasa/NASA-3D-Resources","use":"source","runtime":"GLB/OBJ/STL","status":"repo commit 2025-06-03","covers":"spacecraft, rovers, ISS modules, asteroids, planetary surfaces"},
   {"id":"poly-haven","name":"Poly Haven models","kind":"asset-pack","licence":"CC0","url":"https://polyhaven.com/models","use":"source","runtime":"glTF/blend via api.polyhaven.com","status":"522 models on 2026-12-17","covers":"57 plants, 20 trees, 32 ground cover: Namaqualand succulents, dead/quiver trunks, fir, jacaranda, island trees, fern, moss, grass, nettle, houseplants (anthurium, calathea, pachira); props wooden_bucket_01/02, watering_can_metal_01"},
   {"id":"polyhaven","name":"Poly Haven (scanned rocks, logs, HDRIs, textures)","kind":"asset-pack","licence":"CC0","url":"https://polyhaven.com/license","use":"source","runtime":"glTF/Blend/EXR","status":"living library","covers":"photoscanned rocks, boulders, roots, logs, ground textures, sky HDRIs"},
-  {"id":"quaternius","name":"Quaternius packs","kind":"asset-pack","licence":"Quaternius Asset License v1.0 (since 2026-08-28): free to use in projects, no redistribution of the assets","url":"https://quaternius.com","use":"avoid","covers":"Medieval Village MegaKit, Modular Medieval Buildings, Ultimate Modular Ruins, Modular Sci-Fi MegaKit, Modular Dungeon, Downtown City MegaKit, Modular Streets, Modular Train, Farm Buildings, Ultimate Fantasy RTS, Zombie Apocalypse Kit, Turret Pack, Modular Platformer, Pirate Kit (use: source)","runtime":"GLB/FBX/OBJ","status":"site reachable 2026-12-17"},
-  {"id":"quaternius-crops","name":"Quaternius Ultimate Crops","kind":"asset-pack","licence":"Quaternius Asset License v1.0 (since 2026-08-28): free to use in projects, no redistribution of the assets","url":"https://quaternius.com/packs/ultimatecrops.html","use":"avoid","covers":"low-poly crops","runtime":"FBX/OBJ/glTF (unverified)","status":"January 2020"},
-  {"id":"quaternius-farm","name":"Quaternius Farm Buildings","kind":"asset-pack","licence":"Quaternius Asset License v1.0 (since 2026-08-28): free to use in projects, no redistribution of the assets","url":"https://quaternius.com/packs/farmbuildings.html","use":"avoid","covers":"low-poly farm buildings and props","runtime":"FBX/OBJ (unverified)","status":"September 2018"},
-  {"id":"quaternius-stylized-nature","name":"Quaternius Stylized Nature MegaKit","kind":"asset-pack","licence":"Quaternius Asset License v1.0 (since 2026-08-28): free to use in projects, no redistribution of the assets","url":"https://quaternius.com/packs/stylizednaturemegakit.html","use":"avoid","covers":"116 models: 40 trees (7 swappable leaf types), 35 plants and flowers","runtime":"FBX/OBJ/glTF/blend","status":"July 2024"},
-  {"id":"quaternius-ultimate-nature","name":"Quaternius Ultimate Nature Pack","kind":"asset-pack","licence":"Quaternius Asset License v1.0 (since 2026-08-28): free to use in projects, no redistribution of the assets","url":"https://quaternius.com/packs/ultimatenature.html","use":"avoid","covers":"150 low-poly nature models","runtime":"FBX/OBJ/blend","status":"June 2019"},
+  {"id":"quaternius","name":"Quaternius packs","kind":"asset-pack","licence":"CC0 (stated on each pack page; the Quaternius Asset License covers only assets released under it: check the pack page)","url":"https://quaternius.com","use":"source","covers":"Medieval Village MegaKit, Modular Medieval Buildings, Ultimate Modular Ruins, Modular Sci-Fi MegaKit, Modular Dungeon, Downtown City MegaKit, Modular Streets, Modular Train, Farm Buildings, Ultimate Fantasy RTS, Zombie Apocalypse Kit, Turret Pack, Modular Platformer, Pirate Kit (use: source)","runtime":"GLB/FBX/OBJ","status":"site reachable 2026-12-17"},
+  {"id":"quaternius-crops","name":"Quaternius Ultimate Crops","kind":"asset-pack","licence":"CC0 (stated on each pack page; the Quaternius Asset License covers only assets released under it: check the pack page)","url":"https://quaternius.com/packs/ultimatecrops.html","use":"source","covers":"low-poly crops","runtime":"FBX/OBJ/glTF (unverified)","status":"January 2020"},
+  {"id":"quaternius-farm","name":"Quaternius Farm Buildings","kind":"asset-pack","licence":"CC0 (stated on each pack page; the Quaternius Asset License covers only assets released under it: check the pack page)","url":"https://quaternius.com/packs/farmbuildings.html","use":"source","covers":"low-poly farm buildings and props","runtime":"FBX/OBJ (unverified)","status":"September 2018"},
+  {"id":"quaternius-stylized-nature","name":"Quaternius Stylized Nature MegaKit","kind":"asset-pack","licence":"CC0 (stated on each pack page; the Quaternius Asset License covers only assets released under it: check the pack page)","url":"https://quaternius.com/packs/stylizednaturemegakit.html","use":"source","covers":"116 models: 40 trees (7 swappable leaf types), 35 plants and flowers","runtime":"FBX/OBJ/glTF/blend","status":"July 2024"},
+  {"id":"quaternius-ultimate-nature","name":"Quaternius Ultimate Nature Pack","kind":"asset-pack","licence":"CC0 (stated on each pack page; the Quaternius Asset License covers only assets released under it: check the pack page)","url":"https://quaternius.com/packs/ultimatenature.html","use":"source","covers":"150 low-poly nature models","runtime":"FBX/OBJ/blend","status":"June 2019"},
   {"id":"solar-system-scope","name":"Solar System Scope textures","kind":"asset-pack","licence":"CC BY 4.0 (attribution)","url":"https://www.solarsystemscope.com/textures/","use":"source","runtime":"JPG","status":"page checked 2026-12-17","covers":"planet/moon/sun albedo maps from NASA data"},
   {"id":"synty","name":"Synty POLYGON packs","kind":"asset-pack","licence":"paid EULA: no sharing for re-use by third parties","url":"https://syntystore.com/pages/licences-overview","use":"avoid","runtime":"FBX (Unity/Unreal)","status":"active","covers":"low-poly style reference (proportions, palette, modular outfits)"},
   {"id":"abop-1990","name":"Prusinkiewicz P., Lindenmayer A. The Algorithmic Beauty of Plants. Springer 1990","kind":"book","licence":"free PDF on algorithmicbotany.org (site unreachable from here: unverified)","url":"https://doi.org/10.1007/978-1-4613-8476-2","use":"port","runtime":"-","status":"1990","covers":"L-systems, turtle, phyllotaxis, inflorescences, leaves, flowers, cacti"},

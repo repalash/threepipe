@@ -2052,9 +2052,9 @@
    "id": "quaternius",
    "name": "Quaternius packs",
    "kind": "asset-pack",
-   "licence": "Quaternius Asset License v1.0: no redistribution even modified (flag)",
+   "licence": "CC0 per pack page (QAL covers only assets released under it)",
    "url": "https://quaternius.com/license.html",
-   "use": "avoid",
+   "use": "source",
    "runtime": "GLB/FBX",
    "status": "site checked 2026-12-17",
    "covers": "cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits"

@@ -56,12 +56,12 @@ for (const area of Object.keys(SCENE_GROUPS)) {
         const clean = {id: r.id, name: r.name, kind: r.kind, licence: r.licence, url: r.url, use: r.use}
         // asset packs are taken as files: their use is `source`, not `wrap`
         if (clean.kind === 'asset-pack' && clean.use === 'wrap') clean.use = 'source'
-        // checked 2026-12-17 on https://quaternius.com/license.html: Quaternius Asset License v1.0 (updated
-        // 2026-08-28) allows use in projects but not redistributing the assets, so no catalog copies
+        // checked 2026-12-17: Quaternius pack pages (Ultimate Nature, Stylized Nature MegaKit, Universal Animation
+        // Library, Ultimate Crops, Farm Buildings, Modular Ruins) each say "License CC0". The Quaternius Asset License
+        // (quaternius.com/license.html) covers only assets released under it, so check the pack page, not the site page.
         if (/quaternius/i.test(r.id + r.url)) {
-            clean.licence = 'Quaternius Asset License v1.0 (since 2026-08-28): free to use in projects, no redistribution of the assets'
-            clean.use = 'avoid'
-            if (r.covers) clean.covers = `${r.covers}; style reference only, not for the catalog`
+            clean.licence = 'CC0 (stated on each pack page; the Quaternius Asset License covers only assets released under it: check the pack page)'
+            clean.use = clean.kind === 'asset-pack' ? 'source' : 'reference'
         }
         for (const k of ['runtime', 'status', 'covers']) if (r[k]) clean[k] = r[k]
         refs.set(r.id, clean)

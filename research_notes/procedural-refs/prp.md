@@ -7,7 +7,7 @@ Date: 2026-12-17. Tree: `tree-prp.txt` (70 groups). Machine-readable copy: `prp.
 1. Most of this area is `generator` work: furniture, vehicles, containers, lighting, weapons and gameplay pieces are families of a few parametric shapes (lofts, lathe profiles, box carcasses, tube frames, part kits); `kit` for cabinets, station modules, conveyors, barriers; `shader` for planets, energy and hazards; `source` only for food, statuettes, armour scans (CC0 museums, Poly Haven, Kenney/KayKit).
 2. Best port target: Infinigen (BSD-3) indoor factories (sofa, chairs, beds, tables, shelves, kitchen cabinets, appliances, bath, tableware, lamps) are Python that builds Blender geometry-node trees; dump those trees with Blender and run them in our GN 5.2.2 evaluator, port the Python sampling to TS. Infinigen Indoors' constraint solver is the reference for room layout.
 3. JS CAD for props is solid: manifold-3d (Apache-2.0, already in stack), replicad (MIT; its opencascade.js core is LGPL-2.1), JSCAD (MIT), three-bvh-csg (MIT); BOSL2 (BSD-2) is the best maths to port (gears, threads, sweeps). Avoid bundling GPL (openscad-wasm, NopSCADlib, OpenRocket) and NOSA (OpenVSP): reference or sandbox tools only.
-4. Licence flags: Quaternius (QAL v1.0) forbids redistribution even modified, so style reference only; ATISS, DiffuScene, ShapeAssembly, ABO, DrivAerNet data and 3D-FRONT are non-commercial or no-sublicence; Ship-D hulls are CC0, Kenney and KayKit are CC0, The Met Open Access 3D/images are CC0.
+4. Licence flags: Quaternius packs are CC0 per their pack pages (corrected 2026-12-17); ATISS, DiffuScene, ShapeAssembly, ABO, DrivAerNet data and 3D-FRONT are non-commercial or no-sublicence; Ship-D hulls are CC0, Kenney and KayKit are CC0, The Met Open Access 3D/images are CC0.
 5. Dimensions come from specs/books, not libraries: Neufert (6th ed. 2023), BIFMA X5.1, ETRTO 2026 tyre codes, ISO 668 containers, IFAB 2026/27, FIBA 2026 equipment, ITF 2026, World Athletics facilities manual, FIDE equipment rules (2026). 34 new scene-scale composites are listed (furnished rooms, office floor, warehouse, parked lot, spaceship deck, etc.).
 
 Verification: GitHub API was blocked here, so every repo was checked by shallow `git clone` (LICENSE file + last commit date) and npm by the registry JSON; specs and packs by their official pages or search results. Rows marked `unverified (not opened)` were not opened this session.
@@ -50,7 +50,7 @@ Signature/hard parts: Window bay repetition and glazing bands; articulated/bendy
 | Council Directive 96/53/EC (max. vehicle dimensions in the EU) | spec | EU law, free | - | unverified (not opened) | max length/width/height for trucks, buses, articulated vehicles | reference | https://eur-lex.europa.eu/eli/dir/1996/53/oj |
 | three.js examples/jsm/generators | library | MIT | JS (three.js r187) | dev branch 2026-12-17 | CarGenerator (lofted sedan/SUV/taxi), Bench, Hydrant, Streetlight, Trafficlight, Trashcan, City/Forest/Tree/Terrain generators | port | https://github.com/mrdoob/three.js/tree/dev/examples/jsm/generators |
 | Kenney 3D kits | asset-pack | CC0 | GLB/FBX/OBJ | site checked 2026-12-17 | Car, Toy Car, Racing, Train, Watercraft, Pirate, Space, Space Station, Modular Space, Furniture, Food, Survival, Factory, Tower Defense, Minigolf, Platformer, Prototype, Blaster, Holiday, Castle, Retro Fantasy, Mini Arcade/Shop/Arena kits | wrap | https://kenney.nl/assets/category:3D |
-| Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 
 ### two-wheelers — Two-wheelers
 Method: generator; Tube-frame generator: frame graph (head/seat angles, stack/reach) swept with tube profiles; spoked or cast wheels instanced.
@@ -95,7 +95,7 @@ Asset overrides: `ore-cart` one-off (Small mine cart; shares the props container
 | Ref | Kind | Licence | Runtime/lang | Status (last release/commit, date) | Covers | Use (port / wrap / reference / avoid) | URL |
 |---|---|---|---|---|---|---|---|
 | Kenney 3D kits | asset-pack | CC0 | GLB/FBX/OBJ | site checked 2026-12-17 | Car, Toy Car, Racing, Train, Watercraft, Pirate, Space, Space Station, Modular Space, Furniture, Food, Survival, Factory, Tower Defense, Minigolf, Platformer, Prototype, Blaster, Holiday, Castle, Retro Fantasy, Mini Arcade/Shop/Arena kits | wrap | https://kenney.nl/assets/category:3D |
-| Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 | three.js examples/jsm/generators | library | MIT | JS (three.js r187) | dev branch 2026-12-17 | CarGenerator (lofted sedan/SUV/taxi), Bench, Hydrant, Streetlight, Trafficlight, Trashcan, City/Forest/Tree/Terrain generators | port | https://github.com/mrdoob/three.js/tree/dev/examples/jsm/generators |
 
 ### watercraft — Watercraft
@@ -133,7 +133,7 @@ Signature/hard parts: Faceted armour reads best as low-poly planar plates (B-rep
 |---|---|---|---|---|---|---|---|
 | OpenVSP (NASA) | tool | NOSA 1.3 (flag: not GPL-compatible; run as tool, do not bundle) | C++ with Python API | commit 2026-11-23 | parametric aircraft: wings, fuselage, nacelles, rotors, airfoils; 'Airshow' model gallery | reference | https://github.com/OpenVSP/OpenVSP |
 | Ship-D hull dataset (Bagazinski & Ahmed 2023) | dataset | CC0-1.0 (Harvard Dataverse) | Python + meshes | Dataverse v1 2024-07-12; repo 2025-01-29; arXiv 2305.08279 | 30K hulls from a 45-parameter hull parameterisation (bow, stern, bulb, midship) | port | https://github.com/noahbagz/ShipD |
-| Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 | The Met Open Access (incl. 3D models) | dataset | CC0 | images, data, GLB | 100+ 3D models announced 2026-02-26; 492K+ CC0 images | arms & armor, furniture, instruments, regalia with measured dimensions | wrap | https://www.metmuseum.org/hubs/open-access |
 | Manifold (manifold-3d) | library | Apache-2.0 | JS/WASM (C++) | v4.0.0, 2026-12-09 (npm) | robust booleans, hull, Minkowski, smooth/refine; already in our stack | wrap | https://github.com/elalish/manifold |
 
@@ -162,7 +162,7 @@ Asset overrides: `satellite` generator (Bus box + solar panel arrays + dishes); 
 | NASA 3D Resources | asset-pack | NASA: 'free and without copyright'; NASA media guidelines (no logos/endorsement) | GLB/OBJ/STL | repo commit 2025-06-03 | spacecraft, rovers, ISS modules, asteroids, planetary surfaces | wrap | https://github.com/nasa/NASA-3D-Resources |
 | starshipwright | library | MIT | JS | npm 1.1.2 2020-12-22; repo 2024-11-15 | 2D top-down ship sprites only (silhouettes) | reference | https://github.com/joseprio/starshipwright |
 | Kenney 3D kits | asset-pack | CC0 | GLB/FBX/OBJ | site checked 2026-12-17 | Car, Toy Car, Racing, Train, Watercraft, Pirate, Space, Space Station, Modular Space, Furniture, Food, Survival, Factory, Tower Defense, Minigolf, Platformer, Prototype, Blaster, Holiday, Castle, Retro Fantasy, Mini Arcade/Shop/Arena kits | wrap | https://kenney.nl/assets/category:3D |
-| Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 
 ### scifi-ground — Sci-fi ground vehicles
 Method: generator (+ one-off); Reuse the greeble grammar on car/truck chassis; mech is rigged.
@@ -618,7 +618,7 @@ Signature/hard parts: Keep game-stylised; era sets (flintlock to modern).
 |---|---|---|---|---|---|---|---|
 | Kenney 3D kits | asset-pack | CC0 | GLB/FBX/OBJ | site checked 2026-12-17 | Car, Toy Car, Racing, Train, Watercraft, Pirate, Space, Space Station, Modular Space, Furniture, Food, Survival, Factory, Tower Defense, Minigolf, Platformer, Prototype, Blaster, Holiday, Castle, Retro Fantasy, Mini Arcade/Shop/Arena kits | wrap | https://kenney.nl/assets/category:3D |
 | The Met Open Access (incl. 3D models) | dataset | CC0 | images, data, GLB | 100+ 3D models announced 2026-02-26; 492K+ CC0 images | arms & armor, furniture, instruments, regalia with measured dimensions | wrap | https://www.metmuseum.org/hubs/open-access |
-| Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 
 ### scifi-weapons — Sci-fi weapons
 Method: kit (+ shader); Same modular part kit with sci-fi parts; energy blade and beams as shaders.
@@ -627,7 +627,7 @@ Signature/hard parts: Emissive and glow consistency.
 | Ref | Kind | Licence | Runtime/lang | Status (last release/commit, date) | Covers | Use (port / wrap / reference / avoid) | URL |
 |---|---|---|---|---|---|---|---|
 | Kenney 3D kits | asset-pack | CC0 | GLB/FBX/OBJ | site checked 2026-12-17 | Car, Toy Car, Racing, Train, Watercraft, Pirate, Space, Space Station, Modular Space, Furniture, Food, Survival, Factory, Tower Defense, Minigolf, Platformer, Prototype, Blaster, Holiday, Castle, Retro Fantasy, Mini Arcade/Shop/Arena kits | wrap | https://kenney.nl/assets/category:3D |
-| Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 
 ### magic-items — Magic items
 Method: generator (+ shader); Staff/wand by sweep with ornament kit; spellbook box generator; runes as decals; glow shaders.
@@ -931,7 +931,7 @@ Consistent style sets for weapons, vehicles, ships and furniture. An Age of Empi
 | `polygonjs` | Polygonjs | tool | repo LICENSE MIT (2019-23) but npm 1.5.98 declares PolyForm Shield (flag) | JS (three.js) node editor | npm 1.5.98, 2025-07-10; repo 2026-08-08 | node-based procedural geometry for three.js | reference | https://github.com/polygonjs/polygonjs |
 | `polyhaven` | Poly Haven models | asset-pack | CC0 | glTF/blend | site checked 2026-12-17 | scanned/modelled furniture, props, food, tools | wrap | https://polyhaven.com/models |
 | `procthor` | ProcTHOR (Deitke et al., NeurIPS 2022) | library | Apache-2.0 (code) | Python (AI2-THOR/Unity) | repo commit 2022-12-14 (stale) | house floor plans from room specs + rule-based object placement | port | https://github.com/allenai/procthor |
-| `quaternius` | Quaternius packs | asset-pack | Quaternius Asset License v1.0: no redistribution even modified (flag) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
+| `quaternius` | Quaternius packs | asset-pack | CC0 per pack page (corrected 2026-12-17: QAL covers only assets released under it) | GLB/FBX | site checked 2026-12-17 | cars, trains, ships, tanks, spaceships, furniture, guns, platformer kits | avoid | https://quaternius.com/license.html |
 | `react-planner` | react-planner | library | MIT | JS (React + three.js) | commit 2019-11-04 (stale) | floor plan editor with catalog of parametric items (doors, windows, furniture) | reference | https://github.com/cvdlab/react-planner |
 | `replicad` | replicad | library | MIT (wraps opencascade.js: LGPL-2.1) | JS/TS (OCCT WASM) | v1.2.2, 2026-12-09 (npm); repo 2026-12-09 | B-rep fillets, chamfers, lofts, sweeps, revolve, shell; STEP/STL out | wrap | https://github.com/sgenoud/replicad |
 | `robot-descriptions` | robot_descriptions.py | dataset | Apache-2.0 list; each robot model has its own licence (check) | Python index of URDF/MJCF | commit 2026-12-15 | index of 100+ arm/mobile robot models (UR, Franka, KUKA ...) | wrap | https://github.com/robot-descriptions/robot_descriptions.py |
