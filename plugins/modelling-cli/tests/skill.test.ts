@@ -11,7 +11,7 @@ import {describe, expect, it} from 'vitest'
 import {validateParams} from '@threepipe/plugin-modelling'
 import {NodeSession} from '../src/node/NodeSession'
 import {COOKBOOK} from '../src/skill/cookbook'
-import {renderMarketplace, renderPluginManifest, renderSkill, SkillCommandInfo} from '../src/skill/generate'
+import {renderCommandReference, renderCookbook, renderMarketplace, renderPluginManifest, renderSkill, SkillCommandInfo} from '../src/skill/generate'
 import modellingPackage from '../../modelling/package.json'
 
 const ROOT = resolve(__dirname, '../../..')
@@ -44,13 +44,23 @@ describe('SKILL.md cookbook', () => {
 })
 
 describe('generated files', () => {
-    it('match the committed SKILL.md and .claude-plugin (run npm run modelling:skill)', () => {
+    it('match the committed SKILL.md, its references and .claude-plugin (run npm run modelling:skill)', () => {
         const s = new NodeSession()
         const commands = s.modelling.describeCommands() as SkillCommandInfo[]
         s.dispose()
         const v = modellingPackage.version
         expect(readFileSync(resolve(ROOT, 'skills/threepipe-modelling/SKILL.md'), 'utf8')).toBe(renderSkill(commands, v))
+        expect(readFileSync(resolve(ROOT, 'skills/threepipe-modelling/references/cookbook.md'), 'utf8')).toBe(renderCookbook(v))
+        expect(readFileSync(resolve(ROOT, 'skills/threepipe-modelling/references/commands.md'), 'utf8')).toBe(renderCommandReference(commands, v))
         expect(readFileSync(resolve(ROOT, '.claude-plugin/plugin.json'), 'utf8')).toBe(renderPluginManifest(v))
         expect(readFileSync(resolve(ROOT, '.claude-plugin/marketplace.json'), 'utf8')).toBe(renderMarketplace(v))
+    })
+
+    it('keep SKILL.md short (the Agent Skills spec: under about 5k tokens; detail goes in references/)', () => {
+        const s = new NodeSession()
+        const commands = s.modelling.describeCommands() as SkillCommandInfo[]
+        s.dispose()
+        // about 4 characters a token for English and code
+        expect(renderSkill(commands, modellingPackage.version).length).toBeLessThan(20000)
     })
 })

@@ -9,7 +9,7 @@ import {mkdir, writeFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import {ThreeViewer} from 'threepipe'
 import {NodeSession} from './node/NodeSession'
-import {renderMarketplace, renderPluginManifest, renderSkill, SkillCommandInfo} from './skill/generate'
+import {renderCommandReference, renderCookbook, renderMarketplace, renderPluginManifest, renderSkill, SkillCommandInfo} from './skill/generate'
 import modellingPackage from '../../modelling/package.json'
 
 quietViewerConsole(ThreeViewer as never)
@@ -22,10 +22,14 @@ const commands = session.modelling.describeCommands() as SkillCommandInfo[]
 session.dispose()
 const version = modellingPackage.version
 const skillDir = join(root, 'skills', 'threepipe-modelling')
-await mkdir(skillDir, {recursive: true})
+await mkdir(join(skillDir, 'references'), {recursive: true})
 await mkdir(join(root, '.claude-plugin'), {recursive: true})
-await writeFile(join(skillDir, 'SKILL.md'), renderSkill(commands, version))
-await writeFile(join(root, '.claude-plugin', 'plugin.json'), renderPluginManifest(version))
-await writeFile(join(root, '.claude-plugin', 'marketplace.json'), renderMarketplace(version))
-process.stdout.write(JSON.stringify({ok: true, commands: commands.length, version,
-    wrote: [join(skillDir, 'SKILL.md'), join(root, '.claude-plugin', 'plugin.json'), join(root, '.claude-plugin', 'marketplace.json')]}) + '\n')
+const files: [string, string][] = [
+    [join(skillDir, 'SKILL.md'), renderSkill(commands, version)],
+    [join(skillDir, 'references', 'cookbook.md'), renderCookbook(version)],
+    [join(skillDir, 'references', 'commands.md'), renderCommandReference(commands, version)],
+    [join(root, '.claude-plugin', 'plugin.json'), renderPluginManifest(version)],
+    [join(root, '.claude-plugin', 'marketplace.json'), renderMarketplace(version)],
+]
+for (const [file, text] of files) await writeFile(file, text)
+process.stdout.write(JSON.stringify({ok: true, commands: commands.length, version, wrote: files.map(f => f[0])}) + '\n')
