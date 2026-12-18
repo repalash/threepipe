@@ -539,12 +539,15 @@ void mx_tangent_frame(vec3 pos, vec3 N, vec2 uv, out vec3 T, out vec3 B) {
                 'mxv_Pworld = ( modelMatrix * mxWorldPosition ).xyz;')
         }
         if (g.has('Nobject')) lines.push('mxv_Nobject = normal;')
-        if (g.has('Nworld')) lines.push(`mxv_Nworld = inverseTransformDirection( ${this.unlit ? 'normalMatrix * normal' : 'transformedNormal'}, viewMatrix );`)
+        // view to world space as three.js inverseTransformDirection (common), written out: the G-buffer vertex shader has
+        // no <common>
+        const toWorld = (v: string) => `normalize( ( vec4( ${v}, 0.0 ) * viewMatrix ).xyz )`
+        if (g.has('Nworld')) lines.push(`mxv_Nworld = ${toWorld(this.unlit ? 'normalMatrix * normal' : 'transformedNormal')};`)
         if (['Tobject', 'Tworld', 'Bobject', 'Bworld'].some(n => g.has(n))) {
             lines.push('#ifdef USE_TANGENT')
             if (g.has('Tobject') || g.has('Bobject')) lines.push('mxv_Tobject = tangent.xyz;')
             // as mxv_Nworld: the tangent of defaultnormal_vertex, with the batching, instancing and skinning transforms
-            if (g.has('Tworld') || g.has('Bworld')) lines.push(this.unlit ? 'mxv_Tworld = normalize( ( modelMatrix * vec4( tangent.xyz, 0.0 ) ).xyz );' : 'mxv_Tworld = inverseTransformDirection( transformedTangent, viewMatrix );')
+            if (g.has('Tworld') || g.has('Bworld')) lines.push(this.unlit ? 'mxv_Tworld = normalize( ( modelMatrix * vec4( tangent.xyz, 0.0 ) ).xyz );' : `mxv_Tworld = ${toWorld('transformedTangent')};`)
             lines.push('mxv_tangentW = tangent.w;', '#endif')
         }
         if (g.has('uv0')) lines.push('mxv_uv0 = mx_texcoord( uv );')

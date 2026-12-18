@@ -82,7 +82,7 @@ Done: Stage 1 and Stage 2, the `materialx-load` example. Changes from the plan a
   `ZipLoader` hung on data that is not a zip (separate commit, root CHANGELOG).
 
 Known limits (also on the docs page): a procedural `displacement` is not applied (warned), `geompropvalue` uses its
-default (warned), `transform*` nodes ignore instancing, the G-buffer normal of a generated normal.
+default (warned), `transform*` nodes ignore instancing.
 
 ## Checks
 
@@ -135,11 +135,13 @@ To do: the full library on a GPU host, the V orientation, then the next outliers
 ## Follow-ups (not in this PR)
 
 - glTF extension for the graph (or read and write `NEEDLE_materials_mtlx`), baking procedural graphs to textures for
-  glTF export and WebGPU, the node version for `WebGPURenderer` (#301), units (`unittype`), `<UDIM>`, `xi:include`,
-  GBuffer normals of generated normal graphs.
-- **G-buffer pass (core PR).** `GBufferMaterial` registers the extensions of the source material, but the extension
-  callbacks get the GBufferMaterial, so the flags of the source (`colorMapRGB`, `texcoords`) and its program are not
-  applied there: an RGBA map under MASK cuts depth and normals by its file alpha, the maps are not flipped in V on glTF
-  meshes, and generated normals are missing. The variant key of `GBufferPlugin` compares extension uuids only, not
-  `computeCacheKey` of the source. Fix in a separate core PR: GBufferMaterial exposes the source material of the draw,
-  the variant key adds the extension cache keys, then the extension accepts GBufferMaterial (Codex finding on #316).
+  glTF export and WebGPU, the node version for `WebGPURenderer` (#301), units (`unittype`), `<UDIM>`, `xi:include`.
+- **G-buffer pass (done).** Codex finding on #316: the extension was not applied in the G-buffer pass (an RGBA map
+  under MASK cut depth and normals by its file alpha, no V flip, no generated normal). Core part in #325 (merged):
+  `GBufferMaterial.sourceMaterial`, and the variant key with the extensions' cache keys. Here: the extension accepts
+  `GBufferMaterial` and reads the source in every callback; there it sets the generated opacity (before the alpha test)
+  and normal (after `normal_fragment_maps`), the colour map as rgb, the zero normal map samples (not the clearcoat
+  chunk, which the G-buffer shader does not have) and the uv flip; the vertex code goes before `#glMarker
+  beforeOutput` (no `fog_vertex`), and `inverseTransformDirection` is written out (no `<common>`). Checked by
+  `materialx g-buffer` (e2e, the G-buffer read back) and the node compile test, which draws every material through
+  its G-buffer variant too (698 nodedefs, 0 shader errors).

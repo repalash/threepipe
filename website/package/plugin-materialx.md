@@ -99,6 +99,10 @@ MaterialX reads texture coordinates with (0, 0) at the bottom left of the images
 
 glTF export saves `uvOrigin` in the extras of the primitives (`bottom-left` for a geometry with uvs that does not have it), so a geometry keeps its origin when loaded again.
 
+### G-buffer
+
+The G-buffer pass (`GBufferPlugin`: depth, normals and flags for SSAO, SSR, depth of field and others) draws each object with a `GBufferMaterial`, which registers the extension too and reads the object's material from `sourceMaterial`. The depth and normals match the render: a generated opacity cuts the depth under the alpha test (MASK), a generated normal is the normal of the G-buffer, the colour map's alpha cuts nothing (`colorMapRGB`), a normal map sample of (0, 0, 0) is flat, and the texture coordinates flip on a glTF mesh. The other targets (colour, roughness, emission and the rest) are not in the G-buffer.
+
 ## Procedural graphs
 
 Any other input (a noise, a pattern, a ramp, math on textures, a texture in a colour space the GPU does not decode) is compiled to GLSL, as MaterialX ShaderGen does for `genglsl`:
@@ -133,5 +137,4 @@ Every node of the MaterialX 1.39.6 library with a value output is compiled in Ch
 - `geompropvalue` (named geometry attributes): its default is used, with a warning.
 - MaterialX `units`, `<UDIM>` file names, `xi:include`, MaterialX lights and BSDF graphs.
 - `transform*` nodes with instanced meshes (the instance matrix is not used).
-- The G-buffer pass (`GBufferPlugin`: depth and normals for SSAO, SSR and others) draws the material without the extension: no generated normal, no V flip of the maps on a glTF mesh, and the alpha of a `colorMapRGB` map is used for the alpha test. A core change gives the extensions the source material in that pass.
 - `WebGPURenderer`: three.js has its own `MaterialXLoader` there (TSL nodes).

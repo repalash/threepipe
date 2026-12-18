@@ -122,13 +122,16 @@ describe('MxGlslGenerator', () => {
         expect(program.vertexPars).toContain('varying vec3 mxv_Pworld;')
         expect(program.vertexMain).toContain('mxv_Pworld = ')
         expect(program.fragmentMain).toContain('mx_Nworld')
+        // three.js inverseTransformDirection written out: the G-buffer vertex shader has no <common>
+        expect(program.vertexMain).toContain('mxv_Nworld = normalize( ( vec4( transformedNormal, 0.0 ) * viewMatrix ).xyz );')
+        expect(program.vertexMain).not.toContain('inverseTransformDirection')
     })
 
     it('reads the world space tangent from the tangent of defaultnormal_vertex (instancing, batching, skinning)', () => {
         const {program} = compile(surfaceDoc(`
   <tangent name="tw" type="vector3"><input name="space" type="string" value="world" /></tangent>
   <convert name="n" type="color3"><input name="in" type="vector3" nodename="tw" /></convert>`))
-        expect(program.vertexMain).toContain('mxv_Tworld = inverseTransformDirection( transformedTangent, viewMatrix );')
+        expect(program.vertexMain).toContain('mxv_Tworld = normalize( ( vec4( transformedTangent, 0.0 ) * viewMatrix ).xyz );')
         expect(program.vertexMain).not.toContain('modelMatrix * vec4( tangent.xyz')
     })
 
@@ -402,6 +405,105 @@ describe('MaterialXLoader with generated targets', () => {
         ext.onObjectRender!(gltfMesh, plain, renderer)
         expect(ext.uvTopLeftUniform.value).toBe(0)
         expect(resets).toBe(2)
+    })
+
+    it('applies to the GBufferMaterial drawing the material (G-buffer pass): its opacity and normal, read from sourceMaterial', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="i" type="color3"><input name="file" type="filename" value="c.png" /></image>
+  <image name="ai" type="float"><input name="file" type="filename" value="a.png" /></image>
+  <texcoord name="tc" type="vector2" />
+  <extract name="v" type="float"><input name="in" type="vector2" nodename="tc" /><input name="index" type="integer" value="1" /></extract>
+  <multiply name="a" type="float"><input name="in1" type="float" nodename="ai" /><input name="in2" type="float" nodename="v" /></multiply>
+  <normal name="nw" type="vector3"><input name="space" type="string" value="world" /></normal>
+  <add name="t" type="vector3"><input name="in1" type="vector3" nodename="nw" /><input name="in2" type="vector3" value="1, 0, 0" /></add>
+  <normalize name="n" type="vector3"><input name="in" type="vector3" nodename="t" /></normalize>
+  <gltf_pbr name="ss" type="surfaceshader"><input name="base_color" type="color3" nodename="i" /><input name="alpha_mode" type="integer" value="1" /><input name="alpha" type="float" nodename="a" /><input name="normal" type="vector3" nodename="n" /></gltf_pbr>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: false, colorMapRGB: true, texcoords: true})
+        const ext = new mx.MaterialXMaterialExtension()
+        const gb = new tp.GBufferMaterial()
+        expect(ext.isCompatible!(gb)).toBe(true)
+        // the materials of DepthBufferPlugin and NormalBufferPlugin: no source material, other shaders
+        const depth = new tp.ShaderMaterial2()
+        depth.userData.isGBufferMaterial = true
+        expect(ext.isCompatible!(depth)).toBe(false)
+
+        gb.sourceMaterial = m
+        // the program of the source: GBufferPlugin makes a variant per key
+        expect(ext.computeCacheKey!(gb)).toBe(ext.computeCacheKey!(m))
+        expect(ext.computeCacheKey!(gb)).toContain(':colorMapRGB')
+        const program = mx.mxCompileMaterial(m.userData._materialX.document, 'm')!.program!
+        expect(ext.parsVertexSnippet!(undefined as any, gb)).toBe(program.vertexPars)
+        expect(ext.parsFragmentSnippet!(undefined as any, gb)).toBe(program.fragmentPars)
+        expect(program.targets.opacity && program.targets.normal).toBeTruthy()
+        expect(program.samplers.length).toBeGreaterThan(0)
+
+        const shader = {vertexShader: gb.vertexShader, fragmentShader: gb.fragmentShader, uniforms: {}} as any
+        const warn = console.warn
+        const warnings: string[] = []
+        console.warn = (...a: any[]) => { warnings.push(a.join(' ')) }
+        try {
+            ext.shaderExtender!(shader, gb, undefined as any)
+        } finally {
+            console.warn = warn
+        }
+        expect(warnings).toEqual([])
+        const vs: string = shader.vertexShader, frag: string = shader.fragmentShader
+        // the vertex code at the end (the G-buffer shader has no fog_vertex), the maps' uvs through mx_texcoord
+        expect(vs.indexOf(program.vertexMain)).toBeGreaterThan(vs.indexOf('#include <project_vertex>'))
+        expect(vs.indexOf(program.vertexMain)).toBeLessThan(vs.indexOf('#glMarker beforeOutput'))
+        expect(vs).toContain('vMapUv = ( mapTransform * vec3( mx_texcoord( MAP_UV ), 1 ) ).xy;')
+        expect(shader.uniforms.mx_uv_top_left).toBe(ext.uvTopLeftUniform)
+        // the opacity before the alpha test, the normal after the normal maps, flipped on back faces; no other target
+        expect(frag.indexOf('diffuseColor.a = mx_out_opacity;')).toBeGreaterThan(-1)
+        expect(frag.indexOf('diffuseColor.a = mx_out_opacity;')).toBeLessThan(frag.indexOf('#include <alphatest_fragment>'))
+        const normal = frag.indexOf('normal = faceDirection * normalize( ( viewMatrix * vec4( mx_out_normal, 0.0 ) ).xyz );')
+        expect(normal).toBeGreaterThan(frag.indexOf('#include <normal_fragment_maps>'))
+        expect(normal).toBeLessThan(frag.indexOf('#glMarker beforeOutput'))
+        expect(frag).not.toContain('= mx_out_color')
+        expect(frag).not.toContain('roughnessFactor')
+        // the colour map read as rgb: its alpha does not cut the depth
+        expect(frag).toContain('diffuseColor.rgb *= sampledDiffuseColor.rgb; // as mx_image_color3')
+        // the textures of the generated code are the source's, read at each bind (the draw's source)
+        const sampler = shader.uniforms[program.samplers[0].name]
+        expect(sampler.value).toBe(m.userData._materialX.textures[mx.mxSamplerKey(program.samplers[0])])
+        expect(sampler.value).toBeTruthy()
+        gb.sourceMaterial = undefined
+        expect(sampler.value).toBe(null)
+    })
+
+    it('patches the zero normal map samples in the G-buffer, without the clearcoat chunk it does not have', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="i" type="vector3"><input name="file" type="filename" value="n.png" /></image>
+  <normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="i" /></normalmap>
+  <standard_surface name="ss" type="surfaceshader"><input name="normal" type="vector3" nodename="nm" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(mx.getMaterialXFlags(m).flatZeroNormals).toBe(true)
+        const ext = new mx.MaterialXMaterialExtension()
+        const gb = new tp.GBufferMaterial()
+        gb.sourceMaterial = m
+        const shader = {vertexShader: gb.vertexShader, fragmentShader: gb.fragmentShader, uniforms: {}} as any
+        const warn = console.warn
+        const warnings: string[] = []
+        console.warn = (...a: any[]) => { warnings.push(a.join(' ')) }
+        try {
+            ext.shaderExtender!(shader, gb, undefined as any)
+        } finally {
+            console.warn = warn
+        }
+        expect(warnings).toEqual([])
+        expect(shader.fragmentShader).toContain('mapN = dot( mapN, mapN ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : mapN * 2.0 - 1.0; // as mx_normalmap')
+        expect(shader.fragmentShader).not.toContain('clearcoatMapN')
     })
 
     it('reads the texture coordinates of generated code through mx_texcoord', () => {

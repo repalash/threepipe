@@ -20,13 +20,15 @@ interface ChunkPatch {
     chunk: string
     line: string
     patched: string
+    /** Only physical shaders include the chunk: skipped where it is not included (the G-buffer shader) */
+    physicalChunk?: boolean
 }
 
 /** The tangent space normal map read of a three.js chunk, with the check of `mx_normalmap` for a sample of (0, 0, 0) */
-function normalMapPatch(chunk: string, v: string, map: string): ChunkPatch {
+function normalMapPatch(chunk: string, v: string, map: string, physicalChunk?: boolean): ChunkPatch {
     const uv = 'v' + map[0].toUpperCase() + map.slice(1) + 'Uv'
     return {
-        chunk,
+        chunk, physicalChunk,
         line: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz * 2.0 - 1.0;`,
         patched: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz;\n\t${v} = dot( ${v}, ${v} ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : ${v} * 2.0 - 1.0; // as mx_normalmap`,
     }
@@ -41,15 +43,16 @@ function normalMapPatch(chunk: string, v: string, map: string): ChunkPatch {
 const chunkPatches: Record<'flatZeroNormals' | 'colorMapRGB', {physical: boolean, patches: ChunkPatch[]}> = {
     flatZeroNormals: {physical: true, patches: [
         normalMapPatch('normal_fragment_maps', 'mapN', 'normalMap'),
-        normalMapPatch('clearcoat_normal_fragment_maps', 'clearcoatMapN', 'clearcoatNormalMap'),
+        normalMapPatch('clearcoat_normal_fragment_maps', 'clearcoatMapN', 'clearcoatNormalMap', true),
     ]},
     colorMapRGB: {physical: false, patches: [
         {chunk: 'map_fragment', line: 'diffuseColor *= sampledDiffuseColor;', patched: 'diffuseColor.rgb *= sampledDiffuseColor.rgb; // as mx_image_color3'},
     ]},
 }
 
-function patchChunks(fs: string, flag: string, patches: ChunkPatch[]) {
-    for (const {chunk, line, patched} of patches) {
+function patchChunks(fs: string, flag: string, patches: ChunkPatch[], gbuffer: boolean) {
+    for (const {chunk, line, patched, physicalChunk} of patches) {
+        if (gbuffer && physicalChunk) continue
         // the chunk may be in the shader already (another extension put it there)
         fs = fs.replace(`#include <${chunk}>`, () => (ShaderChunk as Record<string, string>)[chunk])
         if (fs.includes(line)) fs = fs.replace(line, () => patched)
@@ -70,6 +73,19 @@ function patchUvVertex(vs: string) {
         return vs
     }
     return vs.replace('#include <uv_vertex>', () => patched)
+}
+
+/**
+ * The material whose MaterialX settings a draw uses: the object's material in the G-buffer pass, where the extension is
+ * registered on a `GBufferMaterial` drawing it (`sourceMaterial`), else the material itself
+ */
+function sourceOf(material: IMaterial): IMaterial {
+    return material.sourceMaterial ?? material
+}
+
+/** A `GBufferMaterial` (GBufferPlugin): only the targets that change its depth and normal apply, see `_addGenerated` */
+function isGBuffer(material: IMaterial) {
+    return (material as {isGBufferMaterial?: boolean}).isGBufferMaterial === true
 }
 
 /** The uv origin of the geometry of an object, see `IGeometryUserData.uvOrigin` */
@@ -118,6 +134,11 @@ const uniformTargets: Partial<Record<MxTarget, [type: string, name: string]>> = 
  * the texture coordinates are flipped in V on a glTF mesh (`mx_uv_top_left`, see {@link MX_TEXCOORD_GLSL}).
  *
  * The code is generated once per document and material (see {@link mxCompileMaterial}) and is the program cache key.
+ *
+ * In the G-buffer pass (`GBufferPlugin`), it is registered on the `GBufferMaterial` that draws the object, and reads the
+ * settings of the object's material (`sourceMaterial`): the opacity (for the alpha test) and the normal targets, the
+ * colour map read as rgb, the zero normal map samples and the texture coordinates flip apply there too, so the depth and
+ * normals match the render.
  */
 export class MaterialXMaterialExtension implements MaterialExtension {
     /** Seconds, for the `time` node; set by the plugin */
@@ -125,9 +146,9 @@ export class MaterialXMaterialExtension implements MaterialExtension {
     /** Frame number, for the `frame` node: the frames the timeline ran; set by the plugin */
     readonly frameUniform = {value: 0}
     priority = -10 // after the other extensions: the targets are the final values
-    // not GBufferMaterial: its extension callbacks get the GBufferMaterial, not the source material of the draw, so the
-    // flags and the program of the source cannot be read there yet (see PLAN.md, G-buffer pass)
-    isCompatible = (material: IMaterial) => !!((material as any).isMeshPhysicalMaterial || (material as any).isMeshBasicMaterial)
+    // GBufferMaterial: the G-buffer pass, with the object's material as `sourceMaterial` (not the other materials with
+    // `userData.isGBufferMaterial`, as DepthBufferPlugin's: they have no source material and other shaders)
+    isCompatible = (material: IMaterial) => !!((material as any).isMeshPhysicalMaterial || (material as any).isMeshBasicMaterial || isGBuffer(material))
     /** Set by MaterialExtender */
     __setDirty?: () => void
     /**
@@ -158,9 +179,10 @@ export class MaterialXMaterialExtension implements MaterialExtension {
     private readonly _uvTopLeft = new WeakMap<IMaterial, number>()
 
     onObjectRender = (object: IObject3D, material: IMaterial, renderer: IWebGLRenderer) => {
-        const p = this._compiled(material)?.program
+        const source = sourceOf(material)
+        const p = this._compiled(source)?.program
         if (p && (p.usesTime || p.usesFrame)) this.usesTime = true
-        if (p || getMaterialXFlags(material).texcoords) {
+        if (p || getMaterialXFlags(source).texcoords) {
             const v = isUvTopLeft(object) ? 1 : 0
             this.uvTopLeftUniform.value = v
             // three.js uploads the uniforms of a material when another material was drawn before it: for two meshes of
@@ -173,42 +195,56 @@ export class MaterialXMaterialExtension implements MaterialExtension {
     }
 
     computeCacheKey = (material: IMaterial) => {
-        const flags = getMaterialXFlags(material)
-        return (this._compiled(material)?.key ?? '') + Object.keys(chunkPatches).filter(f => flags[f as keyof MxMaterialFlags]).map(f => ':' + f).join('') +
+        const source = sourceOf(material)
+        const flags = getMaterialXFlags(source)
+        return (this._compiled(source)?.key ?? '') + Object.keys(chunkPatches).filter(f => flags[f as keyof MxMaterialFlags]).map(f => ':' + f).join('') +
             (flags.texcoords ? ':texcoords' : '')
     }
 
     parsVertexSnippet = (_?: unknown, material?: IMaterial) => {
-        const p = material && this._compiled(material)?.program
+        const source = material && sourceOf(material)
+        const p = source && this._compiled(source)?.program
         if (p) return p.vertexPars // with mx_texcoord
-        return material && getMaterialXFlags(material).texcoords ? MX_TEXCOORD_GLSL : ''
+        return source && getMaterialXFlags(source).texcoords ? MX_TEXCOORD_GLSL : ''
     }
 
-    parsFragmentSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.fragmentPars ?? ''
+    parsFragmentSnippet = (_?: unknown, material?: IMaterial) => (material && this._compiled(sourceOf(material))?.program!.fragmentPars) ?? ''
 
     shaderExtender = (shader: MaterialExtensionShader, material: IMaterial) => {
-        const physical = !!(material as any).isMeshPhysicalMaterial
-        const c = this._compiled(material)
-        if (c?.program) this._addGenerated(shader, material, c.program, physical)
+        const source = sourceOf(material)
+        const gbuffer = isGBuffer(material)
+        // the physical targets and chunk patches: the source is physical in the G-buffer pass too (its normal map)
+        const physical = !!(source as any).isMeshPhysicalMaterial
+        const c = this._compiled(source)
+        if (c?.program) this._addGenerated(shader, material, c.program, physical, gbuffer)
         // after the generated code: it goes before the includes of the chunks, which the patches expand
-        const flags = getMaterialXFlags(material)
+        const flags = getMaterialXFlags(source)
         for (const [flag, patch] of Object.entries(chunkPatches)) {
-            if (flags[flag as keyof MxMaterialFlags] && (physical || !patch.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, patch.patches)
+            if (flags[flag as keyof MxMaterialFlags] && (physical || !patch.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, patch.patches, gbuffer)
         }
         if (flags.texcoords) shader.vertexShader = patchUvVertex(shader.vertexShader)
         if (flags.texcoords || c?.program) shader.uniforms.mx_uv_top_left = this.uvTopLeftUniform
     }
 
-    private _addGenerated(shader: MaterialExtensionShader, material: IMaterial, p: MxGlslProgram, physical: boolean) {
-        shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>', p.vertexMain + '\n', {prepend: true})
+    /**
+     * The generated code, and each target after the chunk that computes it. `material` is the material of the shader:
+     * the object's material, or the `GBufferMaterial` drawing it (`gbuffer`), whose shader has the depth and normal
+     * chunks only: there the opacity (before the alpha test) and the normal (after `normal_fragment_maps`) are set.
+     */
+    private _addGenerated(shader: MaterialExtensionShader, material: IMaterial, p: MxGlslProgram, physical: boolean, gbuffer: boolean) {
+        // the G-buffer vertex shader has no fog_vertex: at its end, after project_vertex, as fog_vertex
+        shader.vertexShader = shaderReplaceString(shader.vertexShader, gbuffer ? '#glMarker beforeOutput' : '#include <fog_vertex>', p.vertexMain + '\n', {prepend: true})
         let fs = shaderReplaceString(shader.fragmentShader, '#include <map_fragment>', p.fragmentMain + '\n', {prepend: true})
         const t = p.targets
         const before = (chunk: string, code: string) => {
             fs = shaderReplaceString(fs, `#include <${chunk}>`, code + '\n', {prepend: true})
         }
-        if (t.color) before('alphamap_fragment', 'diffuseColor.rgb = mx_out_color;')
+        if (t.color && !gbuffer) before('alphamap_fragment', 'diffuseColor.rgb = mx_out_color;')
         if (t.opacity) before('alphatest_fragment', 'diffuseColor.a = mx_out_opacity;')
-        if (physical) {
+        if (gbuffer) {
+            // world to view space as transformDirection (the G-buffer shader has no <common>), flipped on back faces
+            if (t.normal) fs = shaderReplaceString(fs, '#glMarker beforeOutput', 'normal = faceDirection * normalize( ( viewMatrix * vec4( mx_out_normal, 0.0 ) ).xyz );\n', {prepend: true})
+        } else if (physical) {
             if (t.roughness) before('metalnessmap_fragment', 'roughnessFactor = mx_out_roughness;')
             if (t.metalness) before('normal_fragment_begin', 'metalnessFactor = mx_out_metalness;')
             if (t.normal) before('clearcoat_normal_fragment_begin', 'normal = faceDirection * transformDirection( mx_out_normal, viewMatrix );')
@@ -247,9 +283,10 @@ export class MaterialXMaterialExtension implements MaterialExtension {
 
         for (const s of p.samplers) {
             const key = mxSamplerKey(s)
-            // read at every bind: the userData can be replaced (deserialized, copied)
+            // read at every bind: the userData can be replaced (deserialized, copied), and a GBufferMaterial draws other
+            // objects' materials (its uniforms are uploaded at every draw, between onBeforeRender and onAfterRender)
             shader.uniforms[s.name] = {get value() {
-                return getMaterialXUserData(material)?.textures?.[key] ?? null
+                return getMaterialXUserData(sourceOf(material))?.textures?.[key] ?? null
             }} as any
         }
         if (p.usesTime) shader.uniforms.mx_time = this.timeUniform
