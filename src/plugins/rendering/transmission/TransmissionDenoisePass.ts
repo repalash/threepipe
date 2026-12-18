@@ -86,6 +86,8 @@ export class TransmissionDenoisePass {
 
     constructor(private readonly _renderer: RenderManager) {
         this.denoiser = new SpatioTemporalDenoiser()
+        // the glass is sampled at every pixel: the per-channel anti-lag catches a change of color behind it
+        this.denoiser.channelAntiLag = true
         this._normalDepthMaterial = new TransmissionNormalDepthMaterial()
     }
 

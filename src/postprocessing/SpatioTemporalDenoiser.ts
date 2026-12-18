@@ -198,6 +198,14 @@ export class SpatioTemporalDenoiser {
         debugView = 0
 
     /**
+     * The anti-lag also tests each color channel, so a change of color that keeps the luminance shortens the history.
+     * For a dense signal, where every pixel has a sample (TransmissionPlugin's rough glass); off for a sparse one (SSGI),
+     * where the noise of a 3x3 window of few hits is too low and the test drops the history in motion. Not used in
+     * reflection mode, which clamps the history per channel.
+     */
+    channelAntiLag = false
+
+    /**
      * Called when a setting changes, so the owner renders a new frame (SSGIPluginPass marks the viewer dirty).
      */
     onChange?: () => void
@@ -261,6 +269,7 @@ export class SpatioTemporalDenoiser {
             defines: {
                 ['PERSPECTIVE_CAMERA']: 1,
                 ['BYTE_HISTORY']: 0, // set in render
+                ['CHANNEL_ANTI_LAG']: 0, // set in render
                 ...reflection ? {['REFLECTION_MODE']: 1} : {},
             },
         }, 'tRaw', 'tHistColor', 'tHistMoments')
@@ -504,6 +513,11 @@ void main() {
         const prevND = view.prevNormalDepth
         // An 8-bit history cannot hold values above 1: the moments and the history length are stored scaled.
         const byteHistory = cur.texture.type === UnsignedByteType
+        const channelAntiLag = this.channelAntiLag ? 1 : 0
+        if (this.temporalPass.material.defines.CHANNEL_ANTI_LAG !== channelAntiLag) {
+            this.temporalPass.material.defines.CHANNEL_ANTI_LAG = channelAntiLag
+            this.temporalPass.material.needsUpdate = true
+        }
         if (this.temporalPass.material.defines.BYTE_HISTORY !== (byteHistory ? 1 : 0)) {
             this.temporalPass.material.defines.BYTE_HISTORY = byteHistory ? 1 : 0
             this.temporalPass.material.needsUpdate = true

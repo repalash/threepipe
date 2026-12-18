@@ -16,8 +16,13 @@ beforeAll(async() => {
 test('TransmissionPlugin, SSGI and SSR use threepipe\'s SpatioTemporalDenoiser', async() => {
     const {TransmissionDenoisePass} = await import('../../src/plugins/rendering/transmission/TransmissionDenoisePass')
     const renderManager = {createTarget: () => undefined, disposeTarget: () => undefined}
-    expect(new TransmissionDenoisePass(renderManager as any).denoiser).toBeInstanceOf(tp.SpatioTemporalDenoiser)
-    expect(new SSGIPluginPass('ssgi', () => undefined).denoiser).toBeInstanceOf(tp.SpatioTemporalDenoiser)
+    const transmission = new TransmissionDenoisePass(renderManager as any).denoiser
+    expect(transmission).toBeInstanceOf(tp.SpatioTemporalDenoiser)
+    // the per-channel anti-lag for the glass, sampled at every pixel; not for the sparse SSGI signal
+    expect(transmission.channelAntiLag).toBe(true)
+    const ssgi = new SSGIPluginPass('ssgi', () => undefined).denoiser
+    expect(ssgi).toBeInstanceOf(tp.SpatioTemporalDenoiser)
+    expect(ssgi.channelAntiLag).toBe(false)
     expect(new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser).toBeInstanceOf(tp.SpatioTemporalDenoiser)
 })
 
@@ -30,8 +35,9 @@ test('the passes that read depth and normals declare tNormalDepth and unpack it 
             expect(pass.material.fragmentShader).toContain('void getDepthNormal(')
         }
         expect(d.setGBufferUnpackExtension).toBeUndefined()
-        // the per-channel history test is in the shader for the non-reflection mode (GI, transmission)
+        // the per-channel history test is in the shader, off by default (SSGI, SSR)
         expect(d.temporalPass.material.fragmentShader).toContain('channelDisagreement')
+        expect(d.channelAntiLag).toBe(false)
         d.dispose()
     }
 })
