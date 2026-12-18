@@ -57,6 +57,7 @@ const {values: args} = parseArgs({options: {
     'skip-existing': {type: 'boolean', default: false}, // poly-haven-models: leave out the assets the catalog has (--api)
     'drop-sources': {type: 'boolean', default: false}, // poly-haven-models: delete each model's download once it is staged
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
+    kits: {type: 'string'}, // kenney: some kits only, by name (car-kit,furniture-kit)
 }})
 // v1.3.0: transmissive materials have KHR_materials_volume (upstream f5cf8a25), so their glass and water are solid
 const RESEARCH_TAG = 'v1.3.0'
@@ -292,6 +293,102 @@ function catalogNames(source) {
         next = page.next
     } while (next)
     return names
+}
+
+// ---- Kenney: every model of Kenney's 3D kits (CC0), one row each ----
+
+const KENNEY_KITS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'kenney-kits.json')
+const KENNEY_AUTHOR = {name: 'Kenney', role: 'author', kind: 'organisation', url: 'https://kenney.nl'}
+/** The files a model uses, by the order of the formats a kit has: the GLB, else glTF, else OBJ, else FBX */
+const KENNEY_FORMATS = ['glb', 'gltf', 'obj', 'fbx']
+const titleOf = stem => stem.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
+
+/** The files a model file uses, relative to its folder: a glTF's buffers and images, an OBJ's MTL and its maps */
+function usedFiles(file) {
+    const dir = path.dirname(file)
+    const ext = path.extname(file).slice(1).toLowerCase()
+    const local = uri => uri && !/^(data:|[a-z]+:\/\/)/i.test(uri) ? decodeURIComponent(uri) : undefined
+    if (ext === 'glb' || ext === 'gltf') {
+        let json
+        if (ext === 'gltf') json = JSON.parse(fs.readFileSync(file, 'utf8'))
+        else {
+            const b = fs.readFileSync(file)
+            json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'))
+        }
+        return [...json.buffers ?? [], ...json.images ?? []].map(x => local(x.uri)).filter(Boolean)
+    }
+    if (ext === 'obj') {
+        const libs = [...fs.readFileSync(file, 'utf8').matchAll(/^mtllib\s+(.+)$/gm)].map(m => m[1].trim()).filter(l => fs.existsSync(path.join(dir, l)))
+        const maps = libs.flatMap(l => [...fs.readFileSync(path.join(dir, l), 'utf8').matchAll(/^\s*(?:map_\w+|bump|disp|norm)\s+(?:-\S+\s+\S+\s+)*(.+)$/gm)].map(m => m[1].trim()))
+        return [...libs, ...maps]
+    }
+    // FBX: the images next to it (its texture paths are absolute paths of the maker's disk; loaders find them by name)
+    return fs.readdirSync(dir).filter(f => /\.(png|jpe?g|tga)$/i.test(f))
+}
+
+/**
+ * Kenney's 3D kits (CC0, https://kenney.nl), from the zips Kenney posted on OpenGameArt (kenney-kits.json: kenney.nl
+ * refuses scripts). One row per model, named <kit>-<model>, tagged `kit:kenney-<kit>`, with Kenney's preview image as
+ * its thumbnail until our render; each model's files (its GLB and the kit's colour map, or its OBJ, MTL and maps) in an
+ * a/ folder.
+ */
+function* kenney() {
+    const {kits} = JSON.parse(fs.readFileSync(KENNEY_KITS, 'utf8'))
+    const only = args.kits ? new Set(args.kits.split(',')) : undefined
+    for (const kit of limited(kits.filter(k => !only || only.has(k.kit)))) {
+        const root = path.join(args.src, 'kenney', kit.kit)
+        const zip = path.join(args.src, 'kenney', 'zips', decodeURIComponent(path.basename(new URL(kit.zip).pathname)))
+        try {
+            if (!fs.existsSync(zip)) {
+                fs.mkdirSync(path.dirname(zip), {recursive: true})
+                run('curl', '-sSLf', '-o', zip, kit.zip)
+            }
+            if (!fs.existsSync(path.join(root, 'raw'))) {
+                fs.mkdirSync(path.join(root, 'raw'), {recursive: true})
+                run('unzip', '-q', '-o', zip, '-d', path.join(root, 'raw'))
+                // a zip can store read-only files and folders; some disks (a mounted host folder) refuse the change: no matter there
+                try { run('chmod', '-R', 'u+rwX', path.join(root, 'raw')) } catch { /* left as unzipped */ }
+            }
+        } catch (e) {
+            failed.push({source: 'kenney', name: kit.kit, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
+            continue
+        }
+        const all = fs.readdirSync(path.join(root, 'raw'), {recursive: true, withFileTypes: true}).filter(f => f.isFile())
+            .map(f => path.join(f.parentPath, f.name))
+        const format = KENNEY_FORMATS.find(ext => all.some(f => f.toLowerCase().endsWith('.' + ext)))
+        const models = all.filter(f => f.toLowerCase().endsWith('.' + format)).sort()
+        // Kenney's image of each model: Previews/<model>.png, or in older kits Isometric/<model>_SW.png (one of four views)
+        const previews = new Map([
+            ...all.filter(f => /isometric\//i.test(f) && /_SW\.png$/i.test(f)).map(f => [path.parse(f).name.replace(/_SW$/i, '').toLowerCase(), f]),
+            ...all.filter(f => /previews?\//i.test(f) && /\.png$/i.test(f)).map(f => [path.parse(f).name.toLowerCase(), f]),
+        ])
+        for (const model of models) {
+            const stem = path.parse(model).name
+            const stage = path.join(root, 'models', slugOf(stem))
+            fs.rmSync(stage, {recursive: true, force: true})
+            fs.mkdirSync(stage, {recursive: true})
+            const used = [...new Set(usedFiles(model))].filter(rel => fs.existsSync(path.join(path.dirname(model), rel)))
+            for (const rel of [path.basename(model), ...used]) {
+                const dest = path.join(stage, rel)
+                if (!path.resolve(dest).startsWith(path.resolve(stage) + path.sep)) continue // a path outside the model's folder
+                fs.mkdirSync(path.dirname(dest), {recursive: true})
+                fs.copyFileSync(path.join(path.dirname(model), rel), dest)
+            }
+            const preview = previews.get(stem.toLowerCase())
+            const gltf = format === 'glb' || format === 'gltf'
+            yield {
+                source: 'kenney', name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
+                tags: [`kit:kenney-${kit.kit}`, 'kenney', 'low-poly'], license: 'CC0-1.0', authors: [KENNEY_AUTHOR],
+                source_url: kit.kenney, links: [], changes: null,
+                file: path.join(stage, path.basename(model)),
+                // a glTF with its files in a folder; an OBJ or FBX zipped with its files (addOther)
+                ...gltf ? {several: used.length > 0} : {extra: used},
+                images: preview ? [{file: preview, label: 'preview'}] : [], sourceThumb: true,
+            }
+            if (args['drop-sources']) fs.rmSync(stage, {recursive: true, force: true})
+        }
+        if (args['drop-sources']) fs.rmSync(path.join(root, 'raw'), {recursive: true, force: true})
+    }
 }
 
 /** Poly Haven models by id: the 2k glTF packed to one GLB with WebP textures, every resolution's glTF linked */
@@ -588,6 +685,13 @@ const ZIP_DATE = new Date('2026-01-01T00:00:00Z')
  * and what can be counted without loading it. The render page counts the rest. A copy goes to an a/ folder of its own
  * (`m.hosting` 'a': <out>/a/<id>/, a-folders.mjs) or, for the groups of before, the samples bucket (<out>/samples/).
  */
+/** The source's own image as a row's thumbnail until our render, which writes the same thumb-512.webp over it */
+async function sourceThumbnail(image, previews) {
+    fs.mkdirSync(path.join(args.out, previews), {recursive: true})
+    await sharp(image).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(args.out, previews, 'thumb-512.webp'))
+    return `${FILES}/${previews}/thumb-512.webp`
+}
+
 function addOther(m, fields) {
     const format = formatOf(m.file)
     const root = path.basename(m.file)
@@ -900,14 +1004,14 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
@@ -921,7 +1025,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -942,7 +1046,9 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // a linked zip is classified by the file in it (read), and published at its own url (file)
             if (!/\.(glb|gltf)$/i.test(read ?? file)) {
-                rows.push(addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields))
+                const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
+                if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
+                rows.push(row)
                 continue
             }
             const doc = await io.read(read ?? file)
@@ -957,7 +1063,8 @@ for (const [group, list] of Object.entries(groups)) {
             const root = doc.getRoot()
             // a GLB directly under its folder; the files of a glTF stay together, as in the source. A copy hosted in an a/
             // folder of its own (m.hosting 'a') is made in a staging folder first: its id comes from its files
-            const several = !linked && !pack && file.endsWith('.gltf')
+            // a glTF, or a GLB whose images are files next to it (withFiles: Kenney's kit colour map)
+            const several = !linked && !pack && (file.endsWith('.gltf') || !!withFiles)
             const aHosted = !linked && m.hosting === 'a'
             const modelPath = linked ? file.slice(SAMPLES.length + 1) : aHosted ? (several ? path.basename(file) : `${slugOf(path.parse(file).name)}.glb`) : several ?
                 `${m.folder}/${m.name}/${path.basename(path.dirname(file))}/${path.basename(file)}` : `${m.folder}/${slugOf(path.parse(file).name)}.glb`
@@ -1012,12 +1119,7 @@ for (const [group, list] of Object.entries(groups)) {
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
-            // the source's own image as the thumbnail until our render (which writes the same thumb-512.webp over it)
-            if (sourceThumb && images[0]) {
-                fs.mkdirSync(path.join(args.out, previews), {recursive: true})
-                await sharp(images[0].file).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(args.out, previews, 'thumb-512.webp'))
-                fields.thumb_url = `${FILES}/${previews}/thumb-512.webp`
-            }
+            if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
             rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
