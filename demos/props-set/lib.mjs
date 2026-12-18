@@ -115,6 +115,42 @@ export class Builder {
         return name
     }
 
+    /**
+     * A part of @threepipe/modelling-parts (the `part` command): `type` like 'fastener/bolt' or 'structure/rail',
+     * placed by `opts.position` and `opts.rotation` (Euler XYZ, radians). Standard parts (metres) get this build's LOD
+     * unless `params.lod` is given; product parts (`product/*`) take no LOD.
+     */
+    part(name, slot, type, params = {}, opts = {}) {
+        const withLod = type.startsWith('product/') ? params : {lod: this.lod, ...params}
+        this.run({op: 'part', type, name, params: withLod, ...(opts.position ? {position: opts.position} : {}), ...(opts.rotation ? {rotation: opts.rotation} : {})})
+        return this.add(name, slot, opts.closed ?? true)
+    }
+
+    /**
+     * A board (`timber/board`) filling the box from `min` to `max` (metres): its length on the box's longest axis,
+     * its thickness on the shortest, edges eased (`opts.round`, default 3 mm at LOD 0, sharp beyond). The same box
+     * as `box`, made as lumber.
+     */
+    board(name, slot, min, max, opts = {}) {
+        const size = [0, 1, 2].map(i => max[i] - min[i])
+        const order = [0, 1, 2].sort((a, c) => size[a] - size[c]) // thickness, width, length axes
+        const [ti, wi, li] = order
+        // the part's local axes: x width, y length, z thickness; a rotation sends them to the box's axes
+        const col = i => [0, 1, 2].map(k => (k === i ? 1 : 0))
+        const M = [col(wi), col(li), col(ti)] // columns
+        const det = M[0][0] * (M[1][1] * M[2][2] - M[2][1] * M[1][2]) - M[1][0] * (M[0][1] * M[2][2] - M[2][1] * M[0][2]) + M[2][0] * (M[0][1] * M[1][2] - M[1][1] * M[0][2])
+        if (det < 0) M[2] = M[2].map(v => -v) // keep it a rotation: flip the (symmetric) thickness axis
+        const m = (r, c) => M[c][r] // row r, column c
+        // three.js Euler XYZ from a rotation matrix (Euler.setFromRotationMatrix)
+        const ry = Math.asin(Math.max(-1, Math.min(1, m(0, 2))))
+        const rx = Math.abs(m(0, 2)) < 0.9999999 ? Math.atan2(-m(1, 2), m(2, 2)) : Math.atan2(m(2, 1), m(1, 1))
+        const rz = Math.abs(m(0, 2)) < 0.9999999 ? Math.atan2(-m(0, 1), m(0, 0)) : 0
+        const position = [0, 1, 2].map(i => i === li ? min[i] : (min[i] + max[i]) / 2) // the part's origin: one end, centred
+        const round = opts.round ?? (this.lod === 0 ? 3 * MM : 0)
+        return this.part(name, slot, 'timber/board', {thickness: size[ti], width: size[wi], length: size[li], edgeRadius: round},
+            {position, rotation: [rx, ry, rz], closed: opts.closed})
+    }
+
     /** An axis-aligned box from its min and max corners (metres). */
     box(name, slot, min, max, opts = {}) {
         const size = [0, 1, 2].map(i => max[i] - min[i])

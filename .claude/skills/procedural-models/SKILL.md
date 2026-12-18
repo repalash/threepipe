@@ -52,7 +52,8 @@ proportions eyeballed from perspective photos, details pasted on as flat sticker
 3. **Build**: one module per model, `demos/props-set/<id>/<id>.mjs`, exporting `meta` and `build(b)`. `b` is the
    `Builder` of `demos/props-set/lib.mjs`: it collects modelling commands (`box`, `cyl`, `lathe`, `prismX/Y/Z`,
    `cut`, `attach`, `moves`, `slides`) and the checks (`envelope`, `landmark`, `contact`, `touches`, `allowOverlap`,
-   `gapsUnder/Over`, `opening`, `budget`). `b.lod` is 0, 1 or 2. Metres, y up, origin on the ground at the centre of
+   `gapsUnder/Over`, `opening`, `budget`), plus `b.part` and `b.board` for standard parts (lumber, tubes, rails,
+   fasteners, hinges: prefer them to hand-built boxes). `b.lod` is 0, 1 or 2. Metres, y up, origin on the ground at the centre of
    the footprint, front +z. Only shared slots from `SLOTS`; an unknown colour is refused.
 4. **Check**: `node demos/props-set/run.mjs <id>` builds every LOD through the modelling CLI in Node, exports a GLB
    per LOD and scores the checks (`check-report.md`). Fix until all pass; re-run the earlier props after changing

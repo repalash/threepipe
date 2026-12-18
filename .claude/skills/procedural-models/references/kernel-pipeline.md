@@ -13,6 +13,14 @@ cp -r <this checkout>/demos/props-set demos/                                    
 
 `run.mjs` calls `plugins/modelling-cli/dist/cli.mjs` (the `npm run modelling` CLI) in Node: no browser, no GPU.
 
+## Standard parts
+
+Lumber, tubes, bent rails, posts, frames, fasteners, hinges, handles, knobs, glass, legs and feet are parts of
+`@threepipe/modelling-parts` (metres, sizes by name: `"2x6"`, `"M8"`, `"48.3x3.2"`, `"IPE 160"`; its README lists them).
+In a builder: `b.part(name, slot, type, params, {position, rotation})`, and `b.board(name, slot, min, max)` for a board
+filling a box (length on the longest axis, eased edges at LOD 0). Use a part instead of hand-built boxes and sweeps:
+the picnic table's 14 boards and the bike rack's hoop moved to parts with identical check numbers.
+
 ## Build and check one model
 
 ```bash
