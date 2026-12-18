@@ -239,6 +239,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ### Changed
 
+- **Breaking** [`@threepipe/plugin-gaussian-splatting`](https://threepipe.org/package/plugin-gaussian-splatting.html) 0.3.0 renders splats with [Spark](https://sparkjs.dev) 2.4 (bundled) in place of its own renderer, and loads `.spz`, `.splat`, `.ksplat`, `.sog` and splat `.ply` files. The viewer stops rendering when the splats are sorted, `ProgressivePlugin` converges, splats are pickable, have bounds for auto center and auto scale, and are saved in glTF as their URL. The `threeGaussianSplat` exports are removed (see the plugin's changelog)
 - `TransformControls2` and `PivotControls` do not listen to keys themselves now: their plugins register the keys (`actions`) in `viewer.actions`. An app that makes a gizmo without its plugin registers them: `viewer.actions.register(controls.actions)`
 - Uses ts-browser-helpers 0.23.0 (was 0.20.0). The dialogs of `viewer.dialog` with a UI plugin (`htmlDialogWrapper`: alert, confirm, prompt, choose) are modal `<dialog>` elements: the page behind an open dialog takes no click and no focus, and a close by the browser (Escape, the Android back gesture) resolves the dialog as its Escape does. They have the look of a Figma-like UI, a dark mode and CSS variables (`--dialog-*`) for an app's theme.
 - `ObjectPicker.setSelected` of a list switches the selection mode as its first item does (a list of objects after a material: object mode again), as a single item does

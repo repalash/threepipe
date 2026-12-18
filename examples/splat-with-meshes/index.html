@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gaussian Splats with Meshes</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/plugin-gaussian-splatting": "./../../plugins/gaussian-splatting/dist/index.mjs",
+          "@threepipe/plugin-tweakpane": "./../../plugins/tweakpane/dist/index.mjs"
+        }
+    }
+    </script>
+    <style id="example-style">
+        html, body, #canvas-container, #mcanvas {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+        body { background: #0d0e13; }
+        .splat-card {
+            position: absolute;
+            left: 16px;
+            top: 16px;
+            width: 280px;
+            max-width: calc(100% - 32px);
+            box-sizing: border-box;
+            padding: 14px 16px 12px;
+            border-radius: 12px;
+            background: rgba(18, 20, 27, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #eef0f4;
+            font: 12.5px/1.45 system-ui, -apple-system, sans-serif;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+        .splat-card h1 { margin: 0 0 4px; font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
+        .splat-card .hint { margin: 0; color: #b8bdc8; }
+        .splat-card .hint kbd {
+            display: inline-block; min-width: 1.2em; padding: 0 4px; border-radius: 4px; text-align: center;
+            background: rgba(255, 255, 255, 0.12); font: 11px/1.5 ui-monospace, monospace; color: #eef0f4;
+        }
+        .splat-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0 0; }
+        .splat-card dt { color: #a3a9b6; }
+        .splat-card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .splat-card .credit {
+            margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+            color: #8f95a3; font-size: 11px;
+        }
+        .splat-card a { color: #9cc3ff; }
+        /* phones: the card goes to the bottom, compact */
+        @media (max-width: 600px) {
+            .splat-card {
+                top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none;
+                padding: 10px 12px 8px; font-size: 11.5px;
+            }
+            .splat-card dl { grid-template-columns: auto 1fr auto 1fr; gap: 1px 8px; margin-top: 6px; }
+            .splat-card .credit { margin-top: 6px; padding-top: 4px; }
+        }
+        .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .actions .toggle { display: flex; align-items: center; gap: 6px; color: #d6dae2; cursor: pointer; }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+<section class="splat-card" aria-label="Gaussian Splats with Meshes">
+    <h1>Gaussian Splats with Meshes</h1>
+    <p class="hint">Click the bust, the duck, a shape or the room to select it, drag the gizmo to move it behind or into the splats. <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> move, rotate, scale.</p>
+    <div class="actions">
+        <label class="toggle"><input type="checkbox" id="chk-orb"> Float the orb through the room</label>
+    </div>
+    <dl>
+        <dt>Selected</dt><dd id="stat-selected">–</dd>
+    </dl>
+    <div class="credit">Room: fireplace, a sample of <a href="https://github.com/sparkjsdev/spark" target="_blank" rel="noopener">Spark</a> (MIT License). Marble bust and rubber duck from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</div>
+</section>
+</body>
