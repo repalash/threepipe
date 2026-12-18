@@ -2,7 +2,7 @@
 
 [MaterialX](https://materialx.org) (`.mtlx`) materials for [threepipe](https://threepipe.org/), on the WebGL renderer: texture materials (ambientCG, Poly Haven, GPUOpen) as `PhysicalMaterial` properties and maps, procedural node graphs as GLSL generated from MaterialX's own `genglsl` node library.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/materialx) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/materialx) &mdash;
 [Example](https://threepipe.org/examples/#materialx-load/) &mdash;
 [API Reference](https://threepipe.org/plugins/materialx/docs/)
 

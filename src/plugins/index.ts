@@ -32,7 +32,7 @@ export {DropzonePlugin, type DropzonePluginOptions} from './interaction/Dropzone
 export {FullScreenPlugin} from './interaction/FullScreenPlugin'
 export {LoadingScreenPlugin} from './interaction/LoadingScreenPlugin'
 export {InteractionPromptPlugin} from './interaction/InteractionPromptPlugin'
-export {PickingPlugin, isPickable, type PickingPluginEventMap} from './interaction/PickingPlugin'
+export {PickingPlugin, isPickable, selectWholeTarget, type PickingPluginEventMap} from './interaction/PickingPlugin'
 export {GPUPickingPlugin, type GPUPickResult, type IGPUPicker} from './interaction/GPUPickingPlugin'
 export {DuplicateTracker, type DuplicateMode} from './interaction/DuplicateTracker'
 export {ObjectClipboard, type ClipboardState, type ClipboardMode} from './interaction/ObjectClipboard'
@@ -87,6 +87,17 @@ export type {MaterialChangeEvent, MaterialPreview, MaterialPreviewCallback, Mate
 export {VirtualCamerasPlugin, type VirtualCamera, type VirtualCamerasPluginEventMap} from './rendering/VirtualCamerasPlugin'
 export {CascadedShadowsPlugin, type CSMLightData, type FrustumVertices, type FrustumParams, CSMFrustum} from './rendering/CascadedShadowsPlugin'
 export {ViewOverridesPlugin, type ViewOverrideMaterialType, type ViewOverrideMaterialItem, type ViewOverrideLightingPreset, type ViewOverridesPluginEventMap} from './rendering/ViewOverridesPlugin'
+export {TransmissionPlugin, type TransmissionBlurMode, type TransmissionPluginOptions, makeTransmissionRefractionExtension} from './rendering/TransmissionPlugin'
+export {TransmissionBlurPass, gaussianKernelRadius, transmissionBlurStepVariance, transmissionBlurVariance, transmissionBlurLod, transmissionSamplerColorSpace, makeTransmissionColorSpaceExtension, hasVisibleTransmissive} from './rendering/transmission/TransmissionBlurPass'
+export {TransmissionBackfacePass, TransmissionBackfaceMaterial, renderTransmissiveObjects, TRANSMISSION_BACKFACE_LAYER} from './rendering/transmission/TransmissionBackfacePass'
+export {type TransmissionRefractionModel, TRANSMISSION_REFRACTION_MODELS, type TransmissionExit, refractGlsl, transmissionRefractOut, transmissionExitSphere, transmissionExitSlab, wymanDistance, wymanRatio, octEncode, octDecode} from './rendering/transmission/TransmissionRefraction'
+export {TransmissionSorter, transmissionDrawnMaterials, transmissionHullPoints} from './rendering/transmission/TransmissionSorter'
+export {TransmissionGlassDepthPass, TransmissionGlassDepthMaterial, type TransmissionGlassDepthMode, TRANSMISSION_GLASS_DEPTH_MODES} from './rendering/transmission/TransmissionGlassDepthPass'
+export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './rendering/transmission/TransmissionGlassTracer'
+export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
+export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
+export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
+export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'
@@ -95,6 +106,7 @@ export {SwitchNodeBasePlugin, type ObjectSwitchNode} from './configurator/Switch
 // geometry
 export {GeometryGeneratorPlugin, type IGeometryGeneratorMap} from './geometry/GeometryGeneratorPlugin'
 export {AGeometryGenerator, updateUi, type GeometryGenerator} from './geometry/AGeometryGenerator'
+export {RuntimeGeneratorPlugin, type GeneratorParam, type GeneratorInfo, type GenerateContext, type GenerateResult, type GeneratorModule, type ImportedGeneratorModule, type GeneratorRecipe, type GeneratorImportOptions, type RuntimeGeneratorPluginEventMap} from './geometry/RuntimeGeneratorPlugin'
 export {BoxGeometryGenerator, type BoxGeometryGeneratorParams} from './geometry/primitives/BoxGeometryGenerator'
 export {CircleGeometryGenerator, type CircleGeometryGeneratorParams} from './geometry/primitives/CircleGeometryGenerator'
 export {CylinderGeometryGenerator, type CylinderGeometryGeneratorParams} from './geometry/primitives/CylinderGeometryGenerator'
@@ -109,6 +121,7 @@ export {ArchWallGeometryGenerator, type ArchWallGeometryGeneratorParams} from '.
 export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/ShapePresets'
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
+export {PathToolPlugin, type PathToolOptions, type PathToolPluginEventMap} from './geometry/PathToolPlugin'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'
