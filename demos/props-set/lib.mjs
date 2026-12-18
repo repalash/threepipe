@@ -45,8 +45,33 @@ export const SLOTS = {
     'paint-white': {color: '#ecebe7', roughness: 0.45, metalness: 0.1},
     'paint-red': {color: '#c62a22', roughness: 0.45, metalness: 0.1},
     // rocks and minerals (set 4): add this set's slots here only
+    rock: {color: '#8e8a83', roughness: 0.92, metalness: 0},
+    'rock-fines': {color: '#77726b', roughness: 0.97, metalness: 0},
+    'quartz-vein': {color: '#d9dbdc', roughness: 0.4, metalness: 0},
+    crystal: {color: '#eef2f5', roughness: 0.06, metalness: 0, opacity: 0.55},
+    amethyst: {color: '#7a4c9e', roughness: 0.06, metalness: 0, opacity: 0.7},
+    'crystal-glow': {color: '#74d8ff', roughness: 0.2, metalness: 0, emissive: '#3fc8ff', emissiveIntensity: 2.5},
+    ice: {color: '#d4eaf4', roughness: 0.08, metalness: 0, opacity: 0.6},
+    gold: {color: '#d4af37', roughness: 0.3, metalness: 1},
+    pyrite: {color: '#c8b25a', roughness: 0.35, metalness: 0.9},
+    chalcopyrite: {color: '#b8973a', roughness: 0.4, metalness: 0.8},
+    malachite: {color: '#2f8a5a', roughness: 0.6, metalness: 0},
+    galena: {color: '#7d8087', roughness: 0.35, metalness: 0.8},
+    hematite: {color: '#3d3536', roughness: 0.5, metalness: 0.5},
+    jasper: {color: '#8b2e2a', roughness: 0.6, metalness: 0},
+    coal: {color: '#1b1b1d', roughness: 0.45, metalness: 0},
+    emerald: {color: '#1f8a5a', roughness: 0.06, metalness: 0, opacity: 0.7},
+    gossan: {color: '#8a4b22', roughness: 0.95, metalness: 0},
+    'fusion-crust': {color: '#1f1b18', roughness: 0.55, metalness: 0.1},
+    'lava-glow': {color: '#ff7a2a', roughness: 0.5, metalness: 0, emissive: '#ff4a00', emissiveIntensity: 3},
+    calcite: {color: '#e7dcc6', roughness: 0.6, metalness: 0},
+    snow: {color: '#f4f6f8', roughness: 0.8, metalness: 0},
     // medieval and fantasy (set 5): add this set's slots here only
+    stone: {color: '#9b968c', roughness: 0.9, metalness: 0},
+    thatch: {color: '#9c8455', roughness: 0.95, metalness: 0},
+    rope: {color: '#8b7752', roughness: 0.9, metalness: 0},
     // farm and industrial (set 6): add this set's slots here only
+    'barn-paint': {color: '#8b2a1e', roughness: 0.8, metalness: 0}, // matte paint on rough-sawn boards (farm-set.spec.md 0.5)
 }
 
 export const IN = 0.0254

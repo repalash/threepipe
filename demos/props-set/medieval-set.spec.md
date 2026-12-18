@@ -191,7 +191,7 @@ full-size reconstructions are published with their numbers; its arm, box and sli
 
 | | Value | Source |
 | --- | --- | --- |
-| Axle | 3.5 m above the ground frame | Visby trebuchet (1995): "supports the axle at 3.5 m above the ground frame" (Visby trebuchet page, read) |
+| Axle | 3.5 m above the ground frame (0.25 m), so 3.75 m above the ground | Visby trebuchet (1995): "supports the axle at 3.5 m above the ground frame" (Visby trebuchet page, re-read 2026-12-18). The "3.6 m above the ground" on the same page is the Eketorp traction engine (1998), not the Visby trebuchet; Hansen's paper gives no axle height |
 | Arm | ash, short arm 1.15 m and long arm 6.95 m: 1:6 | Visby: "a short and long arm of 1.15 and 6.95 m … divided in a ratio of 1:6" (read; its "total length of 8.6 m" does not add up: 8.1 m used); Marinus Sanudus (c. 1320) recommends 1:5.5, and 1:6 "for very long ranges" (Hansen, read); Middelaldercentret: "Ash wood was used to make the throwing arm", "splicing two pieces of square timber together" (Hansen, read) |
 | Arm section | 0.35 m square at the axle, tapering to 0.15 m at the long end **(chosen)** | |
 | Counterweight | a hinged box, 2650 kg loaded; box 1.2 × 1.0 × 1.25 m inside **(chosen from the mass at 1.8 t/m³ for stones and earth, chosen)**, log-cabin corner joints, on its own axle at the short arm's end | Visby: "a counterweight of c. 2650 kg" (read); Middelaldercentret box: "interlocking joints on the principle of a log cabin", built for 4000 kg (Hansen, read) |
@@ -364,7 +364,51 @@ The budgets are estimates; section 4 will hold the measured numbers.
 
 ## 4. As built
 
-To fill in phase 2: triangles per level, measured envelope and landmarks, the castle check's numbers.
+All eleven assets, their variants and the test castle pass run.mjs (`**ALL PASS**`) at every level and in every pose.
+Triangles per level (LOD 0 / 1 / 2), measured:
+
+| Asset | Triangles | Checks beyond the common ones (numbers from the reports) |
+| --- | --- | --- |
+| curtain-wall | 624 / 240 | walk 7.000, merlon tops 9.000, merlon 2.100, crenel 0.900, half crenels 0.450 at the ends, parapet 0.450; loops are openings 0.08 x 1.2; tiles at 6 m. Variants 3 / 9 / 12 m: 348 / 140, 900 / 340, 1176 / 440 |
+| curtain-wall-corner | 758 / 342 | arm ends at x = 4.000 and z = -4.000; crenels 0.900 at the corner; corner merlon faces 1.550; corbels rest on the body (Manifold, 1 mm) |
+| castle-tower | 4360 / 1444 / 724 | shaft 7.000 and base 8.000 across (section widths); platform 11.000, merlon tops 13.000, walk floor 7.000; floors rest on their ledges; ground door turns 30 to 95° clear; the walk door is an opening 0.9 x 2.0. Variants: cone 4456 / 1492 / 704, corner 4360 / 1444 / 736, end 4248 / 1372 / 664 |
+| gatehouse | 9722 / 1226 / 766 | passage an opening 3.0 wide under the springing; crown at 4.0 (stone above, clear below, probes); portcullis slides 1.0, 2.5, 4.2 m clear; leaves turn 30 to 90° clear; shut gate blocks a 2.5 x 3.0 m cart, the open pose passes it; portcullis points on the ground |
+| palisade | 2158 / 906 / 356 | logs stand close (gaps 0); loophole clear above the short filler, shut below it, the filler's top at 1219.2 mm (4 ft); rail rests on the thickest log; tiles at 6 m sharing the post. Variants: walkway 2758 / 1026 / 476, low (2.2 m) 2158 / 906 / 356 |
+| timber-house | 24120 / 6236 / 3796 | jetty 0.450; plates 4.700; plinth 0.300; rafters seated on the plates and tie-beams (bird's mouths; real intersections); braces cut the studs they cross; door turns 30 to 95° clear. Variants: tudor 31904 / 7748 / 4492, two-bay 17996 / 4556 / 2808, brick 24120 / 6236 / 3796 |
+| trebuchet | 4304 / 1396 / 640 | axle centre 3.750 (3.5 over the ground frame); arm ratio 1:6.04; the arm turns 28 to 163° clear; box 180 mm clear of each side frame, 2.23 m over the ground at rest; poses at 0, 45, 90, 135° with the box plumb: no clashes, the box 0.67 m over the ground at its lowest (90°) |
+| treasure-chest | 4396 / 620 / 380 | lid opens 45, 90, 100° clear (the hasp, lid straps and nails with it); the open pose has no clashes. Variants: strongbox 3064 / 588 / 348, gilded 4396 / 620 / 380 |
+| sack | 1836 / 486 / 204 | 64.7 L measured (50 kg of wheat: 64.8 L); girth 1.140 m (the cloth's); 0.728 m standing; base flat over 0.15 m. Variants: flour 1840 / 512 / 216, lying 1836 / 486 / 204 |
+| basket | 23628 / 10500 / 3400 | 25 stakes; weavers pressed 0.12 to 0.59 mm into the stakes and the round below (real intersections); 0.342 x 0.249 x 0.343 m (spec 0.35 x 0.25 within 3 mm of the built rim, 0.344). Variant handle 24432 / 11100 / 3796 |
+| amphora | 3496 / 1040 / 600 | height 1.100, belly 0.290, rim 0.170 (section widths); capacity 27.6 L from the inner profile (24 L ±15%); both handle ends set into the wall. Variants: dressel-20 3160 / 928 / 544 (66.5 L), lying 3496 / 1040 / 600 (rests on the ground, nothing under it) |
+| castle (test) | 32912 | 14 pieces placed with `b.place`; no clashes; the 14 joins flush (both sides 14.547 to 14.561 m² of wall section, within 0.1%); walks at 7.000, platforms at 11.000; a 0.6 x 1.8 m figure probe walks the whole circuit clear; the shut gate stops a cart, the open pose passes it. A planted fault (one wall 50 mm off) fails the join and overlap checks |
+
+Departures from the spec, and why:
+- **Corner arms 4 m, not 3 m.** With 3 m arms a rectangle that mixes the corner piece with towers cannot close on the 3 m
+  pitch (adjacent sides differ by 1 m). At 4 m the corner takes a tower's place anywhere; its corner merlon faces are
+  1.55 m (not 0.55).
+- **Gate arch segmental, not two-centred.** A pointed two-centred arch cannot rise 1.0 m over a 1.5 m half span (its
+  centres fall outside the opening).
+- **Stubs and walks.** Tower and gatehouse walls are given as `[direction, outside]`; a stub's section is mirrored, not
+  turned, where needed (a turn put the parapet on the inside of a `-x` stub).
+- **Two levels for the walls and the corner** (under 1k triangles); LOD 1 drops the putlog holes. Tower and gatehouse
+  loops are LOD 0 only (1.8 px at 52 m).
+- **Budgets** differ from the spec's estimates where measured: tower 4.4k (spec 12k), gatehouse 9.7k (72 nail heads),
+  trebuchet 4.3k (spec 10k), chest 4.4k (spec 4k, nail heads), amphora 3.5k (spec 2k), sack 1.8k (spec 3k).
+- **Timber house.** The mid-rail is set by the windows (its top the sill, the lintel under the top member), not at 58%
+  of the storey; both plates at 4.7 m (the jettied floor raises the whole upper storey); oak pegs at every stud tenon
+  (Alston: "tenoned and pegged"); no tile-roof variant yet.
+- **Trebuchet.** The box hangs 0.70 m (spec 0.40: the arm's short end crossed the box's back at rest); the windlass sits
+  behind the rakers' feet; the trigger and the winch rope are not modelled; the sling and ball are left out of the
+  swing poses (in flight).
+- **Palisade.** The logs are split 0.5 r in front of the heart, so the flat faces are narrower than the logs and a V
+  shows between them (a split through the exact middle made one flat plank wall); on a low palisade the rail rises
+  above the loophole.
+- **Sack.** The body is a computed ring mesh brought in with the `import` command (OBJ), not a lathe moved by `vertices`.
+- **Basket.** Rods 8 mm (stakes) and 7 mm (weavers, spec 6); 28 rounds of randing from the upsett to the border; the
+  three-rod waling bands are not modelled.
+
+Not done: the tower's square plan, the wall's stairs, the house's tile roof, the chest's coins, a twin-towered gatehouse
+preset, the damaged wall, the trebuchet's trigger and winch rope, an envelope check on the trebuchet.
 
 ## 5. Slots, catalog names and facets
 
