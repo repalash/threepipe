@@ -79,4 +79,11 @@ test('generatorProblem: a module pinned by hash, with its chunks', () => {
     assert.match(generatorProblem({url: 'https://f/a/m.js', sha256: 'ABC'}), /sha256/)
     assert.match(generatorProblem({url: 'https://f/a/m.js', sha256: h, chunks: [{url: 'https://f/a/c.js'}]}), /chunks/)
     assert.match(generatorProblem('x'), /url, sha256/)
+    // on the files host: the module and every chunk in a generator folder (GENERATOR_FOLDERS)
+    const folders = ['https://files.threepipe.org/a/d985790a6625dea0/']
+    const g = (url, chunk) => ({url, sha256: h, chunks: [{url: chunk, sha256: h}]})
+    assert.equal(generatorProblem(g('https://files.threepipe.org/a/d985790a6625dea0/model-x.js', 'https://files.threepipe.org/a/d985790a6625dea0/chunks/c.js'), folders), '')
+    assert.match(generatorProblem(g('https://files.threepipe.org/a/0123456789abcdef/model-x.js', 'https://files.threepipe.org/a/d985790a6625dea0/chunks/c.js'), folders), /not in a generator folder/)
+    assert.match(generatorProblem(g('https://files.threepipe.org/a/d985790a6625dea0/model-x.js', 'https://files.threepipe.org/a/0123456789abcdef/c.js'), folders), /0123456789abcdef\/c\.js is not/)
+    assert.match(generatorProblem(g('https://files.threepipe.org/a/d985790a6625dea0x/model-x.js', 'https://files.threepipe.org/a/d985790a6625dea0/c.js'), folders), /not in a generator folder/)
 })
