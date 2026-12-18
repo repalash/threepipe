@@ -27,6 +27,7 @@
             "@threepipe/plugins-*": ["../plugins/*/src"],
             "@threepipe/rapier": ["../plugins/rapier/src"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/src/plugin"],
+            "@threepipe/cannon": ["../plugins/cannon/src"],
             "threepipe": ["../src/"]
         },
         "esModuleInterop": true,
