@@ -11,10 +11,11 @@
  */
 
 import {AttrDomain, MeshData, shadeSmooth} from '@threepipe/mesh-kernel'
-import {CanvasTexture, Color, IObject3D, NoColorSpace, PhysicalMaterial, Raycaster, SRGBColorSpace, Vector3} from 'threepipe'
+import {CanvasTexture, IObject3D, NoColorSpace, Raycaster, SRGBColorSpace, Vector3} from 'threepipe'
 import {CommandDefinition, S, schema} from './types'
 import {readTarget, readVec3} from './params'
 import {MATERIAL_PRESETS} from '../materials/presets'
+import {defaultSpec, libraryTextures} from '../materials/library'
 
 type V3 = [number, number, number]
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -238,15 +239,14 @@ export const decalCommand: CommandDefinition = {
             } else throw new Error(`unknown mode "${mode}" - use plane, project or wrap`)
         }
 
-        const entry = ctx.doc.add(mesh, {name: (p.name as string | undefined) ?? 'decal'})
-        const mat = entry.object.material as PhysicalMaterial
         const preset = MATERIAL_PRESETS[(p.preset as string | undefined) ?? 'print-white']
         if (!preset) throw new Error(`unknown preset "${p.preset}"`)
-        mat.color = new Color('#ffffff')
-        mat.roughness = (p.roughness as number | undefined) ?? preset.roughness
-        mat.metalness = (p.metalness as number | undefined) ?? preset.metalness
-        mat.transparent = true
-        mat.depthWrite = false
+        // the print's own library material: white under the printed texture, see-through where it is clear
+        const spec = defaultSpec('#ffffff')
+        spec.roughness = (p.roughness as number | undefined) ?? preset.roughness
+        spec.metalness = (p.metalness as number | undefined) ?? preset.metalness
+        spec.transparent = true
+        spec.depthWrite = false
 
         const ppu = (p.pxPerUnit as number | undefined) ?? 24
         const scale = Math.min(1, 2048 / Math.max(w * ppu, h * ppu))
@@ -255,17 +255,20 @@ export const decalCommand: CommandDefinition = {
         let printed = false
         if (ctx.viewer.renderManager.webglRenderer) {
             const map = await rasterise(svg, pw, ph)
-            mat.map = map as never
+            libraryTextures.set(map.uuid, map as never)
+            spec.map = map.uuid
             if (p.emboss) {
-                mat.normalMap = embossNormal(map.image as HTMLCanvasElement, p.emboss as number) as never
-                mat.normalScale.set(1, 1)
+                const nm = embossNormal(map.image as HTMLCanvasElement, p.emboss as number)
+                libraryTextures.set(nm.uuid, nm as never)
+                spec.normalMap = {uuid: nm.uuid, scale: [1, 1]}
             }
-            mat.needsUpdate = true
             printed = true
         } else {
             ctx.warn('this session cannot rasterise (a Node session): the decal geometry is made, its print is not - run it in a browser session')
         }
-        mat.setDirty?.()
+        const decalName = (p.name as string | undefined) ?? 'decal'
+        mesh.materials = [ctx.doc.materialFor(spec, decalName)]
+        const entry = ctx.doc.add(mesh, {name: decalName})
         return {objects: [entry.name], data: {name: entry.name, mode, verts: mesh.vertsNum, faces: mesh.facesNum, raster: [pw, ph], printed}}
     },
 }

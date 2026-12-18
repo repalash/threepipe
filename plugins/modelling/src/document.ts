@@ -20,9 +20,12 @@ import {
     Mesh2,
     PhysicalMaterial,
     safeSetProperty,
-    Texture,
     ThreeViewer,
 } from 'threepipe'
+import {
+    applySpec, defaultSpec, libraryTextureAlias, MATERIALS_DATA_KEY, MaterialLibrary, MaterialSpec, sameSpec, specOf,
+    uniqueMaterialName,
+} from './materials/library'
 import {bakeGeometry, geometryDataToBufferGeometry, MeshData, meshDataFromTriangles} from '@threepipe/mesh-kernel'
 import {evaluateModifierStack, GeometryStats, ModifierSpec} from './modifiers'
 
@@ -64,38 +67,6 @@ export interface ModellingEntry {
 }
 
 /**
- * The material properties the `material` command sets - all of them, so an undo gives back every one.
- * `color` is the linear RGB the material holds, not a hex string, so restoring it is exact.
- */
-export interface MaterialSnapshot {
-    color: [number, number, number]
-    metalness: number
-    roughness: number
-    opacity: number
-    transparent: boolean
-    flatShading: boolean
-    wireframe: boolean
-    transmission: number
-    ior: number
-    thickness: number
-    emissive: [number, number, number]
-    emissiveIntensity: number
-    clearcoat: number
-    clearcoatRoughness: number
-    sheen: number
-    sheenColor: [number, number, number]
-    sheenRoughness: number
-    /** The normal map (a `relief`, or one a file brought) by its UUID, and its scale; null when there is none. */
-    normalMap: {uuid: string, scale: [number, number]} | null
-}
-
-/**
- * Normal maps that snapshots name, by UUID, so a restore can put the same texture back. A snapshot holds only the
- * UUID: it is compared as JSON, which a texture cannot be.
- */
-const snapshotTextures = new Map<string, Texture>()
-
-/**
  * A restorable snapshot of one object. `null` `mesh` means the object did not exist.
  *
  * Every field holds the value the object holds, not one derived from it - the rotation is the
@@ -114,72 +85,9 @@ export interface EntrySnapshot {
     scale: [number, number, number]
     visible: boolean
     parentId: string | null
-    material: MaterialSnapshot | null
-    /** The object's and material's UUIDs, so an object revived by undo is the same object to a file. */
+    /** The object's UUID, so an object revived by undo is the same object to a file. Its materials are the
+     * library's, named by the mesh's material slots. */
     uuid?: string
-    materialUuid?: string
-}
-
-/** The `material` command's properties of a material, or null when it has none of them. */
-export function snapshotMaterial(mat: PhysicalMaterial | undefined): MaterialSnapshot | null {
-    if (!mat?.color) return null
-    const nm = mat.normalMap as Texture | null | undefined
-    if (nm) snapshotTextures.set(nm.uuid, nm)
-    return {
-        color: mat.color.toArray() as [number, number, number],
-        metalness: mat.metalness,
-        roughness: mat.roughness,
-        opacity: mat.opacity,
-        transparent: mat.transparent,
-        flatShading: mat.flatShading,
-        wireframe: mat.wireframe,
-        transmission: mat.transmission ?? 0,
-        ior: mat.ior ?? 1.5,
-        thickness: mat.thickness ?? 0,
-        emissive: (mat.emissive?.toArray() ?? [0, 0, 0]) as [number, number, number],
-        emissiveIntensity: mat.emissiveIntensity ?? 1,
-        clearcoat: mat.clearcoat ?? 0,
-        clearcoatRoughness: mat.clearcoatRoughness ?? 0,
-        sheen: mat.sheen ?? 0,
-        sheenColor: (mat.sheenColor?.toArray() ?? [0, 0, 0]) as [number, number, number],
-        sheenRoughness: mat.sheenRoughness ?? 1,
-        normalMap: nm ? {uuid: nm.uuid, scale: [mat.normalScale.x, mat.normalScale.y]} : null,
-    }
-}
-
-/** Write a {@link MaterialSnapshot} back. */
-export function applyMaterial(mat: PhysicalMaterial | undefined, snap: MaterialSnapshot | null): void {
-    if (!mat?.color || !snap) return
-    mat.color.fromArray(snap.color)
-    mat.metalness = snap.metalness
-    mat.roughness = snap.roughness
-    mat.opacity = snap.opacity
-    mat.transparent = snap.transparent
-    // `needsUpdate` through threepipe's setDirty: flat shading and wireframe change the program.
-    if (mat.flatShading !== snap.flatShading || mat.wireframe !== snap.wireframe) mat.needsUpdate = true
-    mat.flatShading = snap.flatShading
-    mat.wireframe = snap.wireframe
-    // snapshots taken before these fields existed leave them as they are
-    if (snap.transmission !== undefined) {
-        // transmission and clearcoat/sheen switch shader features on and off: a new program when that changes
-        const before = [mat.transmission > 0, mat.clearcoat > 0, mat.sheen > 0].join()
-        mat.transmission = snap.transmission
-        mat.ior = snap.ior
-        mat.thickness = snap.thickness
-        mat.emissive.fromArray(snap.emissive)
-        mat.emissiveIntensity = snap.emissiveIntensity
-        mat.clearcoat = snap.clearcoat
-        mat.clearcoatRoughness = snap.clearcoatRoughness
-        mat.sheen = snap.sheen
-        mat.sheenColor.fromArray(snap.sheenColor)
-        mat.sheenRoughness = snap.sheenRoughness
-        if (before !== [mat.transmission > 0, mat.clearcoat > 0, mat.sheen > 0].join()) mat.needsUpdate = true
-        const nm = snap.normalMap ? snapshotTextures.get(snap.normalMap.uuid) ?? null : null
-        if ((mat.normalMap ?? null) !== nm) mat.needsUpdate = true
-        mat.normalMap = nm
-        if (snap.normalMap) mat.normalScale.set(snap.normalMap.scale[0], snap.normalMap.scale[1])
-    }
-    mat.setDirty?.()
 }
 
 /** Exact equality of two meshes: face offsets, material slots, selection state and every attribute layer. */
@@ -207,7 +115,7 @@ export function snapshotsEqual(a: EntrySnapshot, b: EntrySnapshot): boolean {
     } else if (!meshDataEqual(a.mesh, b.mesh)) return false
     const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
     return same(a.modifiers, b.modifiers) && same(a.position, b.position) && same(a.quaternion, b.quaternion)
-        && same(a.scale, b.scale) && same(a.material, b.material)
+        && same(a.scale, b.scale)
 }
 
 /** What {@link ModellingDocument.importObject} did with one mesh. */
@@ -267,6 +175,14 @@ export class ModellingDocument {
     private _nextId = 1
     private _recorder: Map<string, DocumentSnapshot> | null = null
     private _data = new Map<string, unknown>()
+    /** The live material of each library entry. */
+    private _live = new Map<string, PhysicalMaterial>()
+    private _fallback: PhysicalMaterial | undefined
+    private _display: 'material' | 'solid' | 'wireframe' = 'material'
+    /** Above 0 while the document itself writes into live materials (their change events are its own). */
+    private _applying = 0
+    /** The last imported library's names, file name to this document's (see {@link importMaterials}). */
+    private _importRemap = new Map<string, string>()
 
     constructor(readonly viewer: ThreeViewer, documentId?: string) {
         this.documentId = documentId ?? `doc-${++documentCounter}-${Math.random().toString(36).slice(2, 8)}`
@@ -306,25 +222,17 @@ export class ModellingDocument {
      * Rather than let threepipe replace a clash with a random UUID, the derivation is salted until it is
      * free - still deterministic, since the scene's contents are.
      */
-    private _createObject(entryId: string, name: string, color: string): IObject3D {
+    private _createObject(entryId: string, name: string): IObject3D {
         let salt = ''
         for (let i = 1; this.viewer.scene.modelRoot.getObjectByProperty('uuid', this.stableUuid(`${entryId}/object${salt}`)); i++) {
             salt = `#${i}`
         }
-        return this._createObjectWith(entryId + salt, name, color)
+        return this._createObjectWith(entryId + salt, name)
     }
 
-    private _createObjectWith(entryId: string, name: string, color: string): IObject3D {
-        const material = new PhysicalMaterial({
-            color: new Color(color),
-            roughness: 0.55,
-            metalness: 0.1,
-        })
-        // threepipe's own way to set an identity (`MaterialManager.create`, `GLTFLoader2`): `uuid` is
-        // read-only in its types. The material mirrors it into `userData.uuid` for serialisation.
-        safeSetProperty(material, 'uuid', this.stableUuid(`${entryId}/material`), true, true)
-        material.userData.uuid = material.uuid
-        const object = new Mesh2(new BufferGeometry2(), material) as unknown as IObject3D
+    private _createObjectWith(entryId: string, name: string): IObject3D {
+        // the material is the library's, put on by `rebake` from the mesh's slots
+        const object = new Mesh2(new BufferGeometry2(), this._fallbackMaterial()) as unknown as IObject3D
         safeSetProperty(object, 'uuid', this.stableUuid(`${entryId}/object`), true, true)
         object.name = name
         return object
@@ -428,7 +336,12 @@ export class ModellingDocument {
     add(mesh: MeshData, options: {name?: string, color?: string} = {}): ModellingEntry {
         const name = this.uniqueName(options.name ?? 'object')
         const id = `o${this._nextId++}`
-        const object = this._createObject(id, name, options.color ?? '#b7bcc4')
+        const object = this._createObject(id, name)
+        // unnamed slots take the default look in the colour given, shared with every object of that look
+        if (!mesh.materials.length || mesh.materials.some(m => !m || !this.materialSpec(m))) {
+            const fallback = this.materialFor(defaultSpec(options.color), 'material')
+            mesh.materials = mesh.materials.length ? mesh.materials.map(m => m && this.materialSpec(m) ? m : fallback) : [fallback]
+        }
 
         const entry: ModellingEntry = {
             id,
@@ -456,6 +369,7 @@ export class ModellingDocument {
      * builds a new object.
      */
     adopt(object: IObject3D, mesh: MeshData, modifiers: ModifierSpec[] = []): ModellingEntry {
+        this._adoptMaterials(object, mesh)
         const existing = this.find(object.uuid)
         if (existing) {
             this.record(existing)
@@ -565,6 +479,7 @@ export class ModellingDocument {
         const old = entry.object.geometry
         entry.object.geometry = geometry as never
         if (old && old !== (geometry as never)) old.dispose?.()
+        this._assignMaterials(entry)
         entry.revision++
         entry.object.setDirty?.()
     }
@@ -606,7 +521,6 @@ export class ModellingDocument {
             scale: [1, 1, 1],
             visible: true,
             parentId: null,
-            material: null,
         } : this.snapshot(entry))
     }
 
@@ -634,6 +548,7 @@ export class ModellingDocument {
         this.recordData(key)
         if (value === undefined) this._data.delete(key)
         else this._data.set(key, cloneData(value))
+        if (key === MATERIALS_DATA_KEY) this.refreshMaterials()
         this._rebakeModified()
     }
 
@@ -661,7 +576,6 @@ export class ModellingDocument {
     /** A full restorable copy of one object's state. */
     snapshot(entry: ModellingEntry): EntrySnapshot {
         const o = entry.object
-        const mat = o.material as PhysicalMaterial | undefined
         return {
             id: entry.id,
             name: entry.name,
@@ -672,9 +586,7 @@ export class ModellingDocument {
             scale: o.scale.toArray() as [number, number, number],
             visible: o.visible,
             parentId: null,
-            material: snapshotMaterial(mat),
             uuid: o.uuid,
-            materialUuid: (mat as {uuid?: string} | undefined)?.uuid,
         }
     }
 
@@ -691,6 +603,7 @@ export class ModellingDocument {
         if (snap.kind === 'data') {
             if (snap.value === undefined) this._data.delete(snap.key)
             else this._data.set(snap.key, cloneData(snap.value))
+            if (snap.key === MATERIALS_DATA_KEY) this.refreshMaterials()
             this._rebakeModified()
             return
         }
@@ -707,13 +620,8 @@ export class ModellingDocument {
             // The command deleted it; rebuild under the same id so later snapshots still match - and
             // under the same UUIDs, which derive from that id.
             // The defaults `add` uses; `_applyTransform` then writes the snapshot's own values over them.
-            const object = this._createObject(snap.id, snap.name, '#b7bcc4')
+            const object = this._createObject(snap.id, snap.name)
             if (snap.uuid && snap.uuid !== object.uuid) safeSetProperty(object, 'uuid', snap.uuid, true, true)
-            const material = object.material as unknown as {uuid: string, userData: Record<string, unknown>} | undefined
-            if (material && snap.materialUuid && snap.materialUuid !== material.uuid) {
-                safeSetProperty(material, 'uuid', snap.materialUuid, true, true)
-                material.userData.uuid = snap.materialUuid
-            }
             const revived: ModellingEntry = {
                 id: snap.id, name: snap.name, object,
                 mesh: snap.mesh.clone(),
@@ -742,8 +650,197 @@ export class ModellingDocument {
         o.quaternion.fromArray(snap.quaternion)
         o.scale.fromArray(snap.scale)
         o.visible = snap.visible
-        applyMaterial(o.material as PhysicalMaterial | undefined, snap.material)
         o.setDirty?.()
+    }
+
+    // endregion
+
+    // region material library
+
+    /** The library: named materials objects share through their mesh's slots. Read-only. */
+    get materials(): MaterialLibrary {
+        return this.getData<MaterialLibrary>(MATERIALS_DATA_KEY) ?? {}
+    }
+
+    /** One library entry's spec, or undefined. */
+    materialSpec(name: string): MaterialSpec | undefined {
+        return this.materials[name]
+    }
+
+    /**
+     * The name of a library entry with exactly this spec, made (as `base`, `base.001`, ...) when there is none.
+     * This is how equal looks come to share one material without anyone naming it.
+     */
+    materialFor(spec: MaterialSpec, base = 'material'): string {
+        const lib = this.materials
+        for (const [name, s] of Object.entries(lib)) if (sameSpec(s, spec)) return name
+        const name = uniqueMaterialName(lib, base)
+        this.setMaterial(name, spec)
+        return name
+    }
+
+    /** Set (or with `undefined`, remove) one library entry; every object using it follows. Recorded for undo. */
+    setMaterial(name: string, spec: MaterialSpec | undefined): void {
+        const lib = {...this.materials}
+        if (spec) lib[name] = spec
+        else delete lib[name]
+        this.recordData(MATERIALS_DATA_KEY)
+        this._data.set(MATERIALS_DATA_KEY, cloneData(lib))
+        this.refreshMaterials()
+    }
+
+    /** The live material of a library entry (made on first use). */
+    liveMaterial(name: string): PhysicalMaterial | undefined {
+        const spec = this.materialSpec(name)
+        if (!spec) return undefined
+        let mat = this._live.get(name)
+        if (!mat) {
+            mat = new PhysicalMaterial()
+            safeSetProperty(mat, 'uuid', this.stableUuid(`material/${name}`), true, true)
+            mat.userData.uuid = mat.uuid
+            mat.name = name
+            this._live.set(name, mat)
+            this._applyToLive(mat, spec)
+            // an edit made on the material itself (the editor's Properties panel, a script) becomes the library's
+            mat.addEventListener('materialUpdate', () => this._onLiveEdit(name, mat!))
+        }
+        return mat
+    }
+
+    /**
+     * Viewport display override for every library material: `solid` greys them, `wireframe` draws edges. Kept
+     * here, not written into the materials by the `display` command, so a library change cannot undo it.
+     */
+    get displayMode(): 'material' | 'solid' | 'wireframe' {
+        return this._display
+    }
+
+    set displayMode(mode: 'material' | 'solid' | 'wireframe') {
+        this._display = mode
+        this.refreshMaterials()
+    }
+
+    /** Bring every live material in line with the library (after an edit, an undo or a display change). */
+    refreshMaterials(): void {
+        const lib = this.materials
+        // a material whose entry is gone stays here, dormant, so an undo that brings the entry back brings back the
+        // same material object (the editor and any reference to it keep working)
+        for (const [name, mat] of this._live) {
+            const spec = lib[name]
+            if (spec) this._applyToLive(mat, spec)
+        }
+        for (const entry of this._entries.values()) this._assignMaterials(entry)
+    }
+
+    /**
+     * A file's library joining this one (glTF import, before its objects are adopted): an entry equal to one
+     * here maps to it, a new one keeps its name or, when the name is taken by a different look, gets the next
+     * free one (Blender's append). The adopted meshes' slots are renamed to match.
+     */
+    importMaterials(fileLib: MaterialLibrary): void {
+        this._importRemap = new Map()
+        for (const [name, spec] of Object.entries(fileLib)) {
+            const lib = this.materials
+            const equal = Object.entries(lib).find(([, s]) => sameSpec(s, spec))?.[0]
+            const target = equal ?? (name in lib ? uniqueMaterialName(lib, name) : name)
+            if (!equal) this.setMaterial(target, spec)
+            this._importRemap.set(name, target)
+        }
+    }
+
+    /** Drop library entries no object uses (recorded). Called at the end of every mutating command. */
+    pruneMaterials(): void {
+        const used = new Set<string>()
+        for (const e of this._entries.values()) for (const m of [...e.mesh.materials, ...e.evaluated.materials]) used.add(m)
+        const unused = Object.keys(this.materials).filter(n => !used.has(n))
+        if (!unused.length) return
+        const lib = {...this.materials}
+        for (const n of unused) delete lib[n]
+        this.recordData(MATERIALS_DATA_KEY)
+        this._data.set(MATERIALS_DATA_KEY, cloneData(lib))
+        this.refreshMaterials()
+    }
+
+    private _applyToLive(mat: PhysicalMaterial, spec: MaterialSpec): void {
+        this._applying++
+        try {
+            applySpec(mat, spec)
+            this._applyDisplay(mat)
+        } finally {
+            this._applying--
+        }
+    }
+
+    /**
+     * A live material changed outside the library: take its properties into the entry it belongs to (the viewport
+     * display override is the document's, not the material's, so it is left out). Recorded when a command is.
+     */
+    private _onLiveEdit(name: string, mat: PhysicalMaterial): void {
+        if (this._applying) return
+        const lib = this.materials
+        const cur = lib[name]
+        if (!cur) return
+        const spec = specOf(mat)
+        if (this._display !== 'material') {
+            spec.color = cur.color
+            spec.wireframe = cur.wireframe
+        }
+        if (sameSpec(spec, cur)) return
+        this.recordData(MATERIALS_DATA_KEY)
+        this._data.set(MATERIALS_DATA_KEY, cloneData({...lib, [name]: spec}))
+    }
+
+    private _applyDisplay(mat: PhysicalMaterial): void {
+        if (this._display === 'material') {
+            delete mat.userData.__modellingSolidColor
+            return
+        }
+        // `look {style: "material"}` shows the real colour from here while the viewport is solid
+        mat.userData.__modellingSolidColor = '#' + mat.color.getHexString()
+        if (this._display === 'solid') mat.color.set('#c8c8c8')
+        else mat.wireframe = true
+        mat.setDirty?.()
+    }
+
+    /** The material(s) an object draws with: one per slot of its evaluated mesh, as its geometry groups expect. */
+    private _assignMaterials(entry: ModellingEntry): void {
+        const slots = entry.evaluated.materials.length ? entry.evaluated.materials : entry.mesh.materials
+        const mats = (slots.length ? slots : ['']).map(n => this.liveMaterial(n) ?? this._fallbackMaterial())
+        const next = mats.length === 1 ? mats[0] : mats
+        const cur = entry.object.material as unknown
+        const same = Array.isArray(cur) && Array.isArray(next) ? cur.length === next.length && cur.every((m, i) => m === next[i]) : cur === next
+        if (!same) entry.object.material = next as never
+    }
+
+    /**
+     * Before an object from elsewhere is adopted: its slots name library entries. A file written here (the
+     * topology extension restored the library first) keeps its names, and its textures stand in for the ones the
+     * library names; anything else has its materials turned into entries, equal ones merged.
+     */
+    private _adoptMaterials(object: IObject3D, mesh: MeshData): void {
+        const own = (Array.isArray(object.material) ? object.material : object.material ? [object.material] : []) as PhysicalMaterial[]
+        if (this._importRemap.size) mesh.materials = mesh.materials.map(n => this._importRemap.get(n) ?? n)
+        const lib = this.materials
+        if (mesh.materials.length && mesh.materials.every(n => n in lib)) {
+            mesh.materials.forEach((n, i) => {
+                const m = own[Math.min(i, own.length - 1)], spec = lib[n]
+                if (!m || !spec) return
+                // the file's textures are new objects with new UUIDs: let the library's UUIDs name them
+                if (spec.map && m.map) libraryTextureAlias(spec.map, m.map)
+                if (spec.normalMap && m.normalMap) libraryTextureAlias(spec.normalMap.uuid, m.normalMap)
+            })
+            return
+        }
+        const names = own.filter(m => m && (m as {color?: unknown}).color).map(m => this.materialFor(specOf(m), m.name || 'material'))
+        if (!names.length) names.push(this.materialFor(defaultSpec(), 'material'))
+        mesh.materials = mesh.materials.length === names.length ? names
+            : mesh.materials.length ? mesh.materials.map((_, i) => names[Math.min(i, names.length - 1)]) : [names[0]]
+    }
+
+    /** What an object draws with when its slot names no library entry: never exported on purpose, so warn-worthy. */
+    private _fallbackMaterial(): PhysicalMaterial {
+        if (!this._fallback) this._fallback = new PhysicalMaterial({color: new Color('#ff00ff'), roughness: 0.6, metalness: 0})
+        return this._fallback
     }
 
     // endregion

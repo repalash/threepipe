@@ -1,6 +1,14 @@
 # Modelling document: a shared material library (T144)
 
-Status: design, approved in direction by Palash on 2026-12-18 ("Material library"); details below wait for review.
+Status: implemented on modelling-editor (2026-12-18), sharing by equal looks as Palash chose. Not done yet: a
+library panel in the editor (the Properties panel edits a library material in place; the document takes the edit
+into the library, but it is not a modelling history step unless a command is recording), and an editor UI test.
+
+Found and fixed on the way: `join` of single-slot meshes wrote no `material_index`, so every face drew with the first
+input's material (kernel `ops/join.ts`); `bakeGeometry` made one group per contiguous run, so a joined mesh with
+interleaved slots exported a primitive per run (it now sorts triangles by slot, as Blender's draw cache does).
+On the car prototype: 53 materials and 53 draw calls before; 12 materials after, and 18 draw calls with the parts
+joined per car at delivery (one body of 10 materials plus four wheels of two).
 
 ## Problem
 

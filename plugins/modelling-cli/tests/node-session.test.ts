@@ -35,4 +35,37 @@ describe('NodeSession', () => {
         expect(bad.error).toContain('"roughness" must be at most 1')
         s.dispose()
     })
+
+    it('exports one glTF material per library material, and a re-import gets the same library and slots', async() => {
+        const s = new NodeSession()
+        for (let i = 0; i < 12; i++) await s.run({op: 'primitive', type: 'cube', name: `bolt${i}`, size: 0.1, position: [i * 0.2, 0, 0]})
+        await s.run({op: 'material', object: 'bolt*', preset: 'chrome'})
+        await s.run({op: 'primitive', type: 'cube', name: 'hub', size: 1, position: [0, 2, 0]})
+        await s.run({op: 'primitive', type: 'cube', name: 'tyre', size: 1, position: [2, 2, 0]})
+        await s.run({op: 'material', object: 'hub', preset: 'car-paint', color: '#1d4f91'})
+        await s.run({op: 'material', object: 'tyre', preset: 'tyre'})
+        expect((await s.run({op: 'join', object: ['hub', 'tyre']})).ok).toBe(true)
+        const bytes = Buffer.from(await s.exportGlb())
+        const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8'))
+        expect(json.materials.map((m: any) => m.name).sort()).toEqual(['car-paint', 'chrome', 'tyre'])
+        s.dispose()
+
+        // a session that already has a different "chrome": the file's one is appended as chrome.001
+        const t = new NodeSession()
+        await t.run({op: 'primitive', type: 'cube', name: 'mine'})
+        await t.run({op: 'material', object: 'mine', preset: 'chrome', roughness: 0.5})
+        await t.run({op: 'material', name: 'chrome', color: '#ff0000'})
+        // name the session's look "chrome" so the file's clashes with it
+        await t.run({op: 'material', object: 'mine', name: 'chrome'})
+        const r = await t.run({op: 'import', data: bytes.toString('base64'), format: 'glb'})
+        expect(r.ok).toBe(true)
+        const lib = ((await t.run({op: 'inspect'})).data as any).materials as {name: string, users: string[]}[]
+        const byName = Object.fromEntries(lib.map(m => [m.name, m.users]))
+        expect(byName.chrome).toEqual(['mine'])
+        expect(byName['chrome.001'].length).toBe(12)
+        expect(Object.keys(byName).sort()).toEqual(['car-paint', 'chrome', 'chrome.001', 'tyre'])
+        const hub = (await t.run({op: 'inspect', object: 'hub'})).data as any
+        expect(hub.materials).toEqual(['car-paint', 'tyre'])
+        t.dispose()
+    })
 })

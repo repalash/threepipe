@@ -415,8 +415,9 @@ function describeView(
 function applyStyle(style: LookStyle, ctx: CommandContext): () => void {
     const restores: (() => void)[] = []
     const seen = new Set<unknown>()
-    for (const e of ctx.doc.entries) {
-        const mat = e.object.material as PhysicalMaterial | undefined
+    // library materials are shared, and a joined object draws with several: each material once
+    const all = ctx.doc.entries.flatMap(e => (Array.isArray(e.object.material) ? e.object.material : [e.object.material]) as (PhysicalMaterial | undefined)[])
+    for (const mat of all) {
         if (!mat || seen.has(mat) || !mat.color) continue
         seen.add(mat)
         const before = {

@@ -24,6 +24,7 @@
  * ```
  */
 
+import {MATERIALS_DATA_KEY, MaterialLibrary} from './materials/library'
 import {AViewerPluginEventMap, AViewerPluginSync, IObject3D, JSUndoManager, ThreeViewer} from 'threepipe'
 import type {MeshData} from '@threepipe/mesh-kernel'
 import {EntrySnapshot, ModellingDocument} from './document'
@@ -275,6 +276,7 @@ export class ModellingPlugin extends AViewerPluginSync<ModellingPluginEventMap> 
             // session's; a group of the same name is replaced).
             writeDocument: data => {
                 for (const [key, value] of Object.entries(data)) {
+                    if (key === MATERIALS_DATA_KEY) { this.document.importMaterials(value as MaterialLibrary); continue }
                     const existing = this.document.getData(key)
                     const merged = isPlainObject(existing) && isPlainObject(value) ? {...existing, ...value} : value
                     this.document.setData(key, merged)
@@ -369,6 +371,8 @@ export class ModellingPlugin extends AViewerPluginSync<ModellingPluginEventMap> 
         if (def.mutates) this.document.beginRecording()
         try {
             const output = await def.run(params, ctx) || {}
+            // materials no object uses any more go with the command that dropped their last user
+            if (def.mutates) this.document.pruneMaterials()
             const before = def.mutates ? this.document.endRecording() : []
             let locality: CommandResult['locality']
             if (def.mutates && this.reportLocality) {

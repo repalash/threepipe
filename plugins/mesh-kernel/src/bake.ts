@@ -262,6 +262,28 @@ export function bakeGeometry(mesh: MeshData, options: BakeOptions = {}): BakeRes
         }
     }
 
+    // --- material order: the triangles of each slot together, one draw per material ---
+    // Blender batches triangles per material (draw cache `tris_per_mat`) and its glTF exporter writes one primitive
+    // per material; a joined mesh interleaves its parts' slots, so sort the triangles by slot (stable, so the
+    // order within a slot stays the face order) and keep `triangleToFace` in step.
+    const materialIndex = mesh.attributes.get(AttrName.materialIndex)
+    const multi = !!materialIndex && mesh.materials.length > 1
+    if (multi) {
+        const n = triangleToFaceList.length, slots = mesh.materials.length
+        const matOf = (t: number) => Math.min(Math.max(materialIndex!.data[triangleToFaceList[t]] as number, 0), slots - 1)
+        const counts = new Int32Array(slots + 1)
+        for (let t = 0; t < n; t++) counts[matOf(t) + 1]++
+        for (let m = 0; m < slots; m++) counts[m + 1] += counts[m]
+        const sortedIdx = new Array<number>(n * 3), sortedFace = new Array<number>(n)
+        for (let t = 0; t < n; t++) {
+            const d = counts[matOf(t)]++
+            sortedFace[d] = triangleToFaceList[t]
+            sortedIdx[d * 3] = indices[t * 3]; sortedIdx[d * 3 + 1] = indices[t * 3 + 1]; sortedIdx[d * 3 + 2] = indices[t * 3 + 2]
+        }
+        for (let i = 0; i < sortedIdx.length; i++) indices[i] = sortedIdx[i]
+        for (let i = 0; i < n; i++) triangleToFaceList[i] = sortedFace[i]
+    }
+
     const data: GeometryData = {
         position: outPos,
         index: Uint32Array.from(indices),
@@ -286,13 +308,12 @@ export function bakeGeometry(mesh: MeshData, options: BakeOptions = {}): BakeRes
         }
     }
 
-    // --- material groups, one run per contiguous material slot ---
-    const materialIndex = mesh.attributes.get(AttrName.materialIndex)
-    if (materialIndex && mesh.materials.length > 1) {
+    // --- material groups: one run per slot (the triangles were sorted by slot above) ---
+    if (multi) {
         let runStart = 0
-        let runMat = triangleToFaceList.length ? materialIndex.data[triangleToFaceList[0]] : 0
+        let runMat = triangleToFaceList.length ? materialIndex!.data[triangleToFaceList[0]] : 0
         for (let t = 1; t <= triangleToFaceList.length; t++) {
-            const mat = t < triangleToFaceList.length ? materialIndex.data[triangleToFaceList[t]] : -1
+            const mat = t < triangleToFaceList.length ? materialIndex!.data[triangleToFaceList[t]] : -1
             if (mat !== runMat) {
                 data.groups.push({start: runStart * 3, count: (t - runStart) * 3, materialIndex: runMat})
                 runStart = t

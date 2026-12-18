@@ -8,13 +8,14 @@
  * dropped onto the object along `-normal`, so the line follows a curved body.
  */
 
-import {Matrix4, PhysicalMaterial, Color, Raycaster, Vector3, IObject3D} from 'threepipe'
+import {Matrix4, Raycaster, Vector3, IObject3D} from 'threepipe'
 import {meshBooleanManifold, Mat4, primitiveSweep, shadeSmooth} from '@threepipe/mesh-kernel'
 import type {Vec3} from '@threepipe/mesh-kernel'
 import {CommandDefinition, S, schema} from './types'
 import {readTarget, readVec3} from './params'
 import {loadManifold} from '../manifold'
 import {MATERIAL_PRESETS} from '../materials/presets'
+import {defaultSpec} from '../materials/library'
 
 type V3 = [number, number, number]
 const norm = (a: V3): V3 => { const l = Math.hypot(...a); if (!(l > 0)) throw new Error('a zero-length direction'); return [a[0] / l, a[1] / l, a[2] / l] }
@@ -131,13 +132,13 @@ export const grooveCommand: CommandDefinition = {
             const scentre = pts.map((q, i) => [q[0] - normals[i][0] * ssink, q[1] - normals[i][1] * ssink, q[2] - normals[i][2] * ssink] as Vec3)
             const mesh = primitiveSweep({path: scentre, radius: sr, steps: 8, closed, capEnds: !closed})
             shadeSmooth(mesh, false)
+            const presetName = (p.fillPreset as string | undefined) ?? 'gap-black'
+            const preset = MATERIAL_PRESETS[presetName]
+            const spec = defaultSpec(preset.color)
+            spec.roughness = preset.roughness
+            spec.metalness = preset.metalness
+            mesh.materials = [ctx.doc.materialFor(spec, presetName)]
             const entry = ctx.doc.add(mesh, {name: (p.name as string | undefined) ?? `${target.name}-gap`})
-            const preset = MATERIAL_PRESETS[(p.fillPreset as string | undefined) ?? 'gap-black']
-            const mat = entry.object.material as PhysicalMaterial
-            mat.color = new Color(preset.color)
-            mat.roughness = preset.roughness
-            mat.metalness = preset.metalness
-            mat.setDirty?.()
             strip = entry.name
         }
         return {objects: [target.name, ...(strip ? [strip] : [])], data: {points: pts.length, closed, width, depth, faces, strip}}

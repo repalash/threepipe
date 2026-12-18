@@ -76,6 +76,23 @@ describe('joinMeshes', () => {
         expect(data[1]).toBe(1)
     })
 
+    it('writes material_index when the inputs have one slot each and no layer (each keeps its own slot)', () => {
+        const a = uvQuad()
+        a.materials = ['chrome']
+        const b = uvQuad(5)
+        b.materials = ['rubber']
+        const joined = joinMeshes([{mesh: a}, {mesh: b}])
+        expect(joined.materials).toEqual(['chrome', 'rubber'])
+        const data = joined.attributes.get(AttrName.materialIndex)!.data as Int32Array
+        expect(Array.from(data)).toEqual([0, 1])
+        // one input with a layer, one without
+        const c = uvQuad(10)
+        c.materials = ['glass']
+        const joined2 = joinMeshes([{mesh: joined}, {mesh: c}])
+        expect(joined2.materials).toEqual(['chrome', 'rubber', 'glass'])
+        expect(Array.from(joined2.attributes.get(AttrName.materialIndex)!.data as Int32Array)).toEqual([0, 1, 2])
+    })
+
     it('returns an empty mesh for no inputs and a plain clone for one', () => {
         expect(joinMeshes([]).isEmpty).toBe(true)
         const one = primitiveCube({size: 2})

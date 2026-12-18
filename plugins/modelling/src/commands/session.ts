@@ -8,7 +8,7 @@
  */
 
 import {
-    Box3, Box3B, getFittingDistance, ICamera, iCameraCommons, IObject3D, OrthographicCamera2, PerspectiveCamera2, ThreeViewer,
+    Box3, Box3B, Color, getFittingDistance, ICamera, iCameraCommons, IObject3D, OrthographicCamera2, PerspectiveCamera2, ThreeViewer,
     Vector3,
 } from 'threepipe'
 import {bakeGeometry, measureMesh, MeshData} from '@threepipe/mesh-kernel'
@@ -438,6 +438,17 @@ export const inspectCommand: CommandDefinition = {
                         size: box.getSize(new Vector3()).toArray(),
                     },
                     names: entries.map(e => e.name),
+                    // the library: each material, the objects using it, and its look in short
+                    materials: Object.entries(ctx.doc.materials).map(([name, m]) => ({
+                        name,
+                        users: entries.filter(e => e.mesh.materials.includes(name)).map(e => e.name),
+                        color: '#' + new Color().fromArray(m.color).getHexString(),
+                        metalness: m.metalness, roughness: m.roughness,
+                        ...m.transmission ? {transmission: m.transmission} : {},
+                        ...m.clearcoat ? {clearcoat: m.clearcoat} : {},
+                        ...m.opacity < 1 ? {opacity: m.opacity} : {},
+                        ...m.map ? {textured: true} : {},
+                    })),
                 },
             }
         }
@@ -457,6 +468,8 @@ export const inspectCommand: CommandDefinition = {
                 rotation: [o.rotation.x, o.rotation.y, o.rotation.z],
                 scale: o.scale.toArray(),
                 bounds: meshBounds(entry.mesh),
+                // its material slots: library names (`inspect` with no object lists the library)
+                materials: [...entry.mesh.materials],
             }
             // `bounds` is the master - what vertex indices address. When a modifier stack is present the
             // drawn shape differs, so report that too, and in world space, which is what a dimension

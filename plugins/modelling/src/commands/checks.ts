@@ -22,8 +22,7 @@ import {
 } from '@threepipe/mesh-kernel'
 import {CommandDefinition, CommandContext, S, schema, Command} from './types'
 import {readIntList, readTargets} from './params'
-import {EntrySnapshot, ModellingDocument, ModellingEntry, snapshotMaterial} from '../document'
-import type {PhysicalMaterial} from 'threepipe'
+import {EntrySnapshot, ModellingDocument, ModellingEntry} from '../document'
 import {evaluateModifiers} from '../modifiers'
 
 type Verdict = 'PASS' | 'FAIL' | 'UNVERIFIED'
@@ -287,7 +286,7 @@ function sameState(snap: EntrySnapshot, entry: ModellingEntry): boolean {
     return snap.name === entry.name
         && eq(snap.position, o.position.toArray()) && eq(snap.quaternion, o.quaternion.toArray())
         && eq(snap.scale, o.scale.toArray()) && snap.visible === o.visible
-        && JSON.stringify(snap.material) === JSON.stringify(snapshotMaterial(o.material as PhysicalMaterial | undefined))
+        && JSON.stringify(snap.mesh?.materials ?? []) === JSON.stringify(entry.mesh.materials)
         && JSON.stringify(snap.modifiers) === JSON.stringify(entry.modifiers)
 }
 

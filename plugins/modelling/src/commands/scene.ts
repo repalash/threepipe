@@ -11,16 +11,16 @@ import {
     Color,
     DirectionalLight2,
     IObject3D,
-    PhysicalMaterial,
     PointLight2,
     safeSetProperty,
     SpotLight2,
     Vector3,
 } from 'threepipe'
-import {CommandDefinition, S, schema} from './types'
+import {CommandContext, CommandDefinition, S, schema} from './types'
 import {readTarget, readTargets, readVec3} from './params'
 import {MATERIAL_PRESETS} from '../materials/presets'
 import {reliefNormalTexture} from '../materials/surfaceTexture'
+import {defaultSpec, libraryTextures, MaterialSpec} from '../materials/library'
 import type {SurfacePattern} from '../materials/textures'
 import {setShading} from './params'
 
@@ -47,10 +47,19 @@ export const renameCommand: CommandDefinition = {
 export const materialCommand: CommandDefinition = {
     op: 'material',
     summary: 'Set colour and surface properties on objects.',
+    description: 'Materials live in the document\'s library and objects share them (Blender\'s material datablocks): '
+        + 'objects given the same look share one material on their own, so a model exports one glTF material per look, '
+        + 'and changing one object never changes another. `name` assigns or edits a library material by name; '
+        + '`inspect` with no object lists the library.',
     mutates: true,
     schema: schema({
         object: S.objectRef('Objects to change. `prefix*` and `*` work.'),
         objects: S.objectRef('Alias for `object`.'),
+        name: S.string('A library material. With `object`: assign it (made from the object\'s look and these parameters '
+            + 'when it does not exist; edited for every object using it when it does and parameters are given). Without '
+            + '`object`: edit it for every object using it. Without `name`, objects with equal looks share one material '
+            + 'on their own, and changing one object never changes another.'),
+        slot: S.integer('The material slot to set on an object with several (a joined object). Default: every slot.', {minimum: 0}),
         color: S.string('Base colour, any CSS colour string.'),
         metalness: S.number('0 for a dielectric, 1 for bare metal.', {minimum: 0, maximum: 1}),
         roughness: S.number('0 mirror-smooth, 1 fully diffuse.', {minimum: 0, maximum: 1}),
@@ -86,83 +95,123 @@ export const materialCommand: CommandDefinition = {
     }),
 
     run(p: Record<string, unknown>, ctx) {
-        const targets = readTargets(p, ctx.doc)
-        const changed: string[] = []
-        for (const entry of targets) {
-            ctx.doc.record(entry)
-            const mat = entry.object.material as PhysicalMaterial | undefined
-            if (!mat) {
-                ctx.warn(`"${entry.name}" has no material`)
-                continue
-            }
-            const preset = p.preset !== undefined ? MATERIAL_PRESETS[p.preset as string] : undefined
-            if (p.preset !== undefined && !preset) throw new Error(`unknown preset "${p.preset}"`)
-            const v = <T>(k: string, fromPreset?: T): T | undefined => (p[k] !== undefined ? p[k] as T : fromPreset)
-            const color = v<string>('color', preset?.color)
-            if (color !== undefined) mat.color = new Color(color)
-            const metalness = v<number>('metalness', preset?.metalness)
-            if (metalness !== undefined) mat.metalness = metalness
-            const roughness = v<number>('roughness', preset?.roughness)
-            if (roughness !== undefined) mat.roughness = roughness
-            const transmission = v<number>('transmission', preset?.transmission ?? (preset ? 0 : undefined))
-            if (transmission !== undefined) mat.transmission = transmission
-            const ior = v<number>('ior', preset?.ior)
-            if (ior !== undefined) mat.ior = ior
-            const thickness = v<number>('thickness', preset?.thickness)
-            if (thickness !== undefined) mat.thickness = thickness
-            const emissive = v<string>('emissive', preset?.emissive)
-            if (emissive !== undefined) mat.emissive = new Color(emissive)
-            const emissiveIntensity = v<number>('emissiveIntensity', preset?.emissiveIntensity)
-            if (emissiveIntensity !== undefined) mat.emissiveIntensity = emissiveIntensity
-            // a preset without a coat or sheen takes them off, as a preset without transmission does
-            const features = [mat.clearcoat > 0, mat.sheen > 0].join()
-            const clearcoat = v<number>('clearcoat', preset?.clearcoat ?? (preset ? 0 : undefined))
-            if (clearcoat !== undefined) mat.clearcoat = clearcoat
-            const clearcoatRoughness = v<number>('clearcoatRoughness', preset?.clearcoatRoughness ?? (preset ? 0 : undefined))
-            if (clearcoatRoughness !== undefined) mat.clearcoatRoughness = clearcoatRoughness
-            const sheen = v<number>('sheen', preset?.sheen ?? (preset ? 0 : undefined))
-            if (sheen !== undefined) mat.sheen = sheen
-            const sheenColor = v<string>('sheenColor', preset?.sheenColor)
-            if (sheenColor !== undefined) mat.sheenColor = new Color(sheenColor)
-            const sheenRoughness = v<number>('sheenRoughness', preset?.sheenRoughness)
-            if (sheenRoughness !== undefined) mat.sheenRoughness = sheenRoughness
-            if (features !== [mat.clearcoat > 0, mat.sheen > 0].join()) mat.needsUpdate = true
-            const relief = (p.relief as {pattern: string, strength?: number} | undefined)
-                ?? (preset ? preset.relief ? {pattern: preset.relief.pattern, strength: preset.relief.strength} : {pattern: 'none'} : undefined)
-            if (relief) {
-                if (relief.pattern === 'none') {
-                    if (mat.normalMap) mat.needsUpdate = true
-                    mat.normalMap = null
-                }
-                else if (!ctx.viewer.renderManager.webglRenderer) {
-                    // the Node polyfill's canvas cannot encode images, so a texture would make the GLB unsavable
-                    // (issues/open/modelling-tools/modelling-node-texture-export.md)
-                    ctx.warn(`"${entry.name}": relief maps need a browser session (a Node session cannot encode textures); left without one`)
-                } else {
-                    if (mat.normalMap !== reliefNormalTexture(relief.pattern as SurfacePattern)) mat.needsUpdate = true
-                    mat.normalMap = reliefNormalTexture(relief.pattern as SurfacePattern)
-                    const k = relief.strength ?? 0.3
-                    mat.normalScale.set(k, k)
-                    if (!entry.mesh.attributes.get('uv')) ctx.warn(`"${entry.name}" has no UVs, so its relief will not show - run \`uv\` on it`)
-                }
-            }
-            if (p.opacity !== undefined) {
-                mat.opacity = p.opacity as number
-                mat.transparent = (p.opacity as number) < 1
-            }
-            if (p.flatShading !== undefined) mat.flatShading = p.flatShading as boolean
-            if (p.wireframe !== undefined) mat.wireframe = p.wireframe as boolean
-            mat.setDirty?.()
+        const name = p.name as string | undefined
+        if (p.preset !== undefined && !MATERIAL_PRESETS[p.preset as string]) throw new Error(`unknown preset "${p.preset}"`)
+        const hasParams = MATERIAL_PARAMS.some(k => p[k] !== undefined)
 
-            if (p.shading !== undefined) {
+        // `name` alone: edit a library material, for every object that uses it
+        if (p.object === undefined && p.objects === undefined) {
+            if (!name) throw new Error('give `object` (the objects to change) or `name` (a library material to edit for all its users)')
+            const cur = ctx.doc.materialSpec(name)
+            if (!cur) throw new Error(`no material "${name}" in the library (it has: ${Object.keys(ctx.doc.materials).join(', ') || 'nothing'})`)
+            if (hasParams) ctx.doc.setMaterial(name, withParams(cur, p, ctx))
+            const users = ctx.doc.entries.filter(e => e.mesh.materials.includes(name)).map(e => e.name)
+            return {objects: users, data: {material: name, users: users.length}}
+        }
+
+        const targets = readTargets(p, ctx.doc)
+        // `name` with objects: the named material, edited first when parameters come with it (once, for all)
+        if (name) {
+            const existing = ctx.doc.materialSpec(name)
+            if (existing && hasParams) ctx.doc.setMaterial(name, withParams(existing, p, ctx))
+        }
+        const changed: string[] = []
+        const assigned = new Set<string>()
+        for (const entry of targets) {
+            const slots = entry.mesh.materials.length ? [...entry.mesh.materials] : ['']
+            const slot = p.slot as number | undefined
+            if (slot !== undefined && slot >= slots.length) throw new Error(`"${entry.name}" has ${slots.length} material slot(s); slot ${slot} does not exist`)
+            for (const i of slot !== undefined ? [slot] : slots.map((_, k) => k)) {
+                const cur = ctx.doc.materialSpec(slots[i]) ?? defaultSpec()
+                if (name) {
+                    if (!ctx.doc.materialSpec(name)) ctx.doc.setMaterial(name, withParams(cur, p, ctx))
+                    slots[i] = name
+                } else {
+                    // copy-on-write: the look this slot would have, shared with any slot that already has it
+                    const base = (p.preset as string | undefined) ?? slots[i] ?? 'material'
+                    slots[i] = ctx.doc.materialFor(withParams(cur, p, ctx), base)
+                }
+                assigned.add(slots[i])
+            }
+            const relief = p.relief as {pattern: string} | undefined ?? (p.preset ? MATERIAL_PRESETS[p.preset as string].relief : undefined)
+            if (relief && relief.pattern !== 'none' && ctx.viewer.renderManager?.webglRenderer && !entry.mesh.attributes.get('uv')) {
+                ctx.warn(`"${entry.name}" has no UVs, so its relief will not show - run \`uv\` on it`)
+            }
+            const slotsChanged = slots.length !== entry.mesh.materials.length || slots.some((n, i) => n !== entry.mesh.materials[i])
+            if (slotsChanged || p.shading !== undefined) {
                 const mesh = entry.mesh.clone()
-                setShading(mesh, p.shading as 'flat' | 'smooth' | 'auto')
+                mesh.materials = slots
+                if (p.shading !== undefined) setShading(mesh, p.shading as 'flat' | 'smooth' | 'auto')
                 ctx.doc.setMesh(entry, mesh)
             }
             changed.push(entry.name)
         }
-        return {objects: changed, data: {count: changed.length}}
+        return {objects: changed, data: {count: changed.length, materials: [...assigned]}}
     },
+}
+
+/** The `material` parameters that change a look (the rest say where it goes). */
+const MATERIAL_PARAMS = ['color', 'metalness', 'roughness', 'opacity', 'flatShading', 'wireframe', 'preset', 'transmission',
+    'ior', 'thickness', 'emissive', 'emissiveIntensity', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenColor',
+    'sheenRoughness', 'relief']
+
+/**
+ * A spec with the command's parameters applied: the preset's values first (a preset without transmission, a coat,
+ * a sheen or a relief takes them off), then each parameter given.
+ */
+function withParams(spec: MaterialSpec, p: Record<string, unknown>, ctx: CommandContext): MaterialSpec {
+    const out: MaterialSpec = JSON.parse(JSON.stringify(spec))
+    const preset = p.preset !== undefined ? MATERIAL_PRESETS[p.preset as string] : undefined
+    const v = <T>(k: string, fromPreset?: T): T | undefined => (p[k] !== undefined ? p[k] as T : fromPreset)
+    const lin = (css: string) => new Color(css).toArray() as [number, number, number]
+    const color = v<string>('color', preset?.color)
+    if (color !== undefined) out.color = lin(color)
+    const metalness = v<number>('metalness', preset?.metalness)
+    if (metalness !== undefined) out.metalness = metalness
+    const roughness = v<number>('roughness', preset?.roughness)
+    if (roughness !== undefined) out.roughness = roughness
+    const transmission = v<number>('transmission', preset?.transmission ?? (preset ? 0 : undefined))
+    if (transmission !== undefined) out.transmission = transmission
+    const ior = v<number>('ior', preset?.ior)
+    if (ior !== undefined) out.ior = ior
+    const thickness = v<number>('thickness', preset?.thickness)
+    if (thickness !== undefined) out.thickness = thickness
+    const emissive = v<string>('emissive', preset?.emissive)
+    if (emissive !== undefined) out.emissive = lin(emissive)
+    const emissiveIntensity = v<number>('emissiveIntensity', preset?.emissiveIntensity)
+    if (emissiveIntensity !== undefined) out.emissiveIntensity = emissiveIntensity
+    const clearcoat = v<number>('clearcoat', preset?.clearcoat ?? (preset ? 0 : undefined))
+    if (clearcoat !== undefined) out.clearcoat = clearcoat
+    const clearcoatRoughness = v<number>('clearcoatRoughness', preset?.clearcoatRoughness ?? (preset ? 0 : undefined))
+    if (clearcoatRoughness !== undefined) out.clearcoatRoughness = clearcoatRoughness
+    const sheen = v<number>('sheen', preset?.sheen ?? (preset ? 0 : undefined))
+    if (sheen !== undefined) out.sheen = sheen
+    const sheenColor = v<string>('sheenColor', preset?.sheenColor)
+    if (sheenColor !== undefined) out.sheenColor = lin(sheenColor)
+    const sheenRoughness = v<number>('sheenRoughness', preset?.sheenRoughness)
+    if (sheenRoughness !== undefined) out.sheenRoughness = sheenRoughness
+    const relief = (p.relief as {pattern: string, strength?: number} | undefined)
+        ?? (preset ? preset.relief ? {pattern: preset.relief.pattern, strength: preset.relief.strength} : {pattern: 'none'} : undefined)
+    if (relief) {
+        if (relief.pattern === 'none') out.normalMap = null
+        else if (!ctx.viewer.renderManager?.webglRenderer) {
+            // the Node polyfill's canvas cannot encode images, so a texture would make the GLB unsavable
+            // (issues/open/modelling-tools/modelling-node-texture-export.md)
+            ctx.warn('relief maps need a browser session (a Node session cannot encode textures); left without one')
+        } else {
+            const t = reliefNormalTexture(relief.pattern as SurfacePattern)
+            libraryTextures.set(t.uuid, t)
+            const k = relief.strength ?? 0.3
+            out.normalMap = {uuid: t.uuid, scale: [k, k]}
+        }
+    }
+    if (p.opacity !== undefined) {
+        out.opacity = p.opacity as number
+        out.transparent = (p.opacity as number) < 1
+    }
+    if (p.flatShading !== undefined) out.flatShading = p.flatShading as boolean
+    if (p.wireframe !== undefined) out.wireframe = p.wireframe as boolean
+    return out
 }
 
 export const selectCommand: CommandDefinition = {
@@ -324,15 +373,8 @@ export const displayCommand: CommandDefinition = {
         const viewer = ctx.viewer
         if (p.mode !== undefined) {
             const mode = p.mode as 'material' | 'solid' | 'wireframe'
-            for (const entry of ctx.doc.entries) {
-                const mat = entry.object.material as PhysicalMaterial | undefined
-                if (!mat) continue
-                mat.wireframe = mode === 'wireframe'
-                mat.userData.__modellingSolidColor ??= '#' + mat.color.getHexString()
-                mat.color = new Color(mode === 'solid'
-                    ? '#c8c8c8' : mat.userData.__modellingSolidColor as string)
-                mat.setDirty?.()
-            }
+            // on the library's live materials, so a later material edit or undo keeps the viewport mode
+            ctx.doc.displayMode = mode
             ctx.plugin.displayMode = mode
         }
         if (p.helpers !== undefined) {

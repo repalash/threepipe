@@ -157,14 +157,16 @@ function remapMaterials(out: MeshData, inputs: JoinInput[]): void {
     out.materials = slots
     if (slots.length < 2) return
 
-    const layer = out.attributes.get(AttrName.materialIndex)
-    if (!layer) return
-    const data = layer.data as Int32Array
+    // Blender's join writes material_index whenever the result has several slots (join_mesh_single remaps
+    // it per input): inputs with one slot carry no layer, and their faces then all read 0, the first input's
+    // material. Take the layer as zeros where an input has none - its faces use its own slot 0.
+    const had = inputs.map(({mesh}) => !!mesh.attributes.get(AttrName.materialIndex))
+    const data = out.attributes.ensure(AttrName.materialIndex, AttrDomain.Face, 'int32').data as Int32Array
     let faceOffset = 0
     for (let i = 0; i < inputs.length; i++) {
         const {mesh} = inputs[i]
         for (let f = 0; f < mesh.facesNum; f++) {
-            const local = data[faceOffset + f]
+            const local = had[i] ? data[faceOffset + f] : 0
             const name = mesh.materials[local]
             data[faceOffset + f] = name === undefined ? local + bases[i] : slots.indexOf(name)
         }

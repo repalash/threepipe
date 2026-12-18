@@ -114,9 +114,12 @@ describe('undo of material', () => {
         }
         await must(m, {op: 'material', object: 'c', color: '#3a3a40', metalness: 0.9, roughness: 0.1,
             opacity: 0.5, flatShading: true, wireframe: true})
+        // copy-on-write: the object now draws with another library material, the one it had is left as it was
+        const now = m.document.find('c')!.object.material as PhysicalMaterial
+        expect(now).not.toBe(mat)
         const after = {
-            color: mat.color.getHex(), metalness: mat.metalness, roughness: mat.roughness, opacity: mat.opacity,
-            transparent: mat.transparent, flatShading: mat.flatShading, wireframe: mat.wireframe,
+            color: now.color.getHex(), metalness: now.metalness, roughness: now.roughness, opacity: now.opacity,
+            transparent: now.transparent, flatShading: now.flatShading, wireframe: now.wireframe,
         }
         expect(after).toEqual({color: 0x3a3a40, metalness: 0.9, roughness: 0.1, opacity: 0.5,
             transparent: true, flatShading: true, wireframe: true})

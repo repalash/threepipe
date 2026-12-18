@@ -19,10 +19,15 @@ describe('surface commands', () => {
         expect(mats[0].roughness).toBeCloseTo(0.53)
         expect((await s.exportGlb()).byteLength).toBeGreaterThan(100)
         // an override wins over the preset, and relief none removes the map
+        // (copy-on-write: `a` gets a material of its own, `b` keeps the shared leather)
+        expect(mats[0]).toBe(mats[1])
         await s.run({op: 'material', object: 'a', preset: 'glass', roughness: 0.1})
-        expect(mats[0].transmission).toBe(1)
-        expect(mats[0].roughness).toBeCloseTo(0.1)
-        expect(mats[0].normalMap).toBeNull()
+        const glass = viewer.scene.getObjectByName('a').material
+        expect(glass.transmission).toBe(1)
+        expect(glass.roughness).toBeCloseTo(0.1)
+        expect(glass.normalMap).toBeNull()
+        expect(viewer.scene.getObjectByName('b').material).toBe(mats[1])
+        expect(mats[1].transmission).toBe(0)
         s.dispose()
     })
 

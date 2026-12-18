@@ -375,9 +375,6 @@ export const duplicateCommand: CommandDefinition = {
                 copy.object.position.copy(entry.object.position)
                 copy.object.quaternion.copy(entry.object.quaternion)
                 copy.object.scale.copy(entry.object.scale)
-                const mat = entry.object.material as {color?: {getHexString(): string}} | undefined
-                const copyMat = copy.object.material as {color?: {set(v: string): void}} | undefined
-                if (mat?.color && copyMat?.color) copyMat.color.set('#' + mat.color.getHexString())
 
                 transformObject(copy, transformMatrix({
                     move: [move[0] * i, move[1] * i, move[2] * i],
@@ -597,9 +594,6 @@ export const separateCommand: CommandDefinition = {
             copy.object.position.copy(entry.object.position)
             copy.object.quaternion.copy(entry.object.quaternion)
             copy.object.scale.copy(entry.object.scale)
-            const mat = entry.object.material as {color?: {getHexString(): string}} | undefined
-            const copyMat = copy.object.material as {color?: {set(v: string): void}} | undefined
-            if (mat?.color && copyMat?.color) copyMat.color.set('#' + mat.color.getHexString())
             made.push(copy.name)
         }
 

@@ -98,6 +98,30 @@ describe('bakeGeometry', () => {
     })
 })
 
+describe('material order', () => {
+    it('puts each slot\'s triangles together, one group per material, with triangleToFace in step', () => {
+        const cube = primitiveCube({size: 2})
+        cube.materials = ['a', 'b']
+        // faces alternate a, b, a, b, a, b
+        const mi = cube.attributes.ensure(AttrName.materialIndex, AttrDomain.Face, 'int32').data as Int32Array
+        for (let f = 0; f < cube.facesNum; f++) mi[f] = f % 2
+        const {data, triangleToFace} = bakeGeometry(cube)
+        expect(data.groups).toEqual([{start: 0, count: 18, materialIndex: 0}, {start: 18, count: 18, materialIndex: 1}])
+        const mats = Array.from(triangleToFace, f => mi[f])
+        expect(mats).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+        // stable: within a slot the faces keep their order
+        expect(Array.from(triangleToFace)).toEqual([0, 0, 2, 2, 4, 4, 1, 1, 3, 3, 5, 5])
+        // the index buffer moved with them: each triangle's corners belong to its face
+        for (let t = 0; t < triangleToFace.length; t++) {
+            const f = triangleToFace[t]
+            for (let k = 0; k < 3; k++) {
+                const c = data.index[t * 3 + k]
+                expect(c >= cube.faceOffsets[f] && c < cube.faceOffsets[f + 1]).toBe(true)
+            }
+        }
+    })
+})
+
 describe('shading', () => {
     // A new BMesh face is flat (`bmesh_core.cc:493`), so a generated primitive bakes with one normal
     // per corner rather than an averaged one per vertex. Getting this wrong is invisible in topology
