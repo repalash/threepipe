@@ -72,6 +72,12 @@ export const SLOTS = {
     rope: {color: '#8b7752', roughness: 0.9, metalness: 0},
     // farm and industrial (set 6): add this set's slots here only
     'barn-paint': {color: '#8b2a1e', roughness: 0.8, metalness: 0}, // matte paint on rough-sawn boards (farm-set.spec.md 0.5)
+    // roads and rail (set 7): add this set's slots here only
+    // home interior (set 8): add this set's slots here only
+    // gameplay objects and weapons (set 9): add this set's slots here only
+    // town buildings (set 10): add this set's slots here only
+    // rustic dwellings (set 11): add this set's slots here only
+    // boats and ships (set 12): add this set's slots here only
 }
 
 export const IN = 0.0254
