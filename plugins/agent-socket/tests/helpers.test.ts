@@ -68,7 +68,7 @@ describe('threepipe helpers', () => {
         const light = {intensity: 1}
         plugin.agent.appendChild({type: 'number', label: 'Intensity', property: [light, 'intensity']})
         ;(plugin as any)._viewer = {scene: {mainCamera: camera}, getPlugin: () => undefined}
-        await plugin.agent.run(`await h.set('intensity', 2); await h.camera({position: [1, 2, 3]})`, 'look')
+        await plugin.agent.run('await h.set(\'intensity\', 2); await h.camera({position: [1, 2, 3]})', 'look')
         expect(plugin.agent.history()).toBe('#0 script: look (2 changes) (by agent)')
         await plugin.agent.undo()
         expect([light.intensity, ...camera.position.toArray()]).toEqual([1, 0, 0, 5])
@@ -80,7 +80,7 @@ describe('threepipe helpers', () => {
         const {root} = scene()
         const modelRoot = root
         ;(plugin as any)._viewer = {scene: {modelRoot, addObject: (o: any) => modelRoot.add(o), setDirty: () => undefined, mainCamera: new PerspectiveCamera2()}, getPlugin: () => undefined}
-        const out = await plugin.agent.run(`const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); m.name = 'Crate'; h.add(m, 'Group'); return h.scene()`, 'crate')
+        const out = await plugin.agent.run('const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); m.name = \'Crate\'; h.add(m, \'Group\'); return h.scene()', 'crate')
         expect(String(out)).toMatch(/Crate/)
         const crate = modelRoot.getObjectByName('Crate')!
         expect(crate.parent?.name).toBe('Group')
