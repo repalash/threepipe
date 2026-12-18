@@ -421,6 +421,8 @@ async function* lists() {
                     links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
+                    // the GLB's bytes, when the list knows them (measured where the file was made)
+                    size: a.size,
                 }
                 continue
             }

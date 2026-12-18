@@ -120,12 +120,14 @@ don't.
 
 ### Blender files (`source: "blender"`: `lists/blender-demos.json`, `lists/preview-objects.json`)
 
-The default file is a GLB that Blender exported itself, and `alt_files` holds the `.blend`. Both are made on a machine
-with Blender and are in the samples bucket under `blender/` (uploaded before 2026-12-14):
+The default file is a GLB that Blender exported itself, and `alt_files` holds the `.blend` (and the scene's world as
+an HDR). Both are made on a machine with Blender and are in the samples bucket under `blender/` (uploaded before 2026-12-14):
 
-- `blender-export-glb.py` exports the active scene with Blender's glTF exporter and writes a report of what the GLB
-  can't hold (area lights, the world, hair, procedural materials, ...): `Blender -b <file> --python
-  scripts/sample-assets/blender-export-glb.py -- --out <file.glb> --report <file.json>`.
+- `blender-export-glb.py` exports the active scene with Blender's glTF exporter so it looks like the scene renders:
+  `Blender -b <file> --python scripts/sample-assets/blender-export-glb.py -- --out <file.glb> --report <file.json>
+  --world <file.hdr>`. Before the export, in memory, `blender_glb_prepare.py` turns what glTF can't hold into what it
+  can: materials into Principled BSDFs with their procedural parts baked by Cycles, area lights into spot lights,
+  hair into ribbon meshes, modifier results shared by their instances. Their headers list every step.
 - `blend-zstd.py` compresses a `.blend` the way Blender saves a compressed file (zstd with a seek table), and checks
   that it decompresses to the same bytes. Run it with the Python inside Blender, which has `zstandard`.
 
