@@ -3,7 +3,7 @@
 // `metadata.files` (format js, load_as tpgen), which a threepipe app with RuntimeGeneratorPlugin loads live:
 // `viewer.load(generator.url, {fileExtension: 'tpgen', params, seed})`.
 //
-// Pinned by hash (Palash, 2026-12-14: "Pin by hash, run on the page"): the build of the modules (every module, the
+// Pinned by hash: the build of the modules (every module, the
 // shared chunks they import, the build's index.json; not the source maps) is one a/ folder of threepipe cloud
 // (a-folders.mjs, stageGenerators), and a row's generator names its module and every chunk it imports with their
 // sha256: `{url, sha256, chunks: [{url, sha256}], load_as: 'tpgen', seed?}`. /samples loads them with that integrity.

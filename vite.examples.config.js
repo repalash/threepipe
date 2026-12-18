@@ -33,6 +33,9 @@ const alias = {
     '@threepipe/plugin-timeline-ui': path.resolve(import.meta.dirname, './plugins/timeline-ui/src/index.ts'),
     '@threepipe/plugin-annotations': path.resolve(import.meta.dirname, './plugins/annotations/src/index.ts'),
     '@threepipe/plugin-troika-text': path.resolve(import.meta.dirname, './plugins/troika-text/src/index.ts'),
+    // the subpath first: an alias also matches the ids that start with its key and a slash
+    '@threepipe/rapier/plugin': path.resolve(import.meta.dirname, './plugins/rapier/src/plugin/index.ts'),
+    '@threepipe/rapier': path.resolve(import.meta.dirname, './plugins/rapier/src/index.ts'),
     '@threepipe/webgi-plugins': path.resolve(import.meta.dirname, './plugins/webgi-plugins/src/index.ts'),
     'suspend-react': 'https://esm.sh/suspend-react',
     'react': 'https://esm.sh/react@19/',
