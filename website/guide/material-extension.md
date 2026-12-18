@@ -180,6 +180,22 @@ const extensions = material.materialExtensions
 console.log('Registered extensions:', extensions)
 ```
 
+When an extension is removed from a material, the material recompiles without it, and the keys of its `extraDefines`
+are removed from `material.defines`. An extension that sets defines on the material itself (in `onObjectRender` or
+`shaderExtender`) lists them in `ownedDefines`, so they are removed too. A define that another extension still on the
+material lists stays.
+
+```typescript
+const toggleExtension: MaterialExtension = {
+    // set per material on each render, so not in extraDefines
+    onObjectRender: (object, material) => {
+        updateMaterialDefines({MY_EFFECT_ENABLED: material.userData.myEffect ? 1 : 0}, material)
+    },
+    ownedDefines: ['MY_EFFECT_ENABLED'], // or a function that returns the keys
+    // ...
+}
+```
+
 ## Extension Chaining and Composition
 
 One of the most powerful features of the material extension system is the ability to chain multiple extensions together to create complex effects.

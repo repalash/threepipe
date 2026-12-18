@@ -115,6 +115,7 @@ export class FragmentClippingExtensionPlugin extends AViewerPluginSync {
             if (!this.enabled || !ud?.clipEnabled) return (this.enabled ? '1' : '0') + '0'
             return '11' + +(ud.clipMode ?? FragmentClippingMode.Circle) + +(ud.clipInvert ?? false)
         },
+        ownedDefines: () => [...Object.keys(this._defines), 'FRAG_CLIPPING_MODE', 'FRAG_CLIPPING_INVERSE'], // set in onObjectRender
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial || material1.userData.isGBufferMaterial // todo isGBufferMaterial
         },

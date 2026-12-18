@@ -9,16 +9,20 @@ import {Vector2, Vector3} from 'three'
  * - 'slab': the glass is a slab of parallel faces `thickness` apart; the ray is shifted, not bent.
  * - 'backface': the real back surface of the object, from {@link TransmissionBackfacePass} (Wyman 2005); two
  *   refractions.
- * Every model but 'fixed' then follows the exit ray to the opaque scene behind (G-buffer depth, transmissionTraceRay in
- * transmissionRefraction.glsl). The GLSL is transmissionRefraction.glsl; the functions here are the same maths, for the
- * unit tests.
+ * - 'traced': every glass surface the ray meets, ray traced in a BVH of the glass meshes (TransmissionGlassTracer):
+ *   hollow glass, thick bottoms, liquids in glass, glass behind glass, total internal reflection.
+ * - 'peeled': the same path through every glass surface, found in the depth-peeled layers of the glass on the screen
+ *   ({@link TransmissionPeelPass}, depth peeling) instead of a BVH: skinned and morphed glass too,
+ *   surfaces off the screen or behind more layers than peeled are missed.
+ * Every model but 'fixed' then follows the exit ray to the opaque scene behind (G-buffer depth, transmissionTraceRay in transmissionRefraction.glsl).
+ * The GLSL is transmissionRefraction.glsl; the functions here are the same maths, for the unit tests.
  */
-export type TransmissionRefractionModel = 'fixed' | 'thin' | 'sphere' | 'slab' | 'backface'
+export type TransmissionRefractionModel = 'fixed' | 'thin' | 'sphere' | 'slab' | 'backface' | 'traced' | 'peeled'
 
 /**
  * The models, in the order of the TRANSMISSION_MODEL define (0 = 'fixed').
  */
-export const TRANSMISSION_REFRACTION_MODELS: TransmissionRefractionModel[] = ['fixed', 'thin', 'sphere', 'slab', 'backface']
+export const TRANSMISSION_REFRACTION_MODELS: TransmissionRefractionModel[] = ['fixed', 'thin', 'sphere', 'slab', 'backface', 'traced', 'peeled']
 
 /**
  * GLSL refract(I, N, eta): I and N normalized, eta the ratio of the indices (from / to); the zero vector on total

@@ -1,11 +1,11 @@
 ---
 prev:
-    text: 'GeometryGeneratorPlugin'
-    link: './GeometryGeneratorPlugin'
+    text: 'RuntimeGeneratorPlugin'
+    link: './RuntimeGeneratorPlugin'
 
 next:
-    text: 'GLTFKHRMaterialVariantsPlugin'
-    link: './GLTFKHRMaterialVariantsPlugin'
+    text: 'PathToolPlugin'
+    link: './PathToolPlugin'
 
 ---
 

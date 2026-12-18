@@ -17,7 +17,7 @@
  *   row stays as a tombstone.
  */
 import type {CloudUser} from './auth'
-import {hex, hmacSha256, ipSender, logError} from './env'
+import {hex, hmacSha256, logError, requestSender} from './env'
 import {
     DAY, REPORT_CONTEXT_MAX, REPORT_ENVIRONMENT_MAX, REPORT_FILES_BYTES_MAX, REPORT_FILES_MAX, REPORT_IMAGE_MAX, REPORT_LOG_LINE_MAX,
     REPORT_LOG_LINES_MAX, REPORT_NOTE_MAX, REPORT_TEXT_MAX, REPORT_VERSIONS_MAX, REPORTS_DAILY, REPORTS_LIST_MAX, reportsDaily, sizeText,
@@ -85,8 +85,9 @@ function redactUrl(u: string): string {
 function redactTokens(s: string): string {
     return s
         .replace(/\beyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}/g, '<token>')
-        // credentials in a URL: an access link (/api/v1/access/agents.md#<code>, before: /api/v1/access/<code>/…) and a signed drive URL (/t/<exp>.<signature>/…)
+        // credentials in a URL: an access link (/api/v1/access/agents.md#<code>, before: /api/v1/access/<code>/…), an invite (/invite#<code>) and a signed drive URL (/t/<exp>.<signature>/…)
         .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1<token>')
+        .replace(/(\/invite#)[\w-]{16,}/g, '$1<token>')
         .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1<token>')
         .replace(/\b(bearer|basic)\s+[\w.~+/-]{8,}=*/gi, (_m, scheme) => `${scheme} <token>`)
         // key = value and "key": "value", where the key ends in a secret word: access_token, refreshToken, client_secret, x-api-key, …
@@ -246,7 +247,7 @@ const hmac = async(key: string, msg: string) => hex(await hmacSha256(key, msg))
 
 /**
  * Who the daily caps count: the user id of a signed-in sender, else a keyed hash of the IP (its /64 for
- * IPv6), never the IP in clear: a plain hash of an IPv4 address is reversed by trying all of them. The key
+ * IPv6, src/env.ts ipSender), never the IP in clear: a plain hash of an IPv4 address is reversed by trying all of them. The key
  * is derived from REPORTS_RATE_SECRET; rotating it resets the counts. A delete keeps it, so deleting spam
  * does not refill the sender's quota.
  */
@@ -254,7 +255,7 @@ async function senderOf(env: CloudflareBindings, req: Request, userId?: string):
     if (userId) return `u:${userId}`
     if (!env.REPORTS_RATE_SECRET) throw new Error('REPORTS_RATE_SECRET is not set')
     const k = await hmac(env.REPORTS_RATE_SECRET, 'reports-rate-key')
-    return 'ip:' + (await hmac(k, `ip:${ipSender(req.headers.get('cf-connecting-ip') || 'unknown')}`)).slice(0, 32)
+    return 'ip:' + (await hmac(k, `ip:${requestSender(req)}`)).slice(0, 32)
 }
 
 /** A file name with no path, quotes or control characters: for the object key and the download. */

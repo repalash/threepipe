@@ -2,9 +2,11 @@
     "name": "threepipe-cloud",
     "type": "module",
     "scripts": {
+        "predev": "node scripts/build-samples.mjs --if-missing",
         "dev": "teeny dev --local",
         "migrate": "teeny deploy --local",
         "init-infra": "bash scripts/init-infra.sh",
+        "predeploy": "npm run build:samples",
         "deploy": "teeny deploy --remote",
         "deploy:ci": "bash scripts/deploy-ci.sh",
         "secrets-upload": "teeny secrets --remote --upload",
@@ -12,12 +14,15 @@
         "secrets-restore": "bash scripts/secrets-backup.sh restore",
         "cf-typegen": "wrangler types --env-interface CloudflareBindings --env-file .dev.vars.example",
         "typecheck": "npm run cf-typegen && tsc --noEmit -p tsconfig.json",
+        "pretest": "node scripts/build-samples.mjs --if-missing",
         "test": "bash scripts/e2e.sh",
-        "test:unit": "node --test 'test/*.test.mjs'"
+        "test:unit": "node --test 'test/*.test.mjs'",
+        "build:samples": "node scripts/build-samples.mjs"
     },
     "dependencies": {
-        "hono": "^4",
+        "hono": "^4.13.27",
         "marked": "^16.4.2",
+        "spdx-expression-parse": "^4.0.0",
         "teenybase": "0.1.1"
     },
     "devDependencies": {
