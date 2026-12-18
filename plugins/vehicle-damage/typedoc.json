@@ -1,0 +1,13 @@
+{
+    "extends": [
+        "../../typedoc.json"
+    ],
+    "entryPoints": [
+        "src/index.ts",
+        "src/rapier/index.ts",
+        "src/three/index.ts",
+        "src/plugin/index.ts"
+    ],
+    "name": "@threepipe/vehicle-damage",
+    "readme": "none"
+}
