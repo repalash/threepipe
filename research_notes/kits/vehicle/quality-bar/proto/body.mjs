@@ -302,7 +302,7 @@ export default async ({run, runAll, inspect, log}) => {
     }
     await must({op: 'shade', objects: ['body', ...Object.keys(groups).filter(k => groups[k].length)], mode: 'byAngle', angle: 30})
     await must({op: 'material', object: 'body', preset: 'car-paint', color: PAINT})
-    await must({op: 'material', object: 'glass', color: '#0b1118', roughness: 0.04, metalness: 0.0})
+    await must({op: 'material', object: 'glass', name: 'tinted-glass', color: '#0b1118', roughness: 0.04, metalness: 0.0})
     await must({op: 'material', object: 'trim', preset: 'plastic-gloss-black'})
     await must({op: 'material', object: 'well', preset: 'matte-black'})
     if (groups.liner.length) await must({op: 'material', object: 'liner', preset: 'rubber-matte'})
@@ -325,7 +325,7 @@ export default async ({run, runAll, inspect, log}) => {
         await must({op: 'primitive', type: 'cube', name: `${name}-lens`, width: w * 0.86, height: h * 0.72, depth: 0.03, position: [x, y, z + dir * 0.012]})
         await must({op: 'bevel', object: `${name}-lens`, edges: Array.from({length: 12}, (_, i) => i), offset: Math.min(w, h) * 0.2, segments: 3})
         await must({op: 'material', object: `${name}-housing`, preset: 'chrome'})
-        await must({op: 'material', object: `${name}-lens`, color: lens, roughness: 0.05, emissive, emissiveIntensity: 0.6})
+        await must({op: 'material', object: `${name}-lens`, name: name.startsWith('head') ? 'lens-head' : 'lens-tail', color: lens, roughness: 0.05, emissive, emissiveIntensity: 0.6})
     }
     for (const side of [1, -1]) {
         const [hx, hy, hw, hh] = B.head, [tx, ty, tw, th] = B.tail
@@ -394,6 +394,13 @@ export default async ({run, runAll, inspect, log}) => {
     await must({op: 'shade', objects: ['head-*', 'tail-*', 'grille*', 'bumper-*', 'mirror-*', 'handle-*', 'exhaust'], mode: 'byAngle', angle: 35})
     const v = await run({op: 'validate', object: 'body', spec: {bbox: {size: [2 * halfW(1.5) + 0.03, null, L]}}})
     log('validate', JSON.stringify(v.data?.summary ?? v.data ?? v.error).slice(0, 300))
+    // delivery: one object per look, so the GLB draws once per material; the wheels stay apart so they can turn
+    if (process.env.MERGE !== '0') {
+        const parts = (await run({op: 'inspect'})).data.names.filter(n => n !== 'body' && !/^(tyre|rim)-/.test(n))
+        await must({op: 'join', object: ['body', ...parts]})
+        const wheels = ['fl', 'fr', 'rl', 'rr']
+        for (const w of wheels) await must({op: 'join', object: [`rim-${w}`, `tyre-${w}`]})
+    }
     const out = process.env.OUT ?? 'car.glb'
     await must({op: 'export', format: 'glb', path: out, viewerConfig: false, uuids: false})
     log('exported', out)

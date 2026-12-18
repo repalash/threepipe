@@ -19,3 +19,7 @@
 Results (LOD0): sedan 28,994 tris, hatch 26,186, wagon 27,894, pickup 26,404; after merging by material 13-14
 materials, 19-20 draw calls (8 wheel parts kept apart). Renders:
 https://files.threepipe.org/p/asset-factory/kits/vehicle/quality-bar/prototype-before-after.png
+
+Update (modelling-editor fb11cc80, the material library): named materials (`tinted-glass`, `lens-head`, `lens-tail`)
+and a delivery step that joins every part but the wheels into the body (`MERGE=0` skips it). GLB without any
+post-process: 12 materials, 18 draw calls (body 10, four wheels 2 each), sedan 2.9 MB.
