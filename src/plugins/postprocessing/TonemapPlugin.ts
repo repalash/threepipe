@@ -22,9 +22,12 @@ import TonemapShader from './shaders/TonemapPlugin.pars.glsl'
 import TonemapShaderPatch from './shaders/TonemapPlugin.patch.glsl'
 import {AScreenPassExtensionPlugin} from './AScreenPassExtensionPlugin'
 import {GBufferUpdaterContext} from '../pipeline/GBufferMaterial'
+import {registeredToneMappings, registerToneMapping, TonemapCurve} from './tonemapCurves'
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export const Uncharted2Tonemapping: ToneMapping = CustomToneMapping
+
+export type {TonemapCurve} from './tonemapCurves'
 
 /**
  * Tonemap Plugin
@@ -53,19 +56,55 @@ export class TonemapPlugin extends AScreenPassExtensionPlugin {
     @uiToggle('Enabled')
         enabled = true
 
-    @uiDropdown('Mode', ([
+    /**
+     * The tone curve: a three.js `ToneMapping`, {@link Uncharted2Tonemapping}, or the id of a curve added with
+     * {@link TonemapPlugin.RegisterToneMapping} (typed as a `ToneMapping`: `1001 as number as ToneMapping`).
+     */
+    @uiDropdown('Mode', () => [...([
         ['Linear', LinearToneMapping],
         ['Reinhard', ReinhardToneMapping],
         ['Cineon', CineonToneMapping],
         ['ACESFilmic', ACESFilmicToneMapping],
         ['Uncharted2', Uncharted2Tonemapping],
         ['AgX', AgXToneMapping],
-    ] as [string, ToneMapping][]).map(value => ({
+    ] as [string, number][]), ...[...registeredToneMappings].map(([id, c]) => [c.name, id] as [string, number])].map(value => ({
         label: value[0],
         value: value[1],
     })))
     @onChange(TonemapPlugin.prototype.setDirty)
     @serialize() toneMapping: ToneMapping = ACESFilmicToneMapping
+
+    /**
+     * Adds a tone curve, chosen by setting {@link toneMapping} to `id` (and serialized as it). Use an id of 1000 or
+     * more, fixed for the curve (it is saved in scene files): three.js uses the small numbers. Register it before a file
+     * that uses it is loaded; until then the screen pass draws it as Linear (with a warning). Material previews
+     * ({@link materialPreviewOptionsFromViewer}) use it too.
+     * @param id - The value of {@link toneMapping} for the curve.
+     * @param curve - Its name and GLSL.
+     */
+    static RegisterToneMapping(id: number, curve: TonemapCurve) {
+        registerToneMapping(id, curve)
+    }
+
+    /**
+     * The tone curves added with {@link RegisterToneMapping}, by id.
+     */
+    static get RegisteredToneMappings(): ReadonlyMap<number, TonemapCurve> {
+        return registeredToneMappings
+    }
+
+    private _unknownWarned = -1
+
+    // the registered curve of toneMapping, if it is one
+    private _curve(): TonemapCurve | undefined {
+        if (this.toneMapping < 1000) return undefined
+        const c = registeredToneMappings.get(this.toneMapping)
+        if (!c && this._unknownWarned !== this.toneMapping) {
+            this._unknownWarned = this.toneMapping
+            console.warn('TonemapPlugin: tone mapping', this.toneMapping, 'is not registered (TonemapPlugin.RegisterToneMapping), drawn as Linear')
+        }
+        return c
+    }
 
     /**
      * Global toggle to apply tonemapping on the background.
@@ -101,12 +140,17 @@ export class TonemapPlugin extends AScreenPassExtensionPlugin {
     parsFragmentSnippet = () => {
         if (this.isDisabled()) return ''
 
+        const curve = this._curve()
         return glsl`
             uniform float toneMappingContrast;
             uniform float toneMappingSaturation;
+            ${curve ? curve.glsl + '\n#define TONEMAP_CURVE ' + curve.functionName : ''}
             ${TonemapShader}
         `
     }
+
+    // a registered curve compiles its own program (three.js sees Linear for each)
+    computeCacheKey = (_: IMaterial) => this.isDisabled() ? '0' : '1' + (this.toneMapping >= 1000 ? ':' + this.toneMapping + (this._curve() ? '' : '?') : '')
 
     protected _shaderPatch = TonemapShaderPatch
 
@@ -118,7 +162,8 @@ export class TonemapPlugin extends AScreenPassExtensionPlugin {
         this._rendererState.toneMapping = toneMapping
         this._rendererState.toneMappingExposure = toneMappingExposure
 
-        renderer.toneMapping = this.toneMapping
+        // a registered curve is called by the screen pass (TONEMAP_CURVE); three.js declares toneMappingExposure for Linear
+        renderer.toneMapping = this.toneMapping >= 1000 ? LinearToneMapping : this.toneMapping
         renderer.toneMappingExposure = this.exposure
         material.toneMapped = true
         material.needsUpdate = true
