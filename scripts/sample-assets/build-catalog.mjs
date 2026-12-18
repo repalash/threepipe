@@ -53,7 +53,10 @@ const {values: args} = parseArgs({options: {
     group: {type: 'string'}, // one group (below) instead of all
     only: {type: 'string'},
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
-    limit: {type: 'string'}, // HDRI and material sets: the first N assets of each
+    limit: {type: 'string'}, // HDRI and material sets, poly-haven-models: the first N assets of each
+    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models: leave out the assets the catalog has (--api)
+    'drop-sources': {type: 'boolean', default: false}, // poly-haven-models: delete each model's download once it is staged
+    api: {type: 'string', default: 'https://cloud.threepipe.org'},
 }})
 // v1.3.0: transmissive materials have KHR_materials_volume (upstream f5cf8a25), so their glass and water are solid
 const RESEARCH_TAG = 'v1.3.0'
@@ -265,21 +268,68 @@ const POLY_HAVEN = ['marble_bust_01', 'horse_statue_01', 'mid_century_lounge_cha
 const POLY_HAVEN_RES = '2k'
 
 function* polyHaven() {
+    yield* polyHavenModelRows(POLY_HAVEN)
+}
+
+/**
+ * Every model of Poly Haven (its API, CC0), but the ones the catalog has already (`--skip-existing`: their rows, previews
+ * and URLs stay as they are). Copied to an a/ folder each; the source's files are deleted once a model is staged
+ * (`--drop-sources`), so a build of all of them needs about the space of one model at a time.
+ */
+function* polyHavenModels() {
+    const ids = Object.keys(JSON.parse(run('curl', '-sSLf', 'https://api.polyhaven.com/assets?t=models'))).sort()
+    const have = args['skip-existing'] ? catalogNames('poly-haven') : new Set()
+    yield* polyHavenModelRows(limited(ids.filter(id => !have.has(id.toLowerCase()) && !POLY_HAVEN.includes(id))), true)
+}
+
+/** The names a source has in the catalog (lower case), read from the public API, page by page */
+function catalogNames(source) {
+    const names = new Set()
+    let next = ''
+    do {
+        const page = JSON.parse(run('curl', '-sSLf', `${args.api}/api/v1/catalog/assets?source=${source}&status=ok&limit=100${next ? '&cursor=' + next : ''}`))
+        for (const a of page.items) names.add(a.name.toLowerCase())
+        next = page.next
+    } while (next)
+    return names
+}
+
+/** Poly Haven models by id: the 2k glTF packed to one GLB with WebP textures, every resolution's glTF linked */
+function* polyHavenModelRows(ids, thumbFromSource = false) {
     const api = id => JSON.parse(run('curl', '-sSLf', `https://api.polyhaven.com/${id}`))
-    for (const id of POLY_HAVEN) {
+    for (const id of ids) {
         const dir = path.join(args.src, 'poly-haven', id)
-        const info = api(`info/${id}`)
-        const gltfs = api(`files/${id}`).gltf
-        const chosen = gltfs[POLY_HAVEN_RES].gltf
+        let info, gltfs
+        try {
+            info = api(`info/${id}`)
+            gltfs = api(`files/${id}`).gltf ?? {}
+        } catch (e) {
+            failed.push({source: 'poly-haven', name: id, error: `Poly Haven's API: ${String(e.message ?? e).slice(0, 120)}`})
+            continue
+        }
+        // 2k, else the nearest resolution it has (a few models have only 1k, or only 4k and up)
+        const near = Object.keys(gltfs).sort((a, b) => Math.abs(resolutionOrder(a) - resolutionOrder(POLY_HAVEN_RES)) - Math.abs(resolutionOrder(b) - resolutionOrder(POLY_HAVEN_RES)) || resolutionOrder(a) - resolutionOrder(b))[0]
+        if (!near) {
+            failed.push({source: 'poly-haven', name: id, error: 'no glTF on Poly Haven'})
+            continue
+        }
+        const chosen = gltfs[near].gltf
         const file = path.join(dir, path.basename(new URL(chosen.url).pathname))
         if (!fs.existsSync(file)) {
-            fs.mkdirSync(dir, {recursive: true})
-            run('curl', '-sSLf', '-o', file, chosen.url)
-            for (const [rel, {url}] of Object.entries(chosen.include ?? {})) {
-                const dest = path.join(dir, rel)
-                if (!path.resolve(dest).startsWith(path.resolve(dir) + path.sep)) throw new Error(`${id}: ${rel} is outside the model folder`)
-                fs.mkdirSync(path.dirname(dest), {recursive: true})
-                run('curl', '-sSLf', '-o', dest, url)
+            try {
+                fs.mkdirSync(dir, {recursive: true})
+                for (const [rel, {url}] of Object.entries(chosen.include ?? {})) {
+                    const dest = path.join(dir, rel)
+                    if (!path.resolve(dest).startsWith(path.resolve(dir) + path.sep)) throw new Error(`${rel} is outside the model folder`)
+                    fs.mkdirSync(path.dirname(dest), {recursive: true})
+                    run('curl', '-sSLf', '-o', dest, url)
+                }
+                // the glTF last: its file there means every file it uses is
+                run('curl', '-sSLf', '-o', file, chosen.url)
+            } catch (e) {
+                fs.rmSync(dir, {recursive: true, force: true})
+                failed.push({source: 'poly-haven', name: id, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
+                continue
             }
         }
         const thumb = path.join(dir, 'thumbnail.png')
@@ -294,10 +344,14 @@ function* polyHaven() {
             // {name: role}: All is the author, other roles (Photography, Texturing) co-authors, their words kept as credit
             authors: polyHavenAuthors(info),
             source_url: `https://polyhaven.com/a/${id}`, links: [], file, pack: true,
-            changes: `packed to one GLB from the ${POLY_HAVEN_RES} glTF, textures to WebP (quality 85)`,
+            changes: `packed to one GLB from the ${near} glTF, textures to WebP (quality 85)`,
             images: fs.existsSync(thumb) && fs.statSync(thumb).size > 1024 ? [{file: thumb, label: 'thumbnail'}] : [],
             files: Object.entries(gltfs).map(([res, v]) => ({format: 'gltf', resolution: res, label: `${res} glTF (original)`, url: v.gltf.url})),
+            ...info.dimensions ? {extra: {dimensions_mm: info.dimensions}} : {}, // Poly Haven measures in millimetres
+            ...thumbFromSource ? {sourceThumb: true} : {},
         }
+        // resumed after the row is built and its copy staged: the source's files are not needed any more
+        if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
     }
 }
 
@@ -846,14 +900,14 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
@@ -867,7 +921,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -958,9 +1012,17 @@ for (const [group, list] of Object.entries(groups)) {
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
+            // the source's own image as the thumbnail until our render (which writes the same thumb-512.webp over it)
+            if (m.sourceThumb && images[0]) {
+                fs.mkdirSync(path.join(args.out, previews), {recursive: true})
+                await sharp(images[0].file).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(args.out, previews, 'thumb-512.webp'))
+                fields.thumb_url = `${FILES}/${previews}/thumb-512.webp`
+            }
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
-            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
+                // the source's own facts of a model (an object: Poly Haven's dimensions); a list's `extra` is its files' paths
+                ...extra && !Array.isArray(extra) ? extra : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
                 textures: root.listTextures().length, animations: root.listAnimations().length,
                 extensions: JSON.stringify(root.listExtensionsUsed().map(e => e.extensionName)), poly: polyClass(triangles), over_limit: overLimit})
