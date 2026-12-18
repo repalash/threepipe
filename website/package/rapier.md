@@ -14,7 +14,7 @@ aside: false
 
 [Rapier](https://rapier.rs) physics for [three.js](https://threejs.org) scenes, with a [threepipe](https://threepipe.org/) plugin.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/rapier) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/rapier) &mdash;
 [Example](https://threepipe.org/examples/#rapier-physics-plugin) &mdash;
 [API Reference](https://threepipe.org/docs/)
 

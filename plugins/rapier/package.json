@@ -2,6 +2,7 @@
     "name": "@threepipe/rapier",
     "description": "Rapier physics for three.js scenes: a fixed-step world, objects following bodies with interpolation, impact events, collider helpers, and a threepipe plugin with body and collider components",
     "version": "0.1.0",
+    "private": true,
     "devDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0"
     },

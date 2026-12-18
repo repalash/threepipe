@@ -4,7 +4,7 @@ Soft-body vehicle damage for [three.js](https://threejs.org) scenes: a plastic s
 from physics contacts, with a [Rapier](https://rapier.rs) adapter (the crush) and a [cannon-es](https://github.com/pmndrs/cannon-es)
 one (rigid impacts), mesh deformation and an x-ray for three.js, and a [threepipe](https://threepipe.org/) plugin.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/vehicle-damage) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/vehicle-damage) &mdash;
 [Example](https://threepipe.org/examples/#vehicle-damage-plugin) &mdash;
 [Example (glTF car)](https://threepipe.org/examples/#vehicle-damage-car) &mdash;
 [Agent guide](AGENT_GUIDE.md) &mdash;

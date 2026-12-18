@@ -2,6 +2,7 @@
     "name": "@threepipe/vehicle-damage",
     "description": "Soft-body vehicle damage: a plastic shell lattice that dents, crushes and tears from physics contacts, with a Rapier adapter, three.js mesh deformation and x-ray, and a threepipe plugin",
     "version": "0.1.0",
+    "private": true,
     "devDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
         "@threepipe/cannon-es": "^0.22.0"

@@ -275,7 +275,8 @@ export class RapierPhysics {
         const version = typeof (R as {version?: () => string}).version === 'function' ? R.version() : ''
         const tested = version.startsWith(RapierPhysics.TESTED_RAPIER)
         if (version && !tested) console.warn(`RapierPhysics: Rapier ${version} is untested (written for ${RapierPhysics.TESTED_RAPIER}x); using its public World.step`)
-        this._directStep = tested && !!(w.physicsPipeline?.step && w.softBodies && typeof w.mapNewSoftBodies === 'function')
+        // the step's 13 arguments as 0.21.0 has them: a patch release that changes them takes the public World.step
+        this._directStep = tested && w.physicsPipeline?.step?.length === 13 && !!(w.softBodies && typeof w.mapNewSoftBodies === 'function')
     }
 
     /** The rapier.js minor this package is written and tested against (its internals are used on it only). */

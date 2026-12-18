@@ -2,6 +2,7 @@
     "name": "@threepipe/cannon",
     "description": "cannon-es physics for threepipe: CannonPhysicsPlugin on the core physics components (bodies, colliders, joints, character controller, ragdoll), queries, events and a debug view",
     "version": "0.1.0",
+    "private": true,
     "devDependencies": {
         "@threepipe/cannon-es": "^0.22.0"
     },
