@@ -45,8 +45,10 @@ import {decompressBlend} from './decompress'
 import type {BlendEvaluationMode} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
 import {createCtx} from './loader/ctx'
+import {blenderImageLabel, blenderImagePath} from './loader/imagePath'
 import type {BlendFileData} from './blendFile'
 import {decodeTGA} from './loader/tga.js'
+import {decodeTIFF} from './loader/tiff'
 
 /** What went wrong with a .blend's images, reported in one warning when the import finishes. */
 interface TextureIssues {
@@ -74,6 +76,7 @@ function reportTextureIssues(issues: TextureIssues, blendUrl: string) {
 
 // File extension of a Blender image path, lower case.
 const extOf = (path: string) => (path.split(/[?#]/)[0].split('/').pop()?.split('.').pop() ?? '').toLowerCase()
+const isTiffPath = (path: string) => /^tiff?$/.test(extOf(path))
 
 // Whether any importer registered with the AssetImporter reads files with this extension. `importers` and
 // `ext` are public on threepipe's AssetImporter/Importer (0.3.0 and later) but not on the interface.
@@ -94,23 +97,37 @@ class TGATextureLoader extends FileLoader implements ILoader {
     async loadAsync(url: string, onProgress?: (event: ProgressEvent) => void): Promise<any> {
         this.setResponseType('arraybuffer')
         const buffer = await super.loadAsync(url, onProgress) as ArrayBuffer
-        const tga = decodeTGA(buffer)
-        const texture = new DataTexture(tga.data, tga.width, tga.height)
-        texture.flipY = true
-        texture.generateMipmaps = true
-        texture.minFilter = LinearMipmapLinearFilter
-        texture.magFilter = LinearFilter
-        texture.needsUpdate = true
-        return texture
+        return rgbaTexture(decodeTGA(buffer))
     }
 }
 
-interface ExternalTextureRequest { url: string, path: string }
-
-// Blender's path of an external image as a URL path: `//` (the .blend's folder) and `./` dropped, `\` as `/`.
-function blenderImagePath(blenderPath: string): string {
-    return blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
+/**
+ * Reads a `.tif` / `.tiff` image of a `.blend` when no importer registered with the AssetImporter reads TIFF
+ * (`TIFFLoadPlugin` of `@threepipe/plugin-volume` does): as {@link TGATextureLoader}, with three.js's TIFFLoader's
+ * decoder (UTIF.js, loaded on demand, see `loader/tiff.ts`). Used for that import only (`fileHandler`), never
+ * registered: TIFF is the volume plugin's format, and a stack is a volume there.
+ */
+class TIFFTextureLoader extends FileLoader implements ILoader {
+    async loadAsync(url: string, onProgress?: (event: ProgressEvent) => void): Promise<any> {
+        this.setResponseType('arraybuffer')
+        const buffer = await super.loadAsync(url, onProgress) as ArrayBuffer
+        return rgbaTexture(await decodeTIFF(buffer))
+    }
 }
+
+// RGBA8 pixels, rows top-down, as a DataTexture uploaded flipped like an image texture.
+function rgbaTexture(px: {data: Uint8Array & {buffer: ArrayBuffer}, width: number, height: number}) {
+    const texture = new DataTexture(px.data, px.width, px.height)
+    texture.flipY = true
+    texture.generateMipmaps = true
+    texture.minFilter = LinearMipmapLinearFilter
+    texture.magFilter = LinearFilter
+    texture.needsUpdate = true
+    return texture
+}
+
+/** `path`: relative to the `.blend` ({@link blenderImagePath}); `label`: how a problem with it is reported. */
+interface ExternalTextureRequest { url: string, path: string, label: string }
 
 /**
  * Resolve a Blender Image file path to an absolute URL relative to the `.blend`, as a request to import it
@@ -118,15 +135,17 @@ function blenderImagePath(blenderPath: string): string {
  * import is deferred (see {@link importExternalTexture}) because importing re-enters the AssetImporter and would
  * clobber that root context for sibling textures.
  *
- * Blender path conventions: leading `//` means relative to the `.blend`'s directory; `\` separators and a
- * leading `./` are normalised. Returns `null` in Node (no DOM), for an empty path or a format no importer reads.
+ * `path` is the image's path relative to the `.blend` ({@link blenderImagePath}: Blender's `//` paths, and the file
+ * name of a path absolute on the author's disk). Returns `null` in Node (no DOM), for an empty path or a format no
+ * importer reads.
  */
-function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
+function resolveExternalTexture(path: string, label: string, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
     if (typeof document === 'undefined') return null // image decoding needs the DOM
     if (!path) return null
-    // No importer for the format: say so once, at the end, instead of an AssetImporter error per image.
-    if (!canImport(importer, extOf(path))) {
-        issues.unsupported.push(path)
+    // No importer for the format: say so once, at the end, instead of an AssetImporter error per image. TIFF is
+    // read with this plugin's fallback when nothing registered reads it (see importExternalTexture).
+    if (!isTiffPath(path) && !canImport(importer, extOf(path))) {
+        issues.unsupported.push(label)
         return null
     }
     // resolveURL is on threepipe's AssetImporter (0.3.0+) but not declared on IAssetImporter.
@@ -136,7 +155,7 @@ function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl
     if (url === path && !/^([a-z][a-z0-9+.-]*:|\/|blob:|data:)/i.test(url)) {
         url = blendUrl.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + path
     }
-    return {url, path}
+    return {url, path, label}
 }
 
 /**
@@ -146,7 +165,7 @@ function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl
  * missing or unreadable file (logged once per file in `issues`, no throw, so one bad path doesn't fail the
  * whole import).
  */
-async function importExternalTexture(req: ExternalTextureRequest, importer: IAssetImporter, issues: TextureIssues): Promise<Texture | null> {
+export async function importExternalTexture(req: ExternalTextureRequest, importer: IAssetImporter, issues: TextureIssues): Promise<Texture | null> {
     // A missing file would make the AssetImporter log three errors; check first with a HEAD request
     // (http(s), relative URLs resolved against the page - blob:/data: URLs of dropped files exist). If the server or CORS
     // refuses HEAD, fall through and let the import try.
@@ -162,7 +181,7 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
             // Single-page-app servers (Vite's included) answer a missing path with 200 and index.html.
             const html = res.ok && /text\/html/i.test(res.headers.get('content-type') ?? '')
             if (res.status === 404 || res.status === 410 || html) {
-                issues.missing.push(req.path)
+                issues.missing.push(req.label)
                 return null
             }
         } catch (e) {
@@ -170,24 +189,20 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
         }
     }
     try {
-        const imported: any = await importer.importSingle<Texture>(req.url)
+        // TIFF: the registered importer (TIFFLoadPlugin), or this plugin's fallback for this import only
+        const tiffFallback = isTiffPath(req.path) && !canImport(importer, extOf(req.path))
+        const imported: any = await importer.importSingle<Texture>(req.url, tiffFallback
+            ? {fileHandler: new TIFFTextureLoader(), fileExtension: extOf(req.path)} : undefined)
         if (!imported || !imported.isTexture || !imported.image) {
-            issues.failed.push(req.path)
+            issues.failed.push(req.label)
             return null
         }
-        // The importer's texture is cached and may be shared: the materials get clones (of its class, so a
-        // HalfFloat/Float DataTexture of an EXR/HDR keeps its upload path).
-        // EXR/HDR import as DataTextures with flipY false, their rows bottom-up, while image maps are flipped on
-        // upload (flipY true): a clone with flipY true samples like them on the same UVs. WebGL's UNPACK_FLIP_Y
-        // flips typed-array uploads too (checked in Chromium, 8-bit and float), so no copy of the pixels.
-        if (imported.isDataTexture && imported.flipY === false) {
-            const flipped = imported.clone() as DataTexture
-            flipped.flipY = true
-            return flipped
-        }
+        // Used as it is imported. A DataTexture (EXR, a TIFF from TIFFLoadPlugin) comes with its rows bottom up and
+        // flipY false, which samples like an image texture (rows top down, flipped on upload) on the same UVs. 0.4.0
+        // gave such textures flipY true as well, which turned them upside down (an EXR on a plane, against Blender).
         return imported
     } catch (e) {
-        issues.failed.push(req.path)
+        issues.failed.push(req.label)
         return null
     }
 }
@@ -286,7 +301,7 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
     }
 
     // `.tga` support for the AssetImporter, so external TGA maps in .blend files load. Added only when no
-    // other importer already reads .tga, and removed with the plugin.
+    // other importer already reads .tga, and removed with the plugin. (TIFF is not registered: see TIFFTextureLoader.)
     protected _tgaImporter = new Importer(TGATextureLoader, ['tga'], ['image/x-tga', 'image/x-targa', 'image/tga'], false)
     private _addedTga = false
 
@@ -359,7 +374,7 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
                 loadExternalTexture: importer
                     ? (p: string) => {
                         const path = blenderImagePath(p)
-                        if (!texReqs.has(path)) texReqs.set(path, resolveExternalTexture(path, importer, url, issues))
+                        if (!texReqs.has(path)) texReqs.set(path, resolveExternalTexture(path, blenderImageLabel(p, path), importer, url, issues))
                         if (!texReqs.get(path)) return null
                         // a stand-in, never rendered (rebuildExternalMaterials replaces it)
                         const placeholder = new Texture()

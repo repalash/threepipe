@@ -1,4 +1,5 @@
-import {setMeshVertices} from './meshVertices'
+import {AttrDomain, AttrName, MeshData} from '@threepipe/mesh-kernel'
+import {UV_MAP} from './meshStack'
 
 // Catmull-Clark subdivision of a polygon cage — a faithful port of gl-catmull-clark (the Wikipedia scheme),
 // with gl-vec3 / es6-set / gl-quads-to-tris inlined, plus boundary handling matching Blender's Subsurf
@@ -33,7 +34,21 @@ interface EdgeObj {points: [PointObj, PointObj]; faces: FaceObj[]; edgePoint?: V
  */
 export type BoundaryRule = 'edge' | 'corner' | 'angle'
 
-function catmullClarkOnce(positions: V3[], cells: number[][], boundary: BoundaryRule): {positions: V3[]; cells: number[][]} {
+/** One level's result: the new points and quads, and where each old vertex and each old edge's point went. */
+interface Level {
+    positions: V3[]
+    cells: number[][]
+    /** The new index of each old vertex's point (-1 for a vertex in no face). */
+    vertNew: Int32Array
+    /** The new index of each old edge's point, by the edge's end vertices (`a,b` with a < b). */
+    edgeNew: Map<string, number>
+}
+
+/**
+ * One level of subdivision. `linear`: Blender's Simple (OpenSubdiv's bilinear scheme), where the vertices stay, edge
+ * points are the midpoints and face points the centroids; otherwise Catmull-Clark.
+ */
+function catmullClarkOnce(positions: V3[], cells: number[][], boundary: BoundaryRule, linear = false): Level {
     const originalPoints: PointObj[] = []
     const faces: FaceObj[] = []
     const edges = new Map<string, EdgeObj>()
@@ -69,7 +84,7 @@ function catmullClarkOnce(positions: V3[], cells: number[][], boundary: Boundary
     for (const eo of edges.values()) {
         eo.boundary = eo.faces.length === 1
         eo.midPoint = [(eo.points[0].point[0] + eo.points[1].point[0]) / 2, (eo.points[0].point[1] + eo.points[1].point[1]) / 2, (eo.points[0].point[2] + eo.points[1].point[2]) / 2]
-        if (eo.boundary) {
+        if (eo.boundary || linear) {
             eo.edgePoint = [eo.midPoint[0], eo.midPoint[1], eo.midPoint[2]]
         } else {
             const avg: V3 = [0, 0, 0]; let cnt = 0
@@ -83,6 +98,7 @@ function catmullClarkOnce(positions: V3[], cells: number[][], boundary: Boundary
     // (1/8,6/8,1/8), corners pinned per `boundary`, independent of the interior so flat borders stay put.
     for (let i = 0; i < positions.length; i++) {
         const po = originalPoints[i]; if (!po) continue
+        if (linear) { po.newPoint = [po.point[0], po.point[1], po.point[2]]; continue }
         // Boundary neighbours: the far endpoint of each boundary edge incident to this vertex.
         const bn: PointObj[] = []
         for (const e of po.edges) if (e.boundary) bn.push(e.points[0] === po ? e.points[1] : e.points[0])
@@ -127,166 +143,121 @@ function catmullClarkOnce(positions: V3[], cells: number[][], boundary: Boundary
             newCells.push([getIndex(d), getIndex(a), getIndex(b), getIndex(c)])
         }
     }
-    return {positions: newPositions, cells: newCells}
+    const vertNew = new Int32Array(positions.length).fill(-1)
+    for (let i = 0; i < positions.length; i++) { const np = originalPoints[i]?.newPoint as any; if (np && np._i !== undefined) vertNew[i] = np._i }
+    const edgeNew = new Map<string, number>()
+    for (const [k, eo] of edges) { const ep = eo.edgePoint as any; if (ep && ep._i !== undefined) edgeNew.set(k, ep._i) }
+    return {positions: newPositions, cells: newCells, vertNew, edgeNew}
 }
 
 /** Apply `levels` of Catmull-Clark subdivision to a polygon cage. Returns subdivided positions + quad cells. */
 export function catmullClark(positions: V3[], cells: number[][], levels: number, boundary: BoundaryRule = 'edge'): {positions: V3[]; cells: number[][]} {
-    let obj = {positions, cells}
+    let obj: {positions: V3[]; cells: number[][]} = {positions, cells}
     for (let i = 0; i < levels; i++) obj = catmullClarkOnce(obj.positions, obj.cells, boundary)
-    return obj
-}
-
-/** A polygon cage extracted from the mesh datablock (see geometry.ts `cageOf`). */
-export interface Cage {
-    positions: V3[]; faces: number[][]; uvs: number[][][] | null; materialIndices?: number[] | null
-    /** Per face: flat shaded (Blender's sharp_face). Its sub-faces are flat too, as subdiv_mesh.cc copies face data. */
-    faceFlat?: boolean[] | null
+    return {positions: obj.positions, cells: obj.cells}
 }
 
 /**
- * Subdivide a polygon cage with `levels` of Catmull-Clark and return a triangulated, indexed BufferGeometry
- * (position + smooth normal + face-varying uv) — the faithful replacement for the Loop approximation when a
- * Subsurf modifier is Catmull-Clark (subdivType==0).
+ * Subdivision Surface on a polygon mesh (`MeshData`, Blender's space), MeshData in and out, so later modifiers and the
+ * geometry builder see Blender's subdivided faces (normals are computed on them by the builder, as Blender computes
+ * them on the subdivided mesh). Catmull-Clark (`boundary`: Boundary Smooth) or, with `simple`, Blender's Simple
+ * (OpenSubdiv's bilinear scheme). Carried to the sub-faces: the material slot and flat shading of their face, the UVs
+ * (a parallel face-varying mesh: corners of one vertex and one UV are one point, so a UV seam is a boundary and each
+ * side's UVs stay on their side); to the sub-edges: an edge's sharpness, on both halves (as
+ * subdiv_mesh.cc copies a coarse edge's data to the edges it splits into). Edge creases are not read.
  *
- * Face-varying UVs: a *parallel* uv mesh is built whose points are `(vertex, uv)` corners. Continuous corners
- * (same vertex, same uv) share a uv-point → smoothed like the interior; a UV **seam** (same vertex, different
- * uv) splits into separate uv-points, which turns the seam edges into boundaries in uv space → each side's UVs
- * interpolate as a boundary curve and don't smear across the seam (Blender's default "Keep Corners" uv smooth).
- * Both meshes have identical face structure, so CC produces index-aligned cells — position-points and uv-points
- * zip per output-quad corner.
- *
- * Normals are computed on the position mesh (welded by position index) and copied to the seam-split copies, so
- * a UV seam doesn't introduce a shading crease (both copies share the same smooth normal). The sub-faces of a
- * flat-shaded face are flat (`Cage.faceFlat`): they get their own vertices with their face normal, and the smooth
- * normals are averaged from the smooth sub-faces only, as Blender's corner normals next to flat faces.
- *
- * Returns null when even one level would be over `maxTriangles` (the caller keeps the mesh as it is).
+ * Returns null when even one level would be over `maxTriangles` (the caller keeps the mesh as it is); fewer levels
+ * than asked when all of them would be (warned).
  */
-export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles = 400000, boundary: 'edge' | 'corner' = 'edge'): any {
-    // Cap levels so the triangle count stays within budget (the Loop path caps the same way). Each cage face
-    // of valence v → v quads at level 1, then ×4 per extra level; 1 quad = 2 triangles.
+export function subdivideMesh(mesh: MeshData, levels: number, opts: {simple?: boolean, boundary?: 'edge' | 'corner', maxTriangles?: number} = {}): MeshData | null {
+    const maxTriangles = opts.maxTriangles ?? 400000
+    const simple = !!opts.simple
+    const F = mesh.facesNum
+    const fo = mesh.faceOffsets
     let baseQuads = 0
-    for (const f of cage.faces) baseQuads += f.length
+    for (let f = 0; f < F; f++) baseQuads += fo[f + 1] - fo[f]
     let lv = Math.max(1, levels)
     while (lv > 0 && baseQuads * (4 ** (lv - 1)) * 2 > maxTriangles) lv--
-    if (lv < levels) console.warn(`BlendLoader - Catmull-Clark capped at ${lv} level(s) (from ${levels}) to stay within the triangle budget.`)
-    if (lv === 0) return null // even one level is over the budget: the caller keeps the mesh as it is (as the Loop path does)
+    if (lv < levels) console.warn(`BlendLoader - Subdivision capped at ${lv} level(s) (from ${levels}) to stay within the triangle budget.`)
+    if (lv === 0 || !F) return null
     levels = lv
 
-    const pos = catmullClark(cage.positions, cage.faces, levels, boundary)
-
-    // Per-output-quad material slot (only when the cage carries >1 slot): cage face fi → f.length quads at
-    // level 1 (face-order), then each quad → 4 quads per extra level — matching catmullClarkOnce's cell order.
-    let cellMat: number[] | null = null
-    if (cage.materialIndices) {
-        cellMat = []
-        for (let fi = 0; fi < cage.faces.length; fi++) { const m = cage.materialIndices[fi] || 0; for (let j = cage.faces[fi].length; j > 0; j--) cellMat.push(m) }
-        for (let l = 1; l < levels; l++) { const nm: number[] = []; for (const m of cellMat) { nm.push(m, m, m, m) } cellMat = nm }
+    const p = mesh.positions
+    const ekey = (a: number, b: number) => (a < b ? a + ',' + b : b + ',' + a)
+    let pos: {positions: V3[]; cells: number[][]} = {
+        positions: Array.from({length: mesh.vertsNum}, (_, v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]] as V3),
+        cells: Array.from({length: F}, (_, f) => mesh.faceVerts(f)),
+    }
+    // sharp edges as vertex pairs, followed down the levels: an edge's point splits it in two
+    const sharpAttr = mesh.attributes.get(AttrName.sharpEdge)
+    let sharp: [number, number][] = []
+    if (sharpAttr) {
+        const ev = mesh.edgeVerts
+        for (let e = 0; e < mesh.edgesNum; e++) if (sharpAttr.data[e]) sharp.push([ev[e * 2], ev[e * 2 + 1]])
+    }
+    for (let l = 0; l < levels; l++) {
+        const r = catmullClarkOnce(pos.positions, pos.cells, opts.boundary ?? 'edge', simple)
+        const next: [number, number][] = []
+        for (const [a, b] of sharp) {
+            const va = r.vertNew[a], vb = r.vertNew[b], e = r.edgeNew.get(ekey(a, b))
+            if (va >= 0 && vb >= 0 && e !== undefined) next.push([va, e], [e, vb])
+        }
+        pos = r
+        sharp = next
     }
 
-    // Per output quad: flat shaded, from its cage face (same order as cellMat).
-    let cellFlat: boolean[] | null = null
-    if (cage.faceFlat && cage.faceFlat.some(Boolean)) {
-        cellFlat = []
-        for (let fi = 0; fi < cage.faces.length; fi++) { const fl = !!cage.faceFlat[fi]; for (let j = cage.faces[fi].length; j > 0; j--) cellFlat.push(fl) }
-        for (let l = 1; l < levels; l++) { const nf: boolean[] = []; for (const fl of cellFlat) nf.push(fl, fl, fl, fl); cellFlat = nf }
+    // per sub-face: the slot and shading of its face (each face of n corners gives n quads, then 4 per level)
+    const expand = <T>(perFace: (f: number) => T): T[] => {
+        let out: T[] = []
+        for (let f = 0; f < F; f++) { const v = perFace(f); for (let j = fo[f + 1] - fo[f]; j > 0; j--) out.push(v) }
+        for (let l = 1; l < levels; l++) { const n: T[] = []; for (const v of out) n.push(v, v, v, v); out = n }
+        return out
+    }
+    const matAttr = mesh.attributes.get(AttrName.materialIndex)
+    const flatAttr = mesh.attributes.get(AttrName.sharpFace)
+
+    const out = MeshData.fromFaces({
+        positions: Float32Array.from(pos.positions.flat()),
+        faces: pos.cells,
+        materialIndices: matAttr ? expand(f => matAttr.data[f]) : undefined,
+    })
+    out.materials = [...mesh.materials]
+    if (flatAttr) {
+        const flat = expand(f => flatAttr.data[f])
+        out.attributes.add({name: AttrName.sharpFace, domain: AttrDomain.Face, type: 'bool'}).data.set(flat)
     }
 
-    // Parallel face-varying uv mesh (only when the cage carries UVs).
-    let uv: {positions: V3[]; cells: number[][]} | null = null
-    if (cage.uvs) {
-        const uvPoints: V3[] = []
+    // the UVs: a parallel mesh of (vertex, uv) corners, subdivided the same way (its seams are boundaries, so each
+    // side's UVs stay on their side); same faces in the same order, so its quads zip with the position quads
+    const uvAttr = mesh.attributes.get(UV_MAP)
+    if (uvAttr) {
+        const uvPoints: V3[] = [], uvCells: number[][] = []
         const uvIndexOf = new Map<string, number>()
-        const uvCells: number[][] = []
-        for (let fi = 0; fi < cage.faces.length; fi++) {
-            const f = cage.faces[fi], fuv = cage.uvs[fi] || []
+        const cv = mesh.cornerVerts
+        for (let f = 0; f < F; f++) {
             const cell: number[] = []
-            for (let j = 0; j < f.length; j++) {
-                const u = fuv[j]?.[0] ?? 0, w = fuv[j]?.[1] ?? 0
-                // Key on (vertex, quantized uv): same vertex+uv merge (continuous); same vertex/different uv
-                // split (seam); different vertices never merge. 1e6 quantum keeps float noise from splitting
-                // continuous corners while never merging genuinely-different seam uvs.
-                const key = f[j] + '|' + Math.round(u * 1e6) + ',' + Math.round(w * 1e6)
+            for (let c = fo[f]; c < fo[f + 1]; c++) {
+                const u = uvAttr.data[c * 2], w = uvAttr.data[c * 2 + 1]
+                const key = cv[c] + '|' + Math.round(u * 1e6) + ',' + Math.round(w * 1e6)
                 let idx = uvIndexOf.get(key)
                 if (idx === undefined) { idx = uvPoints.length; uvPoints.push([u, w, 0]); uvIndexOf.set(key, idx) }
                 cell.push(idx)
             }
             uvCells.push(cell)
         }
-        uv = catmullClark(uvPoints, uvCells, levels, 'angle')
+        let uv: {positions: V3[]; cells: number[][]} = {positions: uvPoints, cells: uvCells}
+        for (let l = 0; l < levels; l++) uv = catmullClarkOnce(uv.positions, uv.cells, 'angle', simple)
+        const data = out.attributes.add({name: UV_MAP, domain: AttrDomain.Corner, type: 'float2'}).data
+        let c = 0
+        for (const cell of uv.cells) for (const i of cell) { data[c * 2] = uv.positions[i][0]; data[c * 2 + 1] = uv.positions[i][1]; c++ }
     }
 
-    // Smooth normals on the position mesh (welded by position index → seam copies share a normal).
-    const triFromQuads = (cells: number[][]) => {
-        const idx: number[] = []
-        for (const c of cells) { idx.push(c[0], c[1], c[2], c[0], c[2], c[3]) } // quad [d,a,b,c] → (d,a,b),(d,b,c)
-        return idx
+    if (sharp.length) {
+        const index = new Map<string, number>()
+        const ev = out.edgeVerts
+        for (let e = 0; e < out.edgesNum; e++) index.set(ekey(ev[e * 2], ev[e * 2 + 1]), e)
+        const data = out.attributes.add({name: AttrName.sharpEdge, domain: AttrDomain.Edge, type: 'bool'}).data
+        for (const [a, b] of sharp) { const e = index.get(ekey(a, b)); if (e !== undefined) data[e] = 1 }
     }
-    const posFlat = new Float32Array(pos.positions.length * 3)
-    for (let i = 0; i < pos.positions.length; i++) { posFlat[i * 3] = pos.positions[i][0]; posFlat[i * 3 + 1] = pos.positions[i][1]; posFlat[i * 3 + 2] = pos.positions[i][2] }
-    const posGeom = new ctx.BufferGeometry()
-    posGeom.setAttribute('position', new ctx.BufferAttribute(posFlat, 3))
-    const posTris = triFromQuads(cellFlat ? pos.cells.filter((_, ci) => !cellFlat![ci]) : pos.cells)
-    posGeom.setIndex(new ctx.BufferAttribute(pos.positions.length > 65535 ? new Uint32Array(posTris) : new Uint16Array(posTris), 1))
-    posGeom.computeVertexNormals()
-    const nrm = posGeom.attributes.normal.array as Float32Array
-
-    // Final geometry: vertices split at uv seams (key = posIdx|uvIdx), copying the smooth position-normal to
-    // both copies; quads triangulated.
-    const finalPos: number[] = [], finalNrm: number[] = [], finalUv: number[] = [], finalVert: number[] = [], finalFlat: number[] = []
-    const finalIdxOf = new Map<string, number>()
-    const outIdx: number[] = []
-    // Material groups: each quad's 2 triangles tagged with its slot, coalesced into contiguous runs.
-    const groupRuns: {start: number, count: number, mat: number}[] = []
-    const pushGroup = (start: number, count: number, mat: number) => {
-        const last = groupRuns[groupRuns.length - 1]
-        if (last && last.mat === mat && last.start + last.count === start) last.count += count
-        else groupRuns.push({start, count, mat})
-    }
-    for (let ci = 0; ci < pos.cells.length; ci++) {
-        const pc = pos.cells[ci], uc = uv ? uv.cells[ci] : null
-        const flat = !!cellFlat?.[ci]
-        // a flat sub-face: its own corners, with its polygon normal (Newell, as Blender's face normal)
-        let fx = 0, fy = 0, fz = 0
-        if (flat) {
-            for (let k = 0; k < 4; k++) {
-                const a = pos.positions[pc[k]], b = pos.positions[pc[(k + 1) % 4]]
-                fx += (a[1] - b[1]) * (a[2] + b[2]); fy += (a[2] - b[2]) * (a[0] + b[0]); fz += (a[0] - b[0]) * (a[1] + b[1])
-            }
-            const l = Math.hypot(fx, fy, fz) || 1
-            fx /= l; fy /= l; fz /= l
-        }
-        const fv: number[] = []
-        for (let k = 0; k < 4; k++) {
-            const pIdx = pc[k], uIdx = uc ? uc[k] : -1
-            const key = pIdx + '|' + uIdx + (flat ? '|' + ci : '')
-            let fi = finalIdxOf.get(key)
-            if (fi === undefined) {
-                fi = finalPos.length / 3
-                finalPos.push(pos.positions[pIdx][0], pos.positions[pIdx][1], pos.positions[pIdx][2])
-                if (flat) finalNrm.push(fx, fy, fz)
-                else finalNrm.push(nrm[pIdx * 3], nrm[pIdx * 3 + 1], nrm[pIdx * 3 + 2])
-                finalFlat.push(flat ? 1 : 0)
-                if (uv) finalUv.push(uv.positions[uIdx][0], uv.positions[uIdx][1])
-                finalVert.push(pIdx)
-                finalIdxOf.set(key, fi)
-            }
-            fv.push(fi)
-        }
-        const triStart = outIdx.length
-        outIdx.push(fv[0], fv[1], fv[2], fv[0], fv[2], fv[3])
-        if (cellMat) pushGroup(triStart, 6, cellMat[ci])
-    }
-
-    const geom = new ctx.BufferGeometry()
-    geom.setAttribute('position', new ctx.BufferAttribute(new Float32Array(finalPos), 3))
-    geom.setAttribute('normal', new ctx.BufferAttribute(new Float32Array(finalNrm), 3))
-    if (uv) geom.setAttribute('uv', new ctx.BufferAttribute(new Float32Array(finalUv), 2))
-    const vCount = finalPos.length / 3
-    geom.setIndex(new ctx.BufferAttribute(vCount > 65535 ? new Uint32Array(outIdx) : new Uint16Array(outIdx), 1))
-    if (cellMat) for (const g of groupRuns) geom.addGroup(g.start, g.count, g.mat)
-    // the subdivided mesh's vertex of each render vertex: separate cage vertices stay separate points (for Solidify)
-    setMeshVertices(geom, {of: Int32Array.from(finalVert), count: pos.positions.length, flat: Uint8Array.from(finalFlat)}, ctx)
-    return geom
+    return out
 }
