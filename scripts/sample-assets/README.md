@@ -232,7 +232,9 @@ inserts. Nothing may write the catalog between the export and the migration. The
 whose `metadata.generator` is not pinned by hash, and /samples runs a module only when its a/ URL and sha256 match:
 the migration and the inserts write the generators pinned to the a/ folder of their build (`G` below:
 `https://files.threepipe.org/a/d985790a6625dea0/`, staged in `tmp/generators-2026-12-14/a/d985790a6625dea0` by
-`assets -- patch-generators --build`), so that folder is uploaded before them.
+`assets -- patch-generators --build`), so that folder is uploaded before them. Done 2026-12-15. A rerun (or a convert)
+today pins to the current build instead, `https://files.threepipe.org/a/3b718d36386fb195/` (staged in
+`tmp/generators-2026-12-16/a/3b718d36386fb195`): a write refuses a folder that is no longer in `GENERATOR_FOLDERS`.
 
 1. **Export**, right before the deploy, with the admin token (an anonymous read of the table API can be an answer the
    edge cached, so stale): `npm run assets -- migrate-schema --export tmp/catalog-export-<date> --token-file <.prod.vars>`.
@@ -260,7 +262,9 @@ the migration and the inserts write the generators pinned to the a/ folder of th
 `assets -- patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
 pins the rows in the tables). /samples runs scripts only from the folders in `GENERATOR_FOLDERS`
 (services/cloud/src/catalogRules.ts; the page's CSP), and a catalog write refuses a generator outside them: add the new
-folder's id there and deploy before the rows point at it. The p/generators/v1/ copies stay for now; no row points at them after step 5.
+folder's id there and deploy before the rows point at it; once no row uses the old folder, take it out. Done once:
+2026-12-16's build (`3b718d36386fb195`, update only for the models that change over time), rows switched 2026-12-18.
+The p/generators/v1/ copies stay for now; no row points at them after step 5.
 
 **A rerun** of step 5 with the same export gives the same tables for the export's assets and links. Rows and links
 other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written
