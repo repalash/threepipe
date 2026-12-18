@@ -15,7 +15,7 @@ builds threepipe's core physics components (bodies, colliders, joints, character
 [`@threepipe/cannon-es`](https://www.npmjs.com/package/@threepipe/cannon-es), threepipe's fork of cannon-es 0.20 (forces
 in newtons, Coulomb friction, contact events that don't stop; [repo](https://github.com/repalash/cannon-es)).
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/cannon) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/cannon) &mdash;
 [Example](https://threepipe.org/examples/#rapier-physics-plugin) &mdash;
 [Physics guide](../guide/physics) &mdash;
 [API Reference](https://threepipe.org/docs/)
