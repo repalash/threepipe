@@ -151,6 +151,34 @@ A raised panel with a rounded top edge, from a few outline points (thumb rests, 
 | `smooth` | Chaikin smoothing passes on the outline, 0 to 6. Default 3 |
 | `samples` | Points round the outline after smoothing. Default 120 |
 
+## Standard parts
+
+The building blocks of everyday objects, at real sizes: **metres**, standard sizes by name, one material each, and a
+`lod` parameter (0 full, 1, 2 far: fewer segments, small details left out). Each is a closed solid wound outwards,
+with named face groups and anchors to place things against. Sizes come from `std.standards`, each table citing the
+pages it was read from (`src/std/STANDARDS-SOURCES.md`).
+
+| Part | What | Main parameters |
+| --- | --- | --- |
+| `profile/panel` | Plate or slab, rounded plan corners, round or chamfered edges | `width` (x), `depth` (z), `thickness` (+y), `cornerRadius`, `edge`, `edgeSize` |
+| `profile/section` | Tube, bar, angle, channel or I-beam cut to `length` along +y, square or mitred | `shape`, `size` (`"48.3x3.2"`, `"40x40x3"`, `"IPE 160"`, `"UPN 100"`) or `d`/`b`/`h`/`t`, `ends`, `mitreStart`/`mitreEnd` |
+| `structure/frame` | Rectangular frame of a section in the x-y plane | section, `width`, `height`, `joint` (`mitre`, `butt`) |
+| `structure/post` | Post with a cap (flat, dome, ball, pyramid) and a base plate | section, `height`, `cap`, `basePlate` |
+| `structure/rail` | Bar bent along a path, true arcs at the corners | `points`, `d`, `bendRadius`, `segments`, `bendSteps` |
+| `timber/board` | Board at its dressed size (`"2x4"` is 38.1 x 88.9 mm), eased edges | `size` or `thickness`/`width`, `length` (+y), `edgeRadius`, `ends` |
+| `fastener/bolt` | Hex (ISO 4017) or socket cap (ISO 4762) bolt; bearing face at y = 0 | `size` (`"M8"`), `length`, `head`, `thread` |
+| `fastener/nut`, `fastener/washer` | Hex nut (ISO 4032), plain washer (ISO 7089) | `size` |
+| `fastener/screw-head`, `fastener/rivet` | Pan, button or countersunk head; dome rivet (proportions, not a table) | `size` or `d` |
+| `hardware/hinge` | Butt hinge at template sizes; `pin` anchor is the pivot | `size` (`"4.5x4.5"`, `"4.5x4.5 heavy"`), `angle` |
+| `hardware/handle`, `hardware/knob` | Bar, D or lever handle; mushroom knob | `type`, `centres`, `d`, `projection` |
+| `glazing/pane` | Glass at a standard float thickness (EN 572-2) | `width`, `height`, `thickness` (mm) |
+| `furniture/leg`, `furniture/foot` | Tapered, turned or hairpin leg; glide, levelling or ball foot | `shape`, `length`, `top`, `bottom`; `type`, `d` |
+
+```js
+await modelling.run({op: 'part', type: 'timber/board', name: 'seat', params: {size: '2x6', length: 1.83}, rotation: [0, 0, Math.PI / 2]})
+await modelling.run({op: 'part', type: 'fastener/bolt', name: 'bolt', params: {size: 'M12', length: 0.06}})
+```
+
 ## Without the command
 
 ```typescript

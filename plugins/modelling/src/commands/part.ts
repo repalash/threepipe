@@ -15,11 +15,13 @@ const summary = () => [...PARTS.values()].map(p => `\`${p.id}\` (${Object.keys(p
 
 export const partCommand: CommandDefinition = {
     op: 'part',
-    summary: 'Add a parametric part - knurled ring, dial, button, rocker, eyecup, strap lug, lens barrel - as an editable object.',
+    summary: 'Add a parametric part as an editable object: product parts (knurled ring, dial, button, rocker, eyecup, strap lug, lens barrel) and standard parts in metres (panel, section, frame, post, rail, board, bolt, nut, washer, screw head, rivet, hinge, handle, knob, glass pane, leg, foot).',
     description: 'Builds the part in part space (its axis +y, base at the origin) and places it with `position` and '
         + '`rotation`. Ribs and knurls are real geometry; faces are smoothed by angle as the part is designed. '
         + 'Give `name` of an existing part and new `params` to regenerate it in place (only while no other command '
-        + 'has edited it). `list: true` returns every part with its parameter schema. Parts: ' + summary() + '.',
+        + 'has edited it). `list: true` returns every part with its parameter schema. Product parts (`product/*`) use the '
+        + 'document\'s units; standard parts use metres and take standard sizes by name (`size: "M8"`, `"2x4"`, `"IPE 160"`) '
+        + 'and `lod` 0 to 2. Parts: ' + summary() + '.',
     mutates: true,
     schema: schema({
         type: S.enum('Part id.', [...PARTS.keys()]),
