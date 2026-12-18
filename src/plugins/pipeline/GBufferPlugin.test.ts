@@ -316,6 +316,34 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(vs[3].defines.FRAG_CLIPPING_INVERSE).toBe(1)
     })
 
+    test('an extension of the shared material with a per-source key: a variant per key, its key for the draw\'s source', () => {
+        const {p, pass} = plugin()
+        const a = mesh(opaque({}, {k: 'k-one'})), b = mesh(opaque({}, {k: 'k-two'})), a2 = mesh(opaque({}, {k: 'k-one'}))
+        // keyed before the extension is added: one variant (the setting is no input yet)
+        const before = [a, b, a2].map(o => pass.preprocessObject(o))
+        for (const o of [a, b, a2]) pass.postprocessObject(o)
+        expect(new Set(before).size).toBe(1)
+        // registered on the shared material (as a plugin does for every G-buffer draw), not on the source materials
+        const shared = {
+            uuid: 'ext-shared-k', isCompatible: () => true,
+            computeCacheKey: (m: any) => String((m.sourceMaterial ?? m).userData.k ?? ''),
+        }
+        p.material.registerMaterialExtensions([shared])
+        // the keys cached before are not reused
+        const va = pass.preprocessObject(a), vb = pass.preprocessObject(b), va2 = pass.preprocessObject(a2)
+        expect(va.materialExtensions.includes(shared)).toBe(true)
+        expect(vb).not.toBe(va)
+        expect(va2).toBe(va)
+        // the key that the variant's program gets while it draws the source
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        vb.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), b.geometry, b, null)
+        expect(vb.customProgramCacheKey()).toContain('k-two')
+        expect(vb.customProgramCacheKey()).not.toContain('k-one')
+        vb.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), b.geometry, b, null)
+        // the shared material is not left with a source
+        expect(p.material.sourceMaterial).toBeUndefined()
+    })
+
     test('the key of a material is cached until its version changes', () => {
         const {p} = plugin()
         const m = opaque()

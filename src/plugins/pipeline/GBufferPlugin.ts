@@ -81,7 +81,7 @@ export class GBufferPlugin
     private _variantsBase: MaterialExtension[] = []
     /** Bumped when the variants are dropped: the cached arrays of variants made before are stale. */
     private _variantsGen = 0
-    private readonly _keys = new WeakMap<IMaterial, {version: number, exts: MaterialExtension[], key: string}>()
+    private readonly _keys = new WeakMap<IMaterial, {version: number, gen: number, exts: MaterialExtension[], key: string}>()
     private readonly _arrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], keys: string[], variants: GBufferMaterial[]}>()
 
     /**
@@ -89,33 +89,43 @@ export class GBufferPlugin
      * until the material's version or its extensions change (three.js needs `needsUpdate` after adding or removing a map
      * too; set it after changing the userData flags read here). The extensions are compared one by one too: setting
      * `materialExtensions` directly does not change the version (registering or unregistering one does). The key has the
-     * `computeCacheKey` for the source material of each extension compatible with a GBufferMaterial (the ones a variant
-     * registers), which three.js also reads only when the version changes.
+     * `computeCacheKey` of each extension that a variant registers (the ones of the shared material, and the ones of the
+     * source material compatible with a GBufferMaterial), as it computes it while the variant draws the source
+     * (`sourceMaterial`). three.js also reads it only when the version changes. A change of the shared material's
+     * extensions drops the variants and these keys.
      */
     protected _variantKey(m: IMaterial) {
         const exts = m.materialExtensions || []
         const cached = this._keys.get(m)
-        if (cached && cached.version === m.version && cached.exts.length === exts.length) {
+        if (cached && cached.version === m.version && cached.gen === this._variantsGen && cached.exts.length === exts.length) {
             let same = true
             for (let i = 0; same && i < exts.length; i++) same = exts[i] === cached.exts[i]
             if (same) return cached.key
         }
         const channel = (t?: any) => t ? t.channel || 0 : -1
-        // with the cache key for the source material of each extension that a variant registers: a variant compiles its
-        // program once, for the first material it draws, and the extensions read the settings of the source
-        // (`sourceMaterial`). The key of an extension that is not compatible with a GBufferMaterial (PhysicalMaterial
-        // only, as SSAO's) is no input of the program: it would only split the variants, and make new ones whenever its
-        // settings change.
+        // with the cache key of each extension that a variant registers, as the variant's program gets it: a variant
+        // compiles its program once, for the first material it draws, and the extensions read the settings of the source
+        // (`sourceMaterial`). The shared material stands in for the variant, with the source set for the call. The key
+        // of a source extension that is not compatible with a GBufferMaterial (PhysicalMaterial only, as SSAO's) is no
+        // input of the program: it would only split the variants, and make new ones whenever its settings change.
         const probe = this.material
-        const ext = (list?: MaterialExtension[]) => (list || []).map(e => {
-            const registered = !!probe && (e.isCompatible === undefined || !!e.isCompatible && !!e.isCompatible(probe))
-            return (e.uuid || '') + (registered && e.computeCacheKey !== undefined ? ':' + getOrCall(e.computeCacheKey, m) : '')
-        }).join(',')
+        const prevSource = probe?.sourceMaterial
+        if (probe) probe.sourceMaterial = m
+        let extKeys: string
+        try {
+            const ext = (list: MaterialExtension[] | undefined, shared: boolean) => (list || []).map(e => {
+                const registered = !!probe && (shared || e.isCompatible === undefined || !!e.isCompatible && !!e.isCompatible(probe))
+                return (e.uuid || '') + (registered && e.computeCacheKey !== undefined ? ':' + getOrCall(e.computeCacheKey, probe!) : '')
+            }).join(',')
+            extKeys = ext(probe?.materialExtensions, true) + '|' + ext(m.materialExtensions, false)
+        } finally {
+            if (probe) probe.sourceMaterial = prevSource
+        }
         const key = [channel(m.map), channel(m.alphaMap), m.userData.inverseAlphaMap ? 1 : 0, m.side,
             m.bumpMap ? 1 : 0, m.normalMap ? 1 : 0, (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, m.displacementMap ? 1 : 0,
             m.wireframe ? 1 : 0, (m.alphaTest ?? 0) > 0 ? 1 : 0, m.alphaHash ? 1 : 0,
-            m.userData.ALPHA_I_RGBA_PACKING ? 1 : 0, m.userData.forcedLinearDepth ?? '', ext(m.materialExtensions)].join('|')
-        this._keys.set(m, {version: m.version, exts: [...exts], key})
+            m.userData.ALPHA_I_RGBA_PACKING ? 1 : 0, m.userData.forcedLinearDepth ?? '', extKeys].join('|')
+        this._keys.set(m, {version: m.version, gen: this._variantsGen, exts: [...exts], key})
         return key
     }
 
