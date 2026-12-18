@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><title>standard parts</title>
+<style>body{margin:0;background:#f4f3f0;font:13px system-ui,sans-serif}#grid{position:relative}canvas{display:block}
+.l{position:absolute;color:#222;padding:4px 6px}.t{color:#777;font-size:11px}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><div id="grid"></div>
+<script type="module">
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const q = new URLSearchParams(location.search)
+const mode = q.get('mode') || 'clay', COLS = 6, CELL = 300
+const cases = await (await fetch('cases.json')).json()
+const rows = Math.ceil(cases.length / COLS)
+const W = COLS * CELL, H = rows * CELL
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true})
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setScissorTest(true)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+document.getElementById('grid').appendChild(renderer.domElement)
+const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info')
+window.RENDERER = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+const pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+const loader = new GLTFLoader()
+const clay = new THREE.MeshStandardMaterial({color: 0xb9b4aa, roughness: 0.55, metalness: 0.0})
+const metal = new THREE.MeshStandardMaterial({color: 0xc8ccd0, roughness: 0.3, metalness: 1.0})
+const wire = new THREE.MeshBasicMaterial({color: 0x1d3c6e, wireframe: true, transparent: true, opacity: 0.55})
+const scenes = []
+for (const c of cases) {
+  const gltf = await loader.loadAsync(`glb/${c.name}.glb`)
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf4f3f0); scene.environment = env
+  const root = gltf.scene
+  const meshes = []
+  root.traverse(o => { if (o.isMesh) meshes.push(o) }) // collect first: adding a child while traversing never ends
+  for (const o of meshes) {
+    o.material = mode === 'metal' ? metal : clay
+    if (mode === 'wire') { const w = new THREE.Mesh(o.geometry, wire); w.renderOrder = 1; o.add(w) }
+  }
+  scene.add(root)
+  const box = new THREE.Box3().setFromObject(root), sphere = box.getBoundingSphere(new THREE.Sphere())
+  const cam = new THREE.PerspectiveCamera(30, 1, sphere.radius / 100, sphere.radius * 100)
+  const dir = new THREE.Vector3(1, 0.75, 1.3).normalize()
+  cam.position.copy(sphere.center).addScaledVector(dir, sphere.radius / Math.sin(THREE.MathUtils.degToRad(15)) * 1.05)
+  cam.lookAt(sphere.center)
+  const size = box.getSize(new THREE.Vector3())
+  scenes.push({scene, cam, c, size})
+}
+scenes.forEach((s, i) => {
+  const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * CELL
+  renderer.setViewport(x, H - y - CELL, CELL, CELL); renderer.setScissor(x, H - y - CELL, CELL, CELL)
+  renderer.render(s.scene, s.cam)
+  const d = document.createElement('div'); d.className = 'l'; d.style.left = x + 'px'; d.style.top = y + 'px'
+  const mm = v => (v * 1000).toFixed(v < 0.1 ? 1 : 0)
+  d.innerHTML = `${s.c.name}<div class="t">${s.c.type} · ${mm(s.size.x)}×${mm(s.size.y)}×${mm(s.size.z)} mm</div>`
+  document.getElementById('grid').appendChild(d)
+})
+window.DONE = true
+</script></body></html>
