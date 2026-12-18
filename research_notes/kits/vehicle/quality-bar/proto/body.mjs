@@ -252,7 +252,7 @@ export default async ({run, runAll, inspect, log}) => {
     }
 
     // panel lines: doors (both sides), bonnet and boot lid
-    const G = {width: 0.01, depth: 0.006, fill: true, fillPreset: 'gap-black', project: true}
+    const G = {width: 0.005, depth: 0.004, fill: true, fillPreset: 'gap-black', project: true}
     let gi = 0
     const doorEdges = B.doors, sill = B.sill
     for (const side of [1, -1]) {
@@ -301,7 +301,7 @@ export default async ({run, runAll, inspect, log}) => {
         if (ids.length) await must({op: 'separate', object: 'body', mode: 'faces', faces: ids, name})
     }
     await must({op: 'shade', objects: ['body', ...Object.keys(groups).filter(k => groups[k].length)], mode: 'byAngle', angle: 30})
-    await must({op: 'material', object: 'body', color: PAINT, roughness: 0.32, metalness: 0.0})
+    await must({op: 'material', object: 'body', preset: 'car-paint', color: PAINT})
     await must({op: 'material', object: 'glass', color: '#0b1118', roughness: 0.04, metalness: 0.0})
     await must({op: 'material', object: 'trim', preset: 'plastic-gloss-black'})
     await must({op: 'material', object: 'well', preset: 'matte-black'})
@@ -314,7 +314,7 @@ export default async ({run, runAll, inspect, log}) => {
         await must({op: 'part', type: 'kit/vehicle/tyre', name: `tyre-${id}`, params: {size: TYRE, tread: 'smooth', lod: 2}, position: [x, R, zOf(a)], rotation: rot})
         await must({op: 'part', type: 'kit/vehicle/rim', name: `rim-${id}`, params: {size: TYRE, style: 'spoke', spokes: 5, lod: 2}, position: [x, R, zOf(a)], rotation: rot})
     }
-    await must({op: 'material', object: 'tyre-*', preset: 'rubber'})
+    await must({op: 'material', object: 'tyre-*', preset: 'tyre'})
     await must({op: 'material', object: 'rim-*', preset: 'metal-satin'})
 
     // lamps: housing (chrome) with a lens in front; front lamps sit on the nose corners, tail lamps on the tail
@@ -382,8 +382,7 @@ export default async ({run, runAll, inspect, log}) => {
             await must({op: 'bevel', object: `handle-${k}${id}`, edges: Array.from({length: 12}, (_, i) => i), offset: 0.008, segments: 2})
         }
     }
-    await must({op: 'material', object: 'mirror-l', color: PAINT, roughness: 0.32})
-    await must({op: 'material', object: 'mirror-r', color: PAINT, roughness: 0.32})
+    await must({op: 'material', object: ['mirror-l', 'mirror-r'], preset: 'car-paint', color: PAINT})
     await must({op: 'material', object: 'mirror-arm-*', preset: 'plastic-satin-black'})
     await must({op: 'material', object: 'mirror-glass-*', preset: 'chrome'})
     await must({op: 'material', object: 'handle-*', preset: 'chrome'})

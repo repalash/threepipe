@@ -12,7 +12,7 @@
 - Regions by face (glass, black trim, wheel wells, bed liner), split with `separate`.
 - Bolt-ons: lamps (housing + lens), grille with bars, swept bumpers, plates, mirrors, handles, exhaust.
   Wheels: kit/vehicle tyre and rim parts from the tyre designation (lod 2).
-- Post: `../clearcoat.mjs` adds KHR_materials_clearcoat to the paint (the `material` command has no clearcoat);
+- Paint: `material {preset: "car-paint"}` (modelling-editor c3aae62b; before it, `../clearcoat.mjs` added the coat);
   `../merge.mjs` counts draw calls after merging by material (strips material extras first: each object gets its own
   material copy with a uuid in extras, so nothing is shared).
 
