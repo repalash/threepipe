@@ -535,3 +535,55 @@ checked against all existing props.
 - No reference photos are calibrated yet (the skill's photo gate). These are generic classes; as in sets 1 to 3 the
   checks are against the sources' numbers. Photo overlays (licensed photos, solved cameras, IoU) would be one more step
   per asset: the barn, silo and bin would gain the most.
+
+## 8. As built (all fifteen pass run.mjs)
+
+Triangles per level, measured by `run.mjs` (LOD 0 / 1 / 2), all **ALL PASS** with their poses, 2026-12-18:
+
+| Asset | Triangles | Ratios | Notes |
+| --- | --- | --- | --- |
+| garage-door | 2852 / 1332 / 312 | 0.47 / 0.11 | 4 sections (≤ 7.5 ft), 5 above; each section turns about its lower roller onto the real track (`open`, poses 0.1 to 1 in tenths); spring tube at H + 0.23 m; backroom H + 392 mm (15.4 in), headroom H + 282 mm, side room 75 mm (landmarks); the handle stays at LOD 1 (bounds) |
+| garage-door-double | 3052 / 1332 / 312 | 0.44 / 0.10 | the same builder at 16 x 7 ft |
+| barn-door | 1584 / 624 / 264 | 0.39 / 0.17 | box rail on brackets under a hood, trolleys on the rail's lips; `slides` each leaf by D/2 and D (D = W/2 + 10 mm, 1839 mm); header a doubled 2x8 |
+| shack | 3380 / 976 / 484 | 0.29 / 0.14 | plan 6099: skids, joists, deck, studs, rafters, roll roofing; the door turns 30 to 110°, the window flap up to 80°; origin on the floor; the inner framing drops at LOD 2 |
+| shack-corrugated | 13324 / 5992 / 484 | 0.45 / 0.04 | corrugation 8/3 x 1/2 in: sine at LOD 0, coarse at LOD 1, flat at LOD 2 |
+| garage | 10390 / 3624 / 1680 | 0.35 / 0.16 | kit walls, door, windows, gables, roof and gutter by `b.place`; front wall from the kit's layers with the door opening cut; a 150 mm ceiling; the window is a frame and glass at LOD 2, the downspout goes (ratio) |
+| garage-double | 11590 / 3824 / 1880 | 0.33 / 0.16 | as garage, with the double door |
+| workshop | 24464 / 10828 / 2112 | 0.44 / 0.09 | the post-frame builder, closed, with a sectional door, a walk door and sliding windows; run 224 s |
+| tractor-shed | 16324 / 7260 / 1000 | 0.44 / 0.06 | the post-frame builder, open front; knee braces to the bottom chords |
+| barn | 30496 / 14468 / 2412 | 0.47 / 0.08 | plan 6411 braced rafters, stud walls, board-and-batten in `barn-paint`, steel roof; sliders front and back, a kit walk door, four-light windows, hay doors (±45/90/150°), hood with an IPE 100 hay track and trolley; studs, nailers, braces and gussets drop at LOD 1 |
+| storage-tank | 15644 / 7764 / 2460 | 0.50 / 0.16 | API 650 courses, cone roof with manhole, vent and gauge hatch; helical stair from the ring wall's top to a landing; rails and posts drop at LOD 2 |
+| grain-bin | 57292 / 17476 / 2296 | 0.31 / 0.04 | 7 corrugated rings, 20 stiffeners, 40 roof ribs, a fill cap that slides up, a roof manhole (45/100°), a door whose cover swings to 160°, roof and side ladders, fan and duct |
+| farm-silo | 44488 / 2752 / 692 | 0.06 / 0.02 | 25 flat staves a course (inside 20 ft), running bond; hoops and doors only at LOD 0; dome with a hinged hatch; chute |
+| storage-sphere | 10080 / 4648 / 1544 | 0.46 / 0.15 | 12.4 m shell, 8 legs with fire jackets, crossed rod braces; a stair tower of 8 flights and a bridge onto the top platform; the braces (steel-dark) drop at LOD 2 |
+| warehouse | 52908 / 23516 / 2600 | 0.44 / 0.05 | dock-high floor (48 in) on an exposed base; tapered frames, girts, purlins, PBR walls and roof; 6 levelers with bumpers and 9 x 10 ft sectional doors (pose "dock doors open"); a walk door with a landing and stair; run 429 s |
+
+Changed from sections 1 to 3:
+- Params: the buildings take only `open` (where they have a sectional door) and `slotColors`; the size params of
+  section 1 (length, width, eave, diameter, height, rings, volume, legs, bays, docks) are not exposed: each row ships at
+  its section 1 size. The doors take `width`, `height`, `open` (sectional) and `material` (sliding).
+- barn-door `material: steel` is built but not a variant: its LOD 1 ratio is 0.58 (fails 0.5). Its 9 in ribs are 18 px
+  at its own LOD 1 distance, so rule 0.6 keeps them; the leaf is half the triangles. Needs a decision (drop the param, or
+  a lighter rib). Two steel bugs found and fixed: the straps sat on the panel, not the top tube; the LOD 2 flat panel
+  floated 6 mm off its frame (now a slab from the frame to the mean plane).
+- Flat sheets elsewhere (the post-frame, barn, warehouse and corrugated-shack sheets at LOD 2) are 0.5 mm at the mean plane, so
+  they stand 6 to 10 mm off the framing (no contact check names them). Under a pixel at those distances.
+- Budgets: set from the measured models (table above), not the section 3 estimates; every ratio is within 0.5 / 0.2.
+- Barn: no cupola, no ridge gussets; no `length`, `wallHeight` or `shingle` params; the hood is 3 m wide; the hay doors
+  are braced in a V. Variants `stone` and `dutch` are not built.
+- Post-frame: trusses sit on the column tops beside doubled 2x10 girders (not notched in); the columns are not embedded
+  (they stand on the slab or footing); rake and corner trims added. The shed's `front: doors` variant is not built.
+- Shack: the plates stand on the deck; no X or let-in braces.
+- Silo: the hoops are 5/8 in rods, two a course in the lower third, one above; LOD 1 drops them entirely (no 1 mm
+  step); courses merge in 12-course blocks at LOD 1, one block at LOD 2; the chute stands off the staves by a hoop;
+  the footing is rv + 0.7 m.
+- Bin: corrugation on the outside face only (the inside is the flat line); no ladder cage; the fan stands beyond the slab.
+- Tank: the stair starts on the ring wall's top; C10 stringers made as straight pieces per tread (a sweep on a helix
+  twists its frame); the posts stand on standoffs; the rails end before the landing.
+- Sphere: a stair tower and bridge to the top, no equator landing or shell stair; the braces end 40 mm off the jackets.
+- Warehouse: solid tapered frames (no web openings); no dock lights, rod bracing or downspouts; its own flush walk
+  door and stair (not the kit's); variants `brick` and `cold` not built.
+- The medieval set's grain sack is not placed (none of these assets needs one at this level).
+
+Not done: the variants above, a hopper bin, photo overlays (section 7), the catalog rows (`catalog.mjs --set farm`)
+and `extras.track` on the sectional door's section nodes (they are separate nodes with no motion metadata yet).
