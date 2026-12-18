@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {HTTPException} from 'hono/http-exception'
 import {d1Transient} from '../src/env.ts'
 
 test('d1Transient: D1 errors a retry may get past, raw or as teenybase wraps them', () => {
@@ -14,4 +15,7 @@ test('d1Transient: D1 errors a retry may get past, raw or as teenybase wraps the
     assert.equal(d1Transient(Object.assign(new Error('SQL Error'), {errorMessage: 'UNIQUE constraint failed: scopes.scope'})), false)
     assert.equal(d1Transient(new Error('no such column: x')), false)
     assert.equal(d1Transient(undefined), false)
+    // an HTTP error whose message holds what a user sent (a file named like a D1 error): not one to retry
+    assert.equal(d1Transient(new HTTPException(400, {message: 'Network connection lost is not in the manifest of a/0123/'})), false)
+    assert.equal(d1Transient(Object.assign(new Error('D1 DB is overloaded'), {status: 400})), false)
 })

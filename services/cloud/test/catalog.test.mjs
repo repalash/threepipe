@@ -86,4 +86,9 @@ test('generatorProblem: a module pinned by hash, with its chunks', () => {
     assert.match(generatorProblem(g('https://files.threepipe.org/a/0123456789abcdef/model-x.js', 'https://files.threepipe.org/a/d985790a6625dea0/chunks/c.js'), folders), /not in a generator folder/)
     assert.match(generatorProblem(g('https://files.threepipe.org/a/d985790a6625dea0/model-x.js', 'https://files.threepipe.org/a/0123456789abcdef/c.js'), folders), /0123456789abcdef\/c\.js is not/)
     assert.match(generatorProblem(g('https://files.threepipe.org/a/d985790a6625dea0x/model-x.js', 'https://files.threepipe.org/a/d985790a6625dea0/c.js'), folders), /not in a generator folder/)
+    // a path that resolves outside the folder (.., %2e%2e), as the browser would load it
+    const ok = 'https://files.threepipe.org/a/d985790a6625dea0/chunks/c.js'
+    for (const u of ['https://files.threepipe.org/a/d985790a6625dea0/../0123456789abcdef/m.js', 'https://files.threepipe.org/a/d985790a6625dea0/%2e%2e/0123456789abcdef/m.js',
+        'https://files.threepipe.org/a/d985790a6625dea0/./m.js', 'https://FILES.threepipe.org/a/d985790a6625dea0/m.js'])
+        assert.match(generatorProblem(g(u, ok), folders), /not in a generator folder/, u)
 })
