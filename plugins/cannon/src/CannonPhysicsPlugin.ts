@@ -1189,9 +1189,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const mine = new Set(fresh)
         const queue = (a: CANNON.Shape, b: CANNON.Shape) => this._contactQueue.push({a, b, begin: true, seeded: true})
         body.updateAABB()
+        // the bodies joined to it with their collisions off (a joint's collideConnected false, a NoCollisionConstraint):
+        // cannon-es's step drops their pairs, so a contact seeded with one would begin and never end
+        const apart = new Set<CANNON.Body>()
+        for (const c of w.constraints) {
+            if (c.collideConnected) continue
+            if (c.bodyA === body) apart.add(c.bodyB)
+            else if (c.bodyB === body) apart.add(c.bodyA)
+        }
         const solid: CANNON.Body[] = [], tested: CANNON.Body[] = []
         for (const o of w.broadphase.aabbQuery(w, body.aabb, [])) {
-            if (o === body || body.type === B.STATIC && o.type === B.STATIC) continue
+            if (o === body || body.type === B.STATIC && o.type === B.STATIC || apart.has(o)) continue
             // the bodies' filters (cannon-es's broadphase checks them; the narrowphase the shapes')
             if (!(body.collisionFilterGroup & o.collisionFilterMask) || !(o.collisionFilterGroup & body.collisionFilterMask)) continue
             const kinematic = body.type === B.KINEMATIC || o.type === B.KINEMATIC

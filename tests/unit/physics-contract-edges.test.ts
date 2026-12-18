@@ -1862,6 +1862,35 @@ test('Rapier: the deterministic build is told by an option (both builds report t
 })
 
 describe('contract edges on cannon', () => {
+    test('an adopted body seeds no touch with a body a collideConnected-false constraint joins it to (cannon-es skips that pair)', () => {
+        const engine = engines[1]
+        const ctx = setup(engine)
+        // two boxes overlapping by half, high above the ground, held together by a joint whose ends don't collide
+        const a = engineBox(engine, ctx, 0, 4, 0, 'dynamic', 'a')
+        const b = engineBox(engine, ctx, 0.5, 4, 0, 'dynamic', 'b')
+        a.body.updateAABB()
+        b.body.updateAABB()
+        const joint = new CANNON.PointToPointConstraint(a.body, new CANNON.Vec3(), b.body, new CANNON.Vec3(-0.5, 0, 0))
+        joint.collideConnected = false
+        ctx.plugin.world.addConstraint(joint)
+        const events = record(ctx.plugin, true)
+        ctx.plugin.adoptBody(b.object, b.body, {contactEvents: true})
+        ctx.plugin.adoptBody(a.object, a.body, {contactEvents: true})
+        ctx.frames(3)
+        // no begin between them, which no end would follow (the steps never make their contact)
+        expect(events.filter(e => e === 'touchBegin:a' || e === 'touchBegin:b')).toEqual([])
+        // the same pair without the constraint is seeded
+        ctx.plugin.world.removeConstraint(joint)
+        ctx.plugin.releaseBody(a.object)
+        a.body.position.set(0, 4, 0)
+        a.body.aabbNeedsUpdate = true
+        b.body.position.set(0.5, 4, 0)
+        b.body.aabbNeedsUpdate = true
+        ctx.plugin.adoptBody(a.object, a.body, {contactEvents: true})
+        ctx.frames(1)
+        expect(events.filter(e => e === 'touchBegin:a' || e === 'touchBegin:b').length).toBeGreaterThan(0)
+    })
+
     test('ccd: a ghost collider (shapeOptions collisionResponse: false) before a thin wall: the body passes the ghost and stops at the wall; a ghost body is not swept', () => {
         const ctx = setup(engines[1])
         ctx.plugin.gravity.set(0, 0, 0)
