@@ -8,6 +8,7 @@ import {
     Mesh,
     NoBlending,
     NoColorSpace,
+    Object3D,
     onChange,
     PhysicalMaterial, RenderManager,
     RGBAFormat,
@@ -28,6 +29,27 @@ import {FSShadowMaterial} from "./FSShadowMaterial";
 import seperableShadowBlur from './shaders/seperableShadowBlur.glsl'
 
 const ShaderChunk = RenderManager.ShaderChunk
+
+/**
+ * Leaves every light under `root` but `keep` out of renders, by giving it an empty `layers` (three.js draws a light only
+ * when its layers match the camera's), and returns a function that puts back the layers of exactly those lights. The
+ * bake of {@link ShadowMapBaker} draws only its own light. Lights anywhere under `root` count: also the ones added to
+ * the scene root (CascadedShadowsPlugin's cascades, ViewOverridesPlugin's lights), not only the model's.
+ */
+export function hideLightsExcept(root: Object3D, keep: Object3D): () => void {
+    const none = new Layers()
+    none.disableAll()
+    const hidden: [Object3D, Layers][] = []
+    root.traverse((o: any) => {
+        if (!o.isLight || o === keep) return
+        hidden.push([o, o.layers])
+        o.layers = none
+    })
+    return () => {
+        for (const [light, layers] of hidden) light.layers = layers
+        hidden.length = 0
+    }
+}
 
 export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadowBaked'> implements IDisposable {
     enabled = true // do not serialize // this is to disable baking for a while, toggling this does not reset the baked shadow map
@@ -241,17 +263,11 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
         shadowMap.autoUpdate = false
 
         const scene = this._viewer.scene
-        // disable all other lights
-        const sceneLightLayer = new Layers()
-        sceneLightLayer.disableAll()
-        scene.traverse((o: any) => {
-            if (o.isLight && o !== this._light) {
-                o.userData.__gp_layers = o.layers
-                o.layers = sceneLightLayer
-            }
-        })
         const cam = scene.mainCamera
         if ((cam.layers.mask & 1 << this._lightLayer) !== 0) throw 'Camera can render pseudo directional light, check layers'
+        // the other lights are left out of the bake (its shadow and its shadow material render), put back at the end.
+        // After the check above, which throws: with the lights hidden it would leave them so
+        const restoreLights = hideLightsExcept(scene, this._light)
 
         cam.layers.enable(this._lightLayer)
         mesh.layers.disable(this._lightLayer)
@@ -343,13 +359,7 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
         mesh.layers.disable(this._lightLayer)
         cam.layers.mask = camLayers
 
-        // enable all other lights
-        scene.modelObject.traverse((o: any) => {
-            if (o.isLight && o !== this._light.lightObject) {
-                o.layers = o.userData.__gp_layers
-                delete o.userData.__gp_layers
-            }
-        })
+        restoreLights()
 
         shadowMap.type = shadowMapType
         shadowMap.needsUpdate = shadowMapNeedsUpdate
@@ -515,6 +525,7 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
                 material.needsUpdate = true
             }
         },
+        ownedDefines: ['USE_UV'], // set in shaderExtender
         isCompatible: material => {
             return (material).isPhysicalMaterial
         },

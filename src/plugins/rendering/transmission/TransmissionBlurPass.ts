@@ -1,4 +1,5 @@
 import {
+    Box2,
     Camera,
     HalfFloatType,
     LinearFilter,
@@ -14,15 +15,15 @@ import {
 } from 'three'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {glsl} from 'ts-browser-helpers'
+import {RenderTargetManager} from '../../../rendering'
 import {ExtendedShaderMaterial, IWebGLRenderer} from '../../../core'
 import {MaterialExtension} from '../../../materials'
-import {RenderTargetManager} from '../../../rendering'
 import {shaderUtils} from '../../../utils'
 import transmissionBlurShader from '../shaders/transmissionBlurShader.glsl'
 
 /**
- * A Gaussian mip chain of the scene colour for the transmission render of {@link ExtendedRenderPass}, used in place of
- * the box mipmaps that three.js generates on the transmission target (`renderer.userData.blurTransmissionTarget`).
+ * A Gaussian mip chain of the scene colour for the transmission render of {@link ExtendedRenderPass}, used in place of the
+ * box mipmaps that three.js generates on the transmission target (`renderer.userData.blurTransmissionTarget`).
  *
  * The transmission shader reads its target as a mip chain: `textureBicubic(transmissionSamplerMap, uv, lod)` with
  * `lod = log2(transmissionSamplerSize.x) * applyIorToRoughness(roughness, ior)`. This pass writes such a chain into the
@@ -76,12 +77,22 @@ export class TransmissionBlurPass {
     }
 
     private _target?: WebGLRenderTarget
+    private _hasChain = false
+    // per level (index 1 up): the rectangle of the source (uv) changed since that level was rendered
+    private _pending: Box2[] = []
+
+    /**
+     * Whether a level is behind the source after a partial {@link render} with fewer `levels`.
+     */
+    get hasPendingLevels(): boolean {
+        return this._pending.some(b => !b.isEmpty())
+    }
     private _temps: WebGLRenderTarget[] = []
     private readonly _fsQuad = new FullScreenQuad()
     private readonly _copyMaterial: ExtendedShaderMaterial
     private readonly _blurMaterial: ExtendedShaderMaterial
 
-    constructor(private readonly _targets: RenderTargetManager) {
+    constructor(private readonly _targetManager: RenderTargetManager) {
         this._copyMaterial = new ExtendedShaderMaterial({
             uniforms: {
                 tSource: {value: null},
@@ -114,7 +125,7 @@ export class TransmissionBlurPass {
     }
 
     /**
-     * True when the renderer can render into a HalfFloat target.
+     * True when the renderer can render into a HalfFloat target (the context is always WebGL2).
      */
     isSupported(renderer: WebGLRenderer): boolean {
         return renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')
@@ -122,12 +133,21 @@ export class TransmissionBlurPass {
 
     /**
      * Writes the blurred mip chain of `source` and returns the target to sample, or undefined when not supported.
+     * With `dirty` (a rectangle of the screen in uv, 0 to 1, can be empty), only that part of `source` changed since
+     * the last render of the chain (the sorted transmission render of ExtendedRenderPass): each level is rendered only where
+     * it can change, the rectangle grown by the footprint of the blur down to that level (scissor), and only the
+     * levels below `levels` (smooth glass reads only level 0); the others keep the changed rectangle until a render
+     * asks for them ({@link hasPendingLevels}). The whole chain when the target was just made or resized.
      * The renderer's render target, its mip level and cube face are restored.
      */
-    render(renderer: IWebGLRenderer, source: WebGLRenderTarget): WebGLRenderTarget | undefined {
+    render(renderer: WebGLRenderer, source: WebGLRenderTarget, dirty?: Box2, levels = Infinity): WebGLRenderTarget | undefined {
         if (!this.isSupported(renderer) || !source.width || !source.height) return undefined
         const target = this._getTarget(source.width, source.height)
+        const partial = !!dirty && this._hasChain
+        this._hasChain = true
         const count = target.texture.mipmaps!.length
+        if (!partial) this._pending.forEach(b => b.makeEmpty())
+        else for (let level = 1; level < count; level++) this._pending[level].union(dirty!)
 
         const lastTarget = renderer.getRenderTarget()
         const lastCubeFace = renderer.getActiveCubeFace()
@@ -135,7 +155,7 @@ export class TransmissionBlurPass {
         const lastAutoClear = renderer.autoClear
         renderer.autoClear = false // every texel is written by the quad
 
-        renderer.renderWithModes({
+        ;(renderer as IWebGLRenderer).renderWithModes({
             sceneRender: true,
             opaqueRender: true,
             shadowMapRender: false,
@@ -143,17 +163,38 @@ export class TransmissionBlurPass {
             transparentRender: true,
             transmissionRender: false,
         }, () => {
-            this._copyMaterial.uniforms.tSource.value = source.texture
-            this._renderLevel(renderer, this._copyMaterial, target, 0)
-            for (let level = 1; level < count; level++) {
+            const w = target.width, h = target.height
+            // the taps of one direction reach KERNEL_RADIUS texels of the level read, and the bilinear tap one more
+            const reach = this._blurMaterial.defines.KERNEL_RADIUS + 1
+            if (!partial || !dirty!.isEmpty()) {
+                this._copyMaterial.uniforms.tSource.value = source.texture
+                setScissor(target, partial ? dirty : undefined, w, h)
+                this._renderLevel(renderer, this._copyMaterial, target, 0)
+            }
+            for (let level = 1; level < Math.min(levels, count); level++) {
+                const pending = this._pending[level]
+                if (partial && pending.isEmpty()) continue
+                // the changed rectangle, grown by the footprint of each level down to this one
+                const rect = partial ? tempRect.copy(pending) : undefined
+                for (let l = 1; rect && l <= level; l++) {
+                    const lw = Math.max(1, w >> l), lh = Math.max(1, h >> l)
+                    const pw = Math.max(1, w >> l - 1), ph = Math.max(1, h >> l - 1)
+                    rect.expandByVector(tempGrow.set(reach / pw + 2 / lw, reach / ph + 2 / lh))
+                }
+                pending.makeEmpty()
                 const temp = this._temps[level - 1]
+                const lw = Math.max(1, w >> level), lh = Math.max(1, h >> level), ph = Math.max(1, h >> level - 1)
                 // Horizontal: level - 1 (w, h) -> temp (w / 2, h)
+                setScissor(temp, rect, lw, ph)
                 this._setBlur(target, level - 1, 1, 0)
                 this._renderLevel(renderer, this._blurMaterial, temp, 0)
                 // Vertical: temp (w / 2, h) -> level (w / 2, h / 2)
+                setScissor(target, rect, lw, lh)
                 this._setBlur(temp, 0, 0, 1)
                 this._renderLevel(renderer, this._blurMaterial, target, level)
             }
+            target.scissorTest = false
+            this._temps.forEach(t => t.scissorTest = false)
         })
         this._copyMaterial.uniforms.tSource.value = null
         this._blurMaterial.uniforms.tSource.value = null
@@ -183,8 +224,9 @@ export class TransmissionBlurPass {
     private _getTarget(width: number, height: number): WebGLRenderTarget {
         let target = this._target
         if (target && target.width === width && target.height === height) return target
+        this._hasChain = false // a new or resized target: the next render is the whole chain
         if (!target) {
-            target = this._targets.createTarget<WebGLRenderTarget>({
+            target = this._targetManager.createTarget<WebGLRenderTarget>({
                 size: {width, height},
                 type: HalfFloatType,
                 format: RGBAFormat,
@@ -197,17 +239,19 @@ export class TransmissionBlurPass {
         } else {
             target.setSize(width, height) // disposes the GL target, it is set up again on the next setRenderTarget
         }
+        // createTarget sets LinearFilter when generateMipmaps is false
         target.texture.minFilter = LinearMipmapLinearFilter
         target.texture.magFilter = LinearFilter
         // A complete chain, down to 1x1, as the transmission shader can read up to lod log2(width)
         const levels = Math.floor(Math.log2(Math.max(width, height))) + 1
         // For a render target only the number of entries is used (a framebuffer and a texImage2D per level), not the data.
         target.texture.mipmaps = Array.from({length: levels}, (_, i) => ({width: Math.max(1, width >> i), height: Math.max(1, height >> i)})) as any[]
+        this._pending = Array.from({length: levels}, () => new Box2())
 
         // One temp per level, for the horizontal pass: (width of the level, height of the level above)
         this._disposeTemps()
         for (let level = 1; level < levels; level++) {
-            const temp = this._targets.createTarget<WebGLRenderTarget>({
+            const temp = this._targetManager.createTarget<WebGLRenderTarget>({
                 size: {width: Math.max(1, width >> level), height: Math.max(1, height >> level - 1)},
                 type: HalfFloatType,
                 format: RGBAFormat,
@@ -224,13 +268,13 @@ export class TransmissionBlurPass {
     }
 
     private _disposeTemps() {
-        this._temps.forEach(t => this._targets.disposeTarget(t as any))
+        this._temps.forEach(t => this._targetManager.disposeTarget(t as any))
         this._temps = []
     }
 
     dispose() {
         this._disposeTemps()
-        if (this._target) this._targets.disposeTarget(this._target as any)
+        if (this._target) this._targetManager.disposeTarget(this._target as any)
         this._target = undefined
         this._copyMaterial.dispose()
         this._blurMaterial.dispose()
@@ -326,7 +370,7 @@ export function makeTransmissionColorSpaceExtension(): MaterialExtension {
             colorSpaces.set(m, colorSpace)
             m.needsUpdate = true
         },
-        computeCacheKey: (material) => colorSpaces.get(material) ?? '',
+        computeCacheKey: (material) => colorSpaces.get(material as any) ?? '',
     }
 }
 
@@ -349,3 +393,18 @@ export function hasVisibleTransmissive(object: Object3D, camera: Camera): boolea
 function isTransmissive(material: Material): boolean {
     return material.visible && (material as any).transmission > 0
 }
+
+// The scissor of `target` (in pixels of a level of size width x height) to `rect` (uv, rounded out), or none (the whole
+// level) when there is no rectangle or it covers the level.
+function setScissor(target: WebGLRenderTarget, rect: Box2 | undefined, width: number, height: number) {
+    if (!rect) {
+        target.scissorTest = false
+        return
+    }
+    const x0 = Math.max(0, Math.floor(rect.min.x * width)), y0 = Math.max(0, Math.floor(rect.min.y * height))
+    const x1 = Math.min(width, Math.ceil(rect.max.x * width)), y1 = Math.min(height, Math.ceil(rect.max.y * height))
+    target.scissorTest = x0 > 0 || y0 > 0 || x1 < width || y1 < height
+    target.scissor.set(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0))
+}
+const tempRect = new Box2()
+const tempGrow = new Vector2()

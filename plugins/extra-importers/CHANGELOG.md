@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- `TiltLoadPlugin` (Tilt Brush `.tilt` files): three.js removed `TiltLoader` in r169, and the loader read its brush textures from a fixed `./textures/tiltbrush/` next to the page, so outside the three.js examples its strokes had no textures (a 404 for each). The upgrade lanes (r172 and later) remove it too
+
 ### Added
 
 - `PCDLoadOptions.pcdUpAxis` (`'-y'`, the default, `'z'` or `'y'`): which way is up in a PCD file, which the file doesn't say. The default is PCL's camera frame (Y down), turned upright as before; `'z'` turns Z-up scans (lidar, surveys) upright
@@ -41,7 +45,7 @@ All notable changes to this plugin will be documented in this file.
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/extra-importers
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/extra-importers
 [0.2.7]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugins-extra-importers-0.2.7
 [0.2.5]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugins-extra-importers-0.2.5
 [0.2.4]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugins-extra-importers-0.2.4
