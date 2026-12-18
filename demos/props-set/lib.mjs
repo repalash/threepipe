@@ -44,6 +44,9 @@ export const SLOTS = {
     cloth: {color: '#2a4d8f', roughness: 0.85, metalness: 0},
     'paint-white': {color: '#ecebe7', roughness: 0.45, metalness: 0.1},
     'paint-red': {color: '#c62a22', roughness: 0.45, metalness: 0.1},
+    // rocks and minerals (set 4): add this set's slots here only
+    // medieval and fantasy (set 5): add this set's slots here only
+    // farm and industrial (set 6): add this set's slots here only
 }
 
 export const IN = 0.0254
@@ -238,6 +241,68 @@ export class Builder {
     budget(maxTris) { this.checks.budget = maxTris }
     /** A slot whose only parts are tertiary and dropped at this level (lod.md); reported as a warning, never hidden. */
     dropSlot(slot, why) { (this.checks.droppedSlots ??= []).push({slot, why}) }
+
+    /**
+     * A measured check of your own: run.mjs runs `cmds` (inspect, duplicates, booleans, measures; they must leave the
+     * scene as they found it, deleting what they make) after the built-in checks, before the export, then calls
+     * `fn(results)` with those commands' results (`{op, ok, data}` each, in order) and reports what it returns:
+     * `{got, want, ok}`, or an array of them with a `label` each.
+     */
+    verify(label, cmds, fn) { (this.checks.verify ??= []).push({label, cmds, fn}) }
+
+    /**
+     * Build another prop's module into this one: a door in a barn, kit walls in a garage. Its parts are named
+     * `<name>/<part>`, turned about y by `rotY` quarter turns (then moved by `move`), and its checks come along, turned
+     * and renamed: contacts, overlaps and touches, openings, sections, gaps, motion and attached parts. Its envelope,
+     * landmarks, budget, tile and verify are its own and are dropped. It is built at this builder's level, or the
+     * nearest finer one its `meta.lods` has. Colours: this prop's win over the placed module's `meta.colors`.
+     */
+    place(mod, name, {rotY = 0, move = [0, 0, 0], params = {}} = {}) {
+        if (!Number.isInteger(rotY)) throw new Error(`place ${name}: rotY is in quarter turns (an integer)`)
+        const q = ((rotY % 4) + 4) % 4
+        const lods = mod.meta.lods ?? [0, 1, 2]
+        const lod = lods.includes(this.lod) ? this.lod : Math.max(...lods.filter(l => l <= this.lod), Math.min(...lods))
+        const c = new Builder(lod, params)
+        c.colors = mod.meta.colors ?? {}
+        mod.build(c)
+        this.colors = {...(mod.meta.colors ?? {}), ...(this.colors ?? {})}
+        const pre = n => typeof n === 'string' ? `${name}/${n}` : n
+        const preAll = v => Array.isArray(v) ? v.map(pre) : pre(v)
+        // the commands, with every object name prefixed
+        for (const cmd of c.cmds) {
+            const k = {...cmd}
+            for (const f of ['name', 'object', 'objects', 'with']) if (k[f] !== undefined) k[f] = preAll(k[f])
+            this.cmds.push(k)
+        }
+        // turning: a quarter turn about +y takes (x, z) to (z, -x), as the transform command turns
+        const turn = v => { let [x, y, z] = v; for (let i = 0; i < q; i++) [x, z] = [z, -x]; return [x, y, z] }
+        const place = v => turn(v).map((a, i) => a + move[i])
+        // an axis after the turn, and whether it now points the other way (x goes to -z on a quarter turn): a contact
+        // along it then has its top and bottom swapped, and a turn about it has its angles negated
+        const unit = a => turn({x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]}[a])
+        const axis = a => 'xyz'[unit(a).findIndex(v => Math.abs(v) > 0.5)]
+        const flips = a => unit(a).some(v => v < -0.5)
+        const box = (mn, mx) => { const a = place(mn), b = place(mx); return [a.map((v, i) => Math.min(v, b[i])), a.map((v, i) => Math.max(v, b[i]))] }
+        const objs = c.objects.map(pre)
+        if (objs.length && q) this.run({op: 'transform', object: objs, angle: q * Math.PI / 2, axis: 'y', pivot: [0, 0, 0]})
+        if (objs.length && move.some(v => v)) this.run({op: 'transform', object: objs, move})
+        this.objects.push(...objs)
+        for (const [slot, names] of c.slots) { if (!this.slots.has(slot)) this.slots.set(slot, []); this.slots.get(slot).push(...names.map(pre)) }
+        for (const [n, a] of c.smooth) this.smooth.set(pre(n), a)
+        for (const n of c.separate) this.separate.add(pre(n))
+        for (const [k, p] of c.attached ?? []) (this.attached ??= new Map()).set(pre(k), pre(p))
+        const ch = c.checks, t = this.checks
+        t.closed.push(...ch.closed.map(pre))
+        t.contacts.push(...ch.contacts.map(x => flips(x.axis) ? {...x, top: pre(x.bottom), bottom: pre(x.top), axis: axis(x.axis)} : {...x, top: pre(x.top), bottom: pre(x.bottom), axis: axis(x.axis)}))
+        t.allowOverlap.push(...ch.allowOverlap.map(x => ({...x, a: pre(x.a), b: pre(x.b)})))
+        for (const o of ch.openings ?? []) { const [mn, mx] = box(o.min, o.max); (t.openings ??= []).push({...o, object: pre(o.object), min: mn, max: mx, through: axis(o.through)}) }
+        for (const x of ch.sections ?? []) (t.sections ??= []).push({...x, object: pre(x.object), y: x.y + move[1], axis: axis(x.axis)})
+        for (const g of ch.gaps ?? []) (t.gaps ??= []).push({...g, names: g.names.map(pre), axis: axis(g.axis)})
+        for (const m of ch.motion ?? []) (t.motion ??= []).push({...m, name: pre(m.name), pivot: place(m.pivot),
+            ...(m.dir ? {dir: turn(m.dir)} : {axis: axis(m.axis), angles: flips(m.axis) ? m.angles.map(a => -a) : m.angles})})
+        for (const d of ch.droppedSlots ?? []) if (!(t.droppedSlots ??= []).some(e => e.slot === d.slot)) t.droppedSlots.push(d)
+        return objs
+    }
 
     finish() {
         // shade by angle: curved parts smooth across their segments, real corners stay crisp
