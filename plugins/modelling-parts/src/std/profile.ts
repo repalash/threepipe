@@ -80,7 +80,7 @@ export type SectionShape = 'round-tube' | 'square-tube' | 'rect-tube' | 'round-b
 
 export interface SectionParams {
     shape: SectionShape
-    /** A named size from the standards tables ('48.3x3.2', '40x40x3', 'IPE 160', 'UPN 100', '50x50x5'). */
+    /** A named size from the standards tables ('48.3x3', '40x40x3', 'IPE 160', 'UPN 100', 'L50x50x5'). */
     size?: string
     /** Explicit dimensions in metres (any not given come from `size`). d: outer diameter; b: width; h: height; t: wall. */
     d?: number, b?: number, h?: number, t?: number, tw?: number, tf?: number, r?: number
@@ -160,7 +160,7 @@ export const section: PartDefinition<SectionParams> = {
     tags: ['tube', 'pipe', 'bar', 'rod', 'angle', 'channel', 'beam', 'rail', 'profile', 'extrusion'],
     params: schema({
         shape: str('Section shape.', ['round-tube', 'square-tube', 'rect-tube', 'round-bar', 'square-bar', 'flat-bar', 'angle', 'channel', 'i-beam']),
-        size: str('A named standard size: CHS "48.3x3.2", SHS "40x40x3", RHS "60x40x3", angle "50x50x5", "IPE 160", "UPN 100".'),
+        size: str('A named standard size: CHS "48.3x3", SHS "40x40x3", RHS "60x40x3", angle "L50x50x5", "IPE 160", "UPN 100".'),
         d: num('Outer diameter, metres (round).'), b: num('Width, metres.'), h: num('Height, metres.'), t: num('Wall or leg thickness, metres.'),
         tw: num('Web thickness, metres (channel, I-beam).'), tf: num('Flange thickness, metres (channel, I-beam).'), r: num('Corner or root radius, metres.'),
         length: num('Length along +y, metres (lay it down with the placement rotation).'),

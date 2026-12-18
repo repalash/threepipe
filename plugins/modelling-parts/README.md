@@ -161,7 +161,7 @@ pages it was read from (`src/std/STANDARDS-SOURCES.md`).
 | Part | What | Main parameters |
 | --- | --- | --- |
 | `profile/panel` | Plate or slab, rounded plan corners, round or chamfered edges | `width` (x), `depth` (z), `thickness` (+y), `cornerRadius`, `edge`, `edgeSize` |
-| `profile/section` | Tube, bar, angle, channel or I-beam cut to `length` along +y, square or mitred | `shape`, `size` (`"48.3x3.2"`, `"40x40x3"`, `"IPE 160"`, `"UPN 100"`) or `d`/`b`/`h`/`t`, `ends`, `mitreStart`/`mitreEnd` |
+| `profile/section` | Tube, bar, angle, channel or I-beam cut to `length` along +y, square or mitred | `shape`, `size` (`"48.3x3"`, `"40x40x3"`, `"L50x50x5"`, `"IPE 160"`, `"UPN 100"`) or `d`/`b`/`h`/`t`, `ends`, `mitreStart`/`mitreEnd` |
 | `structure/frame` | Rectangular frame of a section in the x-y plane | section, `width`, `height`, `joint` (`mitre`, `butt`) |
 | `structure/post` | Post with a cap (flat, dome, ball, pyramid) and a base plate | section, `height`, `cap`, `basePlate` |
 | `structure/rail` | Bar bent along a path, true arcs at the corners | `points`, `d`, `bendRadius`, `segments`, `bendSteps` |

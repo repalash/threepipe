@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {PARTS} from '../index'
 import {bounds, filletPath, fromMesh, signedVolume} from './geom'
-import {BUTT_HINGE_A156_7, HEX_BOLT_ISO4017, HEX_NUT_ISO4032, LUMBER_PS20_DRY, WASHER_ISO7089} from './standards'
+import {ANGLE_EN10056, BUTT_HINGE_A156_7, CHS_EN10219, FLOAT_GLASS_THICKNESS, HEX_BOLT_ISO4017, HEX_NUT_ISO4032, IPE_EN10365, LUMBER_PS20_DRY, METRIC_COARSE, RHS_EN10219, SHS_EN10219, SOCKET_CAP_ISO4762, UPN_EN10365, WASHER_ISO7089} from './standards'
 
 const MM = 0.001
 
@@ -123,6 +123,27 @@ describe('standard parts: sizes', () => {
     })
     it('pane: thickness snapped to a float glass thickness', () => {
         expect(size('glazing/pane', {width: 0.8, height: 1.2, thickness: 5.6}).s[2]).toBeCloseTo(0.006, 6)
+    })
+    it('every named size in every table builds a valid part', () => {
+        const build = (id: string, params: Record<string, unknown>) => {
+            const r = PARTS.get(id)!.build(params as never)
+            expect(r.mesh.validate(), `${id} ${JSON.stringify(params)}`).toEqual([])
+        }
+        for (const r of CHS_EN10219) build('profile/section', {shape: 'round-tube', size: r.size, length: 0.1, ends: 'open'})
+        for (const r of SHS_EN10219) build('profile/section', {shape: 'square-tube', size: r.size, length: 0.1, ends: 'open'})
+        for (const r of RHS_EN10219) build('profile/section', {shape: 'rect-tube', size: r.size, length: 0.1})
+        for (const r of ANGLE_EN10056) build('profile/section', {shape: 'angle', size: r.size, length: 0.1})
+        for (const r of IPE_EN10365) build('profile/section', {shape: 'i-beam', size: r.size, length: 0.1})
+        for (const r of UPN_EN10365) build('profile/section', {shape: 'channel', size: r.size, length: 0.1})
+        for (const size of Object.keys(LUMBER_PS20_DRY)) build('timber/board', {size, length: 0.3})
+        for (const size of Object.keys(METRIC_COARSE)) {
+            if (HEX_BOLT_ISO4017[size]) build('fastener/bolt', {size, length: 0.04})
+            if (SOCKET_CAP_ISO4762[size]) build('fastener/bolt', {size, length: 0.04, head: 'socket'})
+            if (HEX_NUT_ISO4032[size]) build('fastener/nut', {size})
+            if (WASHER_ISO7089[size]) build('fastener/washer', {size})
+        }
+        for (const r of BUTT_HINGE_A156_7) build('hardware/hinge', {size: r.size})
+        for (const t of FLOAT_GLASS_THICKNESS) build('glazing/pane', {width: 0.3, height: 0.3, thickness: t})
     })
     it('unknown sizes name the sizes there are', () => {
         expect(() => PARTS.get('fastener/nut')!.build({size: 'M7'} as never)).toThrow(/sizes: .*M8/)
