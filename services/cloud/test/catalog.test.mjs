@@ -12,6 +12,8 @@ test('tagProblem: free tags, the facets of facets.mjs, open facets', () => {
     assert.equal(tagProblem('wood'), '')
     assert.equal(tagProblem('style:gothic'), '')
     assert.equal(tagProblem('rig:rocketbox-female'), '')
+    assert.equal(tagProblem('kit:kenney-city-kit-roads'), '')
+    assert.match(tagProblem('kit:Bad Kit'), /slug/)
     assert.match(tagProblem('style:not-a-style'), /not a value of style:/)
     assert.match(tagProblem('colour:red'), /not one/)
     assert.match(tagProblem('rig:Bad Rig'), /slug/)

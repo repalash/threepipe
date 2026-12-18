@@ -251,8 +251,9 @@ Credit for a CC BY asset is the names of its `author`, `co-author` and `original
   `category:` (`tree`, `building`, `furniture`, `vehicle`, ...), `style:` (`cycladic`, `gothic`, `japanese`,
   `industrial`, ...), `setting:` (`coastal`, `forest`, `urban`, `interior`, ...), `era:` (`ancient`, `medieval`,
   `modern`, ...), `size:` (`tiny` under 0.3 m, `small` under 1.2 m, `medium` under 4 m, `large` under 20 m, `huge`),
-  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facet `rig:` (any
-  slug: the skeleton a model has and an animation is made for; a clip plays on the models with its rig tag). The procedural models and the
+  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facets `rig:` and `kit:` (any
+  slug: `rig:` the skeleton a model has and an animation is made for, a clip plays on the models with its rig tag; `kit:` the
+  kit a model is a piece of, e.g. `kit:kenney-city-kit-roads`). The procedural models and the
   avatars have them; the other assets follow. `tag=style:cycladic&tag=size:large` finds the large Cycladic ones, and
   `…/tags?prefix=style:` lists the styles in use. The values are a fixed list
   ([`facets.mjs`](https://github.com/repalash/threepipe/blob/master/scripts/sample-assets/facets.mjs); `…/tags` sends it
