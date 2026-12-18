@@ -1,0 +1,140 @@
+<!doctype html><html><head><meta charset="utf-8"><title>rts-set scene</title>
+<style>body{margin:0;background:#cfd6c0}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body>
+<script type="module">
+// The rts-set assets placed together at real scale: a village, its fields and industry, a wall with a gate and a castle,
+// a forest, a lake with ships, and two armies (blue and red team colours). ?shot=wide|gate|village|harbour|battle
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const q = new URLSearchParams(location.search)
+const W = +(q.get('w') || 1920), H = +(q.get('h') || 1080)
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true})
+renderer.setPixelRatio(1); renderer.setSize(W, H)
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.body.appendChild(renderer.domElement)
+const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info')
+window.RENDERER = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0xb9c9d6)
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+scene.environmentIntensity = 0.7
+scene.fog = new THREE.Fog(0xb9c9d6, 160, 420)
+
+// ground, lake
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({color: 0x86a453, roughness: 1}))
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
+const lake = new THREE.Mesh(new THREE.PlaneGeometry(70, 110), new THREE.MeshStandardMaterial({color: 0x3f7894, roughness: 0.08, metalness: 0.1}))
+lake.rotation.x = -Math.PI / 2; lake.position.set(95, 0.03, -5); lake.receiveShadow = true; scene.add(lake)
+const shore = new THREE.Mesh(new THREE.PlaneGeometry(76, 116), new THREE.MeshStandardMaterial({color: 0xc8b37f, roughness: 1}))
+shore.rotation.x = -Math.PI / 2; shore.position.set(95, 0.015, -5); shore.receiveShadow = true; scene.add(shore)
+
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.4); sun.position.set(90, 160, 70); sun.castShadow = true
+sun.shadow.mapSize.set(8192, 8192); Object.assign(sun.shadow.camera, {left: -170, right: 170, top: 170, bottom: -170, near: 1, far: 500}); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.03
+scene.add(sun); scene.add(sun.target)
+
+const TEAMS = {blue: [0x2e62c9, 0x1d3f86], red: [0xc0392b, 0x7d241b]}
+const loader = new GLTFLoader(), cache = {}
+const load = f => cache[f] ??= loader.loadAsync(f).then(g => g.scene)
+// seeded random
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+async function place(file, x, z, rot = 0, {team = 'blue', s = 1} = {}) {
+  const src = await load(file)
+  const o = src.clone(true)
+  o.position.set(x, 0, z); o.rotation.y = rot; o.scale.setScalar(s)
+  const [c1, c2] = TEAMS[team]
+  o.traverse(m => { if (!m.isMesh) return
+    m.castShadow = m.receiveShadow = true
+    const mats = Array.isArray(m.material) ? m.material : [m.material]
+    const out = mats.map(mt => /^team-dark/.test(mt.name) ? Object.assign(mt.clone(), {color: new THREE.Color(c2)})
+      : /^team/.test(mt.name) ? Object.assign(mt.clone(), {color: new THREE.Color(c1)}) : mt)
+    m.material = Array.isArray(m.material) ? out : out[0] })
+  scene.add(o); return o
+}
+const E = n => `economy/${n}.glb`, M = n => `military/${n}.glb`, F = n => `fortifications/${n}.glb`, U = n => `units/${n}.glb`, S = n => `siege/${n}.glb`, Wd = n => `world/${n}.glb`
+const P = Math.PI
+
+// village core
+await place(E('town-hall'), 0, 0, 0)
+await place(E('market'), 0, -20, 0)
+await place(E('well'), 8, 9, 0.4)
+await place(E('storehouse'), -13, -19, 0.3)
+const houses = [[-15, -6, 0.5, 'house-a'], [-17, 7, 1.4, 'house-b'], [15, -8, -0.6, 'house-a'], [17, 6, -1.5, 'house-b'], [-6, 15, 3.0, 'house-a'], [-25, -14, 0.9, 'house-b'], [24, -18, -0.8, 'house-b'], [-8, -32, 0.2, 'house-a']]
+for (const [x, z, r, n] of houses) await place(E(n), x, z, r)
+await place(M('tavern'), 13, -26, -0.3)
+await place(M('chapel'), -26, 4, P / 2)
+await place(Wd('build-site'), 26, -2, 0)
+// fields and industry
+for (const [x, z] of [[-40, -20], [-40, -8], [-52, -20], [-52, -8]]) await place(E('farm'), x, z, 0)
+await place(E('mill'), -46, 6, 0.3)
+await place(Wd('berry-bush'), -36, 6); await place(Wd('berry-bush'), -33, 9)
+await place(E('lumber-camp'), 36, -34, -0.6)
+await place(E('mining-camp'), 40, 24, -1.1)
+await place(Wd('gold-deposit'), 49, 30, 0.4); await place(Wd('stone-deposit'), 47, 16, 1.2)
+await place(Wd('wood-pile'), 30, -30, 0.2)
+// military quarter
+await place(M('barracks'), -22, 30, 0)
+await place(M('archery-range'), -4, 32, 0)
+await place(M('stable'), 14, 32, 0)
+await place(M('blacksmith'), 26, 12, -P / 2)
+await place(M('siege-workshop'), 30, 42, -0.3)
+// the wall with its gate across z = 52, towers at the ends, the castle on the west
+for (let x = -34; x <= 34; x += 4) { if (Math.abs(x) < 6) continue; await place(F('wall-straight'), x, 52, 0) }
+await place(F('wall-gate'), 0, 52, 0)
+await place(F('stone-tower'), -38, 52, 0); await place(F('stone-tower'), 38, 52, 0)
+await place(F('castle'), -56, 40, P / 2)
+await place(F('watch-tower'), 46, 46, 0.2)
+// forest north-east and south
+for (let i = 0; i < 46; i++) {
+  const x = 50 + rnd() * 70 - 40 + (i % 2 ? 20 : 0), z = -45 - rnd() * 40
+  const t = ['tree-oak-a', 'tree-oak-b', 'tree-oak-c', 'tree-pine-a', 'tree-pine-b', 'tree-pine-c'][Math.floor(rnd() * 6)]
+  await place(Wd(t), x - 20, z, rnd() * 6.28, {s: 0.85 + rnd() * 0.4})
+}
+for (let i = 0; i < 22; i++) {
+  const x = -90 + rnd() * 30, z = -40 + rnd() * 90
+  await place(Wd(rnd() < 0.6 ? 'tree-pine-' + 'abc'[Math.floor(rnd() * 3)] : 'tree-oak-' + 'abc'[Math.floor(rnd() * 3)]), x, z, rnd() * 6.28, {s: 0.85 + rnd() * 0.4})
+}
+await place(Wd('tree-dead'), 58, 6, 1)
+for (let i = 0; i < 14; i++) await place(Wd(['rock-a', 'rock-b', 'rock-c', 'bush-a', 'bush-b'][Math.floor(rnd() * 5)]), -60 + rnd() * 120, -60 + rnd() * 130, rnd() * 6.28)
+// harbour: ships on the lake
+await place(S('war-galley'), 88, -20, 0.2)
+await place(S('transport-ship'), 102, 10, -0.5)
+await place(S('fishing-boat'), 80, 18, 1.1)
+await place(S('fishing-boat'), 108, -34, 2.2, {team: 'red'})
+// the blue army outside the gate, the red army across the field, a camp between
+const rows = (file, x0, z0, nx, nz, dx, dz, team, rot) => { const out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push(place(U(file), x0 + i * dx, z0 + j * dz, rot, {team})); return Promise.all(out) }
+await rows('spearman', -8, 60, 9, 2, 2, 1.6, 'blue', 0)
+await rows('archer', -7, 57, 8, 1, 2, 1, 'blue', 0)
+await rows('mounted-knight', 14, 60, 4, 2, 3.2, 3.6, 'blue', 0)
+await rows('militia', -22, 60, 4, 3, 2, 1.6, 'blue', 0)
+await place(S('trebuchet'), -14, 72, 0); await place(S('mangonel'), 4, 72, 0); await place(S('battering-ram'), 0, 80, 0)
+await place(S('siege-tower'), 22, 76, 0); await place(S('ballista'), -26, 70, 0)
+await rows('knight', -6, 112, 6, 2, 2.2, 1.8, 'red', P)
+await rows('crossbowman', -10, 118, 8, 1, 2.2, 1, 'red', P)
+await rows('mounted-knight', 12, 110, 3, 2, 3.2, 3.6, 'red', P)
+await place(S('mangonel'), -18, 120, P, {team: 'red'}); await place(S('siege-tower'), 26, 118, P, {team: 'red'})
+for (const [x, z, r] of [[40, 70, 0.3], [46, 74, -0.2], [52, 69, 0.6]]) await place(Wd('tent'), x, z, r)
+await place(Wd('campfire'), 46, 66); await place(Wd('banner-pole'), 40, 62); await place(Wd('rally-flag'), 0, 92)
+await place(Wd('barrels-and-crates'), 52, 62, 0.4); await place(Wd('hay-bale'), 34, 66)
+await place(U('villager'), 10, 12, 0.5); await place(U('villager'), -18, -18, 2); await place(U('villager'), 38, -28, -1)
+await place(S('supply-cart'), 18, 48, 0.2)
+for (let i = 0; i < 6; i++) await place(Wd('fence'), -60 + i * 2, -30, 0)
+
+const SHOTS = {
+  wide: {target: [8, 0, 34], dir: [0.42, 1.0, 1.0], dist: 200, fov: 30},
+  gate: {target: [2, 1, 64], dir: [0.55, 0.75, 1.0], dist: 62, fov: 30},
+  village: {target: [-2, 2, -4], dir: [0.6, 0.95, 1.0], dist: 78, fov: 30},
+  harbour: {target: [78, 2, -12], dir: [-0.6, 0.7, 1.0], dist: 90, fov: 30},
+  battle: {target: [4, 1, 92], dir: [0.9, 0.8, 0.45], dist: 80, fov: 30},
+}
+const shot = SHOTS[q.get('shot') || 'wide']
+const cam = new THREE.PerspectiveCamera(shot.fov, W / H, 0.5, 1200)
+cam.position.set(...shot.target).addScaledVector(new THREE.Vector3(...shot.dir).normalize(), shot.dist)
+cam.lookAt(...shot.target)
+sun.target.position.set(...shot.target); sun.position.set(shot.target[0] + 90, 160, shot.target[2] + 70)
+renderer.render(scene, cam)
+let tris = 0; scene.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 })
+window.STATS = {tris: Math.round(tris), objects: scene.children.length}
+window.DONE = true
+</script></body></html>
