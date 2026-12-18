@@ -342,19 +342,23 @@ function* packRows({source, list, tags, author, sourceUrl}) {
     const only = args.kits ? new Set(args.kits.split(',')) : undefined
     for (const kit of limited(kits.filter(k => !only || only.has(k.kit)))) {
         const root = path.join(args.src, source, kit.kit)
-        const zip = path.join(args.src, source, 'zips', decodeURIComponent(path.basename(new URL(kit.zip).pathname)))
         try {
-            if (!fs.existsSync(zip)) {
-                fs.mkdirSync(path.dirname(zip), {recursive: true})
-                run('curl', '-sSLf', '-o', zip, kit.zip)
-            }
-            if (!fs.existsSync(path.join(root, 'raw'))) {
+            // a pack is one archive, or several unpacked into one folder (Sci-Fi Essentials: its models, then their textures)
+            if (!fs.existsSync(path.join(root, 'raw'))) for (const url of kit.zips ?? [kit.zip]) {
+                const zip = path.join(args.src, source, 'zips', decodeURIComponent(path.basename(new URL(url).pathname)))
+                if (!fs.existsSync(zip)) {
+                    fs.mkdirSync(path.dirname(zip), {recursive: true})
+                    run('curl', '-sSLf', '-o', zip, url)
+                }
                 fs.mkdirSync(path.join(root, 'raw'), {recursive: true})
-                run('unzip', '-q', '-o', zip, '-d', path.join(root, 'raw'))
+                // a zip, or a 7z (a few of Quaternius's packs; needs 7z, from p7zip)
+                if (/\.7z$/i.test(zip)) run('7z', 'x', '-y', `-o${path.join(root, 'raw')}`, zip)
+                else run('unzip', '-q', '-o', zip, '-d', path.join(root, 'raw'))
                 // a zip can store read-only files and folders; some disks (a mounted host folder) refuse the change: no matter there
                 try { run('chmod', '-R', 'u+rwX', path.join(root, 'raw')) } catch { /* left as unzipped */ }
             }
         } catch (e) {
+            fs.rmSync(path.join(root, 'raw'), {recursive: true, force: true}) // unpacked again next time
             failed.push({source, name: kit.kit, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
             continue
         }
@@ -362,6 +366,7 @@ function* packRows({source, list, tags, author, sourceUrl}) {
             .map(f => path.join(f.parentPath, f.name))
         const format = PACK_FORMATS.find(ext => all.some(f => f.toLowerCase().endsWith('.' + ext)))
         const models = all.filter(f => f.toLowerCase().endsWith('.' + format)).sort()
+        const byName = new Map(all.map(f => [path.basename(f).toLowerCase(), f]))
         // Kenney's image of each model: Previews/<model>.png, or in older kits Isometric/<model>_SW.png (one of four views)
         const previews = new Map([
             ...all.filter(f => /isometric\//i.test(f) && /_SW\.png$/i.test(f)).map(f => [path.parse(f).name.replace(/_SW$/i, '').toLowerCase(), f]),
@@ -372,22 +377,26 @@ function* packRows({source, list, tags, author, sourceUrl}) {
             const stage = path.join(root, 'models', slugOf(stem))
             fs.rmSync(stage, {recursive: true, force: true})
             fs.mkdirSync(stage, {recursive: true})
-            const used = [...new Set(usedFiles(model))].filter(rel => fs.existsSync(path.join(path.dirname(model), rel)))
+            // each file the model uses, at the path it names; one that is not there is looked up by its name anywhere in the
+            // pack (Quaternius's MegaKits keep the textures in their own folder) and put where the model expects it
+            const from = rel => fs.existsSync(path.join(path.dirname(model), rel)) ? path.join(path.dirname(model), rel) : byName.get(path.basename(rel).toLowerCase())
+            const used = [...new Set(usedFiles(model))].filter(rel => from(rel))
             for (const rel of [path.basename(model), ...used]) {
                 const dest = path.join(stage, rel)
                 if (!path.resolve(dest).startsWith(path.resolve(stage) + path.sep)) continue // a path outside the model's folder
                 fs.mkdirSync(path.dirname(dest), {recursive: true})
-                fs.copyFileSync(path.join(path.dirname(model), rel), dest)
+                fs.copyFileSync(from(rel), dest)
             }
             const preview = previews.get(stem.toLowerCase())
-            const gltf = format === 'glb' || format === 'gltf'
             yield {
                 source, name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
                 tags: [`kit:${source}-${kit.kit}`, ...tags], license: kit.license ?? 'CC0-1.0', authors: [author],
                 source_url: sourceUrl(kit), links: [], changes: null,
                 file: path.join(stage, path.basename(model)),
-                // a glTF with its files in a folder; an OBJ or FBX zipped with its files (addOther)
-                ...gltf ? {several: used.length > 0} : {extra: used},
+                // a GLB with the files it uses in a folder (Kenney: the kit's colour map); a glTF packed to one GLB with WebP
+                // textures (Quaternius's MegaKits share large trim textures: a folder each would copy them into every model);
+                // an OBJ or FBX zipped with its files (addOther)
+                ...format === 'glb' ? {several: used.length > 0} : format === 'gltf' ? {pack: true, changes: 'packed to one GLB from the glTF, textures to WebP (quality 85)'} : {extra: used},
                 images: preview ? [{file: preview, label: 'preview'}] : [], sourceThumb: true,
             }
             if (args['drop-sources']) fs.rmSync(stage, {recursive: true, force: true})

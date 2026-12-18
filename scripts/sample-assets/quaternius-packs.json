@@ -376,15 +376,11 @@
    "kit": "sci-fi-essentials-kit",
    "label": "Sci-Fi Essentials Kit",
    "oga": "https://opengameart.org/content/sci-fi-essentials-kit",
-   "zip": "https://opengameart.org/sites/default/files/sci-fi_essentials_kit_models.zip",
-   "license": "CC0-1.0"
-  },
-  {
-   "kit": "sci-fi-essentials-kit-2",
-   "label": "Sci-Fi Essentials Kit",
-   "oga": "https://opengameart.org/content/sci-fi-essentials-kit",
-   "zip": "https://opengameart.org/sites/default/files/sci-fi_essentials_kit_textures.zip",
-   "license": "CC0-1.0"
+   "license": "CC0-1.0",
+   "zips": [
+    "https://opengameart.org/sites/default/files/sci-fi_essentials_kit_models.zip",
+    "https://opengameart.org/sites/default/files/sci-fi_essentials_kit_textures.zip"
+   ]
   },
   {
    "kit": "stylized-nature-megakit",
