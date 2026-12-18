@@ -372,8 +372,16 @@ function* packRows({source, list, tags, author, sourceUrl}) {
             ...all.filter(f => /isometric\//i.test(f) && /_SW\.png$/i.test(f)).map(f => [path.parse(f).name.replace(/_SW$/i, '').toLowerCase(), f]),
             ...all.filter(f => /previews?\//i.test(f) && /\.png$/i.test(f)).map(f => [path.parse(f).name.toLowerCase(), f]),
         ])
+        // a pack can have one model name twice (two folders of the same pack): a copy of a model already taken is left
+        // out, another model gets its folder's name in its own
+        const seen = new Map()
         for (const model of models) {
-            const stem = path.parse(model).name
+            const base = path.parse(model).name
+            const bytes = fs.readFileSync(model)
+            const twin = seen.get(base.toLowerCase())
+            if (twin?.some(b => b.equals(bytes))) continue
+            seen.set(base.toLowerCase(), [...twin ?? [], bytes])
+            const stem = twin ? `${path.basename(path.dirname(model))}-${base}` : base
             const stage = path.join(root, 'models', slugOf(stem))
             fs.rmSync(stage, {recursive: true, force: true})
             fs.mkdirSync(stage, {recursive: true})
