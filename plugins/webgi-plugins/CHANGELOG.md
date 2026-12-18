@@ -53,6 +53,7 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 ### Fixed
 
+- `SSContactShadowsPlugin` with a shadow-casting `SunLight` (three.js r187): the plugin gives each `getShadow` the light direction, and r187's `getSunShadow` called `getShadow` without it, so every physical material failed to compile. `getSunShadow` now takes the light direction too and passes it on, so sun shadows get the contact shadow, as directional and spot light shadows do
 - `SSGIPlugin`, `SSReflectionPlugin`: a transparent material that draws as opaque (opacity 1, no map or alpha map) but is left out of the G-buffer (`userData.renderToGBuffer` or `renderToDepth` false) took the SSGI and SSR of the surface behind it; it is now treated as not in the G-buffer, as `GBufferRenderPass` does
 - `OutlinePlugin` hides the box widget of the `PickingPlugin` with `PickingPlugin.setWidgetHidden`, not `widgetEnabled`, so it does not undo another plugin that hides it (`SelectionOutlinePlugin` of the tweakpane editor), and a removed `OutlinePlugin` stops hiding it (the box stayed off). The box also follows a change of the selection made while the transparency animation runs (a selected line keeps its box). On a threepipe before `setWidgetHidden` it hides the box through `widgetEnabled`, as before
 - `SSGIPlugin`, `SSReflectionPlugin`, `SSContactShadowsPlugin`, `AnisotropyPlugin` and the `ShadowMapBaker` extension list the defines they set on materials (`MaterialExtension.ownedDefines`), so they are removed with the plugin
