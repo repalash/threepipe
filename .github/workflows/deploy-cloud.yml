@@ -1,5 +1,5 @@
 # Deploys services/cloud (cloud.threepipe.org, a Cloudflare Worker) when the `cloud` branch moves
-# (git push origin dev:cloud), with repalash/release-tools: the check (typecheck, e2e) runs with no secrets, Discord gets
+# (git push origin master:cloud), with repalash/release-tools: the check (typecheck, e2e) runs with no secrets, Discord gets
 # the approval link, a Claude review and the commits since the last deploy, and the deploy runs npm run deploy:ci after
 # approval of the cloud-deploy environment, with its two secrets. Setup: services/cloud/README.md, Deploy.
 name: Deploy threepipe cloud
@@ -7,7 +7,9 @@ name: Deploy threepipe cloud
 on:
   push:
     branches: [cloud]
-    paths: ['services/cloud/**', '.github/workflows/deploy-cloud.yml']
+    # services/cloud, and what the /samples page's scripts are built from (services/cloud/scripts/build-samples.mjs)
+    paths: ['services/cloud/**', '.github/workflows/deploy-cloud.yml', 'src/**', 'plugins/extra-importers/**', 'plugins/webgi-plugins/**',
+            'examples/_render-model/studio.ts', 'scripts/sample-assets/facets.mjs', 'package.json', 'package-lock.json']
   workflow_dispatch:
 
 permissions:
@@ -22,13 +24,15 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    uses: repalash/release-tools/.github/workflows/deploy.yml@v1
+    uses: repalash/release-tools/.github/workflows/deploy.yml@31a561ea1892990f5128d62fde65406afb2ae3ed # main after repalash/release-tools#12
     with:
       environment: cloud-deploy
       name: threepipe cloud
       working-directory: services/cloud
-      check: npm ci && npm run typecheck && npm run test:unit && npm test
-      install: npm ci
+      # the repository's dependencies too: npm run build:samples builds threepipe and two plugins from this commit for the
+      # /samples page (scripts/build-samples.mjs), in the install step, before the deploy's secrets are set
+      check: npm ci --prefix ../.. && npm ci && npm run build:samples && npm run typecheck && npm run test:unit && npm test
+      install: npm ci --prefix ../.. && npm ci && npm run build:samples
       deploy: npm run deploy:ci
       secrets-env: CLOUDFLARE_API_TOKEN ADMIN_SERVICE_TOKEN
       # test:unit imports .ts files directly: Node 22.18 or newer (type stripping on by default); '22' resolves to that

@@ -1,0 +1,226 @@
+import parseSpdx from 'spdx-expression-parse'
+// the facets' vocabulary, shared with the catalog scripts (one list): a JavaScript module without types (allowJs would
+// also type-check the pages' scripts, which are text here), typed where it is used below
+// @ts-expect-error TS7016: no declaration file for a .mjs outside this project
+import {FACETS} from '../../../scripts/sample-assets/facets.mjs'
+
+/**
+ * The catalog's vocabulary and the rules of a written asset, in one place (src/catalog.ts uses them; the unit tests import
+ * this module alone, test/catalog.test.mjs). Pure functions, no Worker API.
+ */
+
+/**
+ * The kinds of asset: one kind is one viewer of the /samples page (src/page/samples.client.js VIEWERS) and one renderer of
+ * the catalog's previews (scripts/sample-assets). Any format can be in any kind: the format only picks the loader in it.
+ * What an asset is (a world, a generator, a test) is a tag, not a kind.
+ *   model        a 3D view: meshes, whole worlds, point clouds, splats, 3D tiles (with its parameters when it has a generator)
+ *   material     a material on the shader ball
+ *   environment  what lights a scene and stands behind it: hdr, exr, or an image (jpg, png, webp)
+ *   texture      an image
+ *   page         an html or md page, framed, with a link to it
+ *   animation    a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag, and one
+ *                `preview_on` link names the model its preview uses (any model with the clip's bone names plays it)
+ */
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation'] as const
+/** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
+export const PART_KINDS = ['texture'] as const
+/**
+ * An asset's status (no CHECK in the table: a new one is added here). Only our own markers set it (metadata.<status>
+ * holds the reason: metadata.wip, metadata.broken, metadata.hidden), never a source's tags.
+ *   ok       listed
+ *   wip      shows and works, with a known problem (metadata.wip says which)
+ *   broken   doesn't load or render right
+ *   hidden   kept, with its key and links, but out of the default lists (a duplicate, hidden with a variant_of link to
+ *            the asset it duplicates)
+ *   pending  sent, not reviewed yet
+ */
+export const CATALOG_STATUSES = ['ok', 'wip', 'broken', 'hidden', 'pending'] as const
+/** Statuses only admins list (and `status=all`): anyone else gets 401/403 for them */
+export const ADMIN_STATUSES: readonly string[] = ['hidden', 'pending']
+/**
+ * The relations of a link from one asset to another (threepipe_asset_links), snake_case:
+ *   uses            a world uses each model and environment it loads (their licences and credits add up to the world's)
+ *   preview_on      an animation's preview and live view play it on this model (any model with the clip's `rig:` tag can)
+ *   variant_of      the same thing in another look
+ *   generated_by    the generator or kit row that builds it
+ *   derived_from    a remix or a seed variant of it
+ *   optimized_from  an optimized copy of it
+ */
+export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from'] as const
+/** The roles and kinds of an author (threepipe_assets.authors: {name, role, kind, url?, credit?}) */
+export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool'] as const
+export const AUTHOR_KINDS = ['person', 'organisation', 'ai'] as const
+
+/**
+ * Facets: tags `prefix:value`. The fixed vocabulary of scripts/sample-assets/facets.mjs (style, setting, era, size,
+ * material, palette, category), and the open ones here, whose value is any slug: `rig:` (the skeleton a model has and a
+ * clip plays on, e.g. rig:rocketbox-female).
+ */
+export const OPEN_FACETS = ['rig'] as const
+export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
+    ...FACETS as Record<string, readonly string[]>,
+    ...Object.fromEntries(OPEN_FACETS.map(f => [f, null])),
+}
+
+/**
+ * The sources (who made the assets): their label and home page. A new source is added here (there is no sources table);
+ * the summary and an asset send its label. A source not here shows its name.
+ */
+export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
+    'threepipe': {label: 'threepipe', url: 'https://threepipe.org'},
+    'poly-haven': {label: 'Poly Haven', url: 'https://polyhaven.com'},
+    'ambientcg': {label: 'ambientCG', url: 'https://ambientcg.com'},
+    'khronos': {label: 'Khronos glTF samples', url: 'https://github.com/KhronosGroup/glTF-Sample-Assets'},
+    'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
+    'blender': {label: 'Blender', url: 'https://www.blender.org'},
+    'threejs': {label: 'three.js examples', url: 'https://threejs.org'},
+    'sketchfab': {label: 'Sketchfab', url: 'https://sketchfab.com'},
+    'microsoft-rocketbox': {label: 'Microsoft Rocketbox', url: 'https://github.com/microsoft/Microsoft-Rocketbox'},
+    'mcguire': {label: 'McGuire Computer Graphics Archive', url: 'https://casual-effects.com/data/'},
+    'voron': {label: 'Voron Design', url: 'https://vorondesign.com'},
+    'usd-wg': {label: 'USD Working Group assets', url: 'https://github.com/usd-wg/assets'},
+    '3dbenchy': {label: '3DBenchy', url: 'https://www.3dbenchy.com'},
+    'web3d': {label: 'Web3D Consortium', url: 'https://www.web3d.org'},
+    'lsu': {label: 'LSU XYZ scans', url: 'https://xyz.cct.lsu.edu'},
+    'ldraw': {label: 'LDraw', url: 'https://www.ldraw.org'},
+    'plateau': {label: 'Project PLATEAU', url: 'https://www.mlit.go.jp/plateau/'},
+    'cesium': {label: 'Cesium 3D Tiles samples', url: 'https://github.com/CesiumGS/3d-tiles-samples'},
+    'bertt': {label: 'bertt 3D Tiles samples', url: 'https://github.com/bertt/cesium_3dtiles_samples'},
+}
+export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
+
+export const SOURCE = /^[a-z0-9][a-z0-9._-]{0,79}$/
+export const NAME = /^[A-Za-z0-9._-]{1,160}$/
+/** a file's format (the loader's extension) and variant */
+export const FORMAT = /^[a-z0-9][a-z0-9+-]{0,15}$/
+export const VARIANT = /^[a-z0-9][a-z0-9._-]{0,39}$/
+const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/
+export const TAG_MAX = 100
+
+/**
+ * A tag as stored and searched: NFC, trimmed, inner whitespace one space, lower case ("Pedestrian crossing " →
+ * "pedestrian crossing"). Facets too: their vocabulary is lower case.
+ */
+export const normTag = (t: string) => t.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+
+/** What is wrong with a normalised tag, or '' */
+export function tagProblem(t: string): string {
+    if (!t) return 'an empty tag'
+    if (t.length > TAG_MAX) return `"${t.slice(0, 40)}…": at most ${TAG_MAX} characters`
+    const i = t.indexOf(':')
+    if (i < 0) return ''
+    const prefix = t.slice(0, i), value = t.slice(i + 1)
+    if (!(prefix in FACET_VOCABULARY)) return `"${t}": a tag with ":" is a facet, and ${prefix}: is not one (${Object.keys(FACET_VOCABULARY).join(', ')})`
+    const values = FACET_VOCABULARY[prefix]
+    if (values ? !values.includes(value) : !SLUG.test(value)) return `"${t}": ${values ? `not a value of ${prefix}: (scripts/sample-assets/facets.mjs)` : `${prefix}: takes a slug`}`
+    return ''
+}
+
+/** Whether `v` has a control character (U+0000-U+001F, U+007F) */
+function hasControl(v: string) {
+    for (let i = 0; i < v.length; i++) {
+        const c = v.charCodeAt(i)
+        if (c < 0x20 || c === 0x7f) return true
+    }
+    return false
+}
+/**
+ * Whether `v` is an absolute http(s) URL with nothing a browser or a Location header would read otherwise (no spaces or
+ * control characters): never javascript:, data: or a relative path.
+ */
+export function httpUrl(v: unknown, max = 2000): v is string {
+    if (typeof v !== 'string' || !v || v.length > max || /\s/.test(v) || hasControl(v)) return false
+    try {
+        const u = new URL(v)
+        return (u.protocol === 'https:' || u.protocol === 'http:') && !!u.hostname
+    } catch { return false }
+}
+
+/** A licence: an SPDX expression (`CC-BY-4.0`, `MIT OR Apache-2.0`, `LicenseRef-CC-BY-SA`), checked with the SPDX lists */
+export function spdxLicense(v: unknown): boolean {
+    if (typeof v !== 'string' || !v || v.length > 200) return false
+    try { parseSpdx(v); return true } catch { return false }
+}
+
+/** What is wrong with an asset's authors (null, or [{name, role, kind, url?, credit?}]), or '' */
+export function authorsProblem(v: unknown): string {
+    if (v === undefined || v === null) return ''
+    if (!Array.isArray(v) || v.length > 50) return 'authors: up to 50 objects {name, role, kind, url?, credit?}'
+    for (const [i, a] of v.entries()) {
+        const at = `authors[${i}]`
+        if (!a || typeof a !== 'object' || Array.isArray(a)) return `${at}: an object {name, role, kind, url?, credit?}`
+        const extra = Object.keys(a).filter(k => !['name', 'role', 'kind', 'url', 'credit'].includes(k))
+        if (extra.length) return `${at}: unknown fields ${extra.join(', ')}`
+        if (typeof a.name !== 'string' || !a.name.trim() || a.name.length > 200) return `${at}.name: text`
+        if (!(AUTHOR_ROLES as readonly string[]).includes(a.role)) return `${at}.role: one of ${AUTHOR_ROLES.join(', ')}`
+        if (!(AUTHOR_KINDS as readonly string[]).includes(a.kind)) return `${at}.kind: one of ${AUTHOR_KINDS.join(', ')}`
+        if (a.url !== undefined && a.url !== null && !httpUrl(a.url)) return `${at}.url: an http(s) URL`
+        if (a.credit !== undefined && a.credit !== null && !(typeof a.credit === 'string' && a.credit.length <= 500)) return `${at}.credit: text`
+    }
+    return ''
+}
+
+/**
+ * The first value under a key `url` or `*_url` (any depth) of metadata that is not an http(s) URL, as its path, or ''.
+ * The page and apps turn these into links and loads.
+ */
+export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): string {
+    if (depth > 8 || !v || typeof v !== 'object') return ''
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        const p = Array.isArray(v) ? `${path}[${k}]` : `${path}.${k}`
+        if (!Array.isArray(v) && (k === 'url' || k.endsWith('_url')) && x !== null && x !== undefined && !httpUrl(x)) return p
+        const inner = metadataUrlProblem(x, p, depth + 1)
+        if (inner) return inner
+    }
+    return ''
+}
+
+/**
+ * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash:
+ * {url, sha256, chunks?: [{url, sha256}], ...} where url is the module and
+ * chunks the files it imports, all on the files host's a/ (immutable), each with the sha256 of its bytes. /samples runs
+ * only a module whose files match.
+ */
+export function generatorProblem(g: unknown): string {
+    if (g === undefined || g === null) return ''
+    if (!g || typeof g !== 'object' || Array.isArray(g)) return 'metadata.generator: {url, sha256, chunks?: [{url, sha256}]}'
+    const o = g as Record<string, unknown>
+    const sha = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+    if (!httpUrl(o.url) || !sha(o.sha256)) return 'metadata.generator: url and sha256 (the hex sha256 of the module\'s bytes) are needed'
+    if (o.chunks !== undefined && !(Array.isArray(o.chunks) && o.chunks.length <= 100
+        && o.chunks.every(c => c && typeof c === 'object' && httpUrl((c as Record<string, unknown>).url) && sha((c as Record<string, unknown>).sha256))))
+        return 'metadata.generator.chunks: up to 100 {url, sha256}'
+    return ''
+}
+
+/** A file of an asset as the asset link reads it */
+export interface LinkFile {format: string, variant: string | null, version: string | null, resolution: string | null, lod: number | null, url: string | null, is_default: number}
+/** What an asset link asks for (empty: any) */
+export interface FileWant {format: string, variant: string, version: string, res: string, lod: string}
+
+/** Numeric-aware order of versions (v2 < v10), an unversioned file first: the latest is the last */
+const versionOrder = (a: string | null, b: string | null) => a === b ? 0 : a === null ? -1 : b === null ? 1 : a.localeCompare(b, 'en', {numeric: true})
+
+/**
+ * The file an asset link answers with: the files that match what is asked (format, variant, version, res, lod), and of
+ * those the default file when it matches; else, for what was not asked, the one most like the default (its variant, lod
+ * and format: `?res=4k` of an HDR gives the 4k HDR, not the 4k EXR; plain before draco unless `?variant=draco`), the latest
+ * version, then the order written. Nothing asked: the default file. undefined when none matches.
+ */
+export function pickFile(files: LinkFile[], want: FileWant): LinkFile | undefined {
+    const lod = want.lod === '' ? undefined : Number(want.lod)
+    const matches = files.filter(f => f.url && (!want.format || f.format === want.format) && (!want.variant || f.variant === want.variant)
+        && (!want.version || f.version === want.version) && (!want.res || f.resolution === want.res) && (lod === undefined || f.lod === lod))
+    if (matches.length < 2) return matches[0]
+    const def = files.find(f => f.is_default)
+    const like = (k: 'variant' | 'lod' | 'format') => (f: LinkFile) => def ? (f[k] ?? null) === (def[k] ?? null) ? 0 : 1 : (f[k] ?? null) === null ? 0 : 1
+    const keys: ((a: LinkFile, b: LinkFile) => number)[] = [(a, b) => b.is_default - a.is_default]
+    if (!want.variant) keys.push((a, b) => like('variant')(a) - like('variant')(b))
+    if (lod === undefined) keys.push((a, b) => like('lod')(a) - like('lod')(b))
+    if (!want.format) keys.push((a, b) => like('format')(a) - like('format')(b))
+    if (!want.version) keys.push((a, b) => versionOrder(b.version, a.version))
+    return matches.map((f, i) => ({f, i})).sort((a, b) => {
+        for (const k of keys) { const d = k(a.f, b.f); if (d) return d }
+        return a.i - b.i
+    })[0].f
+}

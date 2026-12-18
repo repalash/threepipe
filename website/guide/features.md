@@ -24,13 +24,13 @@ Plugins can add additional formats:
 * Models
     * 3dm - Using [Rhino3dmLoadPlugin](../plugin/Rhino3dmLoadPlugin)
     * ply - Using [PLYLoadPlugin](../plugin/PLYLoadPlugin)
-    * usdz - Using [USDZLoadPlugin](../plugin/USDZLoadPlugin)
+    * usdz, usda, usdc, usd - Using [USDZLoadPlugin](../plugin/USDZLoadPlugin)
     * stl - Using [STLLoadPlugin](../plugin/STLLoadPlugin)
     * ktx - Using [KTXLoadPlugin](../plugin/KTXLoadPlugin)
     * ktx2 - Using [KTX2LoadPlugin](../plugin/KTX2LoadPlugin)
 
 Plugins to support more model formats are available in the package [@threepipe/plugins-extra-importers](../package/plugins-extra-importers) including .3ds,
-.3mf, .collada, .amf, .bvh, .vox, .gcode, .mdd, .pcd, .tilt, .wrl, .mpd, .vtk, .xyz. 
+.3mf, .collada, .amf, .bvh, .vox, .gcode, .mdd, .pcd, .wrl, .mpd, .vtk, .xyz. 
 
 ### Loading files
 
