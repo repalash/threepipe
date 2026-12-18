@@ -57,7 +57,7 @@ const {values: args} = parseArgs({options: {
     'skip-existing': {type: 'boolean', default: false}, // poly-haven-models: leave out the assets the catalog has (--api)
     'drop-sources': {type: 'boolean', default: false}, // poly-haven-models: delete each model's download once it is staged
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
-    kits: {type: 'string'}, // kenney: some kits only, by name (car-kit,furniture-kit)
+    kits: {type: 'string'}, // kenney, quaternius: some kits or packs only, by name (car-kit,furniture-kit)
 }})
 // v1.3.0: transmissive materials have KHR_materials_volume (upstream f5cf8a25), so their glass and water are solid
 const RESEARCH_TAG = 'v1.3.0'
@@ -295,12 +295,11 @@ function catalogNames(source) {
     return names
 }
 
-// ---- Kenney: every model of Kenney's 3D kits (CC0), one row each ----
+// ---- Packs: every model of a maker's kits or packs (Kenney, Quaternius), one row each ----
 
-const KENNEY_KITS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'kenney-kits.json')
-const KENNEY_AUTHOR = {name: 'Kenney', role: 'author', kind: 'organisation', url: 'https://kenney.nl'}
-/** The files a model uses, by the order of the formats a kit has: the GLB, else glTF, else OBJ, else FBX */
-const KENNEY_FORMATS = ['glb', 'gltf', 'obj', 'fbx']
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+/** The files a model uses, by the order of the formats a pack has: the GLB, else glTF, else OBJ, else FBX */
+const PACK_FORMATS = ['glb', 'gltf', 'obj', 'fbx']
 const titleOf = stem => stem.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
 
 /** The files a model file uses, relative to its folder: a glTF's buffers and images, an OBJ's MTL and its maps */
@@ -326,18 +325,24 @@ function usedFiles(file) {
     return fs.readdirSync(dir).filter(f => /\.(png|jpe?g|tga)$/i.test(f))
 }
 
+/** Kenney's 3D kits (CC0, https://kenney.nl), from the zips Kenney posted on OpenGameArt (kenney.nl refuses scripts) */
+const kenney = () => packRows({source: 'kenney', list: 'kenney-kits.json', tags: ['kenney', 'low-poly'],
+    author: {name: 'Kenney', role: 'author', kind: 'organisation', url: 'https://kenney.nl'}, sourceUrl: kit => kit.kenney})
+/** Quaternius's packs (https://quaternius.com), from the zips on OpenGameArt (the site's downloads are Drive folders) */
+const quaternius = () => packRows({source: 'quaternius', list: 'quaternius-packs.json', tags: ['quaternius', 'low-poly'],
+    author: {name: 'Quaternius', role: 'author', kind: 'person', url: 'https://quaternius.com'}, sourceUrl: kit => kit.oga})
+
 /**
- * Kenney's 3D kits (CC0, https://kenney.nl), from the zips Kenney posted on OpenGameArt (kenney-kits.json: kenney.nl
- * refuses scripts). One row per model, named <kit>-<model>, tagged `kit:kenney-<kit>`, with Kenney's preview image as
- * its thumbnail until our render; each model's files (its GLB and the kit's colour map, or its OBJ, MTL and maps) in an
- * a/ folder.
+ * A maker's packs, from a list (`kits`: {kit, label, zip, license?, ...}) next to this script: one row per model, named
+ * <kit>-<model>, tagged `kit:<source>-<kit>`, with the maker's preview image as its thumbnail until our render; each
+ * model's files (its GLB and the textures it uses, or its OBJ, MTL and maps) in an a/ folder.
  */
-function* kenney() {
-    const {kits} = JSON.parse(fs.readFileSync(KENNEY_KITS, 'utf8'))
+function* packRows({source, list, tags, author, sourceUrl}) {
+    const {kits} = JSON.parse(fs.readFileSync(path.join(HERE, list), 'utf8'))
     const only = args.kits ? new Set(args.kits.split(',')) : undefined
     for (const kit of limited(kits.filter(k => !only || only.has(k.kit)))) {
-        const root = path.join(args.src, 'kenney', kit.kit)
-        const zip = path.join(args.src, 'kenney', 'zips', decodeURIComponent(path.basename(new URL(kit.zip).pathname)))
+        const root = path.join(args.src, source, kit.kit)
+        const zip = path.join(args.src, source, 'zips', decodeURIComponent(path.basename(new URL(kit.zip).pathname)))
         try {
             if (!fs.existsSync(zip)) {
                 fs.mkdirSync(path.dirname(zip), {recursive: true})
@@ -350,12 +355,12 @@ function* kenney() {
                 try { run('chmod', '-R', 'u+rwX', path.join(root, 'raw')) } catch { /* left as unzipped */ }
             }
         } catch (e) {
-            failed.push({source: 'kenney', name: kit.kit, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
+            failed.push({source, name: kit.kit, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
             continue
         }
         const all = fs.readdirSync(path.join(root, 'raw'), {recursive: true, withFileTypes: true}).filter(f => f.isFile())
             .map(f => path.join(f.parentPath, f.name))
-        const format = KENNEY_FORMATS.find(ext => all.some(f => f.toLowerCase().endsWith('.' + ext)))
+        const format = PACK_FORMATS.find(ext => all.some(f => f.toLowerCase().endsWith('.' + ext)))
         const models = all.filter(f => f.toLowerCase().endsWith('.' + format)).sort()
         // Kenney's image of each model: Previews/<model>.png, or in older kits Isometric/<model>_SW.png (one of four views)
         const previews = new Map([
@@ -377,9 +382,9 @@ function* kenney() {
             const preview = previews.get(stem.toLowerCase())
             const gltf = format === 'glb' || format === 'gltf'
             yield {
-                source: 'kenney', name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
-                tags: [`kit:kenney-${kit.kit}`, 'kenney', 'low-poly'], license: 'CC0-1.0', authors: [KENNEY_AUTHOR],
-                source_url: kit.kenney, links: [], changes: null,
+                source, name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
+                tags: [`kit:${source}-${kit.kit}`, ...tags], license: kit.license ?? 'CC0-1.0', authors: [author],
+                source_url: sourceUrl(kit), links: [], changes: null,
                 file: path.join(stage, path.basename(model)),
                 // a glTF with its files in a folder; an OBJ or FBX zipped with its files (addOther)
                 ...gltf ? {several: used.length > 0} : {extra: used},
@@ -1004,14 +1009,14 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
