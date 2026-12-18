@@ -119,6 +119,8 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ### Fixed
 
+- `TransmissionPlugin` with three.js r187: the traced and peeled refraction models read the environment again (the reflections inside the glass, the environment at a total internal reflection on entry, and an exit ray that leaves the screen). Their lookups were guarded by `ENVMAP_TYPE_CUBE_UV` and used `textureCubeUV()`, which r187 removed (#34585), so on r187 they compiled out. They now go through one helper that samples either PMREM layout, the CubeUV map up to r186 and the mipmapped cube map (`ENVMAP_TYPE_PMREM`, `textureLod()` with `roughnessToMip()`) from r187
+- `LegacyPhongMaterial` shows the Environment folder in its UI (its own environment intensity), since three.js r183 lights Phong materials with the scene environment
 - `AnisotropyPlugin` (webgi-plugins): the anisotropic lobe passes its dot products to three.js's `D_GGX_Anisotropic( alphaT, alphaB, dotNH, dotTH, dotBH )` in that order; it passed them in Filament's order (`dotTH, dotBH, dotNH`), so the distribution of the direct light used the wrong angles. Anisotropic highlights look different
 - EXR files load as half float on devices without float render targets: `getTextureDataType()` gives `UnsignedByteType` there, which `EXRLoader` does not decode (it only outputs half or full float)
 - `ViewOverridesPlugin` linear depth view with three.js r179 and later: the patch now replaces every `fragCoordZ` declaration of the depth shader (r179 has one for the reversed depth buffer and one for the normal one, and changed the spacing the old patch matched)
