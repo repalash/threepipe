@@ -1569,6 +1569,13 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             delete data2.plugins
         }
 
+        // The render manager's settings go to the one of this viewer, also from a file saved with the other renderer
+        // (WebGL or WebGPU): with the class id of the other one, Deserialize would make a new render manager.
+        if (data2.renderManager) {
+            const {serializableClassId} = this.renderManager as {serializableClassId?: string}
+            data2.renderManager = {...data2.renderManager, serializableClassId}
+        }
+
         // meta = meta || data.resources
         ThreeSerialization.Deserialize(data2, this, meta, true)
 

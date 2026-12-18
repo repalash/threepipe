@@ -28,6 +28,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ### Added
 
+- [@threepipe/cli](https://threepipe.org/package/cli.html): render (WebGPU in Node.js, no browser), inspect and convert models, and run three.js scripts, from the command line
 - Experimental WebGPU renderer: `new ThreeViewer({renderer: 'webgpu'})` renders with three.js `WebGPURenderer` (`WebGPURenderManager`), loaded on demand from `three/webgpu`; rendering starts once `renderManager.ready` resolves. Models, environment and background maps, PBR materials, shadows, fat lines (`LineMaterial2` with `Line2NodeMaterial`) and screenshots work. Not rendered yet: pipeline passes, screen pass extensions (tonemap, vignette...) and material extensions, each named in a console warning; `renderManager.toneMapping` and `toneMappingExposure` do the tone mapping
 - `BaseRenderManager`: what `RenderManager` (WebGL) and `WebGPURenderManager` share: render size and scale, frame counts, the dirty flag, the animation loop with `keepRenderingWhenHidden`, and the pass list sorted into the pipeline
 - `AViewerPlugin.WebGLOnly`: a plugin that uses `WebGLRenderer` or the effect composer directly sets it, and the viewer does not add it with `renderer: 'webgpu'` (with a console warning). Set on `PerfPanelPlugin`, `ContactShadowGroundPlugin`, `FrameFadePlugin` and `HDRiGroundPlugin`
@@ -100,6 +101,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ### Fixed
 
+- A viewer config applies the settings of its render manager to the viewer's own, whichever renderer it was saved with. A file saved with `renderer: 'webgpu'` did not open in a WebGL viewer, nor one saved with WebGL in a WebGPU viewer
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
 - `tweakpane` image input: downloading a Float/HalfFloat `DataTexture` as EXR threw `EXRExporter.parse: Unsupported first parameter`
 - `maxShadowMaps` counts only the lights the render camera sees, as three.js renders them: a light outside the camera's layers took a shadow slot, so `AdvancedGroundPlugin`'s baked-shadow light (layer 5, casting only into its bake) could take the shadow of a real light at the texture limit, and the warning could name it. Each layers mask of a render camera gets its own budget, kept until the scene changes, so a camera switch, a change of its layers or cameras rendered in turn (`VirtualCamerasPlugin`) use the right one. After changing the layers of a light, call `renderManager.shadowBudgetNeedsUpdate()`
