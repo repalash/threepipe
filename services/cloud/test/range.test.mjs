@@ -8,8 +8,11 @@ test('parseRange', () => {
     assert.deepEqual(parseRange('bytes=-3', 10), {offset: 7, length: 3})
     assert.deepEqual(parseRange('bytes=-30', 10), {offset: 0, length: 10})
     assert.deepEqual(parseRange('bytes=8-100', 10), {offset: 8, length: 2})
-    for (const h of ['bytes=10-', 'bytes=5-4', 'bytes=0-1,3-4', 'bytes=x-y', 'bytes=-', 'bytes=-0', 'items=0-1']) assert.equal(parseRange(h, 10), null, h)
+    // ranges the file cannot answer: 416
+    for (const h of ['bytes=10-', 'bytes=12-20', 'bytes=-0']) assert.equal(parseRange(h, 10), null, h)
     assert.equal(parseRange('bytes=0-0', 0), null)
+    // Ranges to ignore (RFC 9110 14.2): the whole file
+    for (const h of ['bytes=5-4', 'bytes=0-1,3-4', 'bytes=x-y', 'bytes=-', 'items=0-1', 'bytes 0-1']) assert.equal(parseRange(h, 10), undefined, h)
 })
 
 /**
@@ -88,7 +91,14 @@ test('readFile: If-Range of another version, or no Range: the whole file; a bad 
     assert.equal(r.range, undefined)
     r = await readFile(bucket([v1]), 'k', req({range: 'bytes=1000-'}))
     assert.equal(r.range, null)
-    assert.equal(r.obj.size, 1000)
+    assert.equal(r.obj.size, 1000)    // a Range to ignore (several ranges, a reversed one): the whole file, no ranged read
+    for (const range of ['bytes=0-1,3-4', 'bytes=9-2']) {
+        const b = bucket([v1])
+        r = await readFile(b, 'k', req({range}))
+        assert.equal(r.range, undefined, range)
+        assert.equal(r.obj.bytes.length, 1000, range)
+        assert.equal(b.gets.at(-1).range, undefined, range)
+    }
 })
 
 test('a range the file cannot answer: a failed precondition decides first (304/412, not 416)', async() => {
