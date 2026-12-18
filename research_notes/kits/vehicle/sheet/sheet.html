@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><title>vehicle kit</title>
+<style>body{margin:0;background:#eeece8;font:13px system-ui,sans-serif}#grid{position:relative}canvas{display:block}
+.l{position:absolute;color:#222;padding:4px 6px}.t{color:#777;font-size:11px}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><div id="grid"></div>
+<script type="module">
+// vehicle kit sheets: ?mode=parts (each part, connectors as arrows) or ?mode=presets (each build from three sides)
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const q = new URLSearchParams(location.search)
+const mode = q.get('mode') || 'parts', wire = q.get('wire') === '1'
+const all = await (await fetch('cases.json')).json()
+// detail mode: close views of the presets, [preset, target, view direction, distance]
+const DETAIL = [
+  ['buggy', [0.75, 0.4, 1.0], [1, 0.3, 0.6], 1.6], ['buggy', [0, 0.8, 0.0], [0.6, 0.8, 1], 2.4], ['buggy', [0, 0.7, -1.0], [-0.7, 0.8, -1], 2.2],
+  ['truck', [0, 1.1, 0.4], [1, 0.5, 0.8], 3.2], ['truck', [0, 0.9, 1.8], [0.5, 0.4, 1], 2.8], ['truck', [-0.9, 0.5, -1.2], [-1, 0.3, -0.7], 2],
+  ['plane', [0, 1.0, 1.4], [0.8, 0.3, 1], 2.8], ['plane', [0, 1.3, -2.7], [-1, 0.5, -0.6], 2.6], ['plane', [0.8, 0.4, 0.4], [1, 0.25, 0.3], 2],
+]
+const cases = all.filter(c => c.sheet === (mode === 'detail' ? 'presets' : mode))
+const COLS = mode === 'parts' ? 6 : 3, CELL = mode === 'parts' ? 300 : 600
+const views = mode === 'parts' ? [[1, 0.75, 1.3]] : [[1.2, 0.55, 1.4], [-1.3, 0.6, -1.2], [1, 0.12, 0.0001]]
+const cells = []
+if (mode === 'detail') for (const [name, target, v, dist] of DETAIL) cells.push({c: cases.find(c => c.name === name), v, target, dist})
+else for (const c of cases) for (const v of views) cells.push({c, v})
+const rows = Math.ceil(cells.length / COLS), W = COLS * CELL, H = rows * CELL
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true})
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setScissorTest(true)
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.getElementById('grid').appendChild(renderer.domElement)
+const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info')
+window.RENDERER = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+const M = (o) => new THREE.MeshPhysicalMaterial(o)
+const PRESET_BODY = {buggy: 0xe0702a, truck: 0x2f5f9e, plane: 0xe9e6df}
+const mats = {
+  body: k => M({color: PRESET_BODY[k] ?? 0xc9c3b8, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.2}),
+  tyre: () => M({color: 0x1b1b1d, roughness: 0.85}),
+  rim: () => M({color: 0xd6d8dc, roughness: 0.25, metalness: 1}),
+  steel: () => M({color: 0x3a3d42, roughness: 0.4, metalness: 0.8}),
+  engine: () => M({color: 0x8c9096, roughness: 0.35, metalness: 0.9}),
+  seat: () => M({color: 0x2b2522, roughness: 0.9}),
+  glass: () => M({color: 0xbfd8e8, roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.35, metalness: 0}),
+  head: () => M({color: 0xfff6d8, emissive: 0xfff1c0, emissiveIntensity: 0.6, roughness: 0.1}),
+  tail: () => M({color: 0xc0201a, emissive: 0x800000, emissiveIntensity: 0.6, roughness: 0.1}),
+  prop: () => M({color: 0x2a2a2c, roughness: 0.5, metalness: 0.3}),
+  wing: k => M({color: k === 'plane' ? 0xc8352e : 0xc9c3b8, roughness: 0.45, clearcoat: 0.6}),
+}
+const role = (type, name) => {
+  const t = type.split('/').pop()
+  if (['block', 'beam', 'wedge', 'plate', 'bonnet', 'roof', 'door'].includes(t)) return 'body'
+  if (t === 'wing') return 'wing'
+  if (t === 'tyre') return 'tyre'
+  if (t === 'rim') return 'rim'
+  if (['hub-mount', 'fork', 'roll-bar', 'steering-wheel'].includes(t)) return 'steel'
+  if (t === 'engine') return 'engine'
+  if (t === 'seat') return 'seat'
+  if (t === 'windscreen') return 'glass'
+  if (t === 'light') return /tail/.test(name) ? 'tail' : 'head'
+  if (t === 'propeller') return 'prop'
+  return 'body'
+}
+const wireMat = new THREE.MeshBasicMaterial({color: 0x1d3c6e, wireframe: true, transparent: true, opacity: 0.5})
+const KIND = {'block-face': 0xe07a1f, axle: 0x2a9d3a, 'axle-hole': 0x2a62c9, 'rim-seat': 0xb0309a}
+const loader = new GLTFLoader()
+const loaded = {}
+for (const c of cases) loaded[c.name] = (await loader.loadAsync(`glb/${c.name}.glb`)).scene
+const scenes = []
+for (const {c, v, target, dist} of cells) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeeece8); scene.environment = env; scene.environmentIntensity = 0.8
+  const root = loaded[c.name].clone(true)
+  const meshes = []
+  root.traverse(o => { if (o.isMesh) meshes.push(o) })
+  for (const o of meshes) {
+    const name = o.name || o.parent?.name
+    let inst = o; while (inst.parent && inst.parent !== root && !(c.types && c.types[inst.name])) inst = inst.parent
+    const type = c.type ?? c.types?.[inst.name] ?? c.types?.[name] ?? 'block'
+    o.material = mats[role(type, inst.name)](c.name)
+    o.castShadow = true; o.receiveShadow = true
+    if (wire) { const w = new THREE.Mesh(o.geometry, wireMat); w.renderOrder = 1; o.add(w) }
+  }
+  scene.add(root)
+  const box = new THREE.Box3().setFromObject(root), sphere = box.getBoundingSphere(new THREE.Sphere()), size = box.getSize(new THREE.Vector3())
+  if (c.connectors) for (const k of c.connectors) {
+    const len = Math.max(0.04, sphere.radius * 0.12)
+    scene.add(new THREE.ArrowHelper(new THREE.Vector3(...k.n), new THREE.Vector3(...k.p), len, KIND[k.kind] ?? 0x000000, len * 0.35, len * 0.2))
+  }
+  if (mode !== 'parts') {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({opacity: 0.25}))
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
+    const grid = new THREE.GridHelper(12, 48, 0xb8b4ac, 0xd4d0c8); grid.position.y = 0.0005; scene.add(grid)
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 8, 4); sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -5, right: 5, top: 5, bottom: -5, near: 0.1, far: 30}); sun.shadow.bias = -0.0005
+    scene.add(sun)
+  } else scene.add(new THREE.DirectionalLight(0xffffff, 0.8).translateX(2).translateY(4).translateZ(3))
+  const cam = new THREE.PerspectiveCamera(30, 1, sphere.radius / 100, sphere.radius * 100)
+  const dir = new THREE.Vector3(...v).normalize()
+  if (target) { cam.position.set(...target).addScaledVector(dir, dist); cam.near = 0.02; cam.updateProjectionMatrix(); cam.lookAt(...target) }
+  else { cam.position.copy(sphere.center).addScaledVector(dir, sphere.radius / Math.sin(THREE.MathUtils.degToRad(15)) * (mode === 'parts' ? 1.05 : 0.95)); cam.lookAt(sphere.center) }
+  scenes.push({scene, cam, c, size})
+}
+scenes.forEach((s, i) => {
+  const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * CELL
+  renderer.setViewport(x, H - y - CELL, CELL, CELL); renderer.setScissor(x, H - y - CELL, CELL, CELL)
+  renderer.render(s.scene, s.cam)
+  const d = document.createElement('div'); d.className = 'l'; d.style.left = x + 'px'; d.style.top = y + 'px'
+  const m = v => v.toFixed(2)
+  d.innerHTML = `${s.c.name}<div class="t">${s.c.type ?? Object.keys(s.c.types).length + ' parts'} · ${m(s.size.x)}×${m(s.size.y)}×${m(s.size.z)} m</div>`
+  document.getElementById('grid').appendChild(d)
+})
+window.DONE = true
+</script></body></html>
