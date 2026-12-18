@@ -73,6 +73,13 @@ export class GBufferMaterial extends ShaderMaterial2 {
      */
     flagsOnlyMaterials?: Set<IMaterial>
 
+    /**
+     * The own materials of the plain three.js objects (not upgraded, like the batches of RenderBatchingPlugin) that this
+     * material is drawn on in place of their material: a plain object has no `currentMaterial` to read it from.
+     * GBufferPlugin sets it to `GBufferRenderPass.swappedMaterials`.
+     */
+    objectMaterials?: Map<Object3D, IMaterial | IMaterial[]>
+
     /** Set during a flags-only draw: the number of color attachments of the target, and the state to put back */
     private _flagsOnlyDraw?: {attachments: number, depthWrite: boolean, depthTest: boolean, depthFunc: DepthModes, blending: Blending}
 
@@ -97,7 +104,7 @@ export class GBufferMaterial extends ShaderMaterial2 {
 
         let material = this._sourceMaterial((object as any).material, group)
         if (material === this as any) {
-            material = this._sourceMaterial((object as IObject3D).currentMaterial, group)
+            material = this._sourceMaterial((object as IObject3D).currentMaterial ?? this.objectMaterials?.get(object), group)
             // a variant of GBufferPlugin draws the object's own material; another GBuffer material set on the object
             // (customGBufferMaterial) is the object's look and only takes the alpha from it
             isOverridden = !this.stableSource

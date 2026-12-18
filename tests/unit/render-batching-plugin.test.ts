@@ -6,7 +6,7 @@
  * object with `drawnBy`) is checked in the render-batching example.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import {Box3, BufferAttribute, BufferGeometry, DirectionalLight, EventDispatcher, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera, PointLight} from 'three'
+import {Box3, BufferAttribute, BufferGeometry, DirectionalLight, EventDispatcher, LOD, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, Object3D, PerspectiveCamera, PointLight} from 'three'
 
 let tp: typeof import('threepipe')
 const timeout = 60_000
@@ -81,6 +81,29 @@ function markMembers(p: any) {
 }
 
 describe('RenderBatchingPlugin', {timeout}, () => {
+    test('a custom depth or distance material goes with the batch and is in its key; a custom G-buffer material is not batched', () => {
+        const {viewer, modelRoot} = makeViewer()
+        const g = triangleGeometry(), m = new tp.PhysicalMaterial()
+        const depth = new MeshDepthMaterial(), depth2 = new MeshDepthMaterial(), distance = new MeshDistanceMaterial()
+        const a = [0, 1].map(i => mesh(g, m, i)), b = [2, 3].map(i => mesh(g, m, i)), c = [4, 5].map(i => mesh(g, m, i))
+        a.forEach(o => { o.customDepthMaterial = depth; o.customDistanceMaterial = distance })
+        b.forEach(o => o.customDepthMaterial = depth2)
+        const gb = [6, 7].map(i => mesh(g, m, i))
+        gb.forEach(o => o.customGBufferMaterial = new tp.PhysicalMaterial())
+        modelRoot.add(...a, ...b, ...c, ...gb)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        const batches = new Set([...a, ...b, ...c].map(o => o.drawnBy))
+        expect(batches.size).toBe(3)
+        const ba = a[0].drawnBy as any, bb = b[0].drawnBy as any, bc = c[0].drawnBy as any
+        expect(ba.customDepthMaterial).toBe(depth)
+        expect(ba.customDistanceMaterial).toBe(distance)
+        expect(bb.customDepthMaterial).toBe(depth2)
+        expect(bb.customDistanceMaterial).toBeUndefined()
+        expect(bc.customDepthMaterial).toBeUndefined()
+        expect(gb.map(o => o.drawnBy ?? null)).toEqual([null, null])
+    })
+
     test('meshes with the same material and geometry share a batch; another material, geometry or shadow setting is another key', () => {
         const {viewer, modelRoot} = makeViewer()
         const g1 = triangleGeometry(), g2 = triangleGeometry()

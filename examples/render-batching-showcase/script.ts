@@ -14,6 +14,7 @@ import {
     getUrlQueryParam,
     GLTFMeshOptDecodePlugin,
     IObject3D,
+    ImpostorPlugin,
     LOD,
     LoadingScreenPlugin,
     Mesh,
@@ -39,7 +40,8 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 // levels made from Poly Haven's full scan (npm run assets -- scan-lods: 600k, 120k, 24k and 5k triangles, foliage
 // thinned): RenderBatchingPlugin draws the copies of a level as one instanced draw per chunk, each copy at the level of
 // its distance. The props do not move: their groups are static (matrixWorldStatic).
-// ?scene=cove|forest|canyon (default cove), ?batching=0, ?post=0, ?density=0.01..1, ?manifest=<url>, ?shadowLevels=0..4
+// ?scene=cove|forest|canyon (default cove), ?batching=0, ?post=0, ?density=0.01..1, ?manifest=<url>, ?shadowLevels=0..5 (5: the impostors too),
+// ?impostors=0 (no impostor level), ?impostorRadius=<m>, ?impostorFrames=<per side>, ?impostorAtlas=<px>
 
 type SceneName = 'cove' | 'forest' | 'canyon'
 const sceneNames: SceneName[] = ['cove', 'forest', 'canyon']
@@ -51,8 +53,21 @@ const density = Math.min(1, Math.max(0.01, parseFloat(getUrlQueryParam('density'
 const many = (count: number) => Math.round(count * density)
 // the levels that cast shadows: the far ones (lod2, lod3) cast none, as in many games: the far cascades are drawn with
 // fewer triangles (the shadow maps cost more than the scene: every cascade draws its casters)
+// far copies of the scans up to this radius (as placed, scale included) as octahedral impostors (ImpostorPlugin):
+// baked from lod1, in place of the levels past where the copy is smaller on the screen than a frame; the cliffs and
+// canyon walls (scans scaled to tens or hundreds of metres, seen up close) keep their meshes
+// (and from 2 m: the grass, moss and pebbles are gone before their impostor would show, and each impostor is about 6 MB
+// of textures)
+const impostorState = {
+    on: getUrlQueryParam('impostors') !== '0',
+    radius: parseFloat(getUrlQueryParam('impostorRadius') ?? '') || 15,
+    minRadius: 2,
+    // frames per side and atlas size (ImpostorPlugin defaults: 12, 1024): bigger frames switch nearer
+    frames: parseInt(getUrlQueryParam('impostorFrames') ?? '', 10) || undefined,
+    atlasSize: parseInt(getUrlQueryParam('impostorAtlas') ?? '', 10) || undefined,
+}
 const shadowParam = parseInt(getUrlQueryParam('shadowLevels') ?? '', 10)
-const shadowState = {levels: isNaN(shadowParam) ? 2 : Math.min(4, Math.max(0, shadowParam))}
+const shadowState = {levels: isNaN(shadowParam) ? 2 : Math.min(5, Math.max(0, shadowParam))}
 // the levels of the scans: their folders on threepipe cloud (assets.json, made by npm run assets -- scan-lods-publish),
 // or ?manifest=<url> for another manifest (local files)
 const manifestUrl = getUrlQueryParam('manifest') || new URL('./assets.json', location.href).href
@@ -63,7 +78,7 @@ const viewer = new ThreeViewer({
     rgbm: true,
     renderScale: 'auto',
     maxRenderScale: 1.5,
-    plugins: [LoadingScreenPlugin, GLTFMeshOptDecodePlugin, GBufferPlugin, ProgressivePlugin, SSAAPlugin, PickingPlugin, CascadedShadowsPlugin],
+    plugins: [LoadingScreenPlugin, GLTFMeshOptDecodePlugin, GBufferPlugin, ProgressivePlugin, SSAAPlugin, PickingPlugin, CascadedShadowsPlugin, ImpostorPlugin],
 })
 
 // region helpers
@@ -231,6 +246,19 @@ function protoFor(k: Kit, scale: number) {
     if (!lod) {
         lod = k.lod.clone()
         lod.levels.forEach((l, i) => l.distance = k.lod.levels[i].distance * step)
+        // the far copies as an impostor, for copies this size as placed: one bake per scan, shared by its steps of scale
+        const r = k.radius * step
+        if (impostorState.on && r >= impostorState.minRadius && r <= impostorState.radius) {
+            const impostor = viewer.getPlugin(ImpostorPlugin)!.addImpostorLevel(lod, {
+                source: 1, scale: step, frames: impostorState.frames,
+                // big trees in 2048² (frames of 170 px: the impostor from about 100 m), the rest in 1024² (about 28 and 7 MB)
+                atlasSize: impostorState.atlasSize ?? (k.radius >= 6 ? 2048 : 1024),
+            })
+            if (impostor) {
+                impostor.userData.shadowLevel = k.radius > 1.2 ? 4 : -1
+                setShadowLevels(lod, shadowState.levels)
+            }
+        }
         scaled.set(key, lod)
     }
     return lod
@@ -797,8 +825,13 @@ async function init() {
             }},
             {type: 'checkbox', label: 'Batching', property: [batching, 'enabled']},
             {type: 'checkbox', label: 'Post-processing', property: [postState, 'on'], onChange: () => setPost(postState.on)},
+            {type: 'checkbox', label: 'Impostors (reloads)', property: [impostorState, 'on'], onChange: () => {
+                const url = new URL(location.href)
+                url.searchParams.set('impostors', impostorState.on ? '1' : '0')
+                location.href = url.toString()
+            }},
             {type: 'dropdown', label: 'Shadows from', property: [shadowState, 'levels'], children: [
-                {label: 'no level', value: 0}, {label: 'lod0', value: 1}, {label: 'lod0, lod1', value: 2}, {label: 'lod0–2', value: 3}, {label: 'all levels', value: 4},
+                {label: 'no level', value: 0}, {label: 'lod0', value: 1}, {label: 'lod0, lod1', value: 2}, {label: 'lod0–2', value: 3}, {label: 'lod0–3', value: 4}, {label: 'all, impostors too', value: 5},
             ], onChange: applyShadowLevels},
             {type: 'folder', label: 'Views', children: Object.entries(built.views).map(([name, v]) => ({type: 'button', label: name, value: () => setView(v)}))},
             {type: 'button', label: 'Benchmark', value: async() => {

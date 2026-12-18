@@ -1,4 +1,4 @@
-import {Color, Material, WebGLRenderTarget} from 'three'
+import {Color, Material, Object3D, WebGLRenderTarget} from 'three'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {IPassID, IPipelinePass} from './Pass'
 import {ICamera, IMaterial, IObject3D, IRenderManager, IScene, IWebGLRenderer, PhysicalMaterial} from '../core'
@@ -91,21 +91,40 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     }
 
     private _savedForcedMaterials = new Map<IObject3D, IObject3D['forcedOverrideMaterial']>()
+    /**
+     * The own materials of the plain three.js objects that {@link forceObjectMaterial} swapped for the render of this
+     * pass (an object that is not upgraded, like a batch of RenderBatchingPlugin, has no `forcedOverrideMaterial`). A
+     * material drawn in their place reads the object's own material here (`GBufferMaterial.objectMaterials`).
+     */
+    readonly swappedMaterials = new Map<Object3D, IMaterial | IMaterial[]>()
     /** The materials set with {@link forceObjectMaterial} in the current render: drawn as they are, by design */
     private _forcedMaterials = new Set<Material>()
 
     /**
      * Sets `object.forcedOverrideMaterial` for the render of this pass, and saves the one that the object had: a plugin
      * can set one for the whole frame, as ViewOverridesPlugin does for fat lines. {@link restoreObjectMaterial} puts it back.
+     * A plain three.js object (not upgraded: no `currentMaterial`) has no `forcedOverrideMaterial`: its `material` is
+     * swapped instead, and its own one kept in {@link swappedMaterials}.
      */
     forceObjectMaterial(object: IObject3D, material: Material | Material[]) {
-        if (!this._savedForcedMaterials.has(object)) this._savedForcedMaterials.set(object, object.forcedOverrideMaterial)
-        object.forcedOverrideMaterial = material
+        if (object.currentMaterial === undefined) {
+            if (!this.swappedMaterials.has(object)) this.swappedMaterials.set(object, object.material as IMaterial | IMaterial[])
+            object.material = material as IMaterial | IMaterial[]
+        } else {
+            if (!this._savedForcedMaterials.has(object)) this._savedForcedMaterials.set(object, object.forcedOverrideMaterial)
+            object.forcedOverrideMaterial = material
+        }
         for (const m of Array.isArray(material) ? material : [material]) this._forcedMaterials.add(m)
     }
 
     /** Puts back the `forcedOverrideMaterial` that the object had before {@link forceObjectMaterial} */
     restoreObjectMaterial(object: IObject3D) {
+        const own = this.swappedMaterials.get(object)
+        if (own !== undefined) {
+            object.material = own
+            this.swappedMaterials.delete(object)
+            return
+        }
         if (!this._savedForcedMaterials.has(object)) return
         const saved = this._savedForcedMaterials.get(object)
         this._savedForcedMaterials.delete(object)

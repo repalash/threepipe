@@ -81,8 +81,6 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
             mesh(opaque({}, {renderToDepth: false})),
             // an array with a transparent material: the shared material for all of it
             mesh([opaque(), opaque({transparent: true, opacity: 0.5})]),
-            // not upgraded: a plain three.js mesh does not draw a forced material
-            new tp.Mesh(new tp.BoxGeometry(1, 1, 1), opaque()),
         ]
         for (const o of cases) {
             const m = o.material
@@ -94,6 +92,34 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         forced.forcedOverrideMaterial = other
         expect(pass.preprocessObject(forced)).toBe(other)
         expect(forced.forcedOverrideMaterial).toBe(other)
+    })
+
+    test('a plain three.js mesh (a batch) gets its variant as its material for the pass, which reads its own material', () => {
+        const {p, pass} = plugin()
+        // a material with an extension that changes the vertices (as an impostor's): the variant must have it too
+        const ext = {uuid: 'test-vertex-ext', shaderExtender: () => undefined, computeCacheKey: 'v'}
+        const m = opaque({alphaTest: 0.5, map: new tp.Texture()})
+        m.registerMaterialExtensions([ext])
+        const batch = new tp.InstancedMesh(new tp.BoxGeometry(1, 1, 1), m, 4)
+        expect(batch.currentMaterial).toBeUndefined()
+        const v = pass.preprocessObject(batch)
+        expect(v.isGBufferMaterial).toBe(true)
+        expect(v.stableSource).toBe(true)
+        expect(batch.material).toBe(v)
+        expect(v.materialExtensions).toContain(ext)
+        expect(pass.swappedMaterials.get(batch)).toBe(m)
+        expect(v.objectMaterials).toBe(pass.swappedMaterials)
+        // drawn: the variant takes the alpha cut and map of the batch's own material
+        draw(batch)
+        expect(v.uniforms.alphaTest.value).toBe(0.5)
+        expect(v.uniforms.map.value).toBe(m.map)
+        // after the pass: its own material back, nothing left behind
+        pass.postprocessObject(batch)
+        expect(batch.material).toBe(m)
+        expect(pass.swappedMaterials.size).toBe(0)
+        expect(batch.forcedOverrideMaterial).toBeUndefined()
+        // the shared material of the plugin knows them too (for a plain object it is forced on: a GBuffer material of its own)
+        expect(p.material.objectMaterials).toBe(pass.swappedMaterials)
     })
 
     test('a material array gets an array of variants, the same array every frame', () => {

@@ -86,6 +86,10 @@ export type {MaterialChangeEvent, MaterialPreview, MaterialPreviewCallback, Mate
 // rendering
 export {VirtualCamerasPlugin, type VirtualCamera, type VirtualCamerasPluginEventMap} from './rendering/VirtualCamerasPlugin'
 export {RenderBatchingPlugin, type RenderBatchingChunkMode, type RenderBatchingPluginEventMap} from './rendering/RenderBatchingPlugin'
+export {ImpostorPlugin, ImpostorMesh, type Impostor, type ImpostorLevelOptions, type ImpostorPluginEventMap} from './rendering/ImpostorPlugin'
+export {bakeImpostor, type ImpostorBake, type ImpostorBakeOptions} from './rendering/impostors/ImpostorBaker'
+export {impostorUniforms, patchImpostorShader, makeImpostorExtension, makeImpostorShadowMaterials, type ImpostorUniforms} from './rendering/impostors/ImpostorMaterial'
+export {octDirToGrid, octGridToDir, octFrameBasis, impostorOctahedralGlsl} from './rendering/impostors/octahedral'
 export {CascadedShadowsPlugin, type CSMLightData, type FrustumVertices, type FrustumParams, CSMFrustum} from './rendering/CascadedShadowsPlugin'
 export {ViewOverridesPlugin, type ViewOverrideMaterialType, type ViewOverrideMaterialItem, type ViewOverrideLightingPreset, type ViewOverridesPluginEventMap} from './rendering/ViewOverridesPlugin'
 export {TransmissionPlugin, type TransmissionBlurMode, type TransmissionPluginOptions, makeTransmissionRefractionExtension} from './rendering/TransmissionPlugin'

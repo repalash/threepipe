@@ -37,6 +37,7 @@ Plugins configuring the rendering pipeline and providing resources for other plu
 - [FrameFadePlugin](../plugin/FrameFadePlugin) - Post-render pass to smoothly fade to a new rendered frame over time. Used by the core and several plugins like configurators.
 - [ViewOverridesPlugin](../plugin/ViewOverridesPlugin) - Show the scene with a debug material (unlit, depth, normals, material ID, UV) or with preset lights or another environment map, only while rendering, without changing the scene
 - [RenderBatchingPlugin](../plugin/RenderBatchingPlugin) - Draws the meshes that share a geometry and a material as one instanced draw per chunk of the scene, without changing the scene (fewer draw calls in every pass)
+- [ImpostorPlugin](../plugin/ImpostorPlugin) - Octahedral impostors baked on the GPU: the far copies of a LOD drawn as a few camera facing quads that show the object's baked views, lit, with shadows
 
 ## Advanced Rendering
 

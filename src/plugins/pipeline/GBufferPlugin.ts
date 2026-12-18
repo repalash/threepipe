@@ -131,6 +131,7 @@ export class GBufferPlugin
             v.transparent = false
             v.flagUpdaters = this.material!.flagUpdaters
             v.flagsOnlyMaterials = this.material!.flagsOnlyMaterials
+            v.objectMaterials = this.material!.objectMaterials
             const exts = [...this.material!.materialExtensions || [], ...m.materialExtensions || []]
             if (exts.length) v.registerMaterialExtensions(exts)
             this._variants.set(key, v)
@@ -140,14 +141,13 @@ export class GBufferPlugin
 
     /**
      * The variant (an array of variants for a material array) that draws the object in this pass, or undefined for the
-     * shared material: only an upgraded mesh whose materials are all opaque materials that the pass draws (not
-     * transparent or transmissive, not left out with `renderToDepth` / `renderToGBuffer` false or `pluginsDisabled`),
-     * which nothing else overrides.
+     * shared material: only a mesh whose materials are all opaque materials that the pass draws (not transparent or
+     * transmissive, not left out with `renderToDepth` / `renderToGBuffer` false or `pluginsDisabled`), which nothing
+     * else overrides. An upgraded mesh gets it as its `forcedOverrideMaterial`, a plain three.js mesh (a batch of
+     * RenderBatchingPlugin) as its `material` for the pass (`GBufferRenderPass.forceObjectMaterial`).
      */
     protected _variantFor(object: IObject3D): GBufferMaterial | GBufferMaterial[] | undefined {
-        // an upgraded object (its `material` is `forcedOverrideMaterial ?? currentMaterial`): a plain three.js object would
-        // not draw a forced material
-        if (!this.materialVariants || !this.material || !object.isMesh || object.forcedOverrideMaterial !== undefined || object.currentMaterial === undefined) return undefined
+        if (!this.materialVariants || !this.material || !object.isMesh || object.forcedOverrideMaterial !== undefined) return undefined
         // compared entry by entry (this runs for every object in every frame: no string or array per call)
         const base = this.material.materialExtensions || [], made = this._variantsBase
         let same = base.length === made.length
@@ -340,6 +340,7 @@ export class GBufferPlugin
         // materials with userData.renderToFlags that are not drawn into the GBuffer write only their flags
         pass.renderFlagsOnly = !!this.flagsTexture
         this.material.flagsOnlyMaterials = pass.flagsOnlyMaterials
+        this.material.objectMaterials = pass.swappedMaterials
         const preprocessMaterial = pass.preprocessMaterial
         pass.preprocessMaterial = (m) => preprocessMaterial(m, m.userData.renderToDepth) // if renderToDepth is undefined then renderToGbuffer is taken internally
 
@@ -367,6 +368,7 @@ export class GBufferPlugin
                 if (mat instanceof GBufferMaterial && this.material) {
                     mat.flagUpdaters = this.material.flagUpdaters
                     mat.flagsOnlyMaterials = pass.flagsOnlyMaterials
+                    mat.objectMaterials = pass.swappedMaterials
                 }
                 return mat as IMaterial
             }
