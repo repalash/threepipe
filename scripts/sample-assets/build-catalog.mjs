@@ -1013,7 +1013,7 @@ for (const [group, list] of Object.entries(groups)) {
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
             // the source's own image as the thumbnail until our render (which writes the same thumb-512.webp over it)
-            if (m.sourceThumb && images[0]) {
+            if (sourceThumb && images[0]) {
                 fs.mkdirSync(path.join(args.out, previews), {recursive: true})
                 await sharp(images[0].file).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(args.out, previews, 'thumb-512.webp'))
                 fields.thumb_url = `${FILES}/${previews}/thumb-512.webp`
