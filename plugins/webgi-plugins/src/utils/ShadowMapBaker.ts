@@ -525,6 +525,7 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
                 material.needsUpdate = true
             }
         },
+        ownedDefines: ['USE_UV'], // set in shaderExtender
         isCompatible: material => {
             return (material).isPhysicalMaterial
         },

@@ -19,7 +19,7 @@ next:
 
 PointerLockControlsPlugin adds support for using PointerLockControls from three.js. It works similar to controls in first-person shooter, captures the mouse pointer and uses it to look around with the camera.
 
-After the plugin is added, it adds support for setting `pointerLock` as the key in `scene.mainCamera.controlMode`.
+After the plugin is added, it adds support for setting `pointerLock` as the key in `scene.mainCamera.controlsMode`.
 
 Sample Usage
 ```typescript

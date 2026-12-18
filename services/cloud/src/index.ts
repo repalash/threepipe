@@ -1,10 +1,11 @@
 import {Hono} from 'hono'
 import {$Database, D1Adapter, OpenApiExtension, PocketUIExtension, teenyHono} from 'teenybase/worker'
 import config from 'virtual:teenybase'
-import {CloudEnv, logError, redactLog} from './env'
+import {CloudEnv, d1Transient, logError, redactLog} from './env'
 import {filesHost} from './files'
 import {accessRoutes} from './access'
 import {uploadRoutes} from './uploads'
+import {assetFolderRoutes} from './assetFolders'
 import {driveRoutes} from './drive'
 import {connectRoutes} from './connect'
 import {bucketRoutes} from './buckets'
@@ -12,9 +13,12 @@ import {devLoginRoutes} from './devLogin'
 import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
+import {samplesRoutes} from './samples'
+import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
-import {catalogRoutes} from './catalog'
+import {inviteRoutes} from './invites'
+import {findingRoutes} from './findings'
 
 /**
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
@@ -34,6 +38,15 @@ app.use('*', async(c, next) => {
     logError(signIn ? 'sign-in failed' : 'server error', {status, method: c.req.method, path: c.req.path, error: body.slice(0, 500),
         exception: status >= 500 && c.error ? String(c.error.stack || c.error) : undefined, ray: c.req.header('cf-ray')})
 })
+// A D1 error that passes (the database busy, restarting or out of reach: D1_TRANSIENT) is a 503 with Retry-After, not a
+// 500 (our own queries) or teenybase's 400 "SQL Error" (its D1Error keeps D1's message in errorMessage and the error in
+// cause): the request did nothing it can't repeat (our writes are conditional or keyed), so the client tries again.
+app.use('*', async(c, next) => {
+    await next()
+    if ((c.res.status !== 500 && c.res.status !== 400) || !d1Transient(c.error)) return
+    c.res = new Response(JSON.stringify({code: 503, message: 'the database is busy; try again in a few seconds', data: {}}), {status: 503,
+        headers: {'content-type': 'application/json', 'retry-after': '5', 'cache-control': 'no-store', 'access-control-allow-origin': '*'}})
+})
 app.use('*', filesHost) // before teenybase: file reads never touch the database
 app.use('/api/v1/table/*', catalogCache) // the catalog tables' reads cached at the edge, their writes purge it
 
@@ -46,6 +59,7 @@ teenyHono<CloudEnv>(async(c) => {
 }, app, {logger: line => console.log(redactLog(line)), cors: true}, guardRequest)
 
 accessRoutes(app)
+assetFolderRoutes(app) // before uploadRoutes: a/<id>/… is a folder, a/<name> one file
 uploadRoutes(app)
 driveRoutes(app)
 connectRoutes(app)
@@ -54,6 +68,9 @@ devLoginRoutes(app)
 projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
+samplesRoutes(app)
 catalogRoutes(app)
+inviteRoutes(app)
+findingRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>

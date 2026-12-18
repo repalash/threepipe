@@ -37,10 +37,10 @@ FragmentClippingExtensionPlugin.AddFragmentClipping(material, {
 })
 
 // Change properties with code or use the UI
-material.userData._fragmentClipping!.clipPosition.set(0, 0, 0, 0)
+material.userData._fragmentClippingExt!.clipPosition.set(0, 0, 0, 0)
 material.setDirty()
 
 // Disable
-material.userData._clearcoatTint.clipEnabled = false
+material.userData._fragmentClippingExt!.clipEnabled = false
 material.setDirty()
 ```

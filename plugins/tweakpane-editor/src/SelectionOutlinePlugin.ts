@@ -185,8 +185,6 @@ if (selCoverage > 0.0) {
     private _pass?: SelectionMaskPass
     private _target?: WebGLRenderTarget
     private _picking?: PickingPlugin
-    /** The PickingPlugin whose selection widget this plugin turned off, see {@link _updatePickingWidget} */
-    private _widgetHiddenOn?: PickingPlugin
 
     setDirty() {
         super.setDirty()
@@ -195,22 +193,16 @@ if (selCoverage > 0.0) {
 
     /**
      * The outline replaces the selection widget (the box) of the {@link PickingPlugin}, as in `OutlinePlugin`: the widget
-     * is off while this plugin outlines the selection, and on again when it stops (disabled, {@link outlineSelected} off,
-     * removed). A selection that gets no outline keeps the widget: a camera, a light, a group without meshes, and a thin
-     * line (`Line`, `LineSegments`: not a mesh). A fat line (`Line2`, `LineSegments2` with a `LineMaterial`) gets the
-     * outline, so it has no widget.
+     * is hidden (`PickingPlugin.setWidgetHidden`) while this plugin outlines the selection, and shows again when it stops
+     * (disabled, {@link outlineSelected} off, removed), unless another plugin still hides it. A selection that gets no
+     * outline keeps the widget: a camera, a light, a group without meshes, and a thin line (`Line`, `LineSegments`: not a
+     * mesh). A fat line (`Line2`, `LineSegments2` with a `LineMaterial`) gets the outline, so it has no widget.
      */
     private _updatePickingWidget() {
         const picking = this._picking
-        const hide = !!picking && !!this._viewer && !this.isDisabled() && this.outlineSelected &&
-            this._selected.some(hasMaskMesh)
-        if (hide && picking!.widgetEnabled) {
-            picking!.widgetEnabled = false
-            this._widgetHiddenOn = picking
-        } else if (!hide && this._widgetHiddenOn) {
-            this._widgetHiddenOn.widgetEnabled = true
-            this._widgetHiddenOn = undefined
-        }
+        if (!picking) return
+        // `?.`: a threepipe without setWidgetHidden (the editor's peer range) keeps the box
+        picking.setWidgetHidden?.(this, !!this._viewer && !this.isDisabled() && this.outlineSelected && this._selected.some(hasMaskMesh))
     }
 
     /** The selected objects. Set it when {@link followPicking} is off. */
@@ -321,10 +313,7 @@ if (selCoverage > 0.0) {
 
     private _setPicking(picking: PickingPlugin | undefined) {
         if (picking === this._picking) return
-        if (this._widgetHiddenOn) {
-            this._widgetHiddenOn.widgetEnabled = true
-            this._widgetHiddenOn = undefined
-        }
+        this._picking?.setWidgetHidden?.(this, false)
         this._picking?.removeEventListener('selectedObjectChanged', this._onPickingSelection)
         this._picking?.removeEventListener('hoverObjectChanged', this._onPickingHover)
         this._picking = picking
