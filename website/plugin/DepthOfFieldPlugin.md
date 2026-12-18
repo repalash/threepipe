@@ -280,7 +280,7 @@ Control frame fade behavior:
 ```typescript
 import {FrameFadePlugin} from 'threepipe'
 
-const frameFade = viewer.getPluginSync(FrameFadePlugin)
+const frameFade = viewer.getPlugin(FrameFadePlugin)
 
 if (frameFade) {
     // Disable automatic frame fades during DOF transitions

@@ -22,9 +22,9 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 // "Path traced" renders the same view as the reference to compare with. Query params: scene=<id>.
 
 interface ResearchScene {
+    /** its name in the threepipe sample catalog: gltf-research-scenes/<id> */
     id: string
     label: string
-    file: string
     license: string
     author?: string
     size: string
@@ -32,14 +32,14 @@ interface ResearchScene {
 
 // authors, licences and sizes from the threepipe sample catalog (website/guide/asset-catalog.md)
 const SCENES: ResearchScene[] = [
-    {id: 'glass-of-water', label: 'Glass of water', file: 'glass_of_water_extended', license: 'CC0', size: '14 MB'},
-    {id: 'cornell-caustic', label: 'Cornell box with water', file: 'cornell_caustic_extended', license: 'CC0', size: '3 MB'},
-    {id: 'teapot-full', label: 'Glass teapot with tea', file: 'teapot_full_extended', license: 'CC0', size: '3 MB'},
-    {id: 'veach-bidir', label: 'Veach bidirectional (glass egg, lamp)', file: 'veach_bidir_extended', license: 'CC0', size: '0.3 MB'},
-    {id: 'lamp', label: 'Lamp with a glass bulb', file: 'lamp_extended', license: 'CC0', author: 'UP3D', size: '31 MB'},
-    {id: 'bathroom', label: 'Bathroom (glass shower, bottles)', file: 'bathroom_extended', license: 'CC0', author: 'Mareck', size: '60 MB'},
-    {id: 'kitchen', label: 'Kitchen (glasses, bottles, windows)', file: 'kitchen_extended', license: 'CC-BY 3.0', author: 'Jay-Artist', size: '49 MB'},
-    {id: 'living-room', label: 'Living room (glass, mirrors)', file: 'living_room_extended', license: 'CC-BY 3.0', author: 'Wig42', size: '18 MB'},
+    {id: 'glass-of-water', label: 'Glass of water', license: 'CC0', size: '14 MB'},
+    {id: 'cornell-caustic', label: 'Cornell box with water', license: 'CC0', size: '3 MB'},
+    {id: 'teapot-full', label: 'Glass teapot with tea', license: 'CC0', size: '3 MB'},
+    {id: 'veach-bidir', label: 'Veach bidirectional (glass egg, lamp)', license: 'CC0', size: '0.3 MB'},
+    {id: 'lamp', label: 'Lamp with a glass bulb', license: 'CC0', author: 'UP3D', size: '31 MB'},
+    {id: 'bathroom', label: 'Bathroom (glass shower, bottles)', license: 'CC0', author: 'Mareck', size: '60 MB'},
+    {id: 'kitchen', label: 'Kitchen (glasses, bottles, windows)', license: 'CC-BY 3.0', author: 'Jay-Artist', size: '49 MB'},
+    {id: 'living-room', label: 'Living room (glass, mirrors)', license: 'CC-BY 3.0', author: 'Wig42', size: '18 MB'},
 ]
 
 const state = {
@@ -76,7 +76,9 @@ async function init() {
         const entry = SCENES.find(s => s.id === state.scene) ?? SCENES[0]
         viewer.scene.clearSceneModels(true)
         // real size: the lights, the cameras and the absorption of the glass are in the units of the scene
-        const root = await viewer.load<IObject3D>(`https://samples.threepipe.org/gltf-research-scenes/${entry.file}.glb`, {autoScale: false, autoCenter: false})
+        // the catalog's stable link to the scene's file (a redirect to wherever it is hosted): its glass has the
+        // volumes (thickness, attenuation) of the glTF research scenes since v1.3.0
+        const root = await viewer.load<IObject3D>(`https://cloud.threepipe.org/api/v1/assets/gltf-research-scenes/${entry.id}`, {fileExtension: 'glb', autoScale: false, autoCenter: false})
         // another scene was picked while this one loaded
         if (token !== loadToken) {
             root?.dispose?.(true)

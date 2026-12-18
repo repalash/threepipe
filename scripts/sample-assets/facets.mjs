@@ -1,11 +1,10 @@
 // Catalog facets: prefixed tags (`facet:value`) next to the plain tags, so assets that share a look can be fetched
-// together to build scenes (Palash, 2026-12-06: "All catalog items that share a similar look or other features like
-// size or something, style, they can have similar tags/matching tags so we can fetch them and build scenes"; format
-// "Prefixed: style:gothic"). Query: json_contains(tags, 'style:cycladic') & json_contains(tags, 'size:large').
+// together to build scenes (e.g. style:gothic).
+// Query: json_contains(tags, 'style:cycladic') & json_contains(tags, 'size:large').
 //
 // The values are a controlled list: a new value is added here first (and to the guide), so the same thing has one
 // word. Procedural models get theirs from their code (style per preset, materials from slots, size from bounds);
-// downloaded models, HDRIs and materials follow later (Palash: "Procedural models now, others after").
+// downloaded models, HDRIs and materials follow later.
 
 export const FACETS = {
     category: ['tree', 'plant', 'rock', 'building', 'structure', 'furniture', 'decoration', 'light', 'street', 'vehicle',
@@ -22,8 +21,8 @@ export const FACETS = {
 
 /**
  * Open facets: any slug is a value. `rig:` is the skeleton a model has and an animation is made for: a clip plays on
- * every model with its rig tag (Palash, 2026-12-14: a rig tag on both, and one preview_on link from a clip to the avatar
- * its preview plays it on), e.g. rig:rocketbox-female (services/cloud/src/catalogRules.ts OPEN_FACETS).
+ * every model with its rig tag (and a clip has one preview_on link to the avatar its preview plays it on), e.g.
+ * rig:rocketbox-female (services/cloud/src/catalogRules.ts OPEN_FACETS).
  */
 export const OPEN_FACETS = ['rig']
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/
