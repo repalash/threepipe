@@ -63,6 +63,7 @@ export async function encodeForTerminal(image, { protocol, columns = 80, rows = 
     return out + '\n';
   }
 
+  if (protocol === 'sixel') fitted.flatten({ background: '#000' }); // the encoder garbles images with transparency
   const { data, info: { width, height } } = await fitted.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   if (protocol === 'sixel') {
     const { default: sixel } = await import('sixel');
