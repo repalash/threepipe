@@ -17,9 +17,9 @@ import {
     WebGLRenderTarget,
 } from 'three'
 import {RenderManager} from '../../../rendering'
-import {ICamera} from '../../../core'
+import {ICamera, IWebGLRenderer} from '../../../core'
 import {GBufferMaterial} from '../../pipeline/GBufferMaterial'
-import {SpatioTemporalDenoiser} from './SpatioTemporalDenoiser'
+import {SpatioTemporalDenoiser} from '../../../postprocessing/SpatioTemporalDenoiser'
 import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
 
 /**
@@ -85,7 +85,7 @@ export class TransmissionDenoisePass {
     private readonly _objects: Object3D[] = []
 
     constructor(private readonly _renderer: RenderManager) {
-        this.denoiser = new SpatioTemporalDenoiser(_renderer)
+        this.denoiser = new SpatioTemporalDenoiser()
         this._normalDepthMaterial = new TransmissionNormalDepthMaterial()
     }
 
@@ -105,7 +105,7 @@ export class TransmissionDenoisePass {
      * Renders steps 1-3 for this frame. `chain` is the target the glass samples (the Gaussian chain, already rendered,
      * set as renderer.userData.transmissionRenderTarget for the raw render). Returns false when nothing was done.
      */
-    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean): boolean {
+    render(renderer: IWebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean): boolean {
         this.outputReady = false
         this._objects.length = 0
         this._collect(scene, camera)
@@ -228,7 +228,7 @@ export class TransmissionDenoisePass {
         const r = this._renderer
         for (const t of [this._normalDepth, this._raw, this._output]) if (t) r.disposeTarget(t as any)
         this._normalDepth = this._raw = this._output = undefined
-        this.denoiser.dispose()
+        this.denoiser.dispose(this._renderer)
         this._normalDepthMaterial.dispose()
     }
 }
