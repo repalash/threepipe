@@ -473,3 +473,77 @@ Could not verify, so marked (chosen) or flagged above:
   Blair & McPherson boulder subclasses, an iron-meteorite density from a meteorite source, flagstone thickness standards
   (EN 1341 not read).
 - Mindat (403) and the APS papers (paywalled) could not be opened.
+
+## 10. As built (2026-12-18; all 55 catalog variants pass run.mjs, `**ALL PASS**` at every level)
+
+Approved answers used: our own boulder; buried rocks cut flat at the buried depth, the stalactite mounted at its
+ceiling; noise copied locally (rock-kit/noise.mjs, checked equal to the TS port: perlin, fBm and ridged to 0, Voronoi
+F1 to 8e-8 over 2000 points); 55 items; glowing variants as real geometry; piles by dropping; pebbles not crossing the
+patch edge; pillars at game size. Builders: `rock-kit/` (core, noise) and the ten asset folders; each module lists its
+catalog items in `meta.variants` (`node demos/props-set/run.mjs <id> --variant <key>`).
+
+Triangles per level, measured (LOD 0 / 1 / 2), every variant:
+
+| Asset | Variants (catalog keys) | Triangles | Notes |
+| --- | --- | --- | --- |
+| boulder | round, round-s2, angular, angular-s2, flat, flat-s2 | 4582/1208/332, 4540/1192/330, 4744/1226/336, 4580/1218/338, 4106/1108/318, 3748/1028/302 | measured axes = drawn axes to 0.5 mm; ground section 50 to 60% |
+| stone-slab | flat, flat-s2, standing, standing-s2, menhir, menhir-s2 | 2608/796/292, 2740/920/358, 4802/1264/342, 4792/1262/340, 7622/1988/504, 7550/1970/500 | |
+| meteorite | small, small-s2, embedded, embedded-s2, glowing, glowing-s2 | 1280/320/80 (x2), 5120/1280/320 (x2), 8416/2526/780, 8446/2548/792 | mass check: 1.000 kg (0.294 L) and 2000 kg within 2% |
+| pebbles | river, beach, gravel | 18800/4700/1240, 21840/5460/1320, 13520/5880/1720 | 235, 273, 676 pebbles; cover 35% drawn |
+| rock-cluster | small, small-s2, medium, medium-s2, outcrop, outcrop-s2 | 3762/992/280, 4950/1332/382, 11962/3150/860, 13086/3458/956, 6742/2498/1080, 7056/2484/1012 | |
+| scree | loose, snowy | 18040/4564/816, 25126/8334/2740 | slope measured 35.00° / 28.00°; grading 1.78 (121 blocks) |
+| stalagmite | stalagmite(-s2), stalactite(-s2), column(-s2), cluster(-s2) | 5120/1280/320, 2304/576/144, 7344/1888/492, 5830/1608/696 (s2 alike) | profiles within 0.2% of the laws at LOD 0 |
+| rock-pillar | hoodoo, hoodoo-s2, sea-stack, spire | 15486/3902/990 (x2), 38590/9694/2446, 19326/4862/1246 | hoodoo cap / neck 1.29; stack notch 0.84 |
+| crystal-cluster | quartz(-s2), amethyst(-s2), ice(-s2), glowing(-s2) | 3466/1288/458, 3476/1300/380, 4190/1608/298, 4192/1620/300, 2498/728/318, 2528/740/260 (glowing = quartz) | face angles: worst error 0.13° against a pass mark of 0.05° plus inspect's rounding (up to 0.33° on a 3 mm face) |
+| ore-node | iron, copper, gold, coal, silver, gem | 22434/10456/3470, 23146/11184/2542, 8190/3016/908, 16266/2022/748, 10066/3606/1472, 7542/2764/972 | every ore part reaches the surface |
+
+Checks that were seen to fail on a planted fault (a temporary module, deleted): star-shaped (two vertices swapped:
+-224 mm), ground section (a rock on a point: 1.1%), size class (a wrong b: 810 vs 800 mm). The meteorite's crack check
+caught a real fault (inside-out cutters were added, not cut, by the DIFFERENCE); the cluster's Manifold check caught a
+3 mm-deep slide and a 700 mm³ clash; the ore node's caught a 5.8 cm³ sliver (below).
+
+Deviations from the spec (all chosen during the build, with the reason in the code):
+- rock-kit: a scrape is a smooth-min crease (Quilez polynomial, 0.12 of the radius; joints 0.06) with no radius limit,
+  and moves points only inwards; gl-rock's hard edge at `radius` and a narrower blend both showed as a saw-tooth on
+  the GPU sheets. Noise is sampled on the base shape, not the unit sphere (it pinched at a slab's centre). A boulder's
+  joints are made in the radial body, not by a kernel bisect (whose edge across a noisy surface was a saw-tooth).
+- The star check on a column body looks from the axis at the face's height moved 1 cm into the body (a hoodoo cap's
+  underside failed the first rule); boolean results (sockets, veins) get no star check: Manifold output is manifold.
+- boulder: buried 15% of its height (0.111 m, the spec's table said 0.12); no seeded turn about y (the class check
+  measures axes along x, y, z); angular budget 5.3k / 1.45k / 420 (its joints and cuts).
+- stone-slab: the flat slab is a superellipsoid (exponent 4) whose noisy top is the riven face, the bedding cut only at
+  its base; the Voronoi walls tilt up to 12°; standing stones and menhirs have a broken top (a plane 4 to 9% down,
+  tilted 15 to 35°) after the first sheet showed smooth thumbs; menhir LOD 2 has 19 rings (budget).
+- meteorite: no flat ground cut, so its volume is its mass; three cracks in 120° sectors (crossing ones cut the crust in
+  pieces), jagged (8 steps, 4 at LOD 2), 10 to 14 cm wide; the core is 0.9 of the body and one icosphere level coarser.
+- pebbles: icosphere level 1 at LOD 0 (80 triangles; level 2 would have been 60k to 220k per patch); coarser levels are
+  fitted into the fine pebble's box (turned icosahedra stuck out by several mm); LOD 2 keeps pebbles over 45 mm (the
+  gravel's largest 12%) and the box-making ones; the axes check runs at LOD 0.
+- rock-cluster: ground rocks slide in and stop 15 mm short of touching, then back off in 5 mm steps while any point of
+  one is inside the other (the slide's ray casts once missed a vertex by more than the gap: cause not found, item
+  below); coarser levels keep LOD 0's places, a dropped rock falls straight down again; contacts and ground-rock
+  clashes at LOD 1 and 2 are checked within 1 px of their switch distance; outcrop blocks that would hang in the air
+  are left out (weathered away) with the block above them.
+- scree: 3.8 m rise (spec 3.4: with a 6.2 m run it left only 0.6 m at 35°); blocks under 0.25 m one icosphere level
+  coarser; snowy keeps hidden blocks in its grading but does not build them.
+- stalagmite: the column's upper part aspect 3.5 (thicker), the cluster's stalagmites one ring table coarser; every
+  level is fitted into LOD 0's box (6- to 16-sided rings were 13% narrower); the profile checks run at LOD 0.
+- rock-pillar: beds softer and lower in contrast, noise up, after the first sheet (a turned chess piece); the notch is
+  30% deep at its middle.
+- crystal-cluster: a druse patch 0.22 m across, axes half-way between the surface's normal and up, spread 25° (spec
+  35°; spread over the whole base they read as a pincushion); z faces set halfway between the apex and r's reach (set
+  25% of the width out, they did not exist); sockets at LOD 0 only (a coarser level keeps the root inside the base).
+- ore-node: proud copies (veins 10 mm, chert 3 mm) are clipped to the host's box so the node's box is the host's;
+  copper's malachite fills the veinlets' outer 30 mm and the deeper chalcopyrite is not modelled (it cannot be seen),
+  chalcopyrite shows as surface grains; coal cleat every 12 to 20 cm (spec 8 to 15: twice the triangles), LOD 0 only;
+  budgets measured (gold 9k / 3.3k / 1k up to copper 24.5k / 12k / 2.8k: the booleans add the host's faces round every
+  ore body).
+
+Not done:
+- Catalog export: catalog.mjs has no `rocks` set and builds `{}` params (a shared change, asked for in the report).
+- Textures: rocks are flat colours; grain, lichen, the ore's lustre and the fusion crust's sheen are texture work.
+- The stalactite hangs below the review page's ground (its origin is the ceiling mount), so its sheet shows it only
+  from the front.
+- A planted-fault run for the face-angle, crack, grading and stability checks (they caught real faults instead).
+- Why `fallDistance` missed one slide contact (rock-cluster medium seed 1, rock 3 on rock 0): a verified back-off
+  covers it.
