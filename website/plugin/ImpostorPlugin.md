@@ -35,9 +35,9 @@ viewer.scene.addObject(tree)
 
 - **Bake** ([`bakeImpostor`](https://threepipe.org/docs/functions/bakeImpostor.html)): the object is drawn from the directions of the vertices of an octahedral grid (12×12 by default, over the upper half of the sphere for objects not seen from below), each through an orthographic camera fitted to its bounding sphere. Two atlases: albedo and alpha (sRGB), and the normal in the object's space with the depth (half size, as Fortnite's). The empty pixels of each frame are filled from their neighbours, so filtering and mip maps keep the colours at the cut. The bake uses each mesh's colour, map, vertex colours, alpha map, alpha test, normal map and side.
 - **Draw**: the camera's direction in the object's space picks the three frames of its triangle of the grid, blended by their weights. Each frame is projected to the camera's ray through the pixel (virtual frame projection) and shifted by its baked depth (one parallax step), so the frames line up while they blend.
-- **Light**: the impostor is a `PhysicalMaterial` with the baked normals, lit by the scene's lights and environment, with fog and received shadows.
+- **Light**: the impostor is a `PhysicalMaterial` with the baked normals and the specular, IOR and roughness of the object's main material (the most triangles: a tree's leaves), lit by the scene's lights and environment, with fog and received shadows. Filtered normals lit as one are brighter than the leaves they stand for, each lit on its own: the colour is scaled by the length of the averaged normal (`varianceShading`, after Toksvig 2004).
 - **Cutout mesh**: eight horizontal bands, each as wide as the object is at that height over all the frames, as GTA VI's impostors are drawn. They cover a third to half of a quad for a tree, and a band-less quad costs the empty pixels too.
-- **Passes**: the material extension of the impostor is in the G-buffer (GBufferPlugin's variant of the material: depth and normals for SSAO and SSR) and in its shadow materials (`customDepthMaterial`, `customDistanceMaterial`), where the light's camera picks the frames: a directional light's shadow is the object seen from the sun.
+- **Passes**: the material extension of the impostor is in the G-buffer (GBufferPlugin's variant of the material: depth and normals for SSAO and SSR) and in its shadow materials (`customDepthMaterial`, `customDistanceMaterial`), where the light's camera picks the frames: a directional light's shadow is the object seen from the sun. The material's `shadowSide` is `DoubleSide`: three.js draws shadow maps with the other side of a material, which would cull the camera facing mesh.
 
 ## LOD and batching
 
@@ -46,6 +46,10 @@ viewer.scene.addObject(tree)
 Copies of the LOD (`lod.clone()`) share the impostor's mesh and materials (`ImpostorMesh` keeps its shadow materials on copy, which `Object3D.copy` leaves out). An object with the same meshes gets the impostor already baked, so the scaled prototypes of one scan share one bake. RenderBatchingPlugin batches the impostor level as any LOD level: thousands of far trees in one instanced draw per chunk.
 
 The impostor mesh is not exported (`userData.excludeFromExport`): it is made again from its source.
+
+## At the switch
+
+The scanned forest, each copy alone at its switch distance (camera 15% past it), mesh against impostor, post-processing and cascaded shadows on: the trees' colours within about 10% (fir from 5° above the horizon: 116, 125, 87 against 109, 117, 74; pine: 75, 76, 65 against 64, 64, 55), mean difference 2 to 4 of 255 over the tree, with its shadow on the ground. What differs is the pattern of the leaves (the impostor's pixel is another leaf than the mesh's), which TAA and the distance hide; from 35° above, the fir is about 15% brighter.
 
 ## Memory and quality
 
@@ -65,5 +69,6 @@ In the forest of the scanned worlds example (2,600 trees, 1,200 saplings, M4 Pro
 - `hemisphere` (true): views from above the horizon only.
 - `bands` (8): horizontal bands of the cutout mesh (0: one quad).
 - `parallax` (0.5): the share of the baked depth that shifts the frames into each other.
+- `varianceShading` (1): how much the spread of the normals under a pixel darkens it.
 
 Not yet: the impostor's depth is the depth of its mesh (no pixel depth offset), so it meets the ground and other objects along a plane through its center; and the bake runs on the main thread when the LOD is added (tens of milliseconds per object).

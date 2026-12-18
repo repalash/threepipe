@@ -11,7 +11,9 @@
     mat4 impInv = inverse(impModel);
     vec3 impC = impSphere.xyz;
     vec3 impToCam;
-    if (isOrthographic) {
+    // orthographic (a directional light's shadow camera): from the projection matrix, as three.js's isPerspectiveMatrix
+    // (its isOrthographic uniform is not set for the depth materials of the shadow maps)
+    if (projectionMatrix[2][3] != -1.0) {
         // the camera's +z axis in the world, from the view matrix (its rotation is the inverse of the camera's)
         vec3 zw = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
         impToCam = normalize(mat3(impInv) * zw);

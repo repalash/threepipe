@@ -1,4 +1,4 @@
-import {LOD, Matrix4, Mesh, Object3D, PerspectiveCamera, Vector2} from 'three'
+import {DoubleSide, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera, Vector2} from 'three'
 import {onChange, serialize} from 'ts-browser-helpers'
 import {uiFolderContainer, uiNumber, uiSlider, uiToggle} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -121,13 +121,26 @@ export class ImpostorPlugin extends AViewerPluginSync<ImpostorPluginEventMap> {
     @onChange(ImpostorPlugin.prototype._parallaxChanged)
         parallax = 0.5
 
+    /**
+     * How much the spread of the baked normals under a pixel darkens the impostor (0 to 1): filtered normals lit as
+     * one are brighter than the surfaces they stand for (leaves facing every way), see the length of the average normal
+     * (Toksvig 2004)
+     */
+    @uiSlider('Normal spread shading', [0, 1], 0.05)
+    @serialize()
+    @onChange(ImpostorPlugin.prototype._parallaxChanged)
+        varianceShading = 1
+
     constructor(enabled = true) {
         super()
         this.enabled = enabled
     }
 
     private _parallaxChanged() {
-        for (const i of this.impostors) i.uniforms.impShade.value.y = this.parallax
+        for (const i of this.impostors) {
+            i.uniforms.impShade.value.y = this.parallax
+            i.uniforms.impShade.value.w = this.varianceShading
+        }
         this._viewer?.setDirty()
     }
 
@@ -147,14 +160,22 @@ export class ImpostorPlugin extends AViewerPluginSync<ImpostorPluginEventMap> {
         const cached = this._baked.get(key)
         if (cached) return cached
         const bake = bakeImpostor(viewer.renderManager.renderer, object, settings)
-        const uniforms = impostorUniforms(bake, options.parallax ?? this.parallax)
-        const source = firstMaterial(object)
+        const uniforms = impostorUniforms(bake, options.parallax ?? this.parallax, this.varianceShading)
+        // the surface response of the material that covers most of the object (the leaves of a tree): its specular is
+        // in the lighting, the colours are in the atlas
+        const source = mainMaterial(object)
         const material = new PhysicalMaterial({
             name: (object.name || 'object') + ' impostor',
             color: 0xffffff,
             roughness: source?.roughness ?? 1,
             metalness: source?.metalness ?? 0,
+            specularIntensity: source?.specularIntensity ?? 1,
+            ior: source?.ior ?? 1.5,
         })
+        if (source?.specularColor) material.specularColor.copy(source.specularColor)
+        // the cutout mesh faces the camera that draws it, the light's too: three.js draws the shadow maps with the other
+        // side of the material (BackSide for FrontSide), which would cull it
+        material.shadowSide = DoubleSide
         material.registerMaterialExtensions([makeImpostorExtension(uniforms, bake.hemi)])
         const shadow = makeImpostorShadowMaterials(uniforms, bake.hemi)
         const impostor: Impostor = {
@@ -274,12 +295,25 @@ function impostorKey(object: Object3D) {
     return parts.join(';')
 }
 
-function firstMaterial(object: Object3D) {
-    let m: (IMaterial & {roughness?: number, metalness?: number}) | undefined
-    object.traverse(o => {
-        if (m || !(o as Mesh).isMesh) return
-        const mat = (o as Mesh).material
-        m = (Array.isArray(mat) ? mat[0] : mat) as any
+/** The material of the most triangles in the object's visible meshes */
+function mainMaterial(object: Object3D) {
+    const count = new Map<IMaterial, number>()
+    object.traverseVisible(o => {
+        const mesh = o as Mesh
+        if (!mesh.isMesh || !mesh.geometry?.attributes.position) return
+        const g = mesh.geometry
+        const tris = (g.index ? g.index.count : g.attributes.position.count) / 3
+        const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as IMaterial[]
+        // a material array: its groups' triangles (or shared equally without groups)
+        if (mats.length > 1 && g.groups.length) for (const gr of g.groups) {
+            const m = mats[gr.materialIndex ?? 0]
+            if (m) count.set(m, (count.get(m) ?? 0) + gr.count / 3)
+        } else for (const m of mats) if (m) count.set(m, (count.get(m) ?? 0) + tris / mats.length)
     })
-    return m
+    let best: (IMaterial & Partial<Pick<PhysicalMaterial, 'roughness' | 'metalness' | 'specularIntensity' | 'specularColor' | 'ior'>>) | undefined, most = -1
+    for (const [m, n] of count) if (n > most) {
+        most = n
+        best = m as any
+    }
+    return best
 }

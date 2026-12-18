@@ -16,6 +16,10 @@ vec3 impNormal = vec3(0.0, 0.0, 1.0);
     float impAlpha = impW.x + impW.y + impW.z;
     if (impAlpha < impShade.x) discard;
     vec3 impColor = (impA1.rgb * impW.x + impA2.rgb * impW.y + impA3.rgb * impW.z) / impAlpha;
-    impNormal = normalize(impN1 * impW.x + impN2 * impW.y + impN3 * impW.z);
-    diffuseColor.rgb *= impColor;
+    vec3 impNSum = (impN1 * impW.x + impN2 * impW.y + impN3 * impW.z) / impAlpha;
+    impNormal = normalize(impNSum);
+    // the normals under a pixel (filtering, mip maps, the three frames) average to a shorter vector the more they
+    // spread; lit as one normal they would be brighter than the leaves they stand for, each lit on its own: the
+    // colour is scaled by the average's length (Toksvig 2004)
+    diffuseColor.rgb *= impColor * mix(1.0, clamp(length(impNSum), 0.0, 1.0), impShade.w);
 }

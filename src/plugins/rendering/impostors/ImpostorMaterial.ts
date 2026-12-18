@@ -4,7 +4,6 @@ import {
     MeshDepthMaterial,
     MeshDistanceMaterial,
     RGBADepthPacking,
-    Vector3,
     Vector4,
     WebGLProgramParametersWithUniforms,
 } from 'three'
@@ -24,11 +23,14 @@ export interface ImpostorUniforms {
     impNormalDepth: IUniform
     impParams: IUniform<Vector4>
     impSphere: IUniform<Vector4>
-    impShade: IUniform<Vector3>
+    impShade: IUniform<Vector4>
 }
 
-/** The uniforms of a baked impostor. `parallax`: the share of the baked depth used to shift each frame (0 to 1) */
-export function impostorUniforms(bake: ImpostorBake, parallax: number): ImpostorUniforms {
+/**
+ * The uniforms of a baked impostor. `parallax`: the share of the baked depth used to shift each frame (0 to 1).
+ * `varianceShading`: how much the spread of the normals under a pixel darkens it (0 to 1)
+ */
+export function impostorUniforms(bake: ImpostorBake, parallax: number, varianceShading = 1): ImpostorUniforms {
     // the coarsest mip level whose blocks stay inside a frame's padding
     const maxLod = Math.max(0, Math.floor(Math.log2(Math.max(1, bake.padding * 2))))
     return {
@@ -36,15 +38,16 @@ export function impostorUniforms(bake: ImpostorBake, parallax: number): Impostor
         impNormalDepth: {value: bake.normalDepth},
         impParams: {value: new Vector4(bake.frames, (bake.cell - 2 * bake.padding) / bake.cell, bake.padding / bake.cell, maxLod)},
         impSphere: {value: new Vector4(bake.sphere.center.x, bake.sphere.center.y, bake.sphere.center.z, bake.sphere.radius)},
-        impShade: {value: new Vector3(bake.alphaCut, parallax, Math.max(0, -Math.log2(bake.normalScale || 1)))},
+        impShade: {value: new Vector4(bake.alphaCut, parallax, Math.max(0, -Math.log2(bake.normalScale || 1)), varianceShading)},
     }
 }
 
 /**
  * Puts the impostor in a three.js shader (before three.js resolves its includes): the cutout mesh turned to the
  * camera after `begin_vertex`, the frames in place of `map_fragment` (colour, alpha cut) and, if the shader has it,
- * `normal_fragment_begin` (the baked normals). The vertex code reads `isOrthographic` and `cameraPosition`, so the
- * shadow map of a directional light (an orthographic camera) draws the frames seen from the light.
+ * `normal_fragment_begin` (the baked normals). The vertex code reads the projection matrix (orthographic or not)
+ * and `cameraPosition`, so the shadow map of a directional light (an orthographic camera) draws the frames seen from
+ * the light.
  */
 export function patchImpostorShader(shader: Pick<WebGLProgramParametersWithUniforms, 'vertexShader' | 'fragmentShader'>, withPars: boolean) {
     const parsV = parsGlsl + impostorOctahedralGlsl

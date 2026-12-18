@@ -40,7 +40,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 // levels made from Poly Haven's full scan (npm run assets -- scan-lods: 600k, 120k, 24k and 5k triangles, foliage
 // thinned): RenderBatchingPlugin draws the copies of a level as one instanced draw per chunk, each copy at the level of
 // its distance. The props do not move: their groups are static (matrixWorldStatic).
-// ?scene=cove|forest|canyon (default cove), ?batching=0, ?post=0, ?density=0.01..1, ?manifest=<url>, ?shadowLevels=0..5 (5: the impostors too),
+// ?scene=cove|forest|canyon (default cove), ?batching=0, ?post=0, ?density=0.01..1, ?manifest=<url>, ?shadowLevels=0..4 (impostors cast from 1),
 // ?impostors=0 (no impostor level), ?impostorRadius=<m>, ?impostorFrames=<per side>, ?impostorAtlas=<px>
 
 type SceneName = 'cove' | 'forest' | 'canyon'
@@ -67,7 +67,7 @@ const impostorState = {
     atlasSize: parseInt(getUrlQueryParam('impostorAtlas') ?? '', 10) || undefined,
 }
 const shadowParam = parseInt(getUrlQueryParam('shadowLevels') ?? '', 10)
-const shadowState = {levels: isNaN(shadowParam) ? 2 : Math.min(5, Math.max(0, shadowParam))}
+const shadowState = {levels: isNaN(shadowParam) ? 2 : Math.min(4, Math.max(0, shadowParam))}
 // the levels of the scans: their folders on threepipe cloud (assets.json, made by npm run assets -- scan-lods-publish),
 // or ?manifest=<url> for another manifest (local files)
 const manifestUrl = getUrlQueryParam('manifest') || new URL('./assets.json', location.href).href
@@ -255,7 +255,9 @@ function protoFor(k: Kit, scale: number) {
                 atlasSize: impostorState.atlasSize ?? (k.radius >= 6 ? 2048 : 1024),
             })
             if (impostor) {
-                impostor.userData.shadowLevel = k.radius > 1.2 ? 4 : -1
+                // an impostor's shadow is 16 triangles: it casts whenever the scan does, so a tree keeps its shadow far
+                // away (and at the switch, where the level before it may cast)
+                impostor.userData.shadowLevel = k.radius > 1.2 ? 0 : -1
                 setShadowLevels(lod, shadowState.levels)
             }
         }
@@ -831,7 +833,7 @@ async function init() {
                 location.href = url.toString()
             }},
             {type: 'dropdown', label: 'Shadows from', property: [shadowState, 'levels'], children: [
-                {label: 'no level', value: 0}, {label: 'lod0', value: 1}, {label: 'lod0, lod1', value: 2}, {label: 'lod0–2', value: 3}, {label: 'lod0–3', value: 4}, {label: 'all, impostors too', value: 5},
+                {label: 'no level', value: 0}, {label: 'lod0', value: 1}, {label: 'lod0, lod1', value: 2}, {label: 'lod0–2', value: 3}, {label: 'all levels', value: 4},
             ], onChange: applyShadowLevels},
             {type: 'folder', label: 'Views', children: Object.entries(built.views).map(([name, v]) => ({type: 'button', label: name, value: () => setView(v)}))},
             {type: 'button', label: 'Benchmark', value: async() => {
