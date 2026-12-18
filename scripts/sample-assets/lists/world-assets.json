@@ -1,5 +1,5 @@
 {
- "about": "The world assets of threepipe-webgi's worlds kit (PR #12): decimated Poly Haven scans and EZ-Tree trees, at files.threepipe.org/p/ssgi-worlds/v1/ (manifest.json), linked where they are. Source: who made each one, poly-haven for the scans (their authors are Poly Haven's artists) and threepipe for the EZ-Tree trees; their previews stay in the folder models (Palash, 2026-12-04: set 'webgi-props', since renamed props, then models; 2026-12-10: source instead of set). Generated from the manifest; credits from Poly Haven's API.",
+ "about": "The world assets of threepipe-webgi's worlds kit (PR #12): decimated Poly Haven scans and EZ-Tree trees, at files.threepipe.org/p/ssgi-worlds/v1/ (manifest.json), linked where they are. Source: who made each one, poly-haven for the scans (their authors are Poly Haven's artists) and threepipe for the EZ-Tree trees; their previews stay in the folder models. Generated from the manifest; credits from Poly Haven's API.",
  "tag": "world-asset",
  "assets": [
   {
