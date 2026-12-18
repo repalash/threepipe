@@ -75,6 +75,24 @@ function pileRun(n: number, seconds: number) {
 }
 
 describe('RapierPhysics world', () => {
+    test('a tested Rapier minor whose pipeline step takes other arguments gets the public World.step', () => {
+        // a 0.21.x patch could change the internal step's arguments: the direct step needs its 13
+        const proto = Object.getPrototypeOf(new RAPIER.World({x: 0, y: 0, z: 0}).physicsPipeline)
+        const step = proto.step
+        try {
+            proto.step = function(this: unknown, ...args: unknown[]) { return step.apply(this, args) } // length 0
+            const physics = new RapierPhysics(RAPIER)
+            expect((physics as any)._directStep).toBe(false)
+            const {body} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 2, z: 0}})
+            for (let i = 0; i < 30; i++) physics.step()
+            expect(body.translation().y).toBeLessThan(2)
+            physics.free()
+        } finally { proto.step = step }
+        const tested = new RapierPhysics(RAPIER)
+        expect((tested as any)._directStep).toBe(true)
+        tested.free()
+    })
+
     test('an untested Rapier version gets the public World.step and a warning, and still simulates', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
         const physics = new RapierPhysics({...RAPIER, version: () => '0.99.0'} as typeof RAPIER)
@@ -474,6 +492,30 @@ describe('RapierPhysics bindings', () => {
         const exp = new Vector3().lerpVectors(b.prevPos, new Vector3(t.x, t.y, t.z), physics.alpha)
         expect(wp.distanceTo(exp)).toBeLessThan(1e-5)
         expect(wq.angleTo(new Quaternion(r.x, r.y, r.z, r.w))).toBeLessThan(1e-4)
+        physics.free()
+    })
+
+    test('a resting body under a driven parent that moves once, the frame after it settled, stays where its body is', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const parent = new Object3D()
+        const {body: kin} = physics.addBox({x: 1, y: 0.1, z: 1}, {type: 'kinematic', position: {x: 0, y: 0, z: 0}})
+        physics.drive(parent, kin)
+        const child = new Object3D()
+        child.position.set(0, 2, 0)
+        parent.add(child)
+        const {body} = physics.addBox({x: 0.2, y: 0.2, z: 0.2}, {type: 'fixed', position: {x: 0, y: 2, z: 0}})
+        physics.bind(child, body)
+        // the frame it settles
+        physics.update(1 / 60)
+        // the parent moves once, then stops: the child's local pose follows so its world pose stays the body's
+        parent.position.x = 3
+        parent.updateMatrixWorld(true)
+        physics.update(1 / 60)
+        physics.update(1 / 60)
+        const wp = new Vector3()
+        child.getWorldPosition(wp)
+        expect(wp.x).toBeCloseTo(0, 5)
+        expect(wp.y).toBeCloseTo(2, 5)
         physics.free()
     })
 

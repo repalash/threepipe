@@ -45,6 +45,7 @@ export default defineConfig({
           {text: 'UI Configuration', link: 'guide/ui-config'},
           {text: 'Serialization', link: 'guide/serialization'},
           {text: 'Plugin System', link: 'guide/plugin-system'},
+          {text: 'Physics', link: 'guide/physics'},
           {text: 'Material Extension', link: 'guide/material-extension'},
           {text: 'Screen Pass Shaders', link: 'guide/screen-pass'},
         ]
@@ -249,6 +250,7 @@ export default defineConfig({
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
           {text: 'MaterialX Plugin', link: 'package/plugin-materialx'},
           {text: 'Rapier Physics', link: 'package/rapier'},
+          {text: 'Cannon Physics', link: 'package/cannon'},
         ]
       },
     ],
