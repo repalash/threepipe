@@ -161,11 +161,16 @@ function round(n: number): number {
     return Math.round(n * 1e5) / 1e5
 }
 
+/** Six significant figures: a small part's area and volume (a 7 mm head is about 1e-7 m3) must not round to 0. */
+function roundSig(n: number): number {
+    return n === 0 || !Number.isFinite(n) ? n : Number(n.toPrecision(6))
+}
+
 export function summariseMeasure(m: ReturnType<typeof measureMesh>) {
     return {
         verts: m.verts, edges: m.edges, faces: m.faces, tris: m.tris,
         bounds: m.bounds && {min: m.bounds.min.map(round), max: m.bounds.max.map(round), size: m.bounds.size.map(round)},
-        area: round(m.area), volume: round(m.volume),
+        area: roundSig(m.area), volume: roundSig(m.volume),
         closed: m.closed, consistentWinding: m.consistentWinding, edgeUse: m.edgeUse, looseVerts: m.looseVerts,
         eulerCharacteristic: m.eulerCharacteristic, components: m.components, boundaryLoops: m.boundaryLoops,
         genus: m.genus, attributeLayers: m.attributeLayers, materialSlots: m.materialSlots,
