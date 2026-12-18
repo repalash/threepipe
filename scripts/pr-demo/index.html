@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PR demo: before and after</title>
+    <!--
+    A demo page for a pull request: the same scene (scene.js) twice, side by side.
+    before.html runs the released threepipe from npm, after.html runs the build of the pull request.
+    Copy this folder, change scene.js (and the text below), then upload it next to the PR's preview:
+      npm run build:all && npm run cloud:upload-preview -- pr-<number>
+      npm run cloud:upload -- my-demo/ b/threepipe/pr-<number>/demo/<name>/
+    See CONTRIBUTING.md, Pull requests, Demo pages.
+    -->
+    <style>
+        html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; background: #1d1d1f; color: #eee }
+        body { display: flex; flex-direction: column }
+        header { padding: 10px 16px }
+        header h1 { font-size: 16px; margin: 0 0 4px }
+        header p { margin: 0; opacity: .8 }
+        main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; min-height: 0 }
+        figure { margin: 0; display: flex; flex-direction: column; min-height: 0 }
+        figcaption { padding: 6px 10px; background: #2a2a2d; font-weight: 600 }
+        iframe { flex: 1; border: 0; width: 100%; background: #000 }
+        @media (max-width: 700px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr } }
+    </style>
+</head>
+<body>
+<header>
+    <h1>What this shows</h1>
+    <p>One line on what to look at, and what is different on the right.</p>
+</header>
+<main>
+    <figure><figcaption id="before-label">Before (released threepipe)</figcaption><iframe src="before.html" title="Before"></iframe></figure>
+    <figure><figcaption>After (this pull request)</figcaption><iframe src="after.html" title="After"></iframe></figure>
+</main>
+</body>
+</html>

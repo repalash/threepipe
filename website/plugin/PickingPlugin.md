@@ -80,6 +80,13 @@ pickingPlugin.addEventListener('hoverObjectChanged', (e)=>{
 
 The UI of the plugin (the Picker folder) shows the settings of the selection: its uiConfig, its geometry and materials, and a Focus button. An app that shows the selection in another place sets `pickingPlugin.selectionUi = false`: the folder then shows only the picking settings. A uiConfig renders in one UI at a time, so the [`InspectorPlugin`](../package/plugin-tweakpane-editor#inspectorplugin) of the tweakpane editor does this while it is added.
 
+## Selecting a whole object
+
+A click selects the mesh under the pointer. An object with `userData.selectWhole = true` is selected as a whole: a
+click on any of its parts selects it (the nearest such parent of the part). A plugin marks the objects that are one
+thing to the user, like the models [RuntimeGeneratorPlugin](./RuntimeGeneratorPlugin) builds; set it on a group of a file to select
+the group. `selectWholeTarget(part)` returns the object a click on `part` selects.
+
 ## Multi-Selection
 
 Picking Plugin supports selecting multiple objects simultaneously using modifier keys. Multi-selection is enabled by default and can be disabled:
