@@ -28,6 +28,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ### Added
 
+- [@threepipe/cli](https://threepipe.org/package/cli.html): render (WebGPU in Node.js, no browser), inspect and convert models, and run three.js scripts, from the command line
 - Experimental WebGPU renderer: `new ThreeViewer({renderer: 'webgpu'})` renders with three.js `WebGPURenderer` (`WebGPURenderManager`), loaded on demand from `three/webgpu`; rendering starts once `renderManager.ready` resolves. Models, environment and background maps, PBR materials, shadows, fat lines (`LineMaterial2` with `Line2NodeMaterial`) and screenshots work. Not rendered yet: pipeline passes, screen pass extensions (tonemap, vignette...) and material extensions, each named in a console warning; `renderManager.toneMapping` and `toneMappingExposure` do the tone mapping
 - `BaseRenderManager`: what `RenderManager` (WebGL) and `WebGPURenderManager` share: render size and scale, frame counts, the dirty flag, the animation loop with `keepRenderingWhenHidden`, and the pass list sorted into the pipeline
 - `AViewerPlugin.WebGLOnly`: a plugin that uses `WebGLRenderer` or the effect composer directly sets it, and the viewer does not add it with `renderer: 'webgpu'` (with a console warning). Set on `PerfPanelPlugin`, `ContactShadowGroundPlugin`, `FrameFadePlugin` and `HDRiGroundPlugin`
