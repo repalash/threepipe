@@ -154,7 +154,7 @@
     "rollup-plugin-license": "^3.0.1",
     "sharp": "^0.34.5",
     "spdx-expression-parse": "^3.0.1",
-    "three": "npm:three-modded@0.168.10010",
+    "three": "https://files.threepipe.org/b/threepipe/pr-377/three-modded-draw-proxies.3.tgz",
     "three-mesh-bvh": "^0.9.18",
     "tslib": "^2.5.0",
     "turbo": "^2.11.8",

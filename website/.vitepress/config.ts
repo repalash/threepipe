@@ -107,6 +107,7 @@ export default defineConfig({
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
               {text: 'ViewOverridesPlugin', link: 'plugin/ViewOverridesPlugin'},
+              {text: 'RenderBatchingPlugin', link: 'plugin/RenderBatchingPlugin'},
             ],
           },
           {

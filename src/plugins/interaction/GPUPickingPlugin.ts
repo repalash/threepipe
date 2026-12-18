@@ -300,6 +300,8 @@ void main() {
             opaqueRender: true,
             transparentRender: true,
             mainRenderPass: false,
+            // the objects themselves, not the batches that draw them (RenderBatchingPlugin)
+            drawProxiedObjects: true,
         }, () => {
             // undefined: transmissive meshes (glass) draw like the others. With an override material three skips the
             // transmission pre-pass (false would leave them out). renderWithModes puts the old value back.

@@ -461,7 +461,7 @@ export interface IObject3D<
      * @param compensateSharedGeometry - adjust positions of other meshes sharing the same geometry so they stay in place @default true
      * @returns undo function
      */
-    pivotToPoint?(point: Vector3, setDirty?: boolean, compensateSharedGeometry?: boolean): this
+    pivotToPoint?(point: Vector3, setDirty?: boolean, compensateSharedGeometry?: boolean): () => void
 
     objectProcessor?: IObjectProcessor
     objectExtensions?: IObjectExtension[]
@@ -576,6 +576,33 @@ export interface IObject3D<
     isRectAreaLight?: boolean
     isSkinnedMesh?: boolean
     isInstancedMesh?: boolean
+    isBatchedMesh?: boolean
+
+    /**
+     * three-modded: the object that draws this one (a batch of `RenderBatchingPlugin`). The renderer leaves this object
+     * out of its render lists and shadow maps (not its children), unless `renderer.userData.drawProxiedObjects` is set.
+     * Not copied, not saved. Needs three-modded 0.168.10011 or newer.
+     */
+    drawnBy?: Object3D | null
+    /**
+     * three-modded: this object draws others (see {@link drawnBy}): left out when `renderer.userData.drawProxiedObjects`
+     * is set.
+     */
+    isDrawProxy?: boolean
+    /**
+     * three-modded: this object and everything under it is drawn by proxies (see {@link drawnBy}); the renderer and the
+     * G-buffer pass do not walk it, unless `renderer.userData.drawProxiedObjects` is set. Set by `RenderBatchingPlugin`.
+     */
+    proxiedSubtree?: boolean
+
+    /**
+     * three-modded: the transforms in this subtree do not change by themselves (a placed world of props, a level).
+     * `updateMatrixWorld()` does not walk it unless its parent's world matrix changed or its `matrixWorldNeedsUpdate`
+     * is set (`add()` sets it). `setDirty()` on an object in it updates that object's world matrices; after moving
+     * one in code without `setDirty()`, call `updateMatrixWorld()` on it. `RenderBatchingPlugin` does not check the
+     * batched objects in it for moves every frame, only after a change in the scene or `refresh()`.
+     */
+    matrixWorldStatic?: boolean
 
     /**
      * @internal - store for the actual material. see also {@link currentMaterial}

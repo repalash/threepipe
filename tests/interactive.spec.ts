@@ -2748,3 +2748,143 @@ test('transmission-plugin', async({page}, testInfo) => {
     await screenshotMatch(page, testInfo, 'scene-balls')
     expect(shaderErrors(), 'no shader errors').toEqual([])
 })
+
+test('render-batching', async({page}, testInfo) => {
+    await expect(page).toHaveTitle('Render Batching')
+    // the copies scene: one mesh and 999 copies, drawn as a few batches (needs three-modded with Object3D.drawnBy)
+    const state = () => page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const p = v.getPlugin('RenderBatchingPlugin')
+        let drawnBy = 0
+        v.scene.modelRoot.traverse((o: any) => { if (o.drawnBy) drawnBy++ })
+        return {supported: p.constructor.supported, batches: p.batchCount, batched: p.batchedCount, drawnBy}
+    })
+    const frame = () => page.evaluate(() => new Promise<void>(resolve => {
+        const v = (window as any).threeViewers[0]
+        const done = () => {
+            v.removeEventListener('postRender', done)
+            resolve()
+        }
+        v.addEventListener('postRender', done)
+        v.setDirty()
+    }))
+    const start = await state()
+    expect(start.supported, 'three-modded 0.168.10011 or newer (Object3D.drawnBy)').toBe(true)
+    expect(start.batched).toBe(1000)
+    expect(start.drawnBy).toBe(1000)
+    expect(start.batches).toBeGreaterThan(0)
+    expect(start.batches).toBeLessThan(20)
+
+    // the G-buffer and the main render draw the batches, not the 1000 meshes
+    await frame()
+    const passes = await page.evaluate(() => (window as any).threeViewers[0].getPlugin('PerfPanelPlugin').stats.passes)
+    const draws = (id: string) => passes.find((p: any) => p.id === id)?.drawCalls ?? 0
+    expect(draws('gbuffer')).toBeLessThan(30)
+    expect(draws('render')).toBeLessThan(30)
+
+    // GPU picking finds the mesh, not its batch
+    const hit = await page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const h = v.getPlugin('GPUPickingPlugin').pick(v.canvas.clientWidth / 2, v.canvas.clientHeight / 2)
+        return h ? {name: h.object.name, proxy: !!h.object.isDrawProxy} : null
+    })
+    expect(hit?.proxy).toBe(false)
+    expect(hit?.name).toMatch(/^Knot \d+$/)
+
+    // the selected mesh is drawn on its own, and back in its batch when deselected
+    await page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        v.getPlugin('Picking').setSelectedObject(v.scene.modelRoot.getObjectByName('Knot 5'))
+    })
+    await frame()
+    expect((await state()).batched).toBe(999)
+    await page.evaluate(() => (window as any).threeViewers[0].getPlugin('Picking').setSelectedObject(undefined))
+    await frame()
+    expect((await state()).batched).toBe(1000)
+    await screenshotMatch(page, testInfo, 'batched')
+
+    // off: every mesh is drawn by itself again
+    await page.evaluate(() => { (window as any).threeViewers[0].getPlugin('RenderBatchingPlugin').enabled = false })
+    await frame()
+    expect(await state()).toMatchObject({batches: 0, batched: 0, drawnBy: 0})
+})
+
+test('render-batching-world', async({page}, testInfo) => {
+    test.slow() // thousands of objects and software WebGL
+    await expect(page).toHaveTitle('Render Batching: Open World')
+    // the small world in the test (window.TESTING), without post-processing: thousands of separate copies of catalog models
+    const state = () => page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const p = v.getPlugin('RenderBatchingPlugin')
+        let marked = 0, meshes = 0, batched = 0, lodsAtLevel1 = 0, lods = 0
+        v.scene.modelRoot.traverse((o: any) => {
+            if (o.proxiedSubtree) marked++
+            if (o.isLOD) {
+                lods++
+                if (o.getCurrentLevel() === 1) lodsAtLevel1++
+            }
+            if (!o.isMesh) return
+            meshes++
+            if (o.drawnBy) batched++
+        })
+        return {stats: (window as any).worldStats, batches: p.batchCount, batchedLods: p.batchedLodCount, meshes, batched, marked, lods, lodsAtLevel1}
+    })
+    const s = await state()
+    expect(s.stats.objects).toBeGreaterThan(1500)
+    expect(s.stats.meshes).toBeGreaterThan(3000)
+    // nearly every mesh (of every level of the LODs) is drawn by a batch (the terrain, the lake and single copies are not)
+    expect(s.batched / s.meshes).toBeGreaterThan(0.95)
+    expect(s.batches).toBeGreaterThan(0)
+    // the trees, rocks and plants are LODs of the catalog's levels, batched by level; from the valley view some are at lod1
+    expect(s.stats.lods).toBeGreaterThan(1500)
+    expect(s.batchedLods / s.stats.lods).toBeGreaterThan(0.95)
+    expect(s.lodsAtLevel1).toBeGreaterThan(0)
+    // the placed copies are skipped whole by the renderer
+    expect(s.marked).toBeGreaterThan(0)
+    // the draws of one render, counted where three.js counts them
+    const draws = await page.evaluate(() => new Promise<number>(resolve => {
+        const v = (window as any).threeViewers[0]
+        const info = v.renderManager.renderer.info
+        const update = info.update
+        let n = 0
+        info.update = (...a: any[]) => {
+            n++
+            return update(...a)
+        }
+        const done = () => {
+            v.removeEventListener('postRender', done)
+            info.update = update
+            resolve(n)
+        }
+        v.addEventListener('postRender', done)
+        v.setDirty()
+    }))
+    expect(draws).toBeGreaterThan(0)
+    // the shadow cascades and the scene: far fewer draws than meshes
+    expect(draws).toBeLessThan(s.stats.meshes / 2)
+    // the render above starts the progressive frames again: wait until they are done
+    await screenshotMatch(page, testInfo, 'valley', {waitConvergence: true})
+})
+
+test('render-batching-showcase', async({page}, testInfo) => {
+    test.slow() // scans of millions of triangles and software WebGL
+    await expect(page).toHaveTitle('Render Batching: Scanned Worlds')
+    // the cove at a low density (window.TESTING), without post-processing: the cliff walls, ships and a share of the rocks
+    const s = await page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const p = v.getPlugin('RenderBatchingPlugin')
+        let lods = 0
+        v.scene.modelRoot.traverse((o: any) => {
+            if (o.isLOD) lods++
+        })
+        return {stats: (window as any).showcaseStats, batches: p.batchCount, batchedLods: p.batchedLodCount, lods, culled: p._culled.size}
+    })
+    expect(s.stats.scene).toBe('cove')
+    expect(s.stats.scans).toBeGreaterThan(15)
+    expect(s.lods).toBeGreaterThan(80)
+    // most copies are in an LOD batch (98% at full density; at the test's 5% of the rocks and grass, the walls' few
+    // copies split by scale and chunk, and single ships stay alone); the heavy levels are culled copy by copy
+    expect(s.batchedLods / s.lods).toBeGreaterThan(0.5)
+    expect(s.culled).toBeGreaterThan(0)
+    await screenshotMatch(page, testInfo, 'cove', {waitConvergence: true})
+})

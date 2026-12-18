@@ -4,8 +4,8 @@ prev:
     link: './FrameFadePlugin'
 
 next:
-    text: '@threepipe/webgi-plugins'
-    link: '../package/webgi-plugins'
+    text: 'RenderBatchingPlugin'
+    link: './RenderBatchingPlugin'
 
 ---
 

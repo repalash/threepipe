@@ -155,6 +155,15 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     private _renderDepth = 0 // render() can be called from a preRender/postRender listener; only the outer call toggles shadows
 
     /**
+     * Update the world matrices of the scene once per frame, before its passes, and not again in each
+     * `renderer.render` of the frame (three.js updates them in every call, for every pass: the G-buffer, the main
+     * render, the velocity buffer...). With tens of thousands of objects, each update is milliseconds. An object moved
+     * by a pass in the middle of a frame (none of threepipe's) keeps its world matrix until the next frame; set false
+     * for the per-call update of three.js. Default true.
+     */
+    updateMatricesOncePerFrame = true
+
+    /**
      * Recompute which lights cast shadows within {@link maxShadowMaps} before the next render. The viewer calls it when
      * the scene changes or a light updates; call it after showing or hiding lights (or their parents), or changing the
      * layers of a light, since only visible lights in the render camera's layers count. A change of the camera or its
@@ -496,14 +505,21 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         const hidden = this._renderDepth === 0 ? this._shadowBudgetHidden : []
         for (const l of shadowOff) setQuietly(l, 'castShadow', false) // only while rendering, see maxShadowMaps
         for (const l of hidden) setQuietly(l, 'visible', false)
+        // see updateMatricesOncePerFrame: the scene's world matrices are updated below, after the preRender listeners
+        const frozenMatrices = outer && this.updateMatricesOncePerFrame && scene.matrixWorldAutoUpdate
         this._renderDepth++
         try {
             this.dispatchEvent({type: 'preRender', scene, renderToScreen: this._composer.renderToScreen})
             shadowsPending = outer && this._renderer.shadowMap.needsUpdate
             shadowEpoch = this._shadowEpoch
+            if (frozenMatrices) {
+                scene.updateMatrixWorld()
+                scene.matrixWorldAutoUpdate = false
+            }
             this._composer.render()
             this.dispatchEvent({type: 'postRender', scene, renderToScreen: this._composer.renderToScreen})
         } finally {
+            if (frozenMatrices) scene.matrixWorldAutoUpdate = true
             this._renderDepth--
             for (const l of shadowOff) setQuietly(l, 'castShadow', true)
             for (const l of hidden) setQuietly(l, 'visible', true)

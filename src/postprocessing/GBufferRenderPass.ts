@@ -160,14 +160,22 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
             materials.add(m)
             this.preprocessMaterial(m)
         }
-        this.scene.traverse((object) => {
-            if (!object.visible) return
-            objects.add(object)
-            const material = this.preprocessObject(object)
-            if (!material) return
-            if (Array.isArray(material)) material.forEach(preprocessMaterial)
-            else preprocessMaterial(material)
-        })
+        // objects that a batch draws (RenderBatchingPlugin) are not drawn here: their materials come with the batch, and
+        // a subtree that batches draw whole is not walked (as three-modded does for the render lists)
+        const proxied = renderer.userData?.drawProxiedObjects === true
+        const visit = (object: IObject3D) => {
+            if (!proxied && object.proxiedSubtree) return
+            if (object.visible && (proxied || !object.drawnBy)) {
+                objects.add(object)
+                const material = this.preprocessObject(object)
+                if (material) {
+                    if (Array.isArray(material)) material.forEach(preprocessMaterial)
+                    else preprocessMaterial(material)
+                }
+            }
+            for (const c of object.children) visit(c as IObject3D)
+        }
+        visit(this.scene as IObject3D)
 
         // The flags-only materials are drawn in the transparent pass, after all the opaque objects, so they are tested
         // against the full depth and later objects do not write over their flags. The other materials that are left out

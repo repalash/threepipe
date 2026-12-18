@@ -85,6 +85,7 @@ export type {MaterialChangeEvent, MaterialPreview, MaterialPreviewCallback, Mate
 
 // rendering
 export {VirtualCamerasPlugin, type VirtualCamera, type VirtualCamerasPluginEventMap} from './rendering/VirtualCamerasPlugin'
+export {RenderBatchingPlugin, type RenderBatchingChunkMode, type RenderBatchingPluginEventMap} from './rendering/RenderBatchingPlugin'
 export {CascadedShadowsPlugin, type CSMLightData, type FrustumVertices, type FrustumParams, CSMFrustum} from './rendering/CascadedShadowsPlugin'
 export {ViewOverridesPlugin, type ViewOverrideMaterialType, type ViewOverrideMaterialItem, type ViewOverrideLightingPreset, type ViewOverridesPluginEventMap} from './rendering/ViewOverridesPlugin'
 export {TransmissionPlugin, type TransmissionBlurMode, type TransmissionPluginOptions, makeTransmissionRefractionExtension} from './rendering/TransmissionPlugin'

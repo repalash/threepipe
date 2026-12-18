@@ -224,6 +224,8 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
+| `npm run assets -- scan-lods <polyhaven id> …` | a Poly Haven scan as web levels of detail `<id>-lod0..3.glb` in `tmp/scan-lods/<id>/` (600k, 120k, 24k, 5k triangles by meshoptimizer, the sloppy simplifier where seams stop it; foliage thinned by leaf and scaled to keep its cover; texture alpha as a cutout; WebP textures halved per level; meshopt geometry), and `lods.json` (licence, authors, triangles). Variants side by side (`<id>_a_LOD0`, …) become one asset each. Big trees need `NODE_OPTIONS=--max-old-space-size=12000`. Not catalog rows: for the batching showcases |
+| `npm run assets -- scan-lods-publish --manifest <file>` | uploads each scan-lods asset (open licences only) as a sealed a/ folder and writes `{name: {url, authors, license, triangles, levels}}` to the manifest (`examples/render-batching-showcase/assets.json`); `--local <url>` writes local URLs instead |
 
 ## The catalog deploy (the migration of 2026-12-14)
 
