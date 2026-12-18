@@ -242,7 +242,7 @@ function partMoved(part: DeformedPart, positions: ArrayLike<number>) {
 
 /** The geometry with its positions as a plain Float32 xyz attribute (the deformer writes them in place): an interleaved,
  * normalized or other typed one is replaced by a copy of its values. Returns the geometry. */
-export function plainPositions(g: BufferGeometry) {
+export function plainPositions(g: BufferGeometry): BufferGeometry {
     plainAttribute(g, 'position', 3)
     return g
 }
@@ -254,7 +254,7 @@ export function plainPositions(g: BufferGeometry) {
  * quantized glTF's normalized uvs or interleaved normals, its tangents left at rest under a dented surface). For the
  * deformer's own copy of a mesh's geometry. Returns the geometry.
  */
-export function plainDeformAttributes(g: BufferGeometry) {
+export function plainDeformAttributes(g: BufferGeometry): BufferGeometry {
     plainAttribute(g, 'position', 3)
     if (g.getAttribute('normal')) plainAttribute(g, 'normal', 3)
     if (g.getAttribute('uv')) plainAttribute(g, 'uv', 2)

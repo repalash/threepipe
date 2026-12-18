@@ -97,7 +97,7 @@ export class DamageXrayBase {
 
     /** The springs (a fat line segments object) and the frame points, once attached. */
     get lines() { return this._lines }
-    get points() { return this._points }
+    get points(): InstancedMesh | null { return this._points }
 
     private _apply() {
         this.onBodyVisible?.(this._mode !== 'xray')

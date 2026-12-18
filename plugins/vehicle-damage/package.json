@@ -12,11 +12,11 @@
         "@threepipe/rapier": "*"
     },
     "peerDependencies": {
-        "@dimforge/rapier3d-compat": ">=0.21.0",
+        "@dimforge/rapier3d-compat": "~0.21.0",
         "@threepipe/rapier": ">=0.1.0",
         "@threepipe/cannon-es": "^0.22.0",
         "three": ">=0.168.0",
-        "threepipe": ">=0.7.0"
+        "threepipe": ">=0.8.0"
     },
     "peerDependenciesMeta": {
         "@dimforge/rapier3d-compat": {

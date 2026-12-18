@@ -271,7 +271,7 @@ const CLEAR_DISTANCE = 0.25
 /**
  * The crush of one damage body (see the module notes): the obstacles the lattice carries the contact with, found before
  * each step, pressed into the lattice, their reactions applied to the bodies, ended when they stop or reach the crush's
- * limit. Two damage bodies crush each other through a shared {@link CrushPair}.
+ * limit. Two damage bodies crush each other through a shared `CrushPair`.
  */
 export class DamageCrush<C, B> {
     /** The hull's cells (set by {@link setHull}). */
@@ -349,7 +349,7 @@ export class DamageCrush<C, B> {
 
     /**
      * The hull after a (re)build: its cells, the centre of each cell's points and the points (body frame), and its
-     * bounds. The crush contacts' cells are set again (see {@link _setOff}).
+     * bounds. The crush contacts' cells are set again (see `_setOff`).
      */
     setHull(cells: C[], centers: V3[], points: number[][], box: {center: V3, half: V3}) {
         this._box = box

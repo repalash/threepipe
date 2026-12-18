@@ -168,6 +168,7 @@ for (const k of KNOWN) console.log(seen.has(k) ? `\nknown: ${k.why}` : `\nKNOWN 
 // TypeScript. A plugin that isn't built is skipped (the release builds the packages it publishes).
 const THREE_ONLY = [
     {dir: 'plugins/blend-importer', entry: './three', consumer: 'tests/consumer-types/blend-importer-three.ts', threeTypes: ['0.126.0', '0.187.0']},
+    {dir: 'plugins/vehicle-damage', entry: './three', consumer: 'tests/consumer-types/vehicle-damage-three.ts', threeTypes: ['0.168.0', '0.187.0']},
 ]
 let threeCases = 0
 for (const t of THREE_ONLY) {

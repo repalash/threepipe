@@ -1,4 +1,4 @@
-import {BeamSpec, buildShellLattice, KeyPointSpec, ShellLattice, ShellLatticeOptions, ShellSurface, Vec3, ZoneMaterial} from './lattice'
+import {BeamSpec, buildShellLattice, KeyPointSpec, ShellLattice, ShellLatticeOptions, ShellSurface, Vec3, XYZ, ZoneMaterial} from './lattice'
 
 /**
  * Body descriptions: a car body as a three-box side profile (sections joined by ramps, a tumblehome, rounded edges,
@@ -51,7 +51,7 @@ export interface BodyDescription {
 export const ZONE_NOSE = 0, ZONE_CABIN = 1, ZONE_TAIL = 2, ZONE_DOOR = 3
 
 /** The four zone materials (nose, cabin, tail, door skins), indexed by ZONE_NOSE..ZONE_DOOR, tuned on the stand-in
- * body. Started from steel treated as rigid-plastic (see {@link DamageSolverOptions.compliance}): a crumple zone yields
+ * body. Started from steel treated as rigid-plastic (see {@link ZoneMaterial.compliance}): a crumple zone yields
  * early (0.3-1 % strain, hardening 2, down to 35 % of its length), a safety cell late (3-6 %, hardening 10, 70 %). */
 export function standInZones(): ZoneMaterial[] {
     // Deviations from the report's table, measured on this lattice (see tests/unit/vehicle-damage-lattice.test.ts):
@@ -383,7 +383,6 @@ export function bodyCage(d: BodyDescription) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Loose panels
 
-interface P3 {x: number, y: number, z: number}
 
 /**
  * A panel that can come loose, in the car frame. Hinged parts (hood, doors, tailgate) swing on a hinge line once their
@@ -396,11 +395,11 @@ export interface PartSpec {
     id: string
     mass: number
     /** Collider: a box in the car frame. */
-    box: {center: P3, half: P3}
-    hinge?: {point: P3, axis: P3, /** Direction the part's centre moves as it opens. */ open: P3, maxAngle: number}
-    mounts?: P3[]
+    box: {center: XYZ, half: XYZ}
+    hinge?: {point: XYZ, axis: XYZ, /** Direction the part's centre moves as it opens. */ open: XYZ, maxAngle: number}
+    mounts?: XYZ[]
     /** The region whose crush releases the latch (hinged parts). */
-    latch?: P3
+    latch?: XYZ
     unlatch: number
     detach: number
     /** Tearing a loose part off by load: its joint wears by (load - yield) dt and lets go past `limit` (N s).
