@@ -1,0 +1,33 @@
+// The sample asset catalog's scripts, as one npm script: `npm run assets -- <command> [options]`.
+// `npm run assets` alone lists the commands. Each command runs its own script; its options are in the script's header.
+import {spawnSync} from 'node:child_process'
+import path from 'node:path'
+
+const here = import.meta.dirname
+/** command → [script, what it does] */
+const COMMANDS = {
+    'catalog': ['build-catalog.mjs', 'build catalog.json (and the copies of third-party files) from the sources and lists, locally'],
+    'render': ['render-catalog.mjs', 'render each row\'s previews (stills, turntable videos), on a browser with a real GPU'],
+    'render-hdris': ['render-hdris.mjs', 'render environment previews as Poly Haven\'s look (panorama, four spheres), on a GPU browser'],
+    'hdri-views': ['hdri-views.mjs', 'flat views of an HDRI from its pixels (panorama band, tiny planet, sky with the sun), no GPU'],
+    'hevc-batch': ['hevc-batch.mjs', 'make the Safari videos (HEVC with alpha) of rendered assets on a Mac, in batches'],
+    'rocketbox': ['rocketbox/rocketbox.mjs', 'build the Microsoft Rocketbox assets (avatars, animals, clips) and their rows'],
+    'rocketbox-check': ['rocketbox/check-rocketbox.mjs', 'load the Rocketbox files in Node and check them (skins, LODs, clips on every avatar)'],
+    'upload': ['upload-folders.mjs', 'upload a build\'s copied files (a/ folders) and previews (p/samples/) to threepipe cloud'],
+    'insert': ['insert-catalog.mjs', 'write catalog.json\'s rows (files, tags, parts, links) to a catalog, local or remote'],
+    'migrate-schema': ['migrate-schema.mjs', 'convert the catalog\'s rows of before 2026-12-10 to the current schema (the deploy\'s migration)'],
+    'patch-generators': ['patch-generators.mjs', 'pin the generator modules of procedural assets by hash (a/ URL, sha256) in their rows'],
+    'rename-source': ['rename-source.mjs', 'rename a source in the catalog tables, keeping everything else of its assets'],
+    'patch-ambientcg': ['patch-ambientcg-files.mjs', 'add ambientCG\'s single files to rows already in the tables (new builds have them)'],
+    'migrate-authors': ['migrate-authors.mjs', 'rewrite rows\' authors as objects (new builds write objects)'],
+}
+
+const [command, ...args] = process.argv.slice(2)
+if (!command || !COMMANDS[command]) {
+    if (command) console.error(`unknown command: ${command}\n`)
+    console.log('npm run assets -- <command> [options]\n')
+    for (const [name, [, doc]] of Object.entries(COMMANDS)) console.log(`  ${name.padEnd(18)} ${doc}`)
+    process.exit(command ? 1 : 0)
+}
+const r = spawnSync(process.execPath, [path.join(here, COMMANDS[command][0]), ...args], {stdio: 'inherit'})
+process.exit(r.status ?? 1)

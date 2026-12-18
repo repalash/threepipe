@@ -18,8 +18,8 @@ const FOR_AGENTS = new URL('../llms.txt', import.meta.url).href
 export const TOGGLE_EVENT = 'tp-example-info-toggle'
 
 /**
- * What the panel shows, from the page. The site of `master` links to `master`; anywhere else (the dev site, previews,
- * local) links to `dev`, where a new example already exists.
+ * What the panel shows, from the page. The source is on `master` (the one branch); the live example is on threepipe.org
+ * (the released site) from threepipe.org, and on dev.threepipe.org (every push to `master`) from anywhere else.
  * @param {{pathname: string, hostname: string, title?: string, scripts?: string, imports?: string[]}} page
  *   `scripts` is `data-scripts` of the example's script tag, `imports` the names in its import map.
  * @returns {{name: string, title: string, sourceUrl: string, liveUrl: string, prompt: string} | null} null outside an example
@@ -27,9 +27,9 @@ export const TOGGLE_EVENT = 'tp-example-info-toggle'
 export function exampleInfo({pathname, hostname, title = '', scripts = '', imports = []}) {
     const name = /\/examples\/([^/]+)(?:\/|$)/.exec(pathname)?.[1]
     if (!name || name.startsWith('_') || name.includes('.')) return null
-    const master = hostname === 'threepipe.org' || hostname === 'www.threepipe.org'
-    const ref = master ? 'master' : 'dev'
-    const liveUrl = `https://${master ? '' : 'dev.'}threepipe.org/examples/${name}/`
+    const released = hostname === 'threepipe.org' || hostname === 'www.threepipe.org'
+    const ref = 'master'
+    const liveUrl = `https://${released ? '' : 'dev.'}threepipe.org/examples/${name}/`
     // the sources: `./script.ts;./script.js` lists the file a build writes too
     const listed = scripts.split(';').map(s => s.trim().replace(/^\.\//, '')).filter(Boolean)
     const files = listed.length > 1 ? listed.filter(s => !s.endsWith('.js')) : listed
