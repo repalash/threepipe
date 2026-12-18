@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HDRI studio</title>
+    <!-- Not an example: the studio of the catalog's HDRI previews (examples/_render-model/hdri-studio.ts), live, to
+         compare the grounds and check the measurements. ?hdri=<set>/<name> opens a catalog HDRI. -->
+    <script type="importmap">
+    {
+        "imports": {
+          "@threepipe/plugins-extra-importers": "./../../plugins/extra-importers/dist/index.js",
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "@threepipe/plugin-tweakpane": "./../../plugins/tweakpane/dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #8f8f8f; }
+        #mcanvas { width: 100%; height: 100%; display: block; }
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<canvas id="mcanvas"></canvas>
+</body>
+</html>

@@ -2,15 +2,17 @@
 // drive folder, or (staff) sample assets and e2e snapshot blobs.
 //
 //   npm run cloud:upload -- <local file or folder> <remote path>   one file to that path, or a folder under it (path ends with /)
+//   npm run cloud:upload -- <local folder> a/ --folder             the folder as one permanent, sealed a/<id>/ folder (a glTF
+//                                                                  with its textures, an OBJ with its MTL, a tileset); prints its URL
 //   npm run cloud:upload-preview -- <pr-123 or commit sha>       uploads what `npm run build:all` built (dist/, examples/,
 //                                                                plugins/*/dist/) to b/threepipe/<ref>/ and prints the link,
 //                                                                and the links to the examples the branch changes, as a
 //                                                                list for the pull request (--base <ref>, default origin/master)
 //
-// Remote paths: s/<slug>/…  p/<name>/…  b/<repo>/<ref>/…  a/<name>                  (PUT /api/v1/uploads/…)
+// Remote paths: s/<slug>/…  p/<name>/…  b/<repo>/<ref>/…  a/<name>  a/ --folder     (/api/v1/uploads/…)
 //               drive:/<folder>/   the file or folder becomes one private item there  (/api/v1/drive/items)
 //               samples/<path>  e2e/blobs/<sha256><ext>                              (staff, PUT /api/v1/buckets/…)
-// s/ b/ p/ files go many per request (POST, multipart); a/, drive:/ and staff buckets one PUT per file.
+// s/ b/ p/ and a/ folder files go many per request (POST, multipart); a/ files, drive:/ and staff buckets one PUT per file.
 // Options: --dry-run, --concurrency <n> requests at a time (default 10),
 //          --entry <file> (drive:/, the file the item opens; default index.html, else the model, else the first file)
 //
@@ -35,6 +37,7 @@ const flag = name => args.includes(name)
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback
 const positional = args.filter((a, i) => !a.startsWith('--') && !['--concurrency', '--entry', '--base'].includes(args[i - 1]))
 const dryRun = flag('--dry-run')
+const asFolder = flag('--folder')
 const concurrency = Number(option('--concurrency', 10))
 /** One POST of many files (the worker's limits: 40 MB, 500 files) */
 // A worker request writes 6 files to R2 at a time (Cloudflare: 6 connections waiting for an answer), so many smaller
@@ -49,7 +52,13 @@ const key = env.TP_CLOUD_KEY
 
 let files // [{local, remote, content?}]
 let drive // drive:/<folder>: {folder, name}, and the item's id once made
-if (flag('--preview')) {
+let folder // a/ --folder: {id, url} once declared; files' remote is then the path in the folder
+if (asFolder) {
+    const [local, remote] = positional
+    if (!local || remote !== 'a/') usage('--folder uploads a folder to a/: <local folder> a/ --folder')
+    // the paths in the folder, NFC as the server keeps them (macOS gives decomposed accents)
+    files = listFiles(path.resolve(local), '/').map(f => ({...f, remote: f.remote.slice(1).normalize('NFC')}))
+} else if (flag('--preview')) {
     const ref = positional[0]
     if (!ref || !/^[\w.-]+$/.test(ref)) usage('give the pull request (pr-123) or the commit sha')
     files = buildFiles(`b/threepipe/${ref}/`)
@@ -73,6 +82,19 @@ if (dryRun) {
     process.exit(0)
 }
 
+if (asFolder) {
+    // declare the manifest: the server answers the folder's id and the files it does not have yet
+    const list = files.map(f => {
+        const body = f.content ?? fs.readFileSync(f.local)
+        return {path: f.remote, sha256: crypto.createHash('sha256').update(body).digest('hex'), size: body.length}
+    })
+    // the same manifest declared again answers the same folder: safe to repeat
+    folder = await call('POST', '/api/v1/uploads/a/', {files: list}, {retry: true})
+    const missing = new Set(folder.missing)
+    console.log(`a/${folder.id}/: ${folder.existed ? 'there already' : `${missing.size} of ${files.length} files to upload`}`)
+    files = files.filter(f => missing.has(f.remote))
+}
+
 if (drive) {
     const at = await call('GET', `/api/v1/drive/resolve?path=${encodeURIComponent(drive.folder)}`)
     if (!at.folder) usage(`${drive.folder} is not a folder in your drive`)
@@ -85,8 +107,11 @@ if (drive) {
 }
 
 let done = 0, failed = 0, base = ''
-// s/ b/ p/: many files per request (one key check for all); a bigger file, a/, drive:/ and the staff buckets: one PUT per file
-const batched = drive ? [] : files.filter(f => /^[sbp]\//.test(f.remote) && size(f) <= BATCH_BYTES)
+// a/ files are served under a content-addressed folder (a/<sha256 prefix>/<name>): the server's URL, printed at the end
+const permanent = []
+// s/ b/ p/ and an a/ folder: many files per request (one key check for all); a bigger file, a/, drive:/ and the staff
+// buckets: one PUT per file
+const batched = drive ? [] : files.filter(f => (folder || /^[sbp]\//.test(f.remote)) && size(f) <= BATCH_BYTES)
 const inBatch = new Set(batched)
 const single = files.filter(f => !inBatch.has(f))
 const requests = [
@@ -97,6 +122,7 @@ const send1 = async({what, send}) => {
     try {
         const res = await send()
         if (!base && res[0]?.url) base = res[0].url.slice(0, res[0].url.length - res[0].path.length) // the files host
+        if (!folder && !drive) for (const r of res) if (r?.path?.startsWith('a/') && r.url) permanent.push(r.url)
         done += res.length
         console.log(`  ${done} / ${files.length}`)
     } catch (e) {
@@ -104,10 +130,13 @@ const send1 = async({what, send}) => {
         console.log(`  FAIL ${what}: ${e.message}`)
     }
 }
-// the first request alone: it claims a new folder (one write on the server), then the rest at once
-if (requests.length) await send1(requests[0])
-await parallel(requests.slice(1), send1)
+// the first request alone: it claims a new folder (one write on the server), then the rest at once (an a/ folder was
+// claimed when it was declared)
+if (requests.length && !folder) await send1(requests[0])
+await parallel(folder ? requests : requests.slice(1), send1)
 console.log(`${done} of ${files.length} uploaded${failed ? `, ${failed} request(s) failed` : ''}`)
+if (folder) console.log(failed ? `\nRun it again to upload the rest of a/${folder.id}/` : `\nThe folder: ${folder.url}`)
+if (permanent.length) console.log(`\n${permanent.length > 1 ? 'The files' : 'The file'}:\n${permanent.map(u => `  ${u}`).join('\n')}`)
 if (drive) console.log(`\nThe item: ${api}/drive (${drive.folder}, ${drive.name}; private until you share it)`)
 if (flag('--preview') && !failed) {
     const examples = `${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/`
@@ -195,8 +224,8 @@ function gitIgnored(dir) {
     return new Set(git('ls-files', '--others', '--ignored', '--exclude-standard', '-z', '.').split('\0').filter(Boolean))
 }
 
-/** The scope of a remote path: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` (as the worker's scopeOf). */
-function scopeOf(remote) { return remote.split('/').slice(0, remote.startsWith('b/') ? 3 : 2).join('/') }
+/** The scope of a remote path: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` (as the worker's scopeOf); an a/ folder's files: `a/<id>`. */
+function scopeOf(remote) { return folder ? `a/${folder.id}` : remote.split('/').slice(0, remote.startsWith('b/') ? 3 : 2).join('/') }
 
 /** `files` (all s/, b/ or p/) in groups for one POST each: one scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`), up to BATCH_BYTES and BATCH_FILES. */
 function batches(list) {
@@ -218,24 +247,36 @@ function batches(list) {
     return out
 }
 
+/**
+ * A request, again after a network error or a 5xx (a 503's Retry-After, else 1, 2, 4 s): 4 tries. Only for requests that
+ * do the same thing when repeated (a file's bytes to its path, an a/ folder's declare).
+ */
+async function withRetry(send) {
+    for (let attempt = 0; ; attempt++) {
+        let res
+        try {
+            res = await send()
+        } catch (e) {
+            if (attempt >= 3) throw e
+            await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
+            continue
+        }
+        if (res.ok || res.status < 500 || attempt >= 3) return res
+        const wait = Number(res.headers.get('retry-after')) || 2 ** attempt
+        await new Promise(r => setTimeout(r, 1000 * Math.min(wait, 30)))
+    }
+}
+
 /** One POST of a group from batches(): each file a part named by its path under the scope. */
 async function uploadMany(group) {
     const scope = scopeOf(group[0].remote)
     const form = new FormData()
-    for (const f of group) form.append(f.remote.slice(scope.length + 1), new Blob([f.content ?? fs.readFileSync(f.local)]), path.basename(f.remote))
+    // the part's name: the path under the scope (an a/ folder's files: their remote is that path)
+    for (const f of group) form.append(folder ? f.remote : f.remote.slice(scope.length + 1), new Blob([f.content ?? fs.readFileSync(f.local)]), path.basename(f.remote))
     const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/`
-    for (let attempt = 0; ; attempt++) {
-        let res
-        try {
-            res = await fetch(url, {method: 'POST', headers: {authorization: `Bearer ${key}`}, body: form})
-        } catch (e) {
-            if (attempt < 2) continue
-            throw e
-        }
-        if (res.ok) return res.json()
-        if (res.status >= 500 && attempt < 2) continue
-        throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
-    }
+    const res = await withRetry(() => fetch(url, {method: 'POST', headers: {authorization: `Bearer ${key}`}, body: form}))
+    if (res.ok) return res.json()
+    throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
 }
 
 async function upload(f) {
@@ -243,27 +284,19 @@ async function upload(f) {
     const staff = /^(samples|e2e)\//.test(f.remote)
     const remote = f.remote.split('/').map(encodeURIComponent).join('/')
     const url = drive ? `${api}/api/v1/drive/items/${drive.id}/${remote}`
-        : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
+        : folder ? `${api}/api/v1/uploads/a/${folder.id}/${remote}`
+            : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
     const headers = {authorization: `Bearer ${key}`}
-    if (staff || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
-    for (let attempt = 0; ; attempt++) {
-        let res
-        try {
-            res = await fetch(url, {method: 'PUT', headers, body})
-        } catch (e) {
-            if (attempt < 2) continue
-            throw e
-        }
-        if (res.ok) return res.json()
-        if (res.status >= 500 && attempt < 2) continue
-        const text = await res.text()
-        throw new Error(`HTTP ${res.status} ${text.slice(0, 200)}`)
-    }
+    if (staff || folder || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
+    const res = await withRetry(() => fetch(url, {method: 'PUT', headers, body}))
+    if (res.ok) return res.json()
+    throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
 }
 
 /** One JSON call to the API with the key. */
-async function call(method, route, body) {
-    const res = await fetch(api + route, {method, headers: {authorization: `Bearer ${key}`, ...(body ? {'content-type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined})
+async function call(method, route, body, {retry = false} = {}) {
+    const send = () => fetch(api + route, {method, headers: {authorization: `Bearer ${key}`, ...(body ? {'content-type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined})
+    const res = retry ? await withRetry(send) : await send()
     if (!res.ok) usage(`${method} ${route}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
     return res.json()
 }
@@ -293,6 +326,6 @@ function readEnv() {
 
 function usage(message) {
     if (message) console.error(message + '\n')
-    console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 15).map(l => l.slice(3)).join('\n'))
+    console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 17).map(l => l.slice(3)).join('\n'))
     process.exit(1)
 }

@@ -20,14 +20,64 @@ export function randomCode(bytes = 24): string {
     return base64url(crypto.getRandomValues(new Uint8Array(bytes)))
 }
 
-/** The /64 of an IPv6 address — one home or one server gets that much — or the IPv4 address. */
+/**
+ * Who sent a request, for the rate limits (src/rateLimit.ts) and the report caps (src/reports.ts): an IPv4 address as it
+ * is; an IPv6 address by its /64 (one home or one server gets that much), except the forms that carry one IPv4 client,
+ * keyed like that IPv4 address (their /64 would put every such client under one key):
+ * - IPv4-mapped `::ffff:a.b.c.d` (also written `::ffff:0102:0304`), SIIT `::ffff:0:a.b.c.d`, IPv4-compatible `::a.b.c.d`
+ *   (not `::` or `::1`: an address in 0.0.0.0/8 is no client);
+ * - NAT64 `64:ff9b::a.b.c.d` (RFC 6052 well-known prefix);
+ * - Teredo `2001:0::/32` (RFC 4380): the client's public IPv4, inverted, in the last 32 bits (the /64 is the Teredo server's).
+ * - 6to4 `2002::/16` (RFC 3056): the site's IPv4 in bits 16-47; that IPv4 has the whole /48 (65,536 /64s).
+ * Local-use NAT64 `64:ff9b:1::/48` (RFC 8215): the operator picks the prefix length (/48 to /96), so where the IPv4
+ * address sits is not known; the whole address is the key (one per IPv4 client of the translator).
+ * Upper case and a zone id (`%eth0`) don't change the key. Anything that does not parse is its own key, as it is.
+ */
 export function ipSender(ip: string): string {
+    ip = ip.trim().toLowerCase().replace(/%.*$/, '')
     if (!ip.includes(':')) return ip
-    const [head, tail = ''] = ip.split('::')
-    const left = head ? head.split(':') : []
-    const right = tail ? tail.split(':') : []
-    const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left
-    return full.slice(0, 4).map(g => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64'
+    const g = ipv6Groups(ip)
+    if (!g) return ip
+    const v4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`
+    const zero = (from: number, to: number) => g.slice(from, to).every(x => x === 0)
+    if (zero(0, 5) && (g[5] === 0xffff || g[5] === 0 && g[6] >> 8 !== 0)) return v4(g[6], g[7])
+    if (zero(0, 4) && g[4] === 0xffff && g[5] === 0) return v4(g[6], g[7])
+    if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return v4(g[6], g[7])
+    if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return g.map(x => x.toString(16)).join(':')
+    if (g[0] === 0x2001 && g[1] === 0) return v4(g[6] ^ 0xffff, g[7] ^ 0xffff)
+    if (g[0] === 0x2002) return v4(g[1], g[2])
+    return g.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64'
+}
+
+/**
+ * The sender (ipSender) of a request, from `cf-connecting-ip`. Cloudflare sets that header on every request it passes
+ * to the Worker (a Worker's subrequest from another zone gets 2a06:98c0:3600::103), and `teeny dev` (miniflare) sets
+ * it from the socket. Without it (a test calling the Worker directly) the sender is `unknown`: one key shared by all such
+ * requests, so a missing header never escapes a limit.
+ */
+export const requestSender = (req: Request) => ipSender(req.headers.get('cf-connecting-ip') || 'unknown')
+
+/** The eight 16-bit groups of an IPv6 address in lower case (`::` and a dotted IPv4 tail expanded), or null. */
+function ipv6Groups(ip: string): number[] | null {
+    if (ip.slice(0, ip.lastIndexOf(':')).includes('.')) return null // a dotted IPv4 part only at the end
+    const halves = ip.split('::')
+    if (halves.length > 2) return null
+    const groups = (s: string): number[] | null => {
+        const out: number[] = []
+        for (const seg of s ? s.split(':') : []) {
+            if (/^[0-9a-f]{1,4}$/.test(seg)) out.push(parseInt(seg, 16))
+            else if (/^\d{1,3}(\.\d{1,3}){3}$/.test(seg) && seg.split('.').every(o => +o <= 255)) {
+                const [a, b, c, d] = seg.split('.').map(Number)
+                out.push(a << 8 | b, c << 8 | d)
+            } else return null
+        }
+        return out
+    }
+    const left = groups(halves[0]), right = halves.length === 2 ? groups(halves[1]) : []
+    if (!left || !right) return null
+    const fill = 8 - left.length - right.length
+    if (halves.length === 2 ? fill < 1 : fill !== 0) return null
+    return [...left, ...Array(fill).fill(0), ...right]
 }
 
 /** The request's JSON body, or `{}` when there is none (every field is then checked as missing). */
@@ -87,10 +137,24 @@ export function logError(what: string, data: Record<string, unknown> = {}) {
 }
 
 /**
- * Credentials in a URL, an access code (src/access.ts) and a signed drive URL's signature (src/drive.ts): logs show them as `…`.
+ * Credentials in a URL, an access code (src/access.ts), an invite code (/invite#<code>, src/invites.ts) and a signed drive URL's
+ * signature (src/drive.ts): logs show them as `…`.
  * An access link is /api/v1/access/agents.md#<code> (before: /api/v1/access/<code>/…); the code after # never reaches the Worker
  * in a request, but a link pasted into a field that is logged (logError) would. The same pattern as reports.ts redactTokens.
  */
 export const redactLog = (line: string) => line
     .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1…')
+    .replace(/(\/invite#)[\w-]{16,}/g, '$1…')
     .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1…')
+
+/** D1's errors that a retry may get past (https://developers.cloudflare.com/d1/observability/debug-d1/#error-list) */
+const D1_TRANSIENT = /D1 DB is overloaded|D1 DB reset because|caused object to be reset|Network connection lost|transient issue on remote node|Replica disconnected/i
+
+/**
+ * Whether an error is one of D1's that passes (D1_TRANSIENT): our own query's (D1's message), or teenybase's D1Error (its
+ * message is "SQL Error"; D1's is in errorMessage, the original error in cause).
+ */
+export function d1Transient(e: unknown): boolean {
+    const err = e as {message?: unknown, errorMessage?: unknown, cause?: {message?: unknown}} | null | undefined
+    return !!err && [err.message, err.errorMessage, err.cause?.message].some(m => typeof m === 'string' && D1_TRANSIENT.test(m))
+}
