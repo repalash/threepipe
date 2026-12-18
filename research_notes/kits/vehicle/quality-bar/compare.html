@@ -11,6 +11,10 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 const q = new URLSearchParams(location.search)
 const ROWS = [
   // [label, url, source note, target length in m (null: keep), kind]
+  ['prototype: sedan (tier B, lofted shell)', 'refs/proto-sedan.glb', 'one generator, modelling command API', null, 'ref'],
+  ['prototype: hatch (tier B, lofted shell)', 'refs/proto-hatch.glb', 'one generator, modelling command API', null, 'ref'],
+  ['prototype: wagon (tier B, lofted shell)', 'refs/proto-wagon.glb', 'one generator, modelling command API', null, 'ref'],
+  ['prototype: pickup (tier B, lofted shell)', 'refs/proto-pickup.glb', 'one generator, modelling command API', null, 'ref'],
   ['ours: vehicle kit buggy', 'kit/buggy.glb', 'threepipe vehicle kit v1 (today)', null, 'kit'],
   ['ours: vehicle kit truck', 'kit/truck.glb', 'threepipe vehicle kit v1 (today)', null, 'kit'],
   ['ours: sedan (ssgi-worlds generator)', 'refs/sedan-ours.glb', 'threepipe catalog, CC-BY-4.0', null, 'ref'],
