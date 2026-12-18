@@ -293,7 +293,7 @@ export interface FixedColliders {
 /**
  * Fixed triangle mesh colliders (world space) for every mesh under `root` that `filter` accepts (default: all meshes):
  * a level's floor, walls and ramps. Each collider follows its mesh's visibility through `sync()`.
- * @param warnInsideOut - warn about closed meshes wound inward (their colliders push the wrong way); open meshes like a
+ * @param options.warnInsideOut - warn about closed meshes wound inward (their colliders push the wrong way); open meshes like a
  * ground plane have no meaningful volume, return false for them in `isClosed`.
  */
 export function createFixedColliders(physics: RapierPhysics, root: Object3D, options: ColliderOptions & {

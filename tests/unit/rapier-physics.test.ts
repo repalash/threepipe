@@ -75,6 +75,24 @@ function pileRun(n: number, seconds: number) {
 }
 
 describe('RapierPhysics world', () => {
+    test('a tested Rapier minor whose pipeline step takes other arguments gets the public World.step', () => {
+        // a 0.21.x patch could change the internal step's arguments: the direct step needs its 13
+        const proto = Object.getPrototypeOf(new RAPIER.World({x: 0, y: 0, z: 0}).physicsPipeline)
+        const step = proto.step
+        try {
+            proto.step = function(this: unknown, ...args: unknown[]) { return step.apply(this, args) } // length 0
+            const physics = new RapierPhysics(RAPIER)
+            expect((physics as any)._directStep).toBe(false)
+            const {body} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 2, z: 0}})
+            for (let i = 0; i < 30; i++) physics.step()
+            expect(body.translation().y).toBeLessThan(2)
+            physics.free()
+        } finally { proto.step = step }
+        const tested = new RapierPhysics(RAPIER)
+        expect((tested as any)._directStep).toBe(true)
+        tested.free()
+    })
+
     test('an untested Rapier version gets the public World.step and a warning, and still simulates', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
         const physics = new RapierPhysics({...RAPIER, version: () => '0.99.0'} as typeof RAPIER)

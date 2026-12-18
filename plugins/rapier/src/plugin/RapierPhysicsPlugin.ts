@@ -1420,8 +1420,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     /**
      * Removes what the stopped components made, newest first. Rapier's results depend on the order of its bodies and
      * colliders, which follows their arena indices, and a removed index is reused last-in first-out. The
-     * EntityComponentPlugin stops components in the order they were added, so removing at once would hand the indices
-     * back in another order and the next play would differ from the first (a rolling ball ended 1.5 mm apart after
+     * EntityComponentPlugin stops components newest first (threepipe 0.7.0: in the order they were added), so removing
+     * in the stop order would hand the indices back in another order on one of them and the next play would differ from the first (a rolling ball ended 1.5 mm apart after
      * 1.5 s in the tests). Removed newest first, the next play gets the same indices and, for bodies with one collider each,
      * replays the same steps. A body with several colliders can still differ from its first play: the broad phase and
      * the contact pair order keep state that removing and re-creating does not reset (the same holds in plain rapier.js
