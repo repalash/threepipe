@@ -164,4 +164,14 @@ describe('material library', () => {
         await m.run({op: 'display', mode: 'material'} as never)
         expect(live.color.getHexString()).not.toBe('c8c8c8')
     })
+
+    it('a boolean keeps the target\'s slots: the cut faces take its material (Index Based), no stale cutter slot', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'a', size: 1})
+        await must(m, {op: 'material', object: 'a', name: 'red', color: '#ff0000'})
+        await must(m, {op: 'primitive', type: 'cube', name: 'c', size: 0.5, position: [0.5, 0.5, 0.5]})
+        await must(m, {op: 'boolean', object: 'a', with: 'c'})
+        expect(m.document.find('a')!.mesh.materials).toEqual(['red'])
+        expect(Object.keys(m.document.materials)).toEqual(['red'])
+    })
 })

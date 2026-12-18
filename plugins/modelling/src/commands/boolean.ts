@@ -9,7 +9,7 @@
  */
 
 import {Matrix4} from 'threepipe'
-import {materialRemapIndexBased, meshBooleanManifold, Mat4} from '@threepipe/mesh-kernel'
+import {AttrName, materialRemapIndexBased, meshBooleanManifold, Mat4} from '@threepipe/mesh-kernel'
 import type {BooleanOperation} from '@threepipe/mesh-kernel'
 import {CommandDefinition, S, schema} from './types'
 import {readTarget} from './params'
@@ -60,6 +60,13 @@ export const booleanCommand: CommandDefinition = {
                 ? `boolean needs closed, manifold meshes; not manifold: ${which.join(', ')} (check with validate)`
                 : result.error === 'RESULT_TOO_BIG' ? 'the boolean result is too large' : 'the boolean failed')
         }
+        // Index Based materials map every operand face onto the target's own slots, and Blender renders the result
+        // through the object's material slots, which the boolean leaves as they were: keep the target's slot list
+        // (the mesh-level result lists the joined union, MOD_boolean.cc / mesh_boolean_manifold.cc copy it from
+        // the joined mesh). A face indexing past it would mean a remap we did not ask for - then keep the union.
+        const keep = target.mesh.materials.length ? target.mesh.materials : null
+        const idx = result.mesh.attributes.get(AttrName.materialIndex)?.data
+        if (keep && !(idx && Array.prototype.some.call(idx, (i: number) => i >= keep.length))) result.mesh.materials = [...keep]
         ctx.doc.setMesh(target, result.mesh)
         const mode = (p.cutters as string | undefined) ?? 'delete'
         for (const c of cutters) {
