@@ -58,7 +58,7 @@ export const grooveCommand: CommandDefinition = {
         },
         normal: S.vec3('Surface direction for `path` (projection and depth). Default the outline normal.'),
         project: S.boolean('Drop the points onto the object along -normal first. Default true with an outline or a normal.'),
-        width: S.number('Groove width. Default 0.6.', {minimum: 0.01}),
+        width: S.number('Groove width, in document units. Default 0.6 (a millimetre model); a car panel gap in metres is about 0.004-0.006.', {exclusiveMinimum: 0}),
         depth: S.number('Groove depth below the surface. Default width / 2.', {minimum: 0}),
         fill: S.boolean('Lay a dark strip in the groove. Default false.'),
         fillPreset: S.enum('Material preset of the strip. Default gap-black.', Object.keys(MATERIAL_PRESETS)),

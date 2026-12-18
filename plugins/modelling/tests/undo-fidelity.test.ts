@@ -25,6 +25,8 @@ function makePlugin(): ModellingPlugin {
         assetManager: {registerGltfExtension: () => undefined, unregisterGltfExtension: () => undefined},
         setDirty: () => undefined,
         getPlugin: () => undefined,
+        // no renderer: `material` leaves relief maps out (a Node session cannot encode textures) and warns
+        renderManager: {webglRenderer: undefined},
     }
     const plugin = new ModellingPlugin()
     plugin.onAdded(viewer as never)
@@ -128,6 +130,37 @@ describe('undo of material', () => {
         expect(read()).toEqual(before)
         await must(m, {op: 'redo'})
         expect(read()).toEqual(after)
+    })
+
+    it('restores transmission, emission, clear coat and sheen too (preset and per-parameter)', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'c'})
+        const read = () => {
+            const x = m.document.find('c')!.object.material as PhysicalMaterial
+            return {transmission: x.transmission, ior: x.ior, thickness: x.thickness, emissive: x.emissive.getHex(),
+                emissiveIntensity: x.emissiveIntensity, clearcoat: x.clearcoat, clearcoatRoughness: x.clearcoatRoughness,
+                sheen: x.sheen, sheenColor: x.sheenColor.getHex(), sheenRoughness: x.sheenRoughness, normalMap: x.normalMap ?? null}
+        }
+        const before = read()
+        await must(m, {op: 'material', object: 'c', preset: 'glass', emissive: '#203040', emissiveIntensity: 2})
+        const glass = read()
+        expect([glass.transmission, glass.ior, glass.emissive, glass.emissiveIntensity]).toEqual([1, 1.5, 0x203040, 2])
+        await must(m, {op: 'material', object: 'c', preset: 'car-paint', color: '#1d4f91', sheen: 0.5, sheenColor: '#ffffff', sheenRoughness: 0.3})
+        const paint = read()
+        // the paint preset takes transmission off and puts a polished coat on
+        expect([paint.transmission, paint.clearcoat, paint.clearcoatRoughness, paint.sheen, paint.sheenColor, paint.sheenRoughness])
+            .toEqual([0, 1, 0, 0.5, 0xffffff, 0.3])
+        await must(m, {op: 'undo'})
+        expect(read()).toEqual(glass)
+        await must(m, {op: 'undo'})
+        expect(read()).toEqual(before)
+        await must(m, {op: 'redo'})
+        expect(read()).toEqual(glass)
+        await must(m, {op: 'redo'})
+        expect(read()).toEqual(paint)
+        // a preset without a coat takes the coat off
+        await must(m, {op: 'material', object: 'c', preset: 'rubber'})
+        expect([read().clearcoat, read().sheen]).toEqual([0, 0])
     })
 
     it('brings a deleted object back with its whole material', async() => {

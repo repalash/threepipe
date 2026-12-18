@@ -163,6 +163,12 @@ function checkType(key: string, value: unknown, spec: Record<string, unknown>): 
     if (type === 'number' || type === 'integer') {
         if (typeof value !== 'number' || !isFinite(value)) return `"${key}" must be a finite number`
         if (type === 'integer' && !Number.isInteger(value)) return `"${key}" must be a whole number`
+        const min = spec.minimum as number | undefined, max = spec.maximum as number | undefined
+        const xmin = spec.exclusiveMinimum as number | undefined, xmax = spec.exclusiveMaximum as number | undefined
+        if (min !== undefined && value < min) return `"${key}" must be at least ${min} (got ${value})`
+        if (max !== undefined && value > max) return `"${key}" must be at most ${max} (got ${value})`
+        if (xmin !== undefined && value <= xmin) return `"${key}" must be greater than ${xmin} (got ${value})`
+        if (xmax !== undefined && value >= xmax) return `"${key}" must be less than ${xmax} (got ${value})`
     } else if (type === 'string') {
         if (typeof value !== 'string') return `"${key}" must be a string`
         const allowed = spec.enum as string[] | undefined

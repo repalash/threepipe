@@ -13,6 +13,8 @@ const def: CommandDefinition = {
         on: S.boolean('On or off.'),
         mode: S.enum('Which mode.', ['fast', 'slow']),
         point: S.vec3('A point.'),
+        unit: S.number('0..1.', {minimum: 0, maximum: 1}),
+        width: S.number('Positive.', {exclusiveMinimum: 0}),
     }, ['name']),
     run: () => undefined,
 }
@@ -93,5 +95,16 @@ describe('the registry', () => {
         registry.register(def)
         expect(registry.suggest('demoo')).toBe('demo')
         expect(registry.suggest('somethingelseentirely')).toBe(null)
+    })
+})
+
+describe('numeric bounds', () => {
+    it('refuses numbers outside minimum, maximum and exclusiveMinimum, and accepts the edges that are allowed', () => {
+        expect(validateParams(def, {name: 'a', count: 0})).toEqual(['"count" must be at least 1 (got 0)'])
+        expect(validateParams(def, {name: 'a', unit: 3})).toEqual(['"unit" must be at most 1 (got 3)'])
+        expect(validateParams(def, {name: 'a', unit: -0.1})).toEqual(['"unit" must be at least 0 (got -0.1)'])
+        expect(validateParams(def, {name: 'a', width: 0})).toEqual(['"width" must be greater than 0 (got 0)'])
+        expect(validateParams(def, {name: 'a', count: 1, unit: 0, width: 0.004})).toEqual([])
+        expect(validateParams(def, {name: 'a', unit: 1})).toEqual([])
     })
 })

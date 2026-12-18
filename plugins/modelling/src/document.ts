@@ -20,6 +20,7 @@ import {
     Mesh2,
     PhysicalMaterial,
     safeSetProperty,
+    Texture,
     ThreeViewer,
 } from 'threepipe'
 import {bakeGeometry, geometryDataToBufferGeometry, MeshData, meshDataFromTriangles} from '@threepipe/mesh-kernel'
@@ -74,7 +75,25 @@ export interface MaterialSnapshot {
     transparent: boolean
     flatShading: boolean
     wireframe: boolean
+    transmission: number
+    ior: number
+    thickness: number
+    emissive: [number, number, number]
+    emissiveIntensity: number
+    clearcoat: number
+    clearcoatRoughness: number
+    sheen: number
+    sheenColor: [number, number, number]
+    sheenRoughness: number
+    /** The normal map (a `relief`, or one a file brought) by its UUID, and its scale; null when there is none. */
+    normalMap: {uuid: string, scale: [number, number]} | null
 }
+
+/**
+ * Normal maps that snapshots name, by UUID, so a restore can put the same texture back. A snapshot holds only the
+ * UUID: it is compared as JSON, which a texture cannot be.
+ */
+const snapshotTextures = new Map<string, Texture>()
 
 /**
  * A restorable snapshot of one object. `null` `mesh` means the object did not exist.
@@ -104,6 +123,8 @@ export interface EntrySnapshot {
 /** The `material` command's properties of a material, or null when it has none of them. */
 export function snapshotMaterial(mat: PhysicalMaterial | undefined): MaterialSnapshot | null {
     if (!mat?.color) return null
+    const nm = mat.normalMap as Texture | null | undefined
+    if (nm) snapshotTextures.set(nm.uuid, nm)
     return {
         color: mat.color.toArray() as [number, number, number],
         metalness: mat.metalness,
@@ -112,6 +133,17 @@ export function snapshotMaterial(mat: PhysicalMaterial | undefined): MaterialSna
         transparent: mat.transparent,
         flatShading: mat.flatShading,
         wireframe: mat.wireframe,
+        transmission: mat.transmission ?? 0,
+        ior: mat.ior ?? 1.5,
+        thickness: mat.thickness ?? 0,
+        emissive: (mat.emissive?.toArray() ?? [0, 0, 0]) as [number, number, number],
+        emissiveIntensity: mat.emissiveIntensity ?? 1,
+        clearcoat: mat.clearcoat ?? 0,
+        clearcoatRoughness: mat.clearcoatRoughness ?? 0,
+        sheen: mat.sheen ?? 0,
+        sheenColor: (mat.sheenColor?.toArray() ?? [0, 0, 0]) as [number, number, number],
+        sheenRoughness: mat.sheenRoughness ?? 1,
+        normalMap: nm ? {uuid: nm.uuid, scale: [mat.normalScale.x, mat.normalScale.y]} : null,
     }
 }
 
@@ -127,6 +159,26 @@ export function applyMaterial(mat: PhysicalMaterial | undefined, snap: MaterialS
     if (mat.flatShading !== snap.flatShading || mat.wireframe !== snap.wireframe) mat.needsUpdate = true
     mat.flatShading = snap.flatShading
     mat.wireframe = snap.wireframe
+    // snapshots taken before these fields existed leave them as they are
+    if (snap.transmission !== undefined) {
+        // transmission and clearcoat/sheen switch shader features on and off: a new program when that changes
+        const before = [mat.transmission > 0, mat.clearcoat > 0, mat.sheen > 0].join()
+        mat.transmission = snap.transmission
+        mat.ior = snap.ior
+        mat.thickness = snap.thickness
+        mat.emissive.fromArray(snap.emissive)
+        mat.emissiveIntensity = snap.emissiveIntensity
+        mat.clearcoat = snap.clearcoat
+        mat.clearcoatRoughness = snap.clearcoatRoughness
+        mat.sheen = snap.sheen
+        mat.sheenColor.fromArray(snap.sheenColor)
+        mat.sheenRoughness = snap.sheenRoughness
+        if (before !== [mat.transmission > 0, mat.clearcoat > 0, mat.sheen > 0].join()) mat.needsUpdate = true
+        const nm = snap.normalMap ? snapshotTextures.get(snap.normalMap.uuid) ?? null : null
+        if ((mat.normalMap ?? null) !== nm) mat.needsUpdate = true
+        mat.normalMap = nm
+        if (snap.normalMap) mat.normalScale.set(snap.normalMap.scale[0], snap.normalMap.scale[1])
+    }
     mat.setDirty?.()
 }
 

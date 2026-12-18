@@ -68,6 +68,11 @@ export const materialCommand: CommandDefinition = {
         thickness: S.number('Thickness for transmission, in scene units.', {minimum: 0}),
         emissive: S.string('Emitted colour (a lit screen), any CSS colour.'),
         emissiveIntensity: S.number('Emission strength.', {minimum: 0}),
+        clearcoat: S.number('0..1: a clear coat over the base (car paint, lacquer, varnish). The `car-paint` preset sets 1.', {minimum: 0, maximum: 1}),
+        clearcoatRoughness: S.number('Roughness of the clear coat: 0 polished.', {minimum: 0, maximum: 1}),
+        sheen: S.number('0..1: a cloth or velvet sheen.', {minimum: 0, maximum: 1}),
+        sheenColor: S.string('Colour of the sheen, any CSS colour.'),
+        sheenRoughness: S.number('Roughness of the sheen.', {minimum: 0, maximum: 1}),
         relief: {
             type: 'object', description: 'A tiling relief as a normal map: `pattern` leather, grain or rubber; `strength` '
                 + 'the normal scale (0.1-0.5); `pattern: "none"` removes it. One tile per UV unit.',
@@ -109,6 +114,19 @@ export const materialCommand: CommandDefinition = {
             if (emissive !== undefined) mat.emissive = new Color(emissive)
             const emissiveIntensity = v<number>('emissiveIntensity', preset?.emissiveIntensity)
             if (emissiveIntensity !== undefined) mat.emissiveIntensity = emissiveIntensity
+            // a preset without a coat or sheen takes them off, as a preset without transmission does
+            const features = [mat.clearcoat > 0, mat.sheen > 0].join()
+            const clearcoat = v<number>('clearcoat', preset?.clearcoat ?? (preset ? 0 : undefined))
+            if (clearcoat !== undefined) mat.clearcoat = clearcoat
+            const clearcoatRoughness = v<number>('clearcoatRoughness', preset?.clearcoatRoughness ?? (preset ? 0 : undefined))
+            if (clearcoatRoughness !== undefined) mat.clearcoatRoughness = clearcoatRoughness
+            const sheen = v<number>('sheen', preset?.sheen ?? (preset ? 0 : undefined))
+            if (sheen !== undefined) mat.sheen = sheen
+            const sheenColor = v<string>('sheenColor', preset?.sheenColor)
+            if (sheenColor !== undefined) mat.sheenColor = new Color(sheenColor)
+            const sheenRoughness = v<number>('sheenRoughness', preset?.sheenRoughness)
+            if (sheenRoughness !== undefined) mat.sheenRoughness = sheenRoughness
+            if (features !== [mat.clearcoat > 0, mat.sheen > 0].join()) mat.needsUpdate = true
             const relief = (p.relief as {pattern: string, strength?: number} | undefined)
                 ?? (preset ? preset.relief ? {pattern: preset.relief.pattern, strength: preset.relief.strength} : {pattern: 'none'} : undefined)
             if (relief) {

@@ -15,6 +15,13 @@ export interface MaterialPreset {
     opacity?: number
     emissive?: string
     emissiveIntensity?: number
+    /** A clear coat over the base (car paint, lacquer): its strength and roughness (KHR_materials_clearcoat). */
+    clearcoat?: number
+    clearcoatRoughness?: number
+    /** A sheen (cloth, velvet): its strength, colour and roughness (KHR_materials_sheen). */
+    sheen?: number
+    sheenColor?: string
+    sheenRoughness?: number
     /**
      * Tiling relief: the pattern, its normal-map strength. One texture tile = one UV unit (see `uv`): run `uv` with
      * `size` = {@link RELIEF_TILE_MM} for the pattern so the grain has its real size.
@@ -50,4 +57,10 @@ export const MATERIAL_PRESETS: Record<string, MaterialPreset> = {
     'accent-red': {color: '#e74533', roughness: 0.5, metalness: 0},
     'gap-black': {color: '#000000', roughness: 1, metalness: 0},
     'print-white': {color: '#f2f2f2', roughness: 0.5, metalness: 0},
+    // physicallybased.info "Car Paint": a pigmented basecoat under a clear topcoat, base colour 0.1, ior 1.5, the
+    // coat polished (roughness 0). The basecoat's own roughness is hidden under the coat and not given there: 0.4 is
+    // our choice. Set `color` for the paint colour.
+    'car-paint': {color: grey(0.1), roughness: 0.4, metalness: 0, ior: 1.5, clearcoat: 1, clearcoatRoughness: 0},
+    // physicallybased.info "Tire": base colour 0.023, roughness 0.7
+    'tyre': {color: grey(0.023), roughness: 0.7, metalness: 0},
 }

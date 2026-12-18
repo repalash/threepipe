@@ -8,6 +8,8 @@ import {mkdtemp, readFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {BrowserSession} from '../../src/browser/BrowserSession'
+// the presets module alone: the package entry pulls in browser-only code (ImageData)
+import {MATERIAL_PRESETS} from '../../../modelling/src/materials/presets'
 
 let s: BrowserSession
 let dir: string
@@ -70,7 +72,7 @@ describe('BrowserSession', () => {
         const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8'))
         expect(json.images.length).toBe(2)
         const skin = json.materials.find((x: any) => x.normalTexture)
-        expect(skin.normalTexture.scale).toBeCloseTo(0.4)
+        expect(skin.normalTexture.scale).toBeCloseTo(MATERIAL_PRESETS['leather-black'].relief!.strength)
         const print = json.materials.find((x: any) => x.pbrMetallicRoughness?.baseColorTexture)
         expect(print.alphaMode).toBe('BLEND')
     })
