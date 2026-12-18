@@ -259,7 +259,8 @@ the migration and the inserts write the generators pinned to the a/ folder of th
 
 `assets -- patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
 pins the rows in the tables). /samples runs scripts only from the folders in `GENERATOR_FOLDERS`
-(services/cloud/src/samples.ts, its CSP): add the new folder's id there and deploy before the rows point at it. The p/generators/v1/ copies stay for now; no row points at them after step 5.
+(services/cloud/src/catalogRules.ts; the page's CSP), and a catalog write refuses a generator outside them: add the new
+folder's id there and deploy before the rows point at it. The p/generators/v1/ copies stay for now; no row points at them after step 5.
 
 **A rerun** of step 5 with the same export gives the same tables for the export's assets and links. Rows and links
 other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written

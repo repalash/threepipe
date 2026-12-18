@@ -176,12 +176,24 @@ export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): st
 }
 
 /**
+ * The a/ folders of the catalog's generator builds (`assets -- patch-generators --build`, scripts/sample-assets/README.md):
+ * the only scripts of the files host /samples may run (src/samples.ts, its CSP), and so the only folders a catalog row's
+ * generator may be in (generatorProblem). Anyone signed in can upload to a/, so not all of it. A new build: add its folder
+ * here and deploy before its rows are written.
+ */
+export const GENERATOR_FOLDERS = [
+    'd985790a6625dea0', // 2026-12-14: the first catalog build (every model returns update)
+    '3b718d36386fb195', // 2026-12-16: update only for the models that change over time (threepipe-webgi#48)
+]
+
+/**
  * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash:
  * {url, sha256, chunks?: [{url, sha256}], ...} where url is the module and
  * chunks the files it imports, all on the files host's a/ (immutable), each with the sha256 of its bytes. /samples runs
- * only a module whose files match.
+ * only a module whose files match. `folders`: the URLs of the folders the module and its chunks must be in (on the files
+ * host, GENERATOR_FOLDERS); none: any (local dev, where the files are on the API's origin).
  */
-export function generatorProblem(g: unknown): string {
+export function generatorProblem(g: unknown, folders?: string[]): string {
     if (g === undefined || g === null) return ''
     if (!g || typeof g !== 'object' || Array.isArray(g)) return 'metadata.generator: {url, sha256, chunks?: [{url, sha256}]}'
     const o = g as Record<string, unknown>
@@ -190,6 +202,11 @@ export function generatorProblem(g: unknown): string {
     if (o.chunks !== undefined && !(Array.isArray(o.chunks) && o.chunks.length <= 100
         && o.chunks.every(c => c && typeof c === 'object' && httpUrl((c as Record<string, unknown>).url) && sha((c as Record<string, unknown>).sha256))))
         return 'metadata.generator.chunks: up to 100 {url, sha256}'
+    if (folders) {
+        const urls = [o.url as string, ...((o.chunks ?? []) as {url: string}[]).map(c => c.url)]
+        const outside = urls.find(u => !folders.some(f => u.startsWith(f)))
+        if (outside) return `metadata.generator: ${outside.slice(0, 200)} is not in a generator folder (${folders.join(', ')}; GENERATOR_FOLDERS in src/catalogRules.ts): /samples would not run it`
+    }
     return ''
 }
 

@@ -1,6 +1,7 @@
 import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
 import {logError} from './env'
+import {GENERATOR_FOLDERS} from './catalogRules'
 import {etagOf, revalidated, sha256} from './page'
 import SAMPLES from './page/samples.html'
 import SAMPLES_SCRIPT from './page/samples.client.js'
@@ -31,13 +32,6 @@ const BASE_HEADERS = {
  * workers from this origin or a blob (the Draco and Basis decoders' workers, made from their scripts in /samples/lib/);
  * asset files and previews from any https host.
  */
-/**
- * The a/ folders of the catalog's generator builds (`assets -- patch-generators --build`, scripts/sample-assets/README.md):
- * the only scripts of the files host the page may run. Anyone signed in can upload to a/, so not all of it. A new build:
- * add its folder here and deploy before its rows are written.
- */
-export const GENERATOR_FOLDERS = ['d985790a6625dea0']
-
 const policy = (mapHash: string, generators: string[]) => [
     'default-src \'none\'',
     // + the generator folders (a/, immutable): pinned modules, each hashed by the page before it is imported
