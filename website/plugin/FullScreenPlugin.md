@@ -33,5 +33,5 @@ await fullscreen.exit()
 // toggle
 await fullscreen.toggle(viewer.container)
 // check if full screen
-console.log(fullScreenPlugin.isFullScreen())
+console.log(fullscreen.isFullScreen())
 ```

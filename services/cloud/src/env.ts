@@ -146,3 +146,15 @@ export const redactLog = (line: string) => line
     .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1…')
     .replace(/(\/invite#)[\w-]{16,}/g, '$1…')
     .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1…')
+
+/** D1's errors that a retry may get past (https://developers.cloudflare.com/d1/observability/debug-d1/#error-list) */
+const D1_TRANSIENT = /D1 DB is overloaded|D1 DB reset because|caused object to be reset|Network connection lost|transient issue on remote node|Replica disconnected/i
+
+/**
+ * Whether an error is one of D1's that passes (D1_TRANSIENT): our own query's (D1's message), or teenybase's D1Error (its
+ * message is "SQL Error"; D1's is in errorMessage, the original error in cause).
+ */
+export function d1Transient(e: unknown): boolean {
+    const err = e as {message?: unknown, errorMessage?: unknown, cause?: {message?: unknown}} | null | undefined
+    return !!err && [err.message, err.errorMessage, err.cause?.message].some(m => typeof m === 'string' && D1_TRANSIENT.test(m))
+}

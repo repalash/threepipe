@@ -1,7 +1,7 @@
 import {Hono} from 'hono'
 import {$Database, D1Adapter, OpenApiExtension, PocketUIExtension, teenyHono} from 'teenybase/worker'
 import config from 'virtual:teenybase'
-import {CloudEnv, logError, redactLog} from './env'
+import {CloudEnv, d1Transient, logError, redactLog} from './env'
 import {filesHost} from './files'
 import {accessRoutes} from './access'
 import {uploadRoutes} from './uploads'
@@ -24,9 +24,6 @@ import {findingRoutes} from './findings'
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
  * See README.md.
  */
-/** D1's errors that a retry may get past (https://developers.cloudflare.com/d1/observability/debug-d1/#error-list) */
-const D1_TRANSIENT = /D1 DB is overloaded|D1 DB reset because|caused object to be reset|Network connection lost|transient issue on remote node|Replica disconnected/i
-
 const app = new Hono<CloudEnv>()
 // first: `private` on every response without a Cache-Control, `Vary: Host` on those the edge cache may store (src/cache.ts)
 app.use('*', cacheDefaults)
@@ -42,10 +39,11 @@ app.use('*', async(c, next) => {
         exception: status >= 500 && c.error ? String(c.error.stack || c.error) : undefined, ray: c.req.header('cf-ray')})
 })
 // A D1 error that passes (the database busy, restarting or out of reach: D1_TRANSIENT) is a 503 with Retry-After, not a
-// 500: the request did nothing it can't repeat (our writes are conditional or keyed), so the client tries again.
+// 500 (our own queries) or teenybase's 400 "SQL Error" (its D1Error keeps D1's message in errorMessage and the error in
+// cause): the request did nothing it can't repeat (our writes are conditional or keyed), so the client tries again.
 app.use('*', async(c, next) => {
     await next()
-    if (c.res.status !== 500 || !D1_TRANSIENT.test(String(c.error?.message ?? ''))) return
+    if ((c.res.status !== 500 && c.res.status !== 400) || !d1Transient(c.error)) return
     c.res = new Response(JSON.stringify({code: 503, message: 'the database is busy; try again in a few seconds', data: {}}), {status: 503,
         headers: {'content-type': 'application/json', 'retry-after': '5', 'cache-control': 'no-store', 'access-control-allow-origin': '*'}})
 })

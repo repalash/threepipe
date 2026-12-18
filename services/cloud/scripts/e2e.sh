@@ -546,7 +546,7 @@ python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a.update
   && [ "$(code "$A/api/v1/catalog/assets/$S/pend")" = "404" ] && [ "$(code "$A/api/v1/catalog/assets/$S/pend/files")" = "404" ] && [ "$(code "$A/api/v1/assets/$S/pend")" = "404" ] \
   && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/pend" | j "['status']")" = "pending" ] \
   && [ "$(curl -s "$A/api/v1/catalog/assets/$S/pendlink" | j "['links']['uses']")" = "[]" ] \
-  && ok "a pending asset: 404 but to an admin (detail, files, asset link), left out of links" || bad "catalog: pending asset: $(code "$A/api/v1/catalog/assets/$S/pend") $(code "$A/api/v1/assets/$S/pend") $(curl -s "$A/api/v1/catalog/assets/$S/pendlink" | head -c 300)"
+  && ok "a pending asset: 404 on its detail, files and asset link (an admin reads the detail), left out of links" || bad "catalog: pending asset: $(code "$A/api/v1/catalog/assets/$S/pend") $(code "$A/api/v1/assets/$S/pend") $(curl -s "$A/api/v1/catalog/assets/$S/pendlink" | head -c 300)"
 for n in pend pendlink; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/$n"; done
 ID1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/small'")&select=id,created" | j "[0]['id']")
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a['label']='Small again';a['files']=a['files'][:1];a['tags']=['e2e','low'];a['parts']=a['parts'][:1];a['id']='AAAAAAAAAAAAAAAAAAAAAA';print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/again.json"

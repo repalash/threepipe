@@ -128,13 +128,17 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         const {user, scopeRow} = await requireUserAndScope(c, scope)
         assertScope(user)
         const differs = () => new HTTPException(409, {message: `another folder has the id ${id} (the first ${ASSET_FOLDER_ID_HEX} hex of its manifest's sha256): change a file or a path and declare again`})
-        let missing: Entry[]
-        if (scopeRow) {
-            if (scopeRow.manifest !== text) throw differs()
+        // the folder is there (its manifest): the files it still misses
+        const stillMissing = async(manifest: string | null | undefined) => {
+            if (manifest !== text) throw differs()
             const present = await listFolder(c.env.CLOUD_BUCKET, id)
             const removed = [...present.values()].find(m => m.deleted)
             if (removed) throw new HTTPException(410, {message: `removed: ${removed.deleted}`})
-            missing = entries.filter(e => !present.has(e.path))
+            return entries.filter(e => !present.has(e.path))
+        }
+        let missing: Entry[]
+        if (scopeRow) {
+            missing = await stillMissing(scopeRow.manifest)
         } else {
             // a member declares up to ASSET_FOLDER_DECLARES_DAILY new folders a day (each a D1 row of up to 1 MB that stays);
             // staff any. Counted in the insert itself, so declares at the same time cannot each take the last one. Of two
@@ -145,9 +149,16 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
                     ON CONFLICT (scope) DO UPDATE SET owner_id = scopes.owner_id RETURNING manifest`)
                 .bind(crypto.randomUUID(), scope, user.id, text, isStaff(user) ? 1 : 0, ASSET_FOLDER_DECLARES_DAILY)
                 .first<{manifest: string | null}>()
-            if (!won) throw new HTTPException(429, {message: `${ASSET_FOLDER_DECLARES_DAILY} new a/ folders a day; try again tomorrow`})
-            if (won.manifest !== text) throw differs()
-            missing = entries
+            if (won) {
+                if (won.manifest !== text) throw differs()
+                missing = entries
+            } else {
+                // nothing inserted: the member is at the cap, unless someone declared this folder meanwhile (the insert
+                // selects no row, so it never reaches the conflict): then it is there, as for any other declare of it
+                const now = await c.env.PRIMARY_DB.prepare('SELECT manifest FROM scopes WHERE scope = ?').bind(scope).first<{manifest: string | null}>()
+                if (!now) throw new HTTPException(429, {message: `${ASSET_FOLDER_DECLARES_DAILY} new a/ folders a day; try again tomorrow`})
+                missing = await stillMissing(now.manifest)
+            }
         }
         return c.json({id, url: fileUrl(c, `${scope}/`), path: `${scope}/`, files: entries.length, size: entries.reduce((n, e) => n + e.size, 0),
             missing: missing.map(e => e.path), existed: !missing.length})
