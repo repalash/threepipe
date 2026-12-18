@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><title>asset sheet</title>
+<style>body{margin:0;background:#e9e6df;font:14px system-ui,sans-serif}#grid{position:relative}canvas{display:block}
+.l{position:absolute;color:#222;padding:6px 8px;line-height:1.35}.t{color:#555;font-size:12px}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><div id="grid"></div>
+<script type="module">
+// Asset sheet: cases.json = [{name, file, label?, note?, team?}] in metres, +Y up. Per asset: RTS camera (high, far,
+// narrow lens), close three-quarter, wireframe; counts read from the file as loaded. ?cols=3&cell=480&only=a,b
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const q = new URLSearchParams(location.search)
+const CELL = +(q.get('cell') || 480)
+let cases = await (await fetch(q.get('cases') || 'cases.json')).json()
+if (q.get('only')) { const o = q.get('only').split(','); cases = cases.filter(c => o.includes(c.name)) }
+// team colour: materials named team* are drawn in this colour (the game swaps it per player)
+const TEAM = new THREE.Color(q.get('team') || '#2e62c9')
+const views = [{dir: [0.55, 1.25, 1.0], fov: 18, label: 'RTS camera'}, {dir: [1.25, 0.55, 1.35], fov: 30, label: 'close'}, {dir: [1.25, 0.55, 1.35], fov: 30, wire: true, label: 'wire'}]
+const COLS = views.length, W = COLS * CELL, H = cases.length * CELL
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true})
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setScissorTest(true)
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.getElementById('grid').appendChild(renderer.domElement)
+const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info')
+window.RENDERER = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+const wireMat = new THREE.MeshBasicMaterial({color: 0x1d3c6e, wireframe: true, transparent: true, opacity: 0.4})
+const loader = new GLTFLoader()
+const stats = []
+let row = 0
+for (const c of cases) {
+  let src
+  try { src = (await loader.loadAsync(c.file)).scene } catch (e) { console.error(c.name, e.message); row++; continue }
+  let tris = 0, draws = 0; const mats = new Set(), names = new Set()
+  src.traverse(o => { if (!o.isMesh) return
+    const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3
+    const ms = Array.isArray(o.material) ? o.material : [o.material]
+    if (g.groups.length && ms.length > 1) { draws += g.groups.length } else draws += 1
+    tris += n
+    for (const m of ms) { mats.add(m); names.add(m.name || '-'); if (/^team/.test(m.name)) m.color.copy(TEAM) } })
+  const size = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3())
+  const minY = new THREE.Box3().setFromObject(src).min.y
+  views.forEach((v, col) => {
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe9e6df); scene.environment = env; scene.environmentIntensity = 0.75
+    const root = src.clone(true)
+    // collect first: adding the wire overlays while traversing would visit them too, without end
+    const meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o) })
+    for (const o of meshes) { o.castShadow = o.receiveShadow = true; if (v.wire) { const w = new THREE.Mesh(o.geometry, wireMat); w.renderOrder = 1; o.add(w) } }
+    scene.add(root)
+    const R = Math.max(size.x, size.y, size.z)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(R * 30, R * 30), new THREE.MeshStandardMaterial({color: 0x9aa07a, roughness: 1}))
+    ground.rotation.x = -Math.PI / 2; ground.position.y = minY; ground.receiveShadow = true; scene.add(ground)
+    const grid = new THREE.GridHelper(Math.ceil(R * 4), Math.ceil(R * 4), 0x7d8262, 0x8a8f6e); grid.position.y = minY + 0.001; scene.add(grid)
+    const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(R * 2, R * 4, R * 1.4); sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -R * 2, right: R * 2, top: R * 2, bottom: -R * 2, near: 0.01, far: R * 20}); sun.shadow.bias = -0.0004; scene.add(sun)
+    const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere())
+    const cam = new THREE.PerspectiveCamera(v.fov, 1, sphere.radius / 50, sphere.radius * 200)
+    cam.position.copy(sphere.center).addScaledVector(new THREE.Vector3(...v.dir).normalize(), sphere.radius / Math.sin(THREE.MathUtils.degToRad(v.fov / 2)) * 1.02)
+    cam.lookAt(sphere.center)
+    const x = col * CELL, y = row * CELL
+    renderer.setViewport(x, H - y - CELL, CELL, CELL); renderer.setScissor(x, H - y - CELL, CELL, CELL)
+    renderer.render(scene, cam)
+  })
+  const d = document.createElement('div'); d.className = 'l'; d.style.top = row * CELL + 'px'
+  const m = v => v.toFixed(2)
+  d.innerHTML = `<b>${c.label || c.name}</b><div class="t">${c.note ? c.note + '<br>' : ''}${Math.round(tris)} tris · ${draws} draws · ${mats.size} materials (${[...names].join(', ')}) · ${m(size.x)}×${m(size.y)}×${m(size.z)} m</div>`
+  document.getElementById('grid').appendChild(d)
+  stats.push({name: c.name, tris: Math.round(tris), draws, materials: [...names], size: [size.x, size.y, size.z]})
+  row++
+}
+window.STATS = stats
+window.DONE = true
+</script></body></html>
