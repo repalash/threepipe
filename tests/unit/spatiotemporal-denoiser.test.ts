@@ -41,3 +41,28 @@ test('the passes that read depth and normals declare tNormalDepth and unpack it 
         d.dispose()
     }
 })
+
+test('TransmissionDenoisePass frees the history of a camera that stopped rendering (as SSGIPluginPass)', async() => {
+    const {TransmissionDenoisePass} = await import('../../src/plugins/rendering/transmission/TransmissionDenoisePass')
+    const renderManager = {createTarget: () => undefined, disposeTarget: () => undefined}
+    const pass: any = new TransmissionDenoisePass(renderManager as any)
+    const disposed: string[] = [], reset: string[] = []
+    pass.denoiser.disposeView = (c: any) => disposed.push(typeof c === 'string' ? c : c.uuid)
+    pass.denoiser.reset = (c: any) => reset.push(c.uuid)
+    const main = {uuid: 'main'}, virtual = {uuid: 'virtual'}
+    // a frame: the virtual camera renders before the main camera
+    const frame = (withVirtual: boolean) => {
+        if (withVirtual) pass._updateViews(virtual, main)
+        pass._updateViews(main, main)
+    }
+    frame(true)
+    frame(true)
+    expect(disposed).toEqual([])
+    frame(false) // the virtual camera did not render in the last cycle: its history targets are freed
+    expect(disposed).toEqual(['virtual'])
+    expect(pass._cameraCycles.has('virtual')).toBe(false)
+    frame(true) // back: a new history, nothing to reset
+    expect(reset).toEqual([])
+    expect(pass._cameraCycles.has('virtual')).toBe(true)
+    expect(disposed).toEqual(['virtual']) // the main camera is never freed
+})
