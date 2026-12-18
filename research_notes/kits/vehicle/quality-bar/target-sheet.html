@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vehicle kit quality target</title>
+<meta name="claude:search" content="A target sheet for the threepipe vehicle kit: renders of the kit's current buggy and truck beside open reference cars (Kenney, KayKit, Khronos ToyCar and CarConcept) under the same light, with triangle, draw call and material counts. It diagnoses why the kit looks like toy blocks and proposes three quality tiers with budgets for triangles, materials, textures, bevels, proportions and LODs, for approval before rebuilding.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5d5850,#a39d94);--panel:light-dark(#fff,#211e1b);--rule:light-dark(#cfcac2,#3a3530);--acc:#c8371e;--ok:light-dark(#2d6a3e,#7fc28f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;font-weight:700;max-width:22ch}
+h2{font-size:26px;line-height:1.15;margin:46px 0 12px}
+h3{font-size:18px;margin:0 0 6px}
+p,li{max-width:70ch}
+.lede{font-size:19px;max-width:62ch}
+.ask{background:var(--panel);border-left:4px solid var(--acc);padding:16px 20px;margin:20px 0;border-radius:2px}
+.ask b{color:var(--acc)}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:10px 0;border-block:1px solid var(--rule);margin:18px 0 0;font-size:15px}
+.nav a{color:var(--ink);white-space:nowrap}
+figure{margin:0 0 18px;background:var(--panel);border-radius:2px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:10px 14px;font-size:14px;color:var(--mute)}
+figcaption b{color:var(--ink)}
+.us figcaption b{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+.card{background:var(--panel);padding:18px 20px;border-radius:2px}
+.card.rec{outline:3px solid var(--acc)}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:2px;background:var(--acc);color:#fff;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:10px;background:var(--acc);border-radius:1px}
+.bars div{display:grid;grid-template-columns:11em 1fr 6em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.bars span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.src{font-size:14px;color:var(--mute)}
+.src a{color:var(--mute)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:20px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bars div{grid-template-columns:7em 1fr 4.5em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body><main>
+
+<h1>The vehicle kit fails on shape and materials, not on triangles</h1>
+<p class="lede">Our kit truck has 199,492 triangles and 36 draw calls. KayKit's sedan has 1,222 triangles and 5 draw calls, and it looks finished. This sheet puts both under the same light, says what v1 gets wrong, and proposes a target to approve before any rebuild.</p>
+
+<div class="ask"><b>Two decisions needed.</b> 1. Which tier: A low-poly atlas, B stylized PBR (recommended), or C realistic. 2. Kit structure: keep the 0.25 m block grid, or switch to a body shell with bolt-on parts (recommended).</div>
+
+<nav class="nav scroll"><a href="#lineup">Lineup</a><a href="#wrong">What v1 gets wrong</a><a href="#tiers">Tiers</a><a href="#spec">Spec for B</a><a href="#structure">Kit structure</a><a href="#sources">Sources</a></nav>
+
+<h2 id="lineup">Same light, same camera, same ground</h2>
+<p>Each row: front three-quarter, rear three-quarter, wireframe. Rendered on the GPU host (Chromium, ANGLE Metal), three.js, room environment with one shadowed sun. Our kit parts get the best materials the v1 sheet gave them. Counts are read from the files as loaded.</p>
+<div id="rows"></div>
+<p class="src">Full-size image: https://files.threepipe.org/p/asset-factory/kits/vehicle/quality-bar/lineup.png</p>
+
+<h2 id="wrong">What v1 gets wrong, measured</h2>
+<div class="grid">
+<div class="card"><h3>Triangles go where nobody looks</h3>
+<p>Truck, 199,492 triangles in total:</p>
+<div class="bars" id="tbars"></div>
+<p>Tyre tread is modelled as geometry at every LOD0 distance. The engine sits under a closed bonnet. KayKit spends 53% on one body shell and 12% per wheel.</p></div>
+<div class="card"><h3>A body of stacked boxes</h3>
+<p>The body is blocks, plates and wedges on a grid, each with the same rounded bevel. So there is no continuous shell, no wheel arches, no taper, and no glass set into a frame. Wheels stand outside the body instead of sitting in arches.</p>
+<p>Proportions are not the main fault. Wheelbase is 3.75 wheel diameters (cars are about 4). Overhangs are equal at 16% front and rear, which reads static.</p></div>
+<div class="card"><h3>Materials are an afterthought</h3>
+<p>The GLBs have no UVs and no materials of their own: 36 parts get 36 default materials. The sheet page painted them by part type. There is no paint model, no trim, no decals, no lamp lenses. A baked GLB from the catalog would show grey.</p></div>
+<div class="card"><h3>Judged by tests, not by eye</h3>
+<p>116 tests checked sizes, connectors and solids. None compared the result to a reference. The ledger now records the four kit runs as flawed.</p></div>
+</div>
+
+<h2 id="tiers">Three tiers</h2>
+<div class="grid">
+<div class="card"><span class="tag" style="background:var(--mute)">A</span><h3>Low-poly atlas</h3>
+<p>Like Kenney and KayKit. 1–3k triangles, one material, one palette texture (KayKit: "a single gradient atlas texture (1024x1024)"), flat shading, crisp chamfers, 5 draw calls (body and 4 wheels).</p>
+<p><b>For:</b> cheap, mobile-ready, easy to generate. <b>Against:</b> free CC0 packs already cover it. Ours would only add variety.</p></div>
+<div class="card rec"><span class="tag">B, recommended</span><h3>Stylized PBR</h3>
+<p>Between our ssgi-worlds sedan (5.4k) and Khronos ToyCar (89k). 15–30k triangles at LOD0, 6–8 shared materials with real car paint (clearcoat), chrome, rubber, glass and lamp lenses. Detail from shape and materials, not from texture painting.</p>
+<p><b>For:</b> uses what threepipe renders well (clearcoat, transmission, SSGI). Free packs don't fill this tier. Works as a baked GLB anywhere glTF PBR works. <b>Against:</b> needs real shell modelling, not blocks.</p></div>
+<div class="card"><span class="tag" style="background:var(--mute)">C</span><h3>Realistic</h3>
+<p>Like CarConcept (213k triangles, 23 materials, 2048 px maps) or Gran Turismo 7 (about 500k polygons and 270 days per car). Unique UVs and painted maps.</p>
+<p><b>For:</b> best close-ups. <b>Against:</b> out of reach for a generator. Reference only.</p></div>
+</div>
+
+<h2 id="spec">Proposed spec for tier B</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>Target</th><th>Why</th></tr></thead>
+<tbody id="spec-rows"></tbody>
+</table></div>
+
+<h2 id="structure">Kit structure: a shell with hardpoints, not a block grid</h2>
+<p>The block grid is what makes v1 look like toy blocks: any body built from cubes reads as cubes. The closest commercial vehicle kit, Synty's POLYGON Street Racer, ships 15 vehicles and 423 attachments (wheels, tyres, engines, roll cages, bumpers, spoilers), with the undercarriage separate "to ensure wheels now snap correctly". Its licence rules it out as a source for us; the structure is still the right one.</p>
+<ul>
+<li><b>Chassis:</b> wheelbase, track, ride height, wheel size from the tyre designation (kept from v1).</li>
+<li><b>Body shell:</b> one surface per body type (buggy, pickup, sedan, hatch, van), lofted from a side profile, a plan and cross-sections. Wheel arches, glass openings and panel gaps are cut from it.</li>
+<li><b>Hardpoints on the shell:</b> lamps, grille, bumpers, mirrors, roof rack, spoiler, bed parts. These use the v1 connectors.</li>
+<li><b>The block grid stays</b> as a builder mode for frames, buggies and roll cages, where bare structure is the look (Trailmakers, KSP).</li>
+</ul>
+<p>This is a core change to the kit, so it waits for your approval with the tier.</p>
+
+<h2 id="sources">Sources</h2>
+<ul class="src" id="srcs"></ul>
+<p class="src">Reference models: Kenney Starter Kit Racing (models CC0, per its README), KayKit City Builder Bits 1.0 (CC0), Khronos glTF Sample Assets ToyCar (CC0) and CarConcept (CC-BY-4.0), threepipe catalog sedan (CC-BY-4.0). Claims marked unverified in the research were left out of this page.</p>
+
+</main>
+<script>
+{
+const rows=[
+ ['ours: vehicle kit buggy','v1, today',116364,25,25,'none',1],
+ ['ours: vehicle kit truck','v1, today',199492,36,36,'none',1],
+ ['ours: sedan, ssgi-worlds generator','threepipe catalog',5388,7,7,'none',1],
+ ['Kenney racing truck','CC0',946,6,1,'512 px palette',0],
+ ['Kenney motorcycle','CC0',960,4,1,'512 px palette',0],
+ ['KayKit sedan, scaled to 4.3 m','CC0',1222,5,1,'1024 px gradient atlas',0],
+ ['KayKit taxi, scaled to 4.3 m','CC0',1256,5,1,'1024 px gradient atlas',0],
+ ['Khronos ToyCar, scaled to 4.3 m','CC0',91331,2,2,'four 1024 px maps',0],
+ ['Khronos CarConcept','CC-BY-4.0',213347,109,23,'35 maps, mostly 2048 px',0],
+];
+const f=n=>n.toLocaleString('en');
+document.getElementById('rows').innerHTML=rows.map((r,i)=>`<figure class="${r[6]?'us':''}"><img src="img/row${i}.jpg" width="1260" height="420" alt="${r[0]} from front, rear and in wireframe" loading="lazy"><figcaption><b>${r[0]}</b> · ${r[1]} · ${f(r[2])} triangles · ${r[3]} draw calls · ${r[4]} materials · textures: ${r[5]}</figcaption></figure>`).join('');
+const t=[['4 tyres',143360],['engine (hidden)',10648],['4 rims',19264],['2 seats',8896],['everything else',17324]];
+document.getElementById('tbars').innerHTML=t.map(([k,v])=>`<div><span>${k}</span><span class="bar" style="width:${(v/199492*100).toFixed(1)}%"></span><span>${(v/199492*100).toFixed(0)}%</span></div>`).join('');
+const spec=[
+ ['Triangles, LOD0','15–30k per car. Body shell 6–12k; tyre 0.8–1.5k; rim 0.5–1.5k; lamps and grille 0.2–0.8k each; visible interior 2–4k; hidden parts 0','KayKit puts half its budget in the shell. BeamNG: "focus higher poly density on visible areas; reduce for hidden parts"'],
+ ['Wheels','About 36 segments round a 16 in tyre, scaled by size. Tread and sidewall lettering in a shared normal map, not geometry','BeamNG: "around 35-36" outer loop segments for 16 in wheels'],
+ ['LODs','LOD1 50%, LOD2 25%, LOD3 a 1–2k proxy at tier A quality','Halving per level is our proposal; no primary source fixes a ratio. Simplygon: a remeshed proxy with a baked material for far LODs'],
+ ['Draw calls','8 or fewer per car after merging by material; wheels separate so they can turn','v1 truck has 36; KayKit has 5'],
+ ['Materials','One shared library: car paint (clearcoat), chrome, satin metal, rubber, black plastic, tinted glass (transmission), lamp lens (emissive), interior fabric. Standard glTF extensions only','Unreal clear coat is "a thin translucent layer of film" over a base, car paint the example; KHR_materials_clearcoat carries it in glTF (no flakes)'],
+ ['Textures','Shared tiling detail maps at 5.12 px/cm; one 1024 px decal atlas per car for plates, badges and livery','Maxon: third person "e.g. 5.12" px/cm. BeamNG puts text, bolts and badges on decal meshes'],
+ ['Shape','Continuous shell; wheel arches with a lip, 2–6 cm tyre gap; glass set in frames; tumblehome on the cabin; 4–6 mm panel-gap grooves','Car Design News: designers reduce "the wheelarch gap" for a sportier stance and aim for "a wheel at each corner"'],
+ ['Proportion','Wheelbase 3–4 wheel diameters; unequal overhangs per body type (short front for a sedan, short both for a buggy)','Wheelbase "typically equal to four wheel+tyre diameters"; Car Design News: unequal overhangs add "dynamic", equal ones "look inherently static"'],
+ ['Bevels','Chamfers sized to show at the default camera (about 5–15 mm on panels), 1–2 segments, weighted normals','BeamNG: "weighted normals use is encouraged"; 80.lv mid-poly: "it is necessary to use face weighted normals"'],
+ ['AO','Bake only inside a part that cannot come off, never across swappable parts','BeamNG: "AO should only apply to non-detachable parts"'],
+ ['Gates','Every run: budgets, draw calls, UVs present, watertight. Then a render beside this lineup, approved by you before it counts as done','v1 passed 116 tests and still failed by eye'],
+];
+document.getElementById('spec-rows').innerHTML=spec.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="src">${r[2]}</td></tr>`).join('');
+const src=[
+ ['KayKit City Builder Bits','https://kaylousberg.itch.io/city-builder-bits'],
+ ['Kenney Starter Kit Racing','https://github.com/KenneyNL/Starter-Kit-Racing'],
+ ['BeamNG vehicle modeling','https://docs.beamng.com/modding/vehicle/vehicle-art/modeling/'],
+ ['BeamNG vehicle texturing','https://documentation.beamng.com/modding/vehicle/vehicle-art/texturing/'],
+ ['Maxon texel density','https://help.maxon.net/c4d/en-us/Content/html/Texel_Density.html'],
+ ['Unreal shading models (clear coat)','https://dev.epicgames.com/documentation/en-us/unreal-engine/shading-models-in-unreal-engine'],
+ ['KHR_materials_clearcoat','https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_clearcoat/README.md'],
+ ['80.lv: mid-poly workflow in UE5','https://80.lv/articles/creating-assets-within-the-mid-poly-workflow-in-ue5/'],
+ ['Simplygon: LODs for vehicle models','https://developer.microsoft.com/en-us/games/articles/2025/12/level-of-detail-vehicle-models-simplygon/'],
+ ['Overhang (vehicles)','https://en.wikipedia.org/wiki/Overhang_(vehicles)'],
+ ['Car Design News: proportions','https://www.cardesignnews.com/cars/car-design-essentials-part-1-bones/482965'],
+ ['Gran Turismo 7: 500k polygons per car','https://gtplanet.net/gran-turismo-7s-car-models-use-500000-polygons-each'],
+ ['80.lv: one GT7 car takes 270 days','https://80.lv/articles/one-gran-turismo-7-car-takes-270-days-to-make'],
+ ['Synty POLYGON Street Racer','https://syntystore.com/products/polygon-street-racer'],
+ ['Synty licence','https://syntystore.com/pages/one-time-purchase-licence'],
+];
+document.getElementById('srcs').innerHTML=src.map(([k,u])=>`<li><a href="${u}">${k}</a></li>`).join('');
+}
+</script>
+</body></html>

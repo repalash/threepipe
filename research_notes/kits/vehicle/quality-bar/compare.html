@@ -1,0 +1,109 @@
+<!doctype html><html><head><meta charset="utf-8"><title>vehicle quality bar - references vs kit</title>
+<style>body{margin:0;background:#eeece8;font:14px system-ui,sans-serif}#grid{position:relative}canvas{display:block}
+.l{position:absolute;color:#222;padding:6px 8px;line-height:1.35}.t{color:#666;font-size:12px}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script></head>
+<body><div id="grid"></div>
+<script type="module">
+// Same light, same ground, same camera rules for every model: 3/4 front, 3/4 rear, wireframe.
+import * as THREE from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+const q = new URLSearchParams(location.search)
+const ROWS = [
+  // [label, url, source note, target length in m (null: keep), kind]
+  ['ours: vehicle kit buggy', 'kit/buggy.glb', 'threepipe vehicle kit v1 (today)', null, 'kit'],
+  ['ours: vehicle kit truck', 'kit/truck.glb', 'threepipe vehicle kit v1 (today)', null, 'kit'],
+  ['ours: sedan (ssgi-worlds generator)', 'refs/sedan-ours.glb', 'threepipe catalog, CC-BY-4.0', null, 'ref'],
+  ['Kenney: racing truck', 'refs/kenney/vehicle-truck-red.glb', 'Kenney Starter Kit Racing, CC0', null, 'ref'],
+  ['Kenney: motorcycle', 'refs/kenney/vehicle-motorcycle.glb', 'Kenney Starter Kit Racing, CC0', null, 'ref'],
+  ['KayKit: sedan (scaled to 4.3 m)', 'refs/kaykit/car_sedan.gltf', 'KayKit City Builder Bits 1.0, CC0', 4.3, 'ref'],
+  ['KayKit: taxi (scaled to 4.3 m)', 'refs/kaykit/car_taxi.gltf', 'KayKit City Builder Bits 1.0, CC0', 4.3, 'ref'],
+  ['Khronos: ToyCar (scaled to 4.3 m, display cloth hidden)', 'refs/toycar.glb', 'glTF Sample Assets, CC0 (catalog: khronos/ToyCar)', 4.3, 'ref', 'Fabric'],
+  ['Khronos: CarConcept', 'refs/carconcept.glb', 'glTF Sample Assets, CC-BY-4.0 (Eric Chadwick et al.)', null, 'ref'],
+]
+const only = q.get('rows') ? q.get('rows').split(',').map(Number) : ROWS.map((_, i) => i)
+const COLS = 3, CELL = 560
+const views = [[1.25, 0.55, 1.35, 0], [-1.3, 0.6, -1.25, 0], [1.25, 0.55, 1.35, 1]]
+const kitCases = await (await fetch('kit/cases.json')).json()
+const W = COLS * CELL, H = only.length * CELL
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true})
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setScissorTest(true)
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.getElementById('grid').appendChild(renderer.domElement)
+const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info')
+window.RENDERER = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+// kit materials by part type: the best the v1 sheet gave them
+const M = (o) => new THREE.MeshPhysicalMaterial(o)
+const BODY = {buggy: 0xe0702a, truck: 0x2f5f9e}
+const kitMat = {
+  body: k => M({color: BODY[k], roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.2}),
+  tyre: () => M({color: 0x1b1b1d, roughness: 0.85}), rim: () => M({color: 0xd6d8dc, roughness: 0.25, metalness: 1}),
+  steel: () => M({color: 0x3a3d42, roughness: 0.4, metalness: 0.8}), engine: () => M({color: 0x8c9096, roughness: 0.35, metalness: 0.9}),
+  seat: () => M({color: 0x2b2522, roughness: 0.9}), glass: () => M({color: 0xbfd8e8, roughness: 0.05, transparent: true, opacity: 0.35}),
+  head: () => M({color: 0xfff6d8, emissive: 0xfff1c0, emissiveIntensity: 0.6, roughness: 0.1}),
+  tail: () => M({color: 0xc0201a, emissive: 0x800000, emissiveIntensity: 0.6, roughness: 0.1}),
+}
+const role = (type, name) => {
+  const t = type.split('/').pop()
+  if (t === 'tyre') return 'tyre'; if (t === 'rim') return 'rim'
+  if (['hub-mount', 'fork', 'roll-bar', 'steering-wheel'].includes(t)) return 'steel'
+  if (t === 'engine') return 'engine'; if (t === 'seat') return 'seat'; if (t === 'windscreen') return 'glass'
+  if (t === 'light') return /tail/.test(name) ? 'tail' : 'head'
+  return 'body'
+}
+const wireMat = new THREE.MeshBasicMaterial({color: 0x1d3c6e, wireframe: true, transparent: true, opacity: 0.45})
+const loader = new GLTFLoader()
+const labels = []
+let row = 0
+for (const i of only) {
+  const [label, url, note, length, kind, hide] = ROWS[i]
+  const src = (await loader.loadAsync(url)).scene
+  if (hide) { const h = []; src.traverse(o => { if (o.isMesh && (o.name === hide || o.material?.name === hide)) h.push(o) }); h.forEach(o => o.removeFromParent()) }
+  const name = url.split('/').pop().replace(/\.gl(b|tf)$/, '')
+  // stats from the file as loaded
+  let tris = 0, draws = 0; const mats = new Set(), texs = new Set()
+  src.traverse(o => { if (!o.isMesh) return
+    const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3
+    const ms = Array.isArray(o.material) ? o.material : [o.material]; draws += ms.length
+    for (const m of ms) { mats.add(m); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]) texs.add(m[k].image?.width + 'x' + m[k].image?.height + ':' + m[k].uuid) }
+  })
+  if (kind === 'kit') {
+    const c = kitCases.find(c => c.name === name)
+    const ms = []; src.traverse(o => { if (o.isMesh) ms.push(o) })
+    for (const o of ms) { let inst = o; while (inst.parent && inst.parent !== src && !(c.types && c.types[inst.name])) inst = inst.parent
+      o.material = kitMat[role(c.types?.[inst.name] ?? 'block', inst.name)](name) }
+  }
+  const box0 = new THREE.Box3().setFromObject(src), s0 = box0.getSize(new THREE.Vector3())
+  if (length) src.scale.setScalar(length / Math.max(s0.x, s0.z))
+  const box = new THREE.Box3().setFromObject(src); src.position.y -= box.min.y
+  const size = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3())
+  const texList = [...texs].map(t => t.split(':')[0])
+  for (let col = 0; col < COLS; col++) {
+    const [vx, vy, vz, wire] = views[col]
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeeece8); scene.environment = env; scene.environmentIntensity = 0.8
+    const root = src.clone(true)
+    const ms = []; root.traverse(o => { if (o.isMesh) ms.push(o) })
+    for (const o of ms) { o.castShadow = true; o.receiveShadow = true; if (wire) { const w = new THREE.Mesh(o.geometry, wireMat); w.renderOrder = 1; o.add(w) } }
+    scene.add(root)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({opacity: 0.25})); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
+    const grid = new THREE.GridHelper(16, 16, 0xb8b4ac, 0xd4d0c8); grid.position.y = 0.0005; scene.add(grid)
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 8, 4); sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -6, right: 6, top: 6, bottom: -6, near: 0.1, far: 40}); sun.shadow.bias = -0.0005; scene.add(sun)
+    const sphere = new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere())
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200)
+    cam.position.copy(sphere.center).addScaledVector(new THREE.Vector3(vx, vy, vz).normalize(), sphere.radius / Math.sin(THREE.MathUtils.degToRad(15)) * 0.92); cam.lookAt(sphere.center)
+    const x = col * CELL, y = row * CELL
+    renderer.setViewport(x, H - y - CELL, CELL, CELL); renderer.setScissor(x, H - y - CELL, CELL, CELL)
+    renderer.render(scene, cam)
+  }
+  const d = document.createElement('div'); d.className = 'l'; d.style.left = '0px'; d.style.top = row * CELL + 'px'
+  const m = v => v.toFixed(2)
+  d.innerHTML = `<b>${label}</b><div class="t">${note}<br>${Math.round(tris)} tris · ${draws} draw calls · ${mats.size} materials · textures: ${texList.length ? texList.join(', ') : 'none'} · ${m(size.x)}×${m(size.y)}×${m(size.z)} m</div>`
+  document.getElementById('grid').appendChild(d)
+  labels.push({label, tris: Math.round(tris), draws, materials: mats.size, textures: texList, size: [size.x, size.y, size.z]})
+  row++
+}
+window.STATS = labels
+window.DONE = true
+</script></body></html>
