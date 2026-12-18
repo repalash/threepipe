@@ -14,13 +14,9 @@ export function build(b) {
     const lod = b.lod, R = OD / 2
     const xc = WIDE / 2 - R, yt = HIGH - R // the pipe's centre line
     const y0 = FLANGE[1]
-    const path = [[-xc, y0, 0]]
-    const n = [4, 3][lod]
-    for (const [cx, a0] of [[-xc + BEND, Math.PI], [xc - BEND, Math.PI / 2]]) // the two bends, each a quarter circle
-        for (let i = 0; i <= n; i++) { const a = a0 - Math.PI / 2 * i / n; path.push([cx + BEND * Math.cos(a), yt - BEND + BEND * Math.sin(a)]) }
-    path.push([xc, y0, 0])
-    b.run({op: 'sweep', name: 'hoop', path: path.map(p => [p[0], p[1], 0]), radius: R, steps: [12, 8][lod], capEnds: true})
-    b.add('hoop', 'steel-paint')
+    // the hoop: a 2 in pipe bent at the two top corners (structure/rail: true arcs of radius BEND)
+    b.part('hoop', 'steel-paint', 'structure/rail', {points: [[-xc, y0, 0], [-xc, yt, 0], [xc, yt, 0], [xc, y0, 0]], d: OD, bendRadius: BEND,
+        segments: [12, 8][lod], bendSteps: [4, 3][lod]})
     for (const [k, s] of [[0, -1], [1, 1]]) {
         b.cyl(`flange-${k}`, 'steel-paint', [s * xc, 0, 0], FLANGE[0] / 2, FLANGE[1], {segments: [16, 8][lod]})
         b.contact('hoop', `flange-${k}`)

@@ -28,6 +28,8 @@ For now on PR 313's branch (Palash, 2026-12-16: "same pr for now"). It belongs e
 
 ## 3. A fix for the modelling plugin (not on this branch)
 
+Landed on `modelling-editor` as 5ed2a0be (2026-12-18); without it the bolt and nail heads fail "closed and outward".
+
 `measure` with `mode: topology` rounds area and volume to 1e-5, so a metre-scale part under 1e-5 m³ (a 7 mm nail head)
 reads as volume 0 and fails "closed and outward". Fix, made locally on `modelling-editor`, to land with the stack:
 

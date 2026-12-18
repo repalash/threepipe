@@ -171,7 +171,7 @@ Triangles per level, measured (LOD 0 / 1 / 2; under 1k triangles a prop ships on
 | string lights | 4360 / 2180 / 624 | sockets set down for the cable's slope; bulbs checked apart (> 0) |
 | fuel pump | 2060 / 716 / 212 | hoses are a centripetal Catmull-Rom spline (lib `spline`); price windows (led) drop at LOD 2 |
 | flagpole | 1044 / 468 / 192 | the origin is on the pole (`meta.originPart`), the flag flies to +x; the halyard drops at LOD 2 |
-| picnic table | 824 / 216 | legs from z ±0.62 at the ground to ±0.20 under the top: my first spread (±0.70, chosen) put the leg 19 mm into the inner seat board; the real-intersection check caught it |
+| picnic table | 1032 / 216 (824 / 216 before its boards became `timber/board` parts, 2026-12-18: 3-segment eased edges) | legs from z ±0.62 at the ground to ±0.20 under the top: my first spread (±0.70, chosen) put the leg 19 mm into the inner seat board; the real-intersection check caught it |
 | vending machine | 3288 / 1304 / 160 | 48 cans; cans and shelves drop at LOD 2 (behind glass); the door turns to 100° clear |
 | scaffolding | 1576 / 668 / 300 | bays tile sharing a frame (`b.tile.shared`: the next bay's a-* frame is this bay's b-*); the brace ends have eyes on the lock pins so two bays share pins; one deck at LOD 1 and 2 |
 | construction fence | 1298 / 594 / 60 | the tiling unit is a panel and the foot at its +x end; the mesh drops at LOD 2 (3.3 mm wires) |
