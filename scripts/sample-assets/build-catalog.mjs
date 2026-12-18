@@ -759,7 +759,7 @@ function linkedRow(m, fields) {
     const metadata = {...Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v !== undefined && v !== null))}
     return {...rest, kind: m.kind, metadata: JSON.stringify(metadata), screenshots: JSON.stringify(remoteImages ?? []), tags: JSON.stringify([...new Set(m.tags)].sort()),
         links: JSON.stringify(m.links ?? []), files: JSON.stringify(files), url: m.url, previews: `p/samples/${m.folder}/${m.name}`, linked: true,
-        // the source's own preview until our render replaces it (render-catalog's setUrls, Palash 2026-12-03: rows now, our renders replace)
+        // the source's own preview until our render replaces it (render-catalog's setUrls)
         thumb_url: remoteImages?.[0]?.url ?? null,
         size: m.size ?? null, triangles: null, poly: null, width, height, over_limit: false}
 }

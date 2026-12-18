@@ -38,9 +38,10 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `environment` | the map around a chrome and a matte ball, with its exposure | hdr, exr, or an image: jpg, png, webp |
   | `texture` | the image | jpg, png, webp, ... |
   | `page` | the page in a frame, with a link to open it | html, md |
+  | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
-  `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, ... (`summary` lists
+  `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, `microsoft-rocketbox`, ... (`summary` lists
   them with their labels). The makers themselves are the `authors`.
 - **Tags:** what it is and what it has: `world`, `generator`, `demo`, `test`, `animated`, `transmission`, facets like
   `style:gothic` (below). What an asset is, a world or a generator, is a tag, not a kind.
@@ -83,7 +84,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture` or `page` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page` or `animation` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -331,7 +332,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/parts?kind=texture&role=norm
 Each item has the part's fields with its `asset` (the key), and the asset's `asset_label`, `asset_kind`, `license`,
 `commercial` and `attribution`: the licence of a texture is its model's.
 
-## Environments, materials and procedural assets
+## Environments, materials, procedural assets and animations
 
 - **Environments** (`kind=environment`, the HDRIs): `url` is a 2k HDR (Poly Haven), or ambientCG's single EXR of
   1536 × 768 (its downloads are zips: every one is in `files`, `format: 'zip'`, `load_as: 'acgzip'`, with its 6144 ×
@@ -357,6 +358,31 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   `{url, sha256, chunks: [{url, sha256}], load_as, seed}` names the module and every module it imports, in an `a/`
   folder that never changes, so a page can load them with that integrity. The plugin is not in a threepipe release yet:
   until it is, load `url`, the baked GLB, which works in any viewer. A world (tag `world`) is a model like any other; the galleries of the worlds are pages.
+
+- **Animations** (`kind=animation`): a skeletal clip in a file of its own: the skeleton it was made on (no mesh) and the
+  clip. Its tracks bind by bone name, so any model with those bones plays it: the models with its `rig:` tag. Its
+  `preview_on` link names the model it was made on, which the viewer and the preview video play it on. `metadata` also has `rig`,
+  `duration`, `loop`, `root_motion` (`none`: in place; `xy`: the hips travel on the ground, `speed` in m/s; `xyz`: they
+  travel and change height, `turn_deg` for a turn) and `category`. Play one on a model:
+  ```ts
+  await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize() // the Rocketbox files are meshopt-compressed
+  viewer.addPluginSync(GLTFAnimationPlugin)
+  const clip = (await viewer.import(asset.url)).animations[0] // asset: kind animation
+  // the model of its preview_on link (`asset` read from …/catalog/assets/<source>/<name>), or any model with its rig: tag
+  const on = asset.links.uses.find(l => l.relation === 'preview_on').asset
+  const model = await viewer.import(`https://cloud.threepipe.org/api/v1/assets/${on}`, {fileExtension: 'glb'})
+  model.animations = [clip]
+  viewer.scene.addObject(model)
+  viewer.getPlugin(GLTFAnimationPlugin).playAnimation()
+  ```
+- **Microsoft Rocketbox** (`source=microsoft-rocketbox`, MIT): 115 avatars and 25 animals (`kind=model`, tags `avatar`,
+  `animal`) and 471 animations made on the avatars' two Biped rigs (tags `rig:rocketbox-female`, `rig:rocketbox-male`,
+  on the clips and on the avatars that play them: `kind=animation&tag=rig:rocketbox-female` and
+  `kind=model&tag=rig:rocketbox-female`). Each model has its levels of detail in `files` (`lod` 0 to 2, one skeleton:
+  any clip plays on any level), a 2048 px resolution, and for an avatar a file with all 175 face shapes (`variant:
+  'facial'`; the others keep ARKit's 52 and 15 visemes). An avatar's `metadata.rig.clips` says which rig's clips it
+  plays; a child plays its gender's, with the pelvis track scaled by `rig.clip_scale`. The files are in a/ folders of
+  threepipe cloud.
 
 Environments and materials are linked where their source hosts them (with CORS); their thumbnail is the source's own
 preview until threepipe's render of it replaces it.

@@ -60,9 +60,10 @@ npm run deploy                   # the first one creates the D1 database: commit
   (`git push origin master:cloud`; also when only what the /samples page's scripts are built from changed). The check runs
   the repository's `npm ci`, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
   step builds the scripts again before the secrets are set, and the deploy uploads them as the Worker's static assets;
-  Discord gets the approval link, a Claude review and the commits since the last deploy; the deploy runs
+  Discord gets the approval link, a Claude review and the commits since the last deploy (the review is also a comment
+  on the PR that merged the deployed commit, and the notify job's log names its session: AGENTS.md); the deploy runs
   `npm run deploy:ci` once a reviewer approves the `cloud-deploy` environment. Setup, once: the environment
-  `cloud-deploy` with Palash as required reviewer, deployments from the `cloud` branch only, and two environment
+  `cloud-deploy` with a required reviewer, deployments from the `cloud` branch only, and two environment
   secrets, `CLOUDFLARE_API_TOKEN` (an account token: Specified Workers `threepipe-cloud`, Editor) and
   `ADMIN_SERVICE_TOKEN` (the one in `.prod.vars`); the repository secrets `DISCORD_WEBHOOK_URL`,
   `CLAUDE_REVIEW_FIRE_URL`, `CLAUDE_REVIEW_TOKEN` (as for releases). The workflow passes each secret by name: a reusable
@@ -109,7 +110,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 (a file of an `a/` folder goes only with its folder) |
-| `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410 |
+| `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410. A member declares up to 100 new folders a day (429); staff any |
 | `POST /api/v1/uploads/a/<id>/` (multipart), `PUT /api/v1/uploads/a/<id>/<path>` + `x-content-sha256` | signed in / key | the files of a declared folder: only the paths of its manifest, each with the manifest's size and sha256 (else 400); a file that is there answers `existed` and is never written over |
 | `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason → `{files, removed_now, remaining}`; 2000 files per request, so DELETE again while `remaining` > 0, or to finish a removal that was cut short (it writes the tombstones still missing and purges again) |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
@@ -126,11 +127,11 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `/drive`, `/reports`, `/findings`, `/account` | browser | the drive, reports (with project settings), findings (staff: search the `s/report/` files) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
 | `/samples` | anyone | the sample asset catalog to browse, search and filter, with a live 3D view of an asset (`src/samples.ts`; its scripts from `/samples/lib/`, built with the Worker, so its own content-security policy) |
 | `GET /api/v1/catalog/assets?kind&source&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count` | anyone | catalog cards (no metadata) → `{items, next, total?}`: `kind` model, material, environment, texture, page or animation, `source` who made it, `status` ok by default (or wip, broken; hidden, pending and all for admins), `tag` repeats (all of them), `not_tag` (none of them), `key` (`<source>/<name>`, up to 100), `q` in the label or name, or a whole tag or facet value (`q=gothic` finds `style:gothic`), `order` name, created, size, triangles (`-` for descending), `limit` up to 100 (50), `cursor` the `next` of the last page, `count=1` adds the number of matches |
-| `GET /api/v1/catalog/assets/<source>/<name>`, `…/files` | anyone | one asset with its metadata, files (the default first), tags, parts (the textures in its file) and links (`uses`, `used_by`); or only its files |
+| `GET /api/v1/catalog/assets/<source>/<name>`, `…/files` | anyone | one asset with its metadata, files (the default first), tags, parts (the textures in its file) and links (`uses`, `used_by`, without pending assets); or only its files. A `pending` asset is a 404 to anyone but an admin, and has no asset link yet |
 | `GET /api/v1/catalog/parts?kind&role&asset&q&status&cursor&limit&count` | anyone | what is inside the assets' files, across assets → `{items, next, total?}`: `kind` texture (the default), `role` a material slot (baseColor, normal, metallicRoughness, occlusion, emissive, extension), `asset` one asset's key, `q` in the part's name, of `ok` assets by default; each with its asset's label, kind, licence and terms; by asset, in the order written; paged like the list |
 | `GET /api/v1/catalog/tags?prefix&kind&source&status&order&limit` | anyone | the tags in use → `{items: [{tag, n}], facets}`: `n` the number of assets (`ok` by default) with it, the most used first (`order=tag`: by tag), `prefix` (`style:` gives a facet's values), `limit` up to 1000 (100); `facets` each facet's values (`null`: any slug, like `rig:`) |
 | `GET /api/v1/catalog/summary` | anyone | counts of the `ok` assets per kind and source, of all per status, and the sources' labels (the `/samples` tabs) |
-| `POST /api/v1/catalog/assets` `{assets: [...]}` | admin token | up to 100 assets with their files, tags and parts (up to 500), in one D1 batch: a new asset (with the `id` sent, if any), or its row updated (id and created stay) and its files, tags and parts replaced; `links: [{relation, asset}]` replaces its outgoing links (left as they are without it; the asset must exist or be in the request); derives `key`, `files_main` and the tag rows. Checked as `src/catalogRules.ts` says; a 400 names the field |
+| `POST /api/v1/catalog/assets` `{assets: [...]}` | admin token | up to 100 assets with their files, tags and parts (up to 500), in one D1 batch: a new asset (with the `id` sent, if any), or its row updated (id and created stay) and its files, tags and parts replaced; `links: [{relation, asset}]` replaces its outgoing links (left as they are without it; the asset must exist or be in the request); derives `key`, `files_main` and the tag rows. Checked as `src/catalogRules.ts` says (a generator's module and chunks in a `GENERATOR_FOLDERS` folder of the files host); a 400 names the field |
 | `DELETE /api/v1/catalog/assets/<source>/<name>` | admin token | removes the asset with its files, tags, parts and its links both ways, in one batch |
 | `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
@@ -218,7 +219,7 @@ can't both get the last seat. Only the code's hash is stored. The quota is then 
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
-| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file |
+| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file; a member: 100 new folders a day |
 | `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
 | Drive quota | 5 GB members, 10 GB invited, 50 GB staff and admins |
@@ -293,8 +294,8 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   or a raw `<video>`. A video (`.mp4 .m4v .webm .mov`) opened in a browser gets a player page the same way
   (`src/video.js`, from ij-share); its `<video>`, curl and `?raw=1` get the file.
 - One byte range per request (a video seeking, a resumed download): checked against the size before R2 is read
-  (`src/range.ts`), `206` with `content-range`, `416` with `bytes */<size>` for a range past the end, several ranges or
-  a malformed one (R2 would answer those with the whole object). The read is pinned to the version the size is of
+  (`src/range.ts`), `206` with `content-range`, `416` with `bytes */<size>` for a range past the end; several ranges, another
+  unit or a malformed one (an end before its start, too) are ignored: the whole file, `200` (RFC 9110 14.2). The read is pinned to the version the size is of
   (`If-Match` its ETag), and evaluated again when an upload replaced the file in between. An `If-Range` that is not the
   current ETag gets the whole file. Deployed, the edge cache answers ranges of public files itself, from the whole file
   it stores (below).
@@ -318,7 +319,11 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   sha256, nothing is written over (R2 `If-None-Match: *`). Anyone signed in may upload a missing file of a declared
   folder (only the manifest's bytes go in). Declaring the same manifest again lists what is missing (an R2 list per 1000
   files). An id has 16 hex characters (`ASSET_FOLDER_ID_HEX`, 64 bits: two folders share one with a chance of about
-  n²/2^65, 3e-8 at a million folders), an `a/` file's short hash 8, so a file and a folder never share a prefix. A
+  n²/2^65, 3e-8 at a million folders), an `a/` file's short hash 8, so a file and a folder never share a prefix. The id
+  names the folder; it is no integrity check: someone can make two manifests with the same id in about 2^32 steps (the
+  second is refused, 409). What is checked is each file against its manifest's sha256; the catalog pins a module by its own
+  sha256 (`metadata.generator`), which the page checks. A member declares up to 100 new folders a day
+  (`ASSET_FOLDER_DECLARES_DAILY`): each is a manifest row that stays. A
   staff removal writes a tombstone at every path of the manifest (uploaded or not), 2000 per request
   (`ASSET_FOLDER_REMOVE_BATCH`; `remaining` says how many are left: DELETE again), and purges the tag `a/<id>` each time.
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.
@@ -337,7 +342,7 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   | `.md` and video files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page or the player), drive files too | `no-store` for an answer decided by the User-Agent (an HTML `Accept`, no `Sec-Fetch-Dest`) | |
   | the rendered `.md` page, the video player page | `private, no-cache`, `Vary: Accept, Sec-Fetch-Dest, User-Agent` | not stored | |
   | a `Range` (`206`, `416`) | the file's; a `416` `private` | never stored: the edge asks the Worker for the whole file without the `Range`, stores that and slices it | |
-  | catalog reads (`/api/v1/table/threepipe_asset*`, anonymous) | `public, max-age=60` | `max-age=86400, stale-while-revalidate=3600` | `catalog` |
+  | catalog reads (`/api/v1/catalog/…`, anonymous; the table API is admin-only) | `public, max-age=60` | `max-age=86400, stale-while-revalidate=3600` | `catalog` |
   | everything else without its own `Cache-Control` | `private` | not stored | |
 
   A catalog write purges `catalog`, except writes with the admin token: the importer writes in batches, and calls

@@ -127,6 +127,8 @@ export default {
             // an a/ folder `a/<id>` (src/assetFolders.ts): its manifest, the sorted lines `<path>\t<sha256>\t<size>\n`
             {name: 'manifest', type: 'text', sqlType: 'text'},
         ],
+        // a member's new a/ folders of the last day (src/assetFolders.ts, ASSET_FOLDER_DECLARES_DAILY)
+        indexes: [{fields: ['owner_id', 'created']}],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
