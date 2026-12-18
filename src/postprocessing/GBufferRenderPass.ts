@@ -160,8 +160,10 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
             materials.add(m)
             this.preprocessMaterial(m)
         }
+        const camera = this.camera
         this.scene.traverse((object) => {
-            if (!object.visible) return
+            // three draws only the objects in the layers of the camera (like the widget stage, ViewerRenderManager.widgetStage)
+            if (!object.visible || !object.layers.test(camera.layers)) return
             objects.add(object)
             const material = this.preprocessObject(object)
             if (!material) return

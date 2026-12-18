@@ -173,6 +173,12 @@ viewer.renderManager.screenPass.material.registerMaterialExtensions([extension])
 
 **Live Example:** [Screen Pass Extension](https://threepipe.org/examples/#screen-pass-extension/)
 
+Extensions with a higher `priority` are applied first, so their code runs first at `#glMarker`. The core ones: the
+effects on the scene colour (vignette, grain, chromatic aberration, -50), tone mapping (`TonemapPlugin`, -100), the
+[widget stage](./render-pipeline#widget-stage) (-100.75: the helper widgets over the tone mapped scene), and the outlines
+(-101 and below). A layer that must not be tone mapped but must be under the widgets (like gaussian splats) goes between
+-100 and -100.75.
+
 ## Screen Pass Extension Plugins
 
 For more complex effects that need UI configuration and serialization, you can create a custom screen pass extension plugin using [`AScreenPassExtensionPlugin`](../plugin/AScreenPassExtensionPlugin). This base class provides automatic UI generation, serialization, and integration with the plugin system.

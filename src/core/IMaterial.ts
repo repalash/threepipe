@@ -184,6 +184,10 @@ export interface IMaterialUserData extends IImportResultUserData{
      * {@link renderToGBuffer}), as before. A material that is drawn into the GBuffer always writes its flags.
      * Needs the flags texture (`GBufferPlugin.renderFlagsBuffer`, on by default) and a material that the `GBufferMaterial`
      * draws: one with `allowOverride` true, or a fat line (its `customGBufferMaterial`). Not used with `pluginsDisabled`.
+     *
+     * The helper widgets set it, but by default they are drawn in the widget stage (`ViewerRenderManager.widgetStage`,
+     * `IObject3DUserData.widgetStage`), outside the GBuffer and after tone mapping, so their flags are not needed. It
+     * keeps their colours out of the tone mapping when the stage is off.
      */
     renderToFlags?: boolean
 

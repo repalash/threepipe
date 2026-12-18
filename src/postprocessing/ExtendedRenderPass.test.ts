@@ -44,7 +44,7 @@ function renderer() {
         clear: () => undefined,
         properties: {get: (t: any) => t?.__props ?? {}},
         state: {setScissorTest: () => undefined, bindFramebuffer: () => undefined},
-        getContext: () => ({READ_FRAMEBUFFER: 1, DRAW_FRAMEBUFFER: 2, COLOR_BUFFER_BIT: 4, NEAREST: 5, blitFramebuffer: (...a: number[]) => r.events.push({resolve: a})}),
+        getContext: () => ({READ_FRAMEBUFFER: 1, DRAW_FRAMEBUFFER: 2, COLOR_BUFFER_BIT: 4, NEAREST: 5, blitFramebuffer: (...a: number[]) => r.events.push({resolve: a}), framebufferRenderbuffer: () => undefined}),
         events: [] as any[],
     }
     return r
@@ -162,5 +162,42 @@ describe.each([false, true])('ExtendedRenderPass.transmissionHook (rgbm: %s)', (
         // pixels 1..2 of the 4x4 target, copied before anything reads it (with rgbm, the blend into write)
         expect(r.events[0]).toEqual({resolve: [1, 1, 2, 2, 1, 1, 2, 2, 4, 5]})
         if (rgbm) expect(r.events.slice(1).some((e: any) => e.render === write)).toBe(true)
+    })
+})
+
+describe.each([false, true])('ExtendedRenderPass.onSceneDepth (rgbm: %s)', (rgbm) => {
+
+    test('is called once with the target that holds the depth of the scene, after the scene is drawn', () => {
+        const {p} = pass(rgbm)
+        const r = renderer()
+        const write = new tp.WebGLRenderTarget(4, 4), read = new tp.WebGLRenderTarget(4, 4)
+        const calls: any[] = []
+        p.onSceneDepth = (_: any, target: any) => calls.push({target, renders: r.renders.length})
+        p.render(r, write, read)
+        expect(calls.length).toBe(1)
+        expect(calls[0].target).toBe(read) // the opaque objects are drawn into read, with its depth
+        expect(calls[0].renders).toBe(r.renders.length) // after the last draw of the scene
+    })
+
+    test('with MSAA it is the multisampled opaque target, before it is released', () => {
+        const {p} = pass(rgbm, true)
+        const r = renderer()
+        const write = new tp.WebGLRenderTarget(4, 4), read = new tp.WebGLRenderTarget(4, 4)
+        let target: any
+        p.onSceneDepth = (_: any, t: any) => { target = t }
+        p.render(r, write, read)
+        expect(target.samples).toBe(4)
+        expect(target).not.toBe(read)
+    })
+
+    test('not called when the pass draws with the depth of the GBuffer (zPrepass)', () => {
+        const {p} = pass(rgbm)
+        p.renderManager.zPrepass = true
+        p.renderManager.gbufferTarget = Object.assign(new tp.WebGLRenderTarget(4, 4), {__props: {__webglDepthbuffer: {}}})
+        const r = renderer()
+        let called = false
+        p.onSceneDepth = () => { called = true }
+        p.render(r, new tp.WebGLRenderTarget(4, 4), new tp.WebGLRenderTarget(4, 4))
+        expect(called).toBe(false)
     })
 })

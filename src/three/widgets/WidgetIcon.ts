@@ -19,7 +19,8 @@ import {
 import {createWidgetIconTexture, getWidgetIconTextureSize, widgetIconLayout, WidgetKind, widgetKinds} from './widgetKinds'
 
 /**
- * An unlit material that is drawn on top and is not in the depth passes. It writes only the GBuffer flags of its pixels
+ * An unlit material that is drawn on top and is not in the depth passes. By default it is drawn in the widget stage of
+ * the render manager, after tone mapping. With the stage off, it writes only the GBuffer flags of its pixels
  * (`renderToFlags`, drawn by the GBuffer material of the pass where its texture is not cut), so `toneMapped: false`
  * keeps its colours. `ViewOverridesPlugin` keeps it out of its debug views, as a material of a widget
  */
