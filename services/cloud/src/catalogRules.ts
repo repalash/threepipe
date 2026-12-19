@@ -54,9 +54,10 @@ export const AUTHOR_KINDS = ['person', 'organisation', 'ai'] as const
 /**
  * Facets: tags `prefix:value`. The fixed vocabulary of scripts/sample-assets/facets.mjs (style, setting, era, size,
  * material, palette, category), and the open ones here, whose value is any slug: `rig:` (the skeleton a model has and a
- * clip plays on, e.g. rig:rocketbox-female).
+ * clip plays on, e.g. rig:rocketbox-female) and `kit:` (the kit a model is a piece of, from one maker's set of pieces
+ * that fit together, e.g. kit:kenney-city-kit-roads).
  */
-export const OPEN_FACETS = ['rig'] as const
+export const OPEN_FACETS = ['rig', 'kit'] as const
 export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
     ...FACETS as Record<string, readonly string[]>,
     ...Object.fromEntries(OPEN_FACETS.map(f => [f, null])),
@@ -182,8 +183,9 @@ export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): st
  * here and deploy before its rows are written.
  */
 export const GENERATOR_FOLDERS = [
-    'd985790a6625dea0', // 2026-12-14: the first catalog build (every model returns update)
-    '3b718d36386fb195', // 2026-12-16: update only for the models that change over time (threepipe-webgi#48)
+    // 2026-12-16 (threepipe-webgi#48): update only for the models that change over time. Replaces d985790a6625dea0
+    // (2026-12-14, every model returned update): no row uses it since the switch of 2026-12-18
+    '3b718d36386fb195',
 ]
 
 /**
@@ -204,7 +206,9 @@ export function generatorProblem(g: unknown, folders?: string[]): string {
         return 'metadata.generator.chunks: up to 100 {url, sha256}'
     if (folders) {
         const urls = [o.url as string, ...((o.chunks ?? []) as {url: string}[]).map(c => c.url)]
-        const outside = urls.find(u => !folders.some(f => u.startsWith(f)))
+        // as the browser resolves it: a URL with `..` (or `%2e%2e`) or other parts a URL normalises is refused
+        const normal = (u: string) => { try { return new URL(u).href === u } catch { return false } }
+        const outside = urls.find(u => !normal(u) || !folders.some(f => u.startsWith(f)))
         if (outside) return `metadata.generator: ${outside.slice(0, 200)} is not in a generator folder (${folders.join(', ')}; GENERATOR_FOLDERS in src/catalogRules.ts): /samples would not run it`
     }
     return ''
