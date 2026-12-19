@@ -6,9 +6,9 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- NA
+- The `troika-three-text` peer range is `^0.52.4` (was `>=0.52.4`, which allowed any later, breaking, 0.x version)
 
 ## [0.1.3] - 2025-10-24
 
