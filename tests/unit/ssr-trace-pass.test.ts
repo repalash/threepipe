@@ -31,7 +31,7 @@ test('the trace pass mode has a reflection denoiser and an upsample pass', () =>
 })
 
 test('the reflection-only denoiser settings show in the UI of the reflection denoiser only', async() => {
-    const {SpatioTemporalDenoiser} = await import('../../plugins/webgi-plugins/src/passes/SpatioTemporalDenoiser')
+    const {SpatioTemporalDenoiser} = tp
     const labels = ['History clamp (reflections)', 'Parallax history (reflections)', 'Prefilter radius (reflections)', 'Prefilter max radius (reflections)']
     const hiddenOf = (denoiser: any) => {
         const configs = tp.UiConfigMethods.GetChildren(denoiser.uiConfig)
@@ -188,8 +188,9 @@ test('denoiser: spatial false skips the reflection prefilter and the a-trous fil
     const spies = passes.map(p => vi.spyOn(p, 'render').mockImplementation(() => undefined))
     d.reflectionData = new tp.Texture()
     const raw = new tp.WebGLRenderTarget(4, 4, {count: 2}), output = new tp.WebGLRenderTarget(4, 4)
-    d.render({renderManager: rm}, raw, output, new tp.Texture(), camera, false)
+    const renderer = {renderManager: rm, getRenderTarget: () => null, setRenderTarget: vi.fn()}
+    d.render(renderer, raw, output, new tp.Texture(), camera, false)
     expect(spies.map(s => s.mock.calls.length)).toEqual([1, 1, d.spatialIterations])
-    d.render({renderManager: rm}, raw, output, new tp.Texture(), camera, false, false)
+    d.render(renderer, raw, output, new tp.Texture(), camera, false, false)
     expect(spies.map(s => s.mock.calls.length)).toEqual([1, 2, d.spatialIterations])
 })
