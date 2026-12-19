@@ -225,7 +225,7 @@ denoiser.historyOnStop = 4      // motion history kept when the camera stops
 denoiser.historyClamp = 1.5     // clamp to the neighborhood: mean +- this many deviations (0: off)
 denoiser.parallaxHistory = 2    // shorter history where a glossy reflection and its surface move apart (0: off)
 denoiser.prefilterRadius = 0.5  // blur of the raw reflections in motion, in reflection lobe sizes (0: off)
-denoiser.spatialIterations = 4  // a-trous filter iterations, limited by the roughness (0: off)
+denoiser.spatialIterations = 1  // a-trous filter iterations, limited by the roughness (0: off)
 ```
 
 `denoiser.debugView` shows the raw, temporal, history length or variance buffer instead of the result.
