@@ -97,7 +97,6 @@ export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './renderin
 export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
 export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
 export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
-export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'
@@ -128,7 +127,7 @@ export {DecalsPlugin, type EdgeDecalOptions, type PlaceDecalOptions} from './geo
 export {projectDecalGeometry, edgeBandGeometry, frontSurfaceHit, surfaceMatrix, type ProjectDecalOptions, type EdgeBandOptions} from './geometry/helpers/Decals'
 export {ScreenSpaceDecalsPlugin, ScreenSpaceDecalsPass} from './pipeline/ScreenSpaceDecalsPlugin'
 export {ProjectedDecalsPlugin, packProjectedDecal, MAX_PROJECTED_DECALS, type ProjectedDecalSettings} from './material/ProjectedDecalsPlugin'
-export {hotspotUV, isTilingRow, minAreaRectAxis, convexHull, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
+export {hotspotUV, isTilingRow, minAreaRectAxis, convexHull2D, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'
@@ -147,3 +146,6 @@ export {basicObjectConstraints, type ConstraintPropsTypes, type TConstraintProps
 // ecs
 export {EntityComponentPlugin, ECS, type EntityComponentPluginEventMap} from './extras/EntityComponentPlugin'
 export * from './extras/components/index'
+
+// physics (data components, the IPhysicsPlugin contract and helpers; the engines are plugins: @threepipe/rapier, @threepipe/cannon)
+export * from './physics/index'

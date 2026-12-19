@@ -88,7 +88,8 @@ if (asFolder) {
         const body = f.content ?? fs.readFileSync(f.local)
         return {path: f.remote, sha256: crypto.createHash('sha256').update(body).digest('hex'), size: body.length}
     })
-    folder = await call('POST', '/api/v1/uploads/a/', {files: list})
+    // the same manifest declared again answers the same folder: safe to repeat
+    folder = await call('POST', '/api/v1/uploads/a/', {files: list}, {retry: true})
     const missing = new Set(folder.missing)
     console.log(`a/${folder.id}/: ${folder.existed ? 'there already' : `${missing.size} of ${files.length} files to upload`}`)
     files = files.filter(f => missing.has(f.remote))
@@ -106,6 +107,8 @@ if (drive) {
 }
 
 let done = 0, failed = 0, base = ''
+// a/ files are served under a content-addressed folder (a/<sha256 prefix>/<name>): the server's URL, printed at the end
+const permanent = []
 // s/ b/ p/ and an a/ folder: many files per request (one key check for all); a bigger file, a/, drive:/ and the staff
 // buckets: one PUT per file
 const batched = drive ? [] : files.filter(f => (folder || /^[sbp]\//.test(f.remote)) && size(f) <= BATCH_BYTES)
@@ -119,6 +122,7 @@ const send1 = async({what, send}) => {
     try {
         const res = await send()
         if (!base && res[0]?.url) base = res[0].url.slice(0, res[0].url.length - res[0].path.length) // the files host
+        if (!folder && !drive) for (const r of res) if (r?.path?.startsWith('a/') && r.url) permanent.push(r.url)
         done += res.length
         console.log(`  ${done} / ${files.length}`)
     } catch (e) {
@@ -132,6 +136,7 @@ if (requests.length && !folder) await send1(requests[0])
 await parallel(folder ? requests : requests.slice(1), send1)
 console.log(`${done} of ${files.length} uploaded${failed ? `, ${failed} request(s) failed` : ''}`)
 if (folder) console.log(failed ? `\nRun it again to upload the rest of a/${folder.id}/` : `\nThe folder: ${folder.url}`)
+if (permanent.length) console.log(`\n${permanent.length > 1 ? 'The files' : 'The file'}:\n${permanent.map(u => `  ${u}`).join('\n')}`)
 if (drive) console.log(`\nThe item: ${api}/drive (${drive.folder}, ${drive.name}; private until you share it)`)
 if (flag('--preview') && !failed) {
     const examples = `${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/`
@@ -242,6 +247,26 @@ function batches(list) {
     return out
 }
 
+/**
+ * A request, again after a network error or a 5xx (a 503's Retry-After, else 1, 2, 4 s): 4 tries. Only for requests that
+ * do the same thing when repeated (a file's bytes to its path, an a/ folder's declare).
+ */
+async function withRetry(send) {
+    for (let attempt = 0; ; attempt++) {
+        let res
+        try {
+            res = await send()
+        } catch (e) {
+            if (attempt >= 3) throw e
+            await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
+            continue
+        }
+        if (res.ok || res.status < 500 || attempt >= 3) return res
+        const wait = Number(res.headers.get('retry-after')) || 2 ** attempt
+        await new Promise(r => setTimeout(r, 1000 * Math.min(wait, 30)))
+    }
+}
+
 /** One POST of a group from batches(): each file a part named by its path under the scope. */
 async function uploadMany(group) {
     const scope = scopeOf(group[0].remote)
@@ -249,18 +274,9 @@ async function uploadMany(group) {
     // the part's name: the path under the scope (an a/ folder's files: their remote is that path)
     for (const f of group) form.append(folder ? f.remote : f.remote.slice(scope.length + 1), new Blob([f.content ?? fs.readFileSync(f.local)]), path.basename(f.remote))
     const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/`
-    for (let attempt = 0; ; attempt++) {
-        let res
-        try {
-            res = await fetch(url, {method: 'POST', headers: {authorization: `Bearer ${key}`}, body: form})
-        } catch (e) {
-            if (attempt < 2) continue
-            throw e
-        }
-        if (res.ok) return res.json()
-        if (res.status >= 500 && attempt < 2) continue
-        throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
-    }
+    const res = await withRetry(() => fetch(url, {method: 'POST', headers: {authorization: `Bearer ${key}`}, body: form}))
+    if (res.ok) return res.json()
+    throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
 }
 
 async function upload(f) {
@@ -272,24 +288,15 @@ async function upload(f) {
             : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
     const headers = {authorization: `Bearer ${key}`}
     if (staff || folder || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
-    for (let attempt = 0; ; attempt++) {
-        let res
-        try {
-            res = await fetch(url, {method: 'PUT', headers, body})
-        } catch (e) {
-            if (attempt < 2) continue
-            throw e
-        }
-        if (res.ok) return res.json()
-        if (res.status >= 500 && attempt < 2) continue
-        const text = await res.text()
-        throw new Error(`HTTP ${res.status} ${text.slice(0, 200)}`)
-    }
+    const res = await withRetry(() => fetch(url, {method: 'PUT', headers, body}))
+    if (res.ok) return res.json()
+    throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
 }
 
 /** One JSON call to the API with the key. */
-async function call(method, route, body) {
-    const res = await fetch(api + route, {method, headers: {authorization: `Bearer ${key}`, ...(body ? {'content-type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined})
+async function call(method, route, body, {retry = false} = {}) {
+    const send = () => fetch(api + route, {method, headers: {authorization: `Bearer ${key}`, ...(body ? {'content-type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined})
+    const res = retry ? await withRetry(send) : await send()
     if (!res.ok) usage(`${method} ${route}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
     return res.json()
 }

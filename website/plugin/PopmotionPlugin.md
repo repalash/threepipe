@@ -35,7 +35,7 @@ const anim = popmotion.animateTarget(cube, 'position', {
   to: cube.position.clone().add(new Vector3(0,1,0)),
   duration: 500, // ms
   onComplete: () => isMovedUp = true,
-  onStop: () => throw(new Error('Animation stopped')),
+  onStop: () => { throw new Error('Animation stopped') },
 })
 
 // Alternatively, set the property directly in onUpdate.
@@ -48,7 +48,7 @@ const anim1 = popmotion.animate({
     cube.setDirty()
   },
   onComplete: () => isMovedUp = true,
-  onStop: () => throw(new Error('Animation stopped')),
+  onStop: () => { throw new Error('Animation stopped') },
   onEnd: () => console.log('Animation ended'), // This runs after both onComplete and onStop
 })
 

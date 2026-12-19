@@ -284,6 +284,12 @@ describe('hotspotUV', () => {
         // parallel to (c, s) or to (-s, c)
         expect(Math.max(Math.abs(ax * c + ay * s), Math.abs(-ax * s + ay * c))).toBeCloseTo(1)
     })
+    test('convexHull2D is the 2D hull (convexHull is the 3D one of the physics helpers)', () => {
+        const hull = tp.convexHull2D([[0, 0], [2, 0], [1, 1], [2, 2], [0, 2], [1, 0]])
+        expect(hull.length).toBe(4)
+        expect(tp.convexHull(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]))!.vertices.length / 3).toBe(4)
+    })
+
     test('half float attributes stay half floats (the shape is kept)', () => {
         const box = new BoxGeometry(1, 2, 3)
         const toHalf = (name: string) => {

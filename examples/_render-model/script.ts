@@ -490,8 +490,7 @@ async function render() {
         const seconds = animated ? Math.min(8, Math.max(videoSeconds, clipSeconds)) : videoSeconds
         if (studioKey) {
             // a material: the camera stays and the light turns around the ball (the HDRI and the key light together),
-            // so the highlights sweep over the maps (Palash, 2026-12-05: "light rotate is a good idea, we can render
-            // video with that instead of turntable for mats"). A full turn by default (Palash, 2026-12-07: "Full turn");
+            // so the highlights sweep over the maps. A full turn by default;
             // `lightTurn=<degrees>` below 360 swings the light that far to each side and back instead (the backdrop, lit
             // by the same light, then stays bright). Both loop.
             // The swing slows at its ends like a pendulum (`lightSwing=sine`, default) or keeps one speed and turns back at
