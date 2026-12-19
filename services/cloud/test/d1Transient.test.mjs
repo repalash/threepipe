@@ -18,4 +18,7 @@ test('d1Transient: D1 errors a retry may get past, raw or as teenybase wraps the
     // an HTTP error whose message holds what a user sent (a file named like a D1 error): not one to retry
     assert.equal(d1Transient(new HTTPException(400, {message: 'Network connection lost is not in the manifest of a/0123/'})), false)
     assert.equal(d1Transient(Object.assign(new Error('D1 DB is overloaded'), {status: 400})), false)
+    // teenybase's ProcessError for several D1 errors at once: a status, and the D1 error as its cause
+    assert.equal(d1Transient(Object.assign(new Error('D1Errors - Multiple errors'), {status: 400, cause: new Error('D1_ERROR: D1 DB is overloaded. Too many requests queued.')})), true)
+    assert.equal(d1Transient(Object.assign(new Error('D1Errors - Multiple errors'), {status: 400, cause: new Error('UNIQUE constraint failed')})), false)
 })
