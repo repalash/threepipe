@@ -168,6 +168,8 @@ for (const k of KNOWN) console.log(seen.has(k) ? `\nknown: ${k.why}` : `\nKNOWN 
 // TypeScript. A plugin that isn't built is skipped (the release builds the packages it publishes).
 const THREE_ONLY = [
     {dir: 'plugins/blend-importer', entry: './three', consumer: 'tests/consumer-types/blend-importer-three.ts', threeTypes: ['0.126.0', '0.187.0']},
+    // its peer Rapier (optional in npm's terms: either build of it) is the project's own
+    {dir: 'plugins/rapier', entry: '.', consumer: 'tests/consumer-types/rapier-three.ts', threeTypes: ['0.168.0', '0.187.0'], deps: {'@dimforge/rapier3d-compat': '0.21.0'}},
 ]
 let threeCases = 0
 for (const t of THREE_ONLY) {
@@ -175,7 +177,7 @@ for (const t of THREE_ONLY) {
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
     const typesFile = path.join(dir, pkg.exports[t.entry].types)
     if (!fs.existsSync(typesFile)) {
-        console.log(`skip  ${pkg.name}/${t.entry.slice(2)}: not built`)
+        console.log(`skip  ${t.entry === '.' ? pkg.name : `${pkg.name}/${t.entry.slice(2)}`}: not built`)
         continue
     }
     // every declaration file the entry reaches, by relative import
@@ -193,7 +195,7 @@ for (const t of THREE_ONLY) {
     }
     walk(typesFile)
     threeCases++
-    const label = `${pkg.name}/${t.entry.slice(2)}`
+    const label = t.entry === '.' ? pkg.name : `${pkg.name}/${t.entry.slice(2)}`
     if (threepipeImports.length) {
         console.log(`FAIL  ${label}: its declarations import threepipe, which a plain three.js project doesn't have\n` + threepipeImports.map(e => '      ' + e).join('\n'))
         failed++
@@ -206,7 +208,7 @@ for (const t of THREE_ONLY) {
         const proj = fs.mkdtempSync(path.join(work, 'three-only-'))
         fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify({
             name: 'three-only-consumer', private: true, type: 'module',
-            dependencies: {[pkg.name]: 'file:' + tarball, three: v, '@types/three': v, [tsAlias(ts)]: `npm:typescript@${ts}`},
+            dependencies: {[pkg.name]: 'file:' + tarball, three: v, '@types/three': v, ...t.deps, [tsAlias(ts)]: `npm:typescript@${ts}`},
         }, null, 2))
         fs.copyFileSync(path.join(root, t.consumer), path.join(proj, 'consumer.ts'))
         fs.writeFileSync(path.join(proj, 'tsconfig.json'), JSON.stringify({compilerOptions: {

@@ -1,6 +1,7 @@
 import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
 import {logError} from './env'
+import {GENERATOR_FOLDERS} from './catalogRules'
 import {etagOf, revalidated, sha256} from './page'
 import SAMPLES from './page/samples.html'
 import SAMPLES_SCRIPT from './page/samples.client.js'
@@ -24,16 +25,17 @@ const BASE_HEADERS = {
     'x-frame-options': 'DENY',
 }
 /**
- * Scripts: this origin (the page, ui.js, /samples/lib/), WebAssembly (the decoders), the import map by its hash, and the
- * files host's a/ prefix: a generator module and its chunks, pinned by sha256 in the catalog and checked by the page
- * before it imports them (samples.client.js verifyGenerator; a/ files are never written over);
+ * Scripts: this origin (the page, ui.js, /samples/lib/), WebAssembly (the decoders), the import map by its hash, the
+ * generator folders (GENERATOR_FOLDERS) on the files host: a generator module and its chunks, pinned by sha256 in the
+ * catalog and checked by the page before it imports them (samples.client.js verifyGenerator; a/ files are never written
+ * over), and Cloudflare Web Analytics' beacon (injected by Cloudflare);
  * workers from this origin or a blob (the Draco and Basis decoders' workers, made from their scripts in /samples/lib/);
  * asset files and previews from any https host.
  */
-const policy = (mapHash: string, filesA: string) => [
+const policy = (mapHash: string, generators: string[]) => [
     'default-src \'none\'',
-    // + the files host's a/ (immutable): pinned generator modules, each hashed by the page before it is imported
-    `script-src 'self'${filesA ? ' ' + filesA : ''} 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
+    // + the generator folders (a/, immutable): pinned modules, each hashed by the page before it is imported
+    `script-src 'self'${generators.map(g => ' ' + g).join('')} https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
     'worker-src \'self\' blob:',
     'style-src \'self\'',
     'img-src \'self\' https: data: blob:',
@@ -59,7 +61,9 @@ function samplesPage(c: Context<CloudEnv>) {
         const filesA = c.env.FILES_HOST ? `https://${c.env.FILES_HOST}/a/` : '/_files/a/'
         const html = SAMPLES.replace('<script type="importmap"></script>', () => `<script type="importmap">${map}</script>`)
             .replace('<meta name="files-a" content="">', () => `<meta name="files-a" content="${filesA}">`)
-        return {html, csp: policy(base64(await sha256(map)), c.env.FILES_HOST ? filesA : ''), etag: await etagOf(html), commit: manifest.commit}
+        // locally the files are on this origin ('self')
+        const generators = c.env.FILES_HOST ? GENERATOR_FOLDERS.map(id => `${filesA}${id}/`) : []
+        return {html, csp: policy(base64(await sha256(map)), generators), etag: await etagOf(html), commit: manifest.commit}
     })().catch(e => { page = undefined; throw e })
 }
 

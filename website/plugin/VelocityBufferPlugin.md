@@ -84,7 +84,7 @@ The buffer type affects both memory usage and precision:
 The velocity buffer can be accessed by other plugins or custom effects:
 
 ```typescript
-const velocityBuffer = viewer.getPluginSync(VelocityBufferPlugin)
+const velocityBuffer = viewer.getPlugin(VelocityBufferPlugin)
 
 // Access the render target
 const velocityTarget = velocityBuffer.target

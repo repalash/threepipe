@@ -56,7 +56,7 @@ uiPlugin.setupPluginUi(AnimationObjectPlugin)
 const timelineUiPlugin = viewer.addPluginSync(TimelineUiPlugin)
 uiPlugin.setupPluginUi(TimelineUiPlugin)
 // or show just the uiconfig triggers to create animations, and manage using custom UI.
-timelineUiPlugin.showTriggers(true)
+animPlugin.showTriggers(true)
 ```
 
 With this basic setup, you can start creating animations for any object or property in the viewer. 
