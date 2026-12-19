@@ -196,3 +196,17 @@ test('a new uniform object for a name changes the cache key, so the materials bi
     c.register(envProvider('a', 1, {uniforms: {aScale: {value: 1}}}))
     expect(ext.computeCacheKey(material)).not.toBe(key2)
 })
+
+test('new shader code of a provider changes the cache key', () => {
+    const c = GIComposer.Get(mockViewer())
+    const material = new tp.PhysicalMaterial()
+    const ext = c.materialExtension
+    const a = envProvider('a', 1)
+    c.register(a)
+    const key = ext.computeCacheKey(material)
+    c.setDirty()
+    expect(ext.computeCacheKey(material)).toBe(key)
+    a.fragmentSample = 'giEnvSample = vec4(vec3(1.0), 1.0);'
+    c.setDirty()
+    expect(ext.computeCacheKey(material)).not.toBe(key)
+})

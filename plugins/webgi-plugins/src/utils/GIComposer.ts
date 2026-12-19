@@ -56,9 +56,10 @@ export class GIComposer {
     private _providers: GIEnvProvider[] = []
     // uniforms of all providers, updated in place
     private _uniforms: NonNullable<MaterialExtension['extraUniforms']> = {}
-    // last uniform object of each name, the materials bind them only when compiling
+    // last uniform object of each name and last code of each provider, the materials take them only when compiling
     private _bound = new Map<string, unknown>()
-    private _uniformsGen = 0
+    private _code = new Map<string, string>()
+    private _gen = 0
 
     private constructor(private _viewer: ThreeViewer) {}
 
@@ -95,7 +96,12 @@ export class GIComposer {
             if (this._bound.has(k) && this._bound.get(k) !== u) changed = true
             this._bound.set(k, u)
         }
-        if (changed) this._uniformsGen++ // recompile to bind the new objects
+        for (const p of this._providers) {
+            const code = [p.fragmentPars, p.fragmentSample, p.fragmentOcclusion, p.vertexPars, p.vertexMain].join('\n')
+            if (this._code.has(p.id) && this._code.get(p.id) !== code) changed = true
+            this._code.set(p.id, code)
+        }
+        if (changed) this._gen++ // recompile with the new uniforms or code
         this.materialExtension.setDirty?.()
         this._viewer.setDirty()
     }
@@ -186,7 +192,7 @@ reflectedLight.indirectSpecular *= giSpecVisibility;
                 if (p.onObjectRender && p.isActive() && (!p.appliesTo || p.appliesTo(material))) p.onObjectRender(object, material, renderer)
             }
         },
-        computeCacheKey: (material) => 'gic' + this._uniformsGen + JSON.stringify(this._active(material as IMaterial).map(p => [p.id,
+        computeCacheKey: (material) => 'gic' + this._gen + JSON.stringify(this._active(material as IMaterial).map(p => [p.id,
             (p.includesOcclusion?.() ? 'o' : '') + (p.includesBounce?.() ? 'b' : '') + (p.specularOcclusion?.() ? 's' : '') +
             (p.fragmentSample ? 'e' : '') + (p.fragmentOcclusion ? 'v' : ''), p.cacheKey?.() ?? ''])),
         uuid: 'GIComposer',
