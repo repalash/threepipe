@@ -485,7 +485,7 @@ void main() {
      * @param normalDepth - this frame's G-buffer depth/normal texture, copied for the next frame
      * @param camera - the camera that rendered the G-buffer
      * @param staticFrame - true when nothing changed since the last frame, so no reprojection is needed
-     * @param spatial - false skips the spatial filter (the output is the temporal accumulation)
+     * @param spatial - false skips the spatial filters and the prefilter
      * @param gradient - temporal gradient of the signal: rgb = change since the last frame in the units of raw, a = level
      * @param useHistory - false ignores the history for this frame (it is written as usual, so the next frame can use it)
      * @returns whether a valid history of this camera existed at the start of this frame (false on its first frame,
@@ -518,7 +518,7 @@ void main() {
         // low-noise signal. Still frames accumulate the raw reflections, so a still image converges without the blur.
         let temporalInput = raw
         let reflectionData = this.reflectionData
-        if (this.prefilterPass && this.prefilterRadius > 0 && !staticFrame && reflectionData) {
+        if (spatial && this.prefilterPass && this.prefilterRadius > 0 && !staticFrame && reflectionData) {
             const prefiltered = this._createPrefiltered(rm)
             const pu = this.prefilterPass.uniforms
             camera.updateShaderProperties(this.prefilterPass.material)
