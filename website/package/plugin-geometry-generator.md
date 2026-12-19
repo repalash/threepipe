@@ -4,8 +4,8 @@ prev:
     link: './plugin-configurator'
 
 next: 
-    text: '@threepipe/plugin-gltf-transform'
-    link: './plugin-gltf-transform'
+    text: '@threepipe/mesh-kernel'
+    link: './mesh-kernel'
 
 aside: false
 ---

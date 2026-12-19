@@ -7,7 +7,8 @@
             "@threepipe/rapier/plugin": ["../plugins/rapier/dist/plugin"],
             "@threepipe/cannon": ["../plugins/cannon/dist"],
             "@threepipe/plugin-*": ["../plugins/*/dist"],
-            "@threepipe/plugins-*": ["../plugins/*/dist"]
+            "@threepipe/plugins-*": ["../plugins/*/dist"],
+            "@threepipe/mesh-kernel": ["../plugins/mesh-kernel/dist"]
         },
     },
 }
