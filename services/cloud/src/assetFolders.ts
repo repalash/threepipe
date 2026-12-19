@@ -3,8 +3,9 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex, sha256Hex} from './env'
 import {assertScope, isStaff, requireUserAndScope} from './auth'
-import {contentTypeFor, formFiles, inParallel, putStreamed, uploadSize} from './uploads'
-import {ASSET_FOLDER_DECLARES_DAILY, ASSET_FOLDER_FILES, ASSET_FOLDER_ID_HEX, ASSET_FOLDER_MANIFEST_BYTES, ASSET_FOLDER_REMOVE_BATCH, UPLOAD_MAX_BYTES, sizeText} from './limits'
+import {contentTypeFor, formFiles, inParallel, putStreamed} from './uploads'
+import {uploadSource} from './parts'
+import {ASSET_FOLDER_DECLARES_DAILY, ASSET_FOLDER_FILES, ASSET_FOLDER_ID_HEX, ASSET_FOLDER_MANIFEST_BYTES, ASSET_FOLDER_REMOVE_BATCH, UPLOAD_FILE_MAX_BYTES, sizeText} from './limits'
 import {purgeCache, scopeTag} from './cache'
 
 /**
@@ -53,7 +54,7 @@ function manifestOf(files: unknown): {text: string, entries: Entry[]} {
         const path = segs.join('/')
         const sha256 = typeof f.sha256 === 'string' ? f.sha256.toLowerCase() : ''
         if (!/^[0-9a-f]{64}$/.test(sha256)) throw new HTTPException(400, {message: `${path}: sha256 is the hex sha256 of the file`})
-        if (!Number.isSafeInteger(f.size) || f.size! < 0 || f.size! > UPLOAD_MAX_BYTES) throw new HTTPException(400, {message: `${path}: size is its bytes, up to ${sizeText(UPLOAD_MAX_BYTES)}`})
+        if (!Number.isSafeInteger(f.size) || f.size! < 0 || f.size! > UPLOAD_FILE_MAX_BYTES) throw new HTTPException(400, {message: `${path}: size is its bytes, up to ${sizeText(UPLOAD_FILE_MAX_BYTES)}`})
         if (seen.has(path)) throw new HTTPException(400, {message: `${path} appears twice`})
         seen.add(path)
         return {path, sha256, size: f.size!, bytes: enc.encode(path)}
@@ -191,24 +192,23 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         return c.json({files: stored})
     })
 
-    // one file of a declared folder (a file too big for the many-files request), streamed
+    // one file of a declared folder (a file too big for the many-files request), streamed; a bigger one in parts (src/parts.ts)
     app.put('/api/v1/uploads/a/:id{[0-9a-f]+}/:path{.+}', async(c) => {
         const {id, user, files} = await folderOf(c)
         const want = entryOf(files, id, c.req.param('path'))
         const key = `a/${id}/${want.path}`
-        const size = uploadSize(c)
-        if (size !== want.size) throw new HTTPException(400, {message: `${want.path}: ${size} bytes, the manifest says ${want.size}`})
+        const src = await uploadSource(c, user)
+        if (src.size !== want.size) throw new HTTPException(400, {message: `${want.path}: ${src.size} bytes, the manifest says ${want.size}`})
         // as for a/ files: the sha256 is sent, so a file that is there already is answered without reading the body
         const given = (c.req.header('x-content-sha256') || '').toLowerCase()
         if (!/^[0-9a-f]{64}$/.test(given)) throw new HTTPException(400, {message: 'send x-content-sha256: <hex sha256 of the file>'})
         if (given !== want.sha256) throw new HTTPException(400, {message: `${want.path}: x-content-sha256 is not the manifest's sha256`})
-        const body = c.req.raw.body
-        if (!body) throw new HTTPException(400, {message: 'empty body'})
         // there already: answered before the body is read
         const head = await c.env.CLOUD_BUCKET.head(key)
         if (head) return c.json(await existingFile(c, key, want, head))
+        if (src.start) return c.json(await src.start())
         // R2 checks the bytes against the manifest's sha256 as it stores them: other bytes are never at the public key
-        const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, key, body, size, {
+        const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, key, await src.body(), src.size, {
             httpMetadata: {contentType: contentTypeFor(key)},
             customMetadata: {owner: user.id, sha256: want.sha256, folder: '1'},
             sha256: want.sha256,
@@ -217,7 +217,7 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         if (mismatch) throw new HTTPException(400, {message: `${want.path}: the bytes do not match the manifest's sha256`})
         if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
         c.header('etag', stored.httpEtag)
-        return c.json({url: fileUrl(c, key), path: key, size, sha256, etag: stored.httpEtag})
+        return c.json({url: fileUrl(c, key), path: key, size: src.size, sha256, etag: stored.httpEtag})
     })
 
     // staff remove a whole folder: a tombstone at every path of its manifest (uploaded or not), a purge of its tag.
