@@ -123,6 +123,7 @@ test('interaction-prompt-plugin', async({page}) => expect(page).toHaveTitle('Int
 test('js-image-data-test', async({page}) => expect(page).toHaveTitle('JS ImageData test'))
 test('line-helper-widget', async({page}) => expect(page).toHaveTitle('Line Helper Widget'))
 test('loading-screen-plugin', async({page}) => expect(page).toHaveTitle('Loading Screen Plugin'))
+test('hotspot-uv-plugin', async({page}) => expect(page).toHaveTitle('Hotspot UV Plugin'))
 test('meshopt-simplify-modifier-plugin', async({page}) => expect(page).toHaveTitle('MeshOpt Simplify Modifier Plugin'))
 test('model-viewer', async({page}) => expect(page).toHaveTitle('Model Viewer Sample'))
 // test('monkey-type-3d', async({page}) => expect(page).toHaveTitle('Monkey Type 3D'))
