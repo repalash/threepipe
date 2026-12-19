@@ -13,10 +13,10 @@ export const BUCKET_FOLDER_TAGS = {demos: 'demo', minimal: 'minimal', tests: 'te
 // Provenance: tmp/cloud-catalog-review (2026-12-14), from the files' own data (node names, Sketchfab download extras,
 // byte-identical copies) and their sources' credits. A source is where the maker publishes the asset under its licence
 // (khronos, threejs, sketchfab), as for the other sources; the makers are the authors. Entries without a source are
-// threepipe's own: temple-lines, lights-only-env and the bump map test CC-BY-4.0 (Palash, 2026-12-14); the makers of
+// threepipe's own: temple-lines, lights-only-env and the bump map test CC-BY-4.0; the makers of
 // webgi-classic-watch, car-scene and engine-ssr-compressed are not traced, and they stay listed with no licence, as the
-// doubtful licences (DamagedHelmet, Sponza, SpecGlossVsMetalRough, kira) stay as their sources state them ("keep unknown,
-// don't hide"); only the byte copies are hidden.
+// doubtful licences (DamagedHelmet, Sponza, SpecGlossVsMetalRough, kira) stay as their sources state them, listed, not
+// hidden; only the byte copies are hidden.
 const KHRONOS = 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models'
 const HANSALEX = {source: 'sketchfab', license: 'CC-BY-4.0', source_url: 'https://sketchfab.com/3d-models/s2wt-kamdo-industrial-divinities-f503b70ac05e49a38c81100d71599a1b',
     authors: [{name: 'Hansalex', role: 'author', kind: 'person', url: 'https://sketchfab.com/Hansalex'},

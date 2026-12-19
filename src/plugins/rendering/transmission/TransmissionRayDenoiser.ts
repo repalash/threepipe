@@ -99,12 +99,8 @@ export class TransmissionRayDenoiser {
 
     private readonly _quad = new FullScreenQuad()
     private _spatial?: WebGLRenderTarget
-    private _history: WebGLRenderTarget[] = []
-    private _current = 0
-    private _hasHistory = false
-    private _lastCameraUuid = ''
-    private readonly _lastSize = new Vector2()
-    private readonly _lastProjectionView = new Matrix4()
+    // the history of each camera, by camera uuid (as SpatioTemporalDenoiser)
+    private readonly _views = new Map<string, TransmissionRayView>()
 
     constructor(private readonly _renderer: RenderManager) {
         const common = {
@@ -145,7 +141,7 @@ export class TransmissionRayDenoiser {
                 tHistory: {value: null},
                 tHistoryVariance: {value: null},
                 inverseViewMatrix: {value: new Matrix4()},
-                lastProjectionViewMatrix: {value: this._lastProjectionView},
+                lastProjectionViewMatrix: {value: new Matrix4()},
                 historyValid: {value: false},
                 staticFrame: {value: false},
                 historyMax: {value: 0.97},
@@ -197,18 +193,44 @@ export class TransmissionRayDenoiser {
         return t
     }
 
-    private _createTargets() {
-        if (this._spatial) return
-        this._spatial = this._target('transmissionRaySpatial', 2)
-        this._history = [this._target('transmissionRayHistoryA', 2), this._target('transmissionRayHistoryB', 2)]
-        this._hasHistory = false
+    private _createView(): TransmissionRayView {
+        return {
+            history: [this._target('transmissionRayHistoryA', 2), this._target('transmissionRayHistoryB', 2)],
+            current: 0, hasHistory: false, size: new Vector2(), lastProjectionView: new Matrix4(),
+        }
     }
 
     /**
      * Clears the history, so the next frame starts without temporal data.
+     * @param camera - only the history of this camera; all cameras without it
      */
-    reset() {
-        this._hasHistory = false
+    reset(camera?: ICamera) {
+        if (camera) {
+            const view = this._views.get(camera.uuid)
+            if (view) view.hasHistory = false
+        } else this._views.forEach(v => v.hasHistory = false)
+    }
+
+    /**
+     * Frees the history of a camera (for example one that stopped rendering). It starts over if the camera renders again.
+     */
+    disposeView(camera: ICamera | string) {
+        const uuid = typeof camera === 'string' ? camera : camera.uuid
+        const view = this._views.get(uuid)
+        if (!view) return
+        this._disposeView(view)
+        this._views.delete(uuid)
+    }
+
+    private _disposeView(view: TransmissionRayView) {
+        for (const t of view.history) this._renderer.disposeTarget(t as any)
+    }
+
+    /**
+     * Uuids of the cameras that have a history.
+     */
+    get viewCameras(): string[] {
+        return [...this._views.keys()]
     }
 
     private _draw(renderer: WebGLRenderer, material: Material, target: WebGLRenderTarget) {
@@ -234,13 +256,17 @@ export class TransmissionRayDenoiser {
      */
     render(renderer: WebGLRenderer, raw: WebGLRenderTarget, output: WebGLRenderTarget, normalDepth: Texture, camera: ICamera,
         staticFrame: boolean, exitAlphaScale: number): void {
-        this._createTargets()
+        if (!this._spatial) this._spatial = this._target('transmissionRaySpatial', 2)
+        let view = this._views.get(camera.uuid)
+        if (!view) {
+            view = this._createView()
+            this._views.set(camera.uuid, view)
+        }
         const lastTarget = renderer.getRenderTarget()
         const w = raw.width, h = raw.height
-        if (this._lastSize.x !== w || this._lastSize.y !== h || camera.uuid !== this._lastCameraUuid) {
-            this._hasHistory = false
-            this._lastSize.set(w, h)
-            this._lastCameraUuid = camera.uuid
+        if (view.size.x !== w || view.size.y !== h) {
+            view.hasHistory = false
+            view.size.set(w, h)
         }
         const frame = this._renderer.totalFrameCount % 4096
         const spatial = this._spatial!
@@ -261,7 +287,7 @@ export class TransmissionRayDenoiser {
         this._draw(renderer, sm, spatial)
 
         // 2. temporal
-        const cur = this._history[this._current], prev = this._history[this._current ^ 1]
+        const cur = view.history[view.current], prev = view.history[view.current ^ 1]
         const tm = this.temporalMaterial, tu = tm.uniforms
         this._setCommon(tm, camera, normalDepth, w, h)
         tu.tSpatial.value = spatial.textures[0]
@@ -269,7 +295,8 @@ export class TransmissionRayDenoiser {
         tu.tHistory.value = prev.textures[0]
         tu.tHistoryVariance.value = prev.textures[1]
         tu.inverseViewMatrix.value.copy(camera.cameraObject.matrixWorld)
-        tu.historyValid.value = this._hasHistory && this.temporalEnabled
+        tu.lastProjectionViewMatrix.value.copy(view.lastProjectionView)
+        tu.historyValid.value = view.hasHistory && this.temporalEnabled
         tu.staticFrame.value = staticFrame
         tu.historyMax.value = this.historyMax
         this._draw(renderer, tm, cur)
@@ -291,22 +318,30 @@ export class TransmissionRayDenoiser {
 
         // state for the next frame
         const cam = camera.cameraObject
-        this._lastProjectionView.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-        this._current ^= 1
-        this._hasHistory = true
+        view.lastProjectionView.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+        view.current ^= 1
+        view.hasHistory = true
         renderer.setRenderTarget(lastTarget)
     }
 
     dispose() {
         const r = this._renderer
         if (this._spatial) r.disposeTarget(this._spatial as any)
-        for (const t of this._history) r.disposeTarget(t as any)
+        this._views.forEach(v => this._disposeView(v))
+        this._views.clear()
         this._spatial = undefined
-        this._history = []
-        this._hasHistory = false
         this.spatialMaterial.dispose()
         this.temporalMaterial.dispose()
         this.bilateralMaterial.dispose()
         this._quad.dispose()
     }
+}
+
+// The history of one camera.
+interface TransmissionRayView {
+    history: WebGLRenderTarget[] // ping-pong: [current] is written this frame, the other one is read
+    current: number
+    hasHistory: boolean
+    size: Vector2 // size of the raw target in the last frame
+    lastProjectionView: Matrix4 // the camera's projection-view matrix in the last frame (the reprojection)
 }
