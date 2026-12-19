@@ -238,6 +238,7 @@ export default defineConfig({
           {text: 'Extra Importers Plugins', link: 'package/plugins-extra-importers'},
           {text: 'Network Plugin', link: 'package/plugin-network'},
           {text: 'Cloud Plugin (feedback, sign-in, drive)', link: 'package/plugin-cloud'},
+          {text: 'Agent Socket Plugin (AI agents, MCP Apps)', link: 'package/plugin-agent-socket'},
           {text: 'Blend Importer Plugin', link: 'package/plugin-blend-importer'},
           {text: 'Gaussian Splatting Plugin', link: 'package/plugin-gaussian-splatting'},
           {text: 'svg-renderer Plugin', link: 'package/plugin-svg-renderer'},
