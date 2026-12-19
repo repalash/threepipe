@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { chromium as playwright } from 'playwright';
 import sharp from 'sharp';
 import { fixture, makeProject, run, SRC } from './utils.mjs';
 
@@ -169,6 +170,23 @@ describe('browser renderer', () => {
     ok(await run(dir, fixture('cube.gltf'), '--renderer', 'browser', '--snapshot', 'b.png', '-o', 'b.glb', '-W', '160', '-H', '120', '--samples', '2', '--env-map', 'env.hdr', '--transparent'));
     expect(await covered('b.png')).toBeGreaterThan(0.05);
     expect(readFileSync(join(dir, 'b.glb')).subarray(0, 4).toString()).toBe('glTF');
+  });
+
+  test.skipIf(!chromium || !existsSync(chromium))('--browser-url renders in a running browser, which runs on', async () => {
+    const server = await playwright.launchServer({ executablePath: chromium, args: ['--enable-unsafe-swiftshader'] });
+    try {
+      for (const name of ['r1', 'r2']) {
+        const { stdout } = ok(await run(dir, fixture('cube.gltf'), '--browser-url', server.wsEndpoint(), '--snapshot', `${name}.png`, '-o', `${name}.glb`, '-W', '64', '-H', '64', '--samples', '1', '--env-map', 'env.hdr', '--transparent', '--json'));
+        expect(JSON.parse(stdout)).toMatchObject({ renderer: 'browser', gpu: expect.any(String), output: { path: `${name}.glb` } });
+        expect(await covered(`${name}.png`)).toBeGreaterThan(0.05);
+      }
+    } finally { await server.close(); }
+  });
+
+  test('--browser-url tells when it cannot connect', async () => {
+    const { code, stderr } = await run(dir, fixture('cube.gltf'), '--snapshot', 'no.png', '--browser-url', 'ws://127.0.0.1:9/');
+    expect(code).toBe(1);
+    expect(stderr).toContain('Cannot connect to the browser');
   });
 
   // The viewer config in a GLB names the render manager it was saved with

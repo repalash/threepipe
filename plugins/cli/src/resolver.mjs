@@ -14,7 +14,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const SRC = new URL('./', import.meta.url).href;
-const OWN = /^(three|threepipe|@threepipe\/[\w-]+|webgpu|@drawcall\/webgpu|sharp)(\/|$)/;
+const OWN = /^(three|threepipe|@threepipe\/[\w-]+|webgpu|@drawcall\/webgpu|sharp|playwright)(\/|$)/;
 const evals = new Map();
 let installed = false;
 

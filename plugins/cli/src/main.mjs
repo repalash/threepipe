@@ -68,6 +68,7 @@ program
   .option('--no-sandbox', 'Unrestricted file access')
   .addOption(new Option('--renderer <type>', 'webgpu: in Node.js. browser: threepipe with all its effects, in Chromium. none: no rendering').choices(['webgpu', 'browser', 'none']).default('webgpu'))
   .addOption(new Option('--webgpu <package>', 'The npm package that provides WebGPU').choices(['@drawcall/webgpu', 'webgpu']).env('THREEPIPE_WEBGPU'))
+  .addOption(new Option('--browser-url <ws-url>', 'Render in a running Playwright server (implies --renderer browser)').env('THREEPIPE_BROWSER_URL'))
   .option('--headed', 'Show browser window (browser renderer only)')
   .option('--keep-alive', 'Don\'t dispose after operations (future: REPL)')
   .addOption(new Option('--log-level <level>', 'Log verbosity').choices(['error', 'warn', 'info', 'verbose', 'debug']).default('info'))

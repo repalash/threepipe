@@ -51,6 +51,14 @@ npm install -g playwright && npx playwright install chromium
 threepipe model.glb --snapshot --renderer browser --ssao --ground
 ```
 
+The browser can also be one that already runs, like a Playwright server on a machine with a GPU. The files go through the connection, so nothing has to be shared or served. Both sides need the same Playwright version.
+
+```bash
+threepipe model.glb --snapshot --browser-url ws://gpu-machine:3000/   # or THREEPIPE_BROWSER_URL
+```
+
+`THREEPIPE_BROWSER_HEADERS` holds headers for the connection, as JSON. With `--json`, `gpu` names the GPU that rendered.
+
 ## Inspect and convert
 
 ```bash

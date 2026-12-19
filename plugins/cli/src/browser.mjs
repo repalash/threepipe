@@ -171,12 +171,22 @@ async function setupFileRoutes(page, routePrefix, baseDir, { sandbox, allowedFil
 // ─── Public API ─────────────────────────────────────────────────────────────
 
 /**
- * Launch a Playwright Chromium browser.
+ * Launch a Playwright Chromium browser, or connect to a running one: a Playwright server (`playwright run-server`,
+ * `launchServer()`), also on another machine, like one with a GPU. All files go through the connection.
+ * @param {{headed?: boolean, browserUrl?: string}} opts
  */
 export async function launchBrowser(opts = {}) {
   if (!_chromium) {
     const pw = await requireOptional('playwright');
     _chromium = pw.chromium;
+  }
+  if (opts.browserUrl) {
+    // a server behind a proxy or in a container's host may ask for headers, like Host
+    const headers = process.env.THREEPIPE_BROWSER_HEADERS ? JSON.parse(process.env.THREEPIPE_BROWSER_HEADERS) : undefined;
+    const browser = await _chromium.connect(opts.browserUrl, { headers, timeout: 15000 }).catch(error => {
+      throw new Error(`Cannot connect to the browser of --browser-url. Its Playwright has to be the same version as the one here.\n${error.message.split('\n').slice(0, 6).join('\n')}`);
+    });
+    return { browser, close: () => browser.close() }; // closes what this connection opened; the server runs on
   }
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || await detectAlpineChromium();
   const browser = await _chromium.launch({
@@ -308,7 +318,8 @@ export async function runCommandInBrowser(browser, opts = {}) {
   const userScript = opts.evalCode || (opts.scriptFile ? readFileSync(opts.scriptFile, 'utf8') : null);
   const isExec = !!userScript;
 
-  const page = await browser.newPage({ viewport: { width, height } });
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
   await setupPage(page, { ...opts, exec: isExec });
 
   // threepipe and three, from where Node finds them (also linked ones): code of the CLI, so not through the sandbox.
@@ -376,7 +387,8 @@ export async function runCommandInBrowser(browser, opts = {}) {
     pendingDownloads.push(p);
   });
 
-  const result = await runInBrowser(page, opts, {
+  // without the browser's URL: it can hold a token, and scripts run in the page
+  const result = await runInBrowser(page, { ...opts, browserUrl: undefined }, {
     width, height, timeout,
     script: userScript,
   });
@@ -395,7 +407,15 @@ export async function runCommandInBrowser(browser, opts = {}) {
     sandboxWrite(resolve(opts.snapshotPath), buf);
   }
 
-  await page.close();
+  // The GPU that rendered, to tell a real one from software
+  const gpu = await page.evaluate(() => {
+    const gl = document.getElementById('canvas')?.getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
+  }).catch(() => null);
+  if (gpu) globalThis.__cliResult = { ...globalThis.__cliResult, gpu };
+
+  // the caller closes the browser, and the page with it
   return result;
 }
 

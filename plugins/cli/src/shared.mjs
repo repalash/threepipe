@@ -141,13 +141,14 @@ export function buildCliConfig(opts) {
     seed: opts.seed,
 
     // meta
-    renderer: opts.renderer ?? 'webgpu',
+    renderer: opts.browserUrl ? 'browser' : opts.renderer ?? 'webgpu',
     webgpu: opts.webgpu,
     sandbox: opts.sandbox,
     logLevel: opts.logLevel ?? 'info',
     verbose: (opts.logLevel === 'verbose' || opts.logLevel === 'debug'),
     json: opts.json ?? false,
     headed: opts.headed ?? false,
+    browserUrl: opts.browserUrl,
     keepAlive: opts.keepAlive ?? false,
     autoInstall: opts.autoInstall ?? false,
     cwd: process.cwd(),
@@ -230,7 +231,7 @@ export async function runCommand() {
 /** Browser: launch Playwright, run everything in page. */
 async function runBrowser(cfg) {
   const { launchBrowser, runCommandInBrowser } = await import('./browser.mjs');
-  const { browser, close } = await launchBrowser({ headed: cfg.headed });
+  const { browser, close } = await launchBrowser({ headed: cfg.headed, browserUrl: cfg.browserUrl });
   try {
     const result = await runCommandInBrowser(browser, cfg);
     if (result.exitCode) {
