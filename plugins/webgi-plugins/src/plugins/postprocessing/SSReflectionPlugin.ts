@@ -19,15 +19,17 @@ import {
     matDefineBool,
     TransmissionBlurPass,
     MaterialExtension,
-    onChange,
     Matrix3,
     Matrix4,
+    onChange,
     PhysicalMaterial,
     PipelinePassPlugin,
     ProgressivePlugin,
+    renderableHdrType,
     serialize,
     shaderReplaceString,
     shaderUtils,
+    SpatioTemporalDenoiser,
     SSAAPlugin,
     Texture,
     TextureDataType,
@@ -57,9 +59,7 @@ import ssrShaderMain from './shaders/ssreflectionMain.glsl'
 import ssrUpsample from './shaders/ssreflectionUpsample.glsl'
 import {getShaders} from "../../utils/shaders";
 import {VelocityBufferPlugin} from "../buffer/VelocityBufferPlugin";
-import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
 import {writesGBuffer} from '../../utils/writesGBuffer'
-import {renderableHdrType} from '../../utils/renderableHdrType'
 
 export type SSReflectionPluginTarget = WebGLRenderTarget
 
@@ -878,7 +878,6 @@ ${getShaders().ssReflection}
         if (this._gbufferUnpackExtension === extension) return
         const old = this._gbufferUnpackExtension
         if (old) this.material.unregisterMaterialExtensions([old])
-        this.denoiser.setGBufferUnpackExtension(extension, old)
         if (old) this.upsamplePass?.material.unregisterMaterialExtensions([old])
         if (extension) this.upsamplePass?.material.registerMaterialExtensions([extension])
         this._gbufferUnpackExtension = extension

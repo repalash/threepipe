@@ -65,5 +65,5 @@ await anim.promise
 transformAnim.setTransform(model, 'top')
 
 // await directly.
-await transformAnim.animateToTransform(model, 'up', 1000)?.promise
+await transformAnim.animateTransform(model, 'up', 1000)?.promise
 ```

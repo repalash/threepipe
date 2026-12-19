@@ -5,7 +5,7 @@ import {assertScope, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {
-    ADMIN_STATUSES, authorsProblem, generatorProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
+    ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
     LinkFile, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, VARIANT,
 } from './catalogRules'
 
@@ -112,6 +112,13 @@ async function requireCatalogAdmin(c: Context<CloudEnv>) {
     assertScope(user)
     if (user.role !== 'admin') throw new HTTPException(403, {message: 'admins only'})
 }
+/** Whether the request is an admin's (requireCatalogAdmin passes); an anonymous request is not, without a database read */
+async function isCatalogAdmin(c: Context<CloudEnv>) {
+    if (!sentCredentials(c.req.raw)) return false
+    return requireCatalogAdmin(c).then(() => true, () => false)
+}
+/** A pending asset (sent, not reviewed) is an admin's to see: anyone else gets the answer of no such asset */
+const PENDING = 'pending'
 /** The status filter of a list: ok by default; hidden, pending and all for admins only */
 async function statusFilter(c: Context<CloudEnv>) {
     const status = c.req.query('status') ?? 'ok'
@@ -256,8 +263,11 @@ const FILES_SQL = `SELECT ${FILE.join(', ')} FROM threepipe_asset_files WHERE as
 const TAGS_SQL = 'SELECT tag FROM threepipe_asset_tags WHERE asset = ? ORDER BY tag'
 /** an asset's parts, in the order written; an asset has at most PARTS_MAX (the write refuses more) */
 const PARTS_SQL = `SELECT ${PART.filter(k => k !== 'asset').join(', ')} FROM threepipe_asset_parts WHERE asset = ? ORDER BY rowid`
-const LINKS_SQL = 'SELECT relation, to_asset AS asset FROM threepipe_asset_links WHERE from_asset = ? LIMIT 500'
-const USED_BY_SQL = 'SELECT relation, from_asset AS asset FROM threepipe_asset_links WHERE to_asset = ? LIMIT 500'
+// the links of an asset, without the pending assets at their other end
+const LINKS_SQL = `SELECT l.relation, l.to_asset AS asset FROM threepipe_asset_links l LEFT JOIN threepipe_assets a ON a.key = l.to_asset
+    WHERE l.from_asset = ? AND (a.status IS NULL OR a.status != '${PENDING}') LIMIT 500`
+const USED_BY_SQL = `SELECT l.relation, l.from_asset AS asset FROM threepipe_asset_links l LEFT JOIN threepipe_assets a ON a.key = l.from_asset
+    WHERE l.to_asset = ? AND (a.status IS NULL OR a.status != '${PENDING}') LIMIT 500`
 // each reads one index from start to end, in its order (kind, source, status first), with no table rows
 const SUMMARY_SQL = [
     'SELECT kind AS k, SUM(status = \'ok\') AS n FROM threepipe_assets GROUP BY kind',
@@ -340,7 +350,8 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         let pick = await cache?.match(cacheKey).then(r => r?.json<LinkPick>()).catch(() => undefined)
         if (!pick) {
             const db = c.env.PRIMARY_DB
-            const [asset, files] = await db.batch([db.prepare('SELECT url FROM threepipe_assets WHERE key = ?').bind(key),
+            // a pending asset has no link yet: the pick is shared by everyone in the data centre
+            const [asset, files] = await db.batch([db.prepare(`SELECT url FROM threepipe_assets WHERE key = ? AND status != '${PENDING}'`).bind(key),
                 db.prepare('SELECT format, variant, version, resolution, lod, url, is_default FROM threepipe_asset_files WHERE asset = ? ORDER BY rowid').bind(key)])
             const a = asset.results[0] as {url: string} | undefined
             const list = files.results as unknown as LinkFile[]
@@ -348,8 +359,9 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             const url = !a ? undefined : nothingAsked ? list.find(f => f.is_default && f.url)?.url ?? a.url : pickFile(list, want)?.url ?? undefined
             pick = url ? {url} : !a ? {miss: 'asset'} : {miss: 'file', files: list.filter(f => f.url).map(f => ({format: f.format,
                 ...f.variant ? {variant: f.variant} : {}, ...f.version ? {version: f.version} : {}, res: f.resolution, lod: f.lod}))}
+            // tagged: a catalog write's purge (or POST /api/v1/catalog/purge) drops the pick too
             c.executionCtx.waitUntil(cache?.put(cacheKey, new Response(JSON.stringify(pick), {headers: {'content-type': 'application/json',
-                'cache-control': `max-age=${'url' in pick ? LINK_TTL : LINK_MISS_TTL}`}})) ?? Promise.resolve())
+                'cache-control': `max-age=${'url' in pick ? LINK_TTL : LINK_MISS_TTL}`, 'cache-tag': CATALOG_TAG}})) ?? Promise.resolve())
         }
         const result = 'url' in pick ? 'ok' : pick.miss === 'asset' ? 'no-asset' : 'no-file'
         c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
@@ -395,7 +407,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             db.prepare(ASSET_SQL).bind(source, name), db.prepare(FILES_SQL).bind(key), db.prepare(TAGS_SQL).bind(key),
             db.prepare(PARTS_SQL).bind(key), db.prepare(LINKS_SQL).bind(key), db.prepare(USED_BY_SQL).bind(key)])
         const row = asset.results[0] as Row | undefined
-        if (!row) return catalogMissing(c, 'no such asset')
+        if (!row || row.status === PENDING && !await isCatalogAdmin(c)) return catalogMissing(c, 'no such asset')
         parseRow(row)
         return catalogJson(c, {...row, source_label: sourceInfo(source).label, files: (files.results as Row[]).map(fileRow),
             tags: (tags.results as {tag: string}[]).map(t => t.tag), parts: (parts.results as Row[]).map(partRow), links: {uses: links.results, used_by: usedBy.results}})
@@ -404,8 +416,9 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/catalog/assets/:source/:name/files', async c => {
         const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
-        const [asset, files] = await db.batch([db.prepare('SELECT key FROM threepipe_assets WHERE source = ? AND name = ?').bind(source, name), db.prepare(FILES_SQL).bind(key)])
-        if (!asset.results.length) return catalogMissing(c, 'no such asset')
+        const [asset, files] = await db.batch([db.prepare('SELECT status FROM threepipe_assets WHERE source = ? AND name = ?').bind(source, name), db.prepare(FILES_SQL).bind(key)])
+        const row = asset.results[0] as {status: string} | undefined
+        if (!row || row.status === PENDING && !await isCatalogAdmin(c)) return catalogMissing(c, 'no such asset')
         return catalogJson(c, {files: (files.results as Row[]).map(fileRow)})
     })
 
@@ -450,7 +463,9 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         await requireAdminToken(c)
         const body = await jsonBody<{assets: unknown[]}>(c)
         if (!Array.isArray(body.assets) || !body.assets.length || body.assets.length > WRITE_MAX) throw bad(`assets: 1 to ${WRITE_MAX}`)
-        const assets = body.assets.map((a, i) => checkAsset(a, i))
+        // a generator's files: in a generator folder on the files host (none locally: there the files are on this origin)
+        const folders = c.env.FILES_HOST ? GENERATOR_FOLDERS.map(id => `https://${c.env.FILES_HOST}/a/${id}/`) : undefined
+        const assets = body.assets.map((a, i) => checkAsset(a, i, folders))
         const keys = assets.map(a => a.key)
         if (new Set(keys).size !== keys.length) throw bad('assets: an asset twice')
         const db = c.env.PRIMARY_DB
@@ -556,7 +571,7 @@ const nul = (v: unknown) => v === undefined ? null : v
  * row (a copy of the catalog keeps its ids); a row already there keeps its own. Tags are normalised (normTag) and each
  * kept once; every URL is an absolute http(s) URL; the licence an SPDX expression.
  */
-function checkAsset(a: unknown, i: number): AssetIn {
+function checkAsset(a: unknown, i: number, generatorFolders?: string[]): AssetIn {
     const at = (msg: string) => bad(`assets[${i}]: ${msg}`)
     if (!isObject(a)) throw at('an object')
     if (!KINDS.includes(a.kind as string)) throw at(`kind: one of ${KINDS.join(', ')}`)
@@ -587,7 +602,7 @@ function checkAsset(a: unknown, i: number): AssetIn {
     const metaUrl = metadataUrlProblem(a.metadata)
     if (metaUrl) throw at(`${metaUrl}: an http(s) URL`)
     if (isObject(a.metadata) && 'preview_model' in a.metadata) throw at('metadata.preview_model: the model is a preview_on link now (links: [{relation: \'preview_on\', asset}])')
-    const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined)
+    const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined, generatorFolders)
     if (generator) throw at(generator)
     if (a.created !== undefined && !(typeof a.created === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(a.created))) throw at('created: YYYY-MM-DD HH:MM:SS')
     const filesIn = a.files ?? []
