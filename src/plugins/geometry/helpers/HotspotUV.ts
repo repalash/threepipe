@@ -672,7 +672,7 @@ export function isTilingRow(rect: HotspotRect) {
  * an edge of the convex hull, so every hull edge is tried (rotating calipers, without the speed up).
  */
 export function minAreaRectAxis(points: [number, number][]): [number, number] {
-    const hull = convexHull(points)
+    const hull = convexHull2D(points)
     if (hull.length < 2) return [1, 0]
     if (hull.length === 2) {
         const dx = hull[1][0] - hull[0][0], dy = hull[1][1] - hull[0][1]
@@ -705,7 +705,7 @@ export function minAreaRectAxis(points: [number, number][]): [number, number] {
 }
 
 /** Convex hull (Andrew's monotone chain), counter-clockwise, without collinear points */
-export function convexHull(points: [number, number][]): [number, number][] {
+export function convexHull2D(points: [number, number][]): [number, number][] {
     const sorted = points.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1])
     if (sorted.length < 3) return sorted
     const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
