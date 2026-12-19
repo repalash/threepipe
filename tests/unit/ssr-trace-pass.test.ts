@@ -32,7 +32,7 @@ test('the trace pass mode has a reflection denoiser and an upsample pass', () =>
 })
 
 test('the reflection-only denoiser settings show in the UI of the reflection denoiser only', async() => {
-    const {SpatioTemporalDenoiser} = await import('../../plugins/webgi-plugins/src/passes/SpatioTemporalDenoiser')
+    const {SpatioTemporalDenoiser} = tp
     const labels = ['History clamp (reflections)', 'Parallax history (reflections)', 'Prefilter radius (reflections)', 'Prefilter max radius (reflections)']
     const hiddenOf = (denoiser: any) => {
         const configs = tp.UiConfigMethods.GetChildren(denoiser.uiConfig)
