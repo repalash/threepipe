@@ -23,3 +23,11 @@ viewer.addPluginSync(new PLYLoadPlugin())
 
 const mesh = await viewer.load('file.ply')
 ```
+
+A file with faces loads as a mesh. A file with only vertices, like most scans, loads as a point cloud (`Points`), with
+its colours. The points are sized so that neighbouring points about touch (`estimatePointSize`, from the spacing of the
+points); `pointSize` sets the size in world units instead:
+
+```typescript
+const cloud = await viewer.load('scan.ply', {pointSize: 0.002})
+```

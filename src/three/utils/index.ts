@@ -20,5 +20,7 @@ export {CurvePath3} from './curve'
 export {getCurveEditPoints, getCurveVectors, snapshotCurve, restoreCurve, curvePointMover, setCurveEditPoint, getCurveSegments, canAddCurvePoints, addCurvePoint, removeCurvePoint, getCurveEnds, extendCurve, closeCurve, cloneCurve, updateCurveArcLengths, curveToBezier, getCurvePointHandles, isCurvePointSmooth, setCurvePointSmooth, setCurveSmooth, convertCurve} from './curve-edit'
 export type {CurveEditPoint, CurveSegment, CurveSnapshot, CurveVector, SetCurvePointOptions, CurveEnds, ExtendCurveOptions, CloseCurveOptions, CurvePointHandles, ConvertCurveType} from './curve-edit'
 export {getFittingDistance} from './camera'
+export {estimatePointSize} from './points'
+export type {PointCloudLoadOptions} from './points'
 
 // export {} from './constants'
