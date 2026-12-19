@@ -483,7 +483,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         if (chain && denoisePass) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
             denoisePass.sampleRoughnessScale = this.sampleRoughnessScale
-            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
+            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0, viewer.scene.mainCamera)
         }
         return chain
     }

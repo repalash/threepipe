@@ -98,7 +98,6 @@ export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} fro
 export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
 export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
 export {TransmissionRayDenoiser} from './rendering/transmission/TransmissionRayDenoiser'
-export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'
@@ -141,3 +140,6 @@ export {basicObjectConstraints, type ConstraintPropsTypes, type TConstraintProps
 // ecs
 export {EntityComponentPlugin, ECS, type EntityComponentPluginEventMap} from './extras/EntityComponentPlugin'
 export * from './extras/components/index'
+
+// physics (data components, the IPhysicsPlugin contract and helpers; the engines are plugins: @threepipe/rapier, @threepipe/cannon)
+export * from './physics/index'

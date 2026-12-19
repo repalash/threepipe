@@ -91,6 +91,11 @@ export class TransmissionDenoisePass {
     private _raw?: WebGLRenderTarget
     private _output?: WebGLRenderTarget
     private readonly _objects: Object3D[] = []
+    // Counts the renders of the main camera, as SSGIPluginPass does. The denoiser keeps a history for each camera: one
+    // that did not render in the last cycle (a virtual camera that was off, a former main camera) has its history targets
+    // freed, and starts over if it renders again.
+    private _cycle = 0
+    private readonly _cameraCycles = new Map<string, number>()
 
     constructor(private readonly _renderer: RenderManager) {
         this.denoiser = new TransmissionRayDenoiser(_renderer)
@@ -111,9 +116,11 @@ export class TransmissionDenoisePass {
 
     /**
      * Renders steps 1-3 for this frame. `chain` is the target the glass samples (the Gaussian chain, already rendered,
-     * set as renderer.userData.transmissionRenderTarget for the raw render). Returns false when nothing was done.
+     * set as renderer.userData.transmissionRenderTarget for the raw render). `mainCamera`: the scene's main camera, whose
+     * renders count the cycles that free the history of a camera that stopped rendering (see _cycle). Returns false
+     * when nothing was done.
      */
-    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean): boolean {
+    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean, mainCamera?: ICamera): boolean {
         this.outputReady = false
         this._objects.length = 0
         this._collect(scene, camera)
@@ -151,6 +158,7 @@ export class TransmissionDenoisePass {
         }
 
         // 3. denoise
+        this._updateViews(iCamera, mainCamera)
         this.denoiser.render(renderer, this._raw!, this._output!, this._normalDepth!.texture, iCamera, staticFrame, this.sampleRoughnessScale)
         this.outputReady = true
         return true
@@ -249,6 +257,21 @@ export class TransmissionDenoisePass {
         }
     }
 
+    // See _cycle. Without a main camera, every render is a cycle.
+    private _updateViews(camera: ICamera, mainCamera: ICamera | undefined) {
+        if (!mainCamera || camera === mainCamera) {
+            this._cycle++
+            for (const [uuid, cycle] of this._cameraCycles) {
+                if (cycle >= this._cycle - 1) continue
+                this._cameraCycles.delete(uuid)
+                this.denoiser.disposeView(uuid)
+            }
+        }
+        const last = this._cameraCycles.get(camera.uuid)
+        if (last !== undefined && last < this._cycle - 1) this.denoiser.reset(camera)
+        this._cameraCycles.set(camera.uuid, this._cycle)
+    }
+
     /**
      * Clears the history of the denoiser (after a large change).
      */
@@ -261,6 +284,7 @@ export class TransmissionDenoisePass {
         for (const t of [this._normalDepth, this._raw, this._output]) if (t) r.disposeTarget(t as any)
         this._normalDepth = this._raw = this._output = undefined
         this.denoiser.dispose()
+        this._cameraCycles.clear()
         this._normalDepthMaterial.dispose()
     }
 }
