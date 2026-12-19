@@ -50,8 +50,9 @@ function primitiveIntact(geometry: BufferGeometry): boolean {
     case 'BoxGeometry': return near(size.x, p.width!) && near(size.y, p.height!) && near(size.z, p.depth!)
     case 'CylinderGeometry': return near(size.y, p.height!) && near(size.x, size.z) && near(y0, size.y / 2)
     // the radius too: scaled evenly across (scale(2, 1, 2)) its height and its pole stay, its ends turn into ellipsoids
+    // the middle section: `length` in its parameters before three.js r180, `height` from r180
     case 'CapsuleGeometry':
-        return near(size.y, p.length! + 2 * p.radius!) && near(size.x, 2 * p.radius!) && near(size.z, 2 * p.radius!) && near(y0, -size.y / 2) &&
+        return near(size.y, (p.height ?? p.length)! + 2 * p.radius!) && near(size.x, 2 * p.radius!) && near(size.z, 2 * p.radius!) && near(y0, -size.y / 2) &&
             Math.abs(pos.getX(0) - c.x) <= 1e-4 * size.y && Math.abs(pos.getZ(0) - c.z) <= 1e-4 * size.y
     default: return false
     }
@@ -293,7 +294,7 @@ export interface FixedColliders {
 /**
  * Fixed triangle mesh colliders (world space) for every mesh under `root` that `filter` accepts (default: all meshes):
  * a level's floor, walls and ramps. Each collider follows its mesh's visibility through `sync()`.
- * @param warnInsideOut - warn about closed meshes wound inward (their colliders push the wrong way); open meshes like a
+ * @param options.warnInsideOut - warn about closed meshes wound inward (their colliders push the wrong way); open meshes like a
  * ground plane have no meaningful volume, return false for them in `isClosed`.
  */
 export function createFixedColliders(physics: RapierPhysics, root: Object3D, options: ColliderOptions & {
