@@ -11,7 +11,7 @@ next:
 
 # @threepipe/plugin-blend-importer
 
-Exports [BlendImporterPlugin](https://threepipe.org/plugins/blend-importer/docs/classes/BlendLoadPlugin.html) which adds support for loading .blend files, and a `BlendLoader` for plain three.js projects (see [below](#plain-three-js)).
+Exports [BlendLoadPlugin](https://threepipe.org/plugins/blend-importer/docs/classes/BlendLoadPlugin.html) which adds support for loading .blend files, and a `BlendLoader` for plain three.js projects (see [below](#plain-three-js)).
 
 It uses [`js.blend`](https://github.com/acweathersby/js.blend) for parsing blend file structure.
 

@@ -20,6 +20,7 @@ const MIME: Record<string, string> = {
     ktx2: 'image/ktx2', woff2: 'font/woff2',
 }
 
+/** The Content-Type of a file: its extension's (MIME), else the one sent (not form or octet-stream), else octet-stream */
 export function contentTypeFor(path: string, given?: string | null): string {
     const ext = path.includes('.') ? path.split('.').pop()!.toLowerCase() : ''
     const type = given?.trim().toLowerCase()
@@ -44,7 +45,7 @@ function target(prefix: Prefix, segs: string[], c: Context<CloudEnv>): Target {
     switch (prefix) {
     case 's': {
         if (segs.length < 2) throw new HTTPException(400, {message: 's/<slug>/<file path>'})
-        // shares stay until deleted (Palash, 2026-12-04); a `?ttl=` from an older client is ignored
+        // shares stay until deleted; a `?ttl=` from an older client is ignored
         return {key: 's/' + segs.join('/'), scope: scopeOf(prefix, segs), expiresAt: null}
     }
     case 'b':
@@ -199,7 +200,8 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         const size = uploadSize(c)
         assertScope(user)
         if (t.scope) await claimScope(c.env, t.scope, user, scopeRow)
-        const contentType = contentTypeFor(t.key, c.req.header('content-type'))
+        // an a/ file never changes: its type is the extension's (MIME), not what its first uploader sent
+        const contentType = contentTypeFor(t.key, prefix === 'a' ? null : c.req.header('content-type'))
         const body = c.req.raw.body
         if (!body) throw new HTTPException(400, {message: 'empty body'})
 

@@ -25,6 +25,11 @@ export const UPLOAD_BATCH_FILES = 500
 export const ASSET_FOLDER_FILES = 5000
 export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
 /**
+ * New a/ folders a member declares in 24 hours (staff: no limit): each is a D1 row of up to ASSET_FOLDER_MANIFEST_BYTES
+ * that stays (only staff remove a folder).
+ */
+export const ASSET_FOLDER_DECLARES_DAILY = 100
+/**
  * Hex characters of an a/ folder's id (the start of its manifest's sha256): 64 bits. With n folders two share an id with
  * a chance of about n² / 2^65: 3e-8 at a million folders, 3e-4 at a hundred million (8 characters, 32 bits, gave 1% at
  * ten thousand and 50% at 77,000). Also never the length of an a/ file's short hash (8), so the two never meet. A URL
@@ -81,8 +86,7 @@ export const DRIVE_LIST_MAX = 1000
 export const FOLDER_DEPTH_MAX = 64
 
 // ---- invites (src/invites.ts) ----
-/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days (Palash,
- * 2026-12-14: "remove the limits, keep it simple, we can add limits and all if its a prob later"). */
+/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days. */
 export const INVITE_DRIVE_QUOTA = 10 * GB
 
 /** Names people give a project, an access link or an invite: characters kept. */

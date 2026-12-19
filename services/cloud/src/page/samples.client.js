@@ -54,7 +54,7 @@ function genCall(url, params, seed, moves) {
         + (moves ? '\nviewer.timeline.endTime = 0 // no end: it moves until stopped\nviewer.timeline.start()' : '')
 }
 /**
- * Generator modules run on this page only pinned by hash (Palash, 2026-12-14: "pin by hash, run on the page"): the
+ * Generator modules run on this page only pinned by hash: the
  * module and the chunks it imports are files on the files host's a/ (immutable: content-addressed, never written over),
  * each with its sha256 in the catalog (metadata.generator {url, sha256, chunks: [{url, sha256}]}). Each file is read and
  * hashed here before the module is imported from the same URL; the page's policy allows scripts from that a/ prefix only
