@@ -56,7 +56,7 @@ export class GIComposer {
     private _providers: GIEnvProvider[] = []
     // uniforms of all providers, updated in place
     private _uniforms: NonNullable<MaterialExtension['extraUniforms']> = {}
-    // last uniform object of each name and last code of each provider, the materials take them only when compiling
+    // uniforms and code at the last setDirty, the materials take them only when compiling
     private _bound = new Map<string, unknown>()
     private _code = new Map<string, string>()
     private _gen = 0
@@ -91,17 +91,12 @@ export class GIComposer {
         this._providers.sort((a, b) => b.priority - a.priority)
         for (const k of Object.keys(this._uniforms)) delete this._uniforms[k]
         for (const p of this._providers) Object.assign(this._uniforms, p.uniforms ?? {})
-        let changed = false
-        for (const [k, u] of Object.entries(this._uniforms)) {
-            if (this._bound.has(k) && this._bound.get(k) !== u) changed = true
-            this._bound.set(k, u)
-        }
-        for (const p of this._providers) {
-            const code = [p.fragmentPars, p.fragmentSample, p.fragmentOcclusion, p.vertexPars, p.vertexMain].join('\n')
-            if (this._code.has(p.id) && this._code.get(p.id) !== code) changed = true
-            this._code.set(p.id, code)
-        }
-        if (changed) this._gen++ // recompile with the new uniforms or code
+        const bound = new Map<string, unknown>(Object.entries(this._uniforms))
+        const code = new Map(this._providers.map(p => [p.id, [p.fragmentPars, p.fragmentSample, p.fragmentOcclusion, p.vertexPars, p.vertexMain].join('\n')]))
+        // any uniform added, removed or replaced, or code changed: recompile
+        if (!sameEntries(bound, this._bound) || !sameEntries(code, this._code)) this._gen++
+        this._bound = bound
+        this._code = code
         this.materialExtension.setDirty?.()
         this._viewer.setDirty()
     }
@@ -198,4 +193,10 @@ reflectedLight.indirectSpecular *= giSpecVisibility;
         uuid: 'GIComposer',
         isCompatible: (material: IMaterial) => (material as PhysicalMaterial).isPhysicalMaterial,
     }
+}
+
+function sameEntries<T>(a: Map<string, T>, b: Map<string, T>) {
+    if (a.size !== b.size) return false
+    for (const [k, v] of a) if (!b.has(k) || b.get(k) !== v) return false
+    return true
 }

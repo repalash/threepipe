@@ -61,7 +61,7 @@ test('environment light by priority, occlusion as the minimum; the define and th
     for (const p of [a, b, off, v]) c.register(p)
     expect(ext.extraDefines.GI_COMPOSER()).toBe(1)
     const material = {}
-    expect(ext.computeCacheKey(material)).toBe('gic0[["b","se",""],["a","oe",""],["v","v",""]]')
+    expect(ext.computeCacheKey(material).replace(/^gic\d+/, 'gic')).toBe('gic[["b","se",""],["a","oe",""],["v","v",""]]')
     c.register(envProvider('ao', 0))
     expect(ext.computeCacheKey(material)).not.toContain('"aoe"')
     expect(ext.computeCacheKey(material)).toContain('["ao","e",""]')
@@ -113,8 +113,8 @@ test('a provider applies only to the materials it accepts', () => {
     const p = envProvider('opaque', 1, {appliesTo: (m: any) => !m.transparent, onObjectRender})
     c.register(p)
     const opaque = {transparent: false}, glass = {transparent: true}
-    expect(ext.computeCacheKey(opaque)).toBe('gic0[["opaque","e",""]]')
-    expect(ext.computeCacheKey(glass)).toBe('gic0[]')
+    expect(ext.computeCacheKey(opaque).replace(/^gic\d+/, 'gic')).toBe('gic[["opaque","e",""]]')
+    expect(ext.computeCacheKey(glass).replace(/^gic\d+/, 'gic')).toBe('gic[]')
     const s = shader()
     ext.shaderExtender(s, glass)
     expect(s.fragmentShader).not.toContain('opaqueScale')
@@ -207,6 +207,18 @@ test('new shader code of a provider changes the cache key', () => {
     c.setDirty()
     expect(ext.computeCacheKey(material)).toBe(key)
     a.fragmentSample = 'giEnvSample = vec4(vec3(1.0), 1.0);'
+    c.setDirty()
+    expect(ext.computeCacheKey(material)).not.toBe(key)
+})
+
+test('a uniform added to a provider changes the cache key', () => {
+    const c = GIComposer.Get(mockViewer())
+    const material = new tp.PhysicalMaterial()
+    const ext = c.materialExtension
+    const a: any = envProvider('a', 1, {uniforms: {}})
+    c.register(a)
+    const key = ext.computeCacheKey(material)
+    a.uniforms.aScale = {value: 1}
     c.setDirty()
     expect(ext.computeCacheKey(material)).not.toBe(key)
 })
