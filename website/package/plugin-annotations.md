@@ -4,8 +4,8 @@ prev:
   link: './plugin-troika-text'
 
 next:
-  text: '@threepipe/rapier'
-  link: './rapier'
+  text: '@threepipe/plugin-materialx'
+  link: './plugin-materialx'
 
 aside: false
 ---

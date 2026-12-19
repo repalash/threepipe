@@ -594,7 +594,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // special for zip files. ZipLoader gives this
         if ((<any>res) instanceof Map && options.autoImportZipContents !== false) {
             // todo: should we pass in onProgress from outside?
-            return [...(await this.importFiles<T>(<any>res, options)).values()].flat()
+            // fileExtension and fileHandler named the zip, the files in it are found by their own names
+            const {fileExtension: _, fileHandler: __, ...filesOptions} = options as ImportFilesOptions
+            return [...(await this.importFiles<T>(<any>res, filesOptions)).values()].flat()
         }
 
         return [res]
