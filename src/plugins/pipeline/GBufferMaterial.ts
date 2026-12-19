@@ -1,10 +1,12 @@
 import type {ICamera, IMaterial, IMaterialParameters, IObject3D, PhysicalMaterial} from '../../core'
 import {
+    BackSide,
     Blending,
     BufferGeometry,
     Camera,
     DepthModes,
     DoubleSide,
+    FrontSide,
     GLSL1,
     GLSL3, Group,
     NoBlending,
@@ -12,6 +14,7 @@ import {
     Object3D,
     Scene,
     ShaderMaterialParameters,
+    Side,
     TangentSpaceNormalMap,
     Texture,
     UniformsLib,
@@ -49,6 +52,8 @@ export class GBufferMaterial extends ShaderMaterial2 {
                 {
                     cameraNearFar: {value: new Vector2(0.1, 1000)}, // this has to be set from outside
                     flags: {value: new Vector4(255, 255, 255, 255)},
+                    tFrontDepth: {value: null},
+                    frontDepthSize: {value: new Vector2(1, 1)},
                 },
             ]),
             defines: {
@@ -89,6 +94,18 @@ export class GBufferMaterial extends ShaderMaterial2 {
      * of every draw.
      */
     stableSource = false
+
+    /**
+     * Render the other side of the material. Set by {@link GBufferPlugin.requestBackfaces}
+     */
+    backfaces = false
+
+    /**
+     * Normal-depth texture of the front faces. Back faces in front of it are discarded when {@link backfaces} is set.
+     */
+    frontDepth?: Texture
+
+    private _sideBeforeBackfaces?: Side
 
     /**
      * The material of the object in the current draw (see {@link IMaterial.sourceMaterial}): the material extensions
@@ -206,6 +223,16 @@ export class GBufferMaterial extends ShaderMaterial2 {
             }, this)
         }
 
+        // flip the side, restored in onAfterRender (the same material can be used for multiple objects)
+        if (this.backfaces) {
+            this._sideBeforeBackfaces = this.side
+            this.side = this.side === BackSide ? FrontSide : BackSide
+        }
+        const front = this.backfaces ? this.frontDepth : undefined
+        this.uniforms.tFrontDepth.value = front ?? null
+        if (front) this.uniforms.frontDepthSize.value.set(front.image?.width || 1, front.image?.height || 1)
+        updateMaterialDefines({['GBUFFER_BACKFACES']: front ? 1 : undefined}, this)
+
         const flags = this.uniforms.flags.value
         this._updateFlagsUniform(flags, material, renderer, scene, camera, geometry, object)
 
@@ -304,6 +331,10 @@ export class GBufferMaterial extends ShaderMaterial2 {
     onAfterRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onAfterRender(renderer, scene, camera, geometry, object, group)
         this._endFlagsOnlyDraw(renderer)
+        if (this._sideBeforeBackfaces !== undefined) {
+            this.side = this._sideBeforeBackfaces
+            this._sideBeforeBackfaces = undefined
+        }
         this.sourceMaterial = undefined
         // the extensions the shared material registered for this draw (also for a GBuffer material set on the object)
         if (this._drawExtensions) {

@@ -76,13 +76,97 @@ export class GBufferPlugin
     @uiToggle('Material variants')
         materialVariants = true
 
+    private readonly _backfaceUsers = new Set<unknown>()
+    private _drawingBackfaces = false
+
+    /**
+     * Normal and depth of the back faces, same packing as {@link normalDepthTexture}. See {@link requestBackfaces}
+     */
+    backfaceTarget?: GBufferPluginTarget
+
+    @uiImage(undefined, {readOnly: true})
+    get backfaceTexture(): ITexture|undefined {
+        return this.backfaceTarget?.texture as ITexture|undefined
+    }
+
+    get rendersBackfaces(): boolean {
+        return this._backfaceUsers.size > 0
+    }
+
+    /**
+     * Request rendering of back faces into {@link backfaceTarget}, rendered in a second pass when any user requests it.
+     * Not part of {@link unpackExtension}, read it with a separate sampler and `unpackDepth`.
+     * @param user - any key, pass the same one with `need = false` to release
+     * @param need - false to release
+     */
+    requestBackfaces(user: unknown, need = true) {
+        const had = this.rendersBackfaces
+        if (need) this._backfaceUsers.add(user)
+        else this._backfaceUsers.delete(user)
+        if (had === this.rendersBackfaces) return
+        if (!this.rendersBackfaces) this._disposeBackfaceTarget()
+        this.setDirty()
+    }
+
+    protected _getBackfaceTarget() {
+        if (this.backfaceTarget || !this._viewer) return this.backfaceTarget
+        this.backfaceTarget = this._viewer.renderManager.createTarget<GBufferPluginTarget>({
+            depthBuffer: true,
+            samples: 0,
+            type: this.bufferType,
+            wrapS: ClampToEdgeWrapping,
+            wrapT: ClampToEdgeWrapping,
+        })
+        this.backfaceTarget.texture.name = 'gbufferBackfaceNormalDepth'
+        return this.backfaceTarget
+    }
+
+    protected _disposeBackfaceTarget() {
+        for (const v of this._backVariants.values()) v.dispose()
+        this._backVariants.clear()
+        this._backArrays = new WeakMap()
+        if (!this.backfaceTarget) return
+        this._viewer?.renderManager.disposeTarget(this.backfaceTarget)
+        this.backfaceTarget = undefined
+    }
+
+    protected _renderBackfaces(pass: GBufferPluginPass, render: GBufferPluginPass['render'], renderer: Parameters<GBufferPluginPass['render']>[0], deltaTime?: number, maskActive?: boolean) {
+        const target = this._getBackfaceTarget()
+        if (!target) return
+        const front = this.normalDepthTexture
+        for (const v of this._backVariants.values()) v.frontDepth = front
+        const shared = this.material
+        if (shared) {
+            shared.backfaces = true
+            shared.frontDepth = front
+        }
+        const frontTarget = pass.target, flagsOnly = pass.renderFlagsOnly
+        pass.target = () => target
+        pass.renderFlagsOnly = false
+        this._drawingBackfaces = true
+        try {
+            render(renderer, null, undefined, deltaTime, maskActive)
+        } finally {
+            this._drawingBackfaces = false
+            if (shared) {
+                shared.backfaces = false
+                shared.frontDepth = undefined
+            }
+            pass.renderFlagsOnly = flagsOnly
+            pass.target = frontTarget
+        }
+    }
+
     private readonly _variants = new Map<string, GBufferMaterial>()
+    // separate variants for back faces, so the programs don't switch every frame
+    private readonly _backVariants = new Map<string, GBufferMaterial>()
     /** The extensions of the shared material the variants were made with (a change drops them). */
     private _variantsBase: MaterialExtension[] = []
     /** Bumped when the variants are dropped: the cached arrays of variants made before are stale. */
     private _variantsGen = 0
     private readonly _keys = new WeakMap<IMaterial, {version: number, gen: number, exts: MaterialExtension[], key: string}>()
     private readonly _arrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], keys: string[], variants: GBufferMaterial[]}>()
+    private _backArrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], keys: string[], variants: GBufferMaterial[]}>()
 
     /**
      * The key of the variant for a source material: what changes the program of a GBufferMaterial drawing it. Cached
@@ -142,7 +226,8 @@ export class GBufferPlugin
     /** The variant for a source material, made the first time its key is seen. */
     protected _variantOf(m: IMaterial): GBufferMaterial {
         const key = this._variantKey(m)
-        let v = this._variants.get(key)
+        const variants = this._drawingBackfaces ? this._backVariants : this._variants
+        let v = variants.get(key)
         if (!v) {
             v = this.createMaterial()
             v.userData.isGBufferMaterial = true
@@ -153,9 +238,11 @@ export class GBufferPlugin
             v.transparent = false
             v.flagUpdaters = this.material!.flagUpdaters
             v.flagsOnlyMaterials = this.material!.flagsOnlyMaterials
+            v.backfaces = this._drawingBackfaces
+            v.frontDepth = this._drawingBackfaces ? this.normalDepthTexture : undefined
             const exts = [...this.material!.materialExtensions || [], ...m.materialExtensions || []]
             if (exts.length) v.registerMaterialExtensions(exts)
-            this._variants.set(key, v)
+            variants.set(key, v)
         }
         return v
     }
@@ -179,7 +266,8 @@ export class GBufferPlugin
         if (!Array.isArray(m)) return m && this._variantDraws(m) ? this._variantOf(m) : undefined
         if (!m.length || !m.every(x => this._variantDraws(x))) return undefined
         // the same array for the same materials (no new array each frame)
-        const cached = this._arrays.get(m)
+        const arrays = this._drawingBackfaces ? this._backArrays : this._arrays
+        const cached = arrays.get(m)
         // while each entry is the same material with the same key (an entry replaced in place by a material that happens
         // to have the same version, or a material whose extensions changed, needs another variant)
         if (cached && cached.gen === this._variantsGen && cached.sources.length === m.length) {
@@ -188,13 +276,15 @@ export class GBufferPlugin
             if (unchanged) return cached.variants
         }
         const variants = m.map(x => this._variantOf(x))
-        this._arrays.set(m, {gen: this._variantsGen, sources: [...m], keys: m.map(x => this._variantKey(x)), variants})
+        arrays.set(m, {gen: this._variantsGen, sources: [...m], keys: m.map(x => this._variantKey(x)), variants})
         return variants
     }
 
     private _disposeVariants() {
         for (const v of this._variants.values()) v.dispose()
+        for (const v of this._backVariants.values()) v.dispose()
         this._variants.clear()
+        this._backVariants.clear()
         this._variantsGen++
     }
 
@@ -371,6 +461,8 @@ export class GBufferPlugin
                 if (mat instanceof GBufferMaterial && this.material) {
                     mat.flagUpdaters = this.material.flagUpdaters
                     mat.flagsOnlyMaterials = pass.flagsOnlyMaterials
+                    mat.backfaces = this._drawingBackfaces
+                    mat.frontDepth = this._drawingBackfaces ? this.normalDepthTexture : undefined
                 }
                 return mat as IMaterial
             }
@@ -387,6 +479,13 @@ export class GBufferPlugin
         pass.postprocessObject = (object: IObject3D) => {
             pass.restoreObjectMaterial(object)
             // postprocessObject(object)
+        }
+
+        // render back faces after the front
+        const renderFront = pass.render.bind(pass)
+        pass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
+            renderFront(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
+            if (this.rendersBackfaces) this._renderBackfaces(pass, renderFront, renderer, deltaTime, maskActive)
         }
 
         pass.before = ['render']
@@ -427,6 +526,7 @@ export class GBufferPlugin
     }
 
     onRemove(viewer: ThreeViewer): void {
+        this._disposeBackfaceTarget()
         this._disposeTarget()
         this.material?.dispose()
         this.material = undefined
