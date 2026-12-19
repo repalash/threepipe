@@ -5,27 +5,28 @@ import {
     CylinderGeometry,
     DirectionalLight2,
     EntityComponentPlugin,
+    IObject3D,
     LoadingScreenPlugin,
     Mesh,
     Object3D,
     PhysicalMaterial,
+    PhysicsBodyComponent,
+    PhysicsColliderComponent,
     Raycaster,
     SphereGeometry,
     ThreeViewer,
     Vector2,
+    Vector3,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import type {RapierBodyComponent as BodyComponent} from '@threepipe/rapier/plugin'
-import {createFixedColliders, RapierBodyComponent, RapierColliderComponent, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
-// your own Rapier module: the standard build or the deterministic one (@dimforge/rapier3d-deterministic-compat)
-import RAPIER from '@dimforge/rapier3d-compat'
 import {createExampleCard} from '../examples-utils/example-card.js'
+import {physicsEngines} from '../examples-utils/physics-engines.js'
 
 /**
  * A physics playground: click anywhere to throw a ball there. A brick wall, a plank tower and a run of growing dominoes
  * into a pyramid of crates wait at rest (`startAsleep`), boxes rain into the middle, and a spinning sweeper (a kinematic
- * body moved by code) pushes them around. Everything but the thrown balls is a body or collider component: Reset (stop,
- * then play) puts it all back.
+ * body moved by code) pushes them around. Everything is threepipe's core physics components, so the engine dropdown
+ * switches between Rapier and cannon-es live: the same scene, from its start. Reset puts it all back.
  */
 async function init() {
 
@@ -36,11 +37,9 @@ async function init() {
         plugins: [LoadingScreenPlugin, EntityComponentPlugin],
     })
 
-    // the -compat builds load their WebAssembly in init()
-    await RAPIER.init()
-    const rapier = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
     const ecp = viewer.getPlugin(EntityComponentPlugin)!
-    const physics = rapier.physics!
+    // Rapier or cannon-es, switched live from the card
+    const engines = await physicsEngines(viewer)
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
     viewer.scene.backgroundColor?.set('#d9dde4')
@@ -56,12 +55,12 @@ async function init() {
     sun.shadowMapSize.setScalar(2048)
     viewer.scene.addObject(sun)
 
-    // the ground: a fixed triangle mesh collider made through the code API, there while the components are stopped too
+    // the ground: a collider component with no body above it, a fixed collider
     const ground = viewer.scene.addObject(new Mesh(new BoxGeometry(60, 1, 60), new PhysicalMaterial({color: '#9aa3ad', roughness: 0.9})))
     ground.position.y = -0.5
     ground.receiveShadow = true
     ground.name = 'Ground'
-    createFixedColliders(physics, ground, {friction: 0.8})
+    ecp.addComponent(ground, PhysicsColliderComponent).component.friction = 0.8
 
     const mat = (color: string, roughness = 0.45, metalness = 0) => new PhysicalMaterial({color, roughness, metalness})
     const red = mat('#e8302a'), white = mat('#f2f2f0'), blue = mat('#2f6fdf'), yellow = mat('#f5b829'), wood = mat('#c8955a', 0.7)
@@ -70,10 +69,10 @@ async function init() {
     /** A mesh with a body component (an 'auto' collider from its geometry). The settings go in as the component's initial
      * state: the components run already, so a body starts as it is added (`startAsleep` set after that would wait for the
      * next start). */
-    const body = (mesh: Mesh, name: string, setup: Partial<Pick<BodyComponent, 'mass' | 'startAsleep' | 'angularDamping' | 'type' | 'ccd'>> = {}) => {
+    const body = (mesh: Mesh, name: string, setup: Partial<Pick<PhysicsBodyComponent, 'mass' | 'startAsleep' | 'angularDamping' | 'type' | 'ccd'>> = {}) => {
         mesh.castShadow = mesh.receiveShadow = true
         mesh.name = name
-        return ecp.addComponent<typeof RapierBodyComponent>(viewer.scene.addObject(mesh), {type: RapierBodyComponent.ComponentType, state: setup}).component
+        return ecp.addComponent(viewer.scene.addObject(mesh), {type: PhysicsBodyComponent.ComponentType, state: {...setup}}).component as PhysicsBodyComponent
     }
 
     // a brick wall at rest: placed asleep, it stands still until something hits it
@@ -93,7 +92,7 @@ async function init() {
     // a run of dominoes along a curve, each 8 % taller than the one before (the domino effect: a 0.5 m one topples a
     // 2.5 m one in the end), the last one falling into a pyramid of crates
     const curve = (t: number) => ({x: -8.5 + 14 * t, z: 7.5 - 5 * t * t})
-    const dominoes: BodyComponent[] = []
+    const dominoes: PhysicsBodyComponent[] = []
     let last = curve(0), run = 0, height = 0.5, end = {x: 0, z: 0, dx: 1, dz: 0}
     for (let t = 0; t <= 1; t += 0.001) {
         const p = curve(t)
@@ -111,13 +110,10 @@ async function init() {
         height *= 1.08
     }
     const pushDominoes = () => {
-        const first = dominoes[0].body
-        if (!first) return
-        const q = first.rotation()
+        const first = dominoes[0].object
         // along the domino's local +x (the curve's direction), near its top
-        const dir = {x: 1 - 2 * (q.y * q.y + q.z * q.z), z: 2 * (q.x * q.z - q.w * q.y)}
-        const p = first.translation()
-        first.applyImpulseAtPoint({x: dir.x * 0.6, y: 0, z: dir.z * 0.6}, {x: p.x, y: p.y + 0.2, z: p.z}, true)
+        const dir = new Vector3(1, 0, 0).applyQuaternion(first.quaternion)
+        engines.plugin.applyImpulse(first, {x: dir.x * 0.6, y: 0, z: dir.z * 0.6}, {x: first.position.x, y: first.position.y + 0.2, z: first.position.z})
     }
 
     // a pyramid of crates where the last domino falls: far enough that the domino hits it well into its fall, when fast
@@ -179,9 +175,9 @@ async function init() {
         for (const part of [bar, ...weights]) {
             part.castShadow = part.receiveShadow = true
             dumbbell.add(part)
-            ecp.addComponent(part, RapierColliderComponent) // a cylinder and two spheres ('auto')
+            ecp.addComponent(part, PhysicsColliderComponent) // a cylinder and two spheres ('auto')
         }
-        ecp.addComponent(dumbbell, {type: RapierBodyComponent.ComponentType, state: {mass: 30, angularDamping: 1.5}})
+        ecp.addComponent(dumbbell, {type: PhysicsBodyComponent.ComponentType, state: {mass: 30, angularDamping: 1.5}})
     }
 
     // the sweeper: a kinematic body, moved by code; the plugin moves its body after it, pushing whatever it meets
@@ -195,9 +191,9 @@ async function init() {
     for (const part of [arm, hub]) {
         part.castShadow = part.receiveShadow = true
         sweeper.add(part)
-        ecp.addComponent(part, RapierColliderComponent)
+        ecp.addComponent(part, PhysicsColliderComponent)
     }
-    ecp.addComponent(sweeper, {type: RapierBodyComponent.ComponentType, state: {type: 'kinematic'}})
+    ecp.addComponent(sweeper, {type: PhysicsBodyComponent.ComponentType, state: {type: 'kinematic'}})
     const spin = {on: false, speed: 1.6}
     viewer.addEventListener('preFrame', e => {
         if (!spin.on || !ecp.running) return
@@ -205,12 +201,13 @@ async function init() {
         viewer.setDirty()
     })
 
-    // thrown balls: the code API, the same loop as the components; the oldest goes when there are too many
+    // thrown balls: components too (a body with its initial velocity, CCD where the engine has it, a dense collider);
+    // the oldest goes when there are too many
     const ballGeometry = new SphereGeometry(0.3, 24, 16), ballMaterial = mat('#1c1c1c', 0.5)
-    const balls: {mesh: Mesh, body: ReturnType<typeof physics.addBall>['body']}[] = []
-    const removeBall = (b: typeof balls[number]) => {
-        physics.removeBody(b.body)
-        b.mesh.removeFromParent()
+    const balls: IObject3D[] = []
+    const removeBall = (mesh: IObject3D) => {
+        for (const c of EntityComponentPlugin.GetComponents(mesh)) ecp.removeComponent(mesh, c.uuid)
+        mesh.removeFromParent()
     }
     const raycaster = new Raycaster(), ndc = new Vector2()
     const throwBall = (x = 0, y = 0) => {
@@ -219,13 +216,14 @@ async function init() {
         raycaster.setFromCamera(ndc, camera)
         const {origin, direction} = raycaster.ray
         const start = origin.clone().addScaledVector(direction, 1.5)
-        const mesh = new Mesh(ballGeometry, ballMaterial)
+        const mesh = viewer.scene.addObject(new Mesh(ballGeometry, ballMaterial))
         mesh.castShadow = mesh.receiveShadow = true
         mesh.name = 'Thrown ball'
-        viewer.scene.addObject(mesh)
-        const b = physics.addBall(0.3, {position: start, linearVelocity: direction.clone().multiplyScalar(26), ccd: true}, {density: 2500, restitution: 0.2})
-        rapier.bind(mesh, b.body)
-        balls.push({mesh, body: b.body})
+        mesh.position.copy(start)
+        const v = direction.clone().multiplyScalar(26)
+        ecp.addComponent(mesh, {type: PhysicsColliderComponent.ComponentType, state: {density: 2500, restitution: 0.2}})
+        ecp.addComponent(mesh, {type: PhysicsBodyComponent.ComponentType, state: {linearVelocity: v.toArray(), ccd: true, angularDamping: 1.5}})
+        balls.push(mesh)
         if (balls.length > 16) removeBall(balls.shift()!)
     }
     // a click (not a drag of the camera) throws a ball at that point
@@ -243,33 +241,32 @@ async function init() {
         for (const b of balls) removeBall(b)
         balls.length = 0
         spin.on = false
-        ecp.stop()
-        ecp.start()
+        engines.plugin.reset()
     }
+    const debug = {on: false}
+    engines.onChange.push(p => { p.debug = debug.on })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
-    ui.setupPluginUi(RapierPhysicsPlugin, {expanded: false})
     ui.setupPluginUi(EntityComponentPlugin)
 
     createExampleCard(viewer, {
         description: [
-            '@threepipe/rapier: click anywhere to throw a ball, push the dominoes, spin the sweeper. The wall, the tower, the dominoes and the crates are placed asleep (startAsleep) and wait for a hit; the sweeper is a kinematic body turned by code.',
-            'Every object is a body or collider component (the dumbbells are one body with a collider per part); the balls use the code API. Reset puts everything back the same way each time. Once all is asleep, rendering stops.',
+            'Click anywhere to throw a ball, push the dominoes, spin the sweeper. The wall, the tower, the dominoes and the crates are placed asleep (startAsleep) and wait for a hit; the sweeper is a kinematic body turned by code.',
+            'Every object is a core physics component (the dumbbells are one body with a collider per part), so the Engine dropdown runs the same scene on Rapier (@threepipe/rapier) or cannon-es (@threepipe/cannon). Reset puts everything back the same way each time. Once all is asleep, rendering stops.',
         ],
         actions: [
+            ...engines.actions(),
             {type: 'button', label: 'Throw a ball', icon: 'circle-dot', value: () => throwBall()},
             {type: 'button', label: 'Push the dominoes', icon: 'arrow-right', value: pushDominoes},
             {type: 'checkbox', label: 'Spin the sweeper', property: [spin, 'on']},
             {type: 'button', label: 'Reset', icon: 'rotate-ccw', value: reset},
-            {type: 'checkbox', label: 'Debug view', property: [rapier, 'debug']},
-            {type: 'monitor', label: 'Awake bodies', property: [rapier, 'awake']},
+            {type: 'checkbox', label: 'Debug view', property: [debug, 'on'], onChange: () => { engines.plugin.debug = debug.on }},
+            {type: 'monitor', label: 'Awake bodies', property: [engines.stats, 'awake']},
         ],
     })
 
     // for the test screenshot: the rain at rest, stepped before the first frame (the same fixed steps as live)
-    if (window.TESTING) {
-        for (let i = 0; i < 60 * 60 && (i < 30 || physics.awakeCount() > 0); i++) physics.update(1 / 60)
-    }
+    if (window.TESTING) engines.simulate(15)
 }
 
 _testStart()
