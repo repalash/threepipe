@@ -97,6 +97,7 @@ export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './renderin
 export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
 export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
 export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
+export {TransmissionRayDenoiser} from './rendering/transmission/TransmissionRayDenoiser'
 export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
 
 // configurator
