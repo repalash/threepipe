@@ -157,6 +157,10 @@ const D1_TRANSIENT = /D1 DB is overloaded|D1 DB reset because|caused object to b
  */
 export function d1Transient(e: unknown): boolean {
     const err = e as {status?: unknown, message?: unknown, errorMessage?: unknown, cause?: {message?: unknown}} | null | undefined
-    if (!err || err.status !== undefined) return false
-    return [err.message, err.errorMessage, err.cause?.message].some(m => typeof m === 'string' && D1_TRANSIENT.test(m))
+    if (!err) return false
+    const transient = (m: unknown) => typeof m === 'string' && D1_TRANSIENT.test(m)
+    // an error with a status (an HTTP error, teenybase's ProcessError): only its cause, the D1 error it wraps (its own
+    // message can hold what a user sent, a file name); teenybase's several D1 errors at once are such a ProcessError
+    if (err.status !== undefined) return transient(err.cause?.message)
+    return [err.message, err.errorMessage, err.cause?.message].some(transient)
 }
