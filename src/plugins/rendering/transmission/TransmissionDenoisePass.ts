@@ -19,7 +19,7 @@ import {
     WebGLRenderTarget,
 } from 'three'
 import {RenderManager} from '../../../rendering'
-import {ICamera, IWebGLRenderer} from '../../../core'
+import {ICamera} from '../../../core'
 import {GBufferMaterial} from '../../pipeline/GBufferMaterial'
 import {TransmissionRayDenoiser} from './TransmissionRayDenoiser'
 import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
@@ -116,9 +116,11 @@ export class TransmissionDenoisePass {
 
     /**
      * Renders steps 1-3 for this frame. `chain` is the target the glass samples (the Gaussian chain, already rendered,
-     * set as renderer.userData.transmissionRenderTarget for the raw render). Returns false when nothing was done.
+     * set as renderer.userData.transmissionRenderTarget for the raw render). `mainCamera`: the scene's main camera, whose
+     * renders count the cycles that free the history of a camera that stopped rendering (see _cycle). Returns false
+     * when nothing was done.
      */
-    render(renderer: IWebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean, mainCamera?: ICamera): boolean {
+    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean, mainCamera?: ICamera): boolean {
         this.outputReady = false
         this._objects.length = 0
         this._collect(scene, camera)
