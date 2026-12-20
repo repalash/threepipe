@@ -13,7 +13,9 @@ for bucket in $(grep -o '"bucket_name": *"[^"]*"' wrangler.jsonc | sed 's/.*"\([
     else wrangler r2 bucket create "$bucket"; fi
 done
 cloud=$(grep -o '"binding": *"CLOUD_BUCKET", *"bucket_name": *"[^"]*"' wrangler.jsonc | sed 's/.*"\([^"]*\)"$/\1/')
-if wrangler r2 bucket lifecycle list "$cloud" 2>/dev/null | grep -q 'parts-staging'; then echo "exists: $cloud lifecycle rule parts-staging"
+# the list read whole first: `wrangler … | grep -q` under pipefail fails when grep stops reading early, and adds the rule twice
+rules=$(wrangler r2 bucket lifecycle list "$cloud")
+if grep -q 'parts-staging' <<< "$rules"; then echo "exists: $cloud lifecycle rule parts-staging"
 else wrangler r2 bucket lifecycle add "$cloud" parts-staging .parts/ --expire-days 1 --abort-multipart-days 1 --force; fi
 echo "Done. An existing account: run it again when a bucket or a rule is added here (each is made once)."
 echo "A new account only, the first time: the public domains of the samples and e2e buckets (R2 > bucket > Settings >"

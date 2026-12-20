@@ -955,7 +955,7 @@ head -c $((51 * MBY)) /dev/zero > $TMP/z51.bin
 [ "$(code -X DELETE -H "$H0" "$Q")" = "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] \
   && [ "$(curl -s "$A/_files/s/$U-big/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] && ok "parts: DELETE ?upload= drops the upload (and only that: the file stays)" || bad "parts drop"
 curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-big/stray.txt"
-[ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "200" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "410" ] && ok "parts: a DELETE with ?upload= that is no upload id deletes the file, as without it" || bad "parts: stray ?upload= on a DELETE"
+[ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "400" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "200" ] && ok "parts: a DELETE with ?upload= that is no upload id -> 400, the file stays (never a delete by a mistyped id)" || bad "parts: a mistyped upload id on a DELETE"
 rm -f $TMP/big.* $TMP/z91.bin $TMP/z51.bin
 # --- rate limits in enforce mode: the worker again with RATE_LIMITS=enforce and a limit of 5 a minute for every binding ---
 # wrangler takes a few seconds to stop (and restarts its runtime meanwhile): wait until its whole process group is gone

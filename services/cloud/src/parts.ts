@@ -16,7 +16,8 @@ import {sizeText, UPLOAD_FILE_MAX_BYTES, UPLOAD_MAX_BYTES, UPLOAD_PART_BYTES} fr
  *   PUT <url>?upload=<upload>&part=<n>      part n (from 1): part_size bytes, the last part the rest → {part, etag}
  *   PUT <url>?upload=<upload>&complete      {"parts": [{"part": 1, "etag": "…"}, …]} and the start's headers again → the
  *                                           PUT's answer
- *   DELETE <url>?upload=<upload>            drops the parts sent so far (R2 drops them itself after 7 days)
+ *   DELETE <url>?upload=<upload>            drops the parts sent so far (the cloud bucket's rule parts-staging drops
+ *                                           them after a day, scripts/init-infra.sh)
  *
  * R2 joins the parts into a staging object, `.parts/<user id>/<random>` in the cloud bucket (the files host serves no dot
  * paths, and the staff buckets' domains never see it), and the complete request writes that object to the file the way
@@ -154,8 +155,8 @@ export function partsRoutes(app: Hono<CloudEnv>) {
         const upload = c.req.query('upload')
         if (upload === undefined || !['PUT', 'DELETE'].includes(c.req.method)) return next()
         if (c.req.method === 'DELETE') {
-            // only an upload's id drops an upload: any other ?upload= on a DELETE is the route's own (a file's delete)
-            if (!UPLOAD_ID.test(upload)) return next()
+            // any ?upload= is a drop, never the route's own DELETE: a mistyped id (agents build this URL by hand) is a 400,
+            // not the delete of the file at the URL
             const user = await requireUser(c)
             const {key, uploadId} = staging(user.id, upload)
             await c.env.CLOUD_BUCKET.resumeMultipartUpload(key, uploadId).abort().catch(() => undefined)
