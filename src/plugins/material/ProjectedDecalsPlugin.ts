@@ -59,12 +59,13 @@ export function decomposeIn(object: Object3D, world: Matrix4, parent: Object3D):
     local.copy(parent.matrixWorld).invert().multiply(world)
     local.decompose(object.position, object.quaternion, object.scale)
     check.compose(object.position, object.quaternion, object.scale)
+    // the 3x3 part only, against its own size: the translation is always kept, and a far position must not hide shear
     let size = 0, error = 0
-    for (let i = 0; i < 16; i++) {
+    for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) {
         size = Math.max(size, Math.abs(local.elements[i]))
         error = Math.max(error, Math.abs(local.elements[i] - check.elements[i]))
     }
-    return error <= 1e-6 * Math.max(1, size)
+    return error <= 1e-6 * size
 }
 
 /**

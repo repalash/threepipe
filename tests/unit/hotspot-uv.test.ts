@@ -957,6 +957,10 @@ describe('ProjectedDecalsPlugin placement', () => {
         const o = new tp.Object3D2(), world = new Matrix4().makeRotationY(Math.PI / 4)
         expect(tp.placeInParent(o, world, modelRoot)).toBe(scene)
         expect(tp.placeInParent(o, world, modelRoot, modelRoot)).toBe(modelRoot)
+        // far from the origin: the position does not hide the shear
+        const far = new Matrix4().makeRotationY(Math.PI / 4).setPosition(1e6, 0, 0)
+        expect(tp.decomposeIn(o, far, modelRoot)).toBe(false)
+        expect(tp.decomposeIn(o, new Matrix4().setPosition(1e6, 0, 0), modelRoot)).toBe(true)
     })
 
     test('a click adds a projector, a hover does not; the normal is right under a scale that is not uniform', () => {
