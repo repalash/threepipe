@@ -94,6 +94,10 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'nasa': {label: 'NASA', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'},
     'physically-based': {label: 'Physically Based', url: 'https://physicallybased.info'},
     'nidorx-matcaps': {label: 'Matcaps (nidorx)', url: 'https://github.com/nidorx/matcaps'},
+    'texture-ninja': {label: 'Texture Ninja', url: 'https://texture.ninja'},
+    'cgbookcase': {label: 'cgbookcase', url: 'https://www.cgbookcase.com'},
+    'sharetextures': {label: 'ShareTextures', url: 'https://www.sharetextures.com'},
+    'texturecan': {label: 'TextureCan', url: 'https://www.texturecan.com'},
 }
 export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
 
