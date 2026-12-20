@@ -373,28 +373,6 @@ export async function setupScene(viewer, opts = {}) {
 }
 
 /**
- * Progressive rendering adds one pass per screen refresh. Nobody watches here: render several passes in each, more while
- * the frames stay short and fewer when they get long, so a heavy scene does not block the GPU.
- * @returns {() => void} puts it back
- */
-function renderFasterThanScreen(viewer, samples) {
-  const before = viewer.rendersPerFrame;
-  let passes = 1, last = performance.now();
-  const adapt = () => {
-    const now = performance.now(), time = now - last;
-    last = now;
-    if (time < 40) passes = Math.min(passes * 2, 64);
-    else if (time > 120) passes = Math.max(1, passes >> 1);
-    viewer.rendersPerFrame = Math.max(1, Math.min(passes, samples - viewer.renderManager.frameCount));
-  };
-  viewer.addEventListener('preFrame', adapt);
-  return () => {
-    viewer.removeEventListener('preFrame', adapt);
-    viewer.rendersPerFrame = before;
-  };
-}
-
-/**
  * Capture image from viewer. Gets CanvasSnapshotPlugin and ProgressivePlugin
  * from the viewer directly (added by setupScene).
  * Falls back to progressive wait if --capture page mode.
@@ -405,7 +383,8 @@ async function captureImage(viewer, opts = {}) {
   const progressive = viewer.getPlugin(ProgressivePlugin);
 
   const samples = opts.samples || 128;
-  const stop = renderFasterThanScreen(viewer, samples);
+  // frames as fast as the GPU draws them, see the page's frame clock in browser.mjs
+  const stop = globalThis.__fastFrames?.(viewer.renderManager.webglRenderer.getContext());
   try {
     if (snapshotPlugin) {
       return await snapshotPlugin.getFile('snapshot', {
@@ -421,7 +400,7 @@ async function captureImage(viewer, opts = {}) {
         requestAnimationFrame(tick);
       });
     }
-  } finally { stop(); }
+  } finally { stop?.(); }
   return null;
 }
 

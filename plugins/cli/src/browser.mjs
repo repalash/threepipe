@@ -232,6 +232,47 @@ const BROWSER_PREAMBLE = `(function() {
     _timerIds.delete(id);
     _orig.clearInterval(id); _checkExit();
   };
+
+  // The frame clock: requestAnimationFrame without the screen. A frame every 16 ms, as in Node (polyfill.mjs), and
+  // while an image is made (__fastFrames) as fast as the GPU draws: at most 3 frames wait on it, told by fences.
+  if (!window.__cliConfig?.headed) {
+    const frames = new Map(), fences = [], channel = new MessageChannel();
+    let id = 0, gl = null, scheduled = false;
+    const schedule = (wait) => {
+      if (scheduled || !frames.size) return;
+      scheduled = true;
+      if (gl && !wait) channel.port2.postMessage(0);
+      else _orig.setTimeout(tick, gl ? 1 : 16);
+    };
+    const tick = () => {
+      scheduled = false;
+      if (gl) {
+        while (fences.length && (gl.isContextLost() || gl.getSyncParameter(fences[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(fences.shift());
+        if (fences.length >= 3) return schedule(true);
+      }
+      for (const key of [...frames.keys()]) {
+        const callback = frames.get(key);
+        frames.delete(key);
+        try { callback?.(performance.now()); } catch (error) { reportError(error); }
+      }
+      if (gl) {
+        fences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+        gl.flush();
+      }
+      schedule();
+    };
+    channel.port1.onmessage = tick;
+    window.requestAnimationFrame = (callback) => { frames.set(++id, callback); schedule(); return id; };
+    window.cancelAnimationFrame = (key) => frames.delete(key);
+    window.__fastFrames = (context) => {
+      gl = context;
+      return () => {
+        for (const fence of fences.splice(0)) gl.deleteSync(fence);
+        gl = null;
+      };
+    };
+  }
+
   if (!window.process) window.process = {};
   window.process.exit = (code = 0) => {
     window.process.exitCode = code;

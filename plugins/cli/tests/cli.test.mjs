@@ -183,6 +183,21 @@ describe('browser renderer', () => {
     } finally { await server.close(); }
   });
 
+  test.skipIf(!chromium || !existsSync(chromium))('a script has frames without the screen: in order, cancelled, and after an error', async () => {
+    const { stdout } = ok(await run(dir, '-e', `
+      const native = /native code/.test(Function.prototype.toString.call(requestAnimationFrame)), seen = [];
+      const frame = () => new Promise(requestAnimationFrame);
+      const cancelled = requestAnimationFrame(() => seen.push('cancelled'));
+      requestAnimationFrame(() => cancelAnimationFrame(cancelled + 2));
+      requestAnimationFrame(() => seen.push('cancelled in its frame'));
+      cancelAnimationFrame(cancelled);
+      const first = await frame();
+      requestAnimationFrame(() => seen.push('a')); requestAnimationFrame(() => seen.push('b'));
+      const second = await frame();
+      console.log(JSON.stringify({ native, seen, later: second > first }));`, '--renderer', 'browser'));
+    expect(JSON.parse(stdout)).toEqual({ native: false, seen: ['a', 'b'], later: true });
+  });
+
   test('--browser-url tells when it cannot connect', async () => {
     const { code, stderr } = await run(dir, fixture('cube.gltf'), '--snapshot', 'no.png', '--browser-url', 'ws://127.0.0.1:9/');
     expect(code).toBe(1);
