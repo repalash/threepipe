@@ -32,6 +32,8 @@
 //   nasa-blue-marble       NASA's Blue Marble: Next Generation, each month of 2004, and GEBCO's elevation and depth
 //   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
 //   cgbookcase, texturecan PBR sets (CC0): the 1k maps copied to an a/ folder, a .pmat of them in another (mapsMaterial)
+//   sharetextures          ShareTextures' PBR sets (CC0), the same way
+//   texture-ninja          Texture Ninja's photos (CC0): 2048 px copies (its host has no CORS), the originals linked
 //
 // Any format: a glTF is read here (counts, cameras, clips, embedded textures). Any other file is copied as it is, or zipped
 // when that is clearly smaller or saves requests, and the render page counts what it loads (render-catalog.mjs).
@@ -65,8 +67,8 @@ const {values: args} = parseArgs({options: {
     only: {type: 'string'},
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets, poly-haven-models: the first N assets of each
-    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models, smithsonian: leave out the assets the catalog has (--api)
-    'drop-sources': {type: 'boolean', default: false}, // poly-haven-models, smithsonian: delete each model's download once it is staged
+    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, cgbookcase, sharetextures, texture-ninja: leave out the assets the catalog has (--api)
+    'drop-sources': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, cgbookcase, sharetextures, texture-ninja: delete each model's download once it is staged
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
     kits: {type: 'string'}, // kenney, quaternius: some kits or packs only, by name (car-kit,furniture-kit)
 }})
@@ -1026,7 +1028,10 @@ const CGBOOKCASE = 'https://www.cgbookcase.com'
  * with a height map, else taken as DirectX).
  */
 async function* cgbookcase() {
-    const list = await (await fetch(`${CGBOOKCASE}/api/textures`, {headers: {'User-Agent': 'Mozilla/5.0'}})).json()
+    const all = await (await fetch(`${CGBOOKCASE}/api/textures`, {headers: {'User-Agent': 'Mozilla/5.0'}})).json()
+    // --skip-existing: the ones the catalog has are left out, so --limit N builds the next N (a batch)
+    const have = args['skip-existing'] ? catalogNames('cgbookcase') : new Set()
+    const list = all.filter(t => !have.has(slugOf(t.title.toLowerCase().replace(/\s+/g, '-')).toLowerCase()))
     const MAP_KEYS = {BaseColor: 'color', Normal: 'normal', Roughness: 'roughness', Metallic: 'metalness', AO: 'ao', Height: 'height', Opacity: 'opacity'}
     for (const t of limited(list)) {
         const base = t.title.replace(/[^A-Za-z0-9]/g, '')
@@ -1034,7 +1039,15 @@ async function* cgbookcase() {
         const dir = path.join(args.src, 'cgbookcase', base)
         let files
         try {
-            const zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${base}_1K.zip`, path.join(dir, `${base}_1K.zip`), {'User-Agent': 'Mozilla/5.0', Referer: `${CGBOOKCASE}/`})
+            const headers = {'User-Agent': 'Mozilla/5.0', Referer: `${CGBOOKCASE}/`}
+            // <Name>_1K.zip, or another name its page gives (BrickWall29_MR_4K.zip: then <that name>_1K.zip)
+            let zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${base}_1K.zip`, path.join(dir, `${base}_1K.zip`), headers).catch(e => e)
+            if (zip instanceof Error) {
+                const pageHtml = await (await fetch(`${CGBOOKCASE}/textures/${name}`, {headers: {'User-Agent': 'Mozilla/5.0'}})).text()
+                const named = pageHtml.match(/thanks\?t=([A-Za-z0-9_-]+?)_\d+K\.zip/)?.[1]
+                if (!named || named === base) throw zip
+                zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${named}_1K.zip`, path.join(dir, `${base}_1K.zip`), headers)
+            }
             const unpacked = path.join(dir, 'unzipped')
             if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
             files = fs.readdirSync(unpacked).filter(f => /\.(png|jpe?g)$/i.test(f)).map(f => path.join(unpacked, f))
@@ -1063,9 +1076,126 @@ async function* cgbookcase() {
         const dx = byMap.Normal ? (await normalIsDirectX(byMap.Normal, byMap.Height)) ?? true : false
         const pmat = path.join(dir, `${base}.pmat`)
         fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(t.title, urls, {normalDX: dx})))
+        if (args['drop-sources']) { fs.rmSync(path.join(dir, `${base}_1K.zip`), {force: true}); fs.rmSync(path.join(dir, 'unzipped'), {recursive: true, force: true}) }
         yield {...common, kind: 'material', tags: [...tags, t.oneType], file: pmat,
             changes: `the 1K maps of cgbookcase's zip, as they are, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
             files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+    }
+}
+
+// ---- ShareTextures: PBR materials (CC0) ----
+
+const SHARETEXTURES = 'https://www.sharetextures.com'
+const SHARETEXTURES_API = 'https://api2.sharetextures.com/api/v0/for-frontend/items'
+/**
+ * ShareTextures' textures (https://www.sharetextures.com, CC0): each a material, the maps of its 1K zip in an a/ folder
+ * and a threepipe material file of them (mapsMaterial) in another, as cgbookcase's. The list comes from the API its pages
+ * use (100 a page); the zip is files.sharetextures.com/file/Share-Textures/<slug with _>-1K.zip, else the one its page
+ * links. Early-access items (not free yet) are left out; a normal map's convention is read from its height map (else
+ * OpenGL's). --skip-existing --limit N: the next N the catalog lacks.
+ */
+async function* sharetextures() {
+    const all = []
+    for (let page = 1; ; page++) {
+        const res = await fetch(`${SHARETEXTURES_API}?itemType=textures&page=${page}&perPage=100&sortBy=least_recent`, {headers: {'User-Agent': 'Mozilla/5.0'}})
+        if (!res.ok) throw new Error(`ShareTextures' list: ${res.status}`)
+        const {data} = await res.json()
+        all.push(...data.items)
+        if (page >= data.pagination.totalPage) break
+    }
+    const have = args['skip-existing'] ? catalogNames('sharetextures') : new Set()
+    const items = all.filter(i => !i.isEarlyAccess && i.itemType?.slug === 'textures' && !have.has(i.slug.toLowerCase()))
+    // the map a file is, by the last word of its name (newer zips: teak_2_basecolor-1K.png; older: plank-diffuse.jpg);
+    // an older set's specular map has no metal-roughness counterpart and is left out
+    const MAPS = {basecolor: 'color', diffuse: 'color', albedo: 'color', color: 'color', normal: 'normal', roughness: 'roughness',
+        metallic: 'metalness', metalness: 'metalness', ambientocclusion: 'ao', ao: 'ao', height: 'height', displacement: 'height',
+        opacity: 'opacity', alpha: 'opacity', emissive: 'emissive'}
+    const headers = {'User-Agent': 'Mozilla/5.0'}
+    for (const item of limited(items)) {
+        const name = item.slug, base = name.replace(/-/g, '_')
+        const dir = path.join(args.src, 'sharetextures', name)
+        const pageUrl = `${SHARETEXTURES}/textures/${item.category?.slug ?? 'textures'}/${name}`
+        let byMap
+        try {
+            let zip = await download(`https://files.sharetextures.com/file/Share-Textures/${base}-1K.zip`, path.join(dir, `${base}-1K.zip`), headers).catch(e => e)
+            if (zip instanceof Error) {
+                const html = await (await fetch(pageUrl, {headers})).text()
+                const link = html.match(/"value":"(https:\/\/files\.sharetextures\.com\/[^"]+-1K\.zip)"/)?.[1]
+                if (!link) throw zip
+                zip = await download(link, path.join(dir, `${base}-1K.zip`), headers)
+            }
+            const unpacked = path.join(dir, 'unzipped')
+            if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
+            byMap = Object.fromEntries(fs.readdirSync(unpacked, {recursive: true}).map(String).filter(f => /\.(png|jpe?g)$/i.test(f))
+                .map(f => [path.basename(f).replace(/\.[a-z]+$/i, '').replace(/[-_]1K$/i, '').split(/[-_.]/).pop().toLowerCase(), path.join(unpacked, f)]))
+        } catch (e) {
+            failed.push({source: 'sharetextures', name, error: String(e.message ?? e).slice(0, 140)})
+            continue
+        }
+        const used = Object.entries(MAPS).filter(([k]) => byMap[k]).filter(([, key], i, list) => list.findIndex(([, k2]) => k2 === key) === i)
+        if (!used.some(([, key]) => key === 'color')) { failed.push({source: 'sharetextures', name, error: `no colour map (${Object.keys(byMap).join(', ')})`}); continue }
+        const mapsFolder = stageFolder(args.out, used.map(([k]) => ({path: path.basename(byMap[k]), from: byMap[k]})))
+        const urls = Object.fromEntries(used.map(([k, key]) => [key, mapsFolder.url(path.basename(byMap[k]))]))
+        const fileOf = key => byMap[used.find(([, k]) => k === key)?.[0]]
+        const dx = fileOf('normal') ? (await normalIsDirectX(fileOf('normal'), fileOf('height'))) ?? false : false
+        const pmat = path.join(dir, `${base}.pmat`)
+        fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(item.title, urls, {normalDX: dx})))
+        if (args['drop-sources']) { fs.rmSync(path.join(dir, `${base}-1K.zip`), {force: true}); fs.rmSync(path.join(dir, 'unzipped'), {recursive: true, force: true}) }
+        const tags = [...new Set([...item.tagNames ?? [], item.category?.slug, ...item.colorNames ?? []].filter(Boolean).map(t => String(t).toLowerCase()))]
+        yield {source: 'sharetextures', kind: 'material', name, label: item.title, tags, license: 'CC0-1.0',
+            authors: [{name: 'ShareTextures', role: 'author', kind: 'organisation', url: SHARETEXTURES}], source_url: pageUrl, links: [],
+            file: pmat, changes: `the 1K maps of ShareTextures' zip, as they are, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
+            files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+    }
+}
+
+// ---- Texture Ninja: photo textures (CC0) ----
+
+const TEXTURE_NINJA = 'https://texture.ninja'
+const TEXTURE_NINJA_FILES = 'https://texture-ninja.nyc3.cdn.digitaloceanspaces.com/'
+/**
+ * Texture Ninja's photos (https://texture.ninja, CC0: "released into the public domain"): each a texture. Its files come
+ * without CORS headers, so threepipe can't load them from there: a copy at most 2048 px wide or high (JPEG, quality 90)
+ * goes to an a/ folder, and the original (5 to 12 MB) is linked, for an image view. The photos shown with another
+ * (children) are rows of their own. Categories by name from its API. --skip-existing --limit N --drop-sources as others.
+ */
+async function* textureNinja() {
+    const get = async p => { const r = await fetch(TEXTURE_NINJA + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json() }
+    const [list, cats] = await Promise.all([get('/api/textures'), get('/api/categories')])
+    const catName = new Map(cats.map(c => [c.id, c.category]))
+    const all = list.flatMap(t => [t, ...(t.children ?? []).map(c => ({...c, tags: t.tags, categories: t.categories}))])
+    const nameOf = t => slugOf(t.key.replace(/\.[a-z]+$/i, '').toLowerCase())
+    const have = args['skip-existing'] ? catalogNames('texture-ninja') : new Set()
+    const todo = all.filter(t => !have.has(nameOf(t)))
+    for (const t of limited(todo)) {
+        const name = nameOf(t)
+        const dir = path.join(args.src, 'texture-ninja')
+        const original = path.join(dir, 'originals', t.key)
+        const copy = path.join(dir, '2k', t.key.replace(/\.[a-z]+$/i, '') + '.jpg')
+        let meta
+        try {
+            if (!fs.existsSync(copy)) {
+                await download(TEXTURE_NINJA_FILES + encodeURIComponent(t.key), original)
+                fs.mkdirSync(path.dirname(copy), {recursive: true})
+                await sharp(original).rotate().resize(2048, 2048, {fit: 'inside', withoutEnlargement: true}).jpeg({quality: 90, mozjpeg: true}).toFile(copy)
+            }
+            meta = fs.existsSync(original) ? await sharp(original).metadata() : undefined
+        } catch (e) {
+            failed.push({source: 'texture-ninja', name, error: String(e.message ?? e).slice(0, 140)})
+            continue
+        }
+        const originalSize = fs.existsSync(original) ? fs.statSync(original).size : undefined
+        if (args['drop-sources']) fs.rmSync(original, {force: true})
+        const size = await sharp(copy).metadata()
+        const tags = [...new Set([...(t.tags ?? []).map(x => x.tag), ...(t.categories ?? []).map(id => catName.get(id))].filter(Boolean).map(x => String(x).toLowerCase()))]
+        yield {
+            source: 'texture-ninja', kind: 'texture', name, label: t.key.replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' '), tags: ['photo', ...tags],
+            license: 'CC0-1.0', authors: [{name: 'Texture Ninja', role: 'author', kind: 'organisation', url: TEXTURE_NINJA}], source_url: TEXTURE_NINJA, links: [],
+            file: copy, resolution: `${size.width}x${size.height}`, images: [{file: copy, label: 'the texture'}], sourceThumb: true,
+            changes: `a copy at most 2048 px (JPEG, quality 90) of the original${meta ? ` (${meta.width} x ${meta.height})` : ''}, whose host sends no CORS headers`,
+            files: [{format: path.extname(t.key).slice(1).toLowerCase() || 'jpg', resolution: meta ? `${meta.width}x${meta.height}` : 'full', url: TEXTURE_NINJA_FILES + encodeURIComponent(t.key),
+                ...originalSize ? {size: originalSize} : {}, label: "the original, Texture Ninja's (no CORS: opens as an image, not in a 3D app)"}],
+        }
     }
 }
 
@@ -1788,13 +1918,13 @@ fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
 const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
-    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan}
+    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan, sharetextures, 'texture-ninja': textureNinja}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
