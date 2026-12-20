@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `ILoader.noRootPath`: a loader whose results are made rather than read from the file (RuntimeGeneratorPlugin's) has the importer keep no `rootPath` for them, so they are saved with their own data, not as a reference to that URL
 - `IRenderTarget.dispose(untrack?)`: the parameter is in the types and documented. `dispose(true)` also untracks the target, the same as `renderManager.disposeTarget(target)`; `dispose()` keeps it tracked, as three.js calls it on each resize
 - `SpatioTemporalDenoiser` (`threepipe`, `src/postprocessing`): denoises a noisy screen-space signal over time and space, after SVGF (temporal accumulation with reprojection that keeps the history only on the same surface, then a variance-guided a-trous filter), with an optional temporal gradient (A-SVGF), a reflection mode for screen-space reflections, a history for each camera, reprojection with a velocity buffer (`setVelocityUnpackExtension`) or the camera matrices, perspective and orthographic cameras, and 8-bit history targets on devices that cannot render half float. The surface it follows is the normal-depth texture given to `render()`. Used by `TransmissionPlugin` (rough glass) and by webgi-plugins' `SSGIPlugin` and `SSReflectionPlugin`, which had their own copies
 - `renderableHdrType(renderer)`: the type of an HDR render target, half float where the device can render to it, else 8 bit (used by the snapshots and the denoiser)
@@ -47,6 +48,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `ShaderMaterial2.setValues` passes `allowInvalidType`, `clearCurrentUserData` and `time` on, as the other materials do: it dropped them, so copying another material's values cleared its userData
 - OBJ: an object with faces and `l` (or `p`) statements loads its faces as a `Mesh` with its lines as `LineSegments` (`Points`) next to it. three.js's OBJLoader (and `OBJLoader2`) made the whole object a line object, so its faces drew as lines: a Blender OBJ with one loose edge drew nothing (Quaternius's low-poly furniture). An object of only lines or points loads as before
 - `environmentRotation`, `backgroundRotation` and every other saved `Euler` load with their values: they came back as `undefined`, so a scene lost its environment rotation. The files are right, and load as they were saved; a scene loaded and saved again by such a version has no values left, and loads with a rotation of 0
 - OBJ/MTL: the colours (`Kd`, `Ks`, `Ke`) of an MTL file that Blender wrote (its `# Blender MTL File` or `# Blender <version> MTL File` header) are read as linear, as Blender writes and reads them; they were taken as sRGB, as three.js takes every MTL (mrdoob/three.js#29407), so Blender's OBJ models loaded much too dark (a red apple near black). Other MTL files are unchanged. `MTLLoader2`'s material option `colorSpace` (`'auto'`, `'srgb'`, `'linear'`) sets it for every file

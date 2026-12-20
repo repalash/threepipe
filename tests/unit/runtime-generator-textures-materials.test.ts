@@ -66,6 +66,14 @@ export function generate({params}) {
     return new tp.ShaderMaterial({defines: {COUNT: params.count, ...params.extra ? {EXTRA: 1} : {}}, vertexShader: 'void main() {}', fragmentShader: 'void main() {}'})
 }
 `
+// a threepipe ShaderMaterial2 (it has MaterialProperties: copied through its own setValues)
+const SHADER2 = `
+const tp = globalThis.__threepipeGenerators.threepipe
+export const generator = {name: 'shader2', output: 'material', params: {level: {type: 'number', default: 0.5, min: 0, max: 1}}}
+export function generate({params}) {
+    return new tp.ShaderMaterial2({uniforms: {level: {value: params.level}}, vertexShader: 'void main() {}', fragmentShader: 'void main() {}'})
+}
+`
 // says it makes a texture, returns an object
 const WRONG = `
 const tp = globalThis.__threepipeGenerators.threepipe
@@ -84,6 +92,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'level.mjs'), LEVEL)
     writeFileSync(join(dir, 'trusted', 'standard.mjs'), STANDARD)
     writeFileSync(join(dir, 'trusted', 'defines.mjs'), DEFINES)
+    writeFileSync(join(dir, 'trusted', 'shader2.mjs'), SHADER2)
 }, 60_000)
 
 afterAll(() => rmSync(dir, {recursive: true, force: true}))
@@ -170,6 +179,16 @@ describe('texture generators', () => {
         expect(labels).toEqual(expect.arrayContaining(['size', 'level', 'Seed', 'New seed']))
     })
 
+    test('imported through the asset importer, a generated texture has no rootPath (it would be exported as its image URL)', async() => {
+        const {plugin} = setup()
+        const importer = new tp.AssetImporter()
+        importer.addImporter((plugin as any)._importer)
+        const [texture] = await importer.import<ITexture>(url('grey'), {fileExtension: 'tpgen'} as any) as ITexture[]
+        expect(texture?.isTexture).toBe(true)
+        expect(texture.userData.rootPath).toBeUndefined()
+        expect(texture.userData.generator?.name).toBe('grey')
+    })
+
     test('a module that returns something else than its output is refused', async() => {
         const {plugin} = setup()
         await expect(load(plugin, url('wrong'))).rejects.toThrow(/returned no texture/)
@@ -219,6 +238,16 @@ describe('material generators', () => {
         expect((material as any).defines.COUNT).toBe(5)
         expect((material as any).defines.EXTRA).toBeUndefined()
         expect((material as any).defines.FROM_AN_EXTENSION).toBe(1)
+    })
+
+    test('a ShaderMaterial2 generator keeps its recipe through rebuilds', async() => {
+        const {plugin} = setup()
+        const material = await load<IMaterial>(plugin, url('shader2'))
+        await plugin.regenerate(material, {params: {level: 0.2}})
+        expect(material.userData.generator?.params.level).toBeCloseTo(0.2)
+        await plugin.regenerate(material, {params: {level: 0.9}})
+        expect((material as any).uniforms.level.value).toBeCloseTo(0.9)
+        expect(material.userData.generator?.params.level).toBeCloseTo(0.9)
     })
 
     test('a material with a recipe is built live when the scene uses it, and released when it no longer does', async() => {

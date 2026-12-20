@@ -376,6 +376,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
 
         this.dispatchEvent({type: 'importFile', path, state:'downloading', progress: 0})// todo state 'starting' here? as downloading also in itemStart
         let res: ImportResult | ImportResult[] | undefined
+        let noRootPath = false
         try {
             const loader = this.registerFile(path, file, options.fileExtension, options.fileHandler)
 
@@ -394,6 +395,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
 
             loader.importOptions = options
+            noRootPath = !!loader.noRootPath
             res = await loader.loadAsync(path + (options.queryString ? (path.includes('?') ? '&' : '?') + options.queryString : ''), (e)=>{
                 if (onDownloadProgress) onDownloadProgress(e)
                 const total = e.lengthComputable ? e.total : undefined
@@ -456,7 +458,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             if (options.fileHandler && !options.fileExtension) {
                 console.warn('AssetImporter - Pass fileExtension to options when using fileHandler to be able to use `rootPath`', options.fileHandler, path)
             }
-            if (!isInternal && !path.startsWith('blob:') && !path.startsWith('data:')) {
+            if (!isInternal && !noRootPath && !path.startsWith('blob:') && !path.startsWith('data:')) {
                 res.__rootPath = path
                 if (options) {
                     const ser = this._serializeOptions(options)

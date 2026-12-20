@@ -253,6 +253,8 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         const plugin = this
         return new Importer(class GeneratorLoader extends Loader implements ILoader {
             importOptions?: GeneratorImportOptions
+            // what a module makes is not the module's file: no rootPath (a texture's would be exported as its image URL)
+            noRootPath = true
             async loadAsync(url: string) {
                 return plugin._load(url, this.importOptions)
             }
@@ -873,7 +875,10 @@ function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefin
     const m = root as IMaterial, n = next as IMaterial
     if (m.type !== n.type) console.warn(`RuntimeGeneratorPlugin: a build made a ${n.type} for the ${m.type} ${m.name}: its common values are copied`)
     const before = old && !old.dispose ? [...(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])] : []
+    // the recipe stays whatever the material's setValues does with its userData (a class that drops the keep flag clears it)
+    const recipe = m.userData.generator
     m.setValues(materialValues(n), true, false)
+    if (recipe && m.userData.generator !== recipe) m.userData.generator = recipe
     // a plain material's defines (a ShaderMaterial's, from the parameters): merged, not replaced, so the ones extensions
     // put on the asset stay; the old build's that the new one doesn't have are removed
     if (!(n.constructor as any).MaterialProperties && (n as any).defines) {
