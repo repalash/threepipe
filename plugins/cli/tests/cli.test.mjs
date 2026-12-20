@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { chromium as playwright } from 'playwright';
 import sharp from 'sharp';
+import { hasOwnLook } from '../src/look.mjs';
 import { fixture, makeProject, run, SRC } from './utils.mjs';
 
 let dir;
@@ -40,8 +41,10 @@ describe('models', () => {
 });
 
 describe('rendering in Node', () => {
+  const inNode = ['--renderer', 'webgpu', '--transparent'];
+
   test('--snapshot --json', async () => {
-    const result = JSON.parse(ok(await run(dir, fixture('cube.gltf'), '--snapshot', 'cube.png', '-W', '160', '-H', '120', '--env-map', 'env.hdr', '--json')).stdout);
+    const result = JSON.parse(ok(await run(dir, fixture('cube.gltf'), '--snapshot', 'cube.png', '-W', '160', '-H', '120', '--env-map', 'env.hdr', ...inNode, '--json')).stdout);
     expect(result.renders).toEqual([{ path: 'cube.png', width: 160, height: 120, bytes: expect.any(Number) }]);
     const share = await covered('cube.png');
     expect(share).toBeGreaterThan(0.05);
@@ -49,7 +52,7 @@ describe('rendering in Node', () => {
   });
 
   test('--sheet draws the model in every view', async () => {
-    ok(await run(dir, fixture('cube.gltf'), '--sheet', 'sheet.png', '-W', '80', '-H', '80', '--env-map', 'env.hdr'));
+    ok(await run(dir, fixture('cube.gltf'), '--sheet', 'sheet.png', '-W', '80', '-H', '80', '--env-map', 'env.hdr', ...inNode));
     expect(await sharp(join(dir, 'sheet.png')).metadata()).toMatchObject({ width: 240, height: 160 });
     for (let i = 0; i < 6; i++)
       expect(await covered('sheet.png', { left: i % 3 * 80, top: Math.floor(i / 3) * 80, width: 80, height: 80 }), `view ${i}`).toBeGreaterThan(0.1);
@@ -59,7 +62,7 @@ describe('rendering in Node', () => {
     const corners = [[0, 0, 0], [3000, 0, 0], [0, 3000, 0], [0, 0, 3000]];
     const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].map(f => `facet normal 0 0 0\nouter loop\n${f.map(i => `vertex ${corners[i].join(' ')}`).join('\n')}\nendloop\nendfacet`);
     writeFileSync(join(dir, 'big.stl'), `solid big\n${faces.join('\n')}\nendsolid big\n`);
-    ok(await run(dir, 'big.stl', '--snapshot', 'big.png', '-W', '100', '-H', '100', '--env-map', 'env.hdr'));
+    ok(await run(dir, 'big.stl', '--snapshot', 'big.png', '-W', '100', '-H', '100', '--env-map', 'env.hdr', ...inNode));
     const share = await covered('big.png');
     expect(share).toBeGreaterThan(0.03);
     expect(share).toBeLessThan(0.6);
@@ -68,21 +71,29 @@ describe('rendering in Node', () => {
 
   test('a black model has a warning', async () => {
     const gltf = JSON.parse(readFileSync(fixture('cube.gltf'), 'utf8'));
-    gltf.materials = gltf.materials.map(() => ({ pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 1] } }));
+    gltf.materials = gltf.materials.map(() => ({ pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 1] }, extensions: { KHR_materials_unlit: {} } }));
+    gltf.extensionsUsed = ['KHR_materials_unlit'];
     delete gltf.extensions; // a viewer config
     writeFileSync(join(dir, 'black.gltf'), JSON.stringify(gltf));
-    const { stdout } = ok(await run(dir, 'black.gltf', '--snapshot', 'black.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr', '--json'));
+    const { stdout } = ok(await run(dir, 'black.gltf', '--snapshot', 'black.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr', ...inNode, '--json'));
     expect(JSON.parse(stdout).renders[0].warning).toContain('black');
   });
 
+  test('the background is white, or the colour of --bg-color', async () => {
+    for (const [args, colour] of [[[], [255, 255, 255, 255]], [['--bg-color', '#336699'], [51, 102, 153, 255]]]) {
+      ok(await run(dir, fixture('cube.gltf'), '--snapshot', 'bg.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr', '--renderer', 'webgpu', ...args));
+      expect([...await sharp(join(dir, 'bg.png')).ensureAlpha().extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer()]).toEqual(colour);
+    }
+  });
+
   test('an image with nothing in view has a warning', async () => {
-    const { stdout } = ok(await run(dir, fixture('cube.gltf'), '--snapshot', 'away.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr',
+    const { stdout } = ok(await run(dir, fixture('cube.gltf'), '--snapshot', 'away.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr', ...inNode,
       '--camera-position', '0,0,9', '--camera-target', '0,0,20', '--json'));
     expect(JSON.parse(stdout).renders[0].warning).toContain('flat colour');
   });
 
   test('--show without a terminal saves the image and prints its path', async () => {
-    const { stdout } = ok(await run(dir, fixture('cube.gltf'), '--show', '-W', '64', '-H', '64', '--env-map', 'env.hdr'));
+    const { stdout } = ok(await run(dir, fixture('cube.gltf'), '--show', '-W', '64', '-H', '64', '--env-map', 'env.hdr', ...inNode));
     expect(stdout.trim()).toBe(join(dir, 'cube.png'));
   });
 
@@ -96,7 +107,7 @@ describe('rendering in Node', () => {
       const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace;
       await writeFile('red.glb', await new GLTFExporter().parseAsync(new Mesh(new BoxGeometry(), new MeshStandardMaterial({ map })), { binary: true }));`);
     ok(await run(dir, '-f', 'textured.mjs', '--renderer', 'none'));
-    ok(await run(dir, 'red.glb', '-o', 'red2.glb', '--snapshot', 'red.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr'));
+    ok(await run(dir, 'red.glb', '-o', 'red2.glb', '--snapshot', 'red.png', '-W', '64', '-H', '64', '--env-map', 'env.hdr', ...inNode));
     const [r, g, b] = await sharp(join(dir, 'red.png')).extract({ left: 32, top: 32, width: 1, height: 1 }).raw().toBuffer();
     expect(r).toBeGreaterThan(60);
     expect(Math.max(g, b)).toBeLessThan(r / 2);
@@ -151,6 +162,15 @@ describe('scripts', () => {
   });
 });
 
+describe('looks of files', () => {
+  test('a viewer config with an environment or an effect is a look, others are not', () => {
+    expect(hasOwnLook(undefined)).toBe(false);
+    expect(hasOwnLook({ plugins: [{ type: 'CameraViews' }], scene: { environment: null, backgroundColor: { isColor: true } } })).toBe(false);
+    expect(hasOwnLook({ plugins: [], scene: { environment: { uuid: 'a', resource: 'textures' } } })).toBe(true);
+    expect(hasOwnLook({ plugins: [{ type: 'Ground' }], scene: {} })).toBe(true); // legacy webgi
+  });
+});
+
 describe('browser renderer', () => {
   test('what the page loads has no static imports of Node modules or packages', () => {
     const seen = new Set(), visit = file => {
@@ -170,6 +190,28 @@ describe('browser renderer', () => {
     ok(await run(dir, fixture('cube.gltf'), '--renderer', 'browser', '--snapshot', 'b.png', '-o', 'b.glb', '-W', '160', '-H', '120', '--samples', '2', '--env-map', 'env.hdr', '--transparent'));
     expect(await covered('b.png')).toBeGreaterThan(0.05);
     expect(readFileSync(join(dir, 'b.glb')).subarray(0, 4).toString()).toBe('glTF');
+  });
+
+  test.skipIf(!chromium || !existsSync(chromium))('a render is the studio: white, with shadows on a ground that flags and files take away', async () => {
+    const size = ['-W', '128', '-H', '128', '--samples', '2', '--env-map', 'env.hdr'];
+    /** Share of the pixels that differ between two images */
+    const changed = async (...names) => {
+      const [a, b] = await Promise.all(names.map(name => sharp(join(dir, name)).removeAlpha().raw().toBuffer()));
+      return a.filter((v, i) => Math.abs(v - b[i]) > 8).length / a.length;
+    };
+    const { stdout, stderr } = ok(await run(dir, fixture('cube.obj'), '--snapshot', 'studio.png', '-o', 'out.glb', '--json', ...size));
+    expect(stderr).not.toMatch(/browser error|could not be loaded/);
+    expect(JSON.parse(stdout)).toMatchObject({ renderer: 'browser', output: { path: 'out.glb' } });
+    expect([...await sharp(join(dir, 'studio.png')).removeAlpha().extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer()]).toEqual([255, 255, 255]);
+
+    ok(await run(dir, fixture('cube.obj'), '--snapshot', 'without.png', '--no-ground', ...size));
+    expect(await changed('studio.png', 'without.png'), 'shadow and reflection').toBeGreaterThan(0.02);
+    ok(await run(dir, fixture('cube.obj'), '--snapshot', 'plain.png', '--look', 'plain', ...size));
+    expect(await changed('studio.png', 'plain.png'), 'plain').toBeGreaterThan(0.02);
+
+    // converted in Node, so the model without the studio: the file gets the studio when it is rendered
+    ok(await run(dir, 'out.glb', '--snapshot', 'again.png', ...size));
+    expect(await changed('studio.png', 'again.png'), 'the converted file').toBeLessThan(0.02);
   });
 
   test.skipIf(!chromium || !existsSync(chromium))('--browser-url renders in a running browser, which runs on', async () => {

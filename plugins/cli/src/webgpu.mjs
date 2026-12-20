@@ -97,10 +97,11 @@ export async function readCanvas(canvas) {
 }
 
 /** Encode RGBA pixels with sharp. @param {'png'|'jpg'|'webp'} format */
-export async function encodeImage({ data, width, height }, { format = 'png', quality = 0.95, scale = 1 } = {}) {
+export async function encodeImage({ data, width, height }, { format = 'png', quality = 0.95, scale = 1, background } = {}) {
   const { default: sharp } = await requireOptional('sharp');
   let image = sharp(data, { raw: { width, height, channels: 4 } });
   if (scale !== 1) image = image.resize(Math.round(width * scale), Math.round(height * scale), { kernel: 'lanczos3' });
-  if (format === 'jpg') return image.flatten({ background: '#000' }).jpeg({ quality: Math.round(quality * 100) }).toBuffer();
+  if (background || format === 'jpg') image = image.flatten({ background: background ?? '#000' });
+  if (format === 'jpg') return image.jpeg({ quality: Math.round(quality * 100) }).toBuffer();
   return (format === 'webp' ? image.webp({ quality: Math.round(quality * 100) }) : image.png()).toBuffer();
 }

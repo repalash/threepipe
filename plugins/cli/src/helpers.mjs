@@ -29,6 +29,7 @@
 import './polyfill-apply.mjs';
 
 import { requireOptional } from './optional.mjs';
+import { STUDIO, addEffects, applyEffects, bakeGround, hasOwnLook } from './look.mjs';
 
 // ─── Deterministic mode ─────────────────────────────────────────────────────
 
@@ -76,8 +77,6 @@ function parseVec3(str) {
 
 function degToRad(deg) { return deg * Math.PI / 180; }
 
-const DEFAULT_ENV_MAP = 'https://samples.threepipe.org/minimal/venice_sunset_1k.hdr';
-
 const VALID_TONEMAPS = ['linear', 'reinhard', 'cineon', 'aces', 'agx'];
 const VALID_GROUNDS = ['default', 'contact-shadow', 'contact'];
 
@@ -107,6 +106,9 @@ const getTHREE = () => requireOptional('threepipe');
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ─── Viewer ─────────────────────────────────────────────────────────────────
+
+/** The viewer config of the file that was loaded last, when it has one: `{viewer => config}` */
+const _fileConfig = new WeakMap();
 
 const FORMAT_PLUGINS = ['STLLoadPlugin', 'PLYLoadPlugin', 'USDZLoadPlugin', 'Rhino3dmLoadPlugin', 'KTX2LoadPlugin', 'GLTFMeshOptDecodePlugin'];
 
@@ -225,6 +227,9 @@ export async function loadModel(path, opts = {}) {
   if (!objects.length) throw new Error(`Failed to load model: ${path}`);
   const modelHasView = camera !== 'default' && objects.some(o => { let found = false; o.traverse?.(c => { found ||= !!c.isCamera; }); return found; });
 
+  const config = viewerLoadOpts.importConfig === false ? undefined : objects.find(o => o.importedViewerConfig)?.importedViewerConfig;
+  _fileConfig.set(viewer, config);
+
   const [result] = await viewer.assetManager.loadImported(objects, {
     ...viewerLoadOpts,
     autoCenter: autoCenter === 'auto' ? !modelHasView : !!autoCenter,
@@ -235,9 +240,8 @@ export async function loadModel(path, opts = {}) {
     license,
   });
 
-  if (recomputeNormals) {
-    viewer.scene.modelRoot?.traverse(o => { if (o.isMesh && o.geometry) o.geometry.computeVertexNormals(); });
-  }
+  // formats without normals would be black
+  viewer.scene.modelRoot?.traverse(o => { if (o.isMesh && o.geometry && (recomputeNormals || !o.geometry.attributes.normal)) o.geometry.computeVertexNormals(); });
   return result;
 }
 
@@ -282,10 +286,11 @@ export async function setupScene(viewer, opts = {}) {
   if (opts.envRotation != null) viewer.scene.environmentRotation.y = degToRad(opts.envRotation);
 
   // Background
+  const ownLook = hasOwnLook(_fileConfig.get(viewer));
   if (opts.bgColor === 'transparent') {
     opts.transparent = true;
-  } else if (opts.bgColor) {
-    viewer.scene.setBackgroundColor(opts.bgColor);
+  } else if (opts.bgColor || !ownLook) {
+    viewer.scene.setBackgroundColor(opts.bgColor || STUDIO.background);
   }
   if (opts.bgMap === 'environment') viewer.scene.background = 'environment';
   else if (opts.bgMap) await viewer.setBackgroundMap(opts.bgMap);
@@ -306,6 +311,14 @@ export async function setupScene(viewer, opts = {}) {
 
   // Camera overrides
   const cam = viewer.scene.mainCamera;
+  const ownView = hasModelView(cameras, opts.camera) || ownLook && opts.camera !== 'default';
+  if (!ownView) {
+    const { position, target, fov } = STUDIO.camera;
+    cam.position.set(...position);
+    cam.target.set(...target);
+    cam.fov = fov;
+    cam.setDirty();
+  }
   const pos = parseVec3(opts.cameraPosition);
   const tgt = parseVec3(opts.cameraTarget);
   if (pos) cam.position.set(pos[0], pos[1], pos[2]);
@@ -319,8 +332,7 @@ export async function setupScene(viewer, opts = {}) {
 
   // Fit to view (skipped if explicit camera position/target)
   if (!pos && !tgt) {
-    const modelHasView = hasModelView(cameras, opts.camera);
-    const fit = opts.fitView === 'auto' ? !modelHasView : opts.fitView !== false && opts.fitView !== 'false';
+    const fit = opts.fitView === 'auto' ? !ownView : opts.fitView !== false && opts.fitView !== 'false';
     if (fit) {
       await viewer.fitToView(undefined, opts.distanceMultiplier ?? 1.5, 0);
     }
@@ -347,9 +359,9 @@ export async function setupScene(viewer, opts = {}) {
     if (opts.exposure != null) viewer.renderManager.toneMappingExposure = opts.exposure;
   }
   if (globalThis.__browser) {
-    // Core plugins — progressive rendering, capture, gbuffer
-    viewer.getOrAddPluginSync(new ProgressivePlugin(opts.samples || 128));
-    viewer.getOrAddPluginSync(new GBufferPlugin());
+    const add = (Plugin, ...args) => viewer.getPlugin(Plugin) ?? viewer.addPluginSync(new Plugin(...args));
+    add(ProgressivePlugin).maxFrameCount = opts.samples || 128;
+    add(GBufferPlugin);
 
     // Tonemap
     const tp = viewer.getPlugin(TonemapPlugin);
@@ -360,16 +372,21 @@ export async function setupScene(viewer, opts = {}) {
     }
 
     // Optional plugins
-    if (opts.ssao) viewer.getOrAddPluginSync(new SSAOPlugin());
-    if (opts.ground) {
-      const t = typeof opts.ground === 'string' ? opts.ground.toLowerCase() : 'default';
-      viewer.addPluginSync(t === 'contact-shadow' || t === 'contact'
-        ? new ContactShadowGroundPlugin() : new BaseGroundPlugin());
-    }
-    if (opts.hdriGround) viewer.getOrAddPluginSync(new HDRiGroundPlugin(true, false));
+    if (opts.ssao) add(SSAOPlugin);
+    if (typeof opts.ground === 'string' || opts.ground && opts.look === 'plain')
+      add(/^contact/.test(opts.ground) ? ContactShadowGroundPlugin : BaseGroundPlugin);
+    if (opts.hdriGround) add(HDRiGroundPlugin, true, false);
+
+    await addEffects(viewer, opts);
+    await applyEffects(viewer, opts, _fileConfig.get(viewer));
   }
 
   if (opts.config) await viewer.load(opts.config);
+
+  if (globalThis.__browser) {
+    if (!viewer.scene.environment) await viewer.setEnvironmentMap(STUDIO.envMap); // it's in the reflections of the ground
+    await bakeGround(viewer);
+  }
 }
 
 /**
@@ -431,7 +448,7 @@ export async function snapshot(outputPath, opts = {}) {
     throw new Error('Transparent background is not supported with JPEG output. Use PNG or WebP.');
 
   // A model without lights is black: light it with an environment
-  if (!viewer.scene.environment) await viewer.setEnvironmentMap(opts.envMap || DEFAULT_ENV_MAP);
+  if (!viewer.scene.environment) await viewer.setEnvironmentMap(opts.envMap || STUDIO.envMap);
 
   const file = globalThis.__browser
     ? await captureImage(viewer, { ...opts, mimeType })
@@ -459,7 +476,9 @@ async function renderInNode(viewer, { width, height, format, quality }) {
   if (!viewer.renderEnabled) throw new Error('The frame could not be rendered, see the error above.');
   const pixels = await readCanvas(canvas);
   renderManager.renderScale = renderScale;
-  return encodeImage(pixels, { format, quality, scale: 1 / scale });
+  // WebGPU leaves the background colour out of its image
+  const { background, backgroundColor } = viewer.scene;
+  return encodeImage(pixels, { format, quality, scale: 1 / scale, background: !background && backgroundColor ? '#' + backgroundColor.getHexString() : undefined });
 }
 
 /**
@@ -929,6 +948,7 @@ export async function context(modelPathOrOpts, opts) {
   if (_webgpu) globalThis.__cliResult = { ...globalThis.__cliResult, gpu: _webgpu.adapter };
 
   if (modelPath) {
+    if (globalThis.__browser) await addEffects(viewer, config);
     await loadModel(modelPath, { viewer, ...config });
     await setupScene(viewer, config);
   }

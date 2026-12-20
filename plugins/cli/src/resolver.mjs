@@ -59,19 +59,22 @@ function first(attempts) {
 }
 
 /**
- * The folders of the packages the browser page gets: threepipe, and the three it was built with (for three/addons).
- * @returns {{threepipe: string, three: string}}
+ * The folders of the packages the browser page gets: threepipe, the three it was built with (for three/addons), and the
+ * WebGi plugins, if they are installed.
+ * @returns {{threepipe: string, three: string, 'webgi-plugins'?: string}}
  */
 export function packageFolders(cwd = process.cwd()) {
-  const project = pathToFileURL(cwd + '/').href + '[project].mjs';
-  const find = (name, parents) => first(parents.map(parent => () => {
-    for (let url = new URL(`./node_modules/${name}/`, parent); ; url = new URL(`../../../node_modules/${name}/`, url)) {
-      if (existsSync(new URL('package.json', url))) return realpathSync(url);
-      if (url.pathname === `/node_modules/${name}/`) throw Object.assign(new Error(`Cannot find package '${name}'`), { code: 'ERR_MODULE_NOT_FOUND' });
+  const project = pathToFileURL(cwd + '/').href;
+  const find = (name, parents) => {
+    for (const parent of parents) for (let dir = new URL('./', parent), last; dir.href !== last; last = dir.href, dir = new URL('../', dir)) {
+      const folder = new URL(`./node_modules/${name}/`, dir);
+      if (existsSync(new URL('package.json', folder))) return realpathSync(folder);
     }
-  }));
+  };
   const threepipe = find('threepipe', [project, SRC]);
-  return { threepipe, three: find('three', [pathToFileURL(threepipe + '/').href, project]) };
+  if (!threepipe) throw new Error("Cannot find the package 'threepipe'. Install: npm install threepipe");
+  const beside = pathToFileURL(threepipe + '/').href;
+  return { threepipe, three: find('three', [beside, project]), 'webgi-plugins': find('@threepipe/webgi-plugins', [project, beside, SRC]) };
 }
 
 /** Make a module of `code` in `cwd`, and return its URL to import. */

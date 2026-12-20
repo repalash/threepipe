@@ -134,14 +134,17 @@ export function buildCliConfig(opts) {
     tonemap: opts.tonemap ?? 'aces',
     exposure: opts.exposure ?? 1.0,
     tonemapBg: opts.tonemapBg ?? false,
-    ssao: opts.ssao ?? false,
+    ssao: opts.ssao,
     ground: opts.ground,
     hdriGround: opts.hdriGround ?? false,
     config: localPath(opts.config),
     seed: opts.seed,
 
     // meta
-    renderer: opts.browserUrl ? 'browser' : opts.renderer ?? 'webgpu',
+    // renders are made in the browser, for the look; scripts run in Node
+    renderer: opts.renderer ?? (opts.eval || opts.file ? 'webgpu' : 'browser'),
+    rendererGiven: !!opts.renderer,
+    look: opts.look ?? 'studio',
     webgpu: opts.webgpu,
     sandbox: opts.sandbox,
     logLevel: opts.logLevel ?? 'info',
@@ -176,7 +179,7 @@ function warnBrowserOnlyFlags(cfg) {
  * Run the CLI command — unified entry point for all modes.
  *
  * Execution paths:
- *   1. --renderer browser → Playwright page (all modes)
+ *   1. renders, and --renderer browser → Playwright page
  *   2. -e code, -f script → imported in this process
  *   3. Model operations → context() in this process
  */
@@ -205,10 +208,12 @@ export async function runCommand() {
   if (renders) mkdirSync(cfg.tmpDir, { recursive: true });
 
   try {
-    if (cfg.renderer === 'browser' && (renders || cfg.outputPath || script)) {
-      await runBrowser(cfg);
-      // --info next to a render: the page is gone, so context() loads the model here, for its stats alone
-      if (cfg.info && cfg.modelUrl && !script) await runInProcess({ ...cfg, snapshotPath: null, sheetPath: null, outputPath: null, renderer: 'none', combined: true });
+    const inBrowser = { ...cfg, outputPath: cfg.rendererGiven || script ? cfg.outputPath : null };
+    if (cfg.renderer === 'browser' && (renders || inBrowser.outputPath || script)) {
+      await runBrowser(inBrowser);
+      // --info and -o next to a render: here in Node, with the model as it is in the file and not in the studio
+      const outputPath = inBrowser.outputPath ? null : cfg.outputPath;
+      if ((cfg.info || outputPath) && cfg.modelUrl && !script) await runInProcess({ ...cfg, snapshotPath: null, sheetPath: null, outputPath, renderer: 'none', combined: true });
     } else if (script) {
       await runScript(cfg);
     } else {
@@ -306,17 +311,17 @@ async function finishRenders(cfg) {
 /** What is wrong with a render that shows nothing, or only a silhouette. */
 async function checkImage(image) {
   const data = await image.ensureAlpha().raw().toBuffer();
-  const min = [255, 255, 255, 255], max = [0, 0, 0, 0];
+  let drawn = 0, solid = 0, black = 0;
   for (let i = 0; i < data.length; i += 4) {
-    const visible = data[i + 3] > 250;
-    for (let c = visible ? 0 : 3; c < 4; c++) {
-      min[c] = Math.min(min[c], data[i + c]);
-      max[c] = Math.max(max[c], data[i + c]);
-    }
+    // unlike the first pixel, the background of a framed model
+    if ([0, 1, 2, 3].every(c => Math.abs(data[i + c] - data[c]) < 4)) continue;
+    drawn++;
+    if (data[i + 3] < 250) continue; // a soft edge
+    solid++;
+    if (Math.max(data[i], data[i + 1], data[i + 2]) < 4) black++;
   }
-  const flat = [0, 1, 2].every(c => max[c] - min[c] < 4);
-  if (flat && max[3] - min[3] < 4) return 'The image is one flat colour: the model is out of view, or was not drawn.';
-  if (flat && Math.max(...max.slice(0, 3)) < 4) return 'The model is black: no light reaches its materials. Old material types (Phong, Lambert) get no light from the environment with WebGPU; use --renderer browser.';
+  if (!drawn) return 'The image is one flat colour: the model is out of view, or was not drawn.';
+  if (solid && black > solid * 0.9) return 'The model is black: no light reaches its materials. With --renderer webgpu, old material types (Phong, Lambert) get no light from the environment.';
 }
 
 /** --json: one object with what was made, and the model's stats under `info` with --info. */
@@ -324,8 +329,7 @@ function printJson(cfg) {
   const path = p => relative(cfg.cwd, p) || p;
   process.stdout.write(JSON.stringify({
     ...globalThis.__cliResult,
-    renderer: cfg.renderer,
-    ...cfg.__renders?.length ? { renders: cfg.__renders.filter(r => !r.path.startsWith(cfg.tmpDir)).map(r => ({ ...r, path: path(r.path) })) } : {},
+    ...cfg.__renders?.length ? { renderer: cfg.renderer, renders: cfg.__renders.filter(r => !r.path.startsWith(cfg.tmpDir)).map(r => ({ ...r, path: path(r.path) })) } : {},
     ...cfg.outputPath ? { output: { path: path(cfg.outputPath), bytes: statSync(cfg.outputPath).size } } : {},
   }, null, 2) + '\n');
 }

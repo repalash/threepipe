@@ -1,13 +1,13 @@
 # @threepipe/cli
 
-Render, inspect and convert 3D models, and run three.js scripts, from a terminal. It runs in Node.js: no browser, and no GPU needed (it uses one when there is one).
+Render, inspect and convert 3D models, and run three.js scripts, from a terminal.
 
 ```bash
 npm install -g @threepipe/cli
 threepipe helmet.glb --snapshot
 ```
 
-It is `ThreeViewer` with the [WebGPU renderer](https://threepipe.org/guide/viewer-api.html), so it opens what threepipe opens: glTF (also with Draco and meshopt compression), OBJ, FBX, STL, PLY and USDZ, with the settings saved in the file. Needs Node.js 22.15 or later.
+It is a threepipe viewer, so it opens what threepipe opens: glTF (also with Draco and meshopt compression), OBJ, FBX, STL, PLY and USDZ, with the settings saved in the file. Needs Node.js 22.15 or later.
 
 ## Render
 
@@ -18,7 +18,23 @@ threepipe model.glb --sheet                           # front, right, back, left
 threepipe model.glb --sheet --views 8                 # 8 turns around the model
 ```
 
-The model is centered, framed and lit with a default environment map. A file with its own camera is seen through that camera. The background is transparent unless the file or a flag sets one.
+### The look
+
+A model without a look of its own is rendered in a small studio: a white background, a glossy ground with soft shadows and reflections, ambient occlusion, bloom, a soft light, and a long lens from the side. It is made with threepipe's WebGL renderer and the [WebGi plugins](https://threepipe.org/package/webgi-plugins.html), in a headless Chromium:
+
+```bash
+npm install -g playwright && npx playwright install chromium   # once; the CLI offers it too
+```
+
+What a file brings stays: its camera, and all of its look when it has a viewer config saved by threepipe, with an environment or effects.
+
+| | |
+|---|---|
+| `--transparent` | a cut-out: no background and no ground |
+| `--no-ground`, `--no-ssao` | the studio without these |
+| `--env-map`, `--bg-color`, `--bg-map`, `--camera-position`, `--fov`, `--tonemap`, `--exposure` | your own light, background and camera |
+| `--look plain` | none of the effects, the same camera and light |
+| `--samples 512` | more passes, for smoother reflections and edges (128 by default) |
 
 ### In the terminal
 
@@ -28,16 +44,17 @@ The model is centered, framed and lit with a default environment map. A file wit
 threepipe model.glb --show
 ```
 
-### In the browser, with all effects
+### Without a browser
 
-The renderer in Node.js draws materials, lights, shadows and tone mapping. Old material types (Phong and Lambert, common in FBX and OBJ files) get no light from the environment there. For the effects of threepipe's plugins (ambient occlusion, ground, progressive rendering and more), use the WebGL renderer in a headless Chromium:
+`--renderer webgpu` renders in Node.js: quick, with nothing else to install, and without a GPU if there is none. It has the same camera, light and background, and draws materials, lights, shadows and tone mapping, but not the ground, the reflections and the other effects. Old material types (Phong and Lambert, common in FBX and OBJ files) get no light from the environment there.
 
 ```bash
-npm install -g playwright && npx playwright install chromium
-threepipe model.glb --snapshot --renderer browser --ssao --ground
+threepipe model.glb --snapshot --renderer webgpu
 ```
 
-The browser can also be one that already runs, like a Playwright server on a machine with a GPU. The files go through the connection, so nothing has to be shared or served. Both sides need the same Playwright version.
+### On another machine
+
+The browser can be one that already runs, like a Playwright server on a machine with a GPU. The files go through the connection, so nothing has to be shared or served. Both sides need the same Playwright version.
 
 ```bash
 threepipe model.glb --snapshot --browser-url ws://gpu-machine:3000/   # or THREEPIPE_BROWSER_URL
@@ -57,7 +74,7 @@ With `--json`, stdout is one JSON object and everything else goes to stderr. A r
 
 ## Scripts
 
-`-f` runs a file and `-e` runs code, the same way: Node.js with the browser APIs that three.js uses (canvas, images, `fetch` of files, workers, WebGPU). A project's own `three` is used when it has one, of any recent version; threepipe is only loaded when you import it.
+`-f` runs a file and `-e` runs code, the same way, in Node.js with the browser APIs that three.js uses (canvas, images, `fetch` of files, workers, WebGPU). A project's own `three` is used when it has one, of any recent version; threepipe is only loaded when you import it.
 
 ```js
 // scene.mjs: threepipe -f scene.mjs
@@ -78,7 +95,7 @@ renderer.render(scene, camera)
 await saveCanvas(renderer.domElement, 'knot.png')
 ```
 
-`context()` gives a script the model, the viewer and the flags of the command:
+`context()` gives a script the model, the viewer and the flags of the command. It renders with WebGPU; add `--renderer browser` to run the script in the browser, with the studio:
 
 ```js
 // threepipe -f red.mjs chair.glb --snapshot
@@ -98,7 +115,7 @@ The CLI reads and writes in the working directory and the folders of the files y
 
 ## The WebGPU package
 
-WebGPU in Node.js comes from [`@drawcall/webgpu`](https://github.com/drawcall-ai/webgpu), which brings a CPU renderer for machines without a GPU. To use Dawn's [`webgpu`](https://www.npmjs.com/package/webgpu) instead, install it and add `--webgpu webgpu`, or set `THREEPIPE_WEBGPU=webgpu`.
+WebGPU in Node.js, for scripts and `--renderer webgpu`, comes from [`@drawcall/webgpu`](https://github.com/drawcall-ai/webgpu), which brings a CPU renderer for machines without a GPU. To use Dawn's [`webgpu`](https://www.npmjs.com/package/webgpu) instead, install it and add `--webgpu webgpu`, or set `THREEPIPE_WEBGPU=webgpu`.
 
 All flags: `threepipe --help`.
 

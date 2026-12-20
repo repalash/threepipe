@@ -11,9 +11,7 @@
 // ─── Package registry ───────────────────────────────────────────────────────
 
 const PACKAGES = {
-  playwright: {
-    postInstall: 'npx playwright install chromium',
-  },
+  playwright: {},
   '@drawcall/webgpu': {},
   webgpu: {},
   sharp: {},
@@ -42,23 +40,21 @@ export async function requireOptional(pkg) {
     // Only handle bare package specifiers — relative/absolute paths re-throw as-is
     if (pkg.startsWith('.') || pkg.startsWith('/')) throw err;
 
-    const info = PACKAGES[pkg] || {};
-    const cmd = installCmd(pkg);
-
-    if (globalThis.__cliConfig?.autoInstall) {
-      // --auto-install: skip prompt
-    } else if (isInteractive()) {
-      const ok = await promptYN(`${pkg} is required for this command. Install it? [Y/n] `);
-      if (!ok) throw new Error(`${pkg} is required. Install manually: ${cmd}`);
-    } else {
-      throw new Error(`${pkg} is required. Install: ${cmd}`);
-    }
-
-    await runInstall(cmd);
-    if (info.postInstall) await runInstall(info.postInstall);
-
+    if (!(pkg in PACKAGES)) throw err;
+    await installOptional(pkg, installCmd(pkg));
     return await import(pkg);
   }
+}
+
+/** Install with `command`: without asking with --auto-install, after a yes in a terminal, else an error that says how. */
+export async function installOptional(name, command) {
+  // the default renderer needs the browser, the other one doesn't
+  const other = name === 'playwright' || name === 'Chromium' ? '\nOr render without a browser: --renderer webgpu (no ground or reflections).' : '';
+  if (!globalThis.__cliConfig?.autoInstall) {
+    if (!isInteractive()) throw new Error(`${name} is required. Install: ${command}${other}`);
+    if (!await promptYN(`${name} is required for this command. Install it? [Y/n] `)) throw new Error(`${name} is required. Install: ${command}${other}`);
+  }
+  await runInstall(command);
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

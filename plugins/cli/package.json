@@ -38,7 +38,8 @@
         "picocolors": "^1.1.1",
         "sharp": "^0.35.5",
         "sixel": "^0.16.0",
-        "threepipe": "file:./../../src/"
+        "threepipe": "file:./../../src/",
+        "@threepipe/webgi-plugins": "0.9.0-r187.1"
     },
     "optionalDependencies": {
         "@drawcall/webgpu": "0.3.0"
@@ -92,7 +93,8 @@
                 "picocolors": "^1.1.1",
                 "sharp": "^0.35.5",
                 "sixel": "^0.16.0",
-                "threepipe": "0.8.0-r187.1"
+                "threepipe": "0.8.0-r187.1",
+                "@threepipe/webgi-plugins": "0.9.0-r187.1"
             }
         }
     }

@@ -14,7 +14,7 @@
 
 import { resolve, dirname, extname, basename, isAbsolute, join } from 'node:path';
 import { readFileSync, statSync } from './sandbox.mjs';
-import { requireOptional } from './optional.mjs';
+import { installOptional, requireOptional } from './optional.mjs';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -189,10 +189,15 @@ export async function launchBrowser(opts = {}) {
     return { browser, close: () => browser.close() }; // closes what this connection opened; the server runs on
   }
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || await detectAlpineChromium();
-  const browser = await _chromium.launch({
+  const launch = () => _chromium.launch({
     headless: !opts.headed,
     args: getChromeArgs(opts.headed),
     ...(executablePath ? { executablePath } : {}),
+  });
+  const browser = await launch().catch(async error => {
+    if (executablePath || !error.message.includes("Executable doesn't exist")) throw error;
+    await installOptional('Chromium', 'npx playwright install chromium');
+    return launch();
   });
   return { browser, close: () => browser.close() };
 }
@@ -323,7 +328,7 @@ export async function runInBrowser(page, cliConfig, { width = 800, height = 600,
 
   await page.setContent(`<!DOCTYPE html>
 <html><head><base href="https://localhost/">
-<script type="importmap">{"imports":{"threepipe":"./packages/threepipe/dist/index.mjs","three":"./packages/threepipe/dist/index.mjs","three/addons/":"./packages/three/examples/jsm/","three/examples/jsm/":"./packages/three/examples/jsm/","@threepipe/cli/helpers":"./src/helpers.mjs"}}</script></head>
+<script type="importmap">{"imports":{"threepipe":"./packages/threepipe/dist/index.mjs","three":"./packages/threepipe/dist/index.mjs","three/addons/":"./packages/three/examples/jsm/","three/examples/jsm/":"./packages/three/examples/jsm/","@threepipe/webgi-plugins":"./packages/webgi-plugins/dist/index.mjs","@threepipe/cli/helpers":"./src/helpers.mjs"}}</script></head>
 <body style="margin:0;background:#000;">
 <script>${BROWSER_PREAMBLE}</script>
 <canvas id="canvas" width="${width}" height="${height}" style="width:${width}px;height:${height}px;"></canvas>
@@ -369,6 +374,7 @@ export async function runCommandInBrowser(browser, opts = {}) {
   const folders = packageFolders(opts.cwd);
   await page.route('https://localhost/packages/**', async route => {
     const [, , name, ...path] = new URL(route.request().url()).pathname.split('/');
+    if (!folders[name]) return route.abort();
     try { await route.fulfill({ body: await readFile(join(folders[name], ...path)), contentType: MIME_TYPES[extname(path.at(-1))] || 'application/javascript' }); }
     catch (error) { console.error(`[browser] ${name}/${path.join('/')}: ${error.message}`); await route.abort(); }
   });
