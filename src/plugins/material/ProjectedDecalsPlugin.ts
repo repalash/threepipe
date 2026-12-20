@@ -50,29 +50,39 @@ export function packProjectedDecal(matrixWorld: Matrix4, rect: HotspotRect, flip
 }
 
 /**
+ * Sets the position, quaternion and scale of `object` to `world` in the space of `parent`. Returns whether that is
+ * exact: false when it would need shear, which they cannot hold.
+ */
+export function decomposeIn(object: Object3D, world: Matrix4, parent: Object3D): boolean {
+    const local = new Matrix4(), check = new Matrix4()
+    parent.updateWorldMatrix(true, false)
+    local.copy(parent.matrixWorld).invert().multiply(world)
+    local.decompose(object.position, object.quaternion, object.scale)
+    check.compose(object.position, object.quaternion, object.scale)
+    let size = 0, error = 0
+    for (let i = 0; i < 16; i++) {
+        size = Math.max(size, Math.abs(local.elements[i]))
+        error = Math.max(error, Math.abs(local.elements[i] - check.elements[i]))
+    }
+    return error <= 1e-6 * Math.max(1, size)
+}
+
+/**
  * Sets the position, quaternion and scale of `object` so that its world matrix is `world` under `parent`, and returns
  * the parent it goes in: `parent`, or the nearest of its ancestors where that is exact. Under a parent whose scale is
  * not uniform, a box turned against the parent's axes would need shear in its local matrix, which position,
  * quaternion and scale cannot hold (the box would stretch and turn when its matrix is next updated).
- * Without an ancestor where it is exact (or a parent), the last one tried (or none: the world matrix as is).
+ * The walk stops at `top` (included), where the object must stay to be found (for projectors, the model root: it is
+ * what the plugin draws from and what is saved). Without an ancestor where it is exact, the last one tried (the
+ * closest it can be there); without a parent, none (the world matrix as is).
  */
-export function placeInParent(object: Object3D, world: Matrix4, parent?: Object3D | null): Object3D | undefined {
-    const local = new Matrix4(), check = new Matrix4()
+export function placeInParent(object: Object3D, world: Matrix4, parent?: Object3D | null, top?: Object3D | null): Object3D | undefined {
     let candidate: Object3D | null | undefined = parent
     let last: Object3D | undefined
     while (candidate) {
-        candidate.updateWorldMatrix(true, false)
-        local.copy(candidate.matrixWorld).invert().multiply(world)
-        local.decompose(object.position, object.quaternion, object.scale)
-        check.compose(object.position, object.quaternion, object.scale)
-        let size = 0, error = 0
-        for (let i = 0; i < 16; i++) {
-            size = Math.max(size, Math.abs(local.elements[i]))
-            error = Math.max(error, Math.abs(local.elements[i] - check.elements[i]))
-        }
-        if (error <= 1e-6 * Math.max(1, size)) return candidate
+        if (decomposeIn(object, world, candidate)) return candidate
         last = candidate
-        candidate = candidate.parent
+        candidate = candidate === top ? null : candidate.parent
     }
     if (last) return last // decomposed in its space above, the closest it can be
     world.decompose(object.position, object.quaternion, object.scale)
@@ -286,8 +296,11 @@ uniform sampler2D projectedDecalAtlas;
         const depth = settings.depth ?? Math.max(width, height) * 0.5
         const world = new Matrix4().makeBasis(xr.multiplyScalar(width), yr.multiplyScalar(height), z.clone().multiplyScalar(depth)).setPosition(point)
         const requested = settings.parent ?? this._viewer?.scene.modelRoot
-        const root = placeInParent(projector, world, requested)
-        if (root !== requested) console.warn('ProjectedDecalsPlugin: the projector box would be sheared in the space of its parent (a scale that is not uniform with a turn), it is added to', root?.name || root?.type || 'the scene root', 'instead')
+        const modelRoot = this._viewer?.scene.modelRoot
+        // not above the model root: projectors are drawn from it and saved with it
+        const root = placeInParent(projector, world, requested, modelRoot)
+        if (root !== requested) console.warn('ProjectedDecalsPlugin: the projector box would be sheared in the space of its parent (a scale that is not uniform with a turn), it is added to', root?.name || root?.type, 'instead')
+        else if (root && !decomposeIn(projector, world, root)) console.warn('ProjectedDecalsPlugin: the model root\'s scale is not uniform, the projector box is the closest one without shear')
         projector.userData.projectedDecal = {
             rect: rectIndex, opacity: settings.opacity ?? 1, maxAngle: settings.maxAngle ?? 70, roughness: settings.roughness ?? -1,
             ...settings.screen ? {screen: true, blend: settings.blend ?? 'alpha'} : {},

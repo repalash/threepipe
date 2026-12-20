@@ -912,6 +912,32 @@ describe('ProjectedDecalsPlugin placement', () => {
         expect(new Vector3().setFromMatrixColumn(aligned.matrixWorld, 0).length()).toBeCloseTo(2)
     })
 
+    test('never above the model root (projectors are drawn from it and saved with it), even when it is scaled unevenly', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        const scene = new tp.Object3D2()
+        const modelRoot = new tp.Object3D2()
+        modelRoot.scale.set(2, 1, 1)
+        scene.add(modelRoot)
+        ;(plugin as any)._viewer = {scene: {modelRoot}, setDirty: () => {}}
+        const warn = console.warn
+        const warnings: string[] = []
+        console.warn = (...args: any[]) => warnings.push(args.join(' '))
+        try {
+            const p = plugin.addProjector(new Vector3(1, 0, 0), new Vector3(1, 0, 1).normalize(), {size: 2, trackUndo: false})
+            expect(p.parent).toBe(modelRoot)
+            expect(plugin.projectors()).toContain(p)
+            expect(warnings.some(w => w.includes('closest'))).toBe(true)
+        } finally {
+            console.warn = warn
+            ;(plugin as any)._viewer = undefined
+        }
+        // the helper alone: with no top it would go to the scene
+        const o = new tp.Object3D2(), world = new Matrix4().makeRotationY(Math.PI / 4)
+        expect(tp.placeInParent(o, world, modelRoot)).toBe(scene)
+        expect(tp.placeInParent(o, world, modelRoot, modelRoot)).toBe(modelRoot)
+    })
+
     test('a click adds a projector, a hover does not; the normal is right under a scale that is not uniform', () => {
         const plugin = new tp.ProjectedDecalsPlugin()
         plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})

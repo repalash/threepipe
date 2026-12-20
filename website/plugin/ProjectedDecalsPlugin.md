@@ -60,7 +60,8 @@ atlas is set from code.
 `addProjector(point, normal, {parent})` puts the projector in another object, so it follows it. The box stays where it
 was asked in world space. Under a parent whose scale is not uniform, a box turned against the parent's axes would need
 shear, which an object's position, rotation and scale cannot hold: it then goes in the nearest ancestor where it fits
-exactly (`placeInParent`), with a warning.
+exactly (`placeInParent`), with a warning. It never goes above the model root, which projectors are drawn from and
+saved with: if the model root itself is scaled unevenly, the box is the closest one without shear there.
 
 With [Object3DWidgetsPlugin](./Object3DWidgetsPlugin) each projector shows its box (a `DecalProjectorHelper`
 widget); a click on the box selects the projector, to move it with [TransformControlsPlugin](./TransformControlsPlugin).

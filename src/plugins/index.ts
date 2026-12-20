@@ -126,7 +126,7 @@ export {generateHotspotLayout, hotspotLayoutPresets, hotspotGuideSVG, type Hotsp
 export {DecalsPlugin, type EdgeDecalOptions, type PlaceDecalOptions} from './geometry/DecalsPlugin'
 export {projectDecalGeometry, edgeBandGeometry, frontSurfaceHit, surfaceMatrix, type ProjectDecalOptions, type EdgeBandOptions} from './geometry/helpers/Decals'
 export {ScreenSpaceDecalsPlugin, ScreenSpaceDecalsPass} from './pipeline/ScreenSpaceDecalsPlugin'
-export {ProjectedDecalsPlugin, packProjectedDecal, placeInParent, MAX_PROJECTED_DECALS, type ProjectedDecalSettings} from './material/ProjectedDecalsPlugin'
+export {ProjectedDecalsPlugin, packProjectedDecal, placeInParent, decomposeIn, MAX_PROJECTED_DECALS, type ProjectedDecalSettings} from './material/ProjectedDecalsPlugin'
 export {hotspotUV, isTilingRow, minAreaRectAxis, convexHull2D, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
 
 // extras
