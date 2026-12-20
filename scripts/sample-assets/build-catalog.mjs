@@ -31,6 +31,7 @@
 //   solar-system-scope     Solar System Scope's planets, Sun, Moon and sky (CC BY 4.0): the 2k image, and the largest
 //   nasa-blue-marble       NASA's Blue Marble: Next Generation, each month of 2004, and GEBCO's elevation and depth
 //   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
+//   cgbookcase, texturecan PBR sets (CC0): the 1k maps copied to an a/ folder, a .pmat of them in another (mapsMaterial)
 //
 // Any format: a glTF is read here (counts, cameras, clips, embedded textures). Any other file is copied as it is, or zipped
 // when that is clearly smaller or saves requests, and the render page counts what it loads (render-catalog.mjs).
@@ -958,15 +959,183 @@ async function* nasaBlueMarble() {
     }
 }
 
+// ---- a set of maps as a threepipe material file ----
+
+/** A stable uuid from a key (the same maps give the same file, and the same a/ folder) */
+const uuidOf = key => {
+    const h = crypto.createHash('sha256').update(key).digest('hex')
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+/**
+ * A threepipe material file (.pmat: a PhysicalMaterial as its toJSON writes it) of a set of maps at their URLs (an a/
+ * folder): each map a texture with its URL as `userData.rootPath`, which threepipe loads it from. Set up as threepipe's
+ * ambientCG loader sets up a zip's maps (plugins/extra-importers AmbientCGZipLoader): white, roughness 1, metalness 1
+ * only with a metalness map, a DirectX normal map with normalScale (1, -1), the opacity as alphaMap (transparent), the
+ * height as displacementMap with displacementScale 0 (its depth depends on the mesh: the app sets it).
+ * `maps`: {color, normal, roughness, metalness, ao, height, opacity, emissive}: URLs.
+ */
+function mapsMaterial(name, maps, {normalDX = false} = {}) {
+    const slots = {color: ['map', true], normal: ['normalMap'], roughness: ['roughnessMap'], metalness: ['metalnessMap'], ao: ['aoMap'],
+        height: ['displacementMap'], opacity: ['alphaMap'], emissive: ['emissiveMap', true]}
+    const textures = [], material = {metadata: {version: 4.6, type: 'Material', generator: 'Material.toJSON'}, uuid: uuidOf(name + '/material'),
+        type: 'PhysicalMaterial', name, color: 0xffffff, roughness: 1, metalness: maps.metalness ? 1 : 0}
+    for (const [key, url] of Object.entries(maps)) {
+        const [slot, srgb] = slots[key] ?? []
+        if (!slot || !url) continue
+        const uuid = uuidOf(`${name}/${key}`)
+        textures.push({metadata: {version: 4.6, type: 'Texture', generator: 'Texture.toJSON'}, uuid, name: path.basename(new URL(url).pathname),
+            image: uuidOf(`${name}/${key}/image`), mapping: 300, channel: 0, repeat: [1, 1], offset: [0, 0], center: [0, 0], rotation: 0,
+            wrap: [1000, 1000], format: 1023, internalFormat: null, type: 1009, colorSpace: srgb ? 'srgb' : '', minFilter: 1008, magFilter: 1006,
+            anisotropy: 1, flipY: true, generateMipmaps: true, premultiplyAlpha: false, unpackAlignment: 4, userData: {rootPath: url}})
+        material[slot] = uuid
+    }
+    if (maps.normal && normalDX) material.normalScale = [1, -1]
+    if (maps.height) material.displacementScale = 0
+    if (maps.opacity) material.transparent = true
+    if (maps.emissive) material.emissive = 0xffffff
+    return {...material, userData: {}, textures, images: []}
+}
+
+/**
+ * A normal map's convention, from its height map: in OpenGL's (three.js's) green follows the height's change down the rows,
+ * in DirectX's it is the opposite (checked on ambientCG's NormalGL and NormalDX of one set: +0.94 and -0.94). undefined
+ * when it can't tell (no height, a flat map).
+ */
+async function normalIsDirectX(normalFile, heightFile) {
+    if (!heightFile) return undefined
+    const size = 256
+    const read = async(f, channels) => (await sharp(f).resize(size, size, {fit: 'fill'}).removeAlpha().toColourspace(channels === 1 ? 'b-w' : 'srgb').raw().toBuffer())
+    const [n, h] = await Promise.all([read(normalFile, 3), read(heightFile, 1)])
+    let sxy = 0, sxx = 0, syy = 0, sx = 0, sy = 0, count = 0
+    for (let y = 2; y < size - 2; y++) for (let x = 2; x < size - 2; x++) {
+        const g = n[(y * size + x) * 3 + 1] / 255 - 0.5, d = (h[(y + 1) * size + x] - h[(y - 1) * size + x]) / 510
+        sxy += g * d; sxx += g * g; syy += d * d; sx += g; sy += d; count++
+    }
+    const cov = sxy / count - sx / count * (sy / count), sd = Math.sqrt((sxx / count - (sx / count) ** 2) * (syy / count - (sy / count) ** 2))
+    const r = sd > 0 ? cov / sd : 0
+    return Math.abs(r) < 0.2 ? undefined : r < 0
+}
+
+// ---- cgbookcase: PBR materials (CC0) ----
+
+const CGBOOKCASE = 'https://www.cgbookcase.com'
+/**
+ * cgbookcase's textures (https://www.cgbookcase.com, CC0): each PBR set a material (kind material), the maps of its 1K zip
+ * (its CDN answers only with cgbookcase's page as the Referer, so they are copied) in an a/ folder and a threepipe material
+ * file of them (mapsMaterial) in another; a plain photo or design a texture. Normal maps are DirectX's (checked on each set
+ * with a height map, else taken as DirectX).
+ */
+async function* cgbookcase() {
+    const list = await (await fetch(`${CGBOOKCASE}/api/textures`, {headers: {'User-Agent': 'Mozilla/5.0'}})).json()
+    const MAP_KEYS = {BaseColor: 'color', Normal: 'normal', Roughness: 'roughness', Metallic: 'metalness', AO: 'ao', Height: 'height', Opacity: 'opacity'}
+    for (const t of limited(list)) {
+        const base = t.title.replace(/[^A-Za-z0-9]/g, '')
+        const name = slugOf(t.title.toLowerCase().replace(/\s+/g, '-'))
+        const dir = path.join(args.src, 'cgbookcase', base)
+        let files
+        try {
+            const zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${base}_1K.zip`, path.join(dir, `${base}_1K.zip`), {'User-Agent': 'Mozilla/5.0', Referer: `${CGBOOKCASE}/`})
+            const unpacked = path.join(dir, 'unzipped')
+            if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
+            files = fs.readdirSync(unpacked).filter(f => /\.(png|jpe?g)$/i.test(f)).map(f => path.join(unpacked, f))
+        } catch (e) {
+            failed.push({source: 'cgbookcase', name, error: String(e.message ?? e).slice(0, 140)})
+            continue
+        }
+        // <Base>_1K_<Map>.png
+        const byMap = Object.fromEntries(files.map(f => [path.parse(f).name.split('_1K_').pop(), f]))
+        const tags = [...new Set([...t.tags ?? [], ...(t.categories ?? []).map(c => c.toLowerCase()), ...t.colors ?? []].map(x => String(x).toLowerCase()))]
+        const common = {source: 'cgbookcase', name, label: t.title, license: 'CC0-1.0',
+            authors: [{name: 'cgbookcase', role: 'author', kind: 'organisation', url: CGBOOKCASE}],
+            source_url: `${CGBOOKCASE}/textures/${name}`, links: []}
+        if (!String(t.oneType).startsWith('pbr')) {
+            const file = byMap.BaseColor ?? files[0]
+            if (!file) continue
+            yield {...common, kind: 'texture', tags: [...tags, t.oneType], file, images: [{file, label: 'the texture'}], sourceThumb: true,
+                changes: "the 1K image of cgbookcase's zip, as it is"}
+            continue
+        }
+        // the maps, in their own a/ folder: the material file names their URLs
+        const used = Object.entries(MAP_KEYS).filter(([k]) => byMap[k])
+        if (!used.some(([k]) => k === 'BaseColor')) { failed.push({source: 'cgbookcase', name, error: 'no BaseColor map'}); continue }
+        const mapsFolder = stageFolder(args.out, used.map(([k]) => ({path: path.basename(byMap[k]), from: byMap[k]})))
+        const urls = Object.fromEntries(used.map(([k, key]) => [key, mapsFolder.url(path.basename(byMap[k]))]))
+        const dx = byMap.Normal ? (await normalIsDirectX(byMap.Normal, byMap.Height)) ?? true : false
+        const pmat = path.join(dir, `${base}.pmat`)
+        fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(t.title, urls, {normalDX: dx})))
+        yield {...common, kind: 'material', tags: [...tags, t.oneType], file: pmat,
+            changes: `the 1K maps of cgbookcase's zip, as they are, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
+            files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+    }
+}
+
+// ---- TextureCan: PBR materials (CC0) ----
+
+const TEXTURECAN = 'https://www.texturecan.com'
+const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'
+/**
+ * TextureCan's textures (https://www.texturecan.com, CC0, each page's tex1:license): each a material, the maps of its 1k
+ * zip (the OpenGL normal map of the two it has) in an a/ folder and a threepipe material file of them (mapsMaterial) in
+ * another, its name and tags from its page. The pages are /details/<n>/, numbered from 1 (--limit: the first N); a number
+ * with no page is skipped. Its site answers 406 to a client without a browser's User-Agent. Not run yet: its downloads
+ * come at about 30 KB/s (a 1k zip is ~14 MB: 650 of them would take days).
+ */
+async function* texturecan() {
+    const MAPS = {color: 'color', normal_opengl: 'normal', roughness: 'roughness', metallic: 'metalness', metalness: 'metalness', ao: 'ao',
+        height: 'height', opacity: 'opacity', emissive: 'emissive'}
+    const last = Number(args.limit) > 0 ? Number(args.limit) : 2000
+    let missing = 0
+    for (let n = 1; n <= last && missing < 50; n++) {
+        const page = `${TEXTURECAN}/details/${n}/`
+        const res = await fetch(page, {headers: {'User-Agent': BROWSER_UA, Accept: 'text/html'}}).catch(() => undefined)
+        if (!res?.ok) { missing++; continue }
+        missing = 0
+        const html = await res.text()
+        const meta = k => html.match(new RegExp(`name="tex1:${k}" content="([^"]*)"`))?.[1]
+        if ((meta('license') ?? '').toLowerCase() !== 'cc0') continue
+        const zipPath = html.match(/href="(\/downloads\/[^"]+_1k_[^"]+\.zip)"/)?.[1]
+        const fullName = meta('name') ?? `TextureCan ${n}`
+        const id = zipPath?.split('/')[2]
+        if (!zipPath || !id) { failed.push({source: 'texturecan', name: String(n), error: 'no 1k zip on its page'}); continue }
+        const dir = path.join(args.src, 'texturecan', id)
+        let byMap
+        try {
+            const zip = await download(TEXTURECAN + zipPath, path.join(dir, path.basename(zipPath)), {'User-Agent': BROWSER_UA})
+            const unpacked = path.join(dir, 'unzipped')
+            if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
+            // <id>_<map>_1k.<ext>
+            byMap = Object.fromEntries(fs.readdirSync(unpacked).filter(f => /_1k\.(png|jpe?g)$/i.test(f))
+                .map(f => [f.slice(id.length + 1).replace(/_1k\.[a-z]+$/i, '').toLowerCase(), path.join(unpacked, f)]))
+        } catch (e) {
+            failed.push({source: 'texturecan', name: id, error: String(e.message ?? e).slice(0, 140)})
+            continue
+        }
+        const used = Object.entries(MAPS).filter(([k]) => byMap[k])
+        if (!byMap.color) { failed.push({source: 'texturecan', name: id, error: 'no colour map'}); continue }
+        const mapsFolder = stageFolder(args.out, used.map(([k]) => ({path: path.basename(byMap[k]), from: byMap[k]})))
+        const urls = Object.fromEntries(used.map(([k, key]) => [key, mapsFolder.url(path.basename(byMap[k]))]))
+        const label = fullName.replace(/\s*\([^)]*\)\s*$/, '')
+        const pmat = path.join(dir, `${id}.pmat`)
+        fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(label, urls)))
+        const tags = (meta('tags') ?? '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean)
+        yield {source: 'texturecan', kind: 'material', name: id.replace(/_/g, '-'), label, tags: [...new Set([...tags, meta('type')].filter(Boolean))],
+            license: 'CC0-1.0', authors: [{name: 'TextureCan', role: 'author', kind: 'organisation', url: TEXTURECAN}], source_url: page, links: [],
+            file: pmat, changes: "the 1k maps of TextureCan's zip (its OpenGL normal map), as they are, and a threepipe material of them",
+            files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+    }
+}
+
 // ---- lists: hand-picked files of any format ----
 
 const LISTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lists')
 
 /** Fetches a URL to a file, once (through `<dest>.part`, as saveUrl: a file that is there is whole). */
-async function download(url, dest) {
+/** `url` saved at `dest` (kept: a rerun downloads nothing); `headers` for a site that asks for some (a User-Agent, a Referer) */
+async function download(url, dest, headers = undefined) {
     if (fs.existsSync(dest)) return dest
     fs.mkdirSync(path.dirname(dest), {recursive: true})
-    const response = await fetch(url)
+    // a host that stalls (TextureCan sends at ~30 KB/s) fails after 15 minutes instead of holding the build
+    const response = await fetch(url, {...headers ? {headers} : {}, signal: AbortSignal.timeout(15 * 60_000)})
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
     fs.writeFileSync(dest + '.part', Buffer.from(await response.arrayBuffer()))
     fs.renameSync(dest + '.part', dest)
@@ -1231,8 +1400,8 @@ function addOther(m, fields) {
         stored = all.map(rel => ({path: rel, from: path.join(srcDir, rel)}))
         layout = true
     } else {
-        // a texture stays its image (the texture viewer and viewer.load open it as one), never zipped
-        const zip = NO_ZIP.has(format) || m.kind === 'texture' ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
+        // a texture stays its image and a material its file (the viewers and viewer.load open them as they are), never zipped
+        const zip = NO_ZIP.has(format) || m.kind === 'texture' || m.kind === 'material' ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
             [rel, [fs.readFileSync(path.join(srcDir, rel)), {mtime: ZIP_DATE}]])), {level: 9}))
         if (zip && (all.length > 1 || zip.byteLength <= rawSize * ZIP_RATIO)) {
             rootPath = `${root}.zip`
@@ -1619,13 +1788,13 @@ fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
 const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
-    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble}
+    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
