@@ -27,7 +27,9 @@ const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/
  */
 const EXTRA_MODEL_FORMATS = ['3mf', 'amf', 'dae', 'wrl', 'vtk', 'vtp', 'xyz', 'pcd', 'mpd', '3ds', 'vox', 'gcode']
 const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', 'zip', ...EXTRA_MODEL_FORMATS])
-const MATERIAL_FORMATS = new Set(['phmatgltf', 'acgzip'])
+// threepipe's own material files (a material's toJSON: pmat, the PhysicalMaterial's, and the other materials' types), which
+// threepipe opens by their extension, and the materials plugins open: Poly Haven's glTFs and ambientCG's zips
+const MATERIAL_FORMATS = new Set(['pmat', 'bmat', 'lmat', 'blmat', 'phongmat', 'shmat', 'phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
@@ -267,9 +269,15 @@ function loadFacets() {
     if (got) { if (got !== facetValues) { facetValues = got; drawFilters() } return }
     const values = {}
     facetCache.set(key, values)
+    let failed = false
     Promise.all(FACET_ORDER.map(f => api('tags', {prefix: f + ':', kind, source: S.source, limit: 1000})
-        .then(({items}) => { values[f] = items.map(t => [t.tag, t.n]) }, () => undefined)))
-        .then(() => { if (key === (S.kind === 'texture' ? '' : S.kind) + '\u0001' + S.source) { facetValues = values; drawFilters() } })
+        .then(({items}) => { values[f] = items.map(t => [t.tag, t.n]) }, () => { failed = true })))
+        .then(() => {
+            // a request that failed (a network error) is asked again the next time the lists are drawn: the facets
+            // that came are shown meanwhile
+            if (failed && facetCache.get(key) === values) facetCache.delete(key)
+            if (key === (S.kind === 'texture' ? '' : S.kind) + '\u0001' + S.source) { facetValues = values; drawFilters() }
+        })
 }
 function drawFilters() {
     const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
@@ -436,9 +444,9 @@ async function moreParts(token) {
         el('pgrid').insertAdjacentHTML('beforeend', items.map(partCard).join(''))
         if (first) el('pfound').textContent = total.toLocaleString() + (total === 1 ? ' texture' : ' textures')
         el('pmore').innerHTML = next ? '<div class="empty"><button data-pmore>Show more</button></div>' : ''
-        if (first && !items.length) el('pmore').innerHTML = '<div class="empty"><b>No texture inside a model matches</b></div>'
+        if (first && !items.length) el('pmore').innerHTML = '<div class="empty"><b>No texture inside a model or material matches</b></div>'
     } catch (e) {
-        if (token === grid.token && el('pmore')) el('pmore').innerHTML = '<div class="empty"><p class="err">Could not read the textures (' + esc(e.message) + ').</p></div>'
+        if (token === grid.token && el('pmore')) el('pmore').innerHTML = '<div class="empty"><p class="err">Could not read the textures (' + esc(e.message) + ').</p><button data-pmore>Try again</button></div>'
     }
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-pmore]')) moreParts(grid.token) })

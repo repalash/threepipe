@@ -73,7 +73,11 @@ const LIB = /^\/catalog\/lib\/([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?)$/
 export function catalogPageRoutes(app: Hono<CloudEnv>) {
     // the page's name before 2026-12-20: its links (shared assets, docs, a browser's cached page and its scripts) keep working
     app.get('/samples', c => c.redirect('/catalog' + new URL(c.req.url).search, 301))
-    app.get('/samples/*', c => c.redirect('/catalog' + c.req.path.slice('/samples'.length) + new URL(c.req.url).search, 301))
+    // the path as it came, still percent-encoded: Hono's c.req.path is decoded, and a decoded CR or LF can't go in a header
+    app.get('/samples/*', c => {
+        const url = new URL(c.req.url)
+        return c.redirect('/catalog' + url.pathname.slice('/samples'.length) + url.search, 301)
+    })
     app.get('/catalog', async c => {
         let p
         try { p = await catalogPage(c) } catch (e) {
