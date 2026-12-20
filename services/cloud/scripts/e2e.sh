@@ -718,24 +718,27 @@ check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in 
 # the summary (the page's counts): ok assets per kind and set, and every status
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
-# the public page of the catalog (src/samples.ts): every script it runs is this Worker's (no CDN, no upload; locally no
+# the public page of the catalog (src/catalogPage.ts, /catalog): every script it runs is this Worker's (no CDN, no upload; locally no
 # generator folder; and Cloudflare's analytics beacon, which Cloudflare injects), the import map
-# allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /samples/lib/, kept a year
-HDR=$(curl -sI "$A/samples" | tr -d '\r'); PAGE=$(curl -s "$A/samples")
+# allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /catalog/lib/, kept a year
+HDR=$(curl -sI "$A/catalog" | tr -d '\r'); PAGE=$(curl -s "$A/catalog")
 echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && echo "$PAGE" | grep -q '<meta name="files-a" content="/_files/a/">' && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
-  && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page: scripts from this origin only, no inline script" || bad "samples page: $HDR"
-LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder','three-mesh-bvh'} and all(u.startswith('/samples/lib/') for u in m['imports'].values()) and len(m['integrity'])==6")
+  && [ "$(code "$A/catalog/page.js")" = "200" ] && [ "$(code "$A/catalog/page.css")" = "200" ] && ok "catalog page: scripts from this origin only, no inline script" || bad "catalog page: $HDR"
+LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder','three-mesh-bvh'} and all(u.startswith('/catalog/lib/') for u in m['imports'].values()) and len(m['integrity'])==6")
 LIBOK=1; for u in $LIBS; do
     case "$u" in */) u="${u}$( [ "${u#*draco}" != "$u" ] && echo draco_decoder.wasm || echo basis_transcoder.js)";; esac
-    H=$(curl -s -o /dev/null -D - "$A$u" | tr -d '\r'); echo "$H" | head -1 | grep -q 200 && echo "$H" | grep -qi '^cache-control: public, max-age=31536000, immutable' && echo "$H" | grep -qi '^content-type: \(text/javascript\|application/javascript\|application/wasm\)' || { LIBOK=0; bad "samples lib $u: $H"; }
+    H=$(curl -s -o /dev/null -D - "$A$u" | tr -d '\r'); echo "$H" | head -1 | grep -q 200 && echo "$H" | grep -qi '^cache-control: public, max-age=31536000, immutable' && echo "$H" | grep -qi '^content-type: \(text/javascript\|application/javascript\|application/wasm\)' || { LIBOK=0; bad "catalog lib $u: $H"; }
 done
-[ -n "$LIBS" ] && [ $LIBOK = 1 ] && [ "$(code "$A/samples/lib/manifest.json")" = "404" ] && [ "$(code "$A/samples/lib/nothing-123.mjs")" = "404" ] && [ "$(code "$A/samples/lib/..%2Fwrangler.jsonc")" = "404" ] \
-  && ok "samples page: its import map names the scripts built with the Worker, each served for a year" || bad "samples import map: $LIBS"
-SI=$(curl -s "$A/samples/lib/$(echo "$LIBS" | tr ' ' '\n' | grep -m1 '/threepipe-' | sed 's|/samples/lib/||')" | openssl dgst -sha384 -binary | base64)
-echo "$PAGE" | grep -q "sha384-$SI" && ok "samples page: the import map's integrity matches the script served" || bad "samples integrity: $SI"
-ET=$(curl -s -o /dev/null -D - "$A/samples/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/samples" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
-[ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/samples/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/samples")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/samples/page.js")" = "200" ] \
-  && ok "samples page and its script: 304 when unchanged (ETag)" || bad "samples etag: $ET"
+[ -n "$LIBS" ] && [ $LIBOK = 1 ] && [ "$(code "$A/catalog/lib/manifest.json")" = "404" ] && [ "$(code "$A/catalog/lib/nothing-123.mjs")" = "404" ] && [ "$(code "$A/catalog/lib/..%2Fwrangler.jsonc")" = "404" ] \
+  && ok "catalog page: its import map names the scripts built with the Worker, each served for a year" || bad "catalog import map: $LIBS"
+SI=$(curl -s "$A/catalog/lib/$(echo "$LIBS" | tr ' ' '\n' | grep -m1 '/threepipe-' | sed 's|/catalog/lib/||')" | openssl dgst -sha384 -binary | base64)
+echo "$PAGE" | grep -q "sha384-$SI" && ok "catalog page: the import map's integrity matches the script served" || bad "catalog integrity: $SI"
+ET=$(curl -s -o /dev/null -D - "$A/catalog/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/catalog" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
+[ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/catalog/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/catalog")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/catalog/page.js")" = "200" ] \
+  && ok "catalog page and its script: 304 when unchanged (ETag)" || bad "catalog etag: $ET"
+# /samples, the page's name before 2026-12-20: a link to it (a shared asset, a cached page's scripts) lands on /catalog
+R1=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples?a=khronos%2FFox&kind=model"); R2=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples/lib/threepipe-x.mjs")
+[ "$R1" = "301 $A/catalog?a=khronos%2FFox&kind=model" ] && [ "$R2" = "301 $A/catalog/lib/threepipe-x.mjs" ] && [ "$(code -L "$A/samples")" = "200" ] && ok "/samples and /samples/... redirect (301) to /catalog, the query kept" || bad "samples redirect: $R1 / $R2"
 # --- the edge cache (Workers Cache works only deployed; these check the headers it acts on: src/cache.ts, src/files.ts) ---
 hdr() { curl -s -o /dev/null -D - "$@" | tr -d '\r'; }
 hv() { grep -i "^$1:" | head -1 | cut -d' ' -f2-; }
