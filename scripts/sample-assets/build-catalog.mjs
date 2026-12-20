@@ -20,6 +20,7 @@
 //   poly-haven             models picked from https://polyhaven.com (CC0): the 2k glTF packed to one GLB, textures as WebP
 //   poly-haven-models      every model of Poly Haven, from its API (CC0), the same way (--skip-existing, --drop-sources, --limit)
 //   kenney, quaternius     the makers' packs listed in kenney-kits.json and quaternius-packs.json, one row per model (--kits)
+//   smithsonian            every 3D model of the Smithsonian's Open Access (CC0 per model), the Medium GLB as it is
 //   lists                  hand-picked files of any format, in scripts/sample-assets/lists/*.json (the 3D Viewer's samples)
 //   poly-haven-hdris, poly-haven-materials, ambientcg-hdris, ambientcg-materials
 //                          every HDRI and material of Poly Haven and ambientCG (CC0), linked where they are: each row lists
@@ -57,8 +58,8 @@ const {values: args} = parseArgs({options: {
     only: {type: 'string'},
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets, poly-haven-models: the first N assets of each
-    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models: leave out the assets the catalog has (--api)
-    'drop-sources': {type: 'boolean', default: false}, // poly-haven-models: delete each model's download once it is staged
+    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models, smithsonian: leave out the assets the catalog has (--api)
+    'drop-sources': {type: 'boolean', default: false}, // poly-haven-models, smithsonian: delete each model's download once it is staged
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
     kits: {type: 'string'}, // kenney, quaternius: some kits or packs only, by name (car-kit,furniture-kit)
 }})
@@ -337,6 +338,27 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PACK_FORMATS = ['glb', 'gltf', 'obj', 'fbx', '3ds']
 const titleOf = stem => stem.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
 
+/**
+ * What a model file holds: geometry (something to draw) and animation (clips), read from the file. A file with
+ * clips and nothing to draw is an animation (Kenney's Animated Characters keep their clips in such FBX files); one with
+ * neither is not a model. 3DS is taken as geometry (no clips are read from it).
+ */
+function fileContents(file) {
+    const ext = path.extname(file).slice(1).toLowerCase()
+    if (ext === 'glb' || ext === 'gltf') {
+        const b = fs.readFileSync(file)
+        const json = JSON.parse(ext === 'gltf' ? b.toString('utf8') : b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'))
+        return {geometry: (json.meshes ?? []).length > 0, animation: (json.animations ?? []).length > 0}
+    }
+    if (ext === 'obj') return {geometry: /^f\s/m.test(fs.readFileSync(file, 'utf8')), animation: false}
+    if (ext === 'fbx') {
+        // binary FBX keeps its node names as ASCII, as an ASCII FBX does: a mesh is a Geometry node, clips AnimationStacks
+        const b = fs.readFileSync(file)
+        return {geometry: b.includes('Geometry'), animation: b.includes('AnimationStack')}
+    }
+    return {geometry: true, animation: false}
+}
+
 /** The files a model file uses, relative to its folder: a glTF's buffers and images, an OBJ's MTL and its maps */
 function usedFiles(file) {
     const dir = path.dirname(file)
@@ -418,13 +440,29 @@ function* packRows({source, list, tags, author, sourceUrl}) {
         // a pack can have one model name twice (two folders of the same pack): a copy of a model already taken is left
         // out, another model gets its folder's name in its own
         const seen = new Map()
+        const entries = []
         for (const model of models) {
             const base = path.parse(model).name
             const bytes = fs.readFileSync(model)
             const twin = seen.get(base.toLowerCase())
             if (twin?.some(b => b.equals(bytes))) continue
             seen.set(base.toLowerCase(), [...twin ?? [], bytes])
-            const stem = twin ? `${path.basename(path.dirname(model))}-${base}` : base
+            const contents = fileContents(model)
+            if (!contents.geometry && !contents.animation) {
+                failed.push({source, name: `${kit.kit}-${base}`, error: 'nothing to draw and no animation in the file'})
+                continue
+            }
+            entries.push({model, stem: twin ? `${path.basename(path.dirname(model))}-${base}` : base, clip: !contents.geometry})
+        }
+        // clips (files with animation and nothing to draw): animation assets that play on the pack's models, which share
+        // their skeleton: every model and clip of the pack gets its rig tag, and a clip's preview plays on the first model
+        const target = entries.find(e => !e.clip)
+        const rig = entries.some(e => e.clip) ? `rig:${source}-${kit.kit}` : undefined
+        for (const {model, stem, clip} of entries) {
+            if (clip && !target) {
+                failed.push({source, name: `${kit.kit}-${stem}`, error: 'an animation, and the pack has no model to play it on'})
+                continue
+            }
             const stage = path.join(root, 'models', slugOf(stem))
             fs.rmSync(stage, {recursive: true, force: true})
             fs.mkdirSync(stage, {recursive: true})
@@ -441,7 +479,9 @@ function* packRows({source, list, tags, author, sourceUrl}) {
             const preview = previews.get(stem.toLowerCase())
             yield {
                 source, name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
-                tags: [`kit:${source}-${kit.kit}`, ...tags], license: kit.license ?? 'CC0-1.0', authors: [author],
+                tags: [`kit:${source}-${kit.kit}`, ...tags, ...rig ? [rig] : [], ...clip ? ['animation', 'skeletal'] : []],
+                ...clip ? {kind: 'animation', relations: [['preview_on', `${source}/${kit.kit}-${target.stem}`]]} : {},
+                license: kit.license ?? 'CC0-1.0', authors: [author],
                 source_url: sourceUrl(kit), links: [], changes: null,
                 file: path.join(stage, path.basename(model)),
                 // a GLB with the files it uses in a folder (Kenney: the kit's colour map); a glTF packed to one GLB with WebP
@@ -513,6 +553,100 @@ function* polyHavenModelRows(ids, thumbFromSource = false) {
             ...thumbFromSource ? {sourceThumb: true} : {},
         }
         // resumed after the row is built and its copy staged: the source's files are not needed any more
+        if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
+    }
+}
+
+// ---- Smithsonian: the 3D models of the Smithsonian's Open Access (CC0), one row each ----
+
+/** The units' natural history collections that are animals or plants: their models get the category facet */
+const SI_CATEGORY = {NMNHMAMMALS: 'animal', NMNHINV: 'animal', NMNHPALEO: 'animal', NMNHFISHES: 'animal', NMNHHERPS: 'animal',
+    NMNHBIRDS: 'animal', NMNHENTO: 'animal', NMNHBOTANY: 'plant'}
+const SI_SEARCH = 'https://api.si.edu/openaccess/api/v1.0/search'
+const SI_FILES = 'https://3d-api.si.edu/api/v1.0/content/file/search'
+
+/**
+ * Every 3D model in the Smithsonian's Open Access records (https://3d.si.edu): the records come from the Open Access API
+ * (the records with a Voyager scene, 1000 a request; its key is SI_API_KEY from api.data.gov, else DEMO_KEY, enough for
+ * the few requests of a build), each model's files from the 3D API (no key). Only a model whose own usage is CC0 is taken.
+ * The Medium GLB (2k textures, Draco) is copied to an a/ folder as it is; the High (4k) and Low (1k) GLBs and the full
+ * resolution scan are linked where they are (the 3D API sends CORS headers). The Smithsonian's scene image is the
+ * thumbnail until our render.
+ */
+function* smithsonian() {
+    const root = path.join(args.src, 'smithsonian')
+    const key = process.env.SI_API_KEY || 'DEMO_KEY'
+    const records = []
+    for (let start = 0; ; start += 1000) {
+        const page = path.join(root, `records-${start}.json`)
+        if (!fs.existsSync(page)) {
+            fs.mkdirSync(root, {recursive: true})
+            saveUrl(`${SI_SEARCH}?q=3d_voyager&rows=1000&start=${start}&api_key=${key}`, page)
+        }
+        const r = JSON.parse(fs.readFileSync(page, 'utf8')).response
+        records.push(...r.rows)
+        if (start + 1000 >= r.rowCount) break
+    }
+    const models = records.flatMap(record => (record.content.descriptiveNonRepeating.online_media?.media ?? [])
+        .filter(m => m.type === '3d_voyager' && m.usage?.access === 'CC0').map(media => ({record, media})))
+    const have = args['skip-existing'] ? catalogNames('smithsonian') : new Set()
+    const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
+    const named = models.map(m => {
+        const id = m.media.id.replace(/^3d_package:/, '')
+        const label = m.media.resources?.find(r => r.name)?.name ?? m.record.title
+        return {...m, id, label, name: `${slug(label) || 'model'}-${id.slice(0, 8)}`}
+    })
+    for (const {record, media, id, label, name} of limited(named.filter(m => !have.has(m.name)))) {
+        const dir = path.join(root, id)
+        const dn = record.content.descriptiveNonRepeating
+        let files
+        try {
+            const list = path.join(dir, 'files.json')
+            if (!fs.existsSync(list)) {
+                fs.mkdirSync(dir, {recursive: true})
+                saveUrl(`${SI_FILES}?model_url=${id}&rows=100`, list)
+            }
+            files = JSON.parse(fs.readFileSync(list, 'utf8')).rows.map(r => r.content)
+        } catch (e) {
+            failed.push({source: 'smithsonian', name, error: `3D API: ${String(e.message ?? e).slice(0, 120)}`})
+            continue
+        }
+        const glb = quality => files.find(f => f.usage === 'Web3D' && f.file_type === 'glb' && f.quality === quality)
+        const chosen = glb('Medium') ?? glb('High') ?? glb('Low')
+        if (!chosen) {
+            failed.push({source: 'smithsonian', name, error: `no Web3D GLB (${files.map(f => `${f.usage} ${f.quality} ${f.file_type}`).join(', ')})`})
+            continue
+        }
+        const file = path.join(dir, path.basename(new URL(chosen.uri).pathname))
+        const image = files.find(f => f.usage === 'Image2D' && f.quality === 'High') ?? files.find(f => f.usage === 'Image2D' && f.quality === 'Medium')
+        const thumb = image ? path.join(dir, path.basename(new URL(image.uri).pathname)) : undefined
+        try {
+            if (!fs.existsSync(file)) saveUrl(chosen.uri, file)
+            if (thumb && !fs.existsSync(thumb)) saveUrl(image.uri, thumb)
+        } catch (e) {
+            failed.push({source: 'smithsonian', name, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
+            continue
+        }
+        const linked = [['High', '4k'], ['Medium', '2k'], ['Low', '1k']].map(([q, resolution]) => [glb(q), resolution])
+            .filter(([f]) => f).map(([f, resolution]) => ({format: 'glb', resolution, label: `${f.quality} GLB (${resolution} textures, Draco), the Smithsonian's`, url: f.uri}))
+        const scans = (media.resources ?? []).filter(r => r.category === 'Full resolution' && r.url)
+            .map(r => ({format: path.extname(r.filename ?? r.url).slice(1).toLowerCase(), label: r.title ?? 'full resolution scan', url: r.url}))
+        const unit = dn.unit_code ?? ''
+        yield {
+            source: 'smithsonian', name, label,
+            tags: ['smithsonian', 'scan', unit.toLowerCase(), ...SI_CATEGORY[unit] ? [`category:${SI_CATEGORY[unit]}`] : []].filter(Boolean),
+            license: 'CC0-1.0',
+            authors: [{name: 'Smithsonian Institution', role: 'author', kind: 'organisation', url: 'https://3d.si.edu', ...dn.data_source ? {credit: dn.data_source} : {}}],
+            // the record's permanent link (an ARK: the museum's catalogue entry); 3d.si.edu asks scripts to verify, so its
+            // page is not checked here: the Voyager scene of the 3D API is in extra
+            source_url: (dn.record_link ?? media.content).replace(/^http:/, 'https:'), links: [], file,
+            changes: `the Smithsonian's ${chosen.quality} GLB (2k textures, Draco), as it is`,
+            images: thumb && fs.statSync(thumb).size > 1024 ? [{file: thumb, label: 'scene image'}] : [],
+            files: [...linked, ...scans],
+            extra: {edan_id: record.url ?? record.id, unit, voyager: media.content, ...dn.data_source ? {data_source: dn.data_source} : {},
+                ...chosen.gltf_orientation_compliant === false ? {gltf_orientation_compliant: false} : {}},
+            sourceThumb: true,
+        }
         if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
     }
 }
@@ -1072,14 +1206,14 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
