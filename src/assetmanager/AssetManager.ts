@@ -8,7 +8,6 @@ import {
     LinearMipmapLinearFilter,
     LoadingManager,
     Object3D,
-    TextureLoader,
 } from 'three'
 import {ISerializedConfig, IViewerPlugin, type ThreeViewer} from '../viewer'
 import {AssetImporter, IAssetImporterEventMap} from './AssetImporter'
@@ -47,6 +46,7 @@ import {
     OBJLoader2,
     SimpleJSONLoader,
     SVGTextureLoader,
+    TextureLoader2,
     VideoTextureLoader,
     ZipLoader,
 } from './import'
@@ -57,7 +57,7 @@ import {ILoader} from './IImporter'
 import {AssetExporter} from './AssetExporter'
 import {IExporter} from './IExporter'
 import {GLTFExporter2, GLTFWriter2} from './export'
-import {legacySeparateMapSamplerUVFix} from '../utils/legacy'
+import {isUntypedViewerConfig, legacySeparateMapSamplerUVFix} from '../utils/legacy'
 import type {GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {GLTFExporterPlugin} from 'three/examples/jsm/exporters/GLTFExporter.js'
 import {ThreeSerialization} from '../utils'
@@ -199,7 +199,9 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
             default:
 
                 // legacy
-                if (obj.type && typeof obj.type === 'string' && (Array.isArray((obj as any).plugins) ||
+                if (isUntypedViewerConfig(obj)) {
+                    if (options?.importConfig !== false) await this.viewer.importConfig(obj as any)
+                } else if (obj.type && typeof obj.type === 'string' && (Array.isArray((obj as any).plugins) ||
                         (obj as any).type === 'ThreeViewer' || this.viewer.getPlugin((obj as any).type))) {
                     await this.viewer.importConfig(<ISerializedConfig>obj)
                 }
@@ -329,7 +331,7 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
 
             new Importer(SVGTextureLoader, ['svg', 'data:image/svg'], ['image/svg+xml'], false), // todo: use ImageBitmapLoader if supported (better performance)
 
-            new Importer(TextureLoader, ['webp', 'png', 'jpeg', 'jpg', 'ico', 'data:image', 'avif', 'bmp', 'gif', 'tiff'], [
+            new Importer(TextureLoader2, ['webp', 'png', 'jpeg', 'jpg', 'ico', 'data:image', 'avif', 'bmp', 'gif', 'tiff'], [
                 'image/webp', 'image/png', 'image/jpeg', 'image/gif', 'image/bmp', 'image/tiff', 'image/x-icon', 'image/avif',
             ], false), // todo: use ImageBitmapLoader if supported (better performance)
 

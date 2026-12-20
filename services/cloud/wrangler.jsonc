@@ -66,8 +66,8 @@
         // POST /api/v1/projects/<slug>/reports, per user or IP (the daily caps are in src/limits.ts)
         { "name": "REPORT_RL", "namespace_id": "1106", "simple": { "limit": 10, "period": 60 } }
     ],
-    // the /samples page's scripts (threepipe and its plugins, the decoders), built from this checkout by npm run build:samples
-    // (scripts/build-samples.mjs) and uploaded with each deploy: served only through the Worker (ASSETS, src/samples.ts), on
+    // the /catalog page's scripts (threepipe and its plugins, the decoders), built from this checkout by npm run build:samples
+    // (scripts/build-samples.mjs) and uploaded with each deploy: served only through the Worker (ASSETS, src/catalogPage.ts), on
     // the API host, never on the files host
     "assets": { "directory": "./samples-lib", "binding": "ASSETS", "run_worker_first": true },
     // the pages and their scripts are imported as strings (src/page.ts)

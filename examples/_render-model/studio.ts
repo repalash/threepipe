@@ -17,7 +17,7 @@ import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, S
 
 /**
  * The effects of the catalog's previews, with their settings: the render page (the stills and videos) and the catalog
- * page's live view (cloud /samples) both call this, so a live view looks like its still. Adds the plugins the viewer
+ * page's live view (cloud /catalog) both call this, so a live view looks like its still. Adds the plugins the viewer
  * doesn't have yet. Contact shadows are off here (the material studio turns them on: they act towards its key light).
  */
 export function setupCatalogEffects(viewer: ThreeViewer) {

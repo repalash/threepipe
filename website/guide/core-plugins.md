@@ -49,6 +49,9 @@ Advanced rendering plugins from the `@threepipe/webgi-plugins` package for high-
 - [DepthOfFieldPlugin](../plugin/DepthOfFieldPlugin) - Depth of Field effect with interactive focal point selection for realistic camera focus.
 - [SSGIPlugin](../plugin/SSGIPlugin) - Screen Space Global Illumination with color bleeding and ambient occlusion for realistic indirect lighting.
 - [AnisotropyPlugin](../plugin/AnisotropyPlugin) - Anisotropic material reflections for brushed metal, fabric, hair, and other directional surfaces.
+- [TriplanarUVMappingPlugin](../plugin/TriplanarUVMappingPlugin) - Textures projected from three axes, for models without UVs.
+- [ThinFilmLayerPlugin](../plugin/ThinFilmLayerPlugin) - A film of changing colours over a material, like oil or heat-treated metal.
+- [LayeredMaterialPlugin](../plugin/LayeredMaterialPlugin) - A second layer in the cavities of a surface, like patina, found from its curvature.
 - [AdvancedGroundPlugin](../plugin/AdvancedGroundPlugin) - Enhanced ground plane with planar reflections and baked soft shadows for professional presentations.
 - [OutlinePlugin](../plugin/OutlinePlugin) - Selection outlines and highlights that integrate with PickingPlugin for interactive feedback.
 - [WatchHandsPlugin](../plugin/WatchHandsPlugin) - Automatic watch hand animation based on real-time for watch visualizations and product configurators.
