@@ -118,7 +118,7 @@ export abstract class RenderTargetManager<TE extends object = object> extends Ev
             this.removeTrackedTarget(target)
             const ind = this._trackedTempTargets.indexOf(target)
             if (ind >= 0) this._trackedTempTargets.splice(ind, 1)
-            target.dispose()
+            target.dispose(false) // untracked above
         } else this._releasedTempTargets[key].push(target)
     }
 
@@ -147,8 +147,8 @@ export abstract class RenderTargetManager<TE extends object = object> extends Ev
     protected abstract _createTargetClass(clazz: Class<WebGLRenderTarget>, size: number[], options: RenderTargetOptions): IRenderTarget
 
     dispose(clear = true) {
-        this._trackedTargets.forEach(t=>t.dispose())
-        Object.values(this._trackedTempTargets).forEach(t=>t.dispose())
+        this._trackedTargets.forEach(t=>t.dispose(false))
+        Object.values(this._trackedTempTargets).forEach(t=>t.dispose(false))
         if (clear) {
             this._trackedTargets = []
             this._releasedTempTargets = {}
