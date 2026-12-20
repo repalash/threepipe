@@ -247,19 +247,19 @@ function ParserState() {
 
         },
 
-        addVertexPoint: function ( a ) {
+        addVertexPoint: function ( a, geometry = this.object.geometry ) {
 
             const src = this.vertices;
-            const dst = this.object.geometry.vertices;
+            const dst = geometry.vertices;
 
             dst.push( src[ a + 0 ], src[ a + 1 ], src[ a + 2 ] );
 
         },
 
-        addVertexLine: function ( a ) {
+        addVertexLine: function ( a, geometry = this.object.geometry ) {
 
             const src = this.vertices;
-            const dst = this.object.geometry.vertices;
+            const dst = geometry.vertices;
 
             dst.push( src[ a + 0 ], src[ a + 1 ], src[ a + 2 ] );
 
@@ -297,10 +297,10 @@ function ParserState() {
 
         },
 
-        addColor: function ( a, b, c ) {
+        addColor: function ( a, b, c, geometry = this.object.geometry ) {
 
             const src = this.colors;
-            const dst = this.object.geometry.colors;
+            const dst = geometry.colors;
 
             if ( src[ a ] !== undefined ) dst.push( src[ a + 0 ], src[ a + 1 ], src[ a + 2 ] );
             if ( src[ b ] !== undefined ) dst.push( src[ b + 0 ], src[ b + 1 ], src[ b + 2 ] );
@@ -329,16 +329,18 @@ function ParserState() {
 
         },
 
-        addUVLine: function ( a ) {
+        addUVLine: function ( a, geometry = this.object.geometry ) {
 
             const src = this.uvs;
-            const dst = this.object.geometry.uvs;
+            const dst = geometry.uvs;
 
             dst.push( src[ a + 0 ], src[ a + 1 ] );
 
         },
 
         addFace: function ( a, b, c, ua, ub, uc, na, nb, nc ) {
+
+            this.facesAfterLines_();
 
             const vLen = this.vertices.length;
 
@@ -391,9 +393,56 @@ function ParserState() {
 
         },
 
+        /**
+         * threepipe: where an object's l (or p) statements go. An object of only lines (points) is a Line (Points) object, as
+         * in three.js; in an object that has faces, they are kept apart (geometry.lines, geometry.points) and become a
+         * LineSegments (Points) next to its Mesh, where three.js made the whole object a Line and its faces were drawn as
+         * lines (a Blender OBJ with one loose edge: a chair with 116 faces drew nothing).
+         */
+        sideGeometry_: function ( key, type ) {
+
+            const geometry = this.object.geometry;
+            const hasFaces = geometry.vertices.length > 0 && geometry.type !== 'Line' && geometry.type !== 'Points';
+            if ( ! hasFaces ) {
+
+                // lines and points in one object without faces: as three.js, the last kind wins
+                geometry.type = type;
+                return geometry;
+
+            }
+
+            return geometry[ key ] || ( geometry[ key ] = { vertices: [], uvs: [], colors: [] } );
+
+        },
+
+        /** threepipe: faces after an object's lines or points: those are moved aside (see sideGeometry_), the faces start the object's geometry */
+        facesAfterLines_: function () {
+
+            const geometry = this.object.geometry;
+            if ( ( geometry.type !== 'Line' && geometry.type !== 'Points' ) || geometry.vertices.length === 0 ) return;
+
+            geometry[ geometry.type === 'Line' ? 'lines' : 'points' ] = { vertices: geometry.vertices, uvs: geometry.uvs, colors: geometry.colors };
+            geometry.vertices = [];
+            geometry.normals = [];
+            geometry.colors = [];
+            geometry.uvs = [];
+            geometry.hasUVIndices = false;
+            delete geometry.type;
+            // the material groups counted the vertices moved aside: the faces start with the current material at 0
+            const material = this.object.currentMaterial();
+            this.object.materials = material ? [ material ] : [];
+            if ( material ) {
+
+                material.index = 0;
+                material.groupStart = 0;
+
+            }
+
+        },
+
         addPointGeometry: function ( vertices ) {
 
-            this.object.geometry.type = 'Points';
+            const geometry = this.sideGeometry_( 'points', 'Points' );
 
             const vLen = this.vertices.length;
 
@@ -401,8 +450,8 @@ function ParserState() {
 
                 const index = this.parseVertexIndex( vertices[ vi ], vLen );
 
-                this.addVertexPoint( index );
-                this.addColor( index );
+                this.addVertexPoint( index, geometry );
+                this.addColor( index, undefined, undefined, geometry );
 
             }
 
@@ -410,7 +459,7 @@ function ParserState() {
 
         addLineGeometry: function ( vertices, uvs ) {
 
-            this.object.geometry.type = 'Line';
+            const geometry = this.sideGeometry_( 'lines', 'Line' );
 
             const vLen = this.vertices.length;
             const uvLen = this.uvs.length;
@@ -419,15 +468,15 @@ function ParserState() {
 
             for ( let vi = 0, l = vertices.length - 1; vi < l; vi ++ ) {
 
-                this.addVertexLine( this.parseVertexIndex( vertices[ vi ], vLen ) );
-                this.addVertexLine( this.parseVertexIndex( vertices[ vi + 1 ], vLen ) );
+                this.addVertexLine( this.parseVertexIndex( vertices[ vi ], vLen ), geometry );
+                this.addVertexLine( this.parseVertexIndex( vertices[ vi + 1 ], vLen ), geometry );
 
             }
 
             for ( let uvi = 0, l = uvs.length - 1; uvi < l; uvi ++ ) {
 
-                this.addUVLine( this.parseUVIndex( uvs[ uvi ], uvLen ) );
-                this.addUVLine( this.parseUVIndex( uvs[ uvi + 1 ], uvLen ) );
+                this.addUVLine( this.parseUVIndex( uvs[ uvi ], uvLen ), geometry );
+                this.addUVLine( this.parseUVIndex( uvs[ uvi + 1 ], uvLen ), geometry );
 
             }
 
@@ -924,6 +973,29 @@ class OBJLoader2 extends Loader implements ILoader{
                 mesh.name = object.name;
 
                 container.add( mesh );
+
+                // threepipe: an object's lines and points next to its faces (sideGeometry_), with its first material as a line/points material
+                for ( const [ key, Kind ] of [ [ 'lines', LineSegments ], [ 'points', Points ] ] ) {
+
+                    const side = geometry[ key ];
+                    if ( ! side || side.vertices.length === 0 ) continue;
+                    const sideGeometry = new BufferGeometry();
+                    sideGeometry.setAttribute( 'position', new Float32BufferAttribute( side.vertices, 3 ) );
+                    if ( side.colors.length > 0 ) sideGeometry.setAttribute( 'color', new Float32BufferAttribute( side.colors, 3 ) );
+                    const source = createdMaterials[ 0 ];
+                    const sideMaterial = Kind === LineSegments ? new LineBasicMaterial() : new PointsMaterial( { size: 1, sizeAttenuation: false } );
+                    if ( source ) {
+
+                        sideMaterial.name = source.name;
+                        if ( source.color ) sideMaterial.color.copy( source.color );
+
+                    }
+                    sideMaterial.vertexColors = side.colors.length > 0;
+                    const sideObject = new Kind( sideGeometry, sideMaterial );
+                    sideObject.name = object.name;
+                    container.add( sideObject );
+
+                }
 
             }
 
