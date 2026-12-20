@@ -1190,13 +1190,24 @@ async function* textureNinja() {
         const name = nameOf(t)
         const dir = path.join(args.src, 'texture-ninja')
         const original = path.join(dir, 'originals', t.key)
-        const copy = path.join(dir, '2k', t.key.replace(/\.[a-z]+$/i, '') + '.jpg')
-        let meta
+        const ext = path.extname(t.key).toLowerCase() || '.jpg'
+        // a resized copy in 2k/, or (an original of at most 2048 px: nothing to make smaller) the original as it is in
+        // as-is/, then not linked again; a rerun finds either
+        const resized = path.join(dir, '2k', t.key.replace(/\.[a-z]+$/i, '') + '.jpg'), asIs = path.join(dir, 'as-is', t.key)
+        let copy = resized, meta, small = false
         try {
-            if (!fs.existsSync(copy)) {
+            if (fs.existsSync(asIs)) { copy = asIs; small = true }
+            else if (!fs.existsSync(resized)) {
                 await download(TEXTURE_NINJA_FILES + encodeURIComponent(t.key), original)
-                fs.mkdirSync(path.dirname(copy), {recursive: true})
-                await sharp(original).rotate().resize(2048, 2048, {fit: 'inside', withoutEnlargement: true}).jpeg({quality: 90, mozjpeg: true}).toFile(copy)
+                const m = await sharp(original).metadata()
+                if (Math.max(m.width ?? 0, m.height ?? 0) <= 2048 && ['.jpg', '.jpeg', '.png'].includes(ext)) {
+                    fs.mkdirSync(path.dirname(asIs), {recursive: true})
+                    fs.copyFileSync(original, asIs)
+                    copy = asIs; small = true
+                } else {
+                    fs.mkdirSync(path.dirname(resized), {recursive: true})
+                    await sharp(original).rotate().resize(2048, 2048, {fit: 'inside', withoutEnlargement: true}).jpeg({quality: 90, mozjpeg: true}).toFile(resized)
+                }
             }
             meta = fs.existsSync(original) ? await sharp(original).metadata() : undefined
         } catch (e) {
@@ -1211,8 +1222,8 @@ async function* textureNinja() {
             source: 'texture-ninja', kind: 'texture', name, label: t.key.replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' '), tags: ['photo', ...tags],
             license: 'CC0-1.0', authors: [{name: 'Texture Ninja', role: 'author', kind: 'organisation', url: TEXTURE_NINJA}], source_url: TEXTURE_NINJA, links: [],
             file: copy, resolution: `${size.width}x${size.height}`, images: [{file: copy, label: 'the texture'}], sourceThumb: true,
-            changes: `a copy at most 2048 px (JPEG, quality 90) of the original${meta ? ` (${meta.width} x ${meta.height})` : ''}, whose host sends no CORS headers`,
-            files: [{format: path.extname(t.key).slice(1).toLowerCase() || 'jpg', resolution: meta ? `${meta.width}x${meta.height}` : 'full', url: TEXTURE_NINJA_FILES + encodeURIComponent(t.key),
+            changes: small ? 'copied as it is (its host sends no CORS headers)' : `a copy at most 2048 px (JPEG, quality 90) of the original${meta ? ` (${meta.width} x ${meta.height})` : ''}, whose host sends no CORS headers`,
+            files: small ? [] : [{format: path.extname(t.key).slice(1).toLowerCase() || 'jpg', resolution: meta ? `${meta.width}x${meta.height}` : 'full', url: TEXTURE_NINJA_FILES + encodeURIComponent(t.key),
                 ...originalSize ? {size: originalSize} : {}, label: "the original, Texture Ninja's (no CORS: opens as an image, not in a 3D app)"}],
         }
     }
