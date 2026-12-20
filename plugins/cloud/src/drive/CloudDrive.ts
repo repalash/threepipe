@@ -49,17 +49,46 @@ export class CloudDrive {
         return this._fetch<T>(route, {method, headers: {'content-type': 'application/json'}, body: JSON.stringify(body ?? {})})
     }
 
-    /** Saves a file as a new item (a free name like `chair (2).glb` when the name is taken). */
+    /**
+     * A file's bytes to a route that takes one file with PUT: one request up to 90 MB, a bigger file (up to 1 GB) in parts
+     * of 50 MB (services/cloud/src/parts.ts): a start, the parts, then a complete with the same Content-Type; the answer
+     * is the PUT's. A failed part upload is dropped.
+     */
+    private async _put<T = any>(route: string, blob: Blob): Promise<T> {
+        if (blob.size <= CloudDrive.ONE_REQUEST_BYTES) return this._fetch<T>(route, {method: 'PUT', body: blob})
+        const type: Record<string, string> = blob.type ? {'content-type': blob.type} : {}
+        const at = route + (route.includes('?') ? '&' : '?')
+        const started = await this._fetch<{upload?: string, part_size: number, part_count: number} & T>(`${at}upload=start&size=${blob.size}`, {method: 'PUT', headers: type})
+        if (!started.upload) return started // nothing to send: the PUT's own answer
+        const upload = `${at}upload=${encodeURIComponent(started.upload)}`
+        try {
+            const parts: {part: number, etag: string}[] = []
+            for (let part = 1; part <= started.part_count; part++) {
+                const bytes = blob.slice((part - 1) * started.part_size, part * started.part_size)
+                parts.push({part, etag: (await this._fetch<{etag: string}>(`${upload}&part=${part}`, {method: 'PUT', body: bytes})).etag})
+            }
+            // the body as bytes: the only Content-Type is the file's, as on the start
+            return await this._fetch<T>(`${upload}&complete`, {method: 'PUT', headers: type, body: new TextEncoder().encode(JSON.stringify({parts}))})
+        } catch (e) {
+            await this._fetch(upload, {method: 'DELETE'}).catch(() => undefined)
+            throw e
+        }
+    }
+
+    /** The most one upload request takes (the server's UPLOAD_MAX_BYTES); a bigger file goes up in parts, up to 1 GB. */
+    static readonly ONE_REQUEST_BYTES = 90 * 1024 * 1024
+
+    /** Saves a file as a new item (a free name like `chair (2).glb` when the name is taken); up to 1 GB (over 90 MB in parts). */
     save(name: string, blob: Blob, o: {folder?: string, visibility?: DriveItem['visibility']} = {}): Promise<DriveItem> {
         const q = new URLSearchParams({name, ...o.folder !== undefined ? {folder: o.folder} : {}, ...o.visibility ? {visibility: o.visibility} : {}})
-        return this._fetch(`/files?${q}`, {method: 'PUT', body: blob})
+        return this._put(`/files?${q}`, blob)
     }
 
     /** Saves files that belong together as one item; `entry` is the one its URL opens (default: the first). */
     async saveFolder(name: string, files: {path: string, blob: Blob}[], o: {folder?: string, entry?: string, visibility?: DriveItem['visibility']} = {}): Promise<DriveItem> {
         const item = await this._send<DriveItem>('POST', '/items', {name, folder: o.folder, entry: o.entry ?? files[0]?.path, visibility: o.visibility})
         try {
-            for (const f of files) await this._fetch(`/items/${encodeURIComponent(item.id)}/${f.path.split('/').map(encodeURIComponent).join('/')}`, {method: 'PUT', body: f.blob})
+            for (const f of files) await this._put(`/items/${encodeURIComponent(item.id)}/${f.path.split('/').map(encodeURIComponent).join('/')}`, f.blob)
         } catch (e) {
             // a folder saved in part is of no use, and one made shared would stay public: it goes
             await this.remove(item.id).catch(() => undefined)
