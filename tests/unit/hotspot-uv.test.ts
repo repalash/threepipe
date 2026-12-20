@@ -841,6 +841,34 @@ describe('ProjectedDecalsPlugin placement', () => {
         expect(new Vector3().setFromMatrixColumn(p.matrixWorld, 2).normalize().z).toBeCloseTo(1)
     })
 
+    test('a parent scaled unevenly: a box turned against its axes goes in the nearest ancestor where it is not sheared', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        const group = new tp.Object3D2()
+        group.position.set(0, 1, 0)
+        const stretched = new tp.Object3D2()
+        stretched.scale.set(2, 1, 1)
+        group.add(stretched)
+        group.updateMatrixWorld(true)
+        const normal = new Vector3(1, 0, 1).normalize()
+        const check = (p: any) => {
+            p.updateMatrixWorld(true)
+            const x = new Vector3().setFromMatrixColumn(p.matrixWorld, 0), z = new Vector3().setFromMatrixColumn(p.matrixWorld, 2)
+            expect(x.length()).toBeCloseTo(2) // the size asked
+            expect(x.dot(z)).toBeCloseTo(0) // not sheared
+            expect(z.normalize().dot(normal)).toBeCloseTo(1) // facing the normal
+            expect(new Vector3().setFromMatrixPosition(p.matrixWorld).toArray().map(v => +v.toFixed(6))).toEqual([1, 2, 3])
+        }
+        const turned = plugin.addProjector(new Vector3(1, 2, 3), normal, {size: 2, parent: stretched, trackUndo: false})
+        expect(turned.parent).toBe(group)
+        check(turned)
+        // along the parent's axes no shear is needed: it stays in the parent
+        const aligned = plugin.addProjector(new Vector3(1, 2, 3), new Vector3(0, 0, 1), {size: 2, parent: stretched, trackUndo: false})
+        expect(aligned.parent).toBe(stretched)
+        aligned.updateMatrixWorld(true)
+        expect(new Vector3().setFromMatrixColumn(aligned.matrixWorld, 0).length()).toBeCloseTo(2)
+    })
+
     test('a click adds a projector, a hover does not; the normal is right under a scale that is not uniform', () => {
         const plugin = new tp.ProjectedDecalsPlugin()
         plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})

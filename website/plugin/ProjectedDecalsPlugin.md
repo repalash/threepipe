@@ -57,6 +57,11 @@ projected along -z. `addProjector` makes one (an `Object3D` in the scene's model
 as high as the rectangle's aspect, half as deep as its longer side. Projectors are saved with the scene like any object; the
 atlas is set from code.
 
+`addProjector(point, normal, {parent})` puts the projector in another object, so it follows it. The box stays where it
+was asked in world space. Under a parent whose scale is not uniform, a box turned against the parent's axes would need
+shear, which an object's position, rotation and scale cannot hold: it then goes in the nearest ancestor where it fits
+exactly (`placeInParent`), with a warning.
+
 With [Object3DWidgetsPlugin](./Object3DWidgetsPlugin) each projector shows its box (a `DecalProjectorHelper`
 widget); a click on the box selects the projector, to move it with [TransformControlsPlugin](./TransformControlsPlugin).
 
