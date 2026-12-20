@@ -50,6 +50,8 @@ import {isNonRelativeUrl} from './browser-helpers'
 import {textureToCanvas} from '../three'
 
 const copier = (c: any) => (v: any, o: any) => o?.copy?.(v) ?? new c().copy(v)
+// Euler.copy reads the private fields of an Euler (_x), which the saved {x, y, z, order} does not have
+const eulerSetter = (v: any, o: any) => (o?.isEuler ? o : new Euler()).set(v.x ?? 0, v.y ?? 0, v.z ?? 0, v.order ?? Euler.DEFAULT_ORDER)
 
 export class ThreeSerialization {
 
@@ -77,7 +79,7 @@ export class ThreeSerialization {
                 for (const k of props) ret[k] = obj[k]
                 return ret
             },
-            deserialize: copier(cls),
+            deserialize: cls === Euler ? eulerSetter : copier(cls),
             type: isType.startsWith('is') ? isType.slice(2) : cls.name,
         }
     }

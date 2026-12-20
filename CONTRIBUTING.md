@@ -40,7 +40,7 @@ Run them in the repository root, unless the table says otherwise.
 | `npm run build:all` | Builds the core, every plugin and the examples (turbo, cached) | To test everything as it is deployed |
 | `npm run build-examples` / `npm run watch-examples` | Compiles the examples to JavaScript (once / on change), for `npm run serve` | To test the examples as they are deployed |
 | `npm run serve` | Static server for the built files on http://localhost:9229 | With `build:all`, `build-examples` or `watch-examples` |
-| `npm run lint` | Oxlint with the rules in `.oxlintrc.json` (every rule is an error, the code passes them all) | Before a pull request |
+| `npm run lint` | Oxlint with the rules in `.oxlintrc.json` (every rule is an error, the code passes them all), and `scripts/check-target-dispose.mjs`: a render target is disposed with `renderManager.disposeTarget()` or an explicit `dispose(false)`, not `dispose()` | Before a pull request |
 | `npm run typecheck` | Type-checks the core (TypeScript 7) | Before a pull request |
 | `npm run test:unit` | Unit tests (vitest) | Before a pull request |
 | `npm run test:e2e` | Browser tests (playwright), against the built files | Before a pull request that changes rendering |
@@ -83,11 +83,64 @@ Every pull request that changes or adds an example has a preview link to that ex
 
 1. `npm run build:all`: builds the core, the plugins and the examples (nothing is uploaded).
 2. `npm run cloud:upload-preview -- pr-<number>`: uploads what step 1 built (`dist/`, `examples/`, `plugins/*/dist/`)
-   to threepipe cloud and prints the link; put the link to the example in the pull request
+   to threepipe cloud and prints the link, then a list of links to the examples the branch adds or changes since
+   `origin/master` (`--base <ref>` for a stacked pull request), ready for the Try it section of the pull request
    (`https://files.threepipe.org/b/threepipe/pr-<number>/examples/<example>/index.html`). The preview stays until cleaned up.
 
 Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access
 link, and follow it. See `services/cloud/README.md`.
+
+## Branches and sites
+
+- `master` is the one branch: pull requests are based on it and squash merged into it. `lane/rNNN` is a three.js
+  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org
+  (`git push origin master:cloud`). These three are never merged back into `master`.
+- A `version` in a `package.json` changes only in a release pull request (see Publishing): a push to `master` publishes
+  every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each
+  package it changes.
+- https://dev.threepipe.org is the site, examples and docs of `master`, deployed by Cloudflare Pages on every push.
+  Each deployment also stays at its own `https://<hash>.threepipe.pages.dev`, to find when something changed; the
+  address is on the commit's `Cloudflare Pages` check on GitHub. Pull requests are not deployed there: use the preview
+  above.
+- https://threepipe.org is the released site (GitHub Pages, `.github/workflows/deploy-pages.yml`). A push to `master`
+  deploys it only when a version changed since the commit it shows: the site's own, in `website/package.json`, or a
+  package's. A changed package version must be on npm first, so the API docs show what can be installed: a release
+  deploys when its publish run ends. To put a change to the guide, the articles or the examples on threepipe.org, raise
+  the patch version in `website/package.json` in its pull request. A manual run of the workflow (Actions, Build docs
+  and deploy to github pages, Run workflow) deploys `master` as it is.
+
+## Pull requests
+
+- Base it on `master` (`lane/rNNN` for a three.js upgrade). Leave the `version` fields alone (see Branches and sites).
+- The title names the class or package first, then the change: `CascadedShadowsPlugin: mark materials dirty only when
+  the CSM defines change`. Pull requests are squash merged, so the title becomes the commit message.
+- The description follows the template (`.github/pull_request_template.md`), written for a reader who has not seen the
+  work: what was wrong or missing and what it does now, links to try it, steps to test with what each should show, then
+  the changes and how they were checked.
+- **Try it:** pages a reviewer opens and uses with clicks only, each showing the change, with what to do and see there.
+  Not a code snippet to paste (a preview page has no console `viewer`) and not the examples index alone. A change to
+  an example, to rendering or to anything else that shows on screen has a preview (see Testing).
+  `npm run cloud:upload-preview -- pr-<number>` prints a list of links to the examples the branch changes, to paste
+  into the description; add what to look at or click on each. Screenshots and videos go to
+  `b/threepipe/pr-<number>/` (`npm run cloud:upload -- shot.png b/threepipe/pr-<number>/shot.png`), linked there too.
+- **Demo pages:** when no example shows the change (a fix in the core or a plugin, a material setting, a click, a
+  timing bug), a demo page is required: a small page that shows only the change, before and after side by side,
+  linked in Try it. Start from a copy of `scripts/pr-demo/`: `index.html` puts `before.html`
+  and `after.html` side by side, and both run the same `scene.js`. `before.html` imports the released threepipe
+  (`https://cdn.jsdelivr.net/npm/threepipe@<version>/dist/index.mjs`) and `after.html` this pull request's build
+  (`../../dist/index.mjs`, a plugin `../../plugins/<name>/dist/index.mjs`), so upload the copy next to the preview:
+  `npm run cloud:upload -- my-demo/ b/threepipe/pr-<number>/demo/<name>/`. They are two pages because one page can
+  load only one copy of threepipe and three.js. Keep the copy out of the repository unless it should become an example.
+- **What to test:** numbered steps a reviewer can do on the Try it pages, each with the result to expect, and what
+  the change could break outside its own diff (other plugins, serialization, phones, WebGPU, Node.js). Before opening
+  the pull request, and after changing it, open each Try it link and do the steps there: the description says only
+  what they show.
+- A fix has a test that fails without it. A user-facing change adds an entry under `## [Unreleased]` in the
+  `CHANGELOG.md` of each package it changes, and updates the docs of an API it changes.
+- One that needs another pull request first is based on its branch and starts with `Stacked on #N`. Once #N is
+  merged, merge `master` into it and retarget it to `master`.
+- The milestone is the release it is for. Labels: `lane` (three.js upgrade), `stacked`, `blocked` (waits on something
+  outside the repository), `later` (not planned yet).
 
 ## Building
 
@@ -104,9 +157,10 @@ Turbo options can be passed through, for example `npx turbo run build --filter=@
 
 ## Publishing
 
-For core and for each package -
-- Update the package version in `package.json` and add a `## [<version>]` entry to its `CHANGELOG.md`.
-- Merge to `master` on github. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review, waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+A release is one pull request into `master`. For the core and for each package in it -
+- Update the package version in `package.json`, and turn its `## [Unreleased]` entries into a `## [<version>]` section of its `CHANGELOG.md`. Raise the peer ranges on it in the packages that need the new version.
+- Merge it. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review (also a comment on the release PR; the run's notify job log names the review session), waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+- When the run ends, threepipe.org is deployed with the new versions (see Branches and sites).
 - Each package builds with its docs (`npm run build && npm run docs`), in dependency order. A package whose build fails is left out of that release, with the packages that depend on it; the notice lists them and the others are published. `npm run test:types` must pass for any release (it checks the core with plugin-tweakpane); the examples' type check only warns.
 
 ### Prereleases
@@ -118,10 +172,10 @@ Two branches publish prereleases through the same workflow, with the same checks
 | `next` | `0.7.0-next.0`, `0.7.0-next.1`, ... | `next` | `npm i threepipe@next` |
 | `lane/rNNN` (a three.js upgrade) | `0.7.0-r172.1`, ... | `three-r172` | `npm i threepipe@three-r172` |
 
-- A prerelease of `dev`: merge `dev` into `next`, set the prerelease version and `"publishConfig": {"tag": "next"}` in each package to publish, add a `## [<version>]` section to that package's own `CHANGELOG.md` (the root one for the core, `plugins/<name>/CHANGELOG.md` for a plugin; the workflow checks it), and push `next`.
+- A prerelease of `master`: merge `master` into `next`, set the prerelease version and `"publishConfig": {"tag": "next"}` in each package to publish, add a `## [<version>]` section to that package's own `CHANGELOG.md` (the root one for the core, `plugins/<name>/CHANGELOG.md` for a plugin; the workflow checks it), and push `next`.
 - Every package whose version is not on npm yet must fit the branch, or the run stops before the build: a prerelease with the branch's tag on `next` and `lane/rNNN`, a release version without `publishConfig.tag` on `master`. So `next` and the lanes are never merged back: their version bumps and tags would stop the next release from `master`.
-- A merge of `dev` brings along every version bump of `dev` that `master` has not released yet. Each such package has to become a prerelease with the branch's tag in the same push (or be `private`), else the run stops.
-- Any other branch (a manual run on `dev`) publishes nothing.
+- A merge of `master` while its release waits for approval brings along versions that are not on npm yet. Each such package has to become a prerelease with the branch's tag in the same push (or be `private`), else the run stops: merge `master` once its release is published.
+- Any other branch (a manual run on a feature branch) publishes nothing.
 - npm never counts a prerelease as matching a range like `>=0.6.0`, and every plugin has such a peer range on `threepipe`. A project that installs `threepipe@next` (or a lane) with a plugin needs `"overrides": {"threepipe": "$threepipe"}` in its `package.json`, else `npm install` fails with `ERESOLVE` (pnpm and yarn install it as is). See the [FAQ](https://threepipe.org/guide/faq.html#prereleases).
 - After a release from `master`, the dist-tag `next` still points at the last prerelease, which is now older than `latest`. Publish the next prerelease (`0.8.0-next.0`) or move the tag: `npm dist-tag add threepipe@0.7.0 next` (and for each plugin that has a `next`).
 
@@ -191,5 +245,5 @@ Checklist
 - Add info to `./website/package/plugin-name.md`
 - Add entry to sidebar in `./website/.vitepress/config.ts`
 - `npm run build` and test with example
-- Publish by merging to `master` (see Publishing). The workflow pushes the tag, like `@threepipe/plugin-name-0.0.1`
+- Publish with a release pull request into `master` (see Publishing). The workflow pushes the tag, like `@threepipe/plugin-name-0.0.1`
 - Update core CHANGELOG.md with link to new package. 

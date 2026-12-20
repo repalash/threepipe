@@ -3,7 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {apiOrigin, filesOrigin, jsonBody, randomCode, sha256Hex} from './env'
 import {mintKey, requireUser, touchLink} from './auth'
-import {ACCESS_KEY_SECONDS, DAY, LABEL_MAX, sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES, UPLOAD_MAX_BYTES} from './limits'
+import {ACCESS_KEY_SECONDS, DAY, LABEL_MAX, sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES, UPLOAD_FILE_MAX_BYTES, UPLOAD_MAX_BYTES, UPLOAD_PART_BYTES} from './limits'
 
 /**
  * Access links: a signed-in user creates one per agent/machine and copies its URL. The code is the URL's fragment, so
@@ -79,13 +79,15 @@ Your access link ends in \`#<code>\`. Get your key with \`printf %s '<code>' | c
 ## Upload
 
 - One file: \`PUT ${api}/api/v1/uploads/<prefix>/<path>\` with the file as the body (max ${sizeText(UPLOAD_MAX_BYTES)}). The answer is JSON with the public \`url\`.
+- A bigger file (up to ${sizeText(UPLOAD_FILE_MAX_BYTES)}), to any URL that takes one file with PUT (here, the drive): in parts. \`PUT <url>?upload=start&size=<bytes>\` with the PUT's headers and no body answers \`{upload, part_size, part_count}\` (or the PUT's own answer when there is nothing to send); send each part, \`PUT <url>?upload=<upload>&part=<n>\` (n from 1, ${sizeText(UPLOAD_PART_BYTES)} each but the last), keep the \`etag\` of each answer, then \`PUT <url>?upload=<upload>&complete\` with the PUT's headers again and the body \`{"parts": [{"part": 1, "etag": "…"}, …]}\`: the answer is the PUT's. \`DELETE <url>?upload=<upload>\` drops the parts. The repository's \`npm run cloud:upload\` does this by itself.
 - Replace a file only if nobody changed it since you read it: send \`If-Match: <the ETag header it was served with>\` (or \`If-None-Match: *\` to write only where there is no file yet); a 412 means it changed: read it again. Read it past the one-minute cache with any \`?query\`. \`s\`, \`b\`, \`p\`, one file per PUT.
 - A folder: one \`POST ${api}/api/v1/uploads/<prefix>/<name>/\` (multipart), each file a part named by its path in the folder: \`-F "index.html=@index.html" -F "js/app.js=@js/app.js"\` (max ${sizeText(UPLOAD_BATCH_BYTES)} and ${UPLOAD_BATCH_FILES} files per request; \`s\`, \`b\`, \`p\`). The answer lists each file's \`url\`.
+- A permanent folder (a glTF with its textures, an OBJ with its MTL): declare its files first, \`POST ${api}/api/v1/uploads/a/\` \`{"files": [{"path": "scene.gltf", "sha256": "<hex>", "size": <bytes>}, ...]}\`. The answer has its \`id\`, its \`url\` (\`${files}/a/<id>/\`) and the paths still \`missing\`; upload those to \`${api}/api/v1/uploads/a/<id>/\` as above (multipart), or one with \`PUT …/a/<id>/<path>\` and \`x-content-sha256\`. Only the declared files, with their size and sha256, go in; nothing is replaced. The same folder again: \`existed: true\`. A member declares up to 100 new folders a day (429). The repository's \`npm run cloud:upload -- <folder> a/ --folder\` does all of it.
 
 | prefix | for | lifetime | overwrite | path |
 |---|---|---|---|---|
 | \`s\` | shares | until deleted | yes, owner | \`s/<slug>/<file path>\` |
-| \`a\` | permanent assets (docs images, videos) | permanent | never | \`a/<file name>\`, send \`x-content-sha256: <hex sha256 of the file>\` |
+| \`a\` | permanent assets (docs images, videos, models) | permanent | never | \`a/<file name>\`, send \`x-content-sha256: <hex sha256 of the file>\`; a folder \`a/<id>/<path>\` (above) |
 | \`b\` | builds and previews of a PR or commit | kept until cleaned up | yes, owner | \`b/<repo>/<pr-123 or sha>/<file path>\` |
 | \`p\` | permanent named pages | permanent | yes, owner | \`p/<name>/<file path>\` |
 
@@ -103,6 +105,10 @@ curl -sS -X PUT -H "Authorization: Bearer $TP_CLOUD_KEY" -H "x-content-sha256: $
 
 \`DELETE ${api}/api/v1/uploads/<prefix>/<path>\` (your own \`s\`, \`b\`, \`p\` files).
 
+## Findings (staff)
+
+Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any other). Staff list them with \`GET ${api}/api/v1/findings\` (path, url, size, date) and read one as text with \`GET ${api}/api/v1/findings/text/<path>\`; people search them on ${api}/findings.
+
 ## Drive
 
 Your own files, private unless you share them (quota). Each upload is an **item** (a file, or a folder of files that belong together) with a fixed id; folders and names are labels you can change.
@@ -113,5 +119,10 @@ Your own files, private unless you share them (quota). Each upload is an **item*
 - Rename, move, share: \`PATCH ${api}/api/v1/drive/items/<id>\` \`{"name"?, "folder"?, "visibility": "link" | "private"}\`. With \`link\`, the item's \`url\` works for anyone.
 - Read a private item: \`POST ${api}/api/v1/drive/items/<id>/sign\` \`{"ttl": <seconds>}\` gives a URL ending in \`/\`; add the file path (relative files load too).
 - Delete: \`DELETE ${api}/api/v1/drive/items/<id>\`. New id (old URLs stop working): \`POST ${api}/api/v1/drive/items/<id>/new-id\`.
+
+## Sample assets
+
+Free 3D models, environments, materials and more, each with its licence and credit (no key needed; browse them at ${api}/catalog).
+Find them with \`GET ${api}/api/v1/catalog/assets?kind=model&tag=style:gothic&q=chair\` (the tags and facets in use: \`GET ${api}/api/v1/catalog/tags\`), one with \`GET ${api}/api/v1/catalog/assets/<source>/<name>\`, and load a file by its stable link \`${api}/api/v1/assets/<source>/<name>\` (\`?format=&variant=&res=&lod=\`). Check \`license\` before using one in public work. Guide: https://threepipe.org/guide/asset-catalog.html
 `
 }

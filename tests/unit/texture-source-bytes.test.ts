@@ -67,6 +67,25 @@ describe('TextureLoader2', () => {
         expect(order).toEqual(['texture', 'manager'])
     })
 
+    it('a file keeps its bytes but not its name as rootPath, which would be saved as a url', async() => {
+        mockImage()
+        mockFetch()
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(tp.TextureLoader2, ['png'], ['image/png'], false))
+        tp.TextureLoader2.SAVE_SOURCE_BLOBS = true
+        try {
+            const file = new File([bytes], 'a.png', {type: 'image/png'})
+            const textures = (await importer.importFiles<any>(new Map([['/textures/a.png', file]]))).get('/textures/a.png')!
+            expect(textures[0].isTexture).toBe(true)
+            expect(textures[0].userData.rootPath).toBeUndefined()
+            expect(new Uint8Array(textures[0].source._sourceImgBuffer)).toEqual(bytes)
+            const fromUrl = await importer.importSingle<any>('https://example.com/a.png')
+            expect(fromUrl.userData.rootPath).toBe('https://example.com/a.png')
+        } finally {
+            tp.TextureLoader2.SAVE_SOURCE_BLOBS = false
+        }
+    })
+
     it('uses the three.js TextureLoader when disabled or when the url cannot be captured', () => {
         const fetch = mockFetch()
         const loader = new tp.TextureLoader2()
