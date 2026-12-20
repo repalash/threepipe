@@ -48,6 +48,7 @@ import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
 import {sizeFacet, unknownFacets} from './facets.mjs'
 import {fileTags, partsOf, polyClass, sceneTriangles, tagsOf} from './gltf-info.mjs'
+import {DONE} from './previews.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
@@ -752,8 +753,10 @@ const ZIP_DATE = new Date('2026-01-01T00:00:00Z')
  */
 /** The source's own image as a row's thumbnail until our render, which writes the same thumb-512.webp over it */
 async function sourceThumbnail(image, previews) {
-    fs.mkdirSync(path.join(args.out, previews), {recursive: true})
-    await sharp(image).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(args.out, previews, 'thumb-512.webp'))
+    const dir = path.join(args.out, previews)
+    fs.mkdirSync(dir, {recursive: true})
+    // rendered already (render-catalog's marker, previews.mjs DONE): our still stays, and the render step skips the asset
+    if (!fs.existsSync(path.join(dir, DONE))) await sharp(image).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(dir, 'thumb-512.webp'))
     return `${FILES}/${previews}/thumb-512.webp`
 }
 
