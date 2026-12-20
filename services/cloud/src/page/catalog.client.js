@@ -239,6 +239,7 @@ function drawToolbar() {
     if (S.source && !sources.some(([s]) => s === S.source)) el('source').insertAdjacentHTML('beforeend', '<option selected value="' + esc(S.source) + '">' + esc(sourceLabel(S.source)) + '</option>')
     el('license').value = S.license; el('order').value = S.order
     if (el('q') !== document.activeElement) el('q').value = S.q
+    loadFacets()
     drawFilters()
 }
 
@@ -252,14 +253,24 @@ const ORDERS = [['', 'Name'], ['-created', 'Newest'], ['size', 'Smallest file'],
 /** the facets shown (scripts/sample-assets/facets.mjs), in this order; the open ones (rig:, kit:) are too many to list */
 const FACET_ORDER = ['category', 'style', 'setting', 'era', 'size', 'material', 'palette']
 const SHOWN = 8
-// the facets' values with their counts, from one /tags request: {facet: [[tag, n]]}; which sections are closed, and which show all
+// the facets' values with their counts for the open kind and source (what a click on one can find): {facet: [[tag, n]]},
+// one /tags request per facet (prefix), so no value falls off a shared limit; kept per kind and source
 let facetValues = null
+const facetCache = new Map()
 const closed = new Set(), expanded = new Set()
-api('tags', {limit: 1000}).then(({items, facets}) => {
-    facetValues = {}
-    for (const f of FACET_ORDER) if (facets?.[f]) facetValues[f] = items.filter(t => t.tag.startsWith(f + ':')).map(t => [t.tag, t.n])
-    drawFilters()
-}).catch(() => undefined)
+function loadFacets() {
+    // the Textures tab also lists the textures inside models and materials, narrowed by their models' and materials' tags:
+    // its facets are every kind's (a source can have textured models and no texture assets)
+    const kind = S.kind === 'texture' ? '' : S.kind
+    const key = kind + '\u0001' + S.source
+    const got = facetCache.get(key)
+    if (got) { if (got !== facetValues) { facetValues = got; drawFilters() } return }
+    const values = {}
+    facetCache.set(key, values)
+    Promise.all(FACET_ORDER.map(f => api('tags', {prefix: f + ':', kind, source: S.source, limit: 1000})
+        .then(({items}) => { values[f] = items.map(t => [t.tag, t.n]) }, () => undefined)))
+        .then(() => { if (key === (S.kind === 'texture' ? '' : S.kind) + '\u0001' + S.source) { facetValues = values; drawFilters() } })
+}
 function drawFilters() {
     const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
         + (n != null ? '<span class="n">' + esc(count(n)) + '</span>' : '') + '</button>'
@@ -359,7 +370,7 @@ async function drawResults() {
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
         + '<div class="grid" id="grid"></div><div id="more"></div>'
         // the Textures tab: the texture assets, then the textures inside the models (the catalog's parts), searched with q
-        + (S.kind === 'texture' ? '<section class="parts-sec"><div class="results-h"><b>Inside models</b><span id="pfound"></span></div>'
+        + (S.kind === 'texture' ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
             + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
         + '<div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
@@ -383,7 +394,8 @@ async function more() {
         grid.started = true; grid.next = next; grid.shown += items.length
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
         el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
-        el('more').innerHTML = ''
+        // the Textures tab: more texture assets on a button, so the textures inside models and materials below stay in reach
+        el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
         landed = true
         // the Textures tab goes on with the textures inside models: no empty state for its assets
         if (!grid.shown && S.kind !== 'texture') el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
@@ -392,7 +404,7 @@ async function more() {
     } finally { if (token === grid.token) grid.loading = false }
     // the end marker may still be in reach after a page lands (the observer only reports changes): load the next one now.
     // Not after a failure: that waits for Try again
-    if (landed && token === grid.token && grid.next && nearEnd()) requestAnimationFrame(() => more())
+    if (landed && token === grid.token && grid.next && S.kind !== 'texture' && nearEnd()) requestAnimationFrame(() => more())
 }
 /* a card's still at 1024 px that is not there (a thumbnail made from the source's own image has only thumb-512): the
    browser shows a broken image for a missing srcset candidate, so the card falls back to the 512 still */
@@ -432,7 +444,8 @@ async function moreParts(token) {
 document.addEventListener('click', e => { if (e.target.closest('[data-pmore]')) moreParts(grid.token) })
 const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
 // the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
-const observer = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
+const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' && entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
+document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more() })
 
 function draw() {
     drawToolbar()

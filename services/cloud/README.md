@@ -172,6 +172,7 @@ of the production catalog (5,897 assets, 2026-12-07; the parts and source querie
 | `status=all` | no index: the whole table, sorted (admin use) |
 | an asset, its files, tags, parts, links | (`source`, `name`); files (`asset`) and parts (`asset`, `kind`) in the order written; tags (`asset`, `tag`); links both ways |
 | the parts with `role` / without / with `asset` (and each next page) | (`kind`, `role`, `asset`) / (`kind`, `asset`) / (`kind`, `asset`), in order (rowid ends each index: a page continues after (`asset`, rowid)); each part's asset by `key` |
+| the parts with `source` / `tag` / `commercial`, `attribution` | the matching assets as a set of keys (`p.asset IN (…)`: (`source`, `status`, …) / (`tag`, `asset`) / the assets table read once), then each one's parts by (`kind`, `asset`), in order, no sort (checked 2026-12-20, 12,822 assets) |
 | the summary | covering indexes read once each: (`kind`, `status`, …), (`source`, `status`, …), (`status`, …) |
 
 Responses are built by `catalogJson()` (`src/catalog.ts`): `public, max-age=60` and any origin. The edge cache (the `catalog`
