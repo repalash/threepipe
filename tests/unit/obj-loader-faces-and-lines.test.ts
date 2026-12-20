@@ -62,4 +62,25 @@ describe('OBJLoader2 faces and lines in one object', () => {
         expect((line.material as any).transparent).toBe(true)
         expect((group.children.find(c => c instanceof Mesh) as Mesh).material).toBe(material)
     })
+
+    // two materials by name, A red and B blue
+    const withMaterials = () => {
+        const made: Record<string, MeshPhongMaterial> = {A: new MeshPhongMaterial({color: 0xff0000, name: 'A'}), B: new MeshPhongMaterial({color: 0x0000ff, name: 'B'})}
+        const loader = new OBJLoader2(new LoadingManager())
+        loader.setMaterials({create: async(name: string) => made[name], preload: async() => undefined, materialsInfo: {A: {}, B: {}}} as any)
+        return loader
+    }
+    const hex = (o: any) => (o.material as any).color.getHex()
+
+    it('lines, then faces of another material (Codex): the edge keeps its own usemtl', async() => {
+        const group = await withMaterials().parse(`${quad}usemtl A\nl 1 2\nusemtl B\nf 1 2 3\n`)
+        expect(hex(group.children.find(c => c instanceof LineSegments))).toBe(0xff0000)
+        expect(hex(group.children.find(c => c instanceof Mesh))).toBe(0x0000ff)
+    })
+
+    it('faces, then an edge under another usemtl: the edge has that material', async() => {
+        const group = await withMaterials().parse(`${quad}usemtl A\nf 1 2 3\nusemtl B\nl 2 4\n`)
+        expect(hex(group.children.find(c => c instanceof Mesh))).toBe(0xff0000)
+        expect(hex(group.children.find(c => c instanceof LineSegments))).toBe(0x0000ff)
+    })
 })

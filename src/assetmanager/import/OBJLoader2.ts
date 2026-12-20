@@ -411,7 +411,13 @@ function ParserState() {
 
             }
 
-            return geometry[ key ] || ( geometry[ key ] = { vertices: [], uvs: [], colors: [] } );
+            const side = geometry[ key ] || ( geometry[ key ] = { vertices: [], uvs: [], colors: [], groups: [] } );
+            // the material of these lines (points): the usemtl active now, a group from the vertex it starts at
+            const material = this.object.currentMaterial();
+            const name = material ? material.name : '';
+            const last = side.groups[ side.groups.length - 1 ];
+            if ( ! last || last.name !== name ) side.groups.push( { name, start: side.vertices.length / 3 } );
+            return side;
 
         },
 
@@ -421,7 +427,12 @@ function ParserState() {
             const geometry = this.object.geometry;
             if ( ( geometry.type !== 'Line' && geometry.type !== 'Points' ) || geometry.vertices.length === 0 ) return;
 
-            geometry[ geometry.type === 'Line' ? 'lines' : 'points' ] = { vertices: geometry.vertices, uvs: geometry.uvs, colors: geometry.colors };
+            // the materials they were declared with (the object's material groups so far, by name)
+            const count = geometry.vertices.length / 3;
+            const groups = this.object.materials
+                .map( m => ( { name: m.name, start: m.groupStart, end: m.groupEnd >= 0 ? m.groupEnd : count } ) )
+                .filter( g => g.end > g.start ).map( g => ( { name: g.name, start: g.start } ) );
+            geometry[ geometry.type === 'Line' ? 'lines' : 'points' ] = { vertices: geometry.vertices, uvs: geometry.uvs, colors: geometry.colors, groups: groups.length ? groups : [ { name: '', start: 0 } ] };
             geometry.vertices = [];
             geometry.normals = [];
             geometry.colors = [];
@@ -974,7 +985,8 @@ class OBJLoader2 extends Loader implements ILoader{
 
                 container.add( mesh );
 
-                // threepipe: an object's lines and points next to its faces (sideGeometry_), with its first material as a line/points material
+                // threepipe: an object's lines and points next to its faces (sideGeometry_), each with the material it was
+                // declared with (its usemtl), converted as a line/points object's material is above
                 for ( const [ key, Kind ] of [ [ 'lines', LineSegments ], [ 'points', Points ] ] ) {
 
                     const side = geometry[ key ];
@@ -982,19 +994,28 @@ class OBJLoader2 extends Loader implements ILoader{
                     const sideGeometry = new BufferGeometry();
                     sideGeometry.setAttribute( 'position', new Float32BufferAttribute( side.vertices, 3 ) );
                     if ( side.colors.length > 0 ) sideGeometry.setAttribute( 'color', new Float32BufferAttribute( side.colors, 3 ) );
-                    // the same conversion as a line/points object's material above: its common properties (opacity,
-                    // transparent, side, ...) and colour, and a points material keeps its map
-                    const source = createdMaterials[ 0 ];
-                    const sideMaterial = Kind === LineSegments ? new LineBasicMaterial() : new PointsMaterial( { size: 1, sizeAttenuation: false } );
-                    if ( source ) {
+                    const total = side.vertices.length / 3;
+                    const groups = side.groups.map( ( g, gi ) => ( { name: g.name, start: g.start, count: ( gi + 1 < side.groups.length ? side.groups[ gi + 1 ].start : total ) - g.start } ) )
+                        .filter( g => g.count > 0 );
+                    const sideMaterials = await Promise.all( groups.map( async g => {
 
-                        Material.prototype.copy.call( sideMaterial, source );
-                        if ( source.color ) sideMaterial.color.copy( source.color );
-                        if ( Kind === Points ) sideMaterial.map = source.map || null;
+                        const source = mtlMaterials ? await mtlMaterials.create( g.name ) : undefined;
+                        // the common properties (opacity, transparent, side, ...) and the colour; a points material keeps its map
+                        const material = Kind === LineSegments ? new LineBasicMaterial() : new PointsMaterial( { size: 1, sizeAttenuation: false } );
+                        if ( source ) {
 
-                    }
-                    sideMaterial.vertexColors = side.colors.length > 0;
-                    const sideObject = new Kind( sideGeometry, sideMaterial );
+                            Material.prototype.copy.call( material, source );
+                            if ( source.color ) material.color.copy( source.color );
+                            if ( Kind === Points ) material.map = source.map || null;
+
+                        }
+                        material.name = g.name;
+                        material.vertexColors = side.colors.length > 0;
+                        return material;
+
+                    } ) );
+                    if ( sideMaterials.length > 1 ) groups.forEach( ( g, gi ) => sideGeometry.addGroup( g.start, g.count, gi ) );
+                    const sideObject = new Kind( sideGeometry, sideMaterials.length > 1 ? sideMaterials : sideMaterials[ 0 ] );
                     sideObject.name = object.name;
                     container.add( sideObject );
 
