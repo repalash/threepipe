@@ -1044,9 +1044,16 @@ async function* cgbookcase() {
             let zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${base}_1K.zip`, path.join(dir, `${base}_1K.zip`), headers).catch(e => e)
             if (zip instanceof Error) {
                 const pageHtml = await (await fetch(`${CGBOOKCASE}/textures/${name}`, {headers: {'User-Agent': 'Mozilla/5.0'}})).text()
-                const named = pageHtml.match(/thanks\?t=([A-Za-z0-9_-]+?)_\d+K\.zip/)?.[1]
-                if (!named || named === base) throw zip
-                zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${named}_1K.zip`, path.join(dir, `${base}_1K.zip`), headers)
+                const named = pageHtml.match(/thanks\?t=([A-Za-z0-9_-]+?)_\d+K\.zip/)?.[1] ?? base
+                // the page's name, then its words capitalised: the files are 3DCubeTiles01_MR, NetCurtain01Small_MR where the
+                // page says 3dCubeTiles01_MR, NetCurtain01small_MR (its own link answers 404)
+                const capital = t.title.split(/\s+/).map(w => w.replace(/^(\d*)([a-z])/, (m, d, c) => d + c.toUpperCase())).join('').replace(/[^A-Za-z0-9]/g, '')
+                const names = [...new Set([named, capital + named.slice(base.length)])].filter(n => n !== base)
+                for (const n of names) {
+                    zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${n}_1K.zip`, path.join(dir, `${base}_1K.zip`), headers).catch(e => e)
+                    if (!(zip instanceof Error)) break
+                }
+                if (zip instanceof Error) throw zip
             }
             const unpacked = path.join(dir, 'unzipped')
             if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
@@ -1056,7 +1063,11 @@ async function* cgbookcase() {
             continue
         }
         // <Base>_1K_<Map>.png
-        const byMap = Object.fromEntries(files.map(f => [path.parse(f).name.split('_1K_').pop(), f]))
+        // <Base>_1K_<Map>.png; a double-sided set (leaves) has <Base>_1K_<side>_<Map>.png: its front, else its one side
+        const sideOf = f => path.parse(f).name.split('_1K_').pop().split('_').slice(0, -1).join('_')
+        const sides = new Set(files.map(sideOf))
+        const side = sides.has('') ? '' : sides.has('front') ? 'front' : [...sides][0]
+        const byMap = Object.fromEntries(files.filter(f => sideOf(f) === side).map(f => [path.parse(f).name.split('_').pop(), f]))
         const tags = [...new Set([...t.tags ?? [], ...(t.categories ?? []).map(c => c.toLowerCase()), ...t.colors ?? []].map(x => String(x).toLowerCase()))]
         const common = {source: 'cgbookcase', name, label: t.title, license: 'CC0-1.0',
             authors: [{name: 'cgbookcase', role: 'author', kind: 'organisation', url: CGBOOKCASE}],
@@ -1160,7 +1171,15 @@ const TEXTURE_NINJA_FILES = 'https://texture-ninja.nyc3.cdn.digitaloceanspaces.c
  * (children) are rows of their own. Categories by name from its API. --skip-existing --limit N --drop-sources as others.
  */
 async function* textureNinja() {
-    const get = async p => { const r = await fetch(TEXTURE_NINJA + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json() }
+    // its API answers a 500 now and then: asked again, up to 4 times
+    const get = async p => {
+        for (let attempt = 0; ; attempt++) {
+            const r = await fetch(TEXTURE_NINJA + p).catch(() => undefined)
+            if (r?.ok) return r.json()
+            if (attempt >= 3) throw new Error(`${p}: ${r?.status ?? 'no answer'}`)
+            await new Promise(res => setTimeout(res, 2000 * 2 ** attempt))
+        }
+    }
     const [list, cats] = await Promise.all([get('/api/textures'), get('/api/categories')])
     const catName = new Map(cats.map(c => [c.id, c.category]))
     const all = list.flatMap(t => [t, ...(t.children ?? []).map(c => ({...c, tags: t.tags, categories: t.categories}))])
