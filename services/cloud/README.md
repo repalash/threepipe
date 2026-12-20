@@ -36,7 +36,7 @@ bucket names and the URLs in `vars`:
 
 ```bash
 npx wrangler login               # or CLOUDFLARE_API_TOKEN
-npm run init-infra               # the R2 buckets of wrangler.jsonc that do not exist yet
+npm run init-infra               # the R2 buckets of wrangler.jsonc that do not exist yet, and the cloud bucket's rule parts-staging (.parts/ cleared after a day)
 cp .prod.vars.example .prod.vars # fill it in (secrets, OAuth apps, Turnstile)
 npm run secrets-upload           # .prod.vars -> Worker secrets
 npm run deploy                   # the first one creates the D1 database: commit the database_id it writes
@@ -107,7 +107,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/access/key` with the code as the body | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
 | `GET /api/v1/access/<code>/agents.md`, `…/key` | anyone | the old form: 410, one line with the new form (same code) |
 | `GET /api/v1/access-links`, `DELETE /api/v1/access-links/<id>` | signed in (not with a key) | your agents' links and connected apps; revoke one (its keys stop at once). teenybase's `/api/v1/table/access_links/…` works too |
-| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
+| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB (a bigger one in parts, below) → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
+| `PUT <url>?upload=start&size=<bytes>`, `PUT <url>?upload=<upload>&part=<n>`, `PUT <url>?upload=<upload>&complete` `{parts: [{part, etag}]}`, `DELETE <url>?upload=<upload>` | as the PUT | a file over 90 MB (up to 1 GB) to any URL that takes one file with PUT (uploads, `a/` folder files, the drive, the staff buckets): start (the PUT's headers and checks, no body) → `{upload, part_size, part_count}` or the PUT's answer when there is nothing to send; each part (50 MB but the last) → `{part, etag}`; complete (the PUT's headers again) → the PUT's answer; DELETE drops the parts. R2 joins them into `.parts/<user>/<id>` (never served), which the complete writes to the file as a PUT writes its body (same conditions, sha256 checked by R2), then deletes (src/parts.ts) |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 (a file of an `a/` folder goes only with its folder) |
 | `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410. A member declares up to 100 new folders a day (429); staff any |
@@ -216,10 +217,10 @@ can't both get the last seat. Only the code's hash is stored. The quota is then 
 
 | What | Limit |
 |---|---|
-| A file upload (uploads, drive, staff buckets) | 90 MB per request |
+| A file upload (uploads, drive, staff buckets) | 90 MB per request; a bigger file in parts of 50 MB, up to 1 GB (src/parts.ts) |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
-| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file; a member: 100 new folders a day |
+| An `a/` folder | 5000 files, a manifest of 1 MB; 1 GB per file; a member: 100 new folders a day |
 | `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
 | Drive quota | 5 GB members, 10 GB invited, 50 GB staff and admins |
