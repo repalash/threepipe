@@ -106,7 +106,7 @@ async function setupPage(page, { verbose = false, exec = false } = {}) {
       if (type === 'error') process.stderr.write(text + '\n');
       else process.stdout.write(text + '\n');
     } else if (type === 'error' || type === 'warn' || verbose) {
-      console.log(`[browser ${type}] ${msg.text()}`);
+      process.stderr.write(`[browser ${type}] ${msg.text()}\n`);
     }
   });
   page.on('pageerror', err => console.error('[browser error]', err.message));

@@ -92,7 +92,9 @@ export function buildCliConfig(opts) {
     scriptBaseDir: scriptFile ? dirname(scriptFile) : null,
 
     // viewer
-    rgbm: opts.rgbm ?? false,
+    // opaque, as in the editors: with half floats a ground with some transmission is see-through in the image.
+    // A cut-out needs the half floats, for its soft edges
+    rgbm: opts.rgbm ?? !(opts.transparent || opts.bgColor === 'transparent'),
     msaa: opts.msaa,
     renderScale: opts.renderScale ?? 1,
 
@@ -131,9 +133,9 @@ export function buildCliConfig(opts) {
     quality: opts.quality ?? 0.95,
     samples: opts.samples ?? 128,
     capture: opts.capture ?? 'canvas',
-    tonemap: opts.tonemap ?? 'aces',
-    exposure: opts.exposure ?? 1.0,
-    tonemapBg: opts.tonemapBg ?? false,
+    tonemap: opts.tonemap,
+    exposure: opts.exposure,
+    tonemapBg: opts.tonemapBg,
     ssao: opts.ssao,
     ground: opts.ground,
     hdriGround: opts.hdriGround ?? false,

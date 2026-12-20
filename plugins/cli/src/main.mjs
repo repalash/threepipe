@@ -122,11 +122,11 @@ program
   .option('--transparent [bool]', 'Transparent background, without the ground (PNG/WebP only)', parseBool, false)
 
   // ── Rendering pipeline (browser only, except tonemap and exposure) ──
-  .option('--rgbm [bool]', 'RGBM16 encoding', parseBool, false)
+  .option('--rgbm [bool]', 'RGBM16 encoding (default: on, off with --transparent)', parseBool)
   .option('--msaa [samples]', 'MSAA anti-aliasing')
-  .option('--tonemap <mode>', 'Tonemapping: linear, reinhard, cineon, aces, agx', 'aces')
-  .option('--exposure <val>', 'Exposure value', parseNum, 1.0)
-  .option('--tonemap-bg [bool]', 'Apply tonemapping to background', parseBool, false)
+  .option('--tonemap <mode>', 'Tonemapping: linear, reinhard, cineon, aces, agx (default: aces, or the file\'s own)')
+  .option('--exposure <val>', 'Exposure value (default: 1, or the file\'s own)', parseNum)
+  .option('--tonemap-bg [bool]', 'Apply tonemapping to background', parseBool)
   .option('--ssao [bool]', 'Screen-space ambient occlusion (default: on in the studio look)', parseBool)
   .option('--no-ssao', 'No ambient occlusion')
   .option('--ground [type]', 'Another ground: default, contact-shadow, contact')

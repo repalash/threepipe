@@ -44,6 +44,14 @@ What a file brings stays: its camera, and all of its look when it has a viewer c
 threepipe model.glb --show
 ```
 
+### Saved scenes and settings
+
+`--config` applies a `.vjson` file: a whole scene saved by an editor (camera, light, background, ground, effects), which then replaces the studio, or the settings of one plugin. Flags still change it. Files of the older WebGi editor work too, as do models saved by it; what threepipe can't draw yet, like its diamond materials, is named in a message.
+
+```bash
+threepipe ring.glb --snapshot --config studio.vjson
+```
+
 ### Without a browser
 
 `--renderer webgpu` renders in Node.js: quick, with nothing else to install, and without a GPU if there is none. It has the same camera, light and background, and draws materials, lights, shadows and tone mapping, but not the ground, the reflections and the other effects. Old material types (Phong and Lambert, common in FBX and OBJ files) get no light from the environment there.

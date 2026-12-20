@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { chromium as playwright } from 'playwright';
 import sharp from 'sharp';
-import { hasOwnLook } from '../src/look.mjs';
+import { hasOwnLook, unsupported } from '../src/look.mjs';
 import { fixture, makeProject, run, SRC } from './utils.mjs';
 
 let dir;
@@ -168,6 +168,26 @@ describe('looks of files', () => {
     expect(hasOwnLook({ plugins: [{ type: 'CameraViews' }], scene: { environment: null, backgroundColor: { isColor: true } } })).toBe(false);
     expect(hasOwnLook({ plugins: [], scene: { environment: { uuid: 'a', resource: 'textures' } } })).toBe(true);
     expect(hasOwnLook({ plugins: [{ type: 'Ground' }], scene: {} })).toBe(true); // legacy webgi
+  });
+});
+
+describe('files of the old WebGi editor', () => {
+  test('what threepipe has not is told, when the file uses it', () => {
+    expect(unsupported({ plugins: [{ type: 'SSBevelPlugin', enabled: true, pass: { enabled: true } }, { type: 'Bloom' }] })).toEqual(['Screen space bevel']);
+    // on in every file of the old editor, but off one level below, or with nothing set
+    expect(unsupported({ plugins: [{ type: 'SSBevelPlugin', enabled: true, pass: { enabled: false } }, { type: 'LUTPlugin1', enabled: true, extension: { enabled: true } }, { type: 'Diamond' }] })).toEqual([]);
+    expect(unsupported(undefined, ['WEBGI_materials_diamond', 'KHR_materials_ior'])).toEqual(['Diamond materials']);
+  });
+
+  const chromium = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  test.skipIf(!chromium || !existsSync(chromium))('--config applies a scene saved by WebGi 0.11', async () => {
+    ok(await run(dir, fixture('cube.obj'), '--config', fixture('webgi-0.11.vjson'), '--snapshot', 'old.png', '-W', '64', '-H', '64', '--samples', '1'));
+    const [r, g, b] = await sharp(join(dir, 'old.png')).removeAlpha().extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
+    expect([r, g, b]).toEqual([77, 175, 255]); // its blue background
+    writeFileSync(join(dir, 'early.vjson'), JSON.stringify({ ...JSON.parse(readFileSync(fixture('webgi-0.11.vjson'), 'utf8')), type: undefined }));
+    const early = await run(dir, fixture('cube.obj'), '--config', 'early.vjson', '--snapshot', 'early.png', '-W', '64', '-H', '64', '--samples', '1');
+    expect(early.code).toBe(1);
+    expect(early.stderr).toContain('"type": "ViewerApp"');
   });
 });
 

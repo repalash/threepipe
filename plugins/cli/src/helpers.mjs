@@ -29,7 +29,7 @@
 import './polyfill-apply.mjs';
 
 import { requireOptional } from './optional.mjs';
-import { STUDIO, addEffects, applyEffects, bakeGround, hasOwnLook } from './look.mjs';
+import { STUDIO, addEffects, addSavedEffects, applyEffects, bakeGround, hasOwnLook, unsupported } from './look.mjs';
 
 // ─── Deterministic mode ─────────────────────────────────────────────────────
 
@@ -229,6 +229,8 @@ export async function loadModel(path, opts = {}) {
 
   const config = viewerLoadOpts.importConfig === false ? undefined : objects.find(o => o.importedViewerConfig)?.importedViewerConfig;
   _fileConfig.set(viewer, config);
+  if (globalThis.__browser) await addSavedEffects(viewer, config);
+  tellUnsupported(unsupported(config, objects.flatMap(o => o.userData?.__extensionsUsed ?? [])));
 
   const [result] = await viewer.assetManager.loadImported(objects, {
     ...viewerLoadOpts,
@@ -243,6 +245,10 @@ export async function loadModel(path, opts = {}) {
   // formats without normals would be black
   viewer.scene.modelRoot?.traverse(o => { if (o.isMesh && o.geometry && (recomputeNormals || !o.geometry.attributes.normal)) o.geometry.computeVertexNormals(); });
   return result;
+}
+
+function tellUnsupported(names) {
+  if (names.length) console.error(`Not supported by threepipe yet, and left out of the image: ${names.join(', ')}.`);
 }
 
 // ─── Scene setup ────────────────────────────────────────────────────────────
@@ -280,6 +286,23 @@ function selectCamera(viewer, camera = 'auto') {
  * Pure — only uses opts passed in, no __cliConfig.
  */
 export async function setupScene(viewer, opts = {}) {
+  // A saved scene (.vjson) first: the flags change it. It is the look, instead of the studio
+  let preset = opts.config;
+  if (preset) {
+    const config = await fetch(preset).then(r => r.json());
+    if (config.plugins || config.scene) {
+      if (!config.type) throw new Error(`${preset.split('/').pop()} has no "type", so it can't be read yet. It was saved by an early WebGi editor: add "type": "ViewerApp" to it.`);
+      if (globalThis.__browser) {
+        await addEffects(viewer, opts);
+        await addSavedEffects(viewer, config);
+      }
+      await viewer.load(preset);
+      tellUnsupported(unsupported(config));
+      _fileConfig.set(viewer, { ...config, isScene: true });
+      preset = null;
+    }
+  }
+
   // Environment
   if (opts.envMap) await viewer.setEnvironmentMap(opts.envMap);
   if (opts.envIntensity != null) viewer.scene.environmentIntensity = opts.envIntensity;
@@ -307,11 +330,13 @@ export async function setupScene(viewer, opts = {}) {
   }
 
   // Camera
-  const cameras = selectCamera(viewer, opts.camera);
+  // the view saved in the file's config comes before the cameras in the model, as in the editor that saved it
+  const savedView = opts.camera !== 'default' && !!_fileConfig.get(viewer)?.scene?.defaultCamera && ownLook;
+  const cameras = savedView && (opts.camera ?? 'auto') === 'auto' ? [] : selectCamera(viewer, opts.camera);
 
   // Camera overrides
   const cam = viewer.scene.mainCamera;
-  const ownView = hasModelView(cameras, opts.camera) || ownLook && opts.camera !== 'default';
+  const ownView = hasModelView(cameras, opts.camera) || savedView;
   if (!ownView) {
     const { position, target, fov } = STUDIO.camera;
     cam.position.set(...position);
@@ -368,7 +393,7 @@ export async function setupScene(viewer, opts = {}) {
     if (tp) {
       if (opts.tonemap) tp.toneMapping = TONEMAP[opts.tonemap];
       if (opts.exposure != null) tp.exposure = opts.exposure;
-      if (opts.tonemapBg != null) tp.tonemapBackground = opts.tonemapBg;
+      if (opts.tonemapBg != null || !ownLook) tp.tonemapBackground = !!opts.tonemapBg; // white stays white
     }
 
     // Optional plugins
@@ -381,12 +406,34 @@ export async function setupScene(viewer, opts = {}) {
     await applyEffects(viewer, opts, _fileConfig.get(viewer));
   }
 
-  if (opts.config) await viewer.load(opts.config);
+  if (preset) { // the settings of one plugin, on top
+    const config = await fetch(preset).then(r => r.json());
+    if (globalThis.__browser) await addSavedEffects(viewer, { plugins: [config] });
+    if (!viewer.getPlugin(config.type)) console.error(`The settings in ${preset.split('/').pop()} are for ${config.type}, which isn't used here. They are ignored.`);
+    else await viewer.load(preset);
+  }
 
   if (globalThis.__browser) {
     if (!viewer.scene.environment) await viewer.setEnvironmentMap(STUDIO.envMap); // it's in the reflections of the ground
     await bakeGround(viewer);
   }
+}
+
+/**
+ * Something that changes the scene in every frame (an animation, a camera with its own idea of where it is) starts the
+ * progressive rendering over each time, and it would never end. After 300 such frames the changes are ignored.
+ */
+function guardConvergence(viewer) {
+  const { renderManager } = viewer;
+  let frames = 0;
+  const reset = renderManager.reset;
+  renderManager.reset = (...args) => {
+    if (++frames > 300) {
+      if (frames === 301) console.error('The scene changes in every frame. The image is made from how it is now.');
+      return;
+    }
+    return reset.apply(renderManager, args);
+  };
 }
 
 /**
@@ -404,6 +451,7 @@ async function captureImage(viewer, opts = {}) {
   const stop = globalThis.__fastFrames?.(viewer.renderManager.webglRenderer.getContext());
   try {
     if (snapshotPlugin) {
+      guardConvergence(viewer);
       return await snapshotPlugin.getFile('snapshot', {
         waitForProgressive: true,
         progressiveFrames: samples,
