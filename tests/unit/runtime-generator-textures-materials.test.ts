@@ -63,7 +63,17 @@ const DEFINES = `
 const tp = globalThis.__threepipeGenerators.threepipe
 export const generator = {name: 'defines', output: 'material', params: {count: {type: 'number', default: 2, min: 1, max: 9, step: 1}, extra: {type: 'boolean', default: true}}}
 export function generate({params}) {
-    return new tp.ShaderMaterial({defines: {COUNT: params.count, ...params.extra ? {EXTRA: 1} : {}}, vertexShader: 'void main() {}', fragmentShader: 'void main() {}'})
+    const material = new tp.ShaderMaterial({defines: {COUNT: params.count, ...params.extra ? {EXTRA: 1} : {}}, vertexShader: 'void main() {}', fragmentShader: 'void main() {}'})
+    // applied in place: its own defines only, on the build's own material (on the first build that is the asset itself,
+    // where an extension's defines must stay)
+    const setParams = p => {
+        if (p.count === 1) return false
+        material.defines.COUNT = p.count
+        if (p.extra) material.defines.EXTRA = 1
+        else delete material.defines.EXTRA
+        return true
+    }
+    return {material, setParams}
 }
 `
 // a threepipe ShaderMaterial2 (it has MaterialProperties: copied through its own setValues)
@@ -237,6 +247,14 @@ describe('material generators', () => {
         await plugin.regenerate(material, {params: {count: 5, extra: false}})
         expect((material as any).defines.COUNT).toBe(5)
         expect((material as any).defines.EXTRA).toBeUndefined()
+        expect((material as any).defines.FROM_AN_EXTENSION).toBe(1)
+        // a new build (count 1 needs one), then a change applied in place on that build's material: EXTRA comes and goes
+        await plugin.regenerate(material, {params: {count: 1, extra: false}})
+        await plugin.regenerate(material, {params: {count: 3, extra: true}})
+        expect((material as any).defines).toMatchObject({COUNT: 3, EXTRA: 1, FROM_AN_EXTENSION: 1})
+        await plugin.regenerate(material, {params: {count: 4, extra: false}})
+        expect((material as any).defines.EXTRA).toBeUndefined()
+        expect((material as any).defines.COUNT).toBe(4)
         expect((material as any).defines.FROM_AN_EXTENSION).toBe(1)
     })
 

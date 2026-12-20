@@ -792,14 +792,17 @@ function toResult(out: Object3D | Texture | Material | GenerateResult, module: I
     const it = made?.[output]
     const ok = output === 'object' ? (it as Object3D)?.isObject3D : output === 'texture' ? (it as Texture)?.isTexture : (it as Material)?.isMaterial
     if (!ok) throw new Error(`RuntimeGeneratorPlugin: generate of ${module.generator.name} returned no ${output} (it makes a ${output}: return it, or {${output}, ...})`)
-    // the defines the build made, as it made them (the first build's material becomes the asset, where extensions add theirs)
+    // the defines the first build made, as it made them: its material becomes the asset, where extensions add their own
     const defines = (made.material as any)?.defines
-    if (defines) buildDefines.set(made, Object.keys(defines))
+    if (defines && !publishedDefines.has(made.material as any)) publishedDefines.set(made.material as any, Object.keys(defines))
     return made
 }
 
-/** The define names each material build made (copyOutput removes those a later build no longer has) */
-const buildDefines = new WeakMap<GenerateResult, string[]>()
+/**
+ * The define names the generator last gave each material asset (not the ones extensions added): copyOutput removes those
+ * a newer build, or a change applied in place, no longer has
+ */
+const publishedDefines = new WeakMap<object, string[]>()
 
 /** The texture or material of a result */
 function outputOf(result: GenerateResult): Texture | Material {
@@ -883,8 +886,9 @@ function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefin
     // put on the asset stay; the old build's that the new one doesn't have are removed
     if (!(n.constructor as any).MaterialProperties && (n as any).defines) {
         const defines = (m as any).defines ??= {}
-        for (const k of old ? buildDefines.get(old) ?? [] : []) if (!(k in (n as any).defines)) delete defines[k]
+        for (const k of publishedDefines.get(m) ?? []) if (!(k in (n as any).defines)) delete defines[k]
         Object.assign(defines, (n as any).defines)
+        publishedDefines.set(m, Object.keys((n as any).defines))
         m.needsUpdate = true
     }
     if (before.length) {
