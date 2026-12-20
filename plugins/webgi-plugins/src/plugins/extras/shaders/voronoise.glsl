@@ -1,7 +1,7 @@
 #ifndef VORONOISE_HELPER
 #define VORONOISE_HELPER
 
-// Voronoise by Inigo Quilez, MIT License. https://iquilezles.org/articles/voronoise/
+// Voronoise, Copyright (c) Inigo Quilez, MIT License (see THIRD_PARTY_NOTICES.md)
 // needs hash3 from randomHelpers
 float voronoise( in vec2 p, float u, float v )
 {

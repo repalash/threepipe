@@ -3,9 +3,9 @@ uniform vec4 thinNoiseLayerFactors; // hue, saturation, value, weight
 uniform vec4 thinColorNoiseParams; // scale u, scale v, voronoise u, voronoise v
 uniform float thinFilmFactor;
 
-// HSV to RGB by Inigo Quilez, MIT License. https://www.shadertoy.com/view/MsS3Wc
+// each channel is a ramp over the hue, a third of a turn apart
 vec3 thinFilmHsv2rgb(in vec3 c) {
-    vec3 rgb = clamp(abs(mod(c.x * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+    vec3 rgb = clamp(abs(fract(c.x + vec3(3., 2., 1.) / 3.) * 6. - 3.) - 1., 0., 1.);
     return c.z * mix(vec3(1.), rgb, c.y);
 }
 

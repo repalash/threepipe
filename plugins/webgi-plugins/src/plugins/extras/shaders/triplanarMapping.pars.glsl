@@ -9,8 +9,6 @@ varying vec3 vTriplanarNormal;
 uniform mat3 normalMatrix; // three.js declares it in the fragment shader only for object space normal maps
 #endif
 
-// Triplanar mapping by Jasper Flick, MIT-0 License. https://catlikecoding.com/unity/tutorials/advanced-rendering/triplanar-mapping/
-
 struct TriplanarUV {
     vec2 x;
     vec2 y;
@@ -44,7 +42,7 @@ vec4 textureTriplanar(in sampler2D tex, in vec3 position) {
     return texture2D(tex, uvs.x) * w.x + texture2D(tex, uvs.y) * w.y + texture2D(tex, uvs.z) * w.z;
 }
 
-// Tangent space normal map with the Whiteout blend, by Ben Golus, Unlicense. https://github.com/bgolus/Normal-Mapping-for-a-Triplanar-Shader
+// Tangent space normal map with the Whiteout blend.
 // Returns the normal in the space of the projection, world or object.
 vec3 triplanarNormalMap(in sampler2D tex, in vec3 position, in vec3 normal, in vec2 scale) {
     TriplanarUV uvs = getTriplanarUV(position, normal);
