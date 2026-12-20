@@ -5,6 +5,7 @@ import {CloudEnv, d1Transient, logError, redactLog} from './env'
 import {filesHost} from './files'
 import {accessRoutes} from './access'
 import {uploadRoutes} from './uploads'
+import {partsRoutes} from './parts'
 import {assetFolderRoutes} from './assetFolders'
 import {driveRoutes} from './drive'
 import {connectRoutes} from './connect'
@@ -59,6 +60,7 @@ teenyHono<CloudEnv>(async(c) => {
 }, app, {logger: line => console.log(redactLog(line)), cors: true}, guardRequest)
 
 accessRoutes(app)
+partsRoutes(app) // before the routes that take one file with PUT: a big file's parts (src/parts.ts)
 assetFolderRoutes(app) // before uploadRoutes: a/<id>/… is a folder, a/<name> one file
 uploadRoutes(app)
 driveRoutes(app)
