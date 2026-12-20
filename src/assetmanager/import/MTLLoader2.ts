@@ -100,6 +100,11 @@ class MTLLoader2 extends Loader {
         let info = {};
         const delimiter_pattern = /\s+/;
         const materialsInfo = {};
+        // threepipe: Blender writes the colours (Kd, Ks, Ke) of its MTL files in linear RGB, as it holds them (its OBJ
+        // exporter, source/blender/io/wavefront_obj/exporter/obj_export_mtl.cc, and its importer reads them back as they
+        // are), where three.js takes MTL colours as sRGB (mrdoob/three.js#29407): both its exporters start the file with
+        // `# Blender MTL File` (2.7x) or `# Blender <version> MTL File`
+        let fromBlender = false;
 
         for (let i = 0; i < lines.length; i++) {
 
@@ -108,6 +113,7 @@ class MTLLoader2 extends Loader {
 
             if (line.length === 0 || line.charAt(0) === '#') {
 
+                if (/^#\s*Blender\b.*\bMTL File\b/i.test(line)) fromBlender = true;
                 // Blank line or comment ignore
                 continue;
 
@@ -145,7 +151,10 @@ class MTLLoader2 extends Loader {
 
         }
 
-        const materialCreator = new MaterialCreator(this.resourcePath || path, this.materialOptions);
+        const options = this.materialOptions || {};
+        const colorSpace = options.colorSpace || 'auto';
+        const linearColors = colorSpace === 'linear' || colorSpace === 'auto' && fromBlender;
+        const materialCreator = new MaterialCreator(this.resourcePath || path, {...options, linearColors});
         materialCreator.setCrossOrigin(this.crossOrigin);
         materialCreator.setManager(this.manager);
         materialCreator.setMaterials(materialsInfo);
@@ -167,6 +176,9 @@ class MTLLoader2 extends Loader {
  *                                Default: false, assumed to be already normalized
  *                  ignoreZeroRGBs: Ignore values of RGBs (Ka,Kd,Ks) that are all 0's
  *                                  Default: false
+ *                  colorSpace: (threepipe) the colour space of the colours (Kd, Ks, Ke): 'srgb', 'linear', or 'auto':
+ *                              linear in a file Blender wrote (its `# Blender ... MTL File` header), else sRGB
+ *                              Default: 'auto'
  * @constructor
  */
 
@@ -193,6 +205,14 @@ class MaterialCreator {
 
         this.crossOrigin = value;
         return this;
+
+    }
+
+    /** threepipe: an MTL colour in the working colour space: from sRGB, or as it is when the file's colours are linear (Blender's) */
+    color_(value) {
+
+        const color = new Color().fromArray(value);
+        return this.options.linearColors ? color : color.convertSRGBToLinear();
 
     }
 
@@ -415,21 +435,21 @@ class MaterialCreator {
 
                     // Diffuse color (color under white light) using RGB values
 
-                    params.color = new Color().fromArray( value ).convertSRGBToLinear();
+                    params.color = this.color_( value );
 
                     break;
 
                 case 'ks':
 
                     // Specular color (color when light is reflected from shiny surface) using RGB values
-                    params.specular = new Color().fromArray( value ).convertSRGBToLinear();
+                    params.specular = this.color_( value );
 
                     break;
 
                 case 'ke':
 
                     // Emissive using RGB values
-                    params.emissive = new Color().fromArray( value ).convertSRGBToLinear();
+                    params.emissive = this.color_( value );
 
                     break;
 
