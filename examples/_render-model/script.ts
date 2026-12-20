@@ -435,8 +435,8 @@ async function render() {
         if (kind === 'material' && ball) await frameBall(viewer, model, BALL_MARGIN)
         else {
             const bounds = viewer.scene.getBounds(true)
-            const center = bounds.getCenter(new Vector3()), size = bounds.getSize(new Vector3())
-            const flat = kind === 'model' && size.y < FLAT * Math.max(size.x, size.z)
+            const center = bounds.getCenter(new Vector3()), extent = bounds.getSize(new Vector3())
+            const flat = kind === 'model' && extent.y < FLAT * Math.max(extent.x, extent.z)
             camera.position.fromArray(flat ? FLAT_DIRECTION : DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
             camera.target.copy(center)
             camera.setDirty()
