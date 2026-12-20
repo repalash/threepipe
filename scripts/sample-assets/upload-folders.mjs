@@ -73,7 +73,9 @@ if (!args['previews-only']) {
         if (++done % 50 === 0 || done === ids.size) console.log(`  ${done} of ${ids.size} folders`)
     }
 }
-if (!args['folders-only'] && fs.existsSync(previews)) {
+// an empty previews folder (nothing rendered yet: a/ folders first, for the render page to load): nothing to upload
+const anyPreview = fs.existsSync(previews) && fs.readdirSync(previews, {recursive: true}).some(f => fs.statSync(path.join(previews, String(f))).isFile())
+if (!args['folders-only'] && anyPreview) {
     // previews: thumbnails, videos, the sources' images and the parts' texture thumbnails; they can be redone
     console.log(upload(previews, 'p/samples/').split('\n').slice(-3).join('\n'))
 }

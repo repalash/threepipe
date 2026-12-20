@@ -61,6 +61,12 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 | `lists` | hand-picked files of any format, from `lists/*.json` (the 3D Viewer's samples: `lists/viewer-samples.json`) | an a/ folder each, or linked |
 | `poly-haven-hdris`, `poly-haven-materials` | every HDRI (kind `environment`) and material of Poly Haven | linked |
 | `ambientcg-hdris`, `ambientcg-materials` | every HDRI (kind `environment`) and material of ambientCG | linked |
+| `ambientcg-textures` | ambientCG's decals and atlases as textures (kind `texture`): the colour JPEG the default file, the maps that answer as one `maps` file (`map_urls`), the zips linked (PNG and animated ones as variants) | linked |
+| `ambientcg-zip-textures` | ambientCG's brushes and terrain heightmaps, which come only in zips: the maps of the smallest JPEG zip (a TIFF as PNG), the main one the colour, else the heightmap, else the opacity; every zip linked | an a/ folder each |
+| `pixar-128` | Pixar One Twenty Eight (CC BY 4.0, credit Pixar Animation Studios): each texture's colour, bump and normal TIFFs converted to PNG (browsers open no TIFF), the library's folders as tags | an a/ folder each |
+| `solar-system-scope` | Solar System Scope's textures (CC BY 4.0, from NASA's data): one per map, the 2k image the default and the largest (4k, 8k) a second file; the Earth's TIFF maps as PNG | an a/ folder each |
+| `nasa-blue-marble` | NASA's Blue Marble: Next Generation (`LicenseRef-NASA-Media`): each month of 2004, plain, with topography, and with topography and bathymetry, and GEBCO's elevation and depth (greyscale); the 5400 x 2700 JPEG copied, the 21600 x 10800 linked | an a/ folder each |
+| `physically-based` | Physically Based's measured materials (CC0): each a threepipe material file (`.pmat`, a PhysicalMaterial as its `toJSON` writes it) from the linear sRGB colour, metalness, roughness, IOR, transmission, dispersion and thin film; what three.js has no input for (a metal's edge tint, subsurface radius) is said in the row's changes | an a/ folder each |
 
 - **glTF** is read here with gltf-transform: counts, cameras, clips, and its textures as parts (each with a thumbnail).
 - **Any other format** is copied as it is. The render page counts what it loads: triangles, points, meshes, materials,
@@ -204,7 +210,7 @@ request has them (assets -- insert sends them). From the row it takes:
 - `status` from our markers (above); the tags normalised (trimmed, lower-case).
 - `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
   from the SPDX expression: AND needs every part to allow it, OR any. CC0, the Unlicense: commercial, no credit. CC BY,
-  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD, GPL, `LicenseRef-PDL-1.0`, `LicenseRef-Web3D-Savage`:
+  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD, GPL, `LicenseRef-PDL-1.0`, `LicenseRef-Web3D-Savage`, `LicenseRef-NASA-Media`:
   commercial with credit. NC and the testing-only licences (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`):
   not commercial. `LicenseRef-LegalMark-*` (a trademark notice) decides neither. Any other licence: commercial not known.
 - the files out of `metadata.files`, the default first, with `format` and `variant` (above; `fileShape` reads the
@@ -225,6 +231,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
 | `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
+| `npm run assets -- patch-material-parts` | gives the materials already in the tables their maps as parts (kind texture: role, size, a 256 px thumbnail, the map's URL), as a model's textures are: Poly Haven's 1k JPEG maps from its API, ambientCG's single-file maps; `--apply` uploads the thumbnails, writes the rows and purges the catalog's cache |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 

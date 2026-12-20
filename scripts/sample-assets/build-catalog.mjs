@@ -25,6 +25,12 @@
 //   poly-haven-hdris, poly-haven-materials, ambientcg-hdris, ambientcg-materials
 //                          every HDRI and material of Poly Haven and ambientCG (CC0), linked where they are: each row lists
 //                          every resolution and format in metadata.files (--limit N: the first N of each, for a sample run)
+//   ambientcg-textures     ambientCG's decals and atlases as textures (kind texture), their maps linked as single files
+//   ambientcg-zip-textures ambientCG's brushes and terrains (only in zips): the maps of the smallest JPEG zip copied
+//   pixar-128              Pixar One Twenty Eight (CC BY 4.0): each texture's colour, bump and normal TIFFs as PNG
+//   solar-system-scope     Solar System Scope's planets, Sun, Moon and sky (CC BY 4.0): the 2k image, and the largest
+//   nasa-blue-marble       NASA's Blue Marble: Next Generation, each month of 2004, and GEBCO's elevation and depth
+//   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
 //
 // Any format: a glTF is read here (counts, cameras, clips, embedded textures). Any other file is copied as it is, or zipped
 // when that is clearly smaller or saves requests, and the render page counts what it loads (render-catalog.mjs).
@@ -359,6 +365,30 @@ function fileContents(file) {
     return {geometry: true, animation: false}
 }
 
+/**
+ * A GLB whose materials have no colour map gets `uri` as their colour map, an image file next to it (a link in the GLB's
+ * JSON, like the textures of Kenney's other kits; nothing is embedded): Kenney's Animated Characters ship their skins as
+ * separate PNGs, and their models are white without one. Returns whether the file changed.
+ */
+function linkColourMap(glbPath, uri) {
+    const b = fs.readFileSync(glbPath)
+    const jsonLength = b.readUInt32LE(12)
+    const json = JSON.parse(b.subarray(20, 20 + jsonLength).toString('utf8'))
+    const plain = (json.materials ?? []).filter(m => !m.pbrMetallicRoughness?.baseColorTexture)
+    if (!plain.length) return false
+    json.images = [...json.images ?? [], {uri, mimeType: 'image/png'}]
+    json.textures = [...json.textures ?? [], {source: json.images.length - 1}]
+    for (const m of plain) m.pbrMetallicRoughness = {...m.pbrMetallicRoughness, baseColorTexture: {index: json.textures.length - 1}}
+    let text = Buffer.from(JSON.stringify(json), 'utf8')
+    text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 0x20)]) // the JSON chunk is padded with spaces
+    const rest = b.subarray(20 + jsonLength) // the BIN chunk, as it was
+    const header = Buffer.alloc(20)
+    header.write('glTF', 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(20 + text.length + rest.length, 8)
+    header.writeUInt32LE(text.length, 12); header.write('JSON', 16)
+    fs.writeFileSync(glbPath, Buffer.concat([header, text, rest]))
+    return true
+}
+
 /** The files a model file uses, relative to its folder: a glTF's buffers and images, an OBJ's MTL and its maps */
 function usedFiles(file) {
     const dir = path.dirname(file)
@@ -458,6 +488,9 @@ function* packRows({source, list, tags, author, sourceUrl}) {
         // their skeleton: every model and clip of the pack gets its rig tag, and a clip's preview plays on the first model
         const target = entries.find(e => !e.clip)
         const rig = entries.some(e => e.clip) ? `rig:${source}-${kit.kit}` : undefined
+        // a pack's skins (Kenney's Animated Characters: Skins/*.png, one UV layout for every model): the first is linked as
+        // the colour map of a GLB that has none, and every skin goes in the model's folder to swap in
+        const skins = all.filter(f => /(^|\/)skins\/[^/]+\.png$/i.test(path.relative(path.join(root, 'raw'), f).replace(/\\/g, '/'))).sort()
         for (const {model, stem, clip} of entries) {
             if (clip && !target) {
                 failed.push({source, name: `${kit.kit}-${stem}`, error: 'an animation, and the pack has no model to play it on'})
@@ -476,13 +509,23 @@ function* packRows({source, list, tags, author, sourceUrl}) {
                 fs.mkdirSync(path.dirname(dest), {recursive: true})
                 fs.copyFileSync(from(rel), dest)
             }
+            let skinned = false
+            if (skins.length && format === 'glb' && !clip) {
+                skinned = linkColourMap(path.join(stage, path.basename(model)), `Skins/${path.basename(skins[0])}`)
+                if (skinned) {
+                    fs.mkdirSync(path.join(stage, 'Skins'), {recursive: true})
+                    for (const s of skins) fs.copyFileSync(s, path.join(stage, 'Skins', path.basename(s)))
+                    used.push(...skins.map(s => `Skins/${path.basename(s)}`))
+                }
+            }
             const preview = previews.get(stem.toLowerCase())
             yield {
                 source, name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
                 tags: [`kit:${source}-${kit.kit}`, ...tags, ...rig ? [rig] : [], ...clip ? ['animation', 'skeletal'] : []],
                 ...clip ? {kind: 'animation', relations: [['preview_on', `${source}/${kit.kit}-${target.stem}`]]} : {},
                 license: kit.license ?? 'CC0-1.0', authors: [author],
-                source_url: sourceUrl(kit), links: [], changes: null,
+                source_url: sourceUrl(kit), links: [],
+                changes: skinned ? `the kit's first skin, Skins/${path.basename(skins[0])}, linked as the colour map (the kit's ${skins.length} skins are in the folder)` : null,
                 file: path.join(stage, path.basename(model)),
                 // a GLB with the files it uses in a folder (Kenney: the kit's colour map); a glTF packed to one GLB with WebP
                 // textures (Quaternius's MegaKits share large trim textures: a folder each would copy them into every model);
@@ -559,6 +602,29 @@ function* polyHavenModelRows(ids, thumbFromSource = false) {
 
 // ---- Smithsonian: the 3D models of the Smithsonian's Open Access (CC0), one row each ----
 
+/** The Smithsonian's answer to a HEAD of each URL, cached in --src (a rebuild asks again only what it never asked) */
+let siHeads
+async function siPresent(files) {
+    const cache = path.join(args.src, 'smithsonian', 'heads.json')
+    siHeads ??= fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, 'utf8')) : {}
+    const out = []
+    for (const f of files) {
+        if (siHeads[f.url] === undefined) {
+            let status
+            for (let attempt = 0; attempt < 4 && (status === undefined || status >= 500 || status === 429); attempt++) {
+                if (attempt) await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
+                status = await fetch(f.url, {method: 'HEAD', redirect: 'follow'}).then(r => r.status, () => undefined)
+            }
+            if (status === undefined) { out.push(f); continue } // no answer: kept (the insert checks it again)
+            siHeads[f.url] = status
+            fs.mkdirSync(path.dirname(cache), {recursive: true})
+            fs.writeFileSync(cache, JSON.stringify(siHeads))
+        }
+        if (siHeads[f.url] !== 404 && siHeads[f.url] !== 410) out.push(f)
+    }
+    return out
+}
+
 /** The units' natural history collections that are animals or plants: their models get the category facet */
 const SI_CATEGORY = {NMNHMAMMALS: 'animal', NMNHINV: 'animal', NMNHPALEO: 'animal', NMNHFISHES: 'animal', NMNHHERPS: 'animal',
     NMNHBIRDS: 'animal', NMNHENTO: 'animal', NMNHBOTANY: 'plant'}
@@ -573,7 +639,7 @@ const SI_FILES = 'https://3d-api.si.edu/api/v1.0/content/file/search'
  * resolution scan are linked where they are (the 3D API sends CORS headers). The Smithsonian's scene image is the
  * thumbnail until our render.
  */
-function* smithsonian() {
+async function* smithsonian() {
     const root = path.join(args.src, 'smithsonian')
     const key = process.env.SI_API_KEY || 'DEMO_KEY'
     const records = []
@@ -591,10 +657,20 @@ function* smithsonian() {
         .filter(m => m.type === '3d_voyager' && m.usage?.access === 'CC0').map(media => ({record, media})))
     const have = args['skip-existing'] ? catalogNames('smithsonian') : new Set()
     const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
-    const named = models.map(m => {
+    // one package can be the model of several records (a specimen's and one of its parts'): each package once, the first
+    // record's; a name is its label's slug and the package id's first 8 hex, the whole id if two packages would share it
+    const byId = new Map()
+    for (const m of models) {
         const id = m.media.id.replace(/^3d_package:/, '')
+        if (!byId.has(id)) byId.set(id, {...m, id})
+    }
+    const taken = new Set()
+    const named = [...byId.values()].map(m => {
         const label = m.media.resources?.find(r => r.name)?.name ?? m.record.title
-        return {...m, id, label, name: `${slug(label) || 'model'}-${id.slice(0, 8)}`}
+        let name = `${slug(label) || 'model'}-${m.id.slice(0, 8)}`
+        if (taken.has(name)) name = `${slug(label) || 'model'}-${m.id}`
+        taken.add(name)
+        return {...m, label, name}
     })
     for (const {record, media, id, label, name} of limited(named.filter(m => !have.has(m.name)))) {
         const dir = path.join(root, id)
@@ -618,19 +694,37 @@ function* smithsonian() {
             continue
         }
         const file = path.join(dir, path.basename(new URL(chosen.uri).pathname))
-        const image = files.find(f => f.usage === 'Image2D' && f.quality === 'High') ?? files.find(f => f.usage === 'Image2D' && f.quality === 'Medium')
-        const thumb = image ? path.join(dir, path.basename(new URL(image.uri).pathname)) : undefined
+        // the scene image: the one the 3D API lists, else (a third of the packages list none, but have them) the record's
+        // thumbnail link's high and medium versions, at the same path (scene-image-<quality>.jpg)
+        const listed = files.find(f => f.usage === 'Image2D' && f.quality === 'High') ?? files.find(f => f.usage === 'Image2D' && f.quality === 'Medium')
+        const images = listed ? [listed.uri] : media.thumbnail ? ['high', 'medium'].map(q => media.thumbnail.replace(/scene-image-thumb\.jpg$/, `scene-image-${q}.jpg`)) : []
         try {
             if (!fs.existsSync(file)) saveUrl(chosen.uri, file)
-            if (thumb && !fs.existsSync(thumb)) saveUrl(image.uri, thumb)
         } catch (e) {
             failed.push({source: 'smithsonian', name, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
             continue
         }
-        const linked = [['High', '4k'], ['Medium', '2k'], ['Low', '1k']].map(([q, resolution]) => [glb(q), resolution])
-            .filter(([f]) => f).map(([f, resolution]) => ({format: 'glb', resolution, label: `${f.quality} GLB (${resolution} textures, Draco), the Smithsonian's`, url: f.uri}))
-        const scans = (media.resources ?? []).filter(r => r.category === 'Full resolution' && r.url)
-            .map(r => ({format: path.extname(r.filename ?? r.url).slice(1).toLowerCase(), label: r.title ?? 'full resolution scan', url: r.url}))
+        let thumb
+        for (const url of images) {
+            const dest = path.join(dir, path.basename(new URL(url).pathname))
+            try {
+                if (!fs.existsSync(dest)) saveUrl(url, dest)
+                thumb = dest
+                break
+            } catch { /* the next size */ }
+        }
+        // the Smithsonian's files, linked: one it no longer has (404, 410) is left out
+        const linked = (await siPresent([['High', '4k'], ['Medium', '2k'], ['Low', '1k']].map(([q, resolution]) => [glb(q), resolution])
+            .filter(([f]) => f).map(([f, resolution]) => ({format: 'glb', resolution, label: `${f.quality} GLB (${resolution} textures, Draco), the Smithsonian's`, url: f.uri}))))
+        const scans = await siPresent((media.resources ?? []).filter(r => r.category === 'Full resolution' && r.url)
+            .map(r => ({format: path.extname(r.filename ?? r.url).slice(1).toLowerCase(), label: r.title ?? 'full resolution scan', url: r.url})))
+        // several scans of one format (a skull and its mandible): each its own variant, the part its title names
+        // ("White-tailed Deer: Mandible (Full resolution 3D mesh, ...)" is `mandible`), else its place
+        for (const same of Object.values(Object.groupBy(scans, f => f.format))) {
+            if (same.length < 2) continue
+            const parts = same.map((f, i) => slugOf(f.label.split(':').pop().replace(/\(.*$/, '').trim().toLowerCase().replace(/\s+/g, '-')).slice(0, 39) || `part-${i + 1}`)
+            same.forEach((f, i) => { f.variant = new Set(parts).size === parts.length ? parts[i] : `part-${i + 1}` })
+        }
         const unit = dn.unit_code ?? ''
         yield {
             source: 'smithsonian', name, label,
@@ -648,6 +742,219 @@ function* smithsonian() {
             sourceThumb: true,
         }
         if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
+    }
+}
+
+// ---- Pixar One Twenty Eight: 128 tileable textures (CC BY 4.0), each with its bump and normal maps ----
+
+const PIXAR_128 = 'https://assets.renderman.pixar.com/resources/texture_library_128/2846_pixar128_library.zip'
+/**
+ * Pixar's texture library of 1993 (https://renderman.pixar.com/pixar-one-twenty-eight, CC BY 4.0): each texture a texture
+ * (kind texture), its colour, bump and normal TIFFs converted to PNG (browsers open no TIFF), in an a/ folder; the folders
+ * of the library (brick, fabric, ...) are tags.
+ */
+async function* pixar128() {
+    const zipDir = path.join(args.src, 'lists', 'zips', crypto.createHash('sha256').update(PIXAR_128).digest('hex').slice(0, 16))
+    const zip = await download(PIXAR_128, path.join(zipDir, path.basename(new URL(PIXAR_128).pathname)))
+    const unpacked = path.join(zipDir, 'unzipped')
+    if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
+    const library = path.join(unpacked, 'Pixar128 Library')
+    const colours = fs.readdirSync(library, {recursive: true}).map(String).filter(f => /_pxr128\.tif$/i.test(f)).sort()
+    for (const rel of limited(colours)) {
+        const category = rel.split(path.sep)[0].toLowerCase()
+        const stem = path.basename(rel).replace(/_pxr128\.tif$/i, '')
+        const stage = path.join(args.src, 'pixar-128', slugOf(stem))
+        fs.mkdirSync(stage, {recursive: true})
+        const maps = {}
+        try {
+            for (const [map, suffix] of [['color', ''], ['bump', '_bmp'], ['normal', '_normal']]) {
+                const from = path.join(library, path.dirname(rel), `${stem}_pxr128${suffix}.tif`)
+                if (!fs.existsSync(from)) continue
+                const name = `${stem}${suffix}.png`
+                if (!fs.existsSync(path.join(stage, name))) await sharp(from).png().toFile(path.join(stage, name))
+                maps[map] = name
+            }
+        } catch (e) {
+            failed.push({source: 'pixar', name: stem, error: `TIFF to PNG: ${String(e.message ?? e).slice(0, 100)}`})
+            continue
+        }
+        if (!maps.color) continue
+        const file = path.join(stage, maps.color)
+        yield {
+            source: 'pixar', kind: 'texture', name: slugOf(stem), label: stem.replace(/_/g, ' '), tags: ['pixar-128', 'tileable', category],
+            license: 'CC-BY-4.0', authors: [{name: 'Pixar Animation Studios', role: 'author', kind: 'organisation', url: 'https://renderman.pixar.com/pixar-one-twenty-eight'}],
+            source_url: 'https://renderman.pixar.com/pixar-one-twenty-eight', links: [], changes: 'converted from TIFF to PNG',
+            file, extra: Object.values(maps).filter(n => n !== maps.color), maps, images: [{file, label: 'the texture'}], sourceThumb: true,
+        }
+    }
+}
+
+// ---- Solar System Scope: the planets, the Sun, the Moon and the sky (CC BY 4.0) ----
+
+const SSS = 'https://www.solarsystemscope.com/textures/'
+/**
+ * Solar System Scope's textures (https://www.solarsystemscope.com/textures/, CC BY 4.0, based on NASA's data): one texture
+ * per map, its 2k image the default file and its largest (4k or 8k) a second file of the folder; the TIFF normal and specular
+ * maps of the Earth as PNG. Their download URLs answer with the image when the request comes from their page (Referer).
+ */
+async function* solarSystemScope() {
+    const page = await (await fetch(SSS, {headers: {'User-Agent': 'Mozilla/5.0'}})).text()
+    const byMap = new Map()
+    for (const [, res, name, ext] of page.matchAll(/download\/(\d+k)_([a-z_]+)\.(jpg|png|tif)/g)) {
+        if (!byMap.has(name)) byMap.set(name, new Map())
+        byMap.get(name).set(res, ext)
+    }
+    for (const [name, sizes] of limited([...byMap].sort())) {
+        const dir = path.join(args.src, 'solar-system-scope', name)
+        fs.mkdirSync(dir, {recursive: true})
+        const got = {}
+        try {
+            for (const [res, ext] of sizes) {
+                const remote = `${SSS}download/${res}_${name}.${ext}`
+                let local = path.join(dir, `${res}_${name}.${ext}`)
+                if (!fs.existsSync(local)) {
+                    const r = await fetch(remote, {headers: {'User-Agent': 'Mozilla/5.0', Referer: SSS}})
+                    if (!r.ok || !/^image\//.test(r.headers.get('content-type') ?? '')) throw new Error(`${remote}: ${r.status} ${r.headers.get('content-type')}`)
+                    fs.writeFileSync(local + '.part', Buffer.from(await r.arrayBuffer())); fs.renameSync(local + '.part', local)
+                }
+                if (ext === 'tif') { // browsers open no TIFF
+                    const png = local.replace(/\.tif$/, '.png')
+                    if (!fs.existsSync(png)) await sharp(local).png().toFile(png)
+                    local = png
+                }
+                got[res] = path.basename(local)
+            }
+        } catch (e) {
+            failed.push({source: 'solar-system-scope', name, error: String(e.message ?? e).slice(0, 140)})
+            continue
+        }
+        const order = Object.keys(got).sort((a, b) => parseInt(a) - parseInt(b))
+        const main = order.includes('2k') ? '2k' : order[0], largest = order[order.length - 1]
+        const file = path.join(dir, got[main])
+        const body = name.split('_')[0]
+        yield {
+            source: 'solar-system-scope', kind: 'texture', name: name.replace(/_/g, '-'), label: name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+            tags: ['space', body, ...name.includes('fictional') ? ['fictional'] : []], license: 'CC-BY-4.0',
+            authors: [{name: 'Solar System Scope', role: 'author', kind: 'organisation', url: SSS, credit: 'based on NASA data'}],
+            source_url: SSS, links: [], changes: sizes.has(main) && sizes.get(main) === 'tif' ? 'converted from TIFF to PNG' : null,
+            file, resolution: main, extra: largest !== main ? [got[largest]] : [], sizes: largest !== main ? [{resolution: largest, rel: got[largest]}] : [],
+            images: [{file, label: 'the texture'}], sourceThumb: true,
+        }
+    }
+}
+
+// ---- Physically Based: measured values of real materials (CC0) ----
+
+const PHYSICALLY_BASED = 'https://api.physicallybased.info/v2/materials'
+/** A linear colour as three.js writes it in JSON: the sRGB hex (Color.getHex, clamped to 0..1) */
+function hexOfLinear(rgb) {
+    const srgb = c => { c = Math.min(1, Math.max(0, c)); return c < 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055 }
+    return rgb.reduce((n, c) => n * 256 + Math.round(srgb(c) * 255), 0)
+}
+/**
+ * Physically Based's database (https://physicallybased.info, CC0): each material a threepipe material file (.pmat, a
+ * PhysicalMaterial as threepipe's toJSON writes it) with its measured values: the linear colour (srgb-linear), metalness,
+ * roughness, IOR; transmission, its depth as the attenuation distance; the dispersion (glTF's 20 / Abbe number); a thin
+ * film as iridescence. What three.js's material has no input for is left out and said in the row's changes: a metal's edge
+ * tint (Gulbrandsen, F82), the subsurface radius, the diffuse roughness.
+ */
+async function* physicallyBased() {
+    const res = await fetch(PHYSICALLY_BASED)
+    if (!res.ok) throw new Error(`${PHYSICALLY_BASED}: ${res.status}`)
+    const {data} = await res.json()
+    const linear = list => (list ?? []).find(c => c.colorSpace === 'srgb-linear')?.color
+    const dir = path.join(args.src, 'physically-based')
+    fs.mkdirSync(dir, {recursive: true})
+    for (const m of limited(data)) {
+        const name = slugOf(m.name.replace(/[()]/g, '').replace(/\s+/g, '-').toLowerCase())
+        const color = linear(m.color)
+        if (!color) { failed.push({source: 'physically-based', name, error: 'no srgb-linear colour'}); continue }
+        const left = [m.specularColor && m.metalness ? 'the edge tint (Gulbrandsen, F82)' : '', m.subsurfaceRadius ? 'the subsurface radius' : '',
+            m.diffuseRoughness ? 'the diffuse roughness' : '', Math.max(...color) > 1 ? 'the colour clamped to 1' : ''].filter(Boolean)
+        const film = m.thinFilmThickness
+        const material = {
+            metadata: {version: 4.6, type: 'Material', generator: 'Material.toJSON'}, type: 'PhysicalMaterial', name: m.name,
+            color: hexOfLinear(color), roughness: m.roughness, metalness: m.metalness,
+            ...m.ior ? {ior: m.ior} : {},
+            ...m.transmission ? {transmission: m.transmission} : {},
+            ...m.transmission && m.transmissionDepth ? {attenuationColor: hexOfLinear(color), attenuationDistance: m.transmissionDepth} : {},
+            ...m.transmissionDispersion ? {dispersion: 20 / m.transmissionDispersion} : {},
+            ...film ? {iridescence: 1, iridescenceIOR: m.thinFilmIor ?? 1.3, iridescenceThicknessRange: [film[0], film[1]]} : {},
+            userData: {}, textures: [], images: [],
+        }
+        const file = path.join(dir, `${name}.pmat`)
+        fs.writeFileSync(file, JSON.stringify(material, null, 1))
+        const reference = (m.images ?? []).find(i => i.format === 'jpeg')?.['600']
+        yield {
+            source: 'physically-based', kind: 'material', name, label: m.name, file,
+            tags: ['measured', ...(m.category ?? []).map(c => c.toLowerCase()), ...(m.tags ?? []).map(t => t.toLowerCase())],
+            license: 'CC0-1.0', authors: [{name: 'Physically Based', role: 'author', kind: 'organisation', url: 'https://physicallybased.info'}],
+            source_url: 'https://physicallybased.info', links: [],
+            // in the metadata: their own render of it (Cycles), where its values come from, and its description
+            markers: {...reference ? {reference_render: {url: reference, label: "Physically Based's render (Cycles)"}} : {},
+                references: (m.references ?? []).filter(r => /^https?:\/\//.test(r?.url ?? '')).slice(0, 12).map(r => ({url: r.url, ...r.title ? {title: String(r.title).slice(0, 200)} : {}, ...r.author ? {author: String(r.author).slice(0, 200)} : {}})),
+                ...m.description ? {description: m.description} : {}},
+            changes: `as a threepipe PhysicalMaterial${left.length ? `, without ${left.join(', ')} (no such input in three.js)` : ''}`,
+        }
+    }
+}
+
+// ---- NASA's Blue Marble: Next Generation, the Earth's surface for each month of 2004 (NASA's media terms) ----
+
+const BLUE_MARBLE = 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'
+const BLUE_MARBLE_SETS = [
+    ['base-map', 'world', 'Blue Marble', ['colour']],
+    ['base-topography', 'world.topo', 'Blue Marble with topography', ['colour', 'topography']],
+    ['base-topography-bathymetry', 'world.topo.bathy', 'Blue Marble with topography and bathymetry', ['colour', 'topography', 'bathymetry']],
+]
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/**
+ * NASA's Blue Marble: Next Generation (https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/):
+ * the Earth's surface each month of 2004, as equirectangular maps, plain, with topography (shaded relief), and with
+ * topography and bathymetry; and GEBCO's elevation and depth as greyscale maps (heightmaps). Each a texture: its 5400 x
+ * 2700 JPEG copied to an a/ folder (NASA's images are not copyrighted; its host has moved before), the 21600 x 10800 one
+ * linked where NASA has it. The file lists come from each set's page.
+ */
+async function* nasaBlueMarble() {
+    const filesOf = async page => {
+        const html = await (await fetch(BLUE_MARBLE + page + '/')).text()
+        return [...new Set(html.match(/https:\/\/assets\.science\.nasa\.gov\/content\/dam\/science\/esd\/eo\/images\/bmng\/[^"' )]+\.jpg/g) ?? [])]
+    }
+    const dir = path.join(args.src, 'nasa-blue-marble')
+    fs.mkdirSync(dir, {recursive: true})
+    const entries = []
+    for (const [page, prefix, label, tags] of BLUE_MARBLE_SETS) {
+        const urls = await filesOf(page)
+        MONTHS.forEach((month, i) => {
+            const stem = `${prefix}.2004${String(i + 1).padStart(2, '0')}.3x`
+            const small = urls.find(u => u.endsWith(`/${stem}5400x2700.jpg`)), big = urls.find(u => u.endsWith(`/${stem}21600x10800.jpg`))
+            // blue-marble-2004-01, blue-marble-topography-2004-01, blue-marble-topography-bathymetry-2004-01
+            if (small) entries.push({name: `blue-marble${page === 'base-map' ? '' : page.slice('base'.length)}-2004-${String(i + 1).padStart(2, '0')}`,
+                label: `${label}, ${month} 2004`, tags: [...tags, month.toLowerCase()], small, big})
+        })
+    }
+    const gebco = await filesOf('topography-bathymetry-maps')
+    for (const [kind, label, tag] of [['elev', 'Earth elevation (GEBCO, greyscale)', 'topography'], ['bath', 'Ocean depth (GEBCO, greyscale)', 'bathymetry']]) {
+        const small = gebco.find(u => u.endsWith(`/gebco_08_rev_${kind}_5400x2700.jpg`)), big = gebco.find(u => u.endsWith(`/gebco_08_rev_${kind}_21600x10800.jpg`))
+        if (small) entries.push({name: `gebco-${tag}`, label, tags: [tag, 'heightmap', 'greyscale'], small, big})
+    }
+    for (const e of limited(entries)) {
+        const file = path.join(dir, path.basename(new URL(e.small).pathname))
+        try {
+            await download(e.small, file)
+        } catch (err) {
+            failed.push({source: 'nasa', name: e.name, error: String(err.message ?? err).slice(0, 140)})
+            continue
+        }
+        const bigSize = e.big ? Number((await fetch(e.big, {method: 'HEAD'}).catch(() => undefined))?.headers.get('content-length')) || undefined : undefined
+        yield {
+            source: 'nasa', kind: 'texture', name: e.name, label: e.label, tags: ['earth', 'space', 'blue-marble', 'equirectangular', ...e.tags],
+            license: 'LicenseRef-NASA-Media',
+            authors: [{name: 'NASA Earth Observatory', role: 'author', kind: 'organisation', url: BLUE_MARBLE, credit: 'Reto Stöckli, NASA Earth Observatory'}],
+            source_url: BLUE_MARBLE, links: [], changes: null, file, resolution: '5400x2700',
+            images: [{file, label: 'the texture'}], sourceThumb: true,
+            files: e.big ? [{format: 'jpg', resolution: '21600x10800', url: e.big, ...bigSize ? {size: bigSize} : {}, label: "the full size, NASA's"}] : [],
+        }
     }
 }
 
@@ -780,9 +1087,11 @@ async function* lists() {
                 file = path.join(dir, files[0])
                 extra = files.slice(1)
             } else if (a.zip) { // the source is a zip: read the entry in it; the zip itself may be what we keep
-                sourceZip = await download(a.zip, path.join(dir, path.basename(new URL(a.zip).pathname)))
-                const unzippedDir = path.join(dir, 'unzipped')
-                if (!fs.existsSync(unzippedDir)) run('unzip', '-q', '-o', sourceZip, '-d', unzippedDir)
+                // one download and one unpacking per zip, for every entry of it (a pack of 128 textures is one zip)
+                const zipDir = path.join(args.src, 'lists', 'zips', crypto.createHash('sha256').update(a.zip).digest('hex').slice(0, 16))
+                sourceZip = await download(a.zip, path.join(zipDir, path.basename(new URL(a.zip).pathname)))
+                const unzippedDir = path.join(zipDir, 'unzipped')
+                if (!fs.existsSync(unzippedDir)) unpack(sourceZip, unzippedDir)
                 file = inside(unzippedDir, a.entry)
             } else if (a.encode === 'draco') {
                 const stl = await download(a.url, path.join(dir, path.basename(new URL(a.url).pathname)))
@@ -795,7 +1104,12 @@ async function* lists() {
             yield {
                 kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                 license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url ?? a.zip,
-                links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip, tileset: a.crawl === 'tileset',
+                // copy: 'entry': the entry alone is the asset's file (one texture of a pack's zip), not the source's whole zip
+                links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
+                // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
+                ...(a.other_files ? {files: a.other_files} : {}),
+                // a texture is its own image: its thumbnail is made from it (sourceThumbnail)
+                ...(a.kind === 'texture' ? {images: [{file, label: 'the texture'}], sourceThumb: true} : {}),
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
                 link: a.link ? a.url : undefined,
                 // `wip`, `broken`, `hidden`: why (metadata.<status>, which sets the row's status)
@@ -890,7 +1204,10 @@ async function sourceThumbnail(image, previews) {
     const dir = path.join(args.out, previews)
     fs.mkdirSync(dir, {recursive: true})
     // rendered already (render-catalog's marker, previews.mjs DONE): our still stays, and the render step skips the asset
-    if (!fs.existsSync(path.join(dir, DONE))) await sharp(image).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(dir, 'thumb-512.webp'))
+    // both sizes the page asks for (a card's srcset has thumb-512 and thumb-1024): the 1024 one never larger than the image
+    if (!fs.existsSync(path.join(dir, DONE))) for (const size of [512, 1024]) {
+        await sharp(image).resize(size, size, {fit: 'inside', withoutEnlargement: size > 512}).webp({quality: 85}).toFile(path.join(dir, `thumb-${size}.webp`))
+    }
     return `${FILES}/${previews}/thumb-512.webp`
 }
 
@@ -914,7 +1231,8 @@ function addOther(m, fields) {
         stored = all.map(rel => ({path: rel, from: path.join(srcDir, rel)}))
         layout = true
     } else {
-        const zip = NO_ZIP.has(format) ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
+        // a texture stays its image (the texture viewer and viewer.load open it as one), never zipped
+        const zip = NO_ZIP.has(format) || m.kind === 'texture' ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
             [rel, [fs.readFileSync(path.join(srcDir, rel)), {mtime: ZIP_DATE}]])), {level: 9}))
         if (zip && (all.length > 1 || zip.byteLength <= rawSize * ZIP_RATIO)) {
             rootPath = `${root}.zip`
@@ -922,12 +1240,13 @@ function addOther(m, fields) {
             zipped = true
         } else {
             rootPath = root
-            stored = [{path: root, from: m.file}]
+            // a texture keeps its other maps (bump, normal) as files of its folder, each its own image
+            stored = m.kind === 'texture' ? all.map(rel => ({path: rel, from: path.join(srcDir, rel)})) : [{path: root, from: m.file}]
         }
     }
-    let url
+    let url, staged
     if (m.link) url = m.link
-    else if (m.hosting === 'a') url = stageFolder(args.out, stored).url(rootPath)
+    else if (m.hosting === 'a') url = (staged = stageFolder(args.out, stored)).url(rootPath)
     else { // the samples bucket: <folder>/<file>, or <folder>/<name>/ for a folder
         const prefix = layout ? `${m.folder}/${m.name}` : m.folder
         const usedPath = `${prefix}/${rootPath}`.toLowerCase()
@@ -942,7 +1261,8 @@ function addOther(m, fields) {
         url = `${SAMPLES}/${`${prefix}/${rootPath}`.split('/').map(encodeURIComponent).join('/')}`
     }
     const sizes = stored.map(f => f.bytes?.byteLength ?? fs.statSync(f.from).size)
-    const size = m.link ? rawSize : sizes.reduce((n, v) => n + v, 0)
+    // a texture's folder also holds its other maps and sizes: its default file (and the row) is the size of its own image
+    const size = m.link ? rawSize : m.kind === 'texture' && stored.length > 1 ? fs.statSync(m.file).size : sizes.reduce((n, v) => n + v, 0)
     const tags = new Set(m.tags)
     if (TILES.has(format)) tags.add('tiles3d')
     if (POINTS.has(format)) tags.add('pointcloud')
@@ -959,8 +1279,16 @@ function addOther(m, fields) {
         ...m.license_note ? {license_note: m.license_note} : {},
         ...m.markers,
     }
+    // a texture's maps (m.maps: {colour, bump, normal: path in its folder}) as one file of map_urls, as ambientCG's are
+    const maps = m.maps && staged ? {format, variant: 'maps', map_urls: Object.fromEntries(Object.entries(m.maps).map(([k, rel]) => [k, staged.url(rel)])),
+        label: 'the maps (single files in the folder)'} : undefined
+    // other sizes of the same image (m.sizes: [{resolution, rel}]), files of its folder; the default one's resolution is m.resolution
+    if (m.resolution) file.resolution = m.resolution
+    const otherSizes = staged ? (m.sizes ?? []).map(({resolution, rel}) => ({format: path.extname(rel).slice(1).toLowerCase(), resolution, url: staged.url(rel),
+        size: fs.statSync(path.join(srcDir, rel)).size})) : []
     return {...fields, metadata: JSON.stringify(metadata), screenshots: '[]', tags: JSON.stringify([...tags].sort()), links: JSON.stringify(m.links ?? []),
-        files: JSON.stringify([file]), kind: m.kind ?? 'model', url, previews: m.hosting === 'a' ? `p/samples/${m.source}/${m.name}` : `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
+        // after the default file and the maps: other files the source gave the row (links to its other downloads)
+        files: JSON.stringify([file, ...maps ? [maps] : [], ...otherSizes, ...m.files ?? []]), kind: m.kind ?? 'model', url, previews: m.hosting === 'a' ? `p/samples/${m.source}/${m.name}` : `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
         // counted on the render page, except a tileset (what it loads depends on the view) and splats (counted above)
         triangles: null, poly: null, measure: format !== 'tileset' && !SPLATS.has(format), over_limit: !m.link && Math.max(0, ...sizes) > MAX_BYTES,
         changes: [m.changes, zipped && !m.sourceZip ? `zipped (${(rawSize / 1e6).toFixed(1)} to ${(size / 1e6).toFixed(1)} MB${all.length > 1 ? `, ${all.length} files in one request` : ''})` : null].filter(Boolean).join('; ') || null}
@@ -1113,6 +1441,90 @@ async function* ambientcgMaterials() {
     }
 }
 
+/**
+ * ambientCG's decals and atlases (photo textures with PBR maps, CC0) as textures (kind texture: the texture viewer). Linked
+ * where they are, as its materials are: each map a single JPEG of ambientCG's asset-page viewer (its previewLinks, open
+ * CORS), the colour map the default file, and every download zip (its resolutions and map formats). Its brushes and
+ * terrains have only zips (no single file to open): not here yet.
+ */
+async function* ambientcgTextures() {
+    for (const type of ['Decal', 'Atlas']) {
+        for (const {a, downloads} of await ambientcgAssets(type)) {
+            const listed = ambientcgPreviewFiles(a).find(f => f.format === 'maps')
+            // the maps its viewer links that are there: some atlases list maps that answer 404
+            const there = listed ? Object.fromEntries(await pool(Object.entries(listed.map_urls), 4, async([map, url]) =>
+                [map, (await fetchRetry(url, {method: 'HEAD', headers: API_HEADERS})).ok ? url : undefined]).then(e => e.filter(([, url]) => url))) : {}
+            if (!there.color) {
+                failed.push({source: 'ambientcg', name: a.assetId, error: `${type}: no single-file colour map (only zips)`})
+                continue
+            }
+            const set = {...listed, map_urls: there}
+            // the colour map is the default file (one image, what the texture viewer opens); the set of every map is one
+            // file of format maps (map_urls), as a material's single-file maps are
+            const colour = set.map_urls.color
+            const mapFiles = [{format: path.extname(new URL(colour).pathname).slice(1).toLowerCase() || 'jpg', url: colour, label: "colour map (ambientCG's single file)"}, set]
+            // 2K-JPG, 2K-PNG, and for some decals 2K-JPG-ANIMATED (a frame sequence): a stable link picks a file by format,
+            // variant, resolution and lod, so the PNG maps and the frames are variants (png, animated, png-animated) of the JPG zip
+            const zips = downloads.sort((x, y) => resolutionOrder(x.attribute) - resolutionOrder(y.attribute) || x.attribute.localeCompare(y.attribute))
+                .map(d => {
+                    const [res, maps, extra] = d.attribute.split('-')
+                    const variant = [maps?.toLowerCase() === 'png' ? 'png' : '', extra ? extra.toLowerCase() : ''].filter(Boolean).join('-')
+                    return {format: 'zip', load_as: AMBIENTCG_LOAD_AS, resolution: res.toLowerCase(), maps: maps?.toLowerCase(), ...variant ? {variant} : {}, url: d.url, size: d.size}
+                })
+            const row = ambientcgRow(a)
+            yield {...row, kind: 'texture', tags: [...row.tags, type.toLowerCase()], url: mapFiles[0].url, files: [{default: true, ...mapFiles[0]}, ...mapFiles.slice(1), ...zips],
+                extra: {maps: a.maps, data_type: a.dataType, dimensions: [a.dimensionX, a.dimensionY, a.dimensionZ].some(Boolean) ? {x: a.dimensionX, y: a.dimensionY, z: a.dimensionZ} : undefined}}
+        }
+    }
+}
+
+/**
+ * ambientCG's brushes and terrain heightmaps as textures: they have no single files, only zips, so the maps of the smallest
+ * JPEG zip are copied to an a/ folder (CC0); the main map is the colour, else the heightmap (displacement), else the opacity.
+ * Every zip is linked as a file, as its other textures' are.
+ */
+async function* ambientcgZipTextures() {
+    for (const type of ['Brush', 'Terrain']) {
+        for (const {a, downloads} of await ambientcgAssets(type)) {
+            const zips = downloads.sort((x, y) => resolutionOrder(x.attribute) - resolutionOrder(y.attribute) || x.attribute.localeCompare(y.attribute))
+            const pick = zips.find(d => /-JPG$/i.test(d.attribute)) ?? zips[0]
+            if (!pick) continue
+            const dir = path.join(args.src, 'ambientcg-zips', a.assetId)
+            let maps
+            try {
+                const zip = await download(pick.url, path.join(dir, path.basename(new URL(pick.url).pathname)))
+                const unpacked = path.join(dir, 'unzipped')
+                if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
+                // <asset>_<res>_<Map>.jpg: the map's name is the last part
+                maps = Object.fromEntries(fs.readdirSync(unpacked).filter(f => /\.(jpe?g|png|exr|tiff?)$/i.test(f))
+                    .map(f => [path.parse(f).name.split('_').pop().toLowerCase(), path.join(unpacked, f)]))
+                // a TIFF (some brushes' masked maps) as PNG: browsers open no TIFF
+                for (const [k, f] of Object.entries(maps)) {
+                    if (!/\.tiff?$/i.test(f)) continue
+                    const png = f.replace(/\.tiff?$/i, '.png')
+                    if (!fs.existsSync(png)) await sharp(f).png().toFile(png)
+                    maps[k] = png
+                }
+            } catch (e) {
+                failed.push({source: 'ambientcg', name: a.assetId, error: `${type}: ${String(e.message ?? e).slice(0, 100)}`})
+                continue
+            }
+            const main = maps.color ?? maps.displacement ?? maps.opacity ?? Object.values(maps)[0]
+            if (!main) { failed.push({source: 'ambientcg', name: a.assetId, error: `${type}: no image in its zip`}); continue }
+            const rel = Object.fromEntries(Object.entries(maps).map(([k, f]) => [k, path.basename(f)]))
+            const row = ambientcgRow(a)
+            yield {...row, kind: 'texture', tags: [...row.tags, type.toLowerCase()], linked: false, remoteImages: undefined,
+                file: main, extra: Object.values(rel).filter(f => f !== path.basename(main)), maps: rel, images: [{file: main, label: 'the texture'}], sourceThumb: true,
+                changes: `the maps of ambientCG's ${pick.attribute} zip, copied as they are`,
+                files: zips.map(d => {
+                    const [res, fmt, extra] = d.attribute.split('-')
+                    const variant = [fmt?.toLowerCase() === 'png' ? 'png' : '', extra ? extra.toLowerCase() : ''].filter(Boolean).join('-')
+                    return {format: 'zip', load_as: AMBIENTCG_LOAD_AS, resolution: res.toLowerCase(), maps: fmt?.toLowerCase(), ...variant ? {variant} : {}, url: d.url, size: d.size}
+                })}
+        }
+    }
+}
+
 /** A row for an environment or a material: everything is linked, and the render page makes its previews. */
 function linkedRow(m, fields) {
     const {extra, remoteImages, files, width, height, ...rest} = fields
@@ -1207,13 +1619,13 @@ fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
 const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
-    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
+    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
@@ -1242,7 +1654,7 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // an environment or material of a source's API: linked where it is (its url and files). One from a list has a
             // file fetched here: it is hosted like any other file of a list (below), with its kind
-            if ((m.kind === 'environment' || m.kind === 'material') && file === undefined) {
+            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture') && file === undefined) {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }

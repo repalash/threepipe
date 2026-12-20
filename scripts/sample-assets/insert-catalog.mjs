@@ -102,6 +102,17 @@ if (args.remote) {
         const answer = await check(url)
         if (answer !== undefined) missing.set(url, answer)
     })
+    // no HTTP answer at all (a connect timeout: a burst of requests from one machine can get them): asked again at the
+    // end, a few at a time, before it counts as missing
+    const unanswered = [...missing].filter(([, answer]) => typeof answer !== 'number').map(([url]) => url)
+    if (unanswered.length) {
+        console.log(`${unanswered.length} URLs gave no answer; asking them again, 4 at a time`)
+        await pool(unanswered, 4, async url => {
+            const answer = await check(url)
+            if (answer === undefined) missing.delete(url)
+            else missing.set(url, answer)
+        })
+    }
     console.log(`checked ${new Set(urls.map(([, u]) => u)).size} URLs on the web, ${missing.size} missing`)
 } else {
     let local = 0
