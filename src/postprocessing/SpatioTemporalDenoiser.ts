@@ -1,38 +1,40 @@
 import {
-    ExtendedShaderPass,
     FloatType,
     GLSL3,
     HalfFloatType,
-    ICamera,
-    IRenderManager,
-    IWebGLRenderer,
     LinearSRGBColorSpace,
-    MaterialExtension,
     Matrix4,
     NearestFilter,
-    onChange2,
-    serialize,
-    shaderUtils,
-    TextureDataType,
+    NoColorSpace,
     Texture,
-    uiFolderContainer,
-    uiDropdown,
-    uiSlider,
-    uiToggle,
+    TextureDataType,
     UnsignedByteType,
     Vector2,
     Vector3,
     WebGLRenderTarget,
-} from 'threepipe'
+} from 'three'
+import {onChange2, serialize} from 'ts-browser-helpers'
+import {uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
+import {ICamera, IRenderManager, IWebGLRenderer} from '../core'
+import {MaterialExtension} from '../materials'
+import {shaderUtils} from '../utils/shaders'
+import {renderableHdrType} from '../three/utils/texture'
+import {ExtendedShaderPass} from './ExtendedShaderPass'
+import cameraHelpers from '../utils/shaders/cameraHelpers.glsl'
+import unpackGbuffer from '../plugins/pipeline/shaders/GBufferPlugin.unpack.glsl'
 import temporalAccumulate from './shaders/temporalAccumulate.glsl'
 import atrousFilter from './shaders/atrousFilter.glsl'
 import reflectionPrefilter from './shaders/reflectionPrefilter.glsl'
-import {renderableHdrType} from '../utils/renderableHdrType'
 
+// The depth and normal unpack of the G-buffer (tNormalDepth, getDepthNormal) and the camera helpers; <packing> first,
+// which cameraHelpers.glsl then does not include again. tNormalDepth is the normalDepth texture given to render().
 const commonPars = `
 #include <packing>
+#ifndef THREE_PACKING_INCLUDED
 #define THREE_PACKING_INCLUDED
-#include <cameraHelpers>
+#endif
+${cameraHelpers}
+${unpackGbuffer}
 `
 
 /**
@@ -45,9 +47,11 @@ const commonPars = `
  * Optional: a temporal gradient of the signal (A-SVGF), which moves and shortens the history where the light changed,
  * so the result follows moving lights within a few frames.
  *
- * Needs the G-buffer unpack extension (depth and normal). Each camera that renders through it keeps its own history
- * (two ping-pong targets, a copy of its last G-buffer and its last matrices), so several cameras in one frame (virtual
- * cameras) each accumulate over their own frames. The scratch targets of the spatial filter are shared.
+ * The surface the history follows is the texture given to {@link render} as `normalDepth`, in the packing of the
+ * G-buffer's depth and normal: the G-buffer for SSGI and SSR (webgi-plugins), the glass surfaces for TransmissionPlugin.
+ * Each camera that renders through it keeps its own history (two ping-pong targets, a copy of its last normal-depth and
+ * its last matrices), so several cameras in one frame (virtual cameras) each accumulate over their own frames. The
+ * scratch targets of the spatial filter are shared.
  */
 @uiFolderContainer('Denoiser')
 export class SpatioTemporalDenoiser {
@@ -194,6 +198,14 @@ export class SpatioTemporalDenoiser {
         debugView = 0
 
     /**
+     * The anti-lag also tests each color channel, so a change of color that keeps the luminance shortens the history.
+     * For a dense signal, where every pixel has a sample (TransmissionPlugin's rough glass); off for a sparse one (SSGI),
+     * where the noise of a 3x3 window of few hits is too low and the test drops the history in motion. Not used in
+     * reflection mode, which clamps the history per channel.
+     */
+    channelAntiLag = false
+
+    /**
      * Called when a setting changes, so the owner renders a new frame (SSGIPluginPass marks the viewer dirty).
      */
     onChange?: () => void
@@ -228,6 +240,7 @@ export class SpatioTemporalDenoiser {
                 tHistColor: {value: null},
                 tHistMoments: {value: null},
                 tPrevNormalDepth: {value: null},
+                tNormalDepth: {value: null},
                 screenSize: {value: new Vector2()},
                 projection: {value: new Matrix4()},
                 cameraNearFar: {value: new Vector2(0.1, 1000)},
@@ -256,6 +269,7 @@ export class SpatioTemporalDenoiser {
             defines: {
                 ['PERSPECTIVE_CAMERA']: 1,
                 ['BYTE_HISTORY']: 0, // set in render
+                ['CHANNEL_ANTI_LAG']: 0, // set in render
                 ...reflection ? {['REFLECTION_MODE']: 1} : {},
             },
         }, 'tRaw', 'tHistColor', 'tHistMoments')
@@ -275,6 +289,7 @@ export class SpatioTemporalDenoiser {
             uniforms: {
                 tColor: {value: null},
                 tMoments: {value: null},
+                tNormalDepth: {value: null},
                 screenSize: {value: new Vector2()},
                 projection: {value: new Matrix4()},
                 cameraNearFar: {value: new Vector2(0.1, 1000)},
@@ -326,6 +341,7 @@ void main() {
                 uniforms: {
                     tRaw: {value: null},
                     tReflectionData: {value: null},
+                    tNormalDepth: {value: null},
                     screenSize: {value: new Vector2()},
                     projection: {value: new Matrix4()},
                     cameraNearFar: {value: new Vector2(0.1, 1000)},
@@ -347,18 +363,9 @@ void main() {
     }
 
     /**
-     * Registers the G-buffer unpack extension (or removes the old one with undefined).
-     */
-    setGBufferUnpackExtension(extension: MaterialExtension|undefined, old?: MaterialExtension) {
-        // Not the debug pass: it reads no G-buffer, and the extension needs the packing include in the shader.
-        for (const pass of [this.temporalPass, this.atrousPass, ...this.prefilterPass ? [this.prefilterPass] : []]) {
-            if (old) pass.material.unregisterMaterialExtensions([old])
-            if (extension) pass.material.registerMaterialExtensions([extension])
-        }
-    }
-
-    /**
-     * Registers the velocity buffer unpack extension on the temporal pass (or removes it with undefined).
+     * Registers the velocity buffer unpack extension on the temporal pass (or removes it with undefined): the history is
+     * then reprojected with the velocity buffer (webgi-plugins' VelocityBufferPlugin.unpackExtension), else with the
+     * camera matrices.
      */
     setVelocityUnpackExtension(extension: MaterialExtension|undefined, old?: MaterialExtension) {
         if (old) this.temporalPass.material.unregisterMaterialExtensions([old])
@@ -383,8 +390,8 @@ void main() {
                 generateMipmaps: false,
                 colorSpace: LinearSRGBColorSpace,
             })
-            t.textures[0].name = 'ssgiHistoryColor' + i
-            t.textures[1].name = 'ssgiHistoryMoments' + i
+            t.textures[0].name = 'denoiserHistoryColor' + i
+            t.textures[1].name = 'denoiserHistoryMoments' + i
             history.push(t)
         }
         const prevNormalDepth = renderManager.createTarget<WebGLRenderTarget>({
@@ -394,8 +401,9 @@ void main() {
             minFilter: NearestFilter,
             magFilter: NearestFilter,
             generateMipmaps: false,
+            colorSpace: NoColorSpace,
         })
-        prevNormalDepth.texture.name = 'ssgiPrevNormalDepth'
+        prevNormalDepth.texture.name = 'denoiserPrevNormalDepth'
         return {
             history, prevNormalDepth, current: 0, hasHistory: false, lastStatic: false, size: new Vector2(),
             prevInverseView: new Matrix4(), prevProjection: new Matrix4(), lastProjectionView: new Matrix4(), prevNearFar: new Vector2(),
@@ -415,7 +423,7 @@ void main() {
             generateMipmaps: false,
             colorSpace: LinearSRGBColorSpace,
         })
-        this._scratch.texture.name = 'ssgiDenoiseScratch'
+        this._scratch.texture.name = 'denoiserScratch'
     }
 
     private _createPrefiltered(renderManager: IRenderManager) {
@@ -482,7 +490,8 @@ void main() {
      * @param renderer
      * @param raw - noisy input (texture 0)
      * @param output - receives the denoised signal
-     * @param normalDepth - this frame's G-buffer depth/normal texture, copied for the next frame
+     * @param normalDepth - this frame's depth and normal of the surfaces the signal is on (the G-buffer's packing): the
+     * filters follow it, and it is copied for the next frame
      * @param camera - the camera that rendered the G-buffer
      * @param staticFrame - true when nothing changed since the last frame, so no reprojection is needed
      * @param spatial - false skips the spatial filter (the output is the temporal accumulation)
@@ -493,6 +502,7 @@ void main() {
      */
     render(renderer: IWebGLRenderer, raw: WebGLRenderTarget, output: WebGLRenderTarget, normalDepth: Texture, camera: ICamera, staticFrame: boolean, spatial = true, gradient?: Texture, useHistory = true): boolean {
         const rm = renderer.renderManager
+        const lastTarget = renderer.getRenderTarget()
         let view = this._views.get(camera.uuid)
         if (!view) {
             view = this._createView(rm)
@@ -503,6 +513,11 @@ void main() {
         const prevND = view.prevNormalDepth
         // An 8-bit history cannot hold values above 1: the moments and the history length are stored scaled.
         const byteHistory = cur.texture.type === UnsignedByteType
+        const channelAntiLag = this.channelAntiLag ? 1 : 0
+        if (this.temporalPass.material.defines.CHANNEL_ANTI_LAG !== channelAntiLag) {
+            this.temporalPass.material.defines.CHANNEL_ANTI_LAG = channelAntiLag
+            this.temporalPass.material.needsUpdate = true
+        }
         if (this.temporalPass.material.defines.BYTE_HISTORY !== (byteHistory ? 1 : 0)) {
             this.temporalPass.material.defines.BYTE_HISTORY = byteHistory ? 1 : 0
             this.temporalPass.material.needsUpdate = true
@@ -523,6 +538,7 @@ void main() {
             const pu = this.prefilterPass.uniforms
             camera.updateShaderProperties(this.prefilterPass.material)
             pu.tReflectionData.value = reflectionData
+            pu.tNormalDepth.value = normalDepth
             // the rotation of the sample spiral: the same in every moving frame with stableNoise (see SSReflectionPluginPass)
             pu.frameIndex.value = ((rm as {stableNoise?: boolean}).stableNoise ? rm.frameCount : rm.totalFrameCount) % 4096
             pu.radiusScale.value = this.prefilterRadius
@@ -540,6 +556,7 @@ void main() {
         tu.tHistColor.value = prev.textures[0]
         tu.tHistMoments.value = prev.textures[1]
         tu.tPrevNormalDepth.value = prevND.texture
+        tu.tNormalDepth.value = normalDepth
         tu.lastProjectionViewMatrix.value.copy(view.lastProjectionView)
         tu.prevInverseViewMatrix.value.copy(view.prevInverseView)
         tu.prevProjection.value.copy(view.prevProjection)
@@ -580,6 +597,7 @@ void main() {
             const au = this.atrousPass.uniforms
             camera.updateShaderProperties(this.atrousPass.material)
             au.tMoments.value = cur.textures[1]
+            au.tNormalDepth.value = normalDepth
             au.phiLuminance.value = this.phiLuminance
             au.phiNormal.value = this.phiNormal
             au.phiDepth.value = this.phiDepth
@@ -605,7 +623,7 @@ void main() {
                     generateMipmaps: false,
                     colorSpace: LinearSRGBColorSpace,
                 })
-                scratch2.texture.name = 'ssgiDenoiseScratch2'
+                scratch2.texture.name = 'denoiserScratch2'
             }
             let input: WebGLRenderTarget = cur
             for (let i = 0; i < n; i++) {
@@ -625,6 +643,7 @@ void main() {
         view.prevNearFar.copy(tu.cameraNearFar.value)
         view.current ^= 1
         view.hasHistory = true
+        renderer.setRenderTarget(lastTarget)
         return hadHistory
     }
 

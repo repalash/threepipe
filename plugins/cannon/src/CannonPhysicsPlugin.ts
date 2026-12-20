@@ -1992,12 +1992,18 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         }
     }
 
+    /** The scene is stopping: every component stops in this pass, so a body's colliders are not rebuilt for one that
+     * stops before it (the body takes them out of the world as it stops). */
+    private _sceneStopping() {
+        return this._viewer?.getPlugin(EntityComponentPlugin)?.running === false
+    }
+
     private _removeColliderComponent(c: PhysicsColliderComponent) {
         if (!this._comps.remove(c)) return
         const r = this._colliderRecord(c)
         if (r) {
             if (r.owner === c) this._removeRecord(r)
-            else this._buildColliders(r)
+            else if (!this._sceneStopping()) this._buildColliders(r)
         }
         // its touches end now (not carried on: the collider is gone)
         const info = this._infos.get(c)

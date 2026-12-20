@@ -140,7 +140,7 @@ export class VirtualCamerasPlugin extends AViewerPluginSync<VirtualCamerasPlugin
             this.cameras.splice(index, 1)
             const rt = this._viewer.getPlugin<RenderTargetPreviewPlugin>('RenderTargetPreviewPlugin')
             rt?.removeTarget(vCam.target)
-            vCam.target.dispose()
+            this._viewer.renderManager.disposeTarget(vCam.target) // also untracks it, target.dispose() does not
             return true
         }
         return false

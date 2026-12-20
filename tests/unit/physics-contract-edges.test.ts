@@ -302,6 +302,31 @@ describe.each(engines)('adopted engine bodies on $name', engine => {
 })
 
 describe.each(engines)('contract edges on $name', engine => {
+    test('stopping the scene rebuilds no colliders (the bodies stop with them); removing one collider component while playing still does', () => {
+        const ctx = setup(engine)
+        const m = ctx.box(1, 0, 3)
+        // a second collider on the body's object, added after the body: it stops first
+        const extra = ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent).component
+        extra.shape = 'sphere'
+        extra.fit = false
+        extra.radius = 0.4
+        ctx.frames(5)
+        let built = 0
+        ctx.plugin.addEventListener('colliderBuilt', () => { built++ })
+        ctx.ecp.removeComponent(m as any, extra.uuid)
+        expect(built).toBeGreaterThan(0)
+        ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent)
+        ctx.frames(5)
+        built = 0
+        ctx.ecp.stop()
+        expect(built).toBe(0)
+        expect(ctx.plugin.hasBody(m)).toBe(false)
+        // and it plays again as before
+        ctx.ecp.start()
+        ctx.frames(120)
+        expect(m.position.y).toBeCloseTo(0.5, 1)
+    })
+
     test('a throwing event listener does not stop the other listeners, the events or the stepping; reported once', () => {
         const ctx = setup(engine)
         for (const x of [-2, 2]) {

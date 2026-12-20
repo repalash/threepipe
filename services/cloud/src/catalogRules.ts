@@ -2,7 +2,7 @@ import parseSpdx from 'spdx-expression-parse'
 // the facets' vocabulary, shared with the catalog scripts (one list): a JavaScript module without types (allowJs would
 // also type-check the pages' scripts, which are text here), typed where it is used below
 // @ts-expect-error TS7016: no declaration file for a .mjs outside this project
-import {FACETS} from '../../../scripts/sample-assets/facets.mjs'
+import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
 
 /**
  * The catalog's vocabulary and the rules of a written asset, in one place (src/catalog.ts uses them; the unit tests import
@@ -10,7 +10,7 @@ import {FACETS} from '../../../scripts/sample-assets/facets.mjs'
  */
 
 /**
- * The kinds of asset: one kind is one viewer of the /samples page (src/page/samples.client.js VIEWERS) and one renderer of
+ * The kinds of asset: one kind is one viewer of the /catalog page (src/page/catalog.client.js VIEWERS) and one renderer of
  * the catalog's previews (scripts/sample-assets). Any format can be in any kind: the format only picks the loader in it.
  * What an asset is (a world, a generator, a test) is a tag, not a kind.
  *   model        a 3D view: meshes, whole worlds, point clouds, splats, 3D tiles (with its parameters when it has a generator)
@@ -53,13 +53,13 @@ export const AUTHOR_KINDS = ['person', 'organisation', 'ai'] as const
 
 /**
  * Facets: tags `prefix:value`. The fixed vocabulary of scripts/sample-assets/facets.mjs (style, setting, era, size,
- * material, palette, category), and the open ones here, whose value is any slug: `rig:` (the skeleton a model has and a
- * clip plays on, e.g. rig:rocketbox-female).
+ * material, palette, category), and the open ones (OPEN_FACETS, from there too), whose value is any slug: `rig:` (the skeleton a model has and a
+ * clip plays on, e.g. rig:rocketbox-female) and `kit:` (the kit a model is a piece of, from one maker's set of pieces
+ * that fit together, e.g. kit:kenney-city-kit-roads).
  */
-export const OPEN_FACETS = ['rig'] as const
 export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
     ...FACETS as Record<string, readonly string[]>,
-    ...Object.fromEntries(OPEN_FACETS.map(f => [f, null])),
+    ...Object.fromEntries((OPEN_FACETS as string[]).map(f => [f, null])),
 }
 
 /**
@@ -86,6 +86,9 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'plateau': {label: 'Project PLATEAU', url: 'https://www.mlit.go.jp/plateau/'},
     'cesium': {label: 'Cesium 3D Tiles samples', url: 'https://github.com/CesiumGS/3d-tiles-samples'},
     'bertt': {label: 'bertt 3D Tiles samples', url: 'https://github.com/bertt/cesium_3dtiles_samples'},
+    'kenney': {label: 'Kenney', url: 'https://kenney.nl'},
+    'quaternius': {label: 'Quaternius', url: 'https://quaternius.com'},
+    'smithsonian': {label: 'Smithsonian 3D', url: 'https://3d.si.edu'},
 }
 export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
 
@@ -177,19 +180,20 @@ export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): st
 
 /**
  * The a/ folders of the catalog's generator builds (`assets -- patch-generators --build`, scripts/sample-assets/README.md):
- * the only scripts of the files host /samples may run (src/samples.ts, its CSP), and so the only folders a catalog row's
+ * the only scripts of the files host /catalog may run (src/catalogPage.ts, its CSP), and so the only folders a catalog row's
  * generator may be in (generatorProblem). Anyone signed in can upload to a/, so not all of it. A new build: add its folder
  * here and deploy before its rows are written.
  */
 export const GENERATOR_FOLDERS = [
-    'd985790a6625dea0', // 2026-12-14: the first catalog build (every model returns update)
-    '3b718d36386fb195', // 2026-12-16: update only for the models that change over time (threepipe-webgi#48)
+    // 2026-12-16 (threepipe-webgi#48): update only for the models that change over time. Replaces d985790a6625dea0
+    // (2026-12-14, every model returned update): no row uses it since the switch of 2026-12-18
+    '3b718d36386fb195',
 ]
 
 /**
  * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash:
  * {url, sha256, chunks?: [{url, sha256}], ...} where url is the module and
- * chunks the files it imports, all on the files host's a/ (immutable), each with the sha256 of its bytes. /samples runs
+ * chunks the files it imports, all on the files host's a/ (immutable), each with the sha256 of its bytes. /catalog runs
  * only a module whose files match. `folders`: the URLs of the folders the module and its chunks must be in (on the files
  * host, GENERATOR_FOLDERS); none: any (local dev, where the files are on the API's origin).
  */
@@ -204,8 +208,10 @@ export function generatorProblem(g: unknown, folders?: string[]): string {
         return 'metadata.generator.chunks: up to 100 {url, sha256}'
     if (folders) {
         const urls = [o.url as string, ...((o.chunks ?? []) as {url: string}[]).map(c => c.url)]
-        const outside = urls.find(u => !folders.some(f => u.startsWith(f)))
-        if (outside) return `metadata.generator: ${outside.slice(0, 200)} is not in a generator folder (${folders.join(', ')}; GENERATOR_FOLDERS in src/catalogRules.ts): /samples would not run it`
+        // as the browser resolves it: a URL with `..` (or `%2e%2e`) or other parts a URL normalises is refused
+        const normal = (u: string) => { try { return new URL(u).href === u } catch { return false } }
+        const outside = urls.find(u => !normal(u) || !folders.some(f => u.startsWith(f)))
+        if (outside) return `metadata.generator: ${outside.slice(0, 200)} is not in a generator folder (${folders.join(', ')}; GENERATOR_FOLDERS in src/catalogRules.ts): /catalog would not run it`
     }
     return ''
 }

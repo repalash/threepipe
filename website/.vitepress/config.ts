@@ -84,6 +84,8 @@ export default defineConfig({
               {text: 'KTXLoadPlugin', link: 'plugin/KTXLoadPlugin'},
               {text: 'USDZLoadPlugin', link: 'plugin/USDZLoadPlugin'},
               {text: 'GLTFMeshOptDecodePlugin', link: 'plugin/GLTFMeshOptDecodePlugin'},
+              {text: 'LUTCubeLoader2', link: 'plugin/LUTCubeLoader2'},
+              {text: 'TextureLoader2', link: 'plugin/TextureLoader2'},
             ],
           },
           {
@@ -93,6 +95,7 @@ export default defineConfig({
               {text: 'VignettePlugin', link: 'plugin/VignettePlugin'},
               {text: 'ChromaticAberrationPlugin', link: 'plugin/ChromaticAberrationPlugin'},
               {text: 'FilmicGrainPlugin', link: 'plugin/FilmicGrainPlugin'},
+              {text: 'LUTPlugin', link: 'plugin/LUTPlugin'},
             ],
           },
           {
@@ -122,6 +125,9 @@ export default defineConfig({
               {text: 'DepthOfFieldPlugin', link: 'plugin/DepthOfFieldPlugin'},
               {text: 'SSGIPlugin (Screen Space Global Illumination)', link: 'plugin/SSGIPlugin'},
               {text: 'AnisotropyPlugin', link: 'plugin/AnisotropyPlugin'},
+              {text: 'TriplanarUVMappingPlugin', link: 'plugin/TriplanarUVMappingPlugin'},
+              {text: 'ThinFilmLayerPlugin', link: 'plugin/ThinFilmLayerPlugin'},
+              {text: 'LayeredMaterialPlugin', link: 'plugin/LayeredMaterialPlugin'},
               {text: 'AdvancedGroundPlugin', link: 'plugin/AdvancedGroundPlugin'},
               {text: 'OutlinePlugin', link: 'plugin/OutlinePlugin'},
               {text: 'WatchHandsPlugin', link: 'plugin/WatchHandsPlugin'},

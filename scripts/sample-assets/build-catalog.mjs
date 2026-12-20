@@ -18,6 +18,8 @@
 //   gltf-research-scenes   https://github.com/ErfanMo77/gltf-research-scenes (licenses in each conversion.yaml)
 //   bucket                 the models already in the samples bucket (their top folder; source threepipe); the rows link to them where they are
 //   poly-haven             models picked from https://polyhaven.com (CC0): the 2k glTF packed to one GLB, textures as WebP
+//   poly-haven-models      every model of Poly Haven, from its API (CC0), the same way (--skip-existing, --drop-sources, --limit)
+//   kenney, quaternius     the makers' packs listed in kenney-kits.json and quaternius-packs.json, one row per model (--kits)
 //   lists                  hand-picked files of any format, in scripts/sample-assets/lists/*.json (the 3D Viewer's samples)
 //   poly-haven-hdris, poly-haven-materials, ambientcg-hdris, ambientcg-materials
 //                          every HDRI and material of Poly Haven and ambientCG (CC0), linked where they are: each row lists
@@ -46,6 +48,7 @@ import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
 import {sizeFacet, unknownFacets} from './facets.mjs'
 import {fileTags, partsOf, polyClass, sceneTriangles, tagsOf} from './gltf-info.mjs'
+import {DONE} from './previews.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
@@ -53,7 +56,11 @@ const {values: args} = parseArgs({options: {
     group: {type: 'string'}, // one group (below) instead of all
     only: {type: 'string'},
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
-    limit: {type: 'string'}, // HDRI and material sets: the first N assets of each
+    limit: {type: 'string'}, // HDRI and material sets, poly-haven-models: the first N assets of each
+    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models: leave out the assets the catalog has (--api)
+    'drop-sources': {type: 'boolean', default: false}, // poly-haven-models: delete each model's download once it is staged
+    api: {type: 'string', default: 'https://cloud.threepipe.org'},
+    kits: {type: 'string'}, // kenney, quaternius: some kits or packs only, by name (car-kit,furniture-kit)
 }})
 // v1.3.0: transmissive materials have KHR_materials_volume (upstream f5cf8a25), so their glass and water are solid
 const RESEARCH_TAG = 'v1.3.0'
@@ -62,7 +69,7 @@ const FILES = 'https://files.threepipe.org'
 // Rooms the camera test gets wrong: seen from inside (with no camera in the file), and turned only a little (with one,
 // outside the bounds of an open box, where a full turn shows its back).
 const INSIDE = new Set(['Sponza', 'sponza-ssgi-ssr', 'cornell-box', 'cornell-caustic', 'house', 'veach-ajar', 'veach-bidir', 'veach-mis'])
-const MAX_BYTES = 90 * 1024 * 1024 // the cloud's upload limit (services/cloud/src/limits.ts)
+const MAX_BYTES = 1024 * 1024 * 1024 // the largest file the cloud takes, in parts over 90 MB (UPLOAD_FILE_MAX_BYTES, services/cloud/src/limits.ts)
 
 /**
  * The views of a model, in the file's coordinates: its cameras, or a view from inside for a room with none. The first is
@@ -150,6 +157,35 @@ function khronosFile(version, file) {
 }
 
 const run = (cmd, ...a) => execFileSync(cmd, a, {stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 28}).trim()
+/**
+ * Downloads to `dest` through `<dest>.part`, renamed only when the download is whole: the cache of a build is what exists,
+ * so an interrupted download (an error, the build stopped) never looks done to the next build.
+ */
+function saveUrl(url, dest) {
+    const part = dest + '.part'
+    try {
+        run('curl', '-sSLf', '-o', part, url)
+    } catch (e) {
+        fs.rmSync(part, {force: true})
+        throw e
+    }
+    fs.renameSync(part, dest)
+}
+/** Unpacks an archive (zip, or 7z: needs 7z, from p7zip) to `dir` through `<dir>.part`, renamed when it is all there. */
+function unpack(archive, dir) {
+    const part = dir + '.part'
+    fs.rmSync(part, {recursive: true, force: true})
+    try {
+        if (/\.7z$/i.test(archive)) run('7z', 'x', '-y', `-o${part}`, archive)
+        else run('unzip', '-q', '-o', archive, '-d', part)
+    } catch (e) {
+        fs.rmSync(part, {recursive: true, force: true})
+        throw e
+    }
+    // a zip can store read-only files and folders; some disks (a mounted host folder) refuse the change: no matter there
+    try { run('chmod', '-R', 'u+rwX', part) } catch { /* left as unpacked */ }
+    fs.renameSync(part, dir)
+}
 
 function fetchRepo(url, dir, ref) {
     if (fs.existsSync(dir)) return
@@ -230,9 +266,9 @@ const BROKEN = {
 function unzipped(url, name) {
     const dir = path.join(args.src, 'threepipe-zips', name)
     if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, {recursive: true})
-        run('curl', '-sSLf', '-o', `${dir}.zip`, url)
-        run('unzip', '-q', `${dir}.zip`, '-d', dir)
+        fs.mkdirSync(path.dirname(dir), {recursive: true})
+        saveUrl(url, `${dir}.zip`)
+        unpack(`${dir}.zip`, dir)
         fs.rmSync(`${dir}.zip`)
     }
     return path.join(dir, fs.readdirSync(dir).find(f => /\.(glb|gltf)$/.test(f)))
@@ -265,27 +301,203 @@ const POLY_HAVEN = ['marble_bust_01', 'horse_statue_01', 'mid_century_lounge_cha
 const POLY_HAVEN_RES = '2k'
 
 function* polyHaven() {
+    yield* polyHavenModelRows(POLY_HAVEN)
+}
+
+/**
+ * Every model of Poly Haven (its API, CC0), but the ones the catalog has already (`--skip-existing`: their rows, previews
+ * and URLs stay as they are). Copied to an a/ folder each; the source's files are deleted once a model is staged
+ * (`--drop-sources`), so a build of all of them needs about the space of one model at a time.
+ */
+function* polyHavenModels() {
+    const ids = Object.keys(JSON.parse(run('curl', '-sSLf', 'https://api.polyhaven.com/assets?t=models'))).sort()
+    const have = args['skip-existing'] ? catalogNames('poly-haven') : new Set()
+    yield* polyHavenModelRows(limited(ids.filter(id => !have.has(id.toLowerCase()) && !POLY_HAVEN.includes(id))), true)
+}
+
+/** The names a source has in the catalog (lower case), read from the public API, page by page */
+function catalogNames(source) {
+    const names = new Set()
+    let next = ''
+    do {
+        const page = JSON.parse(run('curl', '-sSLf', `${args.api}/api/v1/catalog/assets?source=${source}&status=ok&limit=100${next ? '&cursor=' + next : ''}`))
+        for (const a of page.items) names.add(a.name.toLowerCase())
+        next = page.next
+    } while (next)
+    return names
+}
+
+// ---- Packs: every model of a maker's kits or packs (Kenney, Quaternius), one row each ----
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+/**
+ * The files a model uses, by the order of the formats a pack has: the GLB, else glTF, else OBJ, else FBX, else 3DS (threepipe
+ * loads it with plugin-extra-importers; Quaternius's 5 Low Poly Trees has only 3DS and .blend)
+ */
+const PACK_FORMATS = ['glb', 'gltf', 'obj', 'fbx', '3ds']
+const titleOf = stem => stem.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
+
+/** The files a model file uses, relative to its folder: a glTF's buffers and images, an OBJ's MTL and its maps */
+function usedFiles(file) {
+    const dir = path.dirname(file)
+    const ext = path.extname(file).slice(1).toLowerCase()
+    const local = uri => uri && !/^(data:|[a-z]+:\/\/)/i.test(uri) ? decodeURIComponent(uri) : undefined
+    if (ext === 'glb' || ext === 'gltf') {
+        let json
+        if (ext === 'gltf') json = JSON.parse(fs.readFileSync(file, 'utf8'))
+        else {
+            const b = fs.readFileSync(file)
+            json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'))
+        }
+        return [...json.buffers ?? [], ...json.images ?? []].map(x => local(x.uri)).filter(Boolean)
+    }
+    if (ext === 'obj') {
+        const libs = [...fs.readFileSync(file, 'utf8').matchAll(/^mtllib\s+(.+)$/gm)].map(m => m[1].trim()).filter(l => fs.existsSync(path.join(dir, l)))
+        const maps = libs.flatMap(l => [...fs.readFileSync(path.join(dir, l), 'utf8').matchAll(/^\s*(?:map_\w+|bump|disp|norm)\s+(?:-\S+\s+\S+\s+)*(.+)$/gm)].map(m => m[1].trim()))
+        return [...libs, ...maps]
+    }
+    // FBX, 3DS: the images next to it (their texture paths are often the maker's disk; loaders find them by name)
+    return fs.readdirSync(dir).filter(f => /\.(png|jpe?g|tga)$/i.test(f))
+}
+
+/** Kenney's 3D kits (CC0, https://kenney.nl), from the zips Kenney posted on OpenGameArt (kenney.nl refuses scripts) */
+const kenney = () => packRows({source: 'kenney', list: 'kenney-kits.json', tags: ['kenney', 'low-poly'],
+    author: {name: 'Kenney', role: 'author', kind: 'organisation', url: 'https://kenney.nl'}, sourceUrl: kit => kit.kenney})
+/** Quaternius's packs (https://quaternius.com), from the zips on OpenGameArt (the site's downloads are Drive folders) */
+const quaternius = () => packRows({source: 'quaternius', list: 'quaternius-packs.json', tags: ['quaternius', 'low-poly'],
+    author: {name: 'Quaternius', role: 'author', kind: 'person', url: 'https://quaternius.com'}, sourceUrl: kit => kit.oga})
+
+/**
+ * A maker's packs, from a list (`kits`: {kit, label, zip, license?, ...}) next to this script: one row per model, named
+ * <kit>-<model>, tagged `kit:<source>-<kit>`, with the maker's preview image as its thumbnail until our render; each
+ * model's files (its GLB and the textures it uses, or its OBJ, MTL and maps) in an a/ folder.
+ */
+function* packRows({source, list, tags, author, sourceUrl}) {
+    const {kits} = JSON.parse(fs.readFileSync(path.join(HERE, list), 'utf8'))
+    const only = args.kits ? new Set(args.kits.split(',')) : undefined
+    for (const kit of limited(kits.filter(k => !only || only.has(k.kit)))) {
+        const root = path.join(args.src, source, kit.kit)
+        try {
+            // a pack is one archive, or several unpacked into one folder (Sci-Fi Essentials: its models, then their textures)
+            // each archive unpacked to raw/<n>, the folder renamed to raw once all are there (a zip, or a 7z: a few of
+            // Quaternius's packs)
+            if (!fs.existsSync(path.join(root, 'raw'))) {
+                const staging = path.join(root, 'raw-unpacking')
+                fs.rmSync(staging, {recursive: true, force: true})
+                for (const [i, url] of (kit.zips ?? [kit.zip]).entries()) {
+                    const zip = path.join(args.src, source, 'zips', decodeURIComponent(path.basename(new URL(url).pathname)))
+                    if (!fs.existsSync(zip)) {
+                        fs.mkdirSync(path.dirname(zip), {recursive: true})
+                        saveUrl(url, zip)
+                    }
+                    fs.mkdirSync(staging, {recursive: true})
+                    unpack(zip, path.join(staging, String(i)))
+                }
+                fs.renameSync(staging, path.join(root, 'raw'))
+            }
+        } catch (e) {
+            fs.rmSync(path.join(root, 'raw-unpacking'), {recursive: true, force: true}) // unpacked again next time
+            failed.push({source, name: kit.kit, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
+            continue
+        }
+        const all = fs.readdirSync(path.join(root, 'raw'), {recursive: true, withFileTypes: true}).filter(f => f.isFile())
+            .map(f => path.join(f.parentPath, f.name))
+        const format = PACK_FORMATS.find(ext => all.some(f => f.toLowerCase().endsWith('.' + ext)))
+        if (!format) {
+            // never left out unseen: a pack with no model we take is a failure of the build
+            failed.push({source, name: kit.kit, error: `no model in ${PACK_FORMATS.join(', ')} (${[...new Set(all.map(f => path.extname(f).toLowerCase()))].join(' ')})`})
+            continue
+        }
+        const models = all.filter(f => f.toLowerCase().endsWith('.' + format)).sort()
+        const byName = new Map(all.map(f => [path.basename(f).toLowerCase(), f]))
+        // Kenney's image of each model: Previews/<model>.png, or in older kits Isometric/<model>_SW.png (one of four views)
+        const previews = new Map([
+            ...all.filter(f => /isometric\//i.test(f) && /_SW\.png$/i.test(f)).map(f => [path.parse(f).name.replace(/_SW$/i, '').toLowerCase(), f]),
+            ...all.filter(f => /previews?\//i.test(f) && /\.png$/i.test(f)).map(f => [path.parse(f).name.toLowerCase(), f]),
+        ])
+        // a pack can have one model name twice (two folders of the same pack): a copy of a model already taken is left
+        // out, another model gets its folder's name in its own
+        const seen = new Map()
+        for (const model of models) {
+            const base = path.parse(model).name
+            const bytes = fs.readFileSync(model)
+            const twin = seen.get(base.toLowerCase())
+            if (twin?.some(b => b.equals(bytes))) continue
+            seen.set(base.toLowerCase(), [...twin ?? [], bytes])
+            const stem = twin ? `${path.basename(path.dirname(model))}-${base}` : base
+            const stage = path.join(root, 'models', slugOf(stem))
+            fs.rmSync(stage, {recursive: true, force: true})
+            fs.mkdirSync(stage, {recursive: true})
+            // each file the model uses, at the path it names; one that is not there is looked up by its name anywhere in the
+            // pack (Quaternius's MegaKits keep the textures in their own folder) and put where the model expects it
+            const from = rel => fs.existsSync(path.join(path.dirname(model), rel)) ? path.join(path.dirname(model), rel) : byName.get(path.basename(rel).toLowerCase())
+            const used = [...new Set(usedFiles(model))].filter(rel => from(rel))
+            for (const rel of [path.basename(model), ...used]) {
+                const dest = path.join(stage, rel)
+                if (!path.resolve(dest).startsWith(path.resolve(stage) + path.sep)) continue // a path outside the model's folder
+                fs.mkdirSync(path.dirname(dest), {recursive: true})
+                fs.copyFileSync(from(rel), dest)
+            }
+            const preview = previews.get(stem.toLowerCase())
+            yield {
+                source, name: `${kit.kit}-${stem}`, label: `${titleOf(stem)} (${kit.label})`,
+                tags: [`kit:${source}-${kit.kit}`, ...tags], license: kit.license ?? 'CC0-1.0', authors: [author],
+                source_url: sourceUrl(kit), links: [], changes: null,
+                file: path.join(stage, path.basename(model)),
+                // a GLB with the files it uses in a folder (Kenney: the kit's colour map); a glTF packed to one GLB with WebP
+                // textures (Quaternius's MegaKits share large trim textures: a folder each would copy them into every model);
+                // an OBJ, FBX or 3DS zipped with its files (addOther)
+                ...format === 'glb' ? {several: used.length > 0} : format === 'gltf' ? {pack: true, changes: 'packed to one GLB from the glTF, textures to WebP (quality 85)'} : {extra: used},
+                images: preview ? [{file: preview, label: 'preview'}] : [], sourceThumb: true,
+            }
+            if (args['drop-sources']) fs.rmSync(stage, {recursive: true, force: true})
+        }
+        if (args['drop-sources']) fs.rmSync(path.join(root, 'raw'), {recursive: true, force: true})
+    }
+}
+
+/** Poly Haven models by id: the 2k glTF packed to one GLB with WebP textures, every resolution's glTF linked */
+function* polyHavenModelRows(ids, thumbFromSource = false) {
     const api = id => JSON.parse(run('curl', '-sSLf', `https://api.polyhaven.com/${id}`))
-    for (const id of POLY_HAVEN) {
+    for (const id of ids) {
         const dir = path.join(args.src, 'poly-haven', id)
-        const info = api(`info/${id}`)
-        const gltfs = api(`files/${id}`).gltf
-        const chosen = gltfs[POLY_HAVEN_RES].gltf
+        let info, gltfs
+        try {
+            info = api(`info/${id}`)
+            gltfs = api(`files/${id}`).gltf ?? {}
+        } catch (e) {
+            failed.push({source: 'poly-haven', name: id, error: `Poly Haven's API: ${String(e.message ?? e).slice(0, 120)}`})
+            continue
+        }
+        // 2k, else the nearest resolution it has (a few models have only 1k, or only 4k and up)
+        const near = Object.keys(gltfs).sort((a, b) => Math.abs(resolutionOrder(a) - resolutionOrder(POLY_HAVEN_RES)) - Math.abs(resolutionOrder(b) - resolutionOrder(POLY_HAVEN_RES)) || resolutionOrder(a) - resolutionOrder(b))[0]
+        if (!near) {
+            failed.push({source: 'poly-haven', name: id, error: 'no glTF on Poly Haven'})
+            continue
+        }
+        const chosen = gltfs[near].gltf
         const file = path.join(dir, path.basename(new URL(chosen.url).pathname))
         if (!fs.existsSync(file)) {
-            fs.mkdirSync(dir, {recursive: true})
-            run('curl', '-sSLf', '-o', file, chosen.url)
-            for (const [rel, {url}] of Object.entries(chosen.include ?? {})) {
-                const dest = path.join(dir, rel)
-                if (!path.resolve(dest).startsWith(path.resolve(dir) + path.sep)) throw new Error(`${id}: ${rel} is outside the model folder`)
-                fs.mkdirSync(path.dirname(dest), {recursive: true})
-                run('curl', '-sSLf', '-o', dest, url)
+            try {
+                fs.mkdirSync(dir, {recursive: true})
+                for (const [rel, {url}] of Object.entries(chosen.include ?? {})) {
+                    const dest = path.join(dir, rel)
+                    if (!path.resolve(dest).startsWith(path.resolve(dir) + path.sep)) throw new Error(`${rel} is outside the model folder`)
+                    fs.mkdirSync(path.dirname(dest), {recursive: true})
+                    saveUrl(url, dest)
+                }
+                // the glTF last: its file there means every file it uses is
+                saveUrl(chosen.url, file)
+            } catch (e) {
+                fs.rmSync(dir, {recursive: true, force: true})
+                failed.push({source: 'poly-haven', name: id, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
+                continue
             }
         }
         const thumb = path.join(dir, 'thumbnail.png')
         if (!fs.existsSync(thumb)) {
             try {
-                run('curl', '-sSLf', '-o', thumb, `https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=1024&height=1024`)
+                saveUrl(`https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=1024&height=1024`, thumb)
             } catch { /* no thumbnail: the row goes without the source's image */ }
         }
         yield {
@@ -294,10 +506,14 @@ function* polyHaven() {
             // {name: role}: All is the author, other roles (Photography, Texturing) co-authors, their words kept as credit
             authors: polyHavenAuthors(info),
             source_url: `https://polyhaven.com/a/${id}`, links: [], file, pack: true,
-            changes: `packed to one GLB from the ${POLY_HAVEN_RES} glTF, textures to WebP (quality 85)`,
+            changes: `packed to one GLB from the ${near} glTF, textures to WebP (quality 85)`,
             images: fs.existsSync(thumb) && fs.statSync(thumb).size > 1024 ? [{file: thumb, label: 'thumbnail'}] : [],
             files: Object.entries(gltfs).map(([res, v]) => ({format: 'gltf', resolution: res, label: `${res} glTF (original)`, url: v.gltf.url})),
+            ...info.dimensions ? {extra: {dimensions_mm: info.dimensions}} : {}, // Poly Haven measures in millimetres
+            ...thumbFromSource ? {sourceThumb: true} : {},
         }
+        // resumed after the row is built and its copy staged: the source's files are not needed any more
+        if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
     }
 }
 
@@ -305,13 +521,14 @@ function* polyHaven() {
 
 const LISTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lists')
 
-/** Fetches a URL to a file, once. */
+/** Fetches a URL to a file, once (through `<dest>.part`, as saveUrl: a file that is there is whole). */
 async function download(url, dest) {
     if (fs.existsSync(dest)) return dest
     fs.mkdirSync(path.dirname(dest), {recursive: true})
     const response = await fetch(url)
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
-    fs.writeFileSync(dest, Buffer.from(await response.arrayBuffer()))
+    fs.writeFileSync(dest + '.part', Buffer.from(await response.arrayBuffer()))
+    fs.renameSync(dest + '.part', dest)
     return dest
 }
 
@@ -534,6 +751,15 @@ const ZIP_DATE = new Date('2026-01-01T00:00:00Z')
  * and what can be counted without loading it. The render page counts the rest. A copy goes to an a/ folder of its own
  * (`m.hosting` 'a': <out>/a/<id>/, a-folders.mjs) or, for the groups of before, the samples bucket (<out>/samples/).
  */
+/** The source's own image as a row's thumbnail until our render, which writes the same thumb-512.webp over it */
+async function sourceThumbnail(image, previews) {
+    const dir = path.join(args.out, previews)
+    fs.mkdirSync(dir, {recursive: true})
+    // rendered already (render-catalog's marker, previews.mjs DONE): our still stays, and the render step skips the asset
+    if (!fs.existsSync(path.join(dir, DONE))) await sharp(image).resize(512, 512, {fit: 'inside'}).webp({quality: 85}).toFile(path.join(dir, 'thumb-512.webp'))
+    return `${FILES}/${previews}/thumb-512.webp`
+}
+
 function addOther(m, fields) {
     const format = formatOf(m.file)
     const root = path.basename(m.file)
@@ -771,7 +997,7 @@ function researchThumbnail(id) {
     fs.mkdirSync(dir, {recursive: true})
     if (!fs.existsSync(file)) {
         try {
-            run('curl', '-sSLf', '-o', file, `https://media.githubusercontent.com/media/ErfanMo77/gltf-research-scenes/${RESEARCH_TAG}/scenes/${id}/${id}_thumbnail.png`)
+            saveUrl(`https://media.githubusercontent.com/media/ErfanMo77/gltf-research-scenes/${RESEARCH_TAG}/scenes/${id}/${id}_thumbnail.png`, file)
         } catch {
             return []
         }
@@ -785,8 +1011,8 @@ function* research() {
     const zipDir = path.join(args.src, 'gltf-research-scenes-glb')
     if (!fs.existsSync(zipDir)) {
         const zip = `${zipDir}.zip`
-        run('curl', '-sSLf', '-o', zip, `https://github.com/ErfanMo77/gltf-research-scenes/releases/download/${RESEARCH_TAG}/gltf_research_scenes_glb.zip`)
-        run('unzip', '-q', zip, '-d', zipDir)
+        saveUrl(`https://github.com/ErfanMo77/gltf-research-scenes/releases/download/${RESEARCH_TAG}/gltf_research_scenes_glb.zip`, zip)
+        unpack(zip, zipDir)
         fs.rmSync(zip)
     }
     const scenes = path.join(zipDir, 'gltf_research_scenes/scenes')
@@ -846,14 +1072,14 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
@@ -867,7 +1093,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -888,7 +1114,9 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // a linked zip is classified by the file in it (read), and published at its own url (file)
             if (!/\.(glb|gltf)$/i.test(read ?? file)) {
-                rows.push(addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields))
+                const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
+                if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
+                rows.push(row)
                 continue
             }
             const doc = await io.read(read ?? file)
@@ -903,7 +1131,8 @@ for (const [group, list] of Object.entries(groups)) {
             const root = doc.getRoot()
             // a GLB directly under its folder; the files of a glTF stay together, as in the source. A copy hosted in an a/
             // folder of its own (m.hosting 'a') is made in a staging folder first: its id comes from its files
-            const several = !linked && !pack && file.endsWith('.gltf')
+            // a glTF, or a GLB whose images are files next to it (withFiles: Kenney's kit colour map)
+            const several = !linked && !pack && (file.endsWith('.gltf') || !!withFiles)
             const aHosted = !linked && m.hosting === 'a'
             const modelPath = linked ? file.slice(SAMPLES.length + 1) : aHosted ? (several ? path.basename(file) : `${slugOf(path.parse(file).name)}.glb`) : several ?
                 `${m.folder}/${m.name}/${path.basename(path.dirname(file))}/${path.basename(file)}` : `${m.folder}/${slugOf(path.parse(file).name)}.glb`
@@ -958,9 +1187,12 @@ for (const [group, list] of Object.entries(groups)) {
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
+            if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
-            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
+                // the source's own facts of a model (an object: Poly Haven's dimensions); a list's `extra` is its files' paths
+                ...extra && !Array.isArray(extra) ? extra : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
                 textures: root.listTextures().length, animations: root.listAnimations().length,
                 extensions: JSON.stringify(root.listExtensionsUsed().map(e => e.extensionName)), poly: polyClass(triangles), over_limit: overLimit})
