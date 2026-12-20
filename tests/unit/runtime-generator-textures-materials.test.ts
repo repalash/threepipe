@@ -52,6 +52,12 @@ export function generate({params}) {
     return {texture, setParams(p) { data.fill(p.level); return true }}
 }
 `
+// a plain three.js material (no MaterialProperties): its values are copied, never its uuid
+const STANDARD = `
+const tp = globalThis.__threepipeGenerators.threepipe
+export const generator = {name: 'standard', output: 'material', params: {roughness: {type: 'number', default: 0.5, min: 0, max: 1}}}
+export function generate({params}) { return new tp.MeshStandardMaterial({roughness: params.roughness, alphaTest: params.roughness / 2}) }
+`
 // says it makes a texture, returns an object
 const WRONG = `
 const tp = globalThis.__threepipeGenerators.threepipe
@@ -68,6 +74,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'tinted.mjs'), TINTED)
     writeFileSync(join(dir, 'trusted', 'wrong.mjs'), WRONG)
     writeFileSync(join(dir, 'trusted', 'level.mjs'), LEVEL)
+    writeFileSync(join(dir, 'trusted', 'standard.mjs'), STANDARD)
 }, 60_000)
 
 afterAll(() => rmSync(dir, {recursive: true, force: true}))
@@ -180,6 +187,18 @@ describe('material generators', () => {
         expect(ext.computeCacheKey).toBe('')
         expect(ext.isCompatible(material)).toBe(true)
         expect(flat(ext.getUiConfig(material)).some(c => c.label === 'color')).toBe(true)
+    })
+
+    test('a plain three.js material keeps its uuid and name; its values (getter-backed too) are copied', async() => {
+        const {plugin} = setup()
+        const material = await load<IMaterial>(plugin, url('standard'))
+        const {uuid, name} = material
+        await plugin.regenerate(material, {params: {roughness: 0.8}})
+        expect(material.uuid).toBe(uuid)
+        expect(material.name).toBe(name)
+        expect(material.roughness).toBeCloseTo(0.8)
+        expect(material.alphaTest).toBeCloseTo(0.4)
+        expect(material.userData.generator.params.roughness).toBeCloseTo(0.8)
     })
 
     test('a material with a recipe is built live when the scene uses it, and released when it no longer does', async() => {

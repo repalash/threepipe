@@ -811,6 +811,30 @@ const TEXTURE_DATA = ['format', 'type', 'internalFormat', 'colorSpace', 'flipY',
 const TEXTURE_KINDS = ['isDataTexture', 'isData3DTexture', 'isDataArrayTexture', 'isCompressedTexture', 'isCompressedArrayTexture',
     'isCanvasTexture', 'isVideoTexture'] as const
 
+/** What identifies a material or is its runtime state, never copied from one build to the asset */
+const MATERIAL_IDENTITY = new Set(['uuid', 'id', 'name', 'type', 'userData', 'version', 'defines', 'needsUpdate'])
+
+/**
+ * A build's material as values for the asset's setValues: a threepipe material as it is (its class lists its properties,
+ * `MaterialProperties`); a plain three.js one (MeshStandardMaterial) as its parameters only: its uuid, id, type, name,
+ * userData and runtime fields (is*, listeners) left out, its getter-backed values (`_alphaTest`, `_clearcoat`...) by
+ * their names. Else the asset would take the build's uuid, which object3dManager has it under.
+ */
+function materialValues(n: Material): any {
+    if ((n.constructor as any).MaterialProperties) return n
+    const params: Record<string, any> = {}
+    for (const [k, v] of Object.entries(n)) {
+        if (typeof v === 'function' || MATERIAL_IDENTITY.has(k) || /^is[A-Z]/.test(k)) continue
+        if (k.startsWith('_')) {
+            const name = k.slice(1)
+            if (name in n && !MATERIAL_IDENTITY.has(name)) params[name] = (n as any)[name]
+            continue
+        }
+        params[k] = v
+    }
+    return params
+}
+
 /**
  * A build's texture or material copied into the asset (the first build's), which stays the instance in use:
  * - a texture takes the new image (its Source) and how it is stored. three keeps one GPU texture per source and
@@ -843,7 +867,7 @@ function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefin
     const m = root as IMaterial, n = next as IMaterial
     if (m.type !== n.type) console.warn(`RuntimeGeneratorPlugin: a build made a ${n.type} for the ${m.type} ${m.name}: its common values are copied`)
     const before = old && !old.dispose ? [...(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])] : []
-    m.setValues(n, true, false)
+    m.setValues(materialValues(n), true, false)
     if (before.length) {
         const now = new Set(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])
         for (const tex of before) if (!now.has(tex) && !tex.userData?.generator) tex.dispose()
