@@ -47,6 +47,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Files of the old WebGi editor (GLB and `.vjson`) keep more of their settings. `scene.envMapIntensity` is read as `environmentIntensity` (it was ignored since the three.js r163 update, so the environment was always at 1; a file that has both uses `environmentIntensity`), `SSAOPlugin` reads the settings saved in `passes.ssao.parameters` (only on/off was read), and a config without a `type` (early scenes, and plugin settings exported with `exportPluginPresets`) is imported as one of the old editor instead of being skipped. A scene saved with another environment intensity than 1 looks different from 0.7.0: as it was saved
 - `VirtualCamerasPlugin.removeCamera()` no longer leaves the camera's render target tracked by the render manager: each removed camera left one more target that every resize still resized
 - A temporary render target released into a full pool (`RenderTargetManager.releaseTempTarget`) is no longer kept in the manager's list of temporary targets after it is disposed
 - `EntityComponentPlugin`: a component saved with a type that was not added yet (a scene loaded before its plugin) becomes that type once it is added, with its state; it was removed instead. Registering another type under a component's id returns the new component.

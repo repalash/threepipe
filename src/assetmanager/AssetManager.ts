@@ -57,7 +57,7 @@ import {ILoader} from './IImporter'
 import {AssetExporter} from './AssetExporter'
 import {IExporter} from './IExporter'
 import {GLTFExporter2, GLTFWriter2} from './export'
-import {legacySeparateMapSamplerUVFix} from '../utils/legacy'
+import {isUntypedViewerConfig, legacySeparateMapSamplerUVFix} from '../utils/legacy'
 import type {GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {GLTFExporterPlugin} from 'three/examples/jsm/exporters/GLTFExporter.js'
 import {ThreeSerialization} from '../utils'
@@ -199,7 +199,9 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
             default:
 
                 // legacy
-                if (obj.type && typeof obj.type === 'string' && (Array.isArray((obj as any).plugins) ||
+                if (isUntypedViewerConfig(obj)) {
+                    if (options?.importConfig !== false) await this.viewer.importConfig(obj as any)
+                } else if (obj.type && typeof obj.type === 'string' && (Array.isArray((obj as any).plugins) ||
                         (obj as any).type === 'ThreeViewer' || this.viewer.getPlugin((obj as any).type))) {
                     await this.viewer.importConfig(<ISerializedConfig>obj)
                 }
