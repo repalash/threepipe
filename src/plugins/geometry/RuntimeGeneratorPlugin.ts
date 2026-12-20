@@ -790,8 +790,14 @@ function toResult(out: Object3D | Texture | Material | GenerateResult, module: I
     const it = made?.[output]
     const ok = output === 'object' ? (it as Object3D)?.isObject3D : output === 'texture' ? (it as Texture)?.isTexture : (it as Material)?.isMaterial
     if (!ok) throw new Error(`RuntimeGeneratorPlugin: generate of ${module.generator.name} returned no ${output} (it makes a ${output}: return it, or {${output}, ...})`)
+    // the defines the build made, as it made them (the first build's material becomes the asset, where extensions add theirs)
+    const defines = (made.material as any)?.defines
+    if (defines) buildDefines.set(made, Object.keys(defines))
     return made
 }
+
+/** The define names each material build made (copyOutput removes those a later build no longer has) */
+const buildDefines = new WeakMap<GenerateResult, string[]>()
 
 /** The texture or material of a result */
 function outputOf(result: GenerateResult): Texture | Material {
@@ -868,6 +874,14 @@ function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefin
     if (m.type !== n.type) console.warn(`RuntimeGeneratorPlugin: a build made a ${n.type} for the ${m.type} ${m.name}: its common values are copied`)
     const before = old && !old.dispose ? [...(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])] : []
     m.setValues(materialValues(n), true, false)
+    // a plain material's defines (a ShaderMaterial's, from the parameters): merged, not replaced, so the ones extensions
+    // put on the asset stay; the old build's that the new one doesn't have are removed
+    if (!(n.constructor as any).MaterialProperties && (n as any).defines) {
+        const defines = (m as any).defines ??= {}
+        for (const k of old ? buildDefines.get(old) ?? [] : []) if (!(k in (n as any).defines)) delete defines[k]
+        Object.assign(defines, (n as any).defines)
+        m.needsUpdate = true
+    }
     if (before.length) {
         const now = new Set(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])
         for (const tex of before) if (!now.has(tex) && !tex.userData?.generator) tex.dispose()

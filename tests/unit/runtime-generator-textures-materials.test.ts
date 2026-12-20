@@ -58,6 +58,14 @@ const tp = globalThis.__threepipeGenerators.threepipe
 export const generator = {name: 'standard', output: 'material', params: {roughness: {type: 'number', default: 0.5, min: 0, max: 1}}}
 export function generate({params}) { return new tp.MeshStandardMaterial({roughness: params.roughness, alphaTest: params.roughness / 2}) }
 `
+// a ShaderMaterial whose defines come from a parameter
+const DEFINES = `
+const tp = globalThis.__threepipeGenerators.threepipe
+export const generator = {name: 'defines', output: 'material', params: {count: {type: 'number', default: 2, min: 1, max: 9, step: 1}, extra: {type: 'boolean', default: true}}}
+export function generate({params}) {
+    return new tp.ShaderMaterial({defines: {COUNT: params.count, ...params.extra ? {EXTRA: 1} : {}}, vertexShader: 'void main() {}', fragmentShader: 'void main() {}'})
+}
+`
 // says it makes a texture, returns an object
 const WRONG = `
 const tp = globalThis.__threepipeGenerators.threepipe
@@ -75,6 +83,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'wrong.mjs'), WRONG)
     writeFileSync(join(dir, 'trusted', 'level.mjs'), LEVEL)
     writeFileSync(join(dir, 'trusted', 'standard.mjs'), STANDARD)
+    writeFileSync(join(dir, 'trusted', 'defines.mjs'), DEFINES)
 }, 60_000)
 
 afterAll(() => rmSync(dir, {recursive: true, force: true}))
@@ -199,6 +208,17 @@ describe('material generators', () => {
         expect(material.roughness).toBeCloseTo(0.8)
         expect(material.alphaTest).toBeCloseTo(0.4)
         expect(material.userData.generator.params.roughness).toBeCloseTo(0.8)
+    })
+
+    test('a plain material\'s defines follow the parameters; defines others put on it stay', async() => {
+        const {plugin} = setup()
+        const material = await load<IMaterial>(plugin, url('defines'))
+        expect((material as any).defines).toMatchObject({COUNT: 2, EXTRA: 1})
+        ;(material as any).defines.FROM_AN_EXTENSION = 1
+        await plugin.regenerate(material, {params: {count: 5, extra: false}})
+        expect((material as any).defines.COUNT).toBe(5)
+        expect((material as any).defines.EXTRA).toBeUndefined()
+        expect((material as any).defines.FROM_AN_EXTENSION).toBe(1)
     })
 
     test('a material with a recipe is built live when the scene uses it, and released when it no longer does', async() => {
