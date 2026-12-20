@@ -328,12 +328,28 @@ export function faceHideSet(bm: BMesh, f: BMFace, hide: boolean): void {
     }
 }
 
-/** Unhide everything and, like Blender's reveal, select what was revealed. */
-export function revealAll(bm: BMesh, select = true): void {
-    for (const v of bm.verts) v.hflag &= ~ElemFlag.Hidden
-    for (const e of bm.edges) e.hflag &= ~ElemFlag.Hidden
-    for (const f of bm.faces) f.hflag &= ~ElemFlag.Hidden
-    if (select) selectAll(bm)
+/**
+ * Unhide everything and select what was revealed, nothing else. Port of `EDBM_mesh_reveal`
+ * (`editmesh_utils.cc`): it remembers what was hidden (`BM_ELEM_HIDDEN` into `BM_ELEM_TAG`), reveals everything, then
+ * sets the selection of the remembered elements in each domain the select mode includes, and flushes the select
+ * mode. Visible geometry keeps its selection. Returns false, changing nothing, when nothing was hidden. The UV-select
+ * sync block is not ported: the kernel has no UV selection.
+ */
+export function revealAll(bm: BMesh, select = true): boolean {
+    const verts = [...bm.verts].filter(v => v.hflag & ElemFlag.Hidden)
+    const edges = [...bm.edges].filter(e => e.hflag & ElemFlag.Hidden)
+    const faces = [...bm.faces].filter(f => f.hflag & ElemFlag.Hidden)
+    if (!verts.length && !edges.length && !faces.length) return false
+
+    for (const v of verts) v.hflag &= ~ElemFlag.Hidden
+    for (const e of edges) e.hflag &= ~ElemFlag.Hidden
+    for (const f of faces) f.hflag &= ~ElemFlag.Hidden
+
+    if (bm.selectMode & SelectMode.Vertex) for (const v of verts) vertSelectSet(bm, v, select)
+    if (bm.selectMode & SelectMode.Edge) for (const e of edges) edgeSelectSet(bm, e, select)
+    if (bm.selectMode & SelectMode.Face) for (const f of faces) faceSelectSet(bm, f, select)
+    selectFlushMode(bm)
+    return true
 }
 
 // endregion

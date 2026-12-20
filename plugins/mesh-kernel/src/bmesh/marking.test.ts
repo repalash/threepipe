@@ -294,13 +294,34 @@ describe('hiding', () => {
         expectCountsConsistent(bm)
     })
 
-    it('reveal unhides and selects what was revealed', () => {
+    it('reveal unhides and selects what was revealed (face mode)', () => {
         const {bm, faces} = grid2x2()
+        selectModeSet(bm, SelectMode.Face)
         faceHideSet(bm, faces[0], true)
-        revealAll(bm)
+        expect(revealAll(bm)).toBe(true)
         expect(faces[0].hflag & ElemFlag.Hidden).toBeFalsy()
-        expect(bm.totfacesel).toBe(4)
+        expect(faces[0].hflag & ElemFlag.Select).toBeTruthy()
+        expect(bm.totfacesel).toBe(1)
         expectCountsConsistent(bm)
+    })
+
+    it('reveal leaves visible, unselected geometry unselected (EDBM_mesh_reveal selects only what was hidden)', () => {
+        // Two triangles that share nothing: hide one, reveal, and only that one is selected.
+        const bm = new BMesh()
+        const t1 = bm.faceCreate([bm.vertCreate(0, 0, 0), bm.vertCreate(1, 0, 0), bm.vertCreate(0, 1, 0)])
+        const t2 = bm.faceCreate([bm.vertCreate(5, 0, 0), bm.vertCreate(6, 0, 0), bm.vertCreate(5, 1, 0)])
+        for (const v of t1.eachLoop()) vertHideSet(bm, v.v, true)
+        revealAll(bm)
+        expect(t1.hflag & ElemFlag.Select).toBeTruthy()
+        expect(t2.hflag & ElemFlag.Select).toBeFalsy()
+        expect([...t2.eachLoop()].some(l => l.v.hflag & ElemFlag.Select)).toBe(false)
+        expectCountsConsistent(bm)
+    })
+
+    it('reveal with nothing hidden changes nothing', () => {
+        const {bm} = grid2x2()
+        expect(revealAll(bm)).toBe(false)
+        expect(bm.totvertsel).toBe(0)
     })
 })
 
