@@ -42,8 +42,9 @@ vec4 textureTriplanar(in sampler2D tex, in vec3 position) {
 }
 
 // Tangent space normal map with the Whiteout blend.
-// Returns the normal in the space of the projection, world or object.
-vec3 triplanarNormalMap(in sampler2D tex, in vec3 position, in vec3 normal, in vec2 scale) {
+// surfaceNormal is the normal to perturb. Returns it in the space of the projection, world or object.
+vec3 triplanarNormalMap(in sampler2D tex, in vec3 position, in vec3 surfaceNormal, in vec2 scale) {
+    vec3 normal = normalize(vTriplanarNormal); // for the projection, the same as in textureTriplanar
     TriplanarUV uvs = getTriplanarUV(position, normal);
     vec3 tX = texture2D(tex, uvs.x).xyz * 2. - 1.;
     vec3 tY = texture2D(tex, uvs.y).xyz * 2. - 1.;
@@ -59,9 +60,9 @@ vec3 triplanarNormalMap(in sampler2D tex, in vec3 position, in vec3 normal, in v
     tY.x *= flip.y;
     tZ.x *= flip.z;
 
-    tX = vec3(tX.xy + normal.zy, abs(tX.z) * normal.x);
-    tY = vec3(tY.xy + normal.xz, abs(tY.z) * normal.y);
-    tZ = vec3(tZ.xy + normal.xy, abs(tZ.z) * normal.z);
+    tX = vec3(tX.xy + surfaceNormal.zy, abs(tX.z) * surfaceNormal.x);
+    tY = vec3(tY.xy + surfaceNormal.xz, abs(tY.z) * surfaceNormal.y);
+    tZ = vec3(tZ.xy + surfaceNormal.xy, abs(tZ.z) * surfaceNormal.z);
 
     vec3 w = getTriplanarWeights(normal);
     return normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
