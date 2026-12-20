@@ -546,8 +546,12 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
             if (!current()) return
             if (applied) {
                 live.built = key
-                // a texture or material: what the module changed in place is copied into the asset (when it isn't it)
-                if (!isObject(root)) copyOutput(root, live.result, undefined)
+                // a texture or material: what the module changed in place is copied into the asset (when it isn't it),
+                // and the shadows drawn again (an alpha or displacement map changes what casts them)
+                if (!isObject(root)) {
+                    copyOutput(root, live.result, undefined)
+                    viewer.renderManager.resetShadows()
+                }
                 // the scene changed in place: its bounds and shadows too, as after a new build (a material or texture:
                 // its own setDirty, done by copyOutput)
                 if (isObject(root)) root.setDirty?.({refreshScene: true})
@@ -571,6 +575,8 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
             live.result = result
             live.built = key
             live.time = 0
+            // the shadows too: the renderer doesn't redraw them by itself, and an alpha or displacement map changes them
+            viewer.renderManager.resetShadows()
             viewer.setDirty()
             this._refreshUi(root)
             this.dispatchEvent({type: 'generate', object: root, result})
@@ -809,7 +815,14 @@ const TEXTURE_DATA = ['format', 'type', 'internalFormat', 'colorSpace', 'flipY',
  */
 function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefined, old: GenerateResult | undefined) {
     const next = result ? outputOf(result) : undefined
-    if (!next || next === root) return
+    if (!next) return
+    // the module's own first texture or material, changed in place: published as changed (a new upload of the image; a
+    // material's shader and texture references)
+    if (next === root) {
+        if ((root as ITexture).isTexture) root.needsUpdate = true
+        else (root as IMaterial).setDirty?.()
+        return
+    }
     if ((root as ITexture).isTexture) {
         const t = root as ITexture, n = next as Texture
         if (t.source !== n.source) {

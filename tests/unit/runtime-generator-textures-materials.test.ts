@@ -42,6 +42,16 @@ export function generate({params}) {
     return new tp.PhysicalMaterial({color: params.color, roughness: params.roughness, map})
 }
 `
+// a texture whose level changes in place (setParams), on its own first texture
+const LEVEL = `
+const tp = globalThis.__threepipeGenerators.threepipe
+export const generator = {name: 'level', output: 'texture', params: {level: {type: 'number', default: 0, min: 0, max: 255}}}
+export function generate({params}) {
+    const data = new Uint8Array(4).fill(params.level)
+    const texture = new tp.DataTexture(data, 1, 1)
+    return {texture, setParams(p) { data.fill(p.level); return true }}
+}
+`
 // says it makes a texture, returns an object
 const WRONG = `
 const tp = globalThis.__threepipeGenerators.threepipe
@@ -57,6 +67,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'grey.mjs'), GREY)
     writeFileSync(join(dir, 'trusted', 'tinted.mjs'), TINTED)
     writeFileSync(join(dir, 'trusted', 'wrong.mjs'), WRONG)
+    writeFileSync(join(dir, 'trusted', 'level.mjs'), LEVEL)
 }, 60_000)
 
 afterAll(() => rmSync(dir, {recursive: true, force: true}))
@@ -104,6 +115,23 @@ describe('texture generators', () => {
         expect(texture.userData.generator.params).toEqual({size: 8, level: 10})
         // the old build was given back
         expect(grey().disposed).toBeGreaterThanOrEqual(1)
+    })
+
+    test('a rebuild draws the shadows again (an alpha or displacement map changes them)', async() => {
+        const {plugin, viewer} = setup()
+        const texture = await load<ITexture>(plugin, url('grey'))
+        viewer.renderManager.resetShadows.mockClear()
+        await plugin.regenerate(texture, {params: {level: 3}})
+        expect(viewer.renderManager.resetShadows).toHaveBeenCalled()
+    })
+
+    test('a change the module applies in place to its own texture is uploaded again', async() => {
+        const {plugin} = setup()
+        const texture = await load<ITexture>(plugin, url('level'))
+        const version = texture.version
+        await plugin.regenerate(texture, {params: {level: 200}})
+        expect(texture.image.data[0]).toBe(200)
+        expect(texture.version).toBeGreaterThan(version)
     })
 
     test('its panel has the parameters, and is its uiConfig', async() => {
