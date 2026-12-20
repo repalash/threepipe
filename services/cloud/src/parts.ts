@@ -48,9 +48,12 @@ const USAGE = 'a file over the size of one request goes up in parts: PUT ?upload
 /** The staging object of an upload: under its user's id, so only that user can send it parts or complete it. */
 const stagingKey = (userId: string, id: string) => `.parts/${userId}/${id}`
 
-/** The staging object and R2's upload id of an upload (`<32 hex>.<R2's upload id>`). */
+/** An upload's id: `<32 hex>.<R2's upload id>` */
+const UPLOAD_ID = /^([0-9a-f]{32})\.(.+)$/
+
+/** The staging object and R2's upload id of an upload. */
 function staging(userId: string, upload: string): {key: string, uploadId: string} {
-    const m = /^([0-9a-f]{32})\.(.+)$/.exec(upload)
+    const m = UPLOAD_ID.exec(upload)
     if (!m) throw new HTTPException(400, {message: `not an upload: ${USAGE}`})
     return {key: stagingKey(userId, m[1]), uploadId: m[2]}
 }
@@ -151,6 +154,8 @@ export function partsRoutes(app: Hono<CloudEnv>) {
         const upload = c.req.query('upload')
         if (upload === undefined || !['PUT', 'DELETE'].includes(c.req.method)) return next()
         if (c.req.method === 'DELETE') {
+            // only an upload's id drops an upload: any other ?upload= on a DELETE is the route's own (a file's delete)
+            if (!UPLOAD_ID.test(upload)) return next()
             const user = await requireUser(c)
             const {key, uploadId} = staging(user.id, upload)
             await c.env.CLOUD_BUCKET.resumeMultipartUpload(key, uploadId).abort().catch(() => undefined)

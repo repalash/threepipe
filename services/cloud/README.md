@@ -36,7 +36,7 @@ bucket names and the URLs in `vars`:
 
 ```bash
 npx wrangler login               # or CLOUDFLARE_API_TOKEN
-npm run init-infra               # the R2 buckets of wrangler.jsonc that do not exist yet
+npm run init-infra               # the R2 buckets of wrangler.jsonc that do not exist yet, and the cloud bucket's rule parts-staging (.parts/ cleared after a day)
 cp .prod.vars.example .prod.vars # fill it in (secrets, OAuth apps, Turnstile)
 npm run secrets-upload           # .prod.vars -> Worker secrets
 npm run deploy                   # the first one creates the D1 database: commit the database_id it writes
