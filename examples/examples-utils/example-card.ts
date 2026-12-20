@@ -48,7 +48,7 @@ export function createExampleCard(viewer: ThreeViewer, options: ExampleCardOptio
     // the panel of example-info.mjs knows the right source file and branch (an example may be only an index.html)
     const infoPanel = document.getElementById('tp-example-info')
     const name = location.pathname.match(/examples\/([^/]+)\//)?.[1]
-    const source = infoPanel?.dataset.source ?? (name ? `https://github.com/repalash/threepipe/tree/dev/examples/${name}` : undefined)
+    const source = infoPanel?.dataset.source ?? (name ? `https://github.com/repalash/threepipe/tree/master/examples/${name}` : undefined)
     if (source) {
         const src = document.createElement('a')
         src.className = 'example-card-icon'
@@ -170,6 +170,25 @@ export function exampleAction(viewer: ThreeViewer, action: ViewerAction): UiObje
     }
     actionOf.set(config, action)
     return config
+}
+
+/**
+ * A button of the example card for an action a plugin registered in `viewer.actions` (like `picking.focus`): it runs
+ * the action, follows its label, icon and enabled state, and the tooltip shows its key. Nothing when there is no such
+ * action.
+ */
+export function viewerActionButton(viewer: ThreeViewer, id: string): UiObjectConfig[] {
+    const action = viewer.actions.get(id)
+    if (!action) return []
+    const config: UiObjectConfig = {
+        type: 'button',
+        label: () => action.label,
+        icon: () => action.icon,
+        disabled: () => !!action.enabled && !action.enabled(),
+        value: async() => viewer.actions.run(action.id),
+    }
+    actionOf.set(config, action)
+    return [config]
 }
 
 function addStyles() {

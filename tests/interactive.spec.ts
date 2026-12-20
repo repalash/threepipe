@@ -824,6 +824,61 @@ test('tonemap-plugin', async({page}, testInfo) => {
     expect(priorities.grain, JSON.stringify(priorities)).toBeLessThan(priorities.tonemap)
 })
 
+// SSGI with two cameras on software WebGL: a frame every few seconds
+test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
+    await expect(page).toHaveTitle('SSGI Plugin')
+
+    // With a virtual camera rendering before the main camera in each frame, each camera keeps its own GI history: the
+    // warm-up ends and rendering stops (with one shared history it restarted on every render and never stopped), and
+    // the history of a removed camera is freed.
+    const result = await page.evaluate(async() => {
+        const {PerspectiveCamera2, VirtualCamerasPlugin} = await import('threepipe')
+        const viewer = (window as any).threeViewers[0]
+        const rm = viewer.renderManager
+        const pass = viewer.getPlugin('SSGIPlugin').pass
+        // Fewer still frames and warm-up frames: with software WebGL a frame with two cameras takes seconds, and this
+        // test checks the history per camera, not the converged image.
+        viewer.getPlugin('ProgressivePlugin').maxFrameCount = 4
+        pass.warmupFrames = 4
+        // true when no frame rendered for 2 s, false if frames still render after 60 s (the page's clock: the test
+        // harness advances it 16 ms per animation frame, so 2 s is 125 animation frames without a render)
+        const settle = async() => {
+            const start = performance.now()
+            let last = -1, since = start
+            while (performance.now() - start < 60000) {
+                await new Promise(r => setTimeout(r, 250))
+                if (rm.totalFrameCount !== last) {
+                    last = rm.totalFrameCount
+                    since = performance.now()
+                } else if (performance.now() - since > 2000) return true
+            }
+            return false
+        }
+        const main = viewer.scene.mainCamera
+        const camera = new PerspectiveCamera2('', viewer.canvas, false, 45, 1)
+        camera.position.copy(main.position).add({x: 0.5, y: 0.5, z: 0})
+        camera.target.copy(main.target)
+        camera.userData.autoLookAtTarget = true
+        camera.setDirty()
+        const virtualCameras = viewer.getOrAddPluginSync(VirtualCamerasPlugin)
+        virtualCameras.addCamera(camera)
+        viewer.setDirty()
+        const settled = await settle()
+        const warmupPending = pass.warmupPending
+        const cameras = [...pass.denoiser?.viewCameras ?? []].sort()
+        const expected = [main.uuid, camera.uuid].sort()
+        virtualCameras.removeCamera(camera)
+        viewer.setDirty()
+        const settledAfterRemove = await settle()
+        return {settled, warmupPending, cameras, expected, settledAfterRemove, camerasAfterRemove: pass.denoiser?.viewCameras, mainCamera: main.uuid}
+    })
+    expect(result.settled).toBe(true)
+    expect(result.warmupPending).toBe(false)
+    expect(result.cameras).toEqual(result.expected)
+    expect(result.settledAfterRemove).toBe(true)
+    expect(result.camerasAfterRemove).toEqual([result.mainCamera])
+})
+
 test('gbuffer-plugin', async({page}, testInfo) => {
     await expect(page).toHaveTitle('GBuffer Plugin')
 
@@ -2307,14 +2362,14 @@ test('picking-plugin', async({page}, testInfo) => {
 
     const canvas = page.locator('#mcanvas')
 
-    // Helper: click at center of canvas (where the DamagedHelmet model is)
+    // Helper: click at center of canvas (on the desk)
     const clickCenter = async() => {
         const box = await canvas.boundingBox()
         if (!box) throw new Error('Canvas bounding box not found')
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     }
 
-    // Helper: click at top-left corner of canvas (empty space, away from model)
+    // Helper: click at top-left corner of canvas (the background, away from the desk)
     const clickEmpty = async() => {
         const box = await canvas.boundingBox()
         if (!box) throw new Error('Canvas bounding box not found')
@@ -2471,8 +2526,8 @@ test('picking-plugin', async({page}, testInfo) => {
     await page.evaluate(() => {
         const v = (window as any).threeViewers?.[0]
         const p = v?.getPlugin('Picking')
-        const model = v?.scene.modelRoot.children?.[0]
-        if (p && model) p.setSelectedObject(model)
+        const lamp = v?.scene.getObjectByName('Lamp')
+        if (p && lamp) p.setSelectedObject(lamp)
     })
     await page.waitForTimeout(300)
 
@@ -2493,25 +2548,6 @@ test('picking-plugin', async({page}, testInfo) => {
 
     // --- 11. Multi-select ---
 
-    // Add a second object to the scene so we can actually test multi-select
-    await page.evaluate(() => {
-        const v = (window as any).threeViewers?.[0]
-        if (!v) return
-        // Access three.js constructors from the scene's existing objects
-        const existingMesh = v.scene.modelRoot.children[0]?.children?.[0]
-        if (!existingMesh) return
-        const geo = existingMesh.geometry.clone()
-        const mat = existingMesh.material.clone()
-        mat.color.set(0xff0000)
-        const box = new existingMesh.constructor(geo, mat)
-        box.name = 'test-box'
-        box.position.set(2, 0, 0)
-        box.scale.set(0.3, 0.3, 0.3)
-        v.scene.addObject(box)
-        v.setDirty()
-    })
-    await page.waitForTimeout(500)
-
     const getSelectedCount = async(): Promise<number> => {
         return page.evaluate(() => {
             const v = (window as any).threeViewers?.[0]
@@ -2519,7 +2555,7 @@ test('picking-plugin', async({page}, testInfo) => {
         })
     }
 
-    // Select all via Ctrl+A — should select both the helmet AND the box (≥2)
+    // Select all via Ctrl+A — selects the parts of the desk (≥2)
     await page.keyboard.down('Control')
     await page.keyboard.press('a')
     await page.keyboard.up('Control')
@@ -2594,6 +2630,70 @@ test('picking-plugin', async({page}, testInfo) => {
     await page.waitForTimeout(300)
 
     // Clear selection
+    await clickEmpty()
+    await page.waitForTimeout(500)
+
+    // --- 13. The card: material mode, whole groups, select the parent, duplicate and undo ---
+    // the screen position of a named part
+    const screenOf = async(name: string) => page.evaluate((name) => {
+        const v = (window as any).threeViewers?.[0]
+        const o = v.scene.getObjectByName(name)
+        const r = v.canvas.getBoundingClientRect()
+        o.geometry.computeBoundingBox()
+        const c = o.geometry.boundingBox.getCenter(o.position.clone())
+        o.localToWorld(c).project(v.scene.mainCamera)
+        return {x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height}
+    }, name)
+    const clickPart = async(name: string) => {
+        const {x, y} = await screenOf(name)
+        await page.mouse.click(x, y)
+        await page.waitForTimeout(500)
+    }
+    const card = page.locator('.example-card')
+    const selectedOf = async() => page.evaluate(() => {
+        const o = (window as any).threeViewers?.[0]?.getPlugin('Picking')?.getSelectedObject()
+        return o ? `${o.name}:${o.isMaterial ? 'material' : o.type}` : null
+    })
+    const meshCount = async() => page.evaluate(() => {
+        let n = 0
+        ;(window as any).threeViewers?.[0]?.scene.modelRoot.traverse((o: any) => { if (o.isMesh) n++ })
+        return n
+    })
+
+    await clickPart('Base')
+    expect(await selectedOf()).toBe('Base:Mesh')
+    await expect(card).toContainText('Brass · on 3 meshes')
+
+    await card.locator('select').selectOption({label: 'Materials'})
+    await clickPart('Base')
+    expect(await selectedOf()).toBe('Brass:material')
+    await card.locator('select').selectOption({label: 'Objects'})
+
+    await card.getByRole('button', {name: 'Pick whole groups'}).click()
+    await clickPart('Shade')
+    expect(await selectedOf()).toBe('Lamp:Group')
+    await screenshotMatch(page, testInfo, 'card-whole-group')
+    // the groups only apply to Objects: Materials still selects the material of the base
+    await card.locator('select').selectOption({label: 'Materials'})
+    await clickPart('Base')
+    expect(await selectedOf()).toBe('Brass:material')
+    await card.locator('select').selectOption({label: 'Objects'})
+    await card.getByRole('button', {name: 'Pick whole groups'}).click()
+
+    await clickPart('Shade')
+    expect(await selectedOf()).toBe('Shade:Mesh')
+    await card.getByRole('button', {name: 'Select the parent'}).click()
+    await page.waitForTimeout(300)
+    expect(await selectedOf()).toBe('Lamp:Group')
+
+    const meshes = await meshCount()
+    await card.getByRole('button', {name: 'Duplicate'}).click()
+    await page.waitForTimeout(300)
+    expect(await meshCount()).toBe(meshes + 3) // the base, the arm and the shade
+    await card.getByRole('button', {name: 'Undo'}).click()
+    await page.waitForTimeout(300)
+    expect(await meshCount()).toBe(meshes)
+
     await clickEmpty()
     await page.waitForTimeout(500)
 })
@@ -2789,6 +2889,11 @@ test('transmission-plugin', async({page}, testInfo) => {
         await page.waitForTimeout(500)
         await screenshotMatch(page, testInfo, 'model-' + model)
     }
+    // an opaque ring inside a ball, close to other glass: the trace reads the depth at texel centres (no streaks)
+    await card('Refraction').selectOption({label: 'backface'})
+    await card('Scene').selectOption({label: 'Glass balls, ring and pillars'})
+    await page.waitForTimeout(1500)
+    await screenshotMatch(page, testInfo, 'scene-balls')
     expect(shaderErrors(), 'no shader errors').toEqual([])
 })
 

@@ -8,6 +8,11 @@ cd "$(dirname "$0")/.."
 : "${ADMIN_SERVICE_TOKEN:?set ADMIN_SERVICE_TOKEN (a secret of the cloud-deploy environment)}"
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a token for the threepipe-cloud Worker, a secret of cloud-deploy)}"
 if [ -e .prod.vars ]; then echo ".prod.vars exists: deploy:ci writes its own, run it on a clean checkout" >&2; exit 1; fi
+# the /catalog page's scripts, built from this commit by the workflow's install step (npm run build:samples, before the
+# secrets are set): deployed with the Worker as its static assets (wrangler.jsonc `assets`)
+# (the commit only: the build itself may rewrite a generated file, src/viewer/version.ts, which `dirty` would count)
+built=$(node -e "console.log(require('./samples-lib/manifest.json').commit)" 2>/dev/null || true)
+[ "$built" = "$(git rev-parse HEAD)" ] || { echo "samples-lib/ is not built from this commit ($built): npm run build:samples first" >&2; exit 1; }
 npx --no-install wrangler deployments list --json > /dev/null || { echo "no deployed Worker to update (a first deploy is npm run deploy, by hand)" >&2; exit 1; }
 umask 077
 printf 'ADMIN_SERVICE_TOKEN=%s\n' "$ADMIN_SERVICE_TOKEN" > .prod.vars

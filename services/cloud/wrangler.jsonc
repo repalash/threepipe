@@ -50,6 +50,8 @@
     },
     // Request rates (src/rateLimit.ts): `limit` requests per `period` seconds (10 or 60) per IP or user, counted in each
     // Cloudflare location (approximate). namespace_id: a number unique in the Cloudflare account.
+    // which catalog assets are used: one data point per request to an asset link (/api/v1/assets/<set>/<name>, src/catalog.ts)
+    "analytics_engine_datasets": [{ "binding": "ASSET_HITS", "dataset": "threepipe_asset_hits" }],
     "ratelimits": [
         // the files host, per IP (an IPv6 /64); hits from the edge cache don't run the Worker and don't count
         { "name": "FILES_RL", "namespace_id": "1101", "simple": { "limit": 600, "period": 60 } },
@@ -59,11 +61,15 @@
         { "name": "USER_RL", "namespace_id": "1103", "simple": { "limit": 600, "period": 60 } },
         // staff and admins, after their USER_RL: 600 + 5400, 10x a member's
         { "name": "STAFF_RL", "namespace_id": "1104", "simple": { "limit": 5400, "period": 60 } },
-        // sign-in (/auth/oauth/*) and POST /api/v1/access/key, per IP
+        // sign-in (/auth/oauth/*), POST /api/v1/access/key and POST /api/v1/invites/redeem, per IP
         { "name": "AUTH_RL", "namespace_id": "1105", "simple": { "limit": 20, "period": 60 } },
         // POST /api/v1/projects/<slug>/reports, per user or IP (the daily caps are in src/limits.ts)
         { "name": "REPORT_RL", "namespace_id": "1106", "simple": { "limit": 10, "period": 60 } }
     ],
+    // the /catalog page's scripts (threepipe and its plugins, the decoders), built from this checkout by npm run build:samples
+    // (scripts/build-samples.mjs) and uploaded with each deploy: served only through the Worker (ASSETS, src/catalogPage.ts), on
+    // the API host, never on the files host
+    "assets": { "directory": "./samples-lib", "binding": "ASSETS", "run_worker_first": true },
     // the pages and their scripts are imported as strings (src/page.ts)
     "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.client.js", "**/*.css", "**/*.svg"], "fallthrough": true }],
     // no cron (nothing expires: s/, b/ and p/ stay until deleted); an empty list removes the daily one deployed before

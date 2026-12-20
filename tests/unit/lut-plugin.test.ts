@@ -58,4 +58,32 @@ describe('LUTPlugin', () => {
         lut.setMaterialLUT(material, {enable: false})
         expect(material.userData[tp.LUTPlugin.PluginType]).toEqual({enable: false, index: 1})
     })
+
+    it('enables and disables all materials, also the ones without settings, and keeps their slot', () => {
+        const type = tp.LUTPlugin.PluginType
+        const lut = new tp.LUTPlugin(true)
+        const materials: any[] = [{userData: {}}, {userData: {[type]: {enable: true, index: 2}}}]
+        ;(lut as any)._viewer = {assetManager: {materials: {getAllMaterials: () => materials}}}
+        lut.setDirty = () => {}
+        const enabled = () => materials.map(material => {
+            const data = new Vector4(0, 0, 0, 0)
+            lut.updateGBufferFlags(data, {material} as any)
+            return data.w & 1
+        })
+        expect(enabled()).toEqual([1, 1])
+        lut.disableOnAll()
+        expect(enabled()).toEqual([0, 0])
+        lut.enableOnAll()
+        expect(enabled()).toEqual([1, 1])
+        expect(materials.map(m => m.userData[type].index)).toEqual([0, 2])
+    })
+
+    it('reads the settings of the old WebGi editor', () => {
+        const lut = new tp.LUTPlugin()
+        // as saved by webgi 0.7 to 0.11
+        lut.fromJSON({type: 'LUTPlugin1', enabled: true, extension: {enabled: false, lutBackground: false, intensity: 0.4}})
+        expect([lut.enabled, lut.lutBackground, lut.intensity]).toEqual([false, false, 0.4])
+        lut.fromJSON({type: 'LUTPlugin1', enabled: true, extension: {enabled: true, lutBackground: true, intensity: 1}})
+        expect([lut.enabled, lut.lutBackground, lut.intensity]).toEqual([true, true, 1])
+    })
 })

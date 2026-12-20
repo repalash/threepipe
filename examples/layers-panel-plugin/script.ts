@@ -26,7 +26,6 @@ async function init() {
 
     const picking = viewer.addPluginSync(PickingPlugin)
     picking.hoverEnabled = true // the object under the pointer in the viewport is marked in the list too
-    picking.widgetEnabled = false // the outline replaces the box widget
     // the selection outline, and the outline of the hovered row
     viewer.addPluginSync(SelectionOutlinePlugin)
 

@@ -174,7 +174,7 @@ const viewer = new ThreeViewer({
 const bloom = viewer.addPluginSync(new BloomPlugin())
 
 // Configure tonemap plugin for HDR
-const tonemap = viewer.getPluginSync('Tonemap')
+const tonemap = viewer.getPlugin('Tonemap')
 if (tonemap) {
     tonemap.exposure = 1.0
     tonemap.toneMapping = 'ACESFilmic'

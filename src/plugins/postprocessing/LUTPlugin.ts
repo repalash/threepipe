@@ -92,12 +92,8 @@ export class LUTPlugin extends AScreenPassExtensionPlugin {
         for (const m of mats) {
             const ud = m.userData
             if (!ud) continue
-            if (enable) {
-                if (!ud[LUTPlugin.PluginType]) ud[LUTPlugin.PluginType] = {index: 0}
-                ud[LUTPlugin.PluginType]!.enable = true
-            } else if (ud[LUTPlugin.PluginType]) {
-                ud[LUTPlugin.PluginType]!.enable = false
-            }
+            // also written when disabling: a material without settings is graded, see updateGBufferFlags
+            ud[LUTPlugin.PluginType] = {index: 0, ...ud[LUTPlugin.PluginType], enable}
             if (m.setDirty) m.setDirty()
             m.uiConfig?.uiRefresh?.(true, 'postFrame')
         }

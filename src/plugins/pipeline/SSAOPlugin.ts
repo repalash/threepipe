@@ -258,7 +258,8 @@ export class SSAOPlugin
         // legacy
         if (data.passes?.ssao) {
             data = {...data}
-            data.pass = data.passes.ssao
+            const {parameters, ...pass} = data.passes.ssao
+            data.pass = {...pass, ...parameters} // webgi had the settings of the pass in parameters
             delete data.passes
             if (data.pass.enabled !== undefined) data.enabled = data.pass.enabled
         }
@@ -494,6 +495,7 @@ export class SSAOPluginPass extends ExtendedShaderPass implements IPipelinePass 
         computeCacheKey: () => {
             return (this.enabled ? '1' : '0') + getOrCall(this.target)?.texture?.colorSpace
         },
+        ownedDefines: ['SSAO_ENABLED'], // set in onObjectRender
         uuid: SSAOPlugin.PluginType,
         ...uiConfigMaterialExtension(this._getUiConfig.bind(this), SSAOPlugin.PluginType),
         isCompatible: material => {

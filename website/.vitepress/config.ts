@@ -45,6 +45,7 @@ export default defineConfig({
           {text: 'UI Configuration', link: 'guide/ui-config'},
           {text: 'Serialization', link: 'guide/serialization'},
           {text: 'Plugin System', link: 'guide/plugin-system'},
+          {text: 'Physics', link: 'guide/physics'},
           {text: 'Material Extension', link: 'guide/material-extension'},
           {text: 'Screen Pass Shaders', link: 'guide/screen-pass'},
         ]
@@ -67,6 +68,7 @@ export default defineConfig({
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
           {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
           {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
+          {text: 'Miniature Worlds with a Coding Agent', link: 'notes/miniature-worlds'},
         ]
       },
       {
@@ -187,7 +189,9 @@ export default defineConfig({
               {text: 'Object3DWidgetsPlugin', link: 'plugin/Object3DWidgetsPlugin'},
               {text: 'Object3DGeneratorPlugin', link: 'plugin/Object3DGeneratorPlugin'},
               {text: 'GeometryGeneratorPlugin', link: 'plugin/GeometryGeneratorPlugin'},
+              {text: 'RuntimeGeneratorPlugin', link: 'plugin/RuntimeGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
+              {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},
@@ -247,6 +251,8 @@ export default defineConfig({
           {text: 'React Three Fiber (r3f)', link: 'package/plugin-r3f'},
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
+          {text: 'Rapier Physics', link: 'package/rapier'},
+          {text: 'Cannon Physics', link: 'package/cannon'},
         ]
       },
     ],
