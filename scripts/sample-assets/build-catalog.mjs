@@ -156,6 +156,35 @@ function khronosFile(version, file) {
 }
 
 const run = (cmd, ...a) => execFileSync(cmd, a, {stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 28}).trim()
+/**
+ * Downloads to `dest` through `<dest>.part`, renamed only when the download is whole: the cache of a build is what exists,
+ * so an interrupted download (an error, the build stopped) never looks done to the next build.
+ */
+function saveUrl(url, dest) {
+    const part = dest + '.part'
+    try {
+        run('curl', '-sSLf', '-o', part, url)
+    } catch (e) {
+        fs.rmSync(part, {force: true})
+        throw e
+    }
+    fs.renameSync(part, dest)
+}
+/** Unpacks an archive (zip, or 7z: needs 7z, from p7zip) to `dir` through `<dir>.part`, renamed when it is all there. */
+function unpack(archive, dir) {
+    const part = dir + '.part'
+    fs.rmSync(part, {recursive: true, force: true})
+    try {
+        if (/\.7z$/i.test(archive)) run('7z', 'x', '-y', `-o${part}`, archive)
+        else run('unzip', '-q', '-o', archive, '-d', part)
+    } catch (e) {
+        fs.rmSync(part, {recursive: true, force: true})
+        throw e
+    }
+    // a zip can store read-only files and folders; some disks (a mounted host folder) refuse the change: no matter there
+    try { run('chmod', '-R', 'u+rwX', part) } catch { /* left as unpacked */ }
+    fs.renameSync(part, dir)
+}
 
 function fetchRepo(url, dir, ref) {
     if (fs.existsSync(dir)) return
@@ -236,9 +265,9 @@ const BROKEN = {
 function unzipped(url, name) {
     const dir = path.join(args.src, 'threepipe-zips', name)
     if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, {recursive: true})
-        run('curl', '-sSLf', '-o', `${dir}.zip`, url)
-        run('unzip', '-q', `${dir}.zip`, '-d', dir)
+        fs.mkdirSync(path.dirname(dir), {recursive: true})
+        saveUrl(url, `${dir}.zip`)
+        unpack(`${dir}.zip`, dir)
         fs.rmSync(`${dir}.zip`)
     }
     return path.join(dir, fs.readdirSync(dir).find(f => /\.(glb|gltf)$/.test(f)))
@@ -349,21 +378,24 @@ function* packRows({source, list, tags, author, sourceUrl}) {
         const root = path.join(args.src, source, kit.kit)
         try {
             // a pack is one archive, or several unpacked into one folder (Sci-Fi Essentials: its models, then their textures)
-            if (!fs.existsSync(path.join(root, 'raw'))) for (const url of kit.zips ?? [kit.zip]) {
-                const zip = path.join(args.src, source, 'zips', decodeURIComponent(path.basename(new URL(url).pathname)))
-                if (!fs.existsSync(zip)) {
-                    fs.mkdirSync(path.dirname(zip), {recursive: true})
-                    run('curl', '-sSLf', '-o', zip, url)
+            // each archive unpacked to raw/<n>, the folder renamed to raw once all are there (a zip, or a 7z: a few of
+            // Quaternius's packs)
+            if (!fs.existsSync(path.join(root, 'raw'))) {
+                const staging = path.join(root, 'raw-unpacking')
+                fs.rmSync(staging, {recursive: true, force: true})
+                for (const [i, url] of (kit.zips ?? [kit.zip]).entries()) {
+                    const zip = path.join(args.src, source, 'zips', decodeURIComponent(path.basename(new URL(url).pathname)))
+                    if (!fs.existsSync(zip)) {
+                        fs.mkdirSync(path.dirname(zip), {recursive: true})
+                        saveUrl(url, zip)
+                    }
+                    fs.mkdirSync(staging, {recursive: true})
+                    unpack(zip, path.join(staging, String(i)))
                 }
-                fs.mkdirSync(path.join(root, 'raw'), {recursive: true})
-                // a zip, or a 7z (a few of Quaternius's packs; needs 7z, from p7zip)
-                if (/\.7z$/i.test(zip)) run('7z', 'x', '-y', `-o${path.join(root, 'raw')}`, zip)
-                else run('unzip', '-q', '-o', zip, '-d', path.join(root, 'raw'))
-                // a zip can store read-only files and folders; some disks (a mounted host folder) refuse the change: no matter there
-                try { run('chmod', '-R', 'u+rwX', path.join(root, 'raw')) } catch { /* left as unzipped */ }
+                fs.renameSync(staging, path.join(root, 'raw'))
             }
         } catch (e) {
-            fs.rmSync(path.join(root, 'raw'), {recursive: true, force: true}) // unpacked again next time
+            fs.rmSync(path.join(root, 'raw-unpacking'), {recursive: true, force: true}) // unpacked again next time
             failed.push({source, name: kit.kit, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
             continue
         }
@@ -451,10 +483,10 @@ function* polyHavenModelRows(ids, thumbFromSource = false) {
                     const dest = path.join(dir, rel)
                     if (!path.resolve(dest).startsWith(path.resolve(dir) + path.sep)) throw new Error(`${rel} is outside the model folder`)
                     fs.mkdirSync(path.dirname(dest), {recursive: true})
-                    run('curl', '-sSLf', '-o', dest, url)
+                    saveUrl(url, dest)
                 }
                 // the glTF last: its file there means every file it uses is
-                run('curl', '-sSLf', '-o', file, chosen.url)
+                saveUrl(chosen.url, file)
             } catch (e) {
                 fs.rmSync(dir, {recursive: true, force: true})
                 failed.push({source: 'poly-haven', name: id, error: `download: ${String(e.message ?? e).slice(0, 120)}`})
@@ -464,7 +496,7 @@ function* polyHavenModelRows(ids, thumbFromSource = false) {
         const thumb = path.join(dir, 'thumbnail.png')
         if (!fs.existsSync(thumb)) {
             try {
-                run('curl', '-sSLf', '-o', thumb, `https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=1024&height=1024`)
+                saveUrl(`https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=1024&height=1024`, thumb)
             } catch { /* no thumbnail: the row goes without the source's image */ }
         }
         yield {
@@ -488,13 +520,14 @@ function* polyHavenModelRows(ids, thumbFromSource = false) {
 
 const LISTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lists')
 
-/** Fetches a URL to a file, once. */
+/** Fetches a URL to a file, once (through `<dest>.part`, as saveUrl: a file that is there is whole). */
 async function download(url, dest) {
     if (fs.existsSync(dest)) return dest
     fs.mkdirSync(path.dirname(dest), {recursive: true})
     const response = await fetch(url)
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
-    fs.writeFileSync(dest, Buffer.from(await response.arrayBuffer()))
+    fs.writeFileSync(dest + '.part', Buffer.from(await response.arrayBuffer()))
+    fs.renameSync(dest + '.part', dest)
     return dest
 }
 
@@ -961,7 +994,7 @@ function researchThumbnail(id) {
     fs.mkdirSync(dir, {recursive: true})
     if (!fs.existsSync(file)) {
         try {
-            run('curl', '-sSLf', '-o', file, `https://media.githubusercontent.com/media/ErfanMo77/gltf-research-scenes/${RESEARCH_TAG}/scenes/${id}/${id}_thumbnail.png`)
+            saveUrl(`https://media.githubusercontent.com/media/ErfanMo77/gltf-research-scenes/${RESEARCH_TAG}/scenes/${id}/${id}_thumbnail.png`, file)
         } catch {
             return []
         }
@@ -975,8 +1008,8 @@ function* research() {
     const zipDir = path.join(args.src, 'gltf-research-scenes-glb')
     if (!fs.existsSync(zipDir)) {
         const zip = `${zipDir}.zip`
-        run('curl', '-sSLf', '-o', zip, `https://github.com/ErfanMo77/gltf-research-scenes/releases/download/${RESEARCH_TAG}/gltf_research_scenes_glb.zip`)
-        run('unzip', '-q', zip, '-d', zipDir)
+        saveUrl(`https://github.com/ErfanMo77/gltf-research-scenes/releases/download/${RESEARCH_TAG}/gltf_research_scenes_glb.zip`, zip)
+        unpack(zip, zipDir)
         fs.rmSync(zip)
     }
     const scenes = path.join(zipDir, 'gltf_research_scenes/scenes')
