@@ -705,6 +705,12 @@ check "/api/v1/catalog/assets/$S/big" "[(p['name'],p['role']) for p in d['parts'
 # the parts across assets: by kind and role, of ok assets, by asset, with the asset's label and licence; paged
 check "/api/v1/catalog/parts?kind=texture&role=normal&asset=$S/big&count=1" "[(p['asset'],p['name']) for p in d['items']]==[('$S/big','stone_nor'),('$S/big','wood_nor')] and d['total']==2 and d['items'][0]['asset_label']=='Big' and d['items'][0]['license']=='CC-BY-NC-4.0' and d['items'][0]['asset_kind']=='model'" "parts: by kind, role and asset, with the asset's label and licence"
 check "/api/v1/catalog/parts?role=normal&asset=$S/broken" "d['items']==[]" "parts: not of a broken asset (status ok by default)"
+# the list's filters on a part's asset (the Textures tab of /catalog): source, the licence's terms, tags (all of them)
+check "/api/v1/catalog/parts?role=normal&source=$S" "[(p['asset'],p['name']) for p in d['items']]==[('$S/big','stone_nor'),('$S/big','wood_nor'),('$S/small','wood_nor')]" "parts: source, on the part's asset"
+check "/api/v1/catalog/parts?role=normal&source=$S&commercial=1&attribution=0" "[(p['asset'],p['name']) for p in d['items']]==[('$S/small','wood_nor')]" "parts: the licence's terms (commercial, no credit) leave out a CC-BY-NC model's"
+check "/api/v1/catalog/parts?role=normal&source=$S&tag=high" "[p['asset'] for p in d['items']]==['$S/big','$S/big']" "parts: a tag of the asset"
+check "/api/v1/catalog/parts?role=normal&source=$S&tag=style:cycladic&tag=low" "[p['asset'] for p in d['items']]==['$S/small']" "parts: every tag given"
+[ "$(code "$A/api/v1/catalog/parts?source=Bad%20Source")" = "400" ] && [ "$(code "$A/api/v1/catalog/parts?commercial=2")" = "400" ] && ok "parts: a bad source or commercial -> 400" || bad "parts: bad filters"
 check "/api/v1/catalog/parts?role=normal&asset=$S/broken&status=broken" "[p['name'] for p in d['items']]==['broken_nor']" "parts: status=broken"
 check "/api/v1/catalog/parts?asset=$S/big&q=stone" "[p['name'] for p in d['items']]==['stone_nor']" "parts: q in the name"
 N=""; CUR=""; for i in 1 2 3; do

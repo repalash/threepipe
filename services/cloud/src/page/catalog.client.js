@@ -417,7 +417,8 @@ async function moreParts(token) {
     el('pmore').innerHTML = skeletons(phone.matches ? 2 : 5)
     try {
         const first = !partsPage.started
-        const {items, next, total} = await api('parts', {kind: 'texture', q: S.q, limit: PAGE, cursor: partsPage.next, ...first ? {count: 1} : {}})
+        // the page's filters, on each texture's model: its source, licence and tags
+        const {items, next, total} = await api('parts', {kind: 'texture', q: S.q, source: S.source, tag: S.tag, ...LICENCES[S.license]?.params, limit: PAGE, cursor: partsPage.next, ...first ? {count: 1} : {}})
         if (token !== grid.token || !el('pgrid')) return
         partsPage.started = true; partsPage.next = next
         el('pgrid').insertAdjacentHTML('beforeend', items.map(partCard).join(''))

@@ -23,7 +23,7 @@ export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PAR
  *                                                     of them, not_tag: none of them); count=1 adds the number of matches
  *   GET    /api/v1/catalog/assets/<source>/<name>     → the card with source_url, metadata, files, tags, parts and links
  *   GET    /api/v1/catalog/assets/<source>/<name>/files → {files}
- *   GET    /api/v1/catalog/parts?kind&role&asset&q&status&cursor&limit&count → {items: [part], next, total?}: what is inside
+ *   GET    /api/v1/catalog/parts?kind&role&asset&q&source&commercial&attribution&tag&status&cursor&limit&count → {items: [part], next, total?}: what is inside
  *                                                     the assets' files (the textures of the models), across assets
  *   GET    /api/v1/catalog/tags?prefix&kind&source&status&order&limit → {items: [{tag, n}], facets}: the tags in use with
  *                                                     their number of assets, and the facets' vocabulary
@@ -282,7 +282,7 @@ export const CATALOG_QUERIES = {ASSET_SQL, FILES_SQL, TAGS_SQL, PARTS_SQL, LINKS
  * (ok by default), by asset in the order written; a page continues after the last part's (asset, rowid). Exported to
  * check its query plans (README.md, The catalog's queries).
  */
-export function partsQuery(q: (k: string) => string | undefined, status = q('status') ?? 'ok') {
+export function partsQuery(q: (k: string) => string | undefined, all: (k: string) => string[] = () => [], status = q('status') ?? 'ok') {
     const kind = q('kind') ?? 'texture', role = q('role'), asset = q('asset'), text = q('q')?.trim()
     if (!(PART_KINDS as readonly string[]).includes(kind)) throw bad(`kind: one of ${PART_KINDS.join(', ')}`)
     const limitText = q('limit')
@@ -301,6 +301,29 @@ export function partsQuery(q: (k: string) => string | undefined, status = q('sta
     if (text) {
         if (text.length > Q_MAX) throw bad(`q: at most ${Q_MAX} characters`)
         where.push('p.name LIKE ? ESCAPE \'\\\''); params.push(like(text))
+    }
+    // the asset list's filters, on the part's asset: its source, its licence's terms and its tags (all of them), so a
+    // page's filters narrow the parts the way they narrow the assets
+    const source = q('source'), commercial = q('commercial'), attribution = q('attribution')
+    if (source) {
+        if (!SOURCE.test(source)) throw bad('source: a source name, like threepipe or poly-haven')
+        where.push('a.source = ?'); params.push(source)
+    }
+    if (commercial !== undefined) {
+        if (!['0', '1', 'unknown'].includes(commercial)) throw bad('commercial: 1, 0 or unknown')
+        where.push(commercial === 'unknown' ? 'a.commercial IS NULL' : 'a.commercial = ?')
+        if (commercial !== 'unknown') params.push(Number(commercial))
+    }
+    if (attribution !== undefined) {
+        if (!['0', '1'].includes(attribution)) throw bad('attribution: 1 or 0')
+        where.push('a.attribution = ?'); params.push(Number(attribution))
+    }
+    const tags = queryTags(all('tag'), 'tag')
+    if (tags.length === 1) {
+        where.push('p.asset IN (SELECT asset FROM threepipe_asset_tags WHERE tag = ?)'); params.push(tags[0])
+    } else if (tags.length) {
+        where.push('p.asset IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (SELECT value FROM json_each(?)) GROUP BY asset HAVING COUNT(*) = ?)')
+        params.push(JSON.stringify(tags), tags.length)
     }
     const from = 'threepipe_asset_parts p JOIN threepipe_assets a ON a.key = p.asset'
     const countSql = `SELECT COUNT(*) AS n FROM ${from} WHERE ${where.join(' AND ')}`
@@ -425,7 +448,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     /** What is inside the assets' files, across assets: e.g. every normal map (kind=texture&role=normal), with its asset */
     app.get('/api/v1/catalog/parts', async c => {
         const status = await statusFilter(c)
-        const {sql, params, limit, countSql, countParams} = partsQuery(k => c.req.query(k), status)
+        const {sql, params, limit, countSql, countParams} = partsQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status)
         const db = c.env.PRIMARY_DB
         const count = c.req.query('count') === '1'
         const [list, total] = count
