@@ -1037,12 +1037,19 @@ async function* cgbookcase() {
         const base = t.title.replace(/[^A-Za-z0-9]/g, '')
         const name = slugOf(t.title.toLowerCase().replace(/\s+/g, '-'))
         const dir = path.join(args.src, 'cgbookcase', base)
-        let files
+        let files, image
         try {
             const headers = {'User-Agent': 'Mozilla/5.0', Referer: `${CGBOOKCASE}/`}
-            // <Name>_1K.zip, or another name its page gives (BrickWall29_MR_4K.zip: then <that name>_1K.zip)
+            // <Name>_1K.zip, or another name its page gives (BrickWall29_MR_4K.zip: then <that name>_1K.zip), or a single
+            // image its page links (Tree01%2FTree01_3K.png: Tree01/Tree01_1K.png, a photo or a decal)
             let zip = await download(`https://cgbookcase-volume.b-cdn.net/t/${base}_1K.zip`, path.join(dir, `${base}_1K.zip`), headers).catch(e => e)
             if (zip instanceof Error) {
+                const pageHtml = await (await fetch(`${CGBOOKCASE}/textures/${name}`, {headers: {'User-Agent': 'Mozilla/5.0'}})).text()
+                const png = pageHtml.match(/thanks\?t=([A-Za-z0-9_%-]+?)_\d+K\.png/)?.[1]
+                if (png) image = await download(`https://cgbookcase-volume.b-cdn.net/t/${decodeURIComponent(png)}_1K.png`, path.join(dir, `${base}_1K.png`), headers)
+            }
+            if (image) files = [image]
+            else if (zip instanceof Error) {
                 const pageHtml = await (await fetch(`${CGBOOKCASE}/textures/${name}`, {headers: {'User-Agent': 'Mozilla/5.0'}})).text()
                 const named = pageHtml.match(/thanks\?t=([A-Za-z0-9_-]+?)_\d+K\.zip/)?.[1] ?? base
                 // the page's name, then its words capitalised: the files are 3DCubeTiles01_MR, NetCurtain01Small_MR where the
@@ -1055,9 +1062,11 @@ async function* cgbookcase() {
                 }
                 if (zip instanceof Error) throw zip
             }
-            const unpacked = path.join(dir, 'unzipped')
-            if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
-            files = fs.readdirSync(unpacked).filter(f => /\.(png|jpe?g)$/i.test(f)).map(f => path.join(unpacked, f))
+            if (!image) {
+                const unpacked = path.join(dir, 'unzipped')
+                if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
+                files = fs.readdirSync(unpacked).filter(f => /\.(png|jpe?g)$/i.test(f)).map(f => path.join(unpacked, f))
+            }
         } catch (e) {
             failed.push({source: 'cgbookcase', name, error: String(e.message ?? e).slice(0, 140)})
             continue
@@ -1072,11 +1081,12 @@ async function* cgbookcase() {
         const common = {source: 'cgbookcase', name, label: t.title, license: 'CC0-1.0',
             authors: [{name: 'cgbookcase', role: 'author', kind: 'organisation', url: CGBOOKCASE}],
             source_url: `${CGBOOKCASE}/textures/${name}`, links: []}
-        if (!String(t.oneType).startsWith('pbr')) {
-            const file = byMap.BaseColor ?? files[0]
+        // a plain photo or design, or a set whose download is one image (a decal: droplets, stains, fingerprints): a texture
+        if (image || !String(t.oneType).startsWith('pbr')) {
+            const file = image ?? byMap.BaseColor ?? files[0]
             if (!file) continue
             yield {...common, kind: 'texture', tags: [...tags, t.oneType], file, images: [{file, label: 'the texture'}], sourceThumb: true,
-                changes: "the 1K image of cgbookcase's zip, as it is"}
+                changes: image ? "cgbookcase's 1K image, as it is" : "the 1K image of cgbookcase's zip, as it is"}
             continue
         }
         // the maps, in their own a/ folder: the material file names their URLs
