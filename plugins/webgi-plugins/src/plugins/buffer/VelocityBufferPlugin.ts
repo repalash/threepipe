@@ -28,7 +28,6 @@ import {
     TextureDataType,
     ThreeViewer,
     onChange,
-    serialize,
     uiFolderContainer,
     uiImage,
     uiSlider,
@@ -67,11 +66,11 @@ export class VelocityBufferPlugin
     /**
      * Debug: a split of the screen at this x (0 to 1, 0 is off). Left of it the buffer holds the camera's motion only,
      * as if there were no velocity buffer, so TAA and the screen-space reflections and GI smear moving objects there;
-     * right of it, the full motion. Off (0), the shader is as without it.
+     * right of it, the full motion. Off (0), the shader is as without it. Not saved with the plugin's settings.
      */
     @uiSlider('Split', [0, 1], 0.01, {tags: ['debug']})
     @onChange(VelocityBufferPlugin.prototype._splitChanged)
-    @serialize() split = 0
+    split = 0
 
     protected _splitChanged() {
         const m = this.material, on = this.split > 0

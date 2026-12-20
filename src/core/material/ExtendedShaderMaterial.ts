@@ -20,7 +20,7 @@ import {IMaterialEventMap, IMaterialUserData} from '../IMaterial'
 export class ExtendedShaderMaterial<TE extends IMaterialEventMap = IMaterialEventMap> extends ShaderMaterial2<TE & IMaterialEventMap> {
     declare ['constructor']: (typeof ExtendedShaderMaterial) & (typeof ShaderMaterial2)
 
-    textures: {colorSpace: ColorSpace, id: string}[] = []
+    textures: {colorSpace: ColorSpace, id: string, isVideoTexture?: boolean}[] = []
 
     declare userData: IMaterialUserData
 
@@ -56,8 +56,9 @@ export class ExtendedShaderMaterial<TE extends IMaterialEventMap = IMaterialEven
             const t = this.uniforms[textureID]?.value
             if (t) {
                 this._setUniformTexSize(this.uniforms[textureID + 'Size'], t.image)
-                if (t.colorSpace !== item.colorSpace) {
+                if (t.colorSpace !== item.colorSpace || !!t.isVideoTexture !== !!item.isVideoTexture) {
                     item.colorSpace = t.colorSpace
+                    item.isVideoTexture = !!t.isVideoTexture
                     this.needsUpdate = true
                 }
             }
@@ -69,7 +70,7 @@ export class ExtendedShaderMaterial<TE extends IMaterialEventMap = IMaterialEven
     onBeforeCompile(s: WebGLProgramParametersWithUniforms, renderer: WebGLRenderer) {
         const pars = '\n' + this.textures
             .map(t=>`uniform sampler2D ${t.id}; \n`
-                    + getTexelDecoding(t.id ?? 'input', t.colorSpace)).join('\n')
+                    + getTexelDecoding(t.id ?? 'input', t.colorSpace, t.isVideoTexture)).join('\n')
 
         if (s.fragmentShader.includes('#include <encodings_pars_fragment>')) {
             s.fragmentShader = shaderReplaceString(s.fragmentShader, '#include <encodings_pars_fragment>', pars, {append: true})
@@ -82,7 +83,7 @@ export class ExtendedShaderMaterial<TE extends IMaterialEventMap = IMaterialEven
     }
 
     customProgramCacheKey(): string {
-        return super.customProgramCacheKey() + this.textures.map(t=>t.id + t.colorSpace).join(';')
+        return super.customProgramCacheKey() + this.textures.map(t=>t.id + t.colorSpace + (t.isVideoTexture ? 'v' : '')).join(';')
     }
 
 }

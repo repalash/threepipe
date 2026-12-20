@@ -295,13 +295,27 @@ const deleteKeys = async(bucket: R2Bucket, keys: string[]) => {
     for (let i = 0; i < keys.length; i += 1000) await bucket.delete(keys.slice(i, i + 1000))
 }
 
+/** `deleted_reason` of the rows a new id writes in its batch (step 2): the old objects, still read by its step 3. */
+const NEW_ID_RUNNING = 'new id: running'
+/** `deleted_reason` of those rows once the new id no longer reads them: their objects only wait to be deleted. */
+const NEW_ID_PENDING = 'new id: the old object is not deleted yet'
+/** How long the rows of a new id that stopped without settling them (the Worker ended) keep the item locked. */
+const NEW_ID_LOCK_MS = 10 * 60_000
+
 /**
  * Old objects a new id could not delete yet (rows of the item marked `deleted_at`, maybe still shared): deleted before
  * anything else changes the item's files (a visibility change, a new id). R2 failing again stops the request there.
+ * While a new id still copies from them (rows `NEW_ID_RUNNING`, younger than `NEW_ID_LOCK_MS`), they are its sources:
+ * the request gets a 409 instead, and nothing changes. The rows are in the batch that gives the item its new id, so a
+ * request that finds the item under the new id also finds them.
  */
 async function purgePending(c: Context<CloudEnv>, item: Item) {
-    const {results} = await c.env.PRIMARY_DB.prepare('SELECT path FROM files WHERE item_id = ? AND deleted_at IS NOT NULL').bind(item.id).all<{path: string}>()
+    const {results} = await c.env.PRIMARY_DB.prepare('SELECT path, deleted_at, deleted_reason FROM files WHERE item_id = ? AND deleted_at IS NOT NULL')
+        .bind(item.id).all<{path: string, deleted_at: string, deleted_reason: string | null}>()
     if (!results.length) return
+    const since = new Date(Date.now() - NEW_ID_LOCK_MS).toISOString()
+    if (results.some(r => r.deleted_reason === NEW_ID_RUNNING && r.deleted_at > since))
+        throw new HTTPException(409, {message: 'the item is getting a new id; try again in a moment'})
     await deleteKeys(c.env.CLOUD_BUCKET, results.map(r => r.path))
     await c.env.PRIMARY_DB.prepare('DELETE FROM files WHERE item_id = ? AND deleted_at IS NOT NULL').bind(item.id).run()
 }
@@ -314,16 +328,16 @@ async function itemFiles(c: Context<CloudEnv>, item: Item) {
 
 
 /**
- * Copies `from` to `to` for the item `itemId` (a try again on a failure). → the etag of the object it copied, null when
- * there is no object at `from`, undefined when the copy failed.
+ * Copies `from` to `to` for the item `itemId` (a try again on a failure). → the etag and the version (`uploaded`, as
+ * writeFile writes it in the row) of the object it copied, null when there is no object at `from`, undefined when the copy failed.
  */
-async function copyObject(c: Context<CloudEnv>, from: string, to: string, itemId: string): Promise<string | null | undefined> {
+async function copyObject(c: Context<CloudEnv>, from: string, to: string, itemId: string): Promise<{etag: string, version: string} | null | undefined> {
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
             const obj = await c.env.CLOUD_BUCKET.get(from)
             if (!obj) return null
             await c.env.CLOUD_BUCKET.put(to, obj.body, {httpMetadata: obj.httpMetadata, customMetadata: {...obj.customMetadata, item: itemId}})
-            return obj.etag
+            return {etag: obj.etag, version: obj.uploaded.toISOString()}
         } catch { /* once more */ }
     }
     return undefined
@@ -610,47 +624,74 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         await purgePending(c, item)
         const {results: rows} = await db.prepare('SELECT path FROM files WHERE item_id = ?').bind(item.id).all<{path: string}>()
         // 1. The objects first, under the new id: until every one is there the item does not change (a failure leaves it as it was).
-        const copied = new Map<string, string>() // file → the etag of the object copied
+        const copied = new Map<string, {etag: string, version: string}>() // file → the object copied
         for (const {path} of rows) {
             const rel = path.slice(oldBase.length)
-            const etag = await copyObject(c, path, newBase + rel, id)
-            if (etag === undefined) {
+            const obj = await copyObject(c, path, newBase + rel, id)
+            if (obj === undefined) {
                 await deleteKeys(bucket, [...copied.keys()].map(r => newBase + r))
                 throw new HTTPException(503, {message: 'a file could not be copied; the item did not change, try again'})
             }
-            if (etag) copied.set(rel, etag)
+            if (obj) copied.set(rel, obj)
         }
         // 2. D1 in one batch: the item and its rows take the new id. An upload to the old id that registers after this
         // cleans up after itself (writeFile) and gets a 409. (No row has `deleted_at` now: step 0.)
+        // In the same batch, the objects that must go are kept as rows of the item marked `deleted_at` (not listed, not
+        // counted in the quota): the old object of each file, and the copies made in 1 that no file has (deleted while 1
+        // ran). They are `NEW_ID_RUNNING` until step 3 has read the old objects: a visibility change or another new id
+        // of the item (purgePending) would delete them, so it gets a 409 until then. When anything after this batch
+        // fails (an R2 read, a copy, the visibility, the deletes), the rows stay, and deleting the item or the next new
+        // id removes the objects, so the old links do not stay readable for good.
+        const at = new Date().toISOString()
         const [, moved] = await db.batch([
             db.prepare('UPDATE drive_items SET id = ? WHERE id = ?').bind(id, item.id),
-            db.prepare('UPDATE files SET item_id = ?1, path = ?2 || substr(path, ?3) WHERE item_id = ?4 RETURNING path').bind(id, newBase, oldBase.length + 1, item.id),
-        ]) as D1Result<{path: string}>[]
-        // 3. A file an upload replaced or added while 1 ran (it registered before 2) is copied again: its old object is newer.
-        const rels = moved.results.map(r => r.path.slice(newBase.length))
+            db.prepare('UPDATE files SET item_id = ?1, path = ?2 || substr(path, ?3) WHERE item_id = ?4 RETURNING path, version').bind(id, newBase, oldBase.length + 1, item.id),
+            db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
+                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', ?3 || substr(path, ?4), 0, ?5, ?6, ?7 FROM files WHERE item_id = ?5 AND deleted_at IS NULL
+                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, oldBase, newBase.length + 1, id, at, NEW_ID_RUNNING),
+            db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
+                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', value, 0, ?3, ?4, ?5 FROM json_each(?6) WHERE true
+                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, id, at, NEW_ID_RUNNING, JSON.stringify([...copied.keys()].map(r => newBase + r))),
+        ]) as D1Result<{path: string, version: string | null}>[]
+        // The rows of 2 that step 4 deleted the objects of go; the others (R2 failed, a file not copied again) become
+        // `NEW_ID_PENDING`, for the next delete, visibility change or new id. Also when this request fails before 4, so
+        // the item is not locked longer than this request (a Worker that ends here leaves them to NEW_ID_LOCK_MS).
+        let deleted: string[] = []
+        const settle = () => db.batch([
+            db.prepare('DELETE FROM files WHERE item_id = ?1 AND deleted_reason = ?2 AND path IN (SELECT value FROM json_each(?3))').bind(id, NEW_ID_RUNNING, JSON.stringify(deleted)),
+            db.prepare('UPDATE files SET deleted_reason = ?1 WHERE item_id = ?2 AND deleted_reason = ?3').bind(NEW_ID_PENDING, id, NEW_ID_RUNNING),
+        ]).catch(e => logError('new id: rows of the old objects not settled; the item stays locked until they expire', {item: id, error: String(e)}))
         const failed: string[] = []
-        for (const rel of rels) {
-            const now = await bucket.head(oldBase + rel)
-            if (now && now.etag !== copied.get(rel) && await copyObject(c, oldBase + rel, newBase + rel, id) === undefined) failed.push(rel)
-        }
-        // The copies carry the visibility their objects had in 1; a visibility change that ended before 2 changed only the
-        // old objects (and the row, which moved): the new ones take the item's visibility now. Without it, an unshare
-        // during 1 leaves a private item whose new unsigned URLs still work.
-        const now = await db.prepare('SELECT visibility FROM drive_items WHERE id = ?').bind(id).first<{visibility: Visibility}>()
-        await followItem(c, id, rels.filter(rel => !failed.includes(rel)).map(rel => newBase + rel), now?.visibility)
-        // 4. The old objects go, but those of files not copied again; copies of files deleted while 1 ran go too.
-        //    When R2 fails here, the keys left are kept as rows of the item marked `deleted_at` (not listed, not counted in the
-        //    quota): deleting the item or the next new id removes them, so the old links do not stay readable for good.
-        const keep = new Set(failed), kept = new Set(rels)
-        const stale = [...rels.filter(r => !keep.has(r)).map(r => oldBase + r), ...[...copied.keys()].filter(r => !kept.has(r)).map(r => newBase + r)]
+        const rels = moved.results.map(r => r.path.slice(newBase.length))
         try {
-            await deleteKeys(bucket, stale)
-        } catch (e) {
-            await db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
-                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', value, 0, ?3, ?4, 'new id: the old object is not deleted yet' FROM json_each(?5) WHERE true
-                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, id, new Date().toISOString(), JSON.stringify(stale)).run()
-            logError('new id: old objects not deleted; kept as pending rows', {item: id, keys: stale.length, error: String(e)})
-            throw new HTTPException(503, {message: `the item has the new id ${id}, but its old files could not be deleted yet; they go when you delete the item or change its id again`})
+            // 3. A file an upload replaced or added while 1 ran (it registered before 2) is copied again: its old object is newer.
+            //    No old object: right only when the copy of 1 is the version the row has (an upload that replaced it after 2
+            //    got a 409 and deleted its bytes); else the bytes the row has are gone, and the file is reported, not skipped.
+            for (const {path, version} of moved.results) {
+                const rel = path.slice(newBase.length), was = copied.get(rel)
+                const now = await bucket.head(oldBase + rel)
+                if (now ? now.etag !== was?.etag && await copyObject(c, oldBase + rel, newBase + rel, id) === undefined
+                    : !was || (version !== null && version !== was.version)) failed.push(rel)
+            }
+            // The copies carry the visibility their objects had in 1; a visibility change that ended before 2 changed only the
+            // old objects (and the row, which moved): the new ones take the item's visibility now. Without it, an unshare
+            // during 1 leaves a private item whose new unsigned URLs still work.
+            const now = await db.prepare('SELECT visibility FROM drive_items WHERE id = ?').bind(id).first<{visibility: Visibility}>()
+            await followItem(c, id, rels.filter(rel => !failed.includes(rel)).map(rel => newBase + rel), now?.visibility)
+            // 4. The old objects go, but those of files not copied again; copies of files deleted while 1 ran go too. Then
+            //    their rows (settle). When R2 fails here, the rows stay (see 2). The old object of a file not copied again
+            //    keeps its row: it goes with the next delete or new id, so its old link does not stay readable for good either.
+            const keep = new Set(failed), kept = new Set(rels)
+            const stale = [...rels.filter(r => !keep.has(r)).map(r => oldBase + r), ...[...copied.keys()].filter(r => !kept.has(r)).map(r => newBase + r)]
+            try {
+                await deleteKeys(bucket, stale)
+            } catch (e) {
+                logError('new id: old objects not deleted; kept as pending rows', {item: id, keys: stale.length, error: String(e)})
+                throw new HTTPException(503, {message: `the item has the new id ${id}, but its old files could not be deleted yet; they go when you delete the item or change its id again`})
+            }
+            deleted = stale
+        } finally {
+            await settle()
         }
         if (failed.length) {
             logError('new id: files changed during the change were not copied again; their old objects stay', {item: id, from: oldBase, to: newBase, files: failed})

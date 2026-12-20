@@ -4,11 +4,11 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
-## [0.12.0-r187.1] - 2026-12-05
+## [0.12.0-r187.1] - 2026-12-15
 
 Was 0.11.0-r187.1 (not published), which sorts below the released 0.11.0.
 
-Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.8.0-r187.1: the changes listed under [Unreleased] below.
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.8.0-r187.1: the changes listed under [Unreleased] below. Its peer range is `threepipe >=0.8.0-r187.1`: the image input bakes normal maps with the core's `bakeNormalScaleSign`, which earlier cores do not have.
 
 ## [Unreleased]
 
@@ -92,5 +92,5 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/tweakpane
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/tweakpane
 [0.8.1]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-tweakpane-0.8.1

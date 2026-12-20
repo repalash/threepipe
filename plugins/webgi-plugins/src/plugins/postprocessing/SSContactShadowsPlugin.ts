@@ -105,6 +105,13 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
         let chunk = ShaderChunk.shadowmap_pars_fragment
         for (const sampler of ['sampler2DShadow', 'sampler2D'])
             chunk = shaderReplaceString(chunk, signature(sampler), `${start(sampler)}\n`, {replaceAll: true})
+        // three.js r187's getSunShadow calls getShadow for each cascade: it gets the light direction too
+        if (chunk.includes('float getSunShadow(')) {
+            chunk = shaderReplaceString(chunk, '\t\t\tSunLightShadow sunLightShadow,\n\t\t\tint shadowIndex\n\t\t) {',
+                '\t\t\tSunLightShadow sunLightShadow,\n\t\t\tint shadowIndex,\n\t\t\tvec3 lightDirection\n\t\t) {')
+            chunk = shaderReplaceString(chunk, '\t\t\t\t\t\tsunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition\n\t\t\t\t\t);',
+                '\t\t\t\t\t\tsunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition,\n\t\t\t\t\t\tlightDirection\n\t\t\t\t\t);')
+        }
         const pointShadow = chunk.indexOf('float getPointShadow(')
         const end = pointShadow < 0 ? chunk.length : pointShadow
         return chunk.slice(0, end).replaceAll('return mix( 1.0, shadow, shadowIntensity );', 'return mix( 1.0, min(shadow, state.z), shadowIntensity );') + chunk.slice(end)
@@ -173,6 +180,12 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
                 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ], directLight.direction ) : 1.0;',
                 {replaceAll: true})
 
+            if (shader.fragmentShader.includes('getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX )'))
+                shader.fragmentShader = shaderReplaceString(shader.fragmentShader,
+                    'getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX )',
+                    'getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX, directLight.direction )',
+                    {replaceAll: true})
+
             // todo: point light?
             // const rsL = ''
             // const lsL = 'directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotShadowCoord[ i ], directLight.direction ) : 1.0;'
@@ -207,6 +220,7 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
         computeCacheKey: (_: PhysicalMaterial) => {
             return this.isDisabled() ? '0' : '1'
         },
+        ownedDefines: () => [...Object.keys(this._defines), 'SSCS_ENABLED'], // set in onObjectRender
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial
         },
