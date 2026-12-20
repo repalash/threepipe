@@ -503,6 +503,32 @@ function ParserState() {
 
 //
 
+/**
+ * A material for a line or points object from the one its MTL gives: kept when it is a LineBasicMaterial / PointsMaterial
+ * already, else a new one with its common properties (opacity, transparent, side, ...) and colour, a points material at
+ * size 10 (no attenuation) with its map. One conversion for a line/points object and for the lines and points next to an
+ * object's faces (sideGeometry_).
+ */
+function lineOrPointsMaterial( material, isLine ) {
+
+    if ( isLine ) {
+
+        if ( material instanceof LineBasicMaterial ) return material;
+        const line = new LineBasicMaterial();
+        Material.prototype.copy.call( line, material );
+        line.color.copy( material.color );
+        return line;
+
+    }
+    if ( material instanceof PointsMaterial ) return material;
+    const points = new PointsMaterial( { size: 10, sizeAttenuation: false } );
+    Material.prototype.copy.call( points, material );
+    points.color.copy( material.color );
+    points.map = material.map;
+    return points;
+
+}
+
 class OBJLoader2 extends Loader implements ILoader{
 
     constructor( manager ) {
@@ -889,22 +915,7 @@ class OBJLoader2 extends Loader implements ILoader{
                         material = loadedMaterials[i][mi];
 
                         // mtl etc. loaders probably can't create line materials correctly, copy properties to a line material.
-                        if ( isLine && material && ! ( material instanceof LineBasicMaterial ) ) {
-
-                            const materialLine = new LineBasicMaterial();
-                            Material.prototype.copy.call( materialLine, material );
-                            materialLine.color.copy( material.color );
-                            material = materialLine;
-
-                        } else if ( isPoints && material && ! ( material instanceof PointsMaterial ) ) {
-
-                            const materialPoints = new PointsMaterial( { size: 10, sizeAttenuation: false } );
-                            Material.prototype.copy.call( materialPoints, material );
-                            materialPoints.color.copy( material.color );
-                            materialPoints.map = material.map;
-                            material = materialPoints;
-
-                        }
+                        if ( ( isLine || isPoints ) && material ) material = lineOrPointsMaterial( material, isLine );
 
                     }
 
@@ -999,16 +1010,11 @@ class OBJLoader2 extends Loader implements ILoader{
                         .filter( g => g.count > 0 );
                     const sideMaterials = await Promise.all( groups.map( async g => {
 
+                        // the same as a line/points object's material above: the MTL's, converted (lineOrPointsMaterial), else a
+                        // plain one with the name
                         const source = mtlMaterials ? await mtlMaterials.create( g.name ) : undefined;
-                        // the common properties (opacity, transparent, side, ...) and the colour; a points material keeps its map
+                        if ( source ) return lineOrPointsMaterial( source, Kind === LineSegments );
                         const material = Kind === LineSegments ? new LineBasicMaterial() : new PointsMaterial( { size: 1, sizeAttenuation: false } );
-                        if ( source ) {
-
-                            Material.prototype.copy.call( material, source );
-                            if ( source.color ) material.color.copy( source.color );
-                            if ( Kind === Points ) material.map = source.map || null;
-
-                        }
                         material.name = g.name;
                         material.vertexColors = side.colors.length > 0;
                         return material;

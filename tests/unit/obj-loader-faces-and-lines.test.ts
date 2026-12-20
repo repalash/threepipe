@@ -4,7 +4,7 @@
  * one loose edge (Quaternius's furniture) showed nothing.
  */
 import {describe, expect, it} from 'vitest'
-import {BufferGeometry, LineSegments, LoadingManager, Mesh, MeshPhongMaterial, Points} from 'three'
+import {BufferGeometry, LineSegments, LoadingManager, Mesh, MeshPhongMaterial, Points, PointsMaterial} from 'three'
 import {OBJLoader2} from '../../src/assetmanager/import/OBJLoader2'
 
 const parse = (text: string) => new OBJLoader2(new LoadingManager()).parse(text)
@@ -82,5 +82,22 @@ describe('OBJLoader2 faces and lines in one object', () => {
         const group = await withMaterials().parse(`${quad}usemtl A\nf 1 2 3\nusemtl B\nl 2 4\n`)
         expect(hex(group.children.find(c => c instanceof Mesh))).toBe(0xff0000)
         expect(hex(group.children.find(c => c instanceof LineSegments))).toBe(0x0000ff)
+    })
+
+    it('points next to faces get the same material as a points object: size 10 from an MTL material (Codex)', async() => {
+        const group = await withMaterials().parse(`${quad}usemtl A\nf 1 2 3\np 4\n`)
+        const pts = group.children.find(c => c instanceof Points) as Points
+        const only = (await withMaterials().parse(`${quad}usemtl A\np 4\n`)).children[0] as Points
+        expect((pts.material as any).size).toBe(10)
+        expect((pts.material as any).size).toBe((only.material as any).size)
+        expect((pts.material as any).color.getHex()).toBe(0xff0000)
+    })
+
+    it('a PointsMaterial from the material library is kept as it is', async() => {
+        const given = new PointsMaterial({size: 4, color: 0x00ff00})
+        const loader = new OBJLoader2(new LoadingManager())
+        loader.setMaterials({create: async() => given, preload: async() => undefined, materialsInfo: {P: {}}} as any)
+        const group = await loader.parse(`${quad}usemtl P\nf 1 2 3\np 4\n`)
+        expect((group.children.find(c => c instanceof Points) as Points).material).toBe(given)
     })
 })
