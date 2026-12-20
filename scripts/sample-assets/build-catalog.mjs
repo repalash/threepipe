@@ -66,7 +66,7 @@ const FILES = 'https://files.threepipe.org'
 // Rooms the camera test gets wrong: seen from inside (with no camera in the file), and turned only a little (with one,
 // outside the bounds of an open box, where a full turn shows its back).
 const INSIDE = new Set(['Sponza', 'sponza-ssgi-ssr', 'cornell-box', 'cornell-caustic', 'house', 'veach-ajar', 'veach-bidir', 'veach-mis'])
-const MAX_BYTES = 90 * 1024 * 1024 // the cloud's upload limit (services/cloud/src/limits.ts)
+const MAX_BYTES = 1024 * 1024 * 1024 // the largest file the cloud takes, in parts over 90 MB (UPLOAD_FILE_MAX_BYTES, services/cloud/src/limits.ts)
 
 /**
  * The views of a model, in the file's coordinates: its cameras, or a view from inside for a room with none. The first is
