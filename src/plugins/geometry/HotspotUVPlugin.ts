@@ -24,6 +24,12 @@ interface GeometryData {
     attributes: Record<string, BufferAttribute | InterleavedBufferAttribute>
     morphAttributes: Record<string, (BufferAttribute | InterleavedBufferAttribute)[]>
     groups: {start: number, count: number, materialIndex?: number}[]
+    /**
+     * `type` and `parameters` of a three.js primitive (BoxGeometry...). A mapped geometry is a plain BufferGeometry:
+     * `toJSON` writes the `parameters` of a primitive instead of its attributes, so it would load back unmapped.
+     */
+    type: string
+    parameters?: Record<string, any>
 }
 
 /**
@@ -325,6 +331,8 @@ function getGeometryData(geometry: BufferGeometry): GeometryData {
         attributes: {...geometry.attributes},
         morphAttributes: {...geometry.morphAttributes},
         groups: geometry.groups.map(g => ({...g})),
+        type: geometry.type,
+        parameters: (geometry as any).parameters,
     }
 }
 
@@ -338,5 +346,8 @@ function setGeometryData(geometry: IGeometry, data: GeometryData) {
     geometry.setIndex(data.index)
     geometry.clearGroups()
     for (const g of data.groups) geometry.addGroup(g.start, g.count, g.materialIndex)
+    ;(geometry as {type: string}).type = data.type
+    if (data.parameters) (geometry as any).parameters = data.parameters
+    else delete (geometry as any).parameters
     geometry.setDirty?.()
 }
