@@ -259,14 +259,17 @@ let facetValues = null
 const facetCache = new Map()
 const closed = new Set(), expanded = new Set()
 function loadFacets() {
-    const key = S.kind + '\u0001' + S.source
+    // the Textures tab also lists the textures inside models and materials, narrowed by their models' and materials' tags:
+    // its facets are every kind's (a source can have textured models and no texture assets)
+    const kind = S.kind === 'texture' ? '' : S.kind
+    const key = kind + '\u0001' + S.source
     const got = facetCache.get(key)
     if (got) { if (got !== facetValues) { facetValues = got; drawFilters() } return }
     const values = {}
     facetCache.set(key, values)
-    Promise.all(FACET_ORDER.map(f => api('tags', {prefix: f + ':', kind: S.kind, source: S.source, limit: 1000})
+    Promise.all(FACET_ORDER.map(f => api('tags', {prefix: f + ':', kind, source: S.source, limit: 1000})
         .then(({items}) => { values[f] = items.map(t => [t.tag, t.n]) }, () => undefined)))
-        .then(() => { if (key === S.kind + '\u0001' + S.source) { facetValues = values; drawFilters() } })
+        .then(() => { if (key === (S.kind === 'texture' ? '' : S.kind) + '\u0001' + S.source) { facetValues = values; drawFilters() } })
 }
 function drawFilters() {
     const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
