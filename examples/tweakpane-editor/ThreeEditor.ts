@@ -51,6 +51,7 @@ import {
     SSAAPlugin,
     SSAOPlugin,
     STLLoadPlugin,
+    TextureLoader2,
     ThreeFirstPersonControlsPlugin,
     ThreeViewer,
     TonemapPlugin,
@@ -89,6 +90,9 @@ import {ThreeGpuPathTracerPlugin} from '@threepipe/plugin-path-tracing'
 import {TimelineUiPlugin} from '@threepipe/plugin-timeline-ui'
 import {
     AnisotropyPlugin,
+    LayeredMaterialPlugin,
+    ThinFilmLayerPlugin,
+    TriplanarUVMappingPlugin,
     BloomPlugin,
     DepthOfFieldPlugin,
     OutlinePlugin,
@@ -136,6 +140,9 @@ export class ThreeEditor extends ThreeViewer {
         NoiseBumpMaterialPlugin,
         CustomBumpMapPlugin,
         AnisotropyPlugin,
+        TriplanarUVMappingPlugin,
+        ThinFilmLayerPlugin,
+        LayeredMaterialPlugin,
         new ParallaxMappingPlugin(false),
         GLTFKHRMaterialVariantsPlugin,
         VirtualCamerasPlugin,
@@ -197,7 +204,7 @@ export class ThreeEditor extends ThreeViewer {
         ['Export']: [AssetExporterPlugin, CanvasSnapshotPlugin, AWSClientPlugin, TransfrSharePlugin, AssimpJsPlugin, LoadingScreenPlugin],
         ['Configurator']: [MaterialConfiguratorPlugin, SwitchNodePlugin, GLTFKHRMaterialVariantsPlugin],
         ['Animation']: [TimelineUiPlugin, AnimationObjectPlugin, GLTFAnimationPlugin, CameraViewPlugin],
-        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
+        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
         ['Debug']: [RenderTargetPreviewPlugin, PerfPanelPlugin, DynamicImportPlugin],
     }
 
@@ -205,6 +212,7 @@ export class ThreeEditor extends ThreeViewer {
         await this.addPlugins(this.editorPlugins)
 
         KTX2LoadPlugin.SAVE_SOURCE_BLOBS = true // so that ktx files can be exported.
+        TextureLoader2.SAVE_SOURCE_BLOBS = true // so raster images (jpeg/png) export without canvas re-encode.
 
         // to show more details in the UI and allow to edit changes in title etc.
         const mat = this.getPlugin(MaterialConfiguratorPlugin)

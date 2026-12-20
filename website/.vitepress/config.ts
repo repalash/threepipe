@@ -84,6 +84,7 @@ export default defineConfig({
               {text: 'KTXLoadPlugin', link: 'plugin/KTXLoadPlugin'},
               {text: 'USDZLoadPlugin', link: 'plugin/USDZLoadPlugin'},
               {text: 'GLTFMeshOptDecodePlugin', link: 'plugin/GLTFMeshOptDecodePlugin'},
+              {text: 'TextureLoader2', link: 'plugin/TextureLoader2'},
             ],
           },
           {
@@ -122,6 +123,9 @@ export default defineConfig({
               {text: 'DepthOfFieldPlugin', link: 'plugin/DepthOfFieldPlugin'},
               {text: 'SSGIPlugin (Screen Space Global Illumination)', link: 'plugin/SSGIPlugin'},
               {text: 'AnisotropyPlugin', link: 'plugin/AnisotropyPlugin'},
+              {text: 'TriplanarUVMappingPlugin', link: 'plugin/TriplanarUVMappingPlugin'},
+              {text: 'ThinFilmLayerPlugin', link: 'plugin/ThinFilmLayerPlugin'},
+              {text: 'LayeredMaterialPlugin', link: 'plugin/LayeredMaterialPlugin'},
               {text: 'AdvancedGroundPlugin', link: 'plugin/AdvancedGroundPlugin'},
               {text: 'OutlinePlugin', link: 'plugin/OutlinePlugin'},
               {text: 'WatchHandsPlugin', link: 'plugin/WatchHandsPlugin'},

@@ -8,6 +8,10 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
+- `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin`, the material extensions of webgi v0. Files saved with them in the old WebGi editor show them again (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`), and they are saved in glTF files
+  - Triplanar mapping: the base colour, roughness, metalness, normal and bump maps are projected from the three axes, in world or object space, without UVs. Works on materials with `transmission`, which did not compile in v0, and with instanced and batched meshes
+  - Thin film: a film of changing colours over the base colour, by view angle and noise
+  - Layered: a second layer with its own colour, roughness and metalness in the cavities of a surface, found from its curvature on screen
 - `SSReflectionPlugin`: `prefilteredRoughness` (both modes): one mirror ray per pixel, and the colour at its hit read from a Gaussian mip chain of the last frame (`TransmissionBlurPass`) at the size of the reflection lobe on screen, times `prefilteredBlurScale` (default 0.5, the least error against a converged reference on a rough floor). Rough reflections have no noise, so the inline trace does not sparkle in motion and the trace pass runs only the temporal filter of its denoiser. GPU time at 1920x1080, every frame moving (Mac, ANGLE Metal, a VM GPU): watch example 14.3 ms with the denoised trace pass -> 12.1 ms prefiltered, Sponza 39.7 -> 30.8 ms; the blur chain costs 1-2 ms
 - `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
 - `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
