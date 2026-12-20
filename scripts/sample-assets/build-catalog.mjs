@@ -18,6 +18,8 @@
 //   gltf-research-scenes   https://github.com/ErfanMo77/gltf-research-scenes (licenses in each conversion.yaml)
 //   bucket                 the models already in the samples bucket (their top folder; source threepipe); the rows link to them where they are
 //   poly-haven             models picked from https://polyhaven.com (CC0): the 2k glTF packed to one GLB, textures as WebP
+//   poly-haven-models      every model of Poly Haven, from its API (CC0), the same way (--skip-existing, --drop-sources, --limit)
+//   kenney, quaternius     the makers' packs listed in kenney-kits.json and quaternius-packs.json, one row per model (--kits)
 //   lists                  hand-picked files of any format, in scripts/sample-assets/lists/*.json (the 3D Viewer's samples)
 //   poly-haven-hdris, poly-haven-materials, ambientcg-hdris, ambientcg-materials
 //                          every HDRI and material of Poly Haven and ambientCG (CC0), linked where they are: each row lists
@@ -298,8 +300,11 @@ function catalogNames(source) {
 // ---- Packs: every model of a maker's kits or packs (Kenney, Quaternius), one row each ----
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-/** The files a model uses, by the order of the formats a pack has: the GLB, else glTF, else OBJ, else FBX */
-const PACK_FORMATS = ['glb', 'gltf', 'obj', 'fbx']
+/**
+ * The files a model uses, by the order of the formats a pack has: the GLB, else glTF, else OBJ, else FBX, else 3DS (threepipe
+ * loads it with plugin-extra-importers; Quaternius's 5 Low Poly Trees has only 3DS and .blend)
+ */
+const PACK_FORMATS = ['glb', 'gltf', 'obj', 'fbx', '3ds']
 const titleOf = stem => stem.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
 
 /** The files a model file uses, relative to its folder: a glTF's buffers and images, an OBJ's MTL and its maps */
@@ -321,7 +326,7 @@ function usedFiles(file) {
         const maps = libs.flatMap(l => [...fs.readFileSync(path.join(dir, l), 'utf8').matchAll(/^\s*(?:map_\w+|bump|disp|norm)\s+(?:-\S+\s+\S+\s+)*(.+)$/gm)].map(m => m[1].trim()))
         return [...libs, ...maps]
     }
-    // FBX: the images next to it (its texture paths are absolute paths of the maker's disk; loaders find them by name)
+    // FBX, 3DS: the images next to it (their texture paths are often the maker's disk; loaders find them by name)
     return fs.readdirSync(dir).filter(f => /\.(png|jpe?g|tga)$/i.test(f))
 }
 
@@ -365,6 +370,11 @@ function* packRows({source, list, tags, author, sourceUrl}) {
         const all = fs.readdirSync(path.join(root, 'raw'), {recursive: true, withFileTypes: true}).filter(f => f.isFile())
             .map(f => path.join(f.parentPath, f.name))
         const format = PACK_FORMATS.find(ext => all.some(f => f.toLowerCase().endsWith('.' + ext)))
+        if (!format) {
+            // never left out unseen: a pack with no model we take is a failure of the build
+            failed.push({source, name: kit.kit, error: `no model in ${PACK_FORMATS.join(', ')} (${[...new Set(all.map(f => path.extname(f).toLowerCase()))].join(' ')})`})
+            continue
+        }
         const models = all.filter(f => f.toLowerCase().endsWith('.' + format)).sort()
         const byName = new Map(all.map(f => [path.basename(f).toLowerCase(), f]))
         // Kenney's image of each model: Previews/<model>.png, or in older kits Isometric/<model>_SW.png (one of four views)
@@ -403,7 +413,7 @@ function* packRows({source, list, tags, author, sourceUrl}) {
                 file: path.join(stage, path.basename(model)),
                 // a GLB with the files it uses in a folder (Kenney: the kit's colour map); a glTF packed to one GLB with WebP
                 // textures (Quaternius's MegaKits share large trim textures: a folder each would copy them into every model);
-                // an OBJ or FBX zipped with its files (addOther)
+                // an OBJ, FBX or 3DS zipped with its files (addOther)
                 ...format === 'glb' ? {several: used.length > 0} : format === 'gltf' ? {pack: true, changes: 'packed to one GLB from the glTF, textures to WebP (quality 85)'} : {extra: used},
                 images: preview ? [{file: preview, label: 'preview'}] : [], sourceThumb: true,
             }
