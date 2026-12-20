@@ -2,7 +2,7 @@ import parseSpdx from 'spdx-expression-parse'
 // the facets' vocabulary, shared with the catalog scripts (one list): a JavaScript module without types (allowJs would
 // also type-check the pages' scripts, which are text here), typed where it is used below
 // @ts-expect-error TS7016: no declaration file for a .mjs outside this project
-import {FACETS} from '../../../scripts/sample-assets/facets.mjs'
+import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
 
 /**
  * The catalog's vocabulary and the rules of a written asset, in one place (src/catalog.ts uses them; the unit tests import
@@ -53,14 +53,13 @@ export const AUTHOR_KINDS = ['person', 'organisation', 'ai'] as const
 
 /**
  * Facets: tags `prefix:value`. The fixed vocabulary of scripts/sample-assets/facets.mjs (style, setting, era, size,
- * material, palette, category), and the open ones here, whose value is any slug: `rig:` (the skeleton a model has and a
+ * material, palette, category), and the open ones (OPEN_FACETS, from there too), whose value is any slug: `rig:` (the skeleton a model has and a
  * clip plays on, e.g. rig:rocketbox-female) and `kit:` (the kit a model is a piece of, from one maker's set of pieces
  * that fit together, e.g. kit:kenney-city-kit-roads).
  */
-export const OPEN_FACETS = ['rig', 'kit'] as const
 export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
     ...FACETS as Record<string, readonly string[]>,
-    ...Object.fromEntries(OPEN_FACETS.map(f => [f, null])),
+    ...Object.fromEntries((OPEN_FACETS as string[]).map(f => [f, null])),
 }
 
 /**

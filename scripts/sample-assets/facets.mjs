@@ -23,7 +23,7 @@ export const FACETS = {
  * Open facets: any slug is a value. `rig:` is the skeleton a model has and an animation is made for: a clip plays on
  * every model with its rig tag (and a clip has one preview_on link to the avatar its preview plays it on), e.g.
  * rig:rocketbox-female. `kit:` is the kit a model is a piece of (one maker's pieces that fit together), e.g.
- * kit:kenney-city-kit-roads (services/cloud/src/catalogRules.ts OPEN_FACETS).
+ * kit:kenney-city-kit-roads (the Worker reads both lists from here: services/cloud/src/catalogRules.ts).
  */
 export const OPEN_FACETS = ['rig', 'kit']
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/

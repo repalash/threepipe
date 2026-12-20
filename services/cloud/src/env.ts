@@ -2,7 +2,7 @@ import type {Context} from 'hono'
 import type {$Env} from 'teenybase/worker'
 import type {CloudUser} from './auth'
 
-export type CloudEnv = $Env<CloudflareBindings, {cloudUser?: CloudUser}>
+export type CloudEnv = $Env<CloudflareBindings, {cloudUser?: CloudUser, /** a part upload's staging object (src/parts.ts), deleted after the request */ partsStaging?: string}>
 
 /** sha256 of a string, lowercase hex */
 export async function sha256Hex(s: string | ArrayBuffer): Promise<string> {
@@ -156,7 +156,12 @@ const D1_TRANSIENT = /D1 DB is overloaded|D1 DB reset because|caused object to b
  * teenybase's HTTPError: they have a status), whose message can hold what a user sent (a file name).
  */
 export function d1Transient(e: unknown): boolean {
-    const err = e as {status?: unknown, message?: unknown, errorMessage?: unknown, cause?: {message?: unknown}} | null | undefined
-    if (!err || err.status !== undefined) return false
-    return [err.message, err.errorMessage, err.cause?.message].some(m => typeof m === 'string' && D1_TRANSIENT.test(m))
+    const err = e as {status?: unknown, message?: unknown, errorMessage?: unknown, cause?: {message?: unknown, errorMessage?: unknown}} | null | undefined
+    if (!err) return false
+    const transient = (m: unknown) => typeof m === 'string' && D1_TRANSIENT.test(m)
+    // an error with a status (an HTTP error, teenybase's ProcessError): only its cause, the D1 error it wraps (its own
+    // message can hold what a user sent, a file name); teenybase's several D1 errors at once are such a ProcessError. The
+    // cause is the raw D1 error (its message), or a teenybase D1Error ("SQL Error", D1's message in errorMessage)
+    if (err.status !== undefined) return transient(err.cause?.message) || transient(err.cause?.errorMessage)
+    return [err.message, err.errorMessage, err.cause?.message].some(transient)
 }

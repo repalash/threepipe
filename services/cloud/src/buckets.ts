@@ -3,7 +3,8 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, hex, jsonBody, keyUrl} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
-import {contentTypeFor, putStreamed, uploadSize} from './uploads'
+import {contentTypeFor, putStreamed} from './uploads'
+import {uploadSource} from './parts'
 import {MISSING_PATHS_MAX} from './limits'
 
 /**
@@ -56,14 +57,15 @@ export function bucketRoutes(app: Hono<CloudEnv>) {
     app.put('/api/v1/buckets/:bucket/:path{.+}', async(c) => {
         const {user, name, bucket, url} = await staffBucket(c)
         const path = checkPath(name, (c.req.param('path')))
-        const size = uploadSize(c)
+        const src = await uploadSource(c, user)
         const expected = (c.req.header('x-content-sha256') || '').toLowerCase()
         if (!/^[0-9a-f]{64}$/.test(expected)) throw new HTTPException(400, {message: 'send x-content-sha256: <hex sha256 of the file>'})
         if (name === 'e2e' && !path.startsWith(`blobs/${expected}`)) throw new HTTPException(400, {message: 'x-content-sha256 does not match the path'})
-        const body = c.req.raw.body
-        if (!body) throw new HTTPException(400, {message: 'empty body'})
         const contentType = contentTypeFor(path, c.req.header('content-type'))
-        const {stored, sha256, mismatch} = await putStreamed(bucket, path, body, size, {
+        // a start of a part upload (src/parts.ts): a path that is there already is answered below as a PUT's would be,
+        // without sending the parts
+        if (src.start && !await bucket.head(path)) return c.json(await src.start())
+        const {stored, sha256, mismatch} = src.start ? {stored: null, sha256: '', mismatch: false} : await putStreamed(bucket, path, await src.body(), src.size, {
             httpMetadata: {contentType, ...name === 'e2e' ? {cacheControl: 'public, max-age=31536000, immutable'} : {}},
             customMetadata: {owner: user.id, sha256: expected},
             sha256: expected,
@@ -92,7 +94,7 @@ export function bucketRoutes(app: Hono<CloudEnv>) {
             await register(existing.size, existing.httpMetadata?.contentType || contentType)
             return c.json({url: keyUrl(url, path), path, size: existing.size, existed: true})
         }
-        await register(size, contentType)
-        return c.json({url: keyUrl(url, path), path, size, sha256})
+        await register(src.size, contentType)
+        return c.json({url: keyUrl(url, path), path, size: src.size, sha256})
     })
 }
