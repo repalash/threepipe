@@ -93,8 +93,7 @@ export abstract class RenderTargetManager<TE extends object = object> extends Ev
         if (!target) return
         if (target.isTemporary) return this.releaseTempTarget(target)
         if (remove) this.removeTrackedTarget(target)
-        // @ts-expect-error internal, not in types
-        target.dispose(false) // false is not required but still passing so that it doesnt cause infinite loop in future.
+        target.dispose(false) // not true, which calls this function
     }
 
     getTempTarget<T extends IRenderTarget = IRenderTarget>(op: CreateRenderTargetOptions = {}): T {
@@ -117,6 +116,8 @@ export abstract class RenderTargetManager<TE extends object = object> extends Ev
         }
         if (this._releasedTempTargets[key].length > this.maxTempPerKey) {
             this.removeTrackedTarget(target)
+            const ind = this._trackedTempTargets.indexOf(target)
+            if (ind >= 0) this._trackedTempTargets.splice(ind, 1)
             target.dispose()
         } else this._releasedTempTargets[key].push(target)
     }
