@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, Camera, Float32BufferAttribute, Intersection, InterleavedBufferAttribute, Matrix3, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3} from 'three'
+import {BufferAttribute, BufferGeometry, Camera, Float32BufferAttribute, Intersection, InterleavedBufferAttribute, Material, Matrix3, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3} from 'three'
 import type {HotspotRect} from './HotspotUV'
 
 /** A vertex while clipping: world position (clipped against), and what is interpolated with it */
@@ -43,15 +43,34 @@ function fan(polygon: ClipVertex[], push: (v: ClipVertex) => void) {
     }
 }
 
-/** The triangles of a geometry that are drawn (inside its draw range), as vertex indices (index / 3, or vertex / 3) */
-function forEachTriangle(geometry: BufferGeometry, cb: (a: number, b: number, c: number) => void) {
-    const index = geometry.index
-    const count = index ? index.count : geometry.getAttribute('position').count
+/**
+ * The ranges (of the index, or of the vertices) that three.js draws for a geometry with these materials, as
+ * WebGLRenderer does: the draw range; with an array of materials, each group whose material is visible, cut to the draw
+ * range (nothing without groups); with one material, nothing when it is not visible. No material: the draw range.
+ */
+export function drawnRanges(geometry: BufferGeometry, material?: Material | Material[] | null): [number, number][] {
+    const count = geometry.index ? geometry.index.count : geometry.getAttribute('position').count
     const start = Math.max(0, geometry.drawRange.start)
     const end = Math.min(count, start + geometry.drawRange.count) // count is Infinity by default
-    for (let i = start; i + 2 < end; i += 3) {
-        if (index) cb(index.getX(i), index.getX(i + 1), index.getX(i + 2))
-        else cb(i, i + 1, i + 2)
+    if (!Array.isArray(material)) return material && !material.visible ? [] : [[start, end]]
+    const ranges: [number, number][] = []
+    for (const group of geometry.groups) {
+        const m = material[group.materialIndex ?? 0]
+        if (!m || !m.visible) continue
+        const s = Math.max(start, group.start), e = Math.min(end, group.start + group.count)
+        if (e > s) ranges.push([s, e])
+    }
+    return ranges
+}
+
+/** The triangles of a geometry that are drawn ({@link drawnRanges}), as vertex indices (index / 3, or vertex / 3) */
+function forEachTriangle(geometry: BufferGeometry, cb: (a: number, b: number, c: number) => void, material?: Material | Material[] | null) {
+    const index = geometry.index
+    for (const [start, end] of drawnRanges(geometry, material)) {
+        for (let i = start; i + 2 < end; i += 3) {
+            if (index) cb(index.getX(i), index.getX(i + 1), index.getX(i + 2))
+            else cb(i, i + 1, i + 2)
+        }
     }
 }
 
@@ -113,7 +132,7 @@ export function projectDecalGeometry(mesh: Mesh, projector: Matrix4, size: Vecto
         }))
         for (let i = 0; i < planes.length && polygon.length >= 3; i++) polygon = clipPolygon(polygon, planes[i], half[i])
         if (polygon.length >= 3) fan(polygon, v => out.push(v))
-    })
+    }, mesh.material)
 
     const r = options.rect ?? {x: 0, y: 0, w: 1, h: 1}
     const flipY = options.flipY ?? true
@@ -148,6 +167,8 @@ export interface EdgeBandOptions {
     up?: Vector3
     /** Transform from geometry space to world space (usually `mesh.matrixWorld`). Default identity. */
     matrix?: Matrix4
+    /** The mesh's material(s): only the triangles they draw get a band ({@link drawnRanges}). Default: the draw range. */
+    material?: Material | Material[] | null
     /** Distance under which two vertices are the same point, to find the walls that touch. Default 1e-6 of the size. */
     weldTolerance?: number
 }
@@ -202,7 +223,7 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
         n.normalize()
         if (mirrored) n.negate()
         if (Math.abs(n.dot(up)) <= maxUp) walls.push({ids: [a, b, c], n})
-    })
+    }, options.material)
 
     // walls that share an edge are one group (union find), each with its own top and bottom
     const parent = walls.map((_, i) => i)

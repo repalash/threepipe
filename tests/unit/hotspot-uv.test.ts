@@ -797,6 +797,27 @@ describe('decals', () => {
         expect(zs(box)).toBe(0)
     })
 
+    test('decals only on the triangles a material draws (groups with a visible material)', () => {
+        // a box of six materials (groups +x, -x, +y, -y, +z, -z), its +z material hidden
+        const materials = Array.from({length: 6}, () => new tp.PhysicalMaterial())
+        const box = new tp.Mesh2(new BoxGeometry(1, 1, 1), materials as any)
+        box.updateMatrixWorld(true)
+        const front = new Matrix4().setPosition(0, 0, 0.5) // facing +z
+        const project = () => tp.projectDecalGeometry(box as any, front, new Vector3(0.5, 0.5, 0.5)).getAttribute('position').count
+        expect(project()).toBeGreaterThan(0)
+        materials[4].visible = false
+        expect(project()).toBe(0)
+        expect(tp.drawnRanges(box.geometry, materials).length).toBe(5)
+        expect(tp.drawnRanges(box.geometry, materials[0]).length).toBe(1)
+        expect(tp.drawnRanges(new PlaneGeometry(), [materials[0]])).toEqual([]) // an array without groups draws nothing
+        // edge bands: with the +x and -x materials hidden, a band on the z walls only
+        materials[4].visible = true
+        materials[0].visible = materials[1].visible = false
+        const band = tp.edgeBandGeometry(box.geometry, {height: 0.2, offset: 0, material: materials}).getAttribute('position')
+        expect(band.count).toBeGreaterThan(0)
+        for (let i = 0; i < band.count; i++) expect(Math.abs(band.getZ(i))).toBeCloseTo(0.5)
+    })
+
     test('DecalsPlugin on an InstancedMesh: a decal on the instance clicked, its normal; no edge decals', () => {
         const plugin = new tp.DecalsPlugin()
         plugin.material = plugin.createMaterial(null, {rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.5, w: 0.5, h: 0.5}]})

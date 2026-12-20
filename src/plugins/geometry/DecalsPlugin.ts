@@ -163,7 +163,7 @@ export class DecalsPlugin extends AViewerPluginSync {
             if ((o as any).isMesh && !(o as any).isInstancedMesh && !o.userData.decal && o.geometry?.getAttribute('position') && !(o.geometry as any).isInstancedBufferGeometry) targets.push(o as any)
         })
         for (const mesh of targets) {
-            const band = edgeBandGeometry(mesh.geometry as BufferGeometry, {edge, height: options.height ?? this.bandHeight, offset: this.offset, matrix: mesh.matrixWorld})
+            const band = edgeBandGeometry(mesh.geometry as BufferGeometry, {edge, height: options.height ?? this.bandHeight, offset: this.offset, matrix: mesh.matrixWorld, material: mesh.material})
             if (!band.getAttribute('position').count) continue
             const {geometry} = hotspotUV(band, rowLayout, {matrix: mesh.matrixWorld, flipY, seed: options.seed, angle: 10})
             band.dispose()
