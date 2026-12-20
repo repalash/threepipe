@@ -1,11 +1,14 @@
 /* eslint-disable */
 // @ts-nocheck
-// r152 jsm/MTLLoader.js
+// r152 jsm/MTLLoader.js, with three.js's later changes up to r187: colours to the working colour space (#29448),
+// displacement maps (#30508), request priority and HTTP cache (#34936)
 import {
     Color,
+    ColorManagement,
     DefaultLoadingManager,
     FileLoader,
     FrontSide,
+    LinearSRGBColorSpace,
     Loader,
     LoaderUtils,
     MeshPhongMaterial,
@@ -47,6 +50,8 @@ class MTLLoader2 extends Loader {
         const path = (this.path === '') ? LoaderUtils.extractUrlBase(url) : this.path;
 
         const loader = new FileLoader(this.manager);
+        loader.setPriority(this.priority);
+        loader.setCache(this.cache);
         loader.setPath(this.path);
         loader.setRequestHeader(this.requestHeader);
         loader.setWithCredentials(this.withCredentials);
@@ -157,6 +162,8 @@ class MTLLoader2 extends Loader {
         const materialCreator = new MaterialCreator(this.resourcePath || path, {...options, linearColors});
         materialCreator.setCrossOrigin(this.crossOrigin);
         materialCreator.setManager(this.manager);
+        materialCreator.priority = this.priority;
+        materialCreator.cache = this.cache;
         materialCreator.setMaterials(materialsInfo);
         return materialCreator;
 
@@ -195,6 +202,8 @@ class MaterialCreator {
         this.nameLookup = {};
 
         this.crossOrigin = 'anonymous';
+        this.priority = 'auto';
+        this.cache = 'default';
 
         this.side = (this.options.side !== undefined) ? this.options.side : FrontSide;
         this.wrap = (this.options.wrap !== undefined) ? this.options.wrap : RepeatWrapping;
@@ -208,11 +217,10 @@ class MaterialCreator {
 
     }
 
-    /** threepipe: an MTL colour in the working colour space: from sRGB, or as it is when the file's colours are linear (Blender's) */
+    /** threepipe: an MTL colour in the working colour space, from sRGB, or from linear sRGB when the file's colours are linear (Blender's) */
     color_(value) {
 
-        const color = new Color().fromArray(value);
-        return this.options.linearColors ? color : color.convertSRGBToLinear();
+        return ColorManagement.toWorkingColorSpace(new Color().fromArray(value), this.options.linearColors ? LinearSRGBColorSpace : SRGBColorSpace);
 
     }
 
@@ -492,6 +500,14 @@ class MaterialCreator {
 
                     break;
 
+                case 'disp':
+
+                    // Displacement texture map
+
+                    setMapForType('displacementMap', value);
+
+                    break;
+
                 case 'map_d':
 
                     // Alpha map
@@ -573,6 +589,16 @@ class MaterialCreator {
 
         }
 
+        pos = items.indexOf('-mm');
+
+        if (pos >= 0) {
+
+            matParams.displacementBias = parseFloat(items[pos + 1]);
+            matParams.displacementScale = parseFloat(items[pos + 2]);
+            items.splice(pos, 3);
+
+        }
+
         pos = items.indexOf('-s');
 
         if (pos >= 0) {
@@ -604,6 +630,8 @@ class MaterialCreator {
         if (loader === null) {
 
             loader = new TextureLoader(manager);
+            loader.setPriority(this.priority);
+            loader.setCache(this.cache);
 
         }
 
