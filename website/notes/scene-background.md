@@ -133,7 +133,7 @@ viewer.scene.background = 'environment'
 viewer.scene.environmentRotation.y = Math.PI / 2
 ```
 
-Set `backgroundFollowsEnvironment` to `false` (Rotate Background in the scene UI) to keep an HDR or blurred background still and turn only the light and the reflections, as threepipe 0.7.0 and before did. It is saved with the scene. A texture set as the background on its own has `backgroundRotation`.
+Set `backgroundFollowsEnvironment` to `false` (Rotate Background in the scene UI) to keep an HDR or blurred background still and turn only the light and the reflections, as threepipe 0.7.0 and before did. It is saved with the scene, and a file saved by those versions loads with `false`, so it looks the same. A texture set as the background on its own has `backgroundRotation`.
 
 ## Background Tone Mapping
 

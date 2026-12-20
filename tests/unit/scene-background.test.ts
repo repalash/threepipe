@@ -1,5 +1,5 @@
 import {describe, expect, test, vi} from 'vitest'
-import {PerspectiveCamera2, RootScene, TonemapPlugin, UiConfigMethods} from 'threepipe'
+import {PerspectiveCamera2, RootScene, ThreeViewer, TonemapPlugin, UiConfigMethods} from 'threepipe'
 
 describe('RootScene background', () => {
     test('backgroundBlurriness is saved and loaded with the scene', () => {
@@ -37,6 +37,35 @@ describe('RootScene background', () => {
         loaded.fromJSON({backgroundFollowsEnvironment: true})
         expect(loaded.backgroundFollowsEnvironment).toBe(true)
         expect(loaded.userData.backgroundFollowsEnvironment).toBeUndefined()
+    })
+
+    test('a file saved before config version 3 keeps its still background', () => {
+        const load = (config: any) => {
+            const scene = new RootScene(new PerspectiveCamera2())
+            const viewer = Object.assign(Object.create(ThreeViewer.prototype), {_scene: scene})
+            const data = {type: 'ThreeViewer', assetType: 'config', plugins: undefined, ...config}
+            const before = JSON.stringify(data)
+            expect(viewer.fromJSON(data, {__isLoadedResources: true})).toBe(viewer)
+            expect(JSON.stringify(data)).toBe(before) // the config of the caller does not change
+            return scene
+        }
+        const background = 'environment'
+        const follows = (config: any) => {
+            const scene = load(config)
+            expect(scene.background).toBe(config.scene?.background ?? config.background ?? null)
+            return scene.backgroundFollowsEnvironment
+        }
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        expect(follows({version: '0.7.0', metadata: {generator: 'ThreePipe', version: 2}, scene: {background}})).toBe(false)
+        expect(follows({type: 'ViewerApp', version: '0.22.3', metadata: {generator: 'WebGiViewerApp', version: 2}, scene: {background}})).toBe(false)
+        // webgi files from before May 2023 have the version of the viewer only
+        expect(follows({type: 'ViewerApp', version: '0.4.2', scene: {background}})).toBe(false)
+        // a new file, a config that no viewer saved, another background, and a file that has the setting
+        expect(follows({version: '0.8.0', metadata: {generator: 'ThreePipe', version: 3}, scene: {background}})).toBe(true)
+        expect(follows({scene: {background}})).toBe(true)
+        expect(follows({version: '0.7.0', metadata: {version: 2}, scene: {background: null}})).toBe(true)
+        expect(follows({version: '0.7.0', metadata: {version: 2}, scene: {background, backgroundFollowsEnvironment: true}})).toBe(true)
+        vi.restoreAllMocks()
     })
 
     test('Rotate Background shows in the scene UI only while the environment is the background', () => {
