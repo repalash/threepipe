@@ -1,8 +1,8 @@
-// Builds the scripts of the /samples page into samples-lib/ (Workers static assets, wrangler.jsonc `assets`), from this
+// Builds the scripts of the /catalog page into samples-lib/ (Workers static assets, wrangler.jsonc `assets`), from this
 // checkout: threepipe, @threepipe/plugins-extra-importers and @threepipe/webgi-plugins built from the workspace with their
 // own npm scripts, the material studio of the catalog's stills (examples/_render-model/studio.ts), and what the viewer
 // loads at run time from the lockfile: the Draco, Basis and meshopt decoders (the `three` package) and three-mesh-bvh. The Worker serves them under
-// /samples/lib/ (src/samples.ts), so the page runs only code deployed with the Worker, from the same commit: nothing from a
+// /catalog/lib/ (src/catalogPage.ts), so the page runs only code deployed with the Worker, from the same commit: nothing from a
 // CDN or an overwritable upload, on the origin that has the session cookie.
 //
 // Each file's name has a hash of its bytes (cached for a year); manifest.json has the page's import map, the integrity
@@ -18,7 +18,7 @@ import path from 'node:path'
 const cloud = path.resolve(import.meta.dirname, '..')
 const root = path.resolve(cloud, '../..')
 const out = path.join(cloud, 'samples-lib')
-const BASE = '/samples/lib/'
+const BASE = '/catalog/lib/'
 
 if (process.argv.includes('--if-missing') && fs.existsSync(path.join(out, 'manifest.json'))) process.exit(0)
 const fail = msg => { console.error('build:samples: ' + msg); process.exit(1) }
@@ -76,7 +76,7 @@ addModule('@samples/meshopt-decoder', 'meshopt-decoder', fs.readFileSync(path.jo
 const bvh = fs.readFileSync(path.join(root, 'node_modules/three-mesh-bvh/build/index.module.js'), 'utf8')
 if (!/from\s*['"]three['"]/.test(bvh)) fail('three-mesh-bvh: no imports from three to point at threepipe (its build changed?)')
 addModule('three-mesh-bvh', 'three-mesh-bvh', bvh.replace(/from\s*(['"])three\1/g, 'from \'threepipe\''))
-// fetched by DRACOLoader2 and KTX2Loader from a folder (src/page/samples.client.js sets their paths from the import map)
+// fetched by DRACOLoader2 and KTX2Loader from a folder (src/page/catalog.client.js sets their paths from the import map)
 addFolder('@samples/draco/', 'draco', path.join(three, 'draco'), ['draco_decoder.js', 'draco_decoder.wasm', 'draco_wasm_wrapper.js'])
 addFolder('@samples/basis/', 'basis', path.join(three, 'basis'), ['basis_transcoder.js', 'basis_transcoder.wasm'])
 

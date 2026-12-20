@@ -1,4 +1,4 @@
-/* The sample assets page (/samples/page.css, src/samples.ts), on top of /ui.css: the search and kind tabs, the front page
+/* The catalog page (/catalog/page.css, src/catalogPage.ts), on top of /ui.css: the search and kind tabs, the front page
    (intro, featured, a row per kind), the grid of cards, and the asset panel with its live 3D stage. Tokens from ui.css. */
 
 /* ---------- toolbar ---------- */
@@ -14,6 +14,28 @@
 .kinds button.on { background: var(--selected); color: var(--fg) }
 .kinds button .n { margin-left: 6px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums }
 .kinds button.on .n { color: var(--muted) }
+
+/* ---------- the filters in the side bar (a wider screen); a phone keeps the toolbar's selects ---------- */
+.side-filters { padding: 4px 8px 12px; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 8px }
+.side-filters .nav-h { display: flex; align-items: baseline }
+.side-filters .fclear { margin-left: auto; font-weight: 500; cursor: pointer }
+.fsec > summary { list-style: none; cursor: pointer; padding: 8px 8px 4px; font-size: 12px; font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 6px }
+.fsec > summary::-webkit-details-marker { display: none }
+.fsec > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform .12s }
+.fsec[open] > summary::before { transform: rotate(45deg) }
+.fopts { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px }
+.fopt { display: flex; align-items: center; gap: 8px; border: 0; box-shadow: none; background: none; height: 26px; padding: 0 8px; border-radius: var(--radius); color: var(--muted); text-align: left; font-weight: 400; min-width: 0 }
+.fopt span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none }
+.fopt:hover { background: var(--hover); color: var(--fg) }
+.fopt.on { background: var(--selected); color: var(--fg); font-weight: 500 }
+.fopt .n { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 11px }
+.fmore { border: 0; box-shadow: none; background: none; height: 24px; padding: 0 8px; color: var(--accent); text-align: left; font-size: 11.5px }
+@media (min-width: 761px) { .sm-toolbar .filters { display: none } }
+@media (max-width: 760px) { .side-filters { display: none } }
+
+/* ---------- the textures inside models (the Textures tab) ---------- */
+.parts-sec { margin-top: 8px; border-top: 1px solid var(--line) }
+.sample.part .img img { object-fit: cover }
 
 /* ---------- front page ---------- */
 .home { padding: 24px 0 48px }
