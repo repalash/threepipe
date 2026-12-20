@@ -1,5 +1,5 @@
 import {describe, expect, test, vi} from 'vitest'
-import {PerspectiveCamera2, RootScene, TonemapPlugin} from 'threepipe'
+import {PerspectiveCamera2, RootScene, TonemapPlugin, UiConfigMethods} from 'threepipe'
 
 describe('RootScene background', () => {
     test('backgroundBlurriness is saved and loaded with the scene', () => {
@@ -18,6 +18,35 @@ describe('RootScene background', () => {
         scene.addEventListener('sceneUpdate', onUpdate)
         scene.backgroundBlurriness = 0.5
         expect(onUpdate).toHaveBeenCalled()
+    })
+    test('backgroundFollowsEnvironment is the userData flag of the renderers, saved and loaded with the scene', () => {
+        const scene = new RootScene(new PerspectiveCamera2())
+        expect(scene.backgroundFollowsEnvironment).toBe(true)
+        expect(scene.userData.backgroundFollowsEnvironment).toBeUndefined()
+        let updates = 0
+        scene.addEventListener('sceneUpdate', () => updates++)
+        scene.backgroundFollowsEnvironment = false
+        expect(scene.userData.backgroundFollowsEnvironment).toBe(false)
+        expect(updates).toBeGreaterThan(0)
+
+        const json = JSON.parse(JSON.stringify(scene.toJSON()))
+        expect(json.backgroundFollowsEnvironment).toBe(false)
+        const loaded = new RootScene(new PerspectiveCamera2())
+        loaded.fromJSON({backgroundFollowsEnvironment: false})
+        expect(loaded.userData.backgroundFollowsEnvironment).toBe(false)
+        loaded.fromJSON({backgroundFollowsEnvironment: true})
+        expect(loaded.backgroundFollowsEnvironment).toBe(true)
+        expect(loaded.userData.backgroundFollowsEnvironment).toBeUndefined()
+    })
+
+    test('Rotate Background shows in the scene UI only while the environment is the background', () => {
+        const scene = new RootScene(new PerspectiveCamera2())
+        const config: any = UiConfigMethods.GetChildren(scene.uiConfig).find((c: any) => UiConfigMethods.GetLabel(c) === 'Rotate Background')
+        expect(config).toBeDefined()
+        const hidden = () => typeof config.hidden === 'function' ? config.hidden() : config.hidden
+        expect(hidden()).toBe(true)
+        scene.background = 'environment'
+        expect(hidden()).toBe(false)
     })
 })
 

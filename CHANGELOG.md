@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `RootScene.backgroundFollowsEnvironment` (Rotate Background in the scene UI, saved with the scene): with `background = 'environment'`, whether the background turns with `environmentRotation`. `true` by default, as the new three-modded does; `false` keeps an HDR or blurred background still, as before
 - `IRenderTarget.dispose(untrack?)`: the parameter is in the types and documented. `dispose(true)` also untracks the target, the same as `renderManager.disposeTarget(target)`; `dispose()` keeps it tracked, as three.js calls it on each resize
 - `SpatioTemporalDenoiser` (`threepipe`, `src/postprocessing`): denoises a noisy screen-space signal over time and space, after SVGF (temporal accumulation with reprojection that keeps the history only on the same surface, then a variance-guided a-trous filter), with an optional temporal gradient (A-SVGF), a reflection mode for screen-space reflections, a history for each camera, reprojection with a velocity buffer (`setVelocityUnpackExtension`) or the camera matrices, perspective and orthographic cameras, and 8-bit history targets on devices that cannot render half float. The surface it follows is the normal-depth texture given to `render()`. Used by `TransmissionPlugin` (rough glass) and by webgi-plugins' `SSGIPlugin` and `SSReflectionPlugin`, which had their own copies
 - `renderableHdrType(renderer)`: the type of an HDR render target, half float where the device can render to it, else 8 bit (used by the snapshots and the denoiser)

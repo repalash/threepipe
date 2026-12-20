@@ -124,6 +124,17 @@ viewer.scene.background = 'environment'
 viewer.scene.backgroundBlurriness = 0.5
 ```
 
+## Environment as the Background
+
+With `background = 'environment'`, the scene shows its environment map, and the background turns with `environmentRotation`, so the sky stays in line with the light and the reflections.
+
+```javascript
+viewer.scene.background = 'environment'
+viewer.scene.environmentRotation.y = Math.PI / 2
+```
+
+Set `backgroundFollowsEnvironment` to `false` (Rotate Background in the scene UI) to keep an HDR or blurred background still and turn only the light and the reflections, as threepipe 0.7.0 and before did. It is saved with the scene. A texture set as the background on its own has `backgroundRotation`.
+
 ## Background Tone Mapping
 
 The `TonemapPlugin` tone maps the whole image, the background too, so a white background comes out light grey with the default ACES mode. Set `viewer.scene.backgroundTonemap = false` to keep the background colour as it is. The screen pass finds the background pixels from the depth, so this needs a `GBufferPlugin` or `DepthBufferPlugin` in the viewer; without one the background stays tone mapped and the `TonemapPlugin` logs a warning.
