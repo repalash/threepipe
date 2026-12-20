@@ -319,6 +319,26 @@ describe('HotspotUVPlugin', () => {
         return {plugin, records}
     }
 
+    test('a mapped primitive is saved by toJSON as its attributes (its parameters would rebuild it unmapped); undo brings them back', () => {
+        const {plugin, records} = setup()
+        const material = new tp.PhysicalMaterial()
+        plugin.setLayout(material, layout())
+        const geometry = new tp.BoxGeometry(1, 2, 3)
+        const mesh = new tp.Mesh2(geometry, material)
+        expect(plugin.apply(mesh)).toBe(1)
+        const json = geometry.toJSON() as any
+        expect(json.type).toBe('BufferGeometry')
+        expect(json.width).toBeUndefined()
+        const uv = geometry.getAttribute('uv')
+        expect(json.data.attributes.uv.array.slice(0, 4)).toEqual(Array.from(uv.array as Float32Array).slice(0, 4))
+        // loaded back: the mapped UVs, not the box's own
+        const loaded = new tp.BufferGeometryLoader().parse(json)
+        expect(Array.from(loaded.getAttribute('uv').array)).toEqual(Array.from(uv.array as Float32Array))
+        records[0].undo()
+        expect(geometry.type).toBe('BoxGeometry')
+        expect((geometry.toJSON() as any).width).toBe(1)
+    })
+
     test('maps the meshes whose material has a layout, in place, and undo restores the geometry', () => {
         const {plugin, records} = setup()
         const material = new tp.PhysicalMaterial()
