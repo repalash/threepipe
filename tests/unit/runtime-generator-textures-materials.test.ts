@@ -42,6 +42,16 @@ export function generate({params}) {
     return new tp.PhysicalMaterial({color: params.color, roughness: params.roughness, map})
 }
 `
+// a texture whose dispose frees its own image (an ImageBitmap's close): it records the image it saw
+const OWNIMAGE = `
+const tp = globalThis.__threepipeGenerators.threepipe
+globalThis.__genOwn = {disposed: []}
+export const generator = {name: 'ownimage', output: 'texture', params: {level: {type: 'number', default: 0, min: 0, max: 255}}}
+export function generate({params}) {
+    const texture = new tp.DataTexture(new Uint8Array(4).fill(params.level), 1, 1)
+    return {texture, dispose() { globalThis.__genOwn.disposed.push(texture.image) }}
+}
+`
 // a texture whose level changes in place (setParams), on its own first texture
 const LEVEL = `
 const tp = globalThis.__threepipeGenerators.threepipe
@@ -100,6 +110,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'tinted.mjs'), TINTED)
     writeFileSync(join(dir, 'trusted', 'wrong.mjs'), WRONG)
     writeFileSync(join(dir, 'trusted', 'level.mjs'), LEVEL)
+    writeFileSync(join(dir, 'trusted', 'ownimage.mjs'), OWNIMAGE)
     writeFileSync(join(dir, 'trusted', 'standard.mjs'), STANDARD)
     writeFileSync(join(dir, 'trusted', 'defines.mjs'), DEFINES)
     writeFileSync(join(dir, 'trusted', 'shader2.mjs'), SHADER2)
@@ -161,6 +172,17 @@ describe('texture generators', () => {
         // three uploads a typed array only for a data texture
         expect((texture as any).isDataTexture).toBe(true)
         expect(texture.image.data[0]).toBe(50)
+    })
+
+    test('the old build is given back before the new one is copied in: its dispose frees its own image, not the new one', async() => {
+        const {plugin} = setup()
+        const texture = await load<ITexture>(plugin, url('ownimage'), {params: {level: 10}})
+        const first = texture.image
+        await plugin.regenerate(texture, {params: {level: 20}})
+        const disposed = (globalThis as any).__genOwn.disposed
+        expect(disposed[disposed.length - 1]).toBe(first)
+        expect(texture.image).not.toBe(first)
+        expect(texture.image.data[0]).toBe(20)
     })
 
     test('a rebuild draws the shadows again (an alpha or displacement map changes them)', async() => {

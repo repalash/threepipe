@@ -570,10 +570,11 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
             return
         }
         if (!isObject(root)) {
-            // a texture or material stays the same instance: the new build is copied into it, then the old one is given back
+            // a texture or material stays the same instance: the old build is given back first (on the first rebuild its
+            // output is the asset itself, whose resources its dispose frees), then the new build is copied in
             const old = live.result
-            copyOutput(root, result, old)
             old?.dispose?.()
+            copyOutput(root, result, old)
             live.result = result
             live.built = key
             live.time = 0
