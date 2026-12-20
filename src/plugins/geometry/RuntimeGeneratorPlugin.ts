@@ -804,6 +804,12 @@ const outputKind = (a: GeneratedAsset): GeneratorOutput => (a as IObject3D).isOb
 /** What makes a texture's image as the generator made it (its placement on a surface, repeat, offset, rotation, stays the app's) */
 const TEXTURE_DATA = ['format', 'type', 'internalFormat', 'colorSpace', 'flipY', 'premultiplyAlpha', 'unpackAlignment', 'generateMipmaps',
     'minFilter', 'magFilter', 'wrapS', 'wrapT', 'mipmaps'] as const
+/**
+ * The kind of a texture's image, which three's upload reads (`isDataTexture`: pixels in a typed array, else an image
+ * element): a saved generated texture loads back as a plain Texture (its PNG), and a DataTexture build must make it one
+ */
+const TEXTURE_KINDS = ['isDataTexture', 'isData3DTexture', 'isDataArrayTexture', 'isCompressedTexture', 'isCompressedArrayTexture',
+    'isCanvasTexture', 'isVideoTexture'] as const
 
 /**
  * A build's texture or material copied into the asset (the first build's), which stays the instance in use:
@@ -830,6 +836,7 @@ function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefin
             t.source = n.source
         }
         for (const k of TEXTURE_DATA) (t as any)[k] = (n as any)[k]
+        for (const k of TEXTURE_KINDS) if (!!(t as any)[k] !== !!(n as any)[k]) (t as any)[k] = !!(n as any)[k]
         t.needsUpdate = true
         return
     }

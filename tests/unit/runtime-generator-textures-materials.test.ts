@@ -117,6 +117,17 @@ describe('texture generators', () => {
         expect(grey().disposed).toBeGreaterThanOrEqual(1)
     })
 
+    test('a saved texture (a plain Texture, its image) built again by a DataTexture generator becomes a data texture', async() => {
+        const {plugin} = setup()
+        const texture = new tp.Texture() as ITexture
+        texture.userData.generator = {url: url('grey'), name: 'grey', version: '1', params: {size: 2, level: 50}, seed: 1}
+        expect((texture as any).isDataTexture).toBeFalsy()
+        await plugin.regenerate(texture)
+        // three uploads a typed array only for a data texture
+        expect((texture as any).isDataTexture).toBe(true)
+        expect(texture.image.data[0]).toBe(50)
+    })
+
     test('a rebuild draws the shadows again (an alpha or displacement map changes them)', async() => {
         const {plugin, viewer} = setup()
         const texture = await load<ITexture>(plugin, url('grey'))
