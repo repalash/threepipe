@@ -162,3 +162,37 @@ describe('edgeCollapse', () => {
         expect(bm.validate()).toEqual([])
     })
 })
+
+describe('collapsing a pair joined by parallel edges', () => {
+    it('drops every edge between the pair, so two parallel wires collapse to one vertex', () => {
+        // Codex's case: two wire edges AB; collapsing the first used to delete it, then throw on the second.
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const first = bm.edgeCreate(a, b)
+        bm.edgeCreate(a, b)
+        expect(bm.validate()).toEqual([])
+        const kept = edgeCollapse(bm, first, b, true, true)
+        expect(kept).toBe(a)
+        expect(bm.verts.size).toBe(1)
+        expect(bm.edges.size).toBe(0)
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('shortens the face on a parallel edge the same way as the face on the collapsed one', () => {
+        // two triangles ABC and BAD, each on its own edge AB; collapsing one AB edge takes both corners at B
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const c = bm.vertCreate(0, 1, 0), d = bm.vertCreate(0, -1, 0)
+        const ab1 = bm.edgeCreate(a, b), ab2 = bm.edgeCreate(a, b)
+        const edge = (p: BMVert, q: BMVert) => bm.edgeCreate(p, q, undefined, {noDouble: true})
+        bm.faceCreateWithEdges([a, b, c], [ab1, edge(b, c), edge(c, a)])
+        bm.faceCreateWithEdges([b, a, d], [ab2, edge(a, d), edge(d, b)])
+        edgeCollapse(bm, ab1, b, true, true)
+        // both triangles drop to two corners and are killed; the edges to c and d are spliced onto a
+        expect(bm.faces.size).toBe(0)
+        expect(bm.verts.has(b)).toBe(false)
+        expect(diskEdgeExists(a, c)).toBeTruthy()
+        expect(diskEdgeExists(a, d)).toBeTruthy()
+        expect(bm.validate()).toEqual([])
+    })
+})

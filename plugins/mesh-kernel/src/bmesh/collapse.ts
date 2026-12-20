@@ -16,7 +16,7 @@
 
 import {BMEdge, BMFace, BMLoop, BMVert} from './types'
 import {BMesh} from './BMesh'
-import {diskEdgeExists} from './structure'
+import {diskEdgeExists, diskEdges} from './structure'
 import {edgeSplice, edgeVertSwap} from './splice'
 
 /**
@@ -47,31 +47,37 @@ export function joinVertKillEdge(
     const vTarget = eKill.otherVert(vKill)
     const facesDegenerate: BMFace[] = []
 
-    if (eKill.l) {
-        let lKill: BMLoop | null = eKill.l
-        const lFirst = eKill.l
-        do {
-            // Relink the face cycle around the loop being dropped, and fix its successor's vertex.
-            if (lKill!.next.v === vKill) lKill!.next.v = vTarget
+    // Every edge joining the pair goes, not just `eKill`: a parallel edge between the same two vertices would
+    // otherwise be swapped onto `vTarget` at both ends below. Blender assumes there is none; the kernel allows
+    // them, so each is collapsed the way `eKill` is, before anything is spliced, and the collapse is all or nothing.
+    const joining = [eKill, ...[...diskEdges(vKill)].filter(x => x !== eKill && x.otherVert(vKill) === vTarget)]
+    const dropEdge = (e: BMEdge) => {
+        if (e.l) {
+            let lKill: BMLoop | null = e.l
+            const lFirst = e.l
+            do {
+                // Relink the face cycle around the loop being dropped, and fix its successor's vertex.
+                if (lKill!.next.v === vKill) lKill!.next.v = vTarget
 
-            lKill!.next.prev = lKill!.prev
-            lKill!.prev.next = lKill!.next
-            if (lKill!.f.lFirst === lKill) lKill!.f.lFirst = lKill!.next
+                lKill!.next.prev = lKill!.prev
+                lKill!.prev.next = lKill!.next
+                if (lKill!.f.lFirst === lKill) lKill!.f.lFirst = lKill!.next
 
-            lKill!.f.len--
-            if (killDegenerateFaces && lKill!.f.len < 3) facesDegenerate.push(lKill!.f)
+                lKill!.f.len--
+                if (killDegenerateFaces && lKill!.f.len < 3) facesDegenerate.push(lKill!.f)
 
-            const lNext: BMLoop = lKill!.radialNext!
-            bm.loops.delete(lKill!)
-            lKill!.radialNext = null
-            lKill!.radialPrev = null
-            lKill = lNext === lFirst ? null : lNext
-        } while (lKill)
+                const lNext: BMLoop = lKill!.radialNext!
+                bm.loops.delete(lKill!)
+                lKill!.radialNext = null
+                lKill!.radialPrev = null
+                lKill = lNext === lFirst ? null : lNext
+            } while (lKill)
 
-        eKill.l = null
+            e.l = null
+        }
+        bm.edgeKill(e)
     }
-
-    bm.edgeKill(eKill)
+    for (const e of joining) dropEdge(e)
 
     // Blender's guard is `v_target->e && v_kill->e`. When eKill was the target's only edge (a wire chain
     // A-B-C collapsed onto A), that skips the splice, and `bm_kill_only_vert` then asserts that v_kill has

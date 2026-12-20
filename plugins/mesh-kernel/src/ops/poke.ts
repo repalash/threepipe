@@ -161,7 +161,13 @@ export function pokeFaces(bm: BMesh, faces: readonly BMFace[], opts: PokeOptions
         const loops = f.loops()
         for (let i = 0; i < loops.length; i++) {
             const lIter = loops[i]
-            const fNew = bm.faceCreate([lIter.v, lIter.next.v, vCenter], f)
+            // The base is the face's own edge, not whichever edge joins the two vertices: with a parallel edge (a wire
+            // beside the face, say) a lookup by vertices could take the other one. The spokes are found or made.
+            const fNew = bm.faceCreateWithEdges([lIter.v, lIter.next.v, vCenter], [
+                lIter.e!,
+                bm.edgeCreate(lIter.next.v, vCenter, undefined, {noDouble: true}),
+                bm.edgeCreate(vCenter, lIter.v, undefined, {noDouble: true}),
+            ], f)
             const lNew = fNew.lFirst
 
             if (i === 0) {
