@@ -384,3 +384,57 @@ describe('extruding an edge selection keeps the rim selected (EDBM_extrude_edges
         expect(bm.faces.size).toBe(2)
     })
 })
+
+describe('extrudeFaceRegion duplicates each input edge (the duplicate step of extrude_face_region)', () => {
+    // Two quads that meet along two distinct, parallel edges between the same two vertices: BMesh allows it, and
+    // Blender's region extrude copies every edge (`bmo_edge_copy`) before it builds the cap from that edge list.
+    function parallelEdgePair() {
+        const bm = new BMesh()
+        const crease = bm.edata.add('crease_edge', 'float')
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const c = bm.vertCreate(1, 0, 1), d = bm.vertCreate(0, 0, 1)
+        const e = bm.vertCreate(1, 0, -1), f = bm.vertCreate(0, 0, -1)
+        const ab1 = bm.edgeCreate(a, b)
+        const ab2 = bm.edgeCreate(a, b)
+        const edge = (p: BMVert, q: BMVert) => bm.edgeCreate(p, q, undefined, {noDouble: true})
+        const f1 = bm.faceCreateWithEdges([a, b, c, d], [ab1, edge(b, c), edge(c, d), edge(d, a)])
+        const f2 = bm.faceCreateWithEdges([b, a, f, e], [ab2, edge(a, f), edge(f, e), edge(e, b)])
+        ab1.hflag |= ElemFlag.Seam
+        ab2.hflag &= ~ElemFlag.Seam
+        setValue(ab1, bm.edata, crease, [0.25])
+        setValue(ab2, bm.edata, crease, [0.75])
+        return {bm, crease, a, b, ab1, ab2, f1, f2}
+    }
+
+    it('keeps two parallel input edges apart on the cap, each with its own seam and crease', () => {
+        const {bm, crease, a, b, ab1, ab2, f1, f2} = parallelEdgePair()
+        const r = extrudeFaceRegion(bm, [f1, f2])!
+        // the cap keeps two edges between the copies of a and b, one per face, as the region had
+        const a2 = r.vertMap.get(a)!, b2 = r.vertMap.get(b)!
+        const capAB = new Set(r.faces.flatMap(f => [...f.eachLoop()].map(l => l.e!)).filter(e => new Set([e.v1, e.v2]).size === 2 && [a2, b2].includes(e.v1) && [a2, b2].includes(e.v2)))
+        expect(capAB.size).toBe(2)
+        const c1 = r.edgeMap.get(ab1)!, c2 = r.edgeMap.get(ab2)!
+        expect(c1).toBeDefined()
+        expect(c2).toBeDefined()
+        expect(c1).not.toBe(c2)
+        // both join the copies of a and b, and each is used by exactly one cap face, as its source was by one face
+        for (const c of [c1, c2]) {
+            expect(new Set([c.v1, c.v2])).toEqual(new Set([r.vertMap.get(a), r.vertMap.get(b)]))
+            expect([...r.faces].filter(f => [...f.eachLoop()].some(l => l.e === c))).toHaveLength(1)
+        }
+        expect(c1.hflag & ElemFlag.Seam).toBeTruthy()
+        expect(c2.hflag & ElemFlag.Seam).toBe(0)
+        expect(getValue(c1, crease)[0]).toBeCloseTo(0.25)
+        expect(getValue(c2, crease)[0]).toBeCloseTo(0.75)
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('reports every cap edge through edgeMap', () => {
+        const {bm, v, faces} = grid(2)
+        void v
+        const r = extrudeFaceRegion(bm, faces)!
+        const capEdges = new Set(r.faces.flatMap(f => [...f.eachLoop()].map(l => l.e)))
+        expect(new Set(r.edgeMap.values())).toEqual(capEdges)
+        expect(r.edgeMap.size).toBe(12)
+    })
+})

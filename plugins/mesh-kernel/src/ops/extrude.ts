@@ -199,11 +199,22 @@ export function extrudeFaceRegion(
         }
     }
 
-    // Duplicate the faces, keeping winding so the cap faces the same way the region did.
+    // Duplicate every input edge, as Blender's `duplicate` does before the faces (`bmo_edge_copy`, `bmo_dupe.cc`):
+    // one copy per edge, with its flags and attributes (a seam, a sharp edge, a crease). Two input edges can join the
+    // same two vertices (BMesh allows parallel edges); each keeps its own copy, so the cap gains no adjacency the region
+    // did not have and neither edge's data overwrites the other's.
+    const edgeMap = new Map<BMEdge, BMEdge>()
+    for (const e of inputEdges) {
+        const copy = bm.edgeCreate(vertMap.get(e.v1)!, vertMap.get(e.v2)!, e)
+        copy.hflag &= ~ElemFlag.Select
+        edgeMap.set(e, copy)
+    }
+
+    // Duplicate the faces on those edges, keeping winding so the cap faces the same way the region did.
     const newFaces: BMFace[] = []
     for (const f of region) {
-        const verts = [...f.eachLoop()].map(l => vertMap.get(l.v)!)
-        const nf = bm.faceCreate(verts, f)
+        const loops = [...f.eachLoop()]
+        const nf = bm.faceCreateWithEdges(loops.map(l => vertMap.get(l.v)!), loops.map(l => edgeMap.get(l.e!)!), f)
         nf.hflag &= ~ElemFlag.Select
         // Per-corner data follows the loop order, which the duplicate preserves.
         const srcLoops = [...f.eachLoop()]
@@ -211,16 +222,6 @@ export function extrudeFaceRegion(
         for (let i = 0; i < srcLoops.length; i++) copyElemAttrs(srcLoops[i], dstLoops[i], bm.ldata)
         newFaces.push(nf)
     }
-    // The cap's edges are copies of the region's: Blender's `duplicate` (`bmo_edge_copy`, `bmo_dupe.cc`) copies each
-    // edge's flags and attributes (a seam, a sharp edge, a crease), where `faceCreate` made them plain.
-    for (const e of inputEdges) {
-        const copy = diskEdgeExists(vertMap.get(e.v1)!, vertMap.get(e.v2)!)
-        if (!copy) continue
-        copyElemHeader(e, copy, 'edge')
-        copy.hflag &= ~ElemFlag.Select
-        copyElemAttrs(e, copy, bm.edata)
-    }
-
     // The side faces' winding, read from the region before it is deleted or flipped: the region face walks
     // a -> b along this edge, so the side runs a -> b along the bottom rim and b' -> a' back along the top, which
     // faces it outward.
@@ -232,11 +233,13 @@ export function extrudeFaceRegion(
     // walking a -> b: if a is `e->v1` Blender's test passes and the quad is
     // `(v1, v2, v2', v1') = (a, b, b', a')`; if a is `e->v2` the test fails and the quad is
     // `(v2, v1, v1', v2')`, which is `(a, b, b', a')` again. One expression either way.
-    const sides: {a: BMVert, b: BMVert}[] = []
+    // Each side keeps its base edge, so it is stitched to that edge and to that edge's own copy: with parallel edges
+    // between the same two vertices, a lookup by vertices could pick the other one.
+    const sides: {a: BMVert, b: BMVert, e: BMEdge}[] = []
     for (const e of boundaryEdges) {
         for (const l of radialLoops(e)) {
             if (region.has(l.f)) {
-                if (vertMap.get(l.v) !== vertMap.get(l.next.v)) sides.push({a: l.v, b: l.next.v})
+                if (vertMap.get(l.v) !== vertMap.get(l.next.v)) sides.push({a: l.v, b: l.next.v, e})
                 break
             }
         }
@@ -262,7 +265,7 @@ export function extrudeFaceRegion(
     // sharp flags of the edges around their top vertex (`bm_extrude_region_edge_flag`), and each side face its
     // attributes, material and corners from the face across its base edge (`bm_extrude_copy_face_loop_attributes`).
     const sideFaces: BMFace[] = []
-    for (const {a, b} of sides) {
+    for (const {a, b, e: base} of sides) {
         const a2 = vertMap.get(a)!
         const b2 = vertMap.get(b)!
         // `use_normal_flip` reverses the strip; the reversal of (a, b, b', a') written from b.
@@ -270,6 +273,11 @@ export function extrudeFaceRegion(
         const edges: BMEdge[] = []
         for (let i = 0; i < 4; i++) {
             const v = verts[i], w = verts[(i + 1) % 4]
+            // verts[0] -> verts[1] is the base edge and verts[2] -> verts[3] its copy, whichever way the strip winds
+            if (i === 0 || i === 2) {
+                edges.push(i === 0 ? base : edgeMap.get(base)!)
+                continue
+            }
             let e = diskEdgeExists(v, w)
             if (!e) {
                 e = bm.edgeCreate(v, w)
@@ -296,7 +304,7 @@ export function extrudeFaceRegion(
         sideFaces,
         verts: [...vertMap.values()],
         vertMap,
-        edgeMap: new Map(),
+        edgeMap,
     }
 }
 
