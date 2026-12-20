@@ -90,6 +90,9 @@ import {ThreeGpuPathTracerPlugin} from '@threepipe/plugin-path-tracing'
 import {TimelineUiPlugin} from '@threepipe/plugin-timeline-ui'
 import {
     AnisotropyPlugin,
+    LayeredMaterialPlugin,
+    ThinFilmLayerPlugin,
+    TriplanarUVMappingPlugin,
     BloomPlugin,
     DepthOfFieldPlugin,
     OutlinePlugin,
@@ -137,6 +140,9 @@ export class ThreeEditor extends ThreeViewer {
         NoiseBumpMaterialPlugin,
         CustomBumpMapPlugin,
         AnisotropyPlugin,
+        TriplanarUVMappingPlugin,
+        ThinFilmLayerPlugin,
+        LayeredMaterialPlugin,
         new ParallaxMappingPlugin(false),
         GLTFKHRMaterialVariantsPlugin,
         VirtualCamerasPlugin,
@@ -198,7 +204,7 @@ export class ThreeEditor extends ThreeViewer {
         ['Export']: [AssetExporterPlugin, CanvasSnapshotPlugin, AWSClientPlugin, TransfrSharePlugin, AssimpJsPlugin, LoadingScreenPlugin],
         ['Configurator']: [MaterialConfiguratorPlugin, SwitchNodePlugin, GLTFKHRMaterialVariantsPlugin],
         ['Animation']: [TimelineUiPlugin, AnimationObjectPlugin, GLTFAnimationPlugin, CameraViewPlugin],
-        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
+        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
         ['Debug']: [RenderTargetPreviewPlugin, PerfPanelPlugin, DynamicImportPlugin],
     }
 

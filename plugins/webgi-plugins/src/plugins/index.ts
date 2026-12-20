@@ -9,6 +9,9 @@ import {SSGIPlugin} from "./postprocessing/SSGIPlugin";
 import {AnisotropyPlugin} from "./extras/AnisotropyPlugin";
 import {AdvancedGroundPlugin} from "./extras/AdvancedGroundPlugin";
 import {WatchHandsPlugin} from "./extras/WatchHandsPlugin";
+import {TriplanarUVMappingPlugin} from './extras/TriplanarUVMappingPlugin'
+import {ThinFilmLayerPlugin} from './extras/ThinFilmLayerPlugin'
+import {LayeredMaterialPlugin} from './extras/LayeredMaterialPlugin'
 
 export {TemporalAAPlugin, TemporalAAPluginPass} from './postprocessing/TemporalAAPlugin'
 export {VelocityBufferPlugin, SSVelocityMaterial} from './buffer/VelocityBufferPlugin'
@@ -22,6 +25,9 @@ export {OutlinePlugin, OutlineRenderPass, type OutlinePluginPass, type OutlinePl
 export {AnisotropyPlugin, anisotropyGLTFExtension} from "./extras/AnisotropyPlugin";
 export {AdvancedGroundPlugin} from "./extras/AdvancedGroundPlugin";
 export {WatchHandsPlugin} from "./extras/WatchHandsPlugin";
+export {TriplanarUVMappingPlugin, triplanarMappingGLTFExtension} from './extras/TriplanarUVMappingPlugin'
+export {ThinFilmLayerPlugin, thinFilmLayerGLTFExtension} from './extras/ThinFilmLayerPlugin'
+export {LayeredMaterialPlugin, layeredMaterialGLTFExtension} from './extras/LayeredMaterialPlugin'
 
 export const webgiPlugins = [
     TemporalAAPlugin,
@@ -35,4 +41,7 @@ export const webgiPlugins = [
     AnisotropyPlugin,
     AdvancedGroundPlugin,
     WatchHandsPlugin,
+    TriplanarUVMappingPlugin,
+    ThinFilmLayerPlugin,
+    LayeredMaterialPlugin,
 ]
