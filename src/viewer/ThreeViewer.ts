@@ -354,6 +354,8 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
      * When disabled, the animation loop is still running, but nothing is rendered.
      * This can be used to pause rendering when not needed, for example when the viewer is not visible.
      * Note: this does not pause plugins or the timeline, use {@link enabled} for that.
+     * While disabled, the scene bounds and the main camera's automatic near/far are not recomputed after scene changes
+     * (they are recomputed before the next rendered frame): call `scene.flushSceneBounds()` to read them then.
      */
     @onChange(ThreeViewer.prototype._renderEnabledChanged)
     @uiToggle('Enable Rendering', {tags: [UiTags.Advanced]})
@@ -919,6 +921,9 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             })
 
             if (this.renderEnabled) {
+
+                // the scene bounds and the camera near/far, once for all the scene changes since the last frame
+                this._scene.flushSceneBounds()
 
                 const dirtyPlugins = Object.entries(this.plugins).filter(([key, plugin]) => plugin.dirty && key !== plugin.constructor.OldPluginType)
                 if (dirtyPlugins.length > 0) {
@@ -1567,6 +1572,13 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         if (Array.isArray(data2.plugins)) {
             this.deserializePlugins(data2.plugins, meta)
             delete data2.plugins
+        }
+
+        // The render manager's settings go to the one of this viewer, also from a file saved with the other renderer
+        // (WebGL or WebGPU): with the class id of the other one, Deserialize would make a new render manager.
+        if (data2.renderManager) {
+            const {serializableClassId} = this.renderManager as {serializableClassId?: string}
+            data2.renderManager = {...data2.renderManager, serializableClassId}
         }
 
         // meta = meta || data.resources

@@ -67,6 +67,7 @@ export default defineConfig({
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
           {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
           {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
+          {text: 'Miniature Worlds with a Coding Agent', link: 'notes/miniature-worlds'},
         ]
       },
       {
@@ -102,6 +103,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
               {text: 'ViewOverridesPlugin', link: 'plugin/ViewOverridesPlugin'},
@@ -183,7 +185,9 @@ export default defineConfig({
               {text: 'Object3DWidgetsPlugin', link: 'plugin/Object3DWidgetsPlugin'},
               {text: 'Object3DGeneratorPlugin', link: 'plugin/Object3DGeneratorPlugin'},
               {text: 'GeometryGeneratorPlugin', link: 'plugin/GeometryGeneratorPlugin'},
+              {text: 'RuntimeGeneratorPlugin', link: 'plugin/RuntimeGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
+              {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},
@@ -243,6 +247,7 @@ export default defineConfig({
           {text: 'React Three Fiber (r3f)', link: 'package/plugin-r3f'},
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
+          {text: 'Command line (CLI)', link: 'package/cli'},
         ]
       },
     ],

@@ -1,0 +1,101 @@
+{
+    "name": "@threepipe/cli",
+    "description": "threepipe: 3D models and three.js from the command line. Render, inspect and convert models, and run three.js scripts, in Node.js without a browser",
+    "version": "0.1.0-r187.1",
+    "private": true,
+    "publishConfig": {
+        "access": "public",
+        "tag": "three-r187"
+    },
+    "type": "module",
+    "bin": {
+        "threepipe": "src/main.mjs"
+    },
+    "main": "src/index.mjs",
+    "exports": {
+        ".": "./src/index.mjs",
+        "./helpers": "./src/helpers.mjs",
+        "./polyfill": "./src/polyfill.mjs",
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "src",
+        "README.md",
+        "CHANGELOG.md"
+    ],
+    "engines": {
+        "node": ">=22.15"
+    },
+    "scripts": {
+        "cli": "node src/main.mjs",
+        "test": "vitest run",
+        "new:pack": "clean-package && npm pack --silent && clean-package restore"
+    },
+    "dependencies": {
+        "@napi-rs/canvas": "^1.2.1",
+        "commander": "^14.0.0",
+        "consola": "^3.4.2",
+        "picocolors": "^1.1.1",
+        "sharp": "^0.35.5",
+        "sixel": "^0.16.0",
+        "threepipe": "file:./../../src/",
+        "@threepipe/webgi-plugins": "0.9.0-r187.1"
+    },
+    "optionalDependencies": {
+        "@drawcall/webgpu": "0.3.0"
+    },
+    "peerDependencies": {
+        "playwright": ">=1.40.0",
+        "webgpu": ">=0.6.2"
+    },
+    "peerDependenciesMeta": {
+        "playwright": {
+            "optional": true
+        },
+        "webgpu": {
+            "optional": true
+        }
+    },
+    "keywords": [
+        "three",
+        "three.js",
+        "threepipe",
+        "cli",
+        "webgpu",
+        "headless",
+        "render",
+        "gltf",
+        "terminal",
+        "agent"
+    ],
+    "author": "repalash <palash@shaders.app>",
+    "license": "Apache-2.0",
+    "bugs": {
+        "url": "https://github.com/repalash/threepipe/issues"
+    },
+    "homepage": "https://threepipe.org/package/cli.html",
+    "repository": {
+        "type": "git",
+        "url": "git://github.com/repalash/threepipe.git",
+        "directory": "plugins/cli"
+    },
+    "clean-package": {
+        "remove": [
+            "clean-package",
+            "scripts",
+            "//"
+        ],
+        "replace": {
+            "dependencies": {
+                "@napi-rs/canvas": "^1.2.1",
+                "commander": "^14.0.0",
+                "consola": "^3.4.2",
+                "picocolors": "^1.1.1",
+                "sharp": "^0.35.5",
+                "sixel": "^0.16.0",
+                "threepipe": "0.8.0-r187.1",
+                "@threepipe/webgi-plugins": "0.9.0-r187.1"
+            }
+        }
+    }
+}
