@@ -982,12 +982,15 @@ class OBJLoader2 extends Loader implements ILoader{
                     const sideGeometry = new BufferGeometry();
                     sideGeometry.setAttribute( 'position', new Float32BufferAttribute( side.vertices, 3 ) );
                     if ( side.colors.length > 0 ) sideGeometry.setAttribute( 'color', new Float32BufferAttribute( side.colors, 3 ) );
+                    // the same conversion as a line/points object's material above: its common properties (opacity,
+                    // transparent, side, ...) and colour, and a points material keeps its map
                     const source = createdMaterials[ 0 ];
                     const sideMaterial = Kind === LineSegments ? new LineBasicMaterial() : new PointsMaterial( { size: 1, sizeAttenuation: false } );
                     if ( source ) {
 
-                        sideMaterial.name = source.name;
+                        Material.prototype.copy.call( sideMaterial, source );
                         if ( source.color ) sideMaterial.color.copy( source.color );
+                        if ( Kind === Points ) sideMaterial.map = source.map || null;
 
                     }
                     sideMaterial.vertexColors = side.colors.length > 0;

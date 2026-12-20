@@ -4,7 +4,7 @@
  * one loose edge (Quaternius's furniture) showed nothing.
  */
 import {describe, expect, it} from 'vitest'
-import {BufferGeometry, LineSegments, LoadingManager, Mesh, Points} from 'three'
+import {BufferGeometry, LineSegments, LoadingManager, Mesh, MeshPhongMaterial, Points} from 'three'
 import {OBJLoader2} from '../../src/assetmanager/import/OBJLoader2'
 
 const parse = (text: string) => new OBJLoader2(new LoadingManager()).parse(text)
@@ -49,5 +49,17 @@ describe('OBJLoader2 faces and lines in one object', () => {
         expect(count(mesh.geometry)).toBe(6)
         expect(mesh.geometry.groups.map(g => [g.start, g.count, g.materialIndex])).toEqual([[0, 3, 0], [3, 3, 1]])
         expect(count((group.children.find(c => c instanceof LineSegments) as LineSegments).geometry)).toBe(2)
+    })
+
+    it('the side lines keep the material\'s opacity (d < 1)', async() => {
+        const material = new MeshPhongMaterial({opacity: 0, transparent: true, name: 'Hidden'})
+        const creator = {create: async() => material, preload: async() => undefined, materialsInfo: {Hidden: {}}}
+        const loader = new OBJLoader2(new LoadingManager())
+        loader.setMaterials(creator as any)
+        const group = await loader.parse(`${quad}usemtl Hidden\nf 1 2 3\nl 2 4\n`)
+        const line = group.children.find(c => c instanceof LineSegments) as LineSegments
+        expect((line.material as any).opacity).toBe(0)
+        expect((line.material as any).transparent).toBe(true)
+        expect((group.children.find(c => c instanceof Mesh) as Mesh).material).toBe(material)
     })
 })
