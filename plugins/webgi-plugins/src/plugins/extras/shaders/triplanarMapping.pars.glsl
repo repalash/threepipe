@@ -1,12 +1,11 @@
 uniform float triplanarScale;
 uniform float triplanarBlend;
 uniform float triplanarOffset;
-uniform bool triplanarFixToObject;
 varying vec3 vTriplanarPosition;
 varying vec3 vTriplanarNormal;
 
-#if defined( USE_NORMALMAP_TANGENTSPACE )
-uniform mat3 normalMatrix; // three.js declares it in the fragment shader only for object space normal maps
+#ifdef USE_NORMALMAP_TANGENTSPACE
+flat varying mat3 vTriplanarToView; // normals from the space of the projection to the view
 #endif
 
 struct TriplanarUV {

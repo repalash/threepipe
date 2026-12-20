@@ -8,4 +8,4 @@ normal = triplanarNormalMap( normalMap, vTriplanarPosition, triplanarSurfaceNorm
 #ifdef DOUBLE_SIDED
     normal = normal * faceDirection;
 #endif
-normal = normalize( triplanarFixToObject ? normalMatrix * normal : ( viewMatrix * vec4( normal, 0.0 ) ).xyz );
+normal = normalize( vTriplanarToView * normal );

@@ -114,4 +114,30 @@ describe('webgi material plugins', () => {
         }
         expect(error).not.toHaveBeenCalled()
     })
+
+    test('triplanar mapping is in the G-buffer pass too, with the settings of the material of the object', () => {
+        const error = vi.spyOn(console, 'error')
+        const plugin = new wp.TriplanarUVMappingPlugin()
+        const source = new tp.PhysicalMaterial()
+        wp.TriplanarUVMappingPlugin.AddTriplanarMapping(source, {scaleFactor: 3})
+        const gbuffer = new tp.GBufferMaterial()
+        gbuffer.userData.isGBufferMaterial = true
+        const compileGBuffer = () => {
+            const shader: any = {vertexShader: gbuffer.vertexShader, fragmentShader: gbuffer.fragmentShader, uniforms: {}, defines: {}}
+            gbuffer.registerMaterialExtensions([plugin.materialExtension])
+            gbuffer.onBeforeCompile(shader, {capabilities: {isWebGL2: true}} as any)
+            return shader
+        }
+        expect(compileGBuffer().fragmentShader).not.toContain('textureTriplanar')
+        const key = plugin.materialExtension.computeCacheKey(gbuffer)
+        gbuffer.sourceMaterial = source // set by the pass for each draw
+        const {vertexShader, fragmentShader} = compileGBuffer()
+        expect(fragmentShader).toContain('textureTriplanar( bumpMap')
+        expect(fragmentShader).toContain('triplanarNormalMap')
+        expect(vertexShader).toContain('vTriplanarPosition')
+        expect(plugin.materialExtension.computeCacheKey(gbuffer)).not.toBe(key)
+        plugin.materialExtension.onObjectRender({}, gbuffer, {})
+        expect(plugin.materialExtension.extraUniforms.triplanarScale.value).toBe(3)
+        expect(error).not.toHaveBeenCalled()
+    })
 })

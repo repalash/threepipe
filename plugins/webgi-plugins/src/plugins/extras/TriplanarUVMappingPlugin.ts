@@ -65,31 +65,39 @@ export class TriplanarUVMappingPlugin extends AViewerPluginSync {
         return true
     }
 
-    private _isActive(material?: IMaterial) {
-        return !this.isDisabled() && !!material?.userData._triplanarMapping?.enable
+    /**
+     * The settings of a material, or undefined when it is off. In the G-buffer pass they are those of the material of the
+     * object (`sourceMaterial`), so SSAO, SSR and others get the same normals as the render.
+     */
+    private _settings(material?: IMaterial) {
+        const data = (material?.sourceMaterial ?? material)?.userData._triplanarMapping
+        return !this.isDisabled() && data?.enable ? data : undefined
     }
 
     readonly materialExtension: MaterialExtension = {
-        parsVertexSnippet: (_, material)=> !this._isActive(material as PhysicalMaterial) ? '' : glsl`
+        parsVertexSnippet: (_, material)=> !this._settings(material) ? '' : glsl`
             uniform bool triplanarFixToObject;
             varying vec3 vTriplanarPosition;
             varying vec3 vTriplanarNormal;
+            #ifdef USE_NORMALMAP_TANGENTSPACE
+            flat varying mat3 vTriplanarToView;
+            #endif
         `,
         shaderExtender: (shader, material) => {
-            if (!this._isActive(material)) return
-            shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <worldpos_vertex>', '\n' + triplanarVertex, {append: true})
-
-            // at the top, not a parsFragmentSnippet: bumpmap_pars_fragment uses it
-            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <common>', '\n' + triplanarPars, {append: true})
+            if (!this._settings(material)) return
+            shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', '\n' + triplanarVertex, {append: true})
 
             const chunks = RenderManager.ShaderChunk
             const patch = (chunk: 'map_fragment' | 'roughnessmap_fragment' | 'metalnessmap_fragment' | 'normal_fragment_maps' | 'bumpmap_pars_fragment', replace: (s: string) => string) => {
                 shader.fragmentShader = shaderReplaceString(shader.fragmentShader, `#include <${chunk}>`, replace(chunks[chunk]))
             }
             patch('map_fragment', s => shaderReplaceString(s, 'texture2D( map, vMapUv )', 'textureTriplanar( map, vTriplanarPosition )'))
-            patch('roughnessmap_fragment', s => shaderReplaceString(s, 'texture2D( roughnessMap, vRoughnessMapUv )', 'textureTriplanar( roughnessMap, vTriplanarPosition )'))
-            patch('metalnessmap_fragment', s => shaderReplaceString(s, 'texture2D( metalnessMap, vMetalnessMapUv )', 'textureTriplanar( metalnessMap, vTriplanarPosition )'))
-            patch('bumpmap_pars_fragment', s => ([
+            if ((material as PhysicalMaterial).isPhysicalMaterial) { // not in the G-buffer
+                patch('roughnessmap_fragment', s => shaderReplaceString(s, 'texture2D( roughnessMap, vRoughnessMapUv )', 'textureTriplanar( roughnessMap, vTriplanarPosition )'))
+                patch('metalnessmap_fragment', s => shaderReplaceString(s, 'texture2D( metalnessMap, vMetalnessMapUv )', 'textureTriplanar( metalnessMap, vTriplanarPosition )'))
+            }
+            // with the functions, not in a parsFragmentSnippet: this chunk uses them and comes before that
+            patch('bumpmap_pars_fragment', s => triplanarPars + '\n' + ([
                 ['vBumpMapUv', 'vTriplanarPosition'],
                 ['vec2 dST', 'vec3 dST'],
                 ['texture2D( bumpMap', 'textureTriplanar( bumpMap'],
@@ -101,8 +109,8 @@ export class TriplanarUVMappingPlugin extends AViewerPluginSync {
             })
         },
         onObjectRender: (_, material) => {
-            if (!this._isActive(material)) return
-            const data = material.userData._triplanarMapping!
+            const data = this._settings(material)
+            if (!data) return
             this._uniforms.triplanarScale.value = data.scaleFactor ?? 1
             this._uniforms.triplanarBlend.value = data.blendFactor ?? 1
             this._uniforms.triplanarOffset.value = data.offsetFactor ?? 0
@@ -111,8 +119,8 @@ export class TriplanarUVMappingPlugin extends AViewerPluginSync {
         extraUniforms: {
             ...this._uniforms,
         },
-        computeCacheKey: material => this._isActive(material) ? '1' : '0',
-        isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
+        computeCacheKey: material => this._settings(material) ? '1' : '0',
+        isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial || material.userData.isGBufferMaterial,
         getUiConfig: material => {
             const viewer = this._viewer!
             const state = () => material.userData._triplanarMapping
