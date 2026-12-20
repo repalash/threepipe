@@ -43,11 +43,13 @@ function fan(polygon: ClipVertex[], push: (v: ClipVertex) => void) {
     }
 }
 
-/** The triangles of a geometry as vertex indices (index / 3, or vertex / 3) */
+/** The triangles of a geometry that are drawn (inside its draw range), as vertex indices (index / 3, or vertex / 3) */
 function forEachTriangle(geometry: BufferGeometry, cb: (a: number, b: number, c: number) => void) {
     const index = geometry.index
     const count = index ? index.count : geometry.getAttribute('position').count
-    for (let i = 0; i + 2 < count; i += 3) {
+    const start = Math.max(0, geometry.drawRange.start)
+    const end = Math.min(count, start + geometry.drawRange.count) // count is Infinity by default
+    for (let i = start; i + 2 < end; i += 3) {
         if (index) cb(index.getX(i), index.getX(i + 1), index.getX(i + 2))
         else cb(i, i + 1, i + 2)
     }

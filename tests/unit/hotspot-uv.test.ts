@@ -774,6 +774,29 @@ describe('decals', () => {
         }
     })
 
+    test('decals only on the triangles that are drawn (the draw range)', () => {
+        // a plane of two triangles, its draw range the first one
+        const plane = new tp.Mesh2(new PlaneGeometry(2, 2), new tp.PhysicalMaterial())
+        plane.updateMatrixWorld(true)
+        const project = () => tp.projectDecalGeometry(plane as any, new Matrix4(), new Vector3(4, 4, 4)).getAttribute('position').count
+        const all = project()
+        plane.geometry.setDrawRange(0, 3)
+        const first = project()
+        expect(first).toBeGreaterThan(0)
+        expect(first).toBeLessThan(all)
+        // a box drawn up to its +x and -x sides: a band on those two walls only
+        const box = new BoxGeometry(1, 1, 1)
+        const zs = (g: BufferGeometry) => {
+            const p = tp.edgeBandGeometry(g, {height: 0.2, offset: 0}).getAttribute('position')
+            let maxZWall = 0 // |z| of points on a wall facing z (|x| < 0.5)
+            for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.49) maxZWall = Math.max(maxZWall, Math.abs(p.getZ(i)))
+            return maxZWall
+        }
+        expect(zs(box)).toBeCloseTo(0.5)
+        box.setDrawRange(0, 12)
+        expect(zs(box)).toBe(0)
+    })
+
     test('DecalsPlugin on an InstancedMesh: a decal on the instance clicked, its normal; no edge decals', () => {
         const plugin = new tp.DecalsPlugin()
         plugin.material = plugin.createMaterial(null, {rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.5, w: 0.5, h: 0.5}]})
