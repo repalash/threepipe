@@ -12,7 +12,8 @@
 // Remote paths: s/<slug>/…  p/<name>/…  b/<repo>/<ref>/…  a/<name>  a/ --folder     (/api/v1/uploads/…)
 //               drive:/<folder>/   the file or folder becomes one private item there  (/api/v1/drive/items)
 //               samples/<path>  e2e/blobs/<sha256><ext>                              (staff, PUT /api/v1/buckets/…)
-// s/ b/ p/ and a/ folder files go many per request (POST, multipart); a/ files, drive:/ and staff buckets one PUT per file.
+// s/ b/ p/ and a/ folder files go many per request (POST, multipart); a/ files, drive:/ and staff buckets one PUT per file;
+// a file over 90 MB in parts of 50 MB (up to 1 GB, services/cloud/src/parts.ts).
 // Options: --dry-run, --concurrency <n> requests at a time (default 10),
 //          --entry <file> (drive:/, the file the item opens; default index.html, else the model, else the first file)
 //
@@ -43,6 +44,8 @@ const concurrency = Number(option('--concurrency', 10))
 // A worker request writes 6 files to R2 at a time (Cloudflare: 6 connections waiting for an answer), so many smaller
 // requests at once beat a few big ones; each request is one D1 read on the server.
 const BATCH_BYTES = 32 * 1024 * 1024, BATCH_FILES = 100, FIRST_FILES = 6
+/** The most one request takes (the worker's UPLOAD_MAX_BYTES); a bigger file goes up in parts */
+const ONE_REQUEST_BYTES = 90 * 1024 * 1024
 /** Files a drive item opens as a model (its entry, before textures and buffers) */
 const MODEL = /\.(?:glb|gltf|vjson|usdz|fbx|obj|ply|stl|3dm|drc|3ds|dae)$/i
 
@@ -288,9 +291,42 @@ async function upload(f) {
             : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
     const headers = {authorization: `Bearer ${key}`}
     if (staff || folder || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
+    if (body.length > ONE_REQUEST_BYTES) return uploadParts(url, headers, body)
     const res = await withRetry(() => fetch(url, {method: 'PUT', headers, body}))
     if (res.ok) return res.json()
     throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
+}
+
+/**
+ * A file over one request, in parts (services/cloud/src/parts.ts): a start with the PUT's headers, the parts (3 at a time,
+ * each retried), then the complete with the PUT's headers again; the answer is the PUT's. A failed upload is dropped.
+ */
+async function uploadParts(url, headers, body) {
+    const at = url + (url.includes('?') ? '&' : '?')
+    const answer = async(res) => {
+        if (res.ok) return res.json()
+        throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
+    }
+    const started = await answer(await withRetry(() => fetch(`${at}upload=start&size=${body.length}`, {method: 'PUT', headers})))
+    if (!started.upload) return started // nothing to send: the PUT's own answer (an a/ file that is there already)
+    const partsUrl = `${at}upload=${encodeURIComponent(started.upload)}`
+    try {
+        const parts = Array.from({length: started.part_count}, (_, i) => ({part: i + 1, etag: ''}))
+        let next = 0
+        await Promise.all(Array.from({length: Math.min(3, parts.length)}, async() => {
+            while (next < parts.length) {
+                const p = parts[next++]
+                const bytes = body.subarray((p.part - 1) * started.part_size, p.part * started.part_size)
+                p.etag = (await answer(await withRetry(() => fetch(`${partsUrl}&part=${p.part}`, {method: 'PUT', headers: {authorization: headers.authorization}, body: bytes})))).etag
+            }
+        }))
+        // not retried: a complete that went through has used the parts. The body as bytes, so fetch adds no text Content-Type
+        // (the file's type comes from its extension, else from the Content-Type of the PUT's headers)
+        return await answer(await fetch(`${partsUrl}&complete`, {method: 'PUT', headers, body: new TextEncoder().encode(JSON.stringify({parts}))}))
+    } catch (e) {
+        await fetch(partsUrl, {method: 'DELETE', headers: {authorization: headers.authorization}}).catch(() => undefined)
+        throw e
+    }
 }
 
 /** One JSON call to the API with the key. */
