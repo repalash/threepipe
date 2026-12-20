@@ -1,6 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
-// threejs r152 OBJLoader. Added auto material loading.
+// threejs r152 OBJLoader. Added auto material loading. With three.js's later changes up to r187: vertex colours to the
+// working colour space (#29448), l and p statements parsed as the format says (#35006), request priority and HTTP cache (#34936)
 import {
     BufferGeometry,
     Color,
@@ -15,7 +16,8 @@ import {
     MeshStandardMaterial,
     Points,
     PointsMaterial,
-    Vector3
+    Vector3,
+    SRGBColorSpace,
 } from 'three';
 import {MTLLoader2} from './MTLLoader2'
 import {ILoader} from '../IImporter'
@@ -413,15 +415,19 @@ function ParserState() {
             const vLen = this.vertices.length;
             const uvLen = this.uvs.length;
 
-            for ( let vi = 0, l = vertices.length; vi < l; vi ++ ) {
+            // a line statement defines a polyline, so convert it to pairs of vertices for line segments
+
+            for ( let vi = 0, l = vertices.length - 1; vi < l; vi ++ ) {
 
                 this.addVertexLine( this.parseVertexIndex( vertices[ vi ], vLen ) );
+                this.addVertexLine( this.parseVertexIndex( vertices[ vi + 1 ], vLen ) );
 
             }
 
-            for ( let uvi = 0, l = uvs.length; uvi < l; uvi ++ ) {
+            for ( let uvi = 0, l = uvs.length - 1; uvi < l; uvi ++ ) {
 
                 this.addUVLine( this.parseUVIndex( uvs[ uvi ], uvLen ) );
+                this.addUVLine( this.parseUVIndex( uvs[ uvi + 1 ], uvLen ) );
 
             }
 
@@ -452,6 +458,8 @@ class OBJLoader2 extends Loader implements ILoader{
         const scope = this;
 
         const loader = new FileLoader( this.manager );
+        loader.setPriority( this.priority );
+        loader.setCache( this.cache );
         loader.setPath( this.path );
         loader.setRequestHeader( this.requestHeader );
         loader.setWithCredentials( this.withCredentials );
@@ -547,8 +555,9 @@ class OBJLoader2 extends Loader implements ILoader{
                             _color.setRGB(
                                 parseFloat( data[ 4 ] ),
                                 parseFloat( data[ 5 ] ),
-                                parseFloat( data[ 6 ] )
-                            ).convertSRGBToLinear();
+                                parseFloat( data[ 6 ] ),
+                                SRGBColorSpace
+                            );
 
                             state.colors.push( _color.r, _color.g, _color.b );
 
@@ -617,7 +626,7 @@ class OBJLoader2 extends Loader implements ILoader{
 
             } else if ( lineFirstChar === 'l' ) {
 
-                const lineParts = line.substring( 1 ).trim().split( ' ' );
+                const lineParts = line.substring( 1 ).trim().split( _face_vertex_data_separator_pattern );
                 let lineVertices = [];
                 const lineUVs = [];
 
@@ -643,7 +652,7 @@ class OBJLoader2 extends Loader implements ILoader{
             } else if ( lineFirstChar === 'p' ) {
 
                 const lineData = line.slice( 1 ).trim();
-                const pointData = lineData.split( ' ' );
+                const pointData = lineData.split( _face_vertex_data_separator_pattern );
 
                 state.addPointGeometry( pointData );
 
@@ -678,6 +687,8 @@ class OBJLoader2 extends Loader implements ILoader{
                     handler.setPath(this.path)
                     handler.setWithCredentials(this.withCredentials)
                     handler.setRequestHeader(this.requestHeader)
+                    handler.setPriority(this.priority)
+                    handler.setCache(this.cache)
                     handler.setResourcePath(this.resourcePath)
                     handler.setCrossOrigin(this.crossOrigin)
                 }
