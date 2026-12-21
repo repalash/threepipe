@@ -67,6 +67,9 @@ const {values: args} = parseArgs({options: {
     only: {type: 'string'},
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets, poly-haven-models: the first N assets of each
+    // with --skip-existing in batches: leave out what failed in an earlier batch of this group too (its names are kept in
+    // <src>/failed-<group>.json): else they come first in every batch, and a batch of only failures ends the run
+    'skip-failed': {type: 'boolean', default: false},
     'skip-existing': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, cgbookcase, sharetextures, texture-ninja: leave out the assets the catalog has (--api)
     'drop-sources': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, cgbookcase, sharetextures, texture-ninja: delete each model's download once it is staged
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
@@ -1030,8 +1033,8 @@ const CGBOOKCASE = 'https://www.cgbookcase.com'
 async function* cgbookcase() {
     const all = await (await fetch(`${CGBOOKCASE}/api/textures`, {headers: {'User-Agent': 'Mozilla/5.0'}})).json()
     // --skip-existing: the ones the catalog has are left out, so --limit N builds the next N (a batch)
-    const have = args['skip-existing'] ? catalogNames('cgbookcase') : new Set()
-    const list = all.filter(t => !have.has(slugOf(t.title.toLowerCase().replace(/\s+/g, '-')).toLowerCase()))
+    const have = args['skip-existing'] ? catalogNames('cgbookcase') : new Set(), gone = earlierFailed('cgbookcase')
+    const list = all.filter(t => { const n = slugOf(t.title.toLowerCase().replace(/\s+/g, '-')).toLowerCase(); return !have.has(n) && !gone.has(n) })
     const MAP_KEYS = {BaseColor: 'color', Normal: 'normal', Roughness: 'roughness', Metallic: 'metalness', AO: 'ao', Height: 'height', Opacity: 'opacity'}
     for (const t of limited(list)) {
         const base = t.title.replace(/[^A-Za-z0-9]/g, '')
@@ -1124,13 +1127,14 @@ async function* sharetextures() {
         all.push(...data.items)
         if (page >= data.pagination.totalPage) break
     }
-    const have = args['skip-existing'] ? catalogNames('sharetextures') : new Set()
-    const items = all.filter(i => !i.isEarlyAccess && i.itemType?.slug === 'textures' && !have.has(i.slug.toLowerCase()))
+    const have = args['skip-existing'] ? catalogNames('sharetextures') : new Set(), gone = earlierFailed('sharetextures')
+    const items = all.filter(i => !i.isEarlyAccess && i.itemType?.slug === 'textures' && !have.has(i.slug.toLowerCase()) && !gone.has(i.slug.toLowerCase()))
     // the map a file is, by the last word of its name (newer zips: teak_2_basecolor-1K.png; older: plank-diffuse.jpg);
     // an older set's specular map has no metal-roughness counterpart and is left out
-    const MAPS = {basecolor: 'color', diffuse: 'color', albedo: 'color', color: 'color', normal: 'normal', roughness: 'roughness',
-        metallic: 'metalness', metalness: 'metalness', ambientocclusion: 'ao', ao: 'ao', height: 'height', displacement: 'height',
-        opacity: 'opacity', alpha: 'opacity', emissive: 'emissive'}
+    const MAPS = {basecolor: 'color', 'base color': 'color', diffuse: 'color', diffuseoriginal: 'color', albedo: 'color', color: 'color',
+        normal: 'normal', roughness: 'roughness', smoothness: 'smoothness', metallic: 'metalness', metalness: 'metalness',
+        ambientocclusion: 'ao', 'ambient occlusion': 'ao', ao: 'ao', height: 'height', displacement: 'height', opacity: 'opacity',
+        alpha: 'opacity', emissive: 'emissive'}
     const headers = {'User-Agent': 'Mozilla/5.0'}
     for (const item of limited(items)) {
         const name = item.slug, base = name.replace(/-/g, '_')
@@ -1154,18 +1158,36 @@ async function* sharetextures() {
             continue
         }
         const used = Object.entries(MAPS).filter(([k]) => byMap[k]).filter(([, key], i, list) => list.findIndex(([, k2]) => k2 === key) === i)
+        const tags = [...new Set([...item.tagNames ?? [], item.category?.slug, ...item.colorNames ?? []].filter(Boolean).map(t => String(t).toLowerCase()))]
+        const credit = {source: 'sharetextures', name, label: item.title, tags, license: 'CC0-1.0',
+            authors: [{name: 'ShareTextures', role: 'author', kind: 'organisation', url: SHARETEXTURES}], source_url: pageUrl, links: []}
+        // one image and no map names (a decal: dirt, grunge, scratches): a texture of it
+        const images = Object.values(byMap)
+        if (images.length === 1 && !used.some(([, key]) => key === 'color')) {
+            const file = images[0]
+            yield {...credit, kind: 'texture', file, images: [{file, label: 'the texture'}], sourceThumb: true, changes: "ShareTextures' 1K image, as it is"}
+            continue
+        }
         if (!used.some(([, key]) => key === 'color')) { failed.push({source: 'sharetextures', name, error: `no colour map (${Object.keys(byMap).join(', ')})`}); continue }
-        const mapsFolder = stageFolder(args.out, used.map(([k]) => ({path: path.basename(byMap[k]), from: byMap[k]})))
-        const urls = Object.fromEntries(used.map(([k, key]) => [key, mapsFolder.url(path.basename(byMap[k]))]))
-        const fileOf = key => byMap[used.find(([, k]) => k === key)?.[0]]
+        // the maps as files: a smoothness map (older sets) becomes a roughness map, 1 - smoothness, when there is no roughness
+        const chosen = used.filter(([, key]) => key !== 'smoothness').map(([k, key]) => ({key, file: byMap[k]}))
+        const smooth = used.find(([, key]) => key === 'smoothness')
+        let fromSmoothness = false
+        if (smooth && !chosen.some(c => c.key === 'roughness')) {
+            const rough = path.join(dir, `${base}_roughness-from-smoothness.png`)
+            if (!fs.existsSync(rough)) await sharp(byMap[smooth[0]]).negate({alpha: false}).png().toFile(rough)
+            chosen.push({key: 'roughness', file: rough})
+            fromSmoothness = true
+        }
+        const mapsFolder = stageFolder(args.out, chosen.map(c => ({path: path.basename(c.file), from: c.file})))
+        const urls = Object.fromEntries(chosen.map(c => [c.key, mapsFolder.url(path.basename(c.file))]))
+        const fileOf = key => chosen.find(c => c.key === key)?.file
         const dx = fileOf('normal') ? (await normalIsDirectX(fileOf('normal'), fileOf('height'))) ?? false : false
         const pmat = path.join(dir, `${base}.pmat`)
         fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(item.title, urls, {normalDX: dx})))
         if (args['drop-sources']) { fs.rmSync(path.join(dir, `${base}-1K.zip`), {force: true}); fs.rmSync(path.join(dir, 'unzipped'), {recursive: true, force: true}) }
-        const tags = [...new Set([...item.tagNames ?? [], item.category?.slug, ...item.colorNames ?? []].filter(Boolean).map(t => String(t).toLowerCase()))]
-        yield {source: 'sharetextures', kind: 'material', name, label: item.title, tags, license: 'CC0-1.0',
-            authors: [{name: 'ShareTextures', role: 'author', kind: 'organisation', url: SHARETEXTURES}], source_url: pageUrl, links: [],
-            file: pmat, changes: `the 1K maps of ShareTextures' zip, as they are, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
+        yield {...credit, kind: 'material',
+            file: pmat, changes: `the 1K maps of ShareTextures' zip, as they are${fromSmoothness ? ' (its smoothness map inverted into a roughness map)' : ''}, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
             files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
     }
 }
@@ -1194,8 +1216,8 @@ async function* textureNinja() {
     const catName = new Map(cats.map(c => [c.id, c.category]))
     const all = list.flatMap(t => [t, ...(t.children ?? []).map(c => ({...c, tags: t.tags, categories: t.categories}))])
     const nameOf = t => slugOf(t.key.replace(/\.[a-z]+$/i, '').toLowerCase())
-    const have = args['skip-existing'] ? catalogNames('texture-ninja') : new Set()
-    const todo = all.filter(t => !have.has(nameOf(t)))
+    const have = args['skip-existing'] ? catalogNames('texture-ninja') : new Set(), gone = earlierFailed('texture-ninja')
+    const todo = all.filter(t => !have.has(nameOf(t)) && !gone.has(nameOf(t)))
     for (const t of limited(todo)) {
         const name = nameOf(t)
         const dir = path.join(args.src, 'texture-ninja')
@@ -1956,6 +1978,9 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
     .registerDependencies({'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder, 'draco3d.decoder': await draco3d.createDecoderModule()})
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
+/** Names that failed in earlier batches of a group (--skip-failed), as `catalogNames` gives them: lower case */
+const failedFile = group => path.join(args.src, `failed-${group}.json`)
+const earlierFailed = group => new Set(args['skip-failed'] && fs.existsSync(failedFile(group)) ? JSON.parse(fs.readFileSync(failedFile(group), 'utf8')).map(n => String(n).toLowerCase()) : [])
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
 const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan, sharetextures, 'texture-ninja': textureNinja}
@@ -2107,6 +2132,12 @@ const written = rows.map(({animations: _count, ...row}) => {
     return {...row, tags, authors: authors.length ? JSON.stringify(authors) : null, metadata: JSON.stringify(metadata)}
 })
 fs.writeFileSync(path.join(args.out, 'catalog.json'), JSON.stringify({rows: written, links: linkRows, failed}, null, 2))
+// --skip-failed: this batch's failures join the group's list, for the next batch to leave out
+if (args['skip-failed'] && args.group && failed.length) {
+    const known = fs.existsSync(failedFile(args.group)) ? JSON.parse(fs.readFileSync(failedFile(args.group), 'utf8')) : []
+    fs.mkdirSync(args.src, {recursive: true})
+    fs.writeFileSync(failedFile(args.group), JSON.stringify([...new Set([...known, ...failed.map(f => f.name)])], null, 1))
+}
 
 const tagCounts = {}
 for (const r of rows) for (const t of JSON.parse(r.tags)) tagCounts[t] = (tagCounts[t] ?? 0) + 1
