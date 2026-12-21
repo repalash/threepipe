@@ -116,15 +116,10 @@ export interface Ctx {
     packedImages?: Map<object, any>
     /** Set by the loader: with {@link maxTextureSize}, packed images decode one after another (`material.ts`). */
     decodeQueue?: Promise<void>
-    /** Set by the loader: each base geometry's mesh source, for the Subsurf cage (`geometry.ts` `cageOf`). Lives as long as this import. */
-    cageSources?: WeakMap<object, any>
+    /** Set by the loader: each base geometry's mesh source, for its modifier stack (`mesh.ts`). Lives as long as this import. */
+    meshSources?: WeakMap<object, any>
     /** Set by the loader: the Blender material of each material it built, for `rebuildExternalMaterials` (`mesh.ts`). */
     materialSources?: WeakMap<object, any>
-    /**
-     * Set by the loader: the mesh vertex of each render vertex of the geometries it built (the builder, Mirror,
-     * Array and Solidify), for Solidify's topology (`meshVertices.ts`). Lives as long as this import.
-     */
-    meshVertices?: WeakMap<object, {of: Int32Array, count: number}>
 }
 
 /**

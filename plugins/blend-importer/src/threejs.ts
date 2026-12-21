@@ -23,7 +23,8 @@ import {rebuildExternalMaterials} from './loader/mesh'
 import {BlendEvaluationMode, createCtx, srgbSetter} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
 import {decompressBlend} from './decompress'
-import {decodeTGA} from './loader/tga.js'
+import {rgbaDecoderFor} from './loader/rgbaDecoder'
+import {blenderImageLabel, blenderImagePath} from './loader/imagePath'
 import type {BlendFileData} from './blendFile'
 
 /** The parsed `.blend`, with `scene` the three.js `Group` holding its objects. */
@@ -200,10 +201,13 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
     private _loadExternal(blenderPath: string, srgb: boolean, resourcePath: string, ext: ExternalLoads, pending: Promise<void>[], issues: TextureIssues): Texture | null {
         const path = blenderImagePath(blenderPath)
         if (!path) return null
+        const label = blenderImageLabel(blenderPath, path)
         const custom = this._textureLoader
-        const isTga = /\.tga$/i.test(path.split(/[?#]/)[0])
-        if (!custom && (typeof document === 'undefined' || /\.(exr|hdr|rgbe|ktx2|dds|tif|tiff|psd)$/i.test(path))) {
-            if (typeof document !== 'undefined') issues.unsupported.push(path)
+        // TGA and TIFF: browsers can't decode them, so the bytes are fetched and decoded here
+        const pixels = rgbaDecoderFor(path)
+        const decode = pixels ? async(b: ArrayBuffer) => rgbaTexture(await pixels(b)) : null
+        if (!custom && (typeof document === 'undefined' || /\.(exr|hdr|rgbe|ktx2|dds|psd)$/i.test(path))) {
+            if (typeof document !== 'undefined') issues.unsupported.push(label)
             return null
         }
         const {manager, crossOrigin, requestHeader, withCredentials} = this as any
@@ -224,19 +228,14 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
                     return tex
                 }
                 load = res as Promise<Texture | null>
-            } else if (isTga) {
-                // TGA: browsers can't decode it, so fetch the bytes and decode them here.
+            } else if (decode) {
                 load = new Promise((resolve) => {
                     const fl = new three.FileLoader(manager)
                     fl.setResponseType('arraybuffer')
                     if (fl.setRequestHeader) fl.setRequestHeader(requestHeader)
                     if (fl.setWithCredentials) fl.setWithCredentials(withCredentials)
                     fl.load(url, (buffer: ArrayBuffer) => {
-                        try {
-                            resolve(tgaTexture(buffer))
-                        } catch (e) {
-                            resolve(null)
-                        }
+                        decode(buffer).then(resolve, () => resolve(null))
                     }, undefined, () => resolve(null))
                 })
             } else {
@@ -250,10 +249,10 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
             ext.loads.set(path, load)
             pending.push(load.then((tex) => {
                 ext.results.set(path, tex && tex.isTexture ? tex : null)
-                if (!tex) issues.missing.push(path)
+                if (!tex) issues.missing.push(label)
             }, () => {
                 ext.results.set(path, null)
-                issues.missing.push(path)
+                issues.missing.push(label)
             }))
         }
         // A stand-in, never rendered: no image, so no DOM needed.
@@ -288,11 +287,6 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
     }
 }
 
-// Blender's path of an external image as a URL path: `//` (the .blend's folder) and `./` dropped, `\` as `/`.
-function blenderImagePath(blenderPath: string): string {
-    return blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
-}
-
 /** External images of one parse: their loads, results, and the stand-ins handed to the materials meanwhile. */
 interface ExternalLoads {
     loads: Map<string, Promise<Texture | null>>
@@ -324,10 +318,9 @@ function reportTextureIssues(issues: TextureIssues) {
     console.warn(`BlendLoader: ${n} image(s) left out of the materials. ${parts.join('; ')}`)
 }
 
-// An RGBA DataTexture from TGA bytes, uploaded flipped like an image texture.
-function tgaTexture(buffer: ArrayBuffer): Texture {
-    const tga = decodeTGA(buffer)
-    const texture: any = new three.DataTexture(tga.data, tga.width, tga.height)
+// RGBA8 pixels, rows top-down (a decoded TGA or TIFF), as a DataTexture uploaded flipped like an image texture.
+function rgbaTexture(px: {data: Uint8Array & {buffer: ArrayBuffer}, width: number, height: number}): Texture {
+    const texture: any = new three.DataTexture(px.data, px.width, px.height)
     texture.flipY = true
     texture.generateMipmaps = true
     texture.minFilter = three.LinearMipmapLinearFilter

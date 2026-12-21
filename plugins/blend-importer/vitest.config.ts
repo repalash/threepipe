@@ -21,6 +21,7 @@ export default defineConfig({
         alias: {
             'threepipe': path.resolve(import.meta.dirname, '../../src/index.ts'),
             'three': path.resolve(import.meta.dirname, '../../node_modules/three/'),
+            '@threepipe/mesh-kernel': path.resolve(import.meta.dirname, '../mesh-kernel/src/index.ts'),
         },
     },
     test: {

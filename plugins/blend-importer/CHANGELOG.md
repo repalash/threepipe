@@ -6,7 +6,70 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-10
+### Changed
+
+- **The modifier stack runs on polygon meshes, as Blender's does.** Each modifier takes the faces the previous one
+  made, and the triangles and normals are made once, from the final faces. 0.4.0 ran each modifier on the
+  triangulated render geometry, which gave the four known limitations listed under 0.4.0. Each is fixed, and each is
+  checked against Blender 5.3's evaluated mesh (`tests/modifier-stacks.test.ts`) by a test that fails on 0.4.0:
+  - **Subdivision after Mirror, Array or Solidify** subdivides the faces those modifiers make. 0.4.0 used a Loop
+    fallback on their triangles. On Blender's Mr Elephant demo, a cylinder with Solidify then Subdivision now has
+    Blender's 11 776 triangles (0.4.0: 12 224).
+  - **Solidify after a Simple Subdivision** keeps faces that only touch apart, with a rim between them.
+  - **Normals are computed on the result**, with Blender's rules:
+    - an Array that merges a smooth curved strip is smooth at the joins;
+    - a Mirror keeps a sharp edge in the mirror plane sharp;
+    - after Subdivision, sharp edges (both halves of a split edge) and Auto Smooth / Smooth by Angle apply too.
+      0.4.0 used three.js vertex normals there.
+- **Mirror is ported from Blender's `mesh_mirror.cc` on polygon meshes.** Faces that land on each other in the
+  mirror plane are dropped. It is checked in 8 cases against Blender 5.3 (`tests/mirror-mesh.test.ts`): Flip U/V,
+  UDIM, offsets and merge distance.
+- **Array and Solidify are `@threepipe/mesh-kernel`'s ports of Blender's modifiers**, bundled into the build. They
+  are checked against Blender 5.3's evaluated meshes in the kernel: geometry, UVs, material slots and shading flags.
+  Solidify runs on the mesh's arrays as Blender's modifier does (`solidifyMeshData`), as fast as 0.4.0's on Mr
+  Elephant. It now also does:
+  - Even Thickness;
+  - High Quality Normals;
+  - Clamp and Angle Clamp;
+  - shell and rim material offsets.
+
+  0.4.0 ignored these settings.
+- **Settings that aren't supported are warned about.** These were ignored or only partly supported before:
+  - Array: object offset, caps and fit to curve;
+  - Mirror: bisect and a mirror object;
+  - Solidify: Complex mode and a vertex group.
+- **Objects that share a mesh and an identical modifier stack share its result,** as they share the mesh's own
+  geometry: it is computed once and held once.
+- **Load time:** files with modifier stacks load a little more slowly: Mr Elephant in 2.45-2.67 s instead of
+  2.33-2.52 s, in Node on the same machine. Solidify takes as long as in 0.4.0.
+- **Known limitation, unchanged from 0.4.0:** Subdivision doesn't project to the limit surface. Blender's "Use
+  Limit Surface", on by default, moves the vertices onto it, so subdivided vertices away from the mesh's corners and
+  boundaries sit slightly off Blender's.
+
+### Fixed
+
+- **Camera lens shift** (Shift X/Y) is applied: the camera frames what Blender renders. It was only kept in
+  `userData`. Checked against Blender 5.3's camera frame in 72 cases (perspective and orthographic, each sensor fit,
+  landscape, square and portrait renders).
+- **TIFF images**, packed or external. An external TIFF goes to the importer registered for TIFF, the
+  `TIFFLoadPlugin` of `@threepipe/plugin-volume`, when there is one; without it, and for packed TIFFs, the plugin
+  decodes them itself (UTIF.js, three.js's TIFFLoader's decoder, loaded only when a file has a TIFF). The plugin
+  registers no TIFF importer of its own. A packed TIFF was left out ("packed in a format that can't be decoded"), an
+  external one had no importer (`.tif`) or went to the browser's image decoder, which only Safari has for TIFF
+  (`.tiff`).
+- **External EXR textures were upside down.** The plugin set `flipY` on every `DataTexture` it imported, but a
+  `DataTexture` (an EXR, a TIFF from `TIFFLoadPlugin`) comes with its rows bottom up and already samples like an image
+  texture. Checked in Chromium: the same image as PNG, EXR and TIFF on three planes now looks as in Blender.
+- **Materials built from node groups:** the groups are opened as Blender's glTF exporter reads a material, so a
+  Principled BSDF inside a group, the textures reaching it through the group's inputs, and the group's input values
+  are used. A colour or value from RGB, Value and Mix nodes of constants is evaluated too. The shader ball of
+  threepipe's asset catalog had a grey plane where Blender shows a checker texture.
+- **Images saved with an absolute path** on the author's disk (`/Users/...`, `C:\...`, `\\server\...`) are looked
+  for by their file name next to the `.blend`, as Blender's Find Missing Files does. They were requested from the
+  site root (`https://<site>/Users/...`, a 404) or read as a URL scheme (`C:`). The warning about a missing image
+  names the path as saved.
+
+## [0.4.0] - 2026-12-14
 
 Works with threepipe 0.1.0 and later, as its peer range says: every name the build imports from threepipe is exported by 0.1.0, the same files load to the same scenes with threepipe 0.1.0, 0.2.0, 0.3.0 and 0.7.0 (checked in Chromium), and the declarations compile with 0.1.0, 0.2.0, 0.3.0, 0.4.4, 0.5.1, 0.6.0 and 0.7.0 with `skipLibCheck` off. The `onBlendLoad` callback and the parsed file it receives are unchanged (`blend.thumbnail`, `blend.objects`, the raw DNA structs such as `Object.modifiers.first`/`.next` and `ModifierData.type`).
 
