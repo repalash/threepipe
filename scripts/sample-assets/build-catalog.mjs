@@ -1215,7 +1215,12 @@ async function* textureNinja() {
     const [list, cats] = await Promise.all([get('/api/textures'), get('/api/categories')])
     const catName = new Map(cats.map(c => [c.id, c.category]))
     const all = list.flatMap(t => [t, ...(t.children ?? []).map(c => ({...c, tags: t.tags, categories: t.categories}))])
-    const nameOf = t => slugOf(t.key.replace(/\.[a-z]+$/i, '').toLowerCase())
+    // two keys can give one name (Wood-2.jpg, wood_2.jpg): the first in the API's order (the one batches took first) keeps
+    // it, the others get their Texture Ninja id after it
+    const baseName = t => slugOf(t.key.replace(/\.[a-z]+$/i, '').toLowerCase())
+    const firstWith = new Map()
+    for (const t of all) if (!firstWith.has(baseName(t))) firstWith.set(baseName(t), t)
+    const nameOf = t => firstWith.get(baseName(t)) === t ? baseName(t) : `${baseName(t)}-${t.id}`
     const have = args['skip-existing'] ? catalogNames('texture-ninja') : new Set(), gone = earlierFailed('texture-ninja')
     const todo = all.filter(t => !have.has(nameOf(t)) && !gone.has(nameOf(t)))
     for (const t of limited(todo)) {
