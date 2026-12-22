@@ -17,7 +17,7 @@ import {sizeText, UPLOAD_FILE_MAX_BYTES, UPLOAD_MAX_BYTES, UPLOAD_PART_BYTES} fr
  *   PUT <url>?upload=<upload>&complete      {"parts": [{"part": 1, "etag": "…"}, …]} and the start's headers again → the
  *                                           PUT's answer
  *   DELETE <url>?upload=<upload>            drops the parts sent so far (the cloud bucket's rule parts-staging drops
- *                                           them after a day, scripts/init-infra.sh)
+ *                                           them after a day, scripts/init-infra.sh); 404 when R2 has no such upload
  *
  * R2 joins the parts into a staging object, `.parts/<user id>/<random>` in the cloud bucket (the files host serves no dot
  * paths, and the staff buckets' domains never see it), and the complete request writes that object to the file the way
@@ -159,7 +159,13 @@ export function partsRoutes(app: Hono<CloudEnv>) {
             // not the delete of the file at the URL
             const user = await requireUser(c)
             const {key, uploadId} = staging(user.id, upload)
-            await c.env.CLOUD_BUCKET.resumeMultipartUpload(key, uploadId).abort().catch(() => undefined)
+            await c.env.CLOUD_BUCKET.resumeMultipartUpload(key, uploadId).abort().catch((e: unknown) => {
+                // R2's NoSuchUpload (10024): nothing of this user's to drop (completed, or another user's id). Any other
+                // error stays one (a 500 to try again), never an answer that it was dropped
+                if (/\b10024\b|multipart upload does not exist/i.test(String((e as Error)?.message ?? e)))
+                    throw new HTTPException(404, {message: `no upload ${upload} of yours to drop: it was completed, or it is not yours`})
+                throw e
+            })
             return c.json({dropped: upload})
         }
         if (c.req.query('part') !== undefined) return c.json(await putPart(c, upload))
