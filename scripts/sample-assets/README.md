@@ -236,6 +236,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /catalog loads with that integrity |
 | `npm run assets -- patch-material-parts` | gives the materials already in the tables their maps as parts (kind texture: role, size, a 256 px thumbnail, the map's URL), as a model's textures are: Poly Haven's 1k JPEG maps from its API, ambientCG's single-file maps; `--apply` uploads the thumbnails, writes the rows and purges the catalog's cache |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
+| `npm run assets -- patch-compact-hdris --maps <dir> --out <out>` | adds to the Poly Haven HDRIs their 2k EXR with a compact copy in its header (variant `ijhdr`, an a/ folder each): stages the folders for `upload`, and with `--apply` writes the rows of the uploaded ones |
 | `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 
 ## The catalog deploy (the migration of 2026-12-14)
