@@ -186,7 +186,7 @@ The modules and the bake are in `generators/treegen` (its README): the files are
   maps at 512, 256 and 128 px. Each preset is an `a/` folder; the shard's `manifest*.json` has the rows in the
   manifest shape (tags from the library's catalogue, `category:`, `material:` and `setting:` facets, the recipe, the
   parameters, the bounds). A run goes on where its manifest stopped.
-- `npm run bake:treegen -- --out <out> --manifest` joins the shards' manifests and stages it as its own `a/` folder;
+- `npm run bake:treegen -- --out <out> --manifest` joins the shards' manifests and stages it as its own `a/` folder in `<out>/a/`, next to the presets' (the upload sends it with them);
   `npm run assets -- patch-generators --build generators/treegen/dist --out <out>` stages the modules' build. After
   `assets -- upload --out <out> --apply`, the list names both (`manifest`, `generators: {base, prefix: "model-"}`), and
   the lists group builds the rows; render and insert as for any group.
