@@ -173,6 +173,24 @@ author; its wiki explains the material fixes, the rig and the clips.
   bounds, facing, and the clips on the bodies of their rig); `npm run assets -- upload --out <out>` uploads the
   folders and the previews (after the a/ folders are deployed), then `assets -- insert` writes the rows.
 
+### TreeGen Studio (`source: "treegen"`: `lists/treegen.json`, `generators/treegen`)
+
+[TreeGen Studio](https://github.com/SamG-Coder/ProcThreeTree) (ProcThreeTree, by SamG-Coder, MIT): its 2,037 presets
+(trees, shrubs, flowers, grasses, crops, ferns, rocks, scenery) as `model` assets named by slug (`english-oak`), each
+with its generator module, so the catalog page shows its recipe as a panel and every tweak is a tweak of that species.
+The modules and the bake are in `generators/treegen` (its README): the files are made from the library, not copied.
+
+- `npm run bake:treegen -- --out <out> [--shard i/n]` builds each preset as its module does with its defaults and writes
+  three levels of detail (the library's own plan: the top level is the full tree; grasses, flowers, crops and ferns
+  have their full mesh and one card) as GLBs: plain glTF, quantized geometry (three.js reads it without a decoder), PNG
+  maps at 512, 256 and 128 px. Each preset is an `a/` folder; the shard's `manifest*.json` has the rows in the
+  manifest shape (tags from the library's catalogue, `category:`, `material:` and `setting:` facets, the recipe, the
+  parameters, the bounds). A run goes on where its manifest stopped.
+- `npm run bake:treegen -- --out <out> --manifest` joins the shards' manifests and stages it as its own `a/` folder;
+  `npm run assets -- patch-generators --build generators/treegen/dist --out <out>` stages the modules' build. After
+  `assets -- upload --out <out> --apply`, the list names both (`manifest`, `generators: {base, prefix: "model-"}`), and
+  the lists group builds the rows; render and insert as for any group.
+
 ## Steps
 
 1. **Build:** `npm run assets -- catalog --group <group> --out <out> [--src <cache>] [--only Name] [--limit N]`. This writes

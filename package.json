@@ -49,6 +49,7 @@
     "build-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json",
     "build:generators": "tsc -p generators/tsconfig.json",
     "build:generators:treegen": "npm --prefix generators/treegen ci --no-audit --no-fund && node generators/treegen/build.mjs",
+    "bake:treegen": "node --import ./generators/treegen/node-hooks.mjs generators/treegen/bake.mjs",
     "watch-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json -w",
     "serve-docs": "ws -d docs -p 8080",
     "serve": "ws -d . -p 9229",

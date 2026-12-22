@@ -36,6 +36,10 @@ module), so you can find a plant by kind, region or habitat and then tweak it.
   library's default draws them as cards).
 - **Materials** become threepipe `PhysicalMaterial`s with the same maps and values. The library's shader patches
   (written for r187: bark relief traced per pixel, leaf undersides, wind) are left out, as its own GLB export does.
+- **The catalog's files:** `npm run bake:treegen -- --out <dir>` writes each preset as its module builds it with its
+  defaults (`buildTree`, the same recipe) at three levels of detail (the library's `planTreeLODs` and `createMeshLOD`)
+  as plain GLBs, staged as `a/` folders with a manifest of the rows (scripts/sample-assets/README.md, TreeGen Studio).
+  It runs `src/treegen.js` in plain Node: `node-hooks.mjs` resolves the build's `treegen-src/` alias there.
 - **A new release:** change the tarball's version in package.json and `VERSION` in src/treegen.js, run the labels
   again from a checkout of that tag, and build a new `a/` folder: the library's rules change between releases, so the
   same seed can grow another tree, and the catalog's rows keep the build they were baked from.

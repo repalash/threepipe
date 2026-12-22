@@ -8,11 +8,12 @@
 // geometry and maps are plain BufferGeometry and DataTexture data, the same on both). Its materials are MeshStandardMaterial
 // with shader patches written for r187 (bark relief traced per pixel, leaf undersides, wind): each becomes a threepipe
 // PhysicalMaterial with the same maps and values, without the patches, as the library's own GLB export does.
+// treegen-src/: the library's src (the build's alias; bake.mjs resolves it the same way in Node)
 import {createTree} from 'treegen-src/tree.js'
 import {limits, options, plantLimits, rules} from 'treegen-src/rules.js'
 import {assetCatalog} from 'treegen-src/catalog.js'
 import {isCard, plantKind, plantVariants} from 'treegen-src/plants/catalog.js'
-import labels from '../labels.json'
+import labels from '../labels.json' with {type: 'json'}
 import {slugOf} from './slug.mjs'
 
 export const VERSION = '2.22.0'
@@ -102,7 +103,7 @@ export function treegen(name) {
     }
     function generate(ctx) {
         const T = ctx.provided.threepipe
-        const tree = createTree(rules({species: name, ...ctx.params, seed: ctx.seed}))
+        const tree = buildTree(name, ctx.params, ctx.seed)
         tree.name = name
         tree.traverse(o => {
             if (!o.isMesh) return
@@ -112,6 +113,12 @@ export function treegen(name) {
     }
     return {generator, generate}
 }
+
+/**
+ * The library's tree (its own materials) of a preset with parameters and a seed: what `generate` builds before its
+ * materials become threepipe's, and what bake.mjs writes to GLB
+ */
+export const buildTree = (name, params, seed) => createTree(rules({species: name, ...params, seed}))
 
 /** Every preset's catalog name, for the build */
 export const presetNames = () => assetCatalog.map(a => a.name)
