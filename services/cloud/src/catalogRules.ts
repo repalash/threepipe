@@ -198,8 +198,8 @@ export const GENERATOR_FOLDERS = [
     // (2026-12-14, every model returned update): no row uses it since the switch of 2026-12-18
     '3b718d36386fb195',
     // 2026-12-22: TreeGen Studio's presets (generators/treegen, threejs-tree-gen 2.22.0, #424, #425): 2,037 modules and
-    // one shared chunk, with the growth parameters (the variants of species × age × seed)
-    '25b27907d28292bc',
+    // one shared chunk, the trees with the growth parameters (the variants of species × age × seed)
+    'dfa9199311ef76d2',
 ]
 
 /**
