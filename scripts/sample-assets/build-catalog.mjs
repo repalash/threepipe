@@ -1132,7 +1132,8 @@ async function* sharetextures() {
     // the map a file is, by the last word of its name (newer zips: teak_2_basecolor-1K.png; older: plank-diffuse.jpg);
     // an older set's specular map has no metal-roughness counterpart and is left out
     const MAPS = {basecolor: 'color', 'base color': 'color', diffuse: 'color', diffuseoriginal: 'color', albedo: 'color', color: 'color',
-        normal: 'normal', roughness: 'roughness', smoothness: 'smoothness', metallic: 'metalness', metalness: 'metalness',
+        normal: 'normal', roughness: 'roughness', smoothness: 'smoothness', glossiness: 'smoothness', gloss: 'smoothness',
+        metallic: 'metalness', metalness: 'metalness',
         ambientocclusion: 'ao', 'ambient occlusion': 'ao', ao: 'ao', height: 'height', displacement: 'height', opacity: 'opacity',
         alpha: 'opacity', emissive: 'emissive'}
     const headers = {'User-Agent': 'Mozilla/5.0'}
@@ -1145,7 +1146,8 @@ async function* sharetextures() {
             let zip = await download(`https://files.sharetextures.com/file/Share-Textures/${base}-1K.zip`, path.join(dir, `${base}-1K.zip`), headers).catch(e => e)
             if (zip instanceof Error) {
                 const html = await (await fetch(pageUrl, {headers})).text()
-                const link = html.match(/"value":"(https:\/\/files\.sharetextures\.com\/[^"]+-1K\.zip)"/)?.[1]
+                // the page's 1K link, sometimes with a suffix (camouflage_17-1K-ajysng.zip)
+                const link = html.match(/"value":"(https:\/\/files\.sharetextures\.com\/[^"]+-1K[^"\/]*\.zip)"/)?.[1]
                 if (!link) throw zip
                 zip = await download(link, path.join(dir, `${base}-1K.zip`), headers)
             }
@@ -1168,14 +1170,16 @@ async function* sharetextures() {
             yield {...credit, kind: 'texture', file, images: [{file, label: 'the texture'}], sourceThumb: true, changes: "ShareTextures' 1K image, as it is"}
             continue
         }
-        if (!used.some(([, key]) => key === 'color')) { failed.push({source: 'sharetextures', name, error: `no colour map (${Object.keys(byMap).join(', ')})`}); continue }
+        // a decal (scratches, dents) has an opacity map and no colour: a white material that shows where its opacity is
+        const decal = !used.some(([, key]) => key === 'color') && used.some(([, key]) => key === 'opacity')
+        if (!decal && !used.some(([, key]) => key === 'color')) { failed.push({source: 'sharetextures', name, error: `no colour map (${Object.keys(byMap).join(', ')})`}); continue }
         // the maps as files: a smoothness map (older sets) becomes a roughness map, 1 - smoothness, when there is no roughness
         const chosen = used.filter(([, key]) => key !== 'smoothness').map(([k, key]) => ({key, file: byMap[k]}))
         const smooth = used.find(([, key]) => key === 'smoothness')
         let fromSmoothness = false
         if (smooth && !chosen.some(c => c.key === 'roughness')) {
             const rough = path.join(dir, `${base}_roughness-from-smoothness.png`)
-            if (!fs.existsSync(rough)) await sharp(byMap[smooth[0]]).negate({alpha: false}).png().toFile(rough)
+            if (!fs.existsSync(rough)) await sharp(byMap[smooth[0]]).negate({alpha: false}).png().toFile(rough) // gloss = smoothness
             chosen.push({key: 'roughness', file: rough})
             fromSmoothness = true
         }
@@ -1186,8 +1190,8 @@ async function* sharetextures() {
         const pmat = path.join(dir, `${base}.pmat`)
         fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(item.title, urls, {normalDX: dx})))
         if (args['drop-sources']) { fs.rmSync(path.join(dir, `${base}-1K.zip`), {force: true}); fs.rmSync(path.join(dir, 'unzipped'), {recursive: true, force: true}) }
-        yield {...credit, kind: 'material',
-            file: pmat, changes: `the 1K maps of ShareTextures' zip, as they are${fromSmoothness ? ' (its smoothness map inverted into a roughness map)' : ''}, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
+        yield {...credit, kind: 'material', ...decal ? {tags: [...new Set([...tags, 'decal'])]} : {},
+            file: pmat, changes: `the 1K maps of ShareTextures' zip, as they are${fromSmoothness ? ' (its smoothness or glossiness map inverted into a roughness map)' : ''}${decal ? '; a decal: white, shown where its opacity map is' : ''}, and a threepipe material of them (normal map ${dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`,
             files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
     }
 }
