@@ -305,7 +305,13 @@ export function frontSurfaceHit(raycaster: Raycaster, camera: Camera, root: Obje
         for (let p = o; p; p = p.parent) if (!p.visible || (p as any).isWidget || (p as any).assetType === 'widget') return false
         return true
     }
-    return raycaster.intersectObject(root, true).find(h => (h.object as Mesh).isMesh && h.face && visible(h.object))
+    // the face's own material too: a raycast hits faces whose material is hidden (as the whole mesh's or a group's)
+    const drawn = (h: Intersection) => {
+        const material = (h.object as Mesh).material
+        const m = Array.isArray(material) ? material[h.face!.materialIndex] : material
+        return !!m && m.visible
+    }
+    return raycaster.intersectObject(root, true).find(h => (h.object as Mesh).isMesh && h.face && visible(h.object) && drawn(h))
 }
 
 /**

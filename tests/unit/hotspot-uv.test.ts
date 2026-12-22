@@ -818,6 +818,33 @@ describe('decals', () => {
         for (let i = 0; i < band.count; i++) expect(Math.abs(band.getZ(i))).toBeCloseTo(0.5)
     })
 
+    test('frontSurfaceHit passes over faces whose material is hidden (the mesh\'s or the group\'s)', () => {
+        const camera = new tp.PerspectiveCamera(50, 1, 0.1, 100)
+        camera.position.set(0, 0, 5)
+        camera.updateMatrixWorld(true)
+        const root = new tp.Object3D2()
+        const back = new tp.Mesh2(new PlaneGeometry(4, 4), new tp.PhysicalMaterial())
+        back.name = 'back'
+        const front = new tp.Mesh2(new PlaneGeometry(4, 4), new tp.PhysicalMaterial())
+        front.position.z = 2
+        root.add(back, front)
+        root.updateMatrixWorld(true)
+        const hit = () => tp.frontSurfaceHit(new tp.Raycaster(), camera, root, new tp.Vector2(0, 0))?.object
+        expect(hit()).toBe(front)
+        ;(front.material as any).visible = false
+        expect(hit()).toBe(back)
+        // a box in front with its +z group hidden: the ray goes through it (its back faces are not hit) to the plane
+        front.removeFromParent()
+        const materials = Array.from({length: 6}, () => new tp.PhysicalMaterial())
+        const box = new tp.Mesh2(new BoxGeometry(1, 1, 1), materials as any)
+        box.position.z = 2
+        root.add(box)
+        root.updateMatrixWorld(true)
+        expect(hit()).toBe(box)
+        materials[4].visible = false
+        expect(hit()).toBe(back)
+    })
+
     test('DecalsPlugin on an InstancedMesh: a decal on the instance clicked, its normal; no edge decals', () => {
         const plugin = new tp.DecalsPlugin()
         plugin.material = plugin.createMaterial(null, {rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.5, w: 0.5, h: 0.5}]})
