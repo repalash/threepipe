@@ -61,6 +61,9 @@ const TERMS = [
     // Japan's Public Data License 1.0 (compatible with CC BY 4.0: PLATEAU) and the Web3D Consortium's BSD-style licence
     // of its Savage examples (https://www.web3d.org/x3d/content/examples/license.html)
     [/^LicenseRef-(PDL-1\.0|Web3D-Savage)$/, {commercial: 1, attribution: 1}],
+    // NASA's images and media: not copyrighted, NASA asks to be credited and not to imply its endorsement
+    // (https://www.nasa.gov/nasa-brand-center/images-and-media/)
+    [/^LicenseRef-NASA-Media$/, {commercial: 1, attribution: 1}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],

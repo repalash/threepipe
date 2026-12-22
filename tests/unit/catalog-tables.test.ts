@@ -100,6 +100,7 @@ describe('checks (the contract)', () => {
         expect(spdxOf('MIT')).toEqual({license: 'MIT'})
         expect(licenceTerms('GPL-3.0-only')).toEqual({commercial: 1, attribution: 1})
         expect(licenceTerms('LicenseRef-PDL-1.0')).toEqual({commercial: 1, attribution: 1})
+        expect(licenceTerms('LicenseRef-NASA-Media')).toEqual({commercial: 1, attribution: 1})
     })
     it('relations are snake_case from one list (S6)', () => {
         expect(relationOf('plays-on')).toBe('plays_on')
