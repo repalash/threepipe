@@ -26,8 +26,9 @@ export function brick(u: number, v: number, columns: number, rows: number, offse
 }
 
 /**
- * The hexagon a point is in (pointy-top hexagons, `count` across, rows packed so the pattern tiles when `count` is even
- * in rows): [the distance from its centre to its edge in 0..1 (1 at the centre), its column, its row]
+ * The hexagon a point is in (pointy-top hexagons, `count` across): [the distance from its centre to its edge in 0..1 (1
+ * at the centre), its column (0 to count - 1, the same on both sides of the left and right edges), its row]. The pattern
+ * repeats across, not up: rows are 0.866 of a hexagon's width apart
  */
 export function hexagon(u: number, v: number, count: number): [number, number, number] {
     // axial hexagon grid (Red Blob Games' "Hexagonal Grids" conversions): a hexagon of width 1/count
@@ -42,5 +43,6 @@ export function hexagon(u: number, v: number, count: number): [number, number, n
     const px = Math.abs(u - cx), py = Math.abs(v - cy)
     const d = Math.max(px, px * 0.5 + py * Math.sqrt(3) / 2)
     const apothem = size * Math.sqrt(3) / 2
-    return [1 - d / apothem, q, r]
+    // the column wrapped like the rectangles': the hexagon one repeat to the right (u + 1) is q + count, the same tile
+    return [1 - d / apothem, ((q % count) + count) % count, r]
 }
