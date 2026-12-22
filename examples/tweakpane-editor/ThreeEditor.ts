@@ -105,6 +105,7 @@ import {
 } from '@threepipe/webgi-plugins'
 import {TroikaTextPlugin} from '@threepipe/plugin-troika-text'
 import {AnnotationsPlugin} from '@threepipe/plugin-annotations'
+import {CompactEnvMapLoadPlugin, GGXEnvMapPlugin} from '@threepipe/plugin-env-map'
 
 export class ThreeEditor extends ThreeViewer {
 
@@ -152,6 +153,7 @@ export class ThreeEditor extends ThreeViewer {
         PerfPanelPlugin,
         new FrameFadePlugin(),
         new HDRiGroundPlugin(false, true),
+        new GGXEnvMapPlugin(false), // off: it changes the reflections of rough surfaces
         new VignettePlugin(false),
         new ChromaticAberrationPlugin(false),
         new FilmicGrainPlugin(false),
@@ -161,7 +163,7 @@ export class ThreeEditor extends ThreeViewer {
         new DepthOfFieldPlugin(false), BloomPlugin,
         TemporalAAPlugin, new VelocityBufferPlugin(UnsignedByteType, false),
         new SSGIPlugin(UnsignedByteType, 1, false),
-        KTX2LoadPlugin, KTXLoadPlugin, PLYLoadPlugin, Rhino3dmLoadPlugin, STLLoadPlugin, USDZLoadPlugin,
+        KTX2LoadPlugin, KTXLoadPlugin, PLYLoadPlugin, Rhino3dmLoadPlugin, STLLoadPlugin, USDZLoadPlugin, CompactEnvMapLoadPlugin,
         BlendLoadPlugin,
         // the layers, placed in the left sidebar of the page frame in init(), and the inspector of the selection
         LayersPanelPlugin, InspectorPlugin,
@@ -206,7 +208,7 @@ export class ThreeEditor extends ThreeViewer {
         ['Export']: [AssetExporterPlugin, CanvasSnapshotPlugin, AWSClientPlugin, TransfrSharePlugin, AssimpJsPlugin, LoadingScreenPlugin],
         ['Configurator']: [MaterialConfiguratorPlugin, SwitchNodePlugin, GLTFKHRMaterialVariantsPlugin],
         ['Animation']: [TimelineUiPlugin, AnimationObjectPlugin, GLTFAnimationPlugin, CameraViewPlugin],
-        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
+        ['Extras']: [HDRiGroundPlugin, GGXEnvMapPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
         ['Debug']: [RenderTargetPreviewPlugin, PerfPanelPlugin, DynamicImportPlugin],
     }
 

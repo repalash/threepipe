@@ -178,7 +178,7 @@ When assigned to individual objects or materials, the environment map is used fo
 
 Built in formats for environment maps:
 - **.hdr** - Radiance HDR format, commonly used for high dynamic range environment maps.
-- **.exr** - OpenEXR format, another popular format for high dynamic range images.
+- **.exr** - OpenEXR format, another popular format for high dynamic range images. Some have a compact copy for a smaller download, see [@threepipe/plugin-env-map](https://threepipe.org/package/plugin-env-map.html).
 - SDR Image formats - JPEG, PNG, etc can also be used for environment maps, but they are limited to standard dynamic range. For some scenes, it could be worth using SDR images and increasing the Environment Map Intensity to achieve HDR.
 
 
