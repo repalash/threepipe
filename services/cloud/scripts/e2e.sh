@@ -79,6 +79,10 @@ VPAGE=$(curl -s -H 'sec-fetch-dest: document' "$VURL")
 echo "$VPAGE" | grep -q '<video controls playsinline preload="metadata" src="clip.mp4?raw=1">' && curl -sI -H 'sec-fetch-dest: document' "$VURL" | grep -qi "media-src 'self'" \
   && [ "$(curl -s -H 'sec-fetch-dest: document' "$VURL?raw=1" | wc -c | tr -d ' ')" = "4000" ] && [ "$(code -H 'sec-fetch-dest: video' -H 'Range: bytes=0-99' "$VURL")" = "206" ] \
   && ok "video: a player page for a browser, the bytes (with ranges) for <video> and ?raw=1" || bad "video page: $(head -c 300 <<< "$VPAGE")"
+# a chat app's link crawler (Discord's headers) gets the video, so the chat shows a player; ?render=1 still gives the page
+CRAWL=$(curl -sI -A 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)' -H 'accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' "$VURL")
+echo "$CRAWL" | grep -qi '^content-type: video/mp4' && curl -s "$VURL?render=1" | grep -q '<video controls' \
+  && ok "video: a link crawler that looks like a browser gets the file" || bad "video for a link crawler: $CRAWL"
 # the bytes vary on what asks, so a cache never hands them to a navigation; If-Range of another version gets the whole file
 VH=$(curl -sI "$VURL" | tr -d '\r'); VET=$(echo "$VH" | grep -i '^etag:' | cut -d' ' -f2-)
 echo "$VH" | grep -qi '^vary: accept, sec-fetch-dest' && [ "$(code -H 'Range: bytes=0-99' -H "If-Range: $VET" "$VURL")" = "206" ] \
@@ -632,6 +636,10 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['asset
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][1]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links4.json"
 cat_post "$TMP/links4.json" > /dev/null; python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links5.json"; cat_post "$TMP/links5.json" > /dev/null
 [ "$(curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/gallery2" | j "['links']")" = "2" ] && check "/api/v1/catalog/assets/$S/gallery" "d['links']['uses']==[{'relation':'uses','asset':'$S/small'}]" "delete: the links to it go too" || bad "catalog: delete links"
+# staff write the catalog too (a session's access link of a staff account): write and delete; a member 403
+[ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $T2")" = "403" ] && [ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $TS")" = "200" ] \
+  && [ "$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/$S/gallery2" | j "['deleted']")" = "$S/gallery2" ] \
+  && ok "staff write and delete catalog assets (a member 403)" || bad "catalog: staff writes: $(cat "$TMP/cat.out")"
 # lists: status ok by default, filters, counts, order and paging
 check "/api/v1/catalog/assets?source=$S&count=1" "[i['name'] for i in d['items']]==['big','external','gallery','small'] and d['total']==4 and d['next'] is None and 'metadata' not in d['items'][0] and d['items'][0]['source']=='$S' and 'set_name' not in d['items'][0]" "list: a source's ok assets by name, counted, cards without metadata"
 check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i in d['items'])==['broken','withid']" "list: status=broken"
@@ -873,10 +881,10 @@ echo "$HMD" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HMD" | hv va
 HMDU=$(hdr -H 'accept: text/html' -A 'curl/8' "$MURL")
 echo "$HMDU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' && ! (echo "$HMD" | hv cloudflare-cdn-cache-control | grep -q 'no-store') \
   && ok ".md: an answer decided by the User-Agent is not stored at the edge" || bad ".md UA-decided headers: $HMDU"
-# a video the same: the file varies like a .md file, the player page is private; a 416 is private (the edge slices ranges itself)
-HV=$(hdr "$VURL"); HVP=$(hdr -H 'sec-fetch-dest: document' "$VURL"); HVU=$(hdr -H 'accept: text/html' -A 'curl/8' "$VURL")
+# a video: the file varies like a .md file, but the User-Agent never decides, so a crawler's answer is stored too; the player page is private; a 416 is private (the edge slices ranges itself)
+HV=$(hdr "$VURL"); HVP=$(hdr -H 'sec-fetch-dest: document' "$VURL"); HVU=$(hdr -H 'accept: text/html' -A 'Mozilla/5.0' "$VURL")
 echo "$HV" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HV" | hv vary | grep -qi host && [ "$(echo "$HV" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] \
-  && echo "$HVP" | hv cache-control | grep -q '^private' && echo "$HVP" | hv vary | grep -qi 'user-agent' && echo "$HVU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' \
+  && echo "$HVP" | hv cache-control | grep -q '^private' && echo "$HVP" | hv vary | grep -qi 'user-agent' && [ "$(echo "$HVU" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] \
   && [ "$(hdr -H 'Range: bytes=999999-' "$VURL" | hv cache-control)" = "private" ] \
   && ok "video: the file varies like a .md file, the player page is private, a 416 too" || bad "video headers: $HV / $HVP / $HVU"
 HSG=$(hdr "$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$NL/sign" | j "['url']")scene.gltf")
@@ -900,7 +908,7 @@ HCA=$(hdr "$CQ")
   && ok "catalog reads with a cookie or the admin token, and errors: private" || bad "catalog private"
 C1=$(code -X POST "$A/api/v1/catalog/purge"); C2=$(code -X POST -H "$H0" "$A/api/v1/catalog/purge"); C3=$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/purge")
 R=$(curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/purge")
-[ "$C1 $C2 $C3" = "401 403 403" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token only (anonymous 401, member and staff 403)" || bad "catalog purge: $C1 $C2 $C3 $R"
+[ "$C1 $C2 $C3" = "401 403 200" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token or staff (anonymous 401, member 403, staff 200)" || bad "catalog purge: $C1 $C2 $C3 $R"
 # what purges the catalog (a `cache_purge` log line each, also locally with no cache): a write in the admin panel (not the
 # admin token), the purge route; not the admin token's batch writes, not a POST /select (a read anyone may send)
 curl -s -o /dev/null -c $TMP/pocket.jar -X POST -H 'content-type: application/json' -d '{"username":"editor","password":"editor"}' "$A/api/v1/pocket/login"
@@ -965,11 +973,14 @@ head -c $((51 * MBY)) /dev/zero > $TMP/z51.bin
 [ "$(code -X PUT -H "$H0" -d '{"parts":[{"part":1,"etag":"nope"}]}' "$Q&complete")" = "400" ] && [ "$(code "$A/_files/s/$U-big/e.bin")" = "404" ] && ok "parts: a complete with wrong etags -> 400, no file" || bad "parts bad etag"
 [ "$(code -X DELETE -H "$H0" "$Q")" = "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] \
   && [ "$(curl -s "$A/_files/s/$U-big/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] && ok "parts: DELETE ?upload= drops the upload (and only that: the file stays)" || bad "parts drop"
-# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload; the local R2 ends a dropped upload
-# quietly, so a second drop answers as the first, and refuses an id it never gave): never a 200 for another user's upload
+# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload: on production, another user's id or one
+# R2 never gave; a second drop, or one after the complete, is a 200 there as here, 2026-12-22): never a 200 for another
+# user's upload (the local R2 answers it with a 500)
 UP2=$(start "$H0" "$A/api/v1/uploads/s/$U-big/f.bin" | j "['upload']")
 R=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")
-[ "$R" != "200" ] && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R); its own is" || bad "parts: another user's drop -> $R"
+# the upload survived the other user's drop: its owner still sends a part to it
+[ "$R" != "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.1 "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")&part=1")" = "200" ] \
+  && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R) and leaves it (its owner still sends a part); its own drop is" || bad "parts: another user's drop -> $R"
 curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-big/stray.txt"
 [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "400" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "200" ] && ok "parts: a DELETE with ?upload= that is no upload id -> 400, the file stays (never a delete by a mistyped id)" || bad "parts: a mistyped upload id on a DELETE"
 rm -f $TMP/big.* $TMP/z91.bin $TMP/z51.bin
