@@ -814,6 +814,8 @@ scene.refreshActiveCameraNearFar()
 
 [`scene.backgroundBlurriness`](https://threepipe.org/docs/classes/RootScene.html#backgroundblurriness) - Blurs a background texture or environment map (0 to 1), as in three.js. The environment light does not change.
 
+[`scene.backgroundFollowsEnvironment`](https://threepipe.org/docs/classes/RootScene.html#backgroundfollowsenvironment) - With the environment as the background, turns it with `scene.environmentRotation` (default `true`).
+
 [`scene.environment`](https://threepipe.org/docs/classes/RootScene.html#environment) - The environment map of the scene. This is the same as `scene.environment` in three.js.
 
 `scene.environment.rotation` - The rotation of the environment map around the y-axis(number).
