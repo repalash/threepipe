@@ -61,8 +61,8 @@ console.log(`${files.size} maps staged in ${path.join(args.out, 'a')}, ${([...fi
 
 // each asset from the public API (a staff key writes the catalog, but reads no tables). With the token, as a row is written
 // back whole: a request with one is not answered from the cache, which can hold an older row
-const token = adminToken(args['token-file'])
-if (args.apply && !token) throw new Error('no token to write the catalog with: set ADMIN_SERVICE_TOKEN or give --token-file')
+const token = adminToken(args['token-file'], {staff: true})
+if (args.apply && !token) throw new Error('no token to write the catalog with: ADMIN_SERVICE_TOKEN (environment or --token-file), or a staff key TP_CLOUD_KEY (environment or ~/.config/threepipe-cloud/.env)')
 const headers = token ? {authorization: `Bearer ${token}`} : {}
 const rows = []
 const names = [...files.keys()]

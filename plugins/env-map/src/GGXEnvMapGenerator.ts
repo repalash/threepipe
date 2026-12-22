@@ -32,8 +32,9 @@ const INTEGRATION_LEVELS = 3
  * radiance filtered with the GGX lobe of increasing roughness, from a mirror at level 0 to roughness 1 (which is also the
  * diffuse irradiance / PI) at level `maxLod`.
  *
- * Port of PMREMGenerator and CubeMapGenerator of three.js r188 (dev, MIT) to the three.js of threepipe, whose own
- * PMREMGenerator has approximate Gaussian blurs. Remove it when threepipe's three.js has them.
+ * Port of PMREMGenerator and CubeMapGenerator of three.js r188 (MIT) to the three.js of threepipe, whose own
+ * PMREMGenerator has approximate Gaussian blurs. Remove it when threepipe has three.js r187 or later, whose
+ * own maps are cube maps with this filter.
  */
 export class GGXEnvMapGenerator {
     private _camera = new CubeCamera(1, 10, null as any)

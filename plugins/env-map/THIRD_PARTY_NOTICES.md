@@ -6,7 +6,7 @@ This package is licensed under the Apache License 2.0. It contains code adapted 
 
 Copyright © 2010-2026 three.js authors. https://github.com/mrdoob/three.js
 
-`src/GGXEnvMapGenerator.ts` is a port of `src/extras/PMREMGenerator.js` and `src/extras/CubeMapGenerator.js` (r188 dev),
+`src/GGXEnvMapGenerator.ts` is a port of `src/extras/PMREMGenerator.js` and `src/extras/CubeMapGenerator.js` (r188),
 and `src/shaders.ts` follows its `envmap_physical_pars_fragment` shader chunk.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation

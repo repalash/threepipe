@@ -70,4 +70,4 @@ At roughness 0.1 the two are about the same.
 - It works with any equirectangular or cube environment map, of the scene or of one material, and with clearcoat, sheen, anisotropy and transmission. Materials that are not `MeshStandardMaterial` or `MeshPhysicalMaterial` are not changed.
 - A map is filtered once, when it is first used. The filtered 2k map takes about 17 MB of GPU memory, in addition to three.js's own.
 - A reflection is one texture lookup in place of two.
-- The filter is a port of three.js r188's `PMREMGenerator` (MIT). When threepipe has that three.js, the plugin is not needed.
+- The filter is a port of three.js r188's `PMREMGenerator` (MIT). three.js has it as a cube map since r187: when threepipe has r187 or later, `GGXEnvMapPlugin` is not needed.
