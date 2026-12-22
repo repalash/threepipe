@@ -7,7 +7,7 @@ How the catalog is queried and used: [Sample Asset Catalog](https://threepipe.or
 
 An asset is a **kind**, a **source**, tags, files and a licence with its credit, named `<source>/<name>`:
 
-- The kind is the viewer that shows it on /samples, and the renderer of its previews here (`render-catalog.mjs`
+- The kind is the viewer that shows it on /catalog, and the renderer of its previews here (`render-catalog.mjs`
   `RENDERERS`): `model` (a 3D view: meshes, worlds, point clouds, splats, 3D tiles), `material` (on the shader ball),
   `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page) and
   `animation` (a skeletal clip, played on a model with its rig). Any format can be in any kind: the format only picks
@@ -233,7 +233,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets -- migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
 | `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
-| `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
+| `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /catalog loads with that integrity |
 | `npm run assets -- patch-material-parts` | gives the materials already in the tables their maps as parts (kind texture: role, size, a 256 px thumbnail, the map's URL), as a model's textures are: Poly Haven's 1k JPEG maps from its API, ambientCG's single-file maps; `--apply` uploads the thumbnails, writes the rows and purges the catalog's cache |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
@@ -242,7 +242,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 
 The order (services/cloud/README.md has the Worker's side): export production → deploy → a/ uploads → migrate →
 inserts. Nothing may write the catalog between the export and the migration. The Worker refuses a procedural model
-whose `metadata.generator` is not pinned by hash, and /samples runs a module only when its a/ URL and sha256 match:
+whose `metadata.generator` is not pinned by hash, and /catalog runs a module only when its a/ URL and sha256 match:
 the migration and the inserts write the generators pinned to the a/ folder of their build (`G` below:
 `https://files.threepipe.org/a/d985790a6625dea0/`, staged in `tmp/generators-2026-12-14/a/d985790a6625dea0` by
 `assets -- patch-generators --build`), so that folder is uploaded before them. Done 2026-12-15. A rerun (or a convert)
@@ -273,7 +273,7 @@ today pins to the current build instead, `https://files.threepipe.org/a/3b718d36
    `POST /api/v1/catalog/purge` once (`--purge` on the last).
 
 `assets -- patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
-pins the rows in the tables). /samples runs scripts only from the folders in `GENERATOR_FOLDERS`
+pins the rows in the tables). /catalog runs scripts only from the folders in `GENERATOR_FOLDERS`
 (services/cloud/src/catalogRules.ts; the page's CSP), and a catalog write refuses a generator outside them: add the new
 folder's id there and deploy before the rows point at it; once no row uses the old folder, take it out. Done once:
 2026-12-16's build (`3b718d36386fb195`, update only for the models that change over time), rows switched 2026-12-18.

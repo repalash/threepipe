@@ -89,6 +89,15 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'kenney': {label: 'Kenney', url: 'https://kenney.nl'},
     'quaternius': {label: 'Quaternius', url: 'https://quaternius.com'},
     'smithsonian': {label: 'Smithsonian 3D', url: 'https://3d.si.edu'},
+    'pixar': {label: 'Pixar One Twenty Eight', url: 'https://renderman.pixar.com/pixar-one-twenty-eight'},
+    'solar-system-scope': {label: 'Solar System Scope', url: 'https://www.solarsystemscope.com/textures/'},
+    'nasa': {label: 'NASA', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'},
+    'physically-based': {label: 'Physically Based', url: 'https://physicallybased.info'},
+    'nidorx-matcaps': {label: 'Matcaps (nidorx)', url: 'https://github.com/nidorx/matcaps'},
+    'texture-ninja': {label: 'Texture Ninja', url: 'https://texture.ninja'},
+    'cgbookcase': {label: 'cgbookcase', url: 'https://www.cgbookcase.com'},
+    'sharetextures': {label: 'ShareTextures', url: 'https://www.sharetextures.com'},
+    'texturecan': {label: 'TextureCan', url: 'https://www.texturecan.com'},
 }
 export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
 
