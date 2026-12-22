@@ -445,8 +445,8 @@ A tool or a session that makes assets can publish them with a manifest in the ca
 like https://files.threepipe.org/p/ssgi-worlds/props/manifest.json): add it to a list in `scripts/sample-assets/lists`
 and run the steps below. Assets are added by the threepipe maintainers with the scripts in
 [`scripts/sample-assets`](https://github.com/repalash/threepipe/tree/master/scripts/sample-assets): they read the
-sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token.
-The steps are in its README. Only the admin token writes the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
+sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token or a staff member's key.
+The steps are in its README. Only the admin token and staff members' keys write the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
 tags and parts at once, checked: http(s) URLs, an SPDX licence, author objects, normalised tags and known facets;
 `DELETE /api/v1/catalog/assets/<source>/<name>`: an asset with its files, tags, parts and links); anyone reads it
 through the API above. A write may set `owner` (a user id; empty for the assets threepipe curates); later, users add their
