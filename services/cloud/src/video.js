@@ -1,10 +1,10 @@
-// Copied verbatim from ijewel-mono services/share-worker/src/video.js @ 1b5cd38e (ijewel3d/ijewel-mono PR 978).
+// Copied verbatim from ijewel-mono services/share-worker/src/video.js @ 1b5cd38e (ijewel3d/ijewel-mono PR 978), this comment from PR 1340.
 // A video file of a share opened in a browser gets a player page (IJ-1506), as a
 // .md file gets a rendered page (markdown.js): the video full width, its size,
-// and the raw link. The decision is markdown.js's `wantsRenderedMarkdown`: only a
+// and the raw link. The decision is markdown.js's `wantsVideoPage`: only a
 // top-level browser navigation (or a frame of one) gets the page. A <video> tag,
-// fetch, curl and ?raw always get the bytes, which honour Range (worker.js), so
-// the player can seek.
+// fetch, curl, a chat app's link crawler and ?raw always get the bytes, which
+// honour Range (worker.js), so the player can seek.
 //
 // The page runs no script and loads only the video from its own origin.
 

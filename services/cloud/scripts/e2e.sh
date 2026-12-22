@@ -79,6 +79,10 @@ VPAGE=$(curl -s -H 'sec-fetch-dest: document' "$VURL")
 echo "$VPAGE" | grep -q '<video controls playsinline preload="metadata" src="clip.mp4?raw=1">' && curl -sI -H 'sec-fetch-dest: document' "$VURL" | grep -qi "media-src 'self'" \
   && [ "$(curl -s -H 'sec-fetch-dest: document' "$VURL?raw=1" | wc -c | tr -d ' ')" = "4000" ] && [ "$(code -H 'sec-fetch-dest: video' -H 'Range: bytes=0-99' "$VURL")" = "206" ] \
   && ok "video: a player page for a browser, the bytes (with ranges) for <video> and ?raw=1" || bad "video page: $(head -c 300 <<< "$VPAGE")"
+# a chat app's link crawler (Discord's headers) gets the video, so the chat shows a player; ?render=1 still gives the page
+CRAWL=$(curl -sI -A 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)' -H 'accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' "$VURL")
+echo "$CRAWL" | grep -qi '^content-type: video/mp4' && curl -s "$VURL?render=1" | grep -q '<video controls' \
+  && ok "video: a link crawler that looks like a browser gets the file" || bad "video for a link crawler: $CRAWL"
 # the bytes vary on what asks, so a cache never hands them to a navigation; If-Range of another version gets the whole file
 VH=$(curl -sI "$VURL" | tr -d '\r'); VET=$(echo "$VH" | grep -i '^etag:' | cut -d' ' -f2-)
 echo "$VH" | grep -qi '^vary: accept, sec-fetch-dest' && [ "$(code -H 'Range: bytes=0-99' -H "If-Range: $VET" "$VURL")" = "206" ] \
@@ -873,10 +877,10 @@ echo "$HMD" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HMD" | hv va
 HMDU=$(hdr -H 'accept: text/html' -A 'curl/8' "$MURL")
 echo "$HMDU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' && ! (echo "$HMD" | hv cloudflare-cdn-cache-control | grep -q 'no-store') \
   && ok ".md: an answer decided by the User-Agent is not stored at the edge" || bad ".md UA-decided headers: $HMDU"
-# a video the same: the file varies like a .md file, the player page is private; a 416 is private (the edge slices ranges itself)
-HV=$(hdr "$VURL"); HVP=$(hdr -H 'sec-fetch-dest: document' "$VURL"); HVU=$(hdr -H 'accept: text/html' -A 'curl/8' "$VURL")
+# a video: the file varies like a .md file, but the User-Agent never decides, so a crawler's answer is stored too; the player page is private; a 416 is private (the edge slices ranges itself)
+HV=$(hdr "$VURL"); HVP=$(hdr -H 'sec-fetch-dest: document' "$VURL"); HVU=$(hdr -H 'accept: text/html' -A 'Mozilla/5.0' "$VURL")
 echo "$HV" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HV" | hv vary | grep -qi host && [ "$(echo "$HV" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] \
-  && echo "$HVP" | hv cache-control | grep -q '^private' && echo "$HVP" | hv vary | grep -qi 'user-agent' && echo "$HVU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' \
+  && echo "$HVP" | hv cache-control | grep -q '^private' && echo "$HVP" | hv vary | grep -qi 'user-agent' && [ "$(echo "$HVU" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] \
   && [ "$(hdr -H 'Range: bytes=999999-' "$VURL" | hv cache-control)" = "private" ] \
   && ok "video: the file varies like a .md file, the player page is private, a 416 too" || bad "video headers: $HV / $HVP / $HVU"
 HSG=$(hdr "$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$NL/sign" | j "['url']")scene.gltf")
