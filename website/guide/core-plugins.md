@@ -50,6 +50,9 @@ Advanced rendering plugins from the `@threepipe/webgi-plugins` package for high-
 - [DepthOfFieldPlugin](../plugin/DepthOfFieldPlugin) - Depth of Field effect with interactive focal point selection for realistic camera focus.
 - [SSGIPlugin](../plugin/SSGIPlugin) - Screen Space Global Illumination with color bleeding and ambient occlusion for realistic indirect lighting.
 - [AnisotropyPlugin](../plugin/AnisotropyPlugin) - Anisotropic material reflections for brushed metal, fabric, hair, and other directional surfaces.
+- [TriplanarUVMappingPlugin](../plugin/TriplanarUVMappingPlugin) - Textures projected from three axes, for models without UVs.
+- [ThinFilmLayerPlugin](../plugin/ThinFilmLayerPlugin) - A film of changing colours over a material, like oil or heat-treated metal.
+- [LayeredMaterialPlugin](../plugin/LayeredMaterialPlugin) - A second layer in the cavities of a surface, like patina, found from its curvature.
 - [AdvancedGroundPlugin](../plugin/AdvancedGroundPlugin) - Enhanced ground plane with planar reflections and baked soft shadows for professional presentations.
 - [OutlinePlugin](../plugin/OutlinePlugin) - Selection outlines and highlights that integrate with PickingPlugin for interactive feedback.
 - [WatchHandsPlugin](../plugin/WatchHandsPlugin) - Automatic watch hand animation based on real-time for watch visualizations and product configurators.
@@ -76,6 +79,7 @@ Check packages for more advanced post-processing effects.
 - [VignettePlugin](../plugin/VignettePlugin) - Add Vignette effect  by patching the final screen pass
 - [ChromaticAberrationPlugin](../plugin/ChromaticAberrationPlugin) - Add Chromatic Aberration effect  by patching the final screen pass
 - [FilmicGrainPlugin](../plugin/FilmicGrainPlugin) - Add Filmic Grain effect  by patching the final screen pass
+- [LUTPlugin](../plugin/LUTPlugin) - Apply color-grading via up to 3 `.cube` 3D LUTs with per-material slot selection; patches the final screen pass
 
 ## Interaction
 
