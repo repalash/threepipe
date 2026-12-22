@@ -4,7 +4,7 @@
 //   npm run assets -- patch-compact-hdris --maps <dir> --out <out> [--api <url>] [--token-file <file>] [--apply]
 //
 // <dir> has <name>_2k.exr files. Each is a whole EXR that every reader opens; its header has one more attribute, `ijhdr`,
-// with an 8-bit copy of the map (two AVIF images, 50 to 200 kB). The row's URL ends in `?ijhdr=<bytes>`: a loader that knows
+// with an 8-bit copy of the map (two AVIF images, about 90 kB). The row's URL ends in `?ijhdr=<bytes>`: a loader that knows
 // it (iJewel's viewer) asks for those first bytes alone, any other one loads the file. The row: format exr, variant ijhdr,
 // resolution 2k, never the default file, so nothing that uses the asset today changes.
 //
