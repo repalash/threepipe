@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, Camera, Float32BufferAttribute, Intersection, InterleavedBufferAttribute, Material, Matrix3, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3} from 'three'
+import {BufferAttribute, BufferGeometry, Camera, Float32BufferAttribute, BackSide, DoubleSide, FrontSide, Intersection, InterleavedBufferAttribute, Material, Matrix3, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3} from 'three'
 import type {HotspotRect} from './HotspotUV'
 
 /** A vertex while clipping: world position (clipped against), and what is interpolated with it */
@@ -48,28 +48,28 @@ function fan(polygon: ClipVertex[], push: (v: ClipVertex) => void) {
  * WebGLRenderer does: the draw range; with an array of materials, each group whose material is visible, cut to the draw
  * range (nothing without groups); with one material, nothing when it is not visible. No material: the draw range.
  */
-export function drawnRanges(geometry: BufferGeometry, material?: Material | Material[] | null): [number, number][] {
+export function drawnRanges(geometry: BufferGeometry, material?: Material | Material[] | null): [start: number, end: number, material?: Material][] {
     const count = geometry.index ? geometry.index.count : geometry.getAttribute('position').count
     const start = Math.max(0, geometry.drawRange.start)
     const end = Math.min(count, start + geometry.drawRange.count) // count is Infinity by default
-    if (!Array.isArray(material)) return material && !material.visible ? [] : [[start, end]]
-    const ranges: [number, number][] = []
+    if (!Array.isArray(material)) return material && !material.visible ? [] : [[start, end, material ?? undefined]]
+    const ranges: [number, number, Material][] = []
     for (const group of geometry.groups) {
         const m = material[group.materialIndex ?? 0]
         if (!m || !m.visible) continue
         const s = Math.max(start, group.start), e = Math.min(end, group.start + group.count)
-        if (e > s) ranges.push([s, e])
+        if (e > s) ranges.push([s, e, m])
     }
     return ranges
 }
 
 /** The triangles of a geometry that are drawn ({@link drawnRanges}), as vertex indices (index / 3, or vertex / 3) */
-function forEachTriangle(geometry: BufferGeometry, cb: (a: number, b: number, c: number) => void, material?: Material | Material[] | null) {
+function forEachTriangle(geometry: BufferGeometry, cb: (a: number, b: number, c: number, material?: Material) => void, material?: Material | Material[] | null) {
     const index = geometry.index
-    for (const [start, end] of drawnRanges(geometry, material)) {
+    for (const [start, end, m] of drawnRanges(geometry, material)) {
         for (let i = start; i + 2 < end; i += 3) {
-            if (index) cb(index.getX(i), index.getX(i + 1), index.getX(i + 2))
-            else cb(i, i + 1, i + 2)
+            if (index) cb(index.getX(i), index.getX(i + 1), index.getX(i + 2), m)
+            else cb(i, i + 1, i + 2, m)
         }
     }
 }
@@ -118,18 +118,27 @@ export function projectDecalGeometry(mesh: Mesh, projector: Matrix4, size: Vecto
     const out: ClipVertex[] = []
     const w = [new Vector3(), new Vector3(), new Vector3()]
     const e1 = new Vector3(), e2 = new Vector3(), faceNormal = new Vector3()
-    forEachTriangle(geometry, (a, b, c) => {
+    forEachTriangle(geometry, (a, b, c, material) => {
         const ids = [a, b, c]
         ids.forEach((id, k) => w[k].fromBufferAttribute(position, id).applyMatrix4(matrix))
         faceNormal.crossVectors(e1.subVectors(w[1], w[0]), e2.subVectors(w[2], w[0]))
         if (faceNormal.lengthSq() === 0) return
         faceNormal.normalize()
         if (mirrored) faceNormal.negate()
-        if (faceNormal.dot(facing) < minDot) return
-        let polygon: ClipVertex[] = ids.map((id, k) => ({
-            p: w[k].clone().applyMatrix4(inverse),
-            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id).applyMatrix3(normalMatrix).normalize() : faceNormal.clone(),
-        }))
+        // the side the projector sees must be drawn: the front, or the back of a BackSide or DoubleSide face, which then
+        // gets the decal turned toward it (winding reversed, normals flipped), as the material shows that side
+        const side = material?.side ?? FrontSide
+        const dot = faceNormal.dot(facing)
+        const back = side === BackSide || side === DoubleSide && dot < 0
+        if ((back ? -dot : dot) < minDot) return
+        if (back) {
+            ids.reverse()
+            w.reverse()
+        }
+        let polygon: ClipVertex[] = ids.map((id, k) => {
+            const n = normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id).applyMatrix3(normalMatrix).normalize() : faceNormal.clone()
+            return {p: w[k].clone().applyMatrix4(inverse), n: back ? n.negate() : n}
+        })
         for (let i = 0; i < planes.length && polygon.length >= 3; i++) polygon = clipPolygon(polygon, planes[i], half[i])
         if (polygon.length >= 3) fan(polygon, v => out.push(v))
     }, mesh.material)
@@ -312,6 +321,17 @@ export function frontSurfaceHit(raycaster: Raycaster, camera: Camera, root: Obje
         return !!m && m.visible
     }
     return raycaster.intersectObject(root, true).find(h => (h.object as Mesh).isMesh && h.face && visible(h.object) && drawn(h))
+}
+
+/**
+ * The world normal of the side of a hit face that a ray sees, to place a decal or a projector on it: the face normal
+ * with the normal matrix of the surface ({@link surfaceMatrix}), turned toward the ray. A raycast gives the front normal
+ * of the triangle also when the back of a DoubleSide or BackSide face is hit, the side three.js shades from there.
+ */
+export function hitNormal(hit: Intersection, rayDirection: Vector3, target = new Vector3()): Vector3 {
+    target.copy(hit.face!.normal).applyMatrix3(new Matrix3().getNormalMatrix(surfaceMatrix(hit.object, hit.instanceId))).normalize()
+    if (target.dot(rayDirection) > 0) target.negate()
+    return target
 }
 
 /**

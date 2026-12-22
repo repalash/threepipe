@@ -67,7 +67,8 @@ The texture of a row has to repeat along x, and its `wrapS` must be `RepeatWrapp
 faces of `target` inside a box `size` wide (its height follows the rectangle's aspect). Faces turned more than
 `maxAngle` (80°) from the decal's direction are left out, so a decal does not wrap onto the back of a thin wall. With
 `placing` on (Place decals in the UI), a click on a mesh places the decal picked in Decal, with the Decal size and
-Decal rotation, instead of selecting.
+Decal rotation, instead of selecting. Only faces the mesh draws get a decal (its draw range, the groups of visible
+materials), and on the back of a `DoubleSide` or `BackSide` face the decal is on the side seen, turned toward it.
 
 On an `InstancedMesh`, pass `{instanceId}` to place the decal on that instance (a click does this): the decal is
 a child of the InstancedMesh and is made with the instance's matrix (`surfaceMatrix(object, instanceId)`). It does

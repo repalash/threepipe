@@ -1,12 +1,12 @@
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiSlider, uiToggle} from 'uiconfig.js'
-import {BufferGeometry, Matrix3, Matrix4, Mesh, Raycaster, Texture, Vector2, Vector3} from 'three'
+import {BufferGeometry, Matrix4, Mesh, Raycaster, Texture, Vector2, Vector3} from 'three'
 import {JSUndoManager} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {IGeometry, IMaterial, IObject3D, Mesh2, PhysicalMaterial} from '../../core'
 import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import {HotspotLayout, HotspotRect, hotspotUV, isTilingRow} from './helpers/HotspotUV'
-import {edgeBandGeometry, frontSurfaceHit, projectDecalGeometry, surfaceMatrix} from './helpers/Decals'
+import {edgeBandGeometry, frontSurfaceHit, hitNormal, projectDecalGeometry, surfaceMatrix} from './helpers/Decals'
 import {HotspotUVPlugin} from './HotspotUVPlugin'
 
 export interface EdgeDecalOptions {
@@ -277,9 +277,9 @@ export class DecalsPlugin extends AViewerPluginSync {
             target = target.parent as IObject3D
         }
         if (!(target as any).isMesh) return
-        // the face normal in world space: with the normal matrix (the inverse transpose) of the surface (the instance's for
-        // an InstancedMesh), right under a scale that is not uniform
-        const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(surfaceMatrix(hit.object, hit.instanceId))).normalize()
+        // the world normal of the side clicked (the instance's for an InstancedMesh, the back of a DoubleSide face), with
+        // the normal matrix, right under a scale that is not uniform
+        const normal = hitNormal(hit, this._raycaster.ray.direction)
         this.placeDecal(target, hit.point, normal, {instanceId})
         e.intersects.consumed = true // a placed decal, not a selection
     }

@@ -845,6 +845,46 @@ describe('decals', () => {
         expect(hit()).toBe(back)
     })
 
+    test('the back of a DoubleSide or BackSide face: the decal is on the side seen, turned toward it', () => {
+        const plane = new tp.Mesh2(new PlaneGeometry(2, 2), new tp.PhysicalMaterial())
+        plane.updateMatrixWorld(true)
+        const fromBack = new Matrix4().makeRotationY(Math.PI) // the projector's +z (toward the viewer) is -z
+        const fromFront = new Matrix4()
+        const project = (projector: Matrix4) => tp.projectDecalGeometry(plane as any, projector, new Vector3(1, 1, 1))
+        const material = plane.material as any
+        expect(project(fromBack).getAttribute('position').count).toBe(0) // FrontSide: the back is not drawn
+        material.side = tp.DoubleSide
+        const back = project(fromBack)
+        expect(back.getAttribute('position').count).toBeGreaterThan(0)
+        const p = back.getAttribute('position'), n = back.getAttribute('normal')
+        const e1 = new Vector3().fromBufferAttribute(p, 1).sub(new Vector3().fromBufferAttribute(p, 0))
+        const e2 = new Vector3().fromBufferAttribute(p, 2).sub(new Vector3().fromBufferAttribute(p, 0))
+        expect(e1.cross(e2).normalize().z).toBeCloseTo(-1) // wound toward the back
+        expect(n.getZ(0)).toBeCloseTo(-1)
+        expect(project(fromFront).getAttribute('normal').getZ(0)).toBeCloseTo(1) // the front stays as it was
+        material.side = tp.BackSide
+        expect(project(fromFront).getAttribute('position').count).toBe(0)
+        expect(project(fromBack).getAttribute('position').count).toBeGreaterThan(0)
+    })
+
+    test('hitNormal turns the face normal toward the ray (the side clicked)', () => {
+        const mesh = new tp.Mesh2(new PlaneGeometry(1, 1), new tp.PhysicalMaterial())
+        mesh.updateMatrixWorld(true)
+        const hit: any = {object: mesh, point: new Vector3(), face: {normal: new Vector3(0, 0, 1)}}
+        expect(tp.hitNormal(hit, new Vector3(0, 0, -1)).z).toBeCloseTo(1) // seen from the front
+        expect(tp.hitNormal(hit, new Vector3(0, 0, 1)).z).toBeCloseTo(-1) // from the back
+        // a click on the back of a DoubleSide face: the projector faces the back
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const added: Vector3[] = []
+        plugin.addProjector = ((_p: Vector3, normal: Vector3) => added.push(normal.clone())) as any
+        ;(plugin as any)._frontHit = () => hit
+        ;(plugin as any)._raycaster.ray.direction.set(0, 0, 1)
+        ;(plugin as any)._onHit({kind: 'select', time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}})
+        expect(added[0].z).toBeCloseTo(-1)
+    })
+
     test('DecalsPlugin on an InstancedMesh: a decal on the instance clicked, its normal; no edge decals', () => {
         const plugin = new tp.DecalsPlugin()
         plugin.material = plugin.createMaterial(null, {rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.5, w: 0.5, h: 0.5}]})
