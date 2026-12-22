@@ -1147,7 +1147,7 @@ async function* sharetextures() {
             if (zip instanceof Error) {
                 const html = await (await fetch(pageUrl, {headers})).text()
                 // the page's 1K link, sometimes with a suffix (camouflage_17-1K-ajysng.zip)
-                const link = html.match(/"value":"(https:\/\/files\.sharetextures\.com\/[^"]+-1K[^"\/]*\.zip)"/)?.[1]
+                const link = html.match(/"value":"(https:\/\/files\.sharetextures\.com\/[^"]+-1K[^"/]*\.zip)"/)?.[1]
                 if (!link) throw zip
                 zip = await download(link, path.join(dir, `${base}-1K.zip`), headers)
             }
