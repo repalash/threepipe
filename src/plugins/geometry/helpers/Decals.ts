@@ -224,14 +224,18 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
     })
 
     // the wall triangles, and their face normals
-    const walls: {ids: number[], n: Vector3}[] = []
+    // a BackSide face shows its back: its band is turned that way (winding reversed, normals flipped, offset that side);
+    // a DoubleSide face gets its band on the front
+    const walls: {ids: number[], n: Vector3, back: boolean}[] = []
     const e1 = new Vector3(), e2 = new Vector3()
-    forEachTriangle(geometry, (a, b, c) => {
+    forEachTriangle(geometry, (a, b, c, material) => {
         const n = new Vector3().crossVectors(e1.subVectors(world[b], world[a]), e2.subVectors(world[c], world[a]))
         if (n.lengthSq() === 0) return
         n.normalize()
         if (mirrored) n.negate()
-        if (Math.abs(n.dot(up)) <= maxUp) walls.push({ids: [a, b, c], n})
+        if (Math.abs(n.dot(up)) > maxUp) return
+        const back = material?.side === BackSide
+        walls.push(back ? {ids: [a, c, b], n: n.negate(), back} : {ids: [a, b, c], n, back})
     }, options.material)
 
     // walls that share an edge are one group (union find), each with its own top and bottom
@@ -269,7 +273,7 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
             p: world[id],
             // without normals: the face normal (world) back in geometry space, by the transpose of the matrix (a normal's
             // transform is the inverse transpose, here of the inverse)
-            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id) : t.n.clone().applyMatrix3(toGeometryNormal).normalize(),
+            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id).multiplyScalar(t.back ? -1 : 1) : t.n.clone().applyMatrix3(toGeometryNormal).normalize(),
         }))
         // top: keep dot(p, up) >= hi - height, i.e. dot(p, -up) <= height - hi; bottom: dot(p, up) <= lo + height
         polygon = top ? clipPolygon(polygon, down, height - e.hi) : clipPolygon(polygon, up, e.lo + height)

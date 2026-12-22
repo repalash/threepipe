@@ -59,7 +59,8 @@ decals.placing = true // or: a click places the decal picked in the UI (needs Pi
    pieces are chained around the object, so the leaks run on without a break, and stay upright (edge decal rows are
    never turned).
 
-The texture of a row has to repeat along x, and its `wrapS` must be `RepeatWrapping`.
+The texture of a row has to repeat along x, and its `wrapS` must be `RepeatWrapping`. A wall drawn with `BackSide`
+gets its band on its back, the side shown; a `DoubleSide` wall gets it on its front.
 
 ## Placed decals
 

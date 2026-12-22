@@ -867,6 +867,25 @@ describe('decals', () => {
         expect(project(fromBack).getAttribute('position').count).toBeGreaterThan(0)
     })
 
+    test('an edge band on a BackSide wall is on its back: wound, lit and moved out that way', () => {
+        const wall = new PlaneGeometry(2, 2) // a wall facing +z
+        const band = (side?: number) => tp.edgeBandGeometry(wall, {height: 0.5, offset: 0.01, material: Object.assign(new tp.PhysicalMaterial(), side === undefined ? {} : {side})})
+        const check = (g: BufferGeometry, z: number) => {
+            const p = g.getAttribute('position'), n = g.getAttribute('normal')
+            expect(p.count).toBeGreaterThan(0)
+            const e1 = new Vector3().fromBufferAttribute(p, 1).sub(new Vector3().fromBufferAttribute(p, 0))
+            const e2 = new Vector3().fromBufferAttribute(p, 2).sub(new Vector3().fromBufferAttribute(p, 0))
+            expect(e1.cross(e2).normalize().z).toBeCloseTo(z) // wound toward that side
+            for (let i = 0; i < p.count; i++) {
+                expect(n.getZ(i)).toBeCloseTo(z)
+                expect(p.getZ(i)).toBeCloseTo(0.01 * z) // moved out that side
+            }
+        }
+        check(band(), 1)
+        check(band(tp.DoubleSide), 1)
+        check(band(tp.BackSide), -1)
+    })
+
     test('hitNormal turns the face normal toward the ray (the side clicked)', () => {
         const mesh = new tp.Mesh2(new PlaneGeometry(1, 1), new tp.PhysicalMaterial())
         mesh.updateMatrixWorld(true)
