@@ -14,7 +14,7 @@ import {devLoginRoutes} from './devLogin'
 import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
-import {samplesRoutes} from './samples'
+import {catalogPageRoutes} from './catalogPage'
 import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
@@ -70,7 +70,7 @@ devLoginRoutes(app)
 projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
-samplesRoutes(app)
+catalogPageRoutes(app)
 catalogRoutes(app)
 inviteRoutes(app)
 findingRoutes(app)

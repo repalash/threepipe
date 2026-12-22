@@ -184,3 +184,37 @@ f 1 2 3
         expect(object.children[1].material).toBe(materials[2])
     })
 })
+
+describe('MTLLoader2 colour space of Kd, Ks, Ke', () => {
+    // a Quaternius bacon (exported by Blender 2.75): Blender writes its linear colours as they are
+    const blender = (header: string) => `${header}\n# Material Count: 1\n\nnewmtl Meat\nKd 0.236547 0.074824 0.061004\nKs 0.5 0.5 0.5\nKe 0.1 0.2 0.3\n`
+    const colors = async(text: string, options: Record<string, unknown> = {}) => {
+        const material = await new MTLLoader2(new LoadingManager()).setMaterialOptions(options).parse(text, '/').create('Meat') as MeshPhongMaterial
+        return {kd: material.color.toArray(), ks: material.specular.toArray(), ke: material.emissive.toArray()}
+    }
+    const close = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6))
+
+    it('reads a Blender MTL (2.7x header) as linear', async() => {
+        const c = await colors(blender('# Blender MTL File: \'Bacon_Cooked.blend\''))
+        close(c.kd, [0.236547, 0.074824, 0.061004])
+        close(c.ks, [0.5, 0.5, 0.5])
+        close(c.ke, [0.1, 0.2, 0.3])
+    })
+
+    it('reads a Blender MTL (the C++ exporter header, with the version) as linear', async() => {
+        close((await colors(blender('# Blender 4.2.1 LTS MTL File: \'scene.blend\''))).kd, [0.236547, 0.074824, 0.061004])
+    })
+
+    it('converts any other MTL from sRGB, as three.js does', async() => {
+        const c = await colors(blender('# Made by another tool'))
+        const srgb = (v: number) => v < 0.04045 ? v * 0.0773993808 : Math.pow(v * 0.9478672986 + 0.0521327014, 2.4)
+        close(c.kd, [0.236547, 0.074824, 0.061004].map(srgb))
+        close(c.ks, [0.5, 0.5, 0.5].map(srgb))
+    })
+
+    it('follows colorSpace when it is given', async() => {
+        const srgb = (v: number) => v < 0.04045 ? v * 0.0773993808 : Math.pow(v * 0.9478672986 + 0.0521327014, 2.4)
+        close((await colors(blender('# Blender MTL File: \'x.blend\''), {colorSpace: 'srgb'})).kd, [0.236547, 0.074824, 0.061004].map(srgb))
+        close((await colors(blender('# another tool'), {colorSpace: 'linear'})).kd, [0.236547, 0.074824, 0.061004])
+    })
+})

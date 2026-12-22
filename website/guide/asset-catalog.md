@@ -19,7 +19,7 @@ credit, and counts to filter on (size, triangles); models also have turntable vi
 
 The catalog is an API you can query from any app, script or agent, with no key. It holds no files, only URLs: you
 find assets with a query, then load each file from its URL. Browse it at
-[cloud.threepipe.org/samples](https://cloud.threepipe.org/samples).
+[cloud.threepipe.org/catalog](https://cloud.threepipe.org/catalog).
 
 It holds about 4,700 assets (December 2026): 356 models (22 of them worlds), 1,440 environments, 2,919 materials and 2
 pages, and the 1,319 textures inside 210 of the models. More sources are being added.
@@ -31,7 +31,7 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
 
 - **Kind:** the viewer that shows it. Any format can be in any kind: the format only picks the loader.
 
-  | Kind | Viewer (on /samples) | Formats |
+  | Kind | Viewer (on /catalog) | Formats |
   |---|---|---|
   | `model` | a 3D view, with a generator's parameters when it has one | glb, gltf, fbx, obj, ply, stl, usdz, drc, 3dm, splats, 3D tiles, ... |
   | `material` | the material on a shader ball, with shapes and lights | a Poly Haven material glTF (`phmatgltf`), an ambientCG zip (`acgzip`) |

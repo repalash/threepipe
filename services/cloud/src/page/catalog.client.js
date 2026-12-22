@@ -1,4 +1,4 @@
-/* The sample assets page (src/samples.ts): the public catalog through its API (src/catalog.ts, /api/v1/catalog/..., no
+/* The catalog page (/catalog, src/catalogPage.ts): the public catalog through its API (src/catalog.ts, /api/v1/catalog/..., no
    sign-in), the counts from its summary. Everything about the view is in the URL (?kind, q, source, license, order, tag,
    a), so a search or an asset can be shared and the back button works. Each kind of asset has its viewer (VIEWERS): its
    card, its live view in the asset panel (threepipe loads on demand for the 3D ones), its controls and its code. Catalog
@@ -8,7 +8,7 @@ const {el, esc, icon, toast} = UI
 
 const API = '/api/v1/catalog/'
 // threepipe, its plugins, the material studio and the decoders come by the page's import map: built with the Worker from
-// its commit and served by it (src/samples.ts, scripts/build-samples.mjs). Nothing else runs here: this origin has the session
+// its commit and served by it (src/catalogPage.ts, scripts/build-samples.mjs). Nothing else runs here: this origin has the session
 const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, the previews' light too
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
@@ -27,7 +27,9 @@ const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/
  */
 const EXTRA_MODEL_FORMATS = ['3mf', 'amf', 'dae', 'wrl', 'vtk', 'vtp', 'xyz', 'pcd', 'mpd', '3ds', 'vox', 'gcode']
 const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', 'zip', ...EXTRA_MODEL_FORMATS])
-const MATERIAL_FORMATS = new Set(['phmatgltf', 'acgzip'])
+// threepipe's own material files (a material's toJSON: pmat, the PhysicalMaterial's, and the other materials' types), which
+// threepipe opens by their extension, and the materials plugins open: Poly Haven's glTFs and ambientCG's zips
+const MATERIAL_FORMATS = new Set(['pmat', 'bmat', 'lmat', 'blmat', 'phongmat', 'shmat', 'phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
@@ -58,7 +60,7 @@ function genCall(url, params, seed, moves) {
  * module and the chunks it imports are files on the files host's a/ (immutable: content-addressed, never written over),
  * each with its sha256 in the catalog (metadata.generator {url, sha256, chunks: [{url, sha256}]}). Each file is read and
  * hashed here before the module is imported from the same URL; the page's policy allows scripts from that a/ prefix only
- * (src/samples.ts). Its prefix comes with the page (meta files-a).
+ * (src/catalogPage.ts). Its prefix comes with the page (meta files-a).
  */
 const FILES_A = (m => m ? new URL(m, location.href).href : '')(document.querySelector('meta[name="files-a"]')?.content)
 const pinnedGenerator = g => g && typeof g.url === 'string' && /^[0-9a-f]{64}$/.test(g.sha256 || '') && !!FILES_A && g.url.startsWith(FILES_A)
@@ -229,7 +231,8 @@ function query() {
 /* ---------- toolbar ---------- */
 function drawToolbar() {
     const k = S.summary?.kinds || {}
-    el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key]).map(([key, label]) =>
+    // Textures always: what is inside the models is in it (the parts), whether or not there are texture assets yet
+    el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key] || key === 'texture').map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
     const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
@@ -238,7 +241,80 @@ function drawToolbar() {
     if (S.source && !sources.some(([s]) => s === S.source)) el('source').insertAdjacentHTML('beforeend', '<option selected value="' + esc(S.source) + '">' + esc(sourceLabel(S.source)) + '</option>')
     el('license').value = S.license; el('order').value = S.order
     if (el('q') !== document.activeElement) el('q').value = S.q
+    loadFacets()
+    drawFilters()
 }
+
+/* ---------- the filters, in the side bar under the nav (UI.sideSection); a phone keeps the toolbar's selects ---------- */
+const filtersNode = document.createElement('div')
+filtersNode.className = 'side-filters'
+filtersNode.setAttribute('role', 'group')
+filtersNode.setAttribute('aria-label', 'Filters')
+UI.sideSection(filtersNode)
+const ORDERS = [['', 'Name'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
+/** the facets shown (scripts/sample-assets/facets.mjs), in this order; the open ones (rig:, kit:) are too many to list */
+const FACET_ORDER = ['category', 'style', 'setting', 'era', 'size', 'material', 'palette']
+const SHOWN = 8
+// the facets' values with their counts for the open kind and source (what a click on one can find): {facet: [[tag, n]]},
+// one /tags request per facet (prefix), so no value falls off a shared limit; kept per kind and source
+let facetValues = null
+const facetCache = new Map()
+const closed = new Set(), expanded = new Set()
+function loadFacets() {
+    // the Textures tab also lists the textures inside models and materials, narrowed by their models' and materials' tags:
+    // its facets are every kind's (a source can have textured models and no texture assets)
+    const kind = S.kind === 'texture' ? '' : S.kind
+    const key = kind + '\u0001' + S.source
+    const got = facetCache.get(key)
+    if (got) { if (got !== facetValues) { facetValues = got; drawFilters() } return }
+    const values = {}
+    facetCache.set(key, values)
+    let failed = false
+    Promise.all(FACET_ORDER.map(f => api('tags', {prefix: f + ':', kind, source: S.source, limit: 1000})
+        .then(({items}) => { values[f] = items.map(t => [t.tag, t.n]) }, () => { failed = true })))
+        .then(() => {
+            // a request that failed (a network error) is asked again the next time the lists are drawn: the facets
+            // that came are shown meanwhile
+            if (failed && facetCache.get(key) === values) facetCache.delete(key)
+            if (key === (S.kind === 'texture' ? '' : S.kind) + '\u0001' + S.source) { facetValues = values; drawFilters() }
+        })
+}
+function drawFilters() {
+    const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
+        + (n != null ? '<span class="n">' + esc(count(n)) + '</span>' : '') + '</button>'
+    // a long list shows its first SHOWN (and the chosen one), then Show all
+    const list = (key, opts) => {
+        const all = expanded.has(key), shown = all ? opts : opts.filter((o, i) => i < SHOWN || o.on)
+        return shown.map(o => opt(o.attr, o.value, o.label, o.n, o.on)).join('')
+            + (opts.length > SHOWN ? '<button type="button" class="fmore" data-fmore="' + key + '">' + (all ? 'Show fewer' : 'Show all ' + opts.length) + '</button>' : '')
+    }
+    const sec = (key, title, body) => body ? '<details class="fsec" data-fsec="' + key + '"' + (closed.has(key) ? '' : ' open') + '><summary>' + esc(title) + '</summary><div class="fopts">' + body + '</div></details>' : ''
+    const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
+    const facetSecs = FACET_ORDER.filter(f => facetValues?.[f]?.length).map(f => sec(f, f[0].toUpperCase() + f.slice(1).replace('-', ' '),
+        list(f, facetValues[f].map(([tag, n]) => ({attr: 'data-ftag', value: tag, label: esc(tag.slice(f.length + 1).replace(/-/g, ' ')), n, on: S.tag.includes(tag)})))))
+    filtersNode.innerHTML = '<div class="nav-h">Filters' + (browsing() ? ' <a class="fclear" data-clear>Clear</a>' : '') + '</div>'
+        + sec('source', 'Source', list('source', [{attr: 'data-fsource', value: '', label: 'All sources', n: S.summary?.total, on: !S.source},
+            ...sources.map(([s, n]) => ({attr: 'data-fsource', value: s, label: sourceSpan(s), n, on: S.source === s}))]))
+        + sec('license', 'Licence', [['', 'Any licence'], ['free', 'No conditions (CC0)'], ['commercial', 'Commercial use allowed']]
+            .map(([v, label]) => opt('data-flicense', v, esc(label), null, S.license === v)).join(''))
+        + sec('order', 'Sort', ORDERS.map(([v, label]) => opt('data-forder', v, esc(label), null, S.order === v)).join(''))
+        + facetSecs.join('')
+}
+filtersNode.addEventListener('click', e => {
+    const t = e.target.closest('[data-fsource],[data-flicense],[data-forder],[data-ftag],[data-fmore]')
+    if (!t) return
+    if (t.dataset.fmore) { expanded.has(t.dataset.fmore) ? expanded.delete(t.dataset.fmore) : expanded.add(t.dataset.fmore); drawFilters() }
+    else if (t.dataset.fsource !== undefined) go({source: t.dataset.fsource}, true)
+    else if (t.dataset.flicense !== undefined) go({license: t.dataset.flicense}, true)
+    else if (t.dataset.forder !== undefined) go({order: t.dataset.forder}, true)
+    // a facet value adds to the chosen tags (all of them apply), or comes off again; the kind stays
+    else if (t.dataset.ftag) go({tag: S.tag.includes(t.dataset.ftag) ? S.tag.filter(x => x !== t.dataset.ftag) : [...S.tag, t.dataset.ftag].slice(-8)}, true)
+})
+// a section opened or closed stays so while the filters are drawn again
+filtersNode.addEventListener('toggle', e => {
+    const d = e.target.closest?.('[data-fsec]'); if (!d) return
+    if (d.open) closed.delete(d.dataset.fsec); else closed.add(d.dataset.fsec)
+}, true)
 
 /* ---------- cards ---------- */
 function alphaVideo(url) { // the turntable with alpha: it sits on the card in either theme
@@ -265,13 +341,13 @@ const ROWS = [
     {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
-const HERO = ' free 3D models, procedural models and worlds, environments and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
+const HERO = ' free 3D models, procedural models and worlds, environments, materials and textures, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
 let homeToken = 0
 async function drawHome() {
     const token = ++homeToken
     const total = S.summary ? S.summary.total.toLocaleString() : 'Thousands of'
     el('content').innerHTML = '<div class="home">'
-        + '<div class="hero"><h1>Sample assets</h1><p>' + esc(total + HERO) + '</p>'
+        + '<div class="hero"><h1>Catalog</h1><p>' + esc(total + HERO) + '</p>'
         + '<div class="acts"><code>await viewer.load(url)</code><a class="btn ghost" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener">' + icon('open') + 'Catalog API</a></div></div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
@@ -300,8 +376,13 @@ async function drawResults() {
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
         + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + label + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
-        + '<div class="grid" id="grid"></div><div id="more"></div><div class="sentinel" id="sentinel"></div>'
+        + '<div class="grid" id="grid"></div><div id="more"></div>'
+        // the Textures tab: the texture assets, then the textures inside the models (the catalog's parts), searched with q
+        + (S.kind === 'texture' ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
+            + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
+        + '<div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
+    if (S.kind === 'texture') moreParts(token)
     await more()
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
 }
@@ -321,19 +402,58 @@ async function more() {
         grid.started = true; grid.next = next; grid.shown += items.length
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
         el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
-        el('more').innerHTML = ''
+        // the Textures tab: more texture assets on a button, so the textures inside models and materials below stay in reach
+        el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
         landed = true
-        if (!grid.shown) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
+        // the Textures tab goes on with the textures inside models: no empty state for its assets
+        if (!grid.shown && S.kind !== 'texture') el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
         if (token === grid.token) el('more').innerHTML = '<div class="empty"><p class="err">Could not read the catalog (' + esc(e.message) + ').</p><button data-retry>Try again</button></div>'
     } finally { if (token === grid.token) grid.loading = false }
     // the end marker may still be in reach after a page lands (the observer only reports changes): load the next one now.
     // Not after a failure: that waits for Try again
-    if (landed && token === grid.token && grid.next && nearEnd()) requestAnimationFrame(() => more())
+    if (landed && token === grid.token && grid.next && S.kind !== 'texture' && nearEnd()) requestAnimationFrame(() => more())
 }
+/* a card's still at 1024 px that is not there (a thumbnail made from the source's own image has only thumb-512): the
+   browser shows a broken image for a missing srcset candidate, so the card falls back to the 512 still */
+el('content').addEventListener('error', e => {
+    const img = e.target
+    if (img.tagName === 'IMG' && img.srcset) { img.removeAttribute('srcset'); img.removeAttribute('sizes') }
+}, true)
+
+/* ---------- the textures inside models (the Textures tab): the catalog's parts, a page at a time ---------- */
+let partsPage = {next: null, started: false, token: 0}
+function partCard(p) {
+    const dims = p.width && p.height ? p.width + '×' + p.height : ''
+    return '<a class="sample k-texture part" href="?a=' + esc(encodeURIComponent(p.asset)) + '" data-a="' + esc(p.asset) + '" title="' + esc(p.name + ' in ' + (p.asset_label || p.asset)) + '">'
+        + '<span class="img">' + (p.thumb_url ? '<img src="' + esc(p.thumb_url) + '" alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
+        + (p.role ? '<span class="badge">' + esc(p.role) + '</span>' : '') + '</span>'
+        + '<span class="t">' + esc(p.name) + '</span>'
+        + '<span class="s"><span class="meta">' + esc([dims, p.asset_label || p.asset].filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(p.license || '') + '</span></span></a>'
+}
+async function moreParts(token) {
+    if (token !== grid.token) return
+    if (!partsPage.started || partsPage.token !== token) partsPage = {next: null, started: false, token}
+    el('pmore').innerHTML = skeletons(phone.matches ? 2 : 5)
+    try {
+        const first = !partsPage.started
+        // the page's filters, on each texture's model: its source, licence and tags
+        const {items, next, total} = await api('parts', {kind: 'texture', q: S.q, source: S.source, tag: S.tag, ...LICENCES[S.license]?.params, limit: PAGE, cursor: partsPage.next, ...first ? {count: 1} : {}})
+        if (token !== grid.token || !el('pgrid')) return
+        partsPage.started = true; partsPage.next = next
+        el('pgrid').insertAdjacentHTML('beforeend', items.map(partCard).join(''))
+        if (first) el('pfound').textContent = total.toLocaleString() + (total === 1 ? ' texture' : ' textures')
+        el('pmore').innerHTML = next ? '<div class="empty"><button data-pmore>Show more</button></div>' : ''
+        if (first && !items.length) el('pmore').innerHTML = '<div class="empty"><b>No texture inside a model or material matches</b></div>'
+    } catch (e) {
+        if (token === grid.token && el('pmore')) el('pmore').innerHTML = '<div class="empty"><p class="err">Could not read the textures (' + esc(e.message) + ').</p><button data-pmore>Try again</button></div>'
+    }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-pmore]')) moreParts(grid.token) })
 const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
 // the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
-const observer = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
+const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' && entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
+document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more() })
 
 function draw() {
     drawToolbar()
@@ -396,7 +516,7 @@ async function drawPanel() {
         r.kind === 'animation' && m.speed && ['Speed', m.speed + ' m/s'],
         r.kind === 'animation' && m.turn_deg && ['Turns', m.turn_deg + '°'],
     ].filter(Boolean)
-    const pageLink = location.origin + '/samples?a=' + encodeURIComponent(S.a)
+    const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
     el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
@@ -1053,8 +1173,8 @@ document.addEventListener('click', e => {
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
-        UI.login(el('login'), {title: 'Sign in to threepipe cloud', text: 'Your drive, your reports and the keys of your apps. The samples stay open to everyone.', redirect: location.pathname + location.search})
-        el('login').querySelector('.card')?.insertAdjacentHTML('beforeend', '<a class="btn ghost" href="' + esc(location.pathname + location.search) + '">Back to the samples</a>')
+        UI.login(el('login'), {title: 'Sign in to threepipe cloud', text: 'Your drive, your reports and the keys of your apps. The catalog stays open to everyone.', redirect: location.pathname + location.search})
+        el('login').querySelector('.card')?.insertAdjacentHTML('beforeend', '<a class="btn ghost" href="' + esc(location.pathname + location.search) + '">Back to the catalog</a>')
     } else if (t.dataset.kind !== undefined) go({kind: t.dataset.kind, tag: []}, true) // a tag belongs to its kind's assets
     else if (t.dataset.unset) go({[t.dataset.unset]: ''}, true)
     else if (t.dataset.untag !== undefined) go({tag: S.tag.filter(x => x !== t.dataset.untag)}, true)
@@ -1142,7 +1262,7 @@ el('content').addEventListener('pointerout', e => {
 
 /* ---------- resizing the side bar and the panel (desktop): a handle on each edge, the width kept per browser ---------- */
 function resizer(cls, prop, fromLeft, min, max) {
-    const key = 'tp-samples' + prop
+    const key = 'tp-samples' + prop // the stored widths' name from before the rename: kept, so they stay
     const set = w => { document.documentElement.style.setProperty(prop, Math.round(Math.max(min, Math.min(max(), w))) + 'px') }
     try { const saved = Number(localStorage.getItem(key)); if (saved) set(saved) } catch (e) { /* no storage */ }
     const h = document.createElement('div')
@@ -1165,7 +1285,7 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 
 /* ---------- start ---------- */
 readUrl()
-UI.side('samples', '', false, true)
+UI.side('catalog', '', false, true)
 draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()
