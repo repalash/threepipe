@@ -12,6 +12,7 @@ test('3d-tiles-renderer', async({page}) => expect(page).toHaveTitle('3d Tiles Re
 test('directional-light', async({page}) => expect(page).toHaveTitle('Directional Light'))
 test('drc-load', async({page}) => expect(page).toHaveTitle('DRACO(DRC) Load'))
 test('dropzone-plugin', async({page}) => expect(page).toHaveTitle('Dropzone Plugin'))
+test('env-map-plugins', async({page}) => expect(page).toHaveTitle('Env Map Plugins (Compact HDRI, GGX)'))
 test('exr-load', async({page}) => expect(page).toHaveTitle('EXR Load'))
 test('extra-importer-plugins', async({page}) => expect(page).toHaveTitle('Extra Importer Plugins'))
 test('fbx-load', async({page}) => expect(page).toHaveTitle('FBX Load'))

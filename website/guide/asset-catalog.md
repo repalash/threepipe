@@ -181,7 +181,7 @@ sets, generator modules, the source `.blend` next to its GLB. Each has the field
 | Field | |
 |---|---|
 | `format` | the extension the file loads with, its URL's: `glb`, `gltf`, `hdr`, `exr`, `zip`, `jpg`, `js`, `html`, `json`, `blend`, `usdz`, ... |
-| `variant` | what tells it from the plain file of the same format, resolution and lod: `draco`, `ktx2`, `meshopt`, `quantized`, `webp`, `embedded`, `ibl` (Khronos' versions), `png` (ambientCG's PNG maps next to the JPG ones), `maps` (single map images), `studio` (Blender's shader ball for material studios), ...; none for the plain file |
+| `variant` | what tells it from the plain file of the same format, resolution and lod: `draco`, `ktx2`, `meshopt`, `quantized`, `webp`, `embedded`, `ibl` (Khronos' versions), `png` (ambientCG's PNG maps next to the JPG ones), `maps` (single map images), `ijhdr` (an EXR with a small copy of the map in its header, for [`CompactEnvMapLoadPlugin`](../package/plugin-env-map)), `studio` (Blender's shader ball for material studios), ...; none for the plain file |
 | `url` | the file (a map set has `map_urls` instead) |
 | `is_default` | `true` for the asset's `url` |
 | `resolution`, `width`, `height` | `1k`, `2k`, `1.5k`, `512`, ...; pixels |

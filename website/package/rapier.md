@@ -1,7 +1,7 @@
 ---
 prev:
-  text: '@threepipe/plugin-annotations'
-  link: './plugin-annotations'
+  text: '@threepipe/plugin-env-map'
+  link: './plugin-env-map'
 
 next:
   text: '@threepipe/cannon'

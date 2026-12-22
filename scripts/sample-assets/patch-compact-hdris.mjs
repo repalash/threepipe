@@ -4,7 +4,7 @@
 //   npm run assets -- patch-compact-hdris --maps <dir> --out <out> [--api <url>] [--token-file <file>] [--apply]
 //
 // <dir> has <name>_2k.exr files. Each is a whole EXR that every reader opens; its header has one more attribute, `ijhdr`,
-// with an 8-bit copy of the map (two AVIF images, about 90 kB). The row's URL ends in `?ijhdr=<bytes>`: a loader that knows
+// with an 8-bit copy of the map (two AVIF images, 25 to 500 kB for most maps). The row's URL ends in `?ijhdr=<bytes>`: a loader that knows
 // it (iJewel's viewer) asks for those first bytes alone, any other one loads the file. The row: format exr, variant ijhdr,
 // resolution 2k, never the default file, so nothing that uses the asset today changes.
 //
@@ -59,13 +59,17 @@ for (const f of fs.readdirSync(args.maps).filter(n => n.endsWith('_2k.exr')).sor
 fs.writeFileSync(path.join(args.out, 'catalog.json'), JSON.stringify({rows: [...files].map(([name, f]) => ({source: 'poly-haven', name, url: f.url}))}))
 console.log(`${files.size} maps staged in ${path.join(args.out, 'a')}, ${([...files.values()].reduce((n, f) => n + f.size, 0) / 1e6).toFixed(0)} MB`)
 
-// each asset from the public API (a staff key writes the catalog, but reads no tables)
+// each asset from the public API (a staff key writes the catalog, but reads no tables). With the token, as a row is written
+// back whole: a request with one is not answered from the cache, which can hold an older row
+const token = adminToken(args['token-file'])
+if (args.apply && !token) throw new Error('no token to write the catalog with: set ADMIN_SERVICE_TOKEN or give --token-file')
+const headers = token ? {authorization: `Bearer ${token}`} : {}
 const rows = []
 const names = [...files.keys()]
 await Promise.all(Array.from({length: 8}, async() => {
     while (names.length) {
         const name = names.shift()
-        const res = await fetch(`${args.api}/api/v1/catalog/assets/poly-haven/${encodeURIComponent(name)}`)
+        const res = await fetch(`${args.api}/api/v1/catalog/assets/poly-haven/${encodeURIComponent(name)}`, {headers})
         if (res.status === 404) { console.log(`not in the catalog: ${name}`); continue }
         if (!res.ok) throw new Error(`${name}: ${res.status}`)
         const asset = await res.json()
@@ -79,8 +83,6 @@ const problems = changed.flatMap(r => assetProblems(r).map(p => `${r.name}: ${p}
 if (problems.length) throw new Error(`the rows are not valid:\n${problems.join('\n')}`)
 console.log(`${rows.length} of them in the catalog; ${changed.length} get their compact map`)
 if (!args.apply) { console.log('checked; nothing written (--apply writes)'); process.exit(0) }
-const token = adminToken(args['token-file'])
-if (!token) throw new Error('no token to write the catalog with: set ADMIN_SERVICE_TOKEN or give --token-file')
 
 const online = []
 const queue = [...changed]
