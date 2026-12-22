@@ -969,8 +969,9 @@ head -c $((51 * MBY)) /dev/zero > $TMP/z51.bin
 [ "$(code -X PUT -H "$H0" -d '{"parts":[{"part":1,"etag":"nope"}]}' "$Q&complete")" = "400" ] && [ "$(code "$A/_files/s/$U-big/e.bin")" = "404" ] && ok "parts: a complete with wrong etags -> 400, no file" || bad "parts bad etag"
 [ "$(code -X DELETE -H "$H0" "$Q")" = "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] \
   && [ "$(curl -s "$A/_files/s/$U-big/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] && ok "parts: DELETE ?upload= drops the upload (and only that: the file stays)" || bad "parts drop"
-# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload; the local R2 ends a dropped upload
-# quietly, so a second drop answers as the first, and refuses an id it never gave): never a 200 for another user's upload
+# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload: on production, another user's id or one
+# R2 never gave; a second drop, or one after the complete, is a 200 there as here, 2026-12-22): never a 200 for another
+# user's upload (the local R2 answers it with a 500)
 UP2=$(start "$H0" "$A/api/v1/uploads/s/$U-big/f.bin" | j "['upload']")
 R=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")
 # the upload survived the other user's drop: its owner still sends a part to it
