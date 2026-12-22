@@ -1,7 +1,7 @@
 ---
 prev:
-  text: 'AnisotropyPlugin'
-  link: './AnisotropyPlugin'
+  text: 'LayeredMaterialPlugin'
+  link: './LayeredMaterialPlugin'
 
 next:
   text: 'OutlinePlugin'
