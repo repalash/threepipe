@@ -19,6 +19,8 @@ beforeAll(async() => {
 /** Left out on purpose, each with its reason */
 const notReexported = new Set([
     'default', // the module namespace of the test runner, not a three.js export
+    // Node 23+ adds it to every CommonJS module's namespace (v23.0.0, docs: CommonJS Namespaces); the test runner loads three's CommonJS build
+    'module.exports',
     'WebGLMultipleRenderTargets', // deprecated since three.js r162, removed in r172; use WebGLRenderTarget with count
 ])
 
