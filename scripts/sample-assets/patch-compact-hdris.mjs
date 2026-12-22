@@ -36,7 +36,7 @@ function readHeader(b) {
         text() // its type
         const size = b.readUInt32LE(o)
         o += 4
-        if (name === 'dataWindow') box = [0, 4, 8, 12].map(i => b.readInt32LE(o + i))
+        if (name === 'dataWindow') box = [b.readInt32LE(o), b.readInt32LE(o + 4), b.readInt32LE(o + 8), b.readInt32LE(o + 12)]
         o += size
         if (name === VARIANT) end = o
     }
