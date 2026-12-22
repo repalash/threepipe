@@ -84,6 +84,158 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 }
 
 
+// Ray march with thickness test and binary search refinement.
+// See McGuire and Mara 2014, "Efficient GPU Screen-Space Ray Tracing"
+
+#ifndef SSRT_REFINE_STEPS
+#define SSRT_REFINE_STEPS 5
+#endif
+// crossings that can be refined and rejected without using the steps of the march
+#ifndef SSRT_MAX_CROSSINGS
+#define SSRT_MAX_CROSSINGS 4
+#endif
+// 4 iterations per chunk: 1 per step, up to 8 per crossing
+#ifdef SSR_STEP_COUNT
+#define SSRT_CHUNKS ((SSR_STEP_COUNT + 8 * SSRT_MAX_CROSSINGS + 3) / 4)
+#else
+#define SSRT_CHUNKS ((16 + 8 * SSRT_MAX_CROSSINGS + 3) / 4)
+#endif
+// slack behind the back faces, fraction of view depth
+#ifndef SSRT_BACKFACE_EPSILON
+#define SSRT_BACKFACE_EPSILON 0.002
+#endif
+#if defined(SSR_BACKFACE_THICKNESS) && SSR_BACKFACE_THICKNESS > 0
+uniform sampler2D tSSRBackface;
+#endif
+
+
+struct SsrtMarch {
+    float t;
+    float lastD, lastZ, lastT;          // ray - scene z, ray z and t at the last step (the origin at first)
+    float lo, hi, hiSceneZ, hiRayZ;     // binary search
+    float crossD, crossZ, crossT;       // step of the crossing, to continue from if rejected
+    float hitT;                         // > 1: no hit
+    int search;                         // binary search steps left
+    bool validate;
+    bool done;
+};
+
+void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float tolerance, const in float iStepCount) {
+    if (m.done || m.validate) return;
+    if (m.search == 0 && m.t >= 1.) {
+        m.done = true;
+        return;
+    }
+    float tt = m.search > 0 ? 0.5 * (m.lo + m.hi) : m.t;
+    vec4 s = ray_origin + ray_dir * tt;
+    float rayZ = s.z / s.w;
+    float sceneZ = getDepth2(s.xy, 0.);
+    float d = rayZ - sceneZ;
+    if (m.search > 0) {
+        if (d <= 0.) {
+            m.hi = tt;
+            m.hiSceneZ = sceneZ;
+            m.hiRayZ = rayZ;
+        } else m.lo = tt;
+        m.search--;
+        if (m.search == 0) m.validate = true;
+        return;
+    }
+    // crossed the depth buffer in this step
+    if (m.lastD > 0. && d <= 0. && -d <= abs(rayZ - m.lastZ) + tolerance) {
+        m.lo = m.lastT;
+        m.hi = m.t;
+        m.hiSceneZ = sceneZ;
+        m.hiRayZ = rayZ;
+        m.crossD = d;
+        m.crossZ = rayZ;
+        m.crossT = m.t;
+        m.search = SSRT_REFINE_STEPS;
+        return;
+    }
+    m.lastD = d;
+    m.lastZ = rayZ;
+    m.lastT = m.t;
+    m.t += iStepCount;
+}
+
+void _ssrtValidate(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float thickness, const in float iStepCount) {
+    if (!m.validate) return;
+    m.validate = false;
+    float maxBehind = thickness * abs(m.hiSceneZ);
+    #if defined(SSR_BACKFACE_THICKNESS) && SSR_BACKFACE_THICKNESS > 0
+    float backDepth = unpackDepth(texture2D(tSSRBackface, (ray_origin + ray_dir * m.hi).xy).xy);
+    if (backDepth < 0.999) maxBehind = m.hiSceneZ - depthToViewZ(backDepth) + SSRT_BACKFACE_EPSILON * abs(m.hiSceneZ);
+    #endif
+    if (m.hiSceneZ - m.hiRayZ <= maxBehind) {
+        m.hitT = m.hi;
+        m.done = true;
+        return;
+    }
+    // behind the object, continue
+    m.lastD = m.crossD;
+    m.lastZ = m.crossZ;
+    m.lastT = m.crossT;
+    m.t = m.crossT + iStepCount;
+}
+
+// validate once per chunk, not every iteration (faster in inline)
+void _ssrtChunk(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float tolerance, const in float thickness, const in float iStepCount) {
+    #pragma unroll_loop_start
+    for (int i = 0; i < 4; i++){
+        _ssrtIteration(m, ray_origin, ray_dir, tolerance, iStepCount);
+    }
+    #pragma unroll_loop_end
+    _ssrtValidate(m, ray_origin, ray_dir, thickness, iStepCount);
+}
+
+// unrolled chunks instead of a loop with break, which is much slower in inline (ANGLE Metal)
+vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance, in float thickness, inout vec3 state, in int _STEP_COUNT){
+    vec4 ray_origin = viewToScreen3(ray_origin_view);
+
+    vec3 ray_end_view = ray_origin_view + ray_dir_view;
+    vec4 ray_dir = viewToScreen3(ray_end_view); // ray_end
+
+    // clamp ray to screen edge (as traceRay)
+    vec2 clamp_end = clamp(ray_dir.xy, vec2(0.), vec2(1.));
+    vec2 correction = abs(ray_dir.xy - clamp_end);
+    correction = ( step(0.01, correction) * correction / (abs(clamp_end - ray_origin.xy) + 0.01) ) + 1.;
+    correction.x = 1./min(max(correction.y, correction.x), 10.);
+
+    ray_dir = ray_dir - ray_origin;
+    ray_dir *= correction.x;
+
+    float iStepCount = 1./float(_STEP_COUNT);
+    tolerance *= 0.125;
+
+    SsrtMarch m = SsrtMarch(state.y, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    #if SSRT_CHUNKS > 8
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    #endif
+    #if SSRT_CHUNKS > 12
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    #endif
+
+    state.z = m.hitT < 0.999 ? m.hitT : 9999999.;
+    vec4 hitSample = ray_origin + ray_dir * min(m.hitT, 1.);
+    hitSample.z /= hitSample.w;
+    return hitSample.xyz;
+}
+
 
 /**
 for ray clipping

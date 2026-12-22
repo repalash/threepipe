@@ -16,6 +16,7 @@ uniform float radius;
 //uniform float bias;
 //uniform float falloff;
 uniform float tolerance;
+uniform float ssrThickness;
 uniform float ssrRoughnessFactor;
 uniform bool autoRadius;
 //uniform bool giEnabled;
@@ -126,7 +127,7 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     vec3 state = vec3(0.,(r+0.5)/float(steps),2.);
     viewPos += normal * max(-0.0001*viewPos.z, 0.001);
 
-    vec3 screenHitP = traceRay(viewPos, L * rayLen, tolerance * rayLen, state, steps);
+    vec3 screenHitP = traceRayThick(viewPos, L * rayLen, tolerance * rayLen, ssrThickness, state, steps);
 //    return vec4(screenHitP.x);
 //    return vec4(-viewPos.z,0,0,1);
     ssrHitDistance = 0.;
