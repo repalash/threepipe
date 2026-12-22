@@ -21,4 +21,7 @@ test('d1Transient: D1 errors a retry may get past, raw or as teenybase wraps the
     // teenybase's ProcessError for several D1 errors at once: a status, and the D1 error as its cause
     assert.equal(d1Transient(Object.assign(new Error('D1Errors - Multiple errors'), {status: 400, cause: new Error('D1_ERROR: D1 DB is overloaded. Too many requests queued.')})), true)
     assert.equal(d1Transient(Object.assign(new Error('D1Errors - Multiple errors'), {status: 400, cause: new Error('UNIQUE constraint failed')})), false)
+    // ... whose cause is a teenybase D1Error ("SQL Error", D1's message in errorMessage)
+    assert.equal(d1Transient(Object.assign(new Error('D1Errors - Multiple errors'), {status: 400, cause: Object.assign(new Error('SQL Error'), {errorMessage: 'D1_ERROR: Network connection lost.'})})), true)
+    assert.equal(d1Transient(Object.assign(new Error('D1Errors - Multiple errors'), {status: 400, cause: Object.assign(new Error('SQL Error'), {errorMessage: 'UNIQUE constraint failed: scopes.scope'})})), false)
 })

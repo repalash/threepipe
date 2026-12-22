@@ -33,3 +33,18 @@ export function legacySeparateMapSamplerUVFix(config: any, objs: Object3D[]) {
         material.needsUpdate = true
     })
 }
+
+/**
+ * Whether it is a viewer config without a `type`: a scene saved as `.vjson` by an early webgi editor, or the settings of
+ * several plugins exported with its `exportPluginPresets`. Every other config has a type.
+ */
+export function isUntypedViewerConfig(json: any): boolean {
+    return !!json && typeof json === 'object' && !json.type && !json.assetType && !json.isObject3D && Array.isArray(json.plugins)
+}
+
+/** What a config without a type is: a scene of the webgi editor, with the first version of the metadata. */
+export const untypedViewerConfigDefaults = {
+    type: 'ViewerApp' as const,
+    version: '0.0.0', // the first ones have no version
+    metadata: {generator: 'WebGiViewerApp', version: 1},
+}

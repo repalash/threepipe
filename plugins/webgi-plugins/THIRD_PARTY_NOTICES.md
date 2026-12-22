@@ -28,6 +28,10 @@ Copyright (c) 2015 Playdead. https://github.com/playdeadgames/temporal
 Adapted in `src/utils/shaders/temporalaa.glsl` (closest-depth search, `clip_aabb` and the
 luminance-weighted feedback of `TemporalReprojection.shader`).
 
+## Voronoise (MIT License)
+
+Copyright (c) Inigo Quilez. Adapted in `src/plugins/extras/shaders/voronoise.glsl`.
+
 ## rand-seed (MIT License)
 
 Copyright (c) 2023 Michael Dzjaparidze. https://github.com/michaeldzjap/rand-seed
@@ -37,7 +41,7 @@ Bundled into the distribution files (`RandomizedDirectionalLight`).
 
 ## MIT License
 
-Applies to three.js, Playdead temporal reprojection and rand-seed, with the copyright lines above.
+Applies to three.js, Playdead temporal reprojection, voronoise and rand-seed, with the copyright lines above.
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy
