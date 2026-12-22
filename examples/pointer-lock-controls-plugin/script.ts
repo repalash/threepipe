@@ -25,6 +25,7 @@ async function init() {
 
     // Sponza (Crytek), with its own sun and environment
     await viewer.load<IObject3D>('https://samples.threepipe.org/demos/sponza-ssgi-ssr.glb')
+    viewer.scene.environmentIntensity = 1 // the file has 0: it was made for SSGI, which lights the shade there
 
     const camera = viewer.scene.mainCamera
     // at eye height in the middle of the courtyard, looking along it (the floor is at y = -1.6)

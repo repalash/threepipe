@@ -589,6 +589,11 @@ describe('RapierPhysics bindings', () => {
         expect(type(new CylinderGeometry(0.5, 0.5, 2, 16))).toBe(RAPIER.ShapeType.Cylinder)
         expect(type(new CylinderGeometry(0.5, 0.5, 2, 16).translate(1, 2, 3))).toBe(RAPIER.ShapeType.Cylinder)
         expect(type(new CapsuleGeometry(0.3, 1, 4, 8))).toBe(RAPIER.ShapeType.Capsule)
+        // three.js r180+ names the middle section `height` in the parameters (`length` before)
+        const r180 = new CapsuleGeometry(0.3, 1, 4, 8)
+        const {radius, length, capSegments, radialSegments} = r180.parameters as any
+        ;(r180 as any).parameters = {radius, height: length, capSegments, radialSegments, heightSegments: 1}
+        expect(type(r180)).toBe(RAPIER.ShapeType.Capsule)
         // scaled by the object: a capsule only evenly (its ends are spheres), a cylinder along its axis too
         const scaled = (g: BufferGeometry, sc: {x: number, y: number, z: number}) => geometryColliderDesc(RAPIER, g, 'auto', {scale: sc})!.shape.type
         expect(scaled(new CapsuleGeometry(1, 2, 4, 8), {x: 1, y: 0.25, z: 1})).toBe(RAPIER.ShapeType.ConvexPolyhedron)

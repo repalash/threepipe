@@ -1,21 +1,21 @@
-<!-- The sample assets page of threepipe cloud (src/samples.ts): the public catalog (threepipe_assets) for everyone, from
-     its API (src/catalog.ts, /api/v1/catalog/...). Look: /ui.css and /samples/page.css. -->
+<!-- The catalog page of threepipe cloud (/catalog, src/catalogPage.ts): the public catalog (threepipe_assets) for everyone,
+     from its API (src/catalog.ts, /api/v1/catalog/...). Look: /ui.css and /catalog/page.css. -->
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sample assets · threepipe cloud</title>
-<meta name="description" content="Free 3D models, procedural models and scenes, HDRIs and materials for threepipe and three.js, each with its licence and credit, a preview and a live 3D view.">
+<title>Catalog · threepipe cloud</title>
+<meta name="description" content="Free 3D models, procedural models and scenes, HDRIs, materials and textures for threepipe and three.js, each with its licence and credit, a preview and a live 3D view.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/ui.css">
-<link rel="stylesheet" href="/samples/page.css">
+<link rel="stylesheet" href="/catalog/page.css">
 <script src="/ui.js" defer></script>
-<!-- the import map: threepipe, its plugins and the decoders built with the Worker (src/samples.ts fills it in) -->
-<!-- where pinned generator modules are (src/samples.ts fills it in) -->
+<!-- the import map: threepipe, its plugins and the decoders built with the Worker (src/catalogPage.ts fills it in) -->
+<!-- where pinned generator modules are (src/catalogPage.ts fills it in) -->
 <meta name="files-a" content="">
 <script type="importmap"></script>
-<script src="/samples/page.js" type="module"></script>
+<script src="/catalog/page.js" type="module"></script>
 </head>
 <body>
 <div id="login" class="center" hidden></div>
@@ -24,8 +24,9 @@
   <main>
     <div class="toolbar sm-toolbar">
       <label class="search"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg>
-        <input id="q" type="search" placeholder="Search samples" aria-label="Search samples" autocomplete="off" spellcheck="false"></label>
+        <input id="q" type="search" placeholder="Search the catalog" aria-label="Search the catalog" autocomplete="off" spellcheck="false"></label>
       <div class="kinds" id="kinds" role="tablist" aria-label="Kind"></div>
+      <!-- a phone's filters: on a wider screen they are in the side bar (catalog.client.js drawFilters) -->
       <div class="filters">
       <span class="sel"><select id="source" aria-label="Source"><option value="">All sources</option></select></span>
       <span class="sel"><select id="license" aria-label="Licence">

@@ -705,6 +705,12 @@ check "/api/v1/catalog/assets/$S/big" "[(p['name'],p['role']) for p in d['parts'
 # the parts across assets: by kind and role, of ok assets, by asset, with the asset's label and licence; paged
 check "/api/v1/catalog/parts?kind=texture&role=normal&asset=$S/big&count=1" "[(p['asset'],p['name']) for p in d['items']]==[('$S/big','stone_nor'),('$S/big','wood_nor')] and d['total']==2 and d['items'][0]['asset_label']=='Big' and d['items'][0]['license']=='CC-BY-NC-4.0' and d['items'][0]['asset_kind']=='model'" "parts: by kind, role and asset, with the asset's label and licence"
 check "/api/v1/catalog/parts?role=normal&asset=$S/broken" "d['items']==[]" "parts: not of a broken asset (status ok by default)"
+# the list's filters on a part's asset (the Textures tab of /catalog): source, the licence's terms, tags (all of them)
+check "/api/v1/catalog/parts?role=normal&source=$S" "[(p['asset'],p['name']) for p in d['items']]==[('$S/big','stone_nor'),('$S/big','wood_nor'),('$S/small','wood_nor')]" "parts: source, on the part's asset"
+check "/api/v1/catalog/parts?role=normal&source=$S&commercial=1&attribution=0" "[(p['asset'],p['name']) for p in d['items']]==[('$S/small','wood_nor')]" "parts: the licence's terms (commercial, no credit) leave out a CC-BY-NC model's"
+check "/api/v1/catalog/parts?role=normal&source=$S&tag=high" "[p['asset'] for p in d['items']]==['$S/big','$S/big']" "parts: a tag of the asset"
+check "/api/v1/catalog/parts?role=normal&source=$S&tag=style:cycladic&tag=low" "[p['asset'] for p in d['items']]==['$S/small']" "parts: every tag given"
+[ "$(code "$A/api/v1/catalog/parts?source=Bad%20Source")" = "400" ] && [ "$(code "$A/api/v1/catalog/parts?commercial=2")" = "400" ] && ok "parts: a bad source or commercial -> 400" || bad "parts: bad filters"
 check "/api/v1/catalog/parts?role=normal&asset=$S/broken&status=broken" "[p['name'] for p in d['items']]==['broken_nor']" "parts: status=broken"
 check "/api/v1/catalog/parts?asset=$S/big&q=stone" "[p['name'] for p in d['items']]==['stone_nor']" "parts: q in the name"
 N=""; CUR=""; for i in 1 2 3; do
@@ -718,24 +724,29 @@ check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in 
 # the summary (the page's counts): ok assets per kind and set, and every status
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
-# the public page of the catalog (src/samples.ts): every script it runs is this Worker's (no CDN, no upload; locally no
+# the public page of the catalog (src/catalogPage.ts, /catalog): every script it runs is this Worker's (no CDN, no upload; locally no
 # generator folder; and Cloudflare's analytics beacon, which Cloudflare injects), the import map
-# allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /samples/lib/, kept a year
-HDR=$(curl -sI "$A/samples" | tr -d '\r'); PAGE=$(curl -s "$A/samples")
+# allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /catalog/lib/, kept a year
+HDR=$(curl -sI "$A/catalog" | tr -d '\r'); PAGE=$(curl -s "$A/catalog")
 echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && echo "$PAGE" | grep -q '<meta name="files-a" content="/_files/a/">' && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
-  && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page: scripts from this origin only, no inline script" || bad "samples page: $HDR"
-LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder','three-mesh-bvh'} and all(u.startswith('/samples/lib/') for u in m['imports'].values()) and len(m['integrity'])==6")
+  && [ "$(code "$A/catalog/page.js")" = "200" ] && [ "$(code "$A/catalog/page.css")" = "200" ] && ok "catalog page: scripts from this origin only, no inline script" || bad "catalog page: $HDR"
+LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder','three-mesh-bvh'} and all(u.startswith('/catalog/lib/') for u in m['imports'].values()) and len(m['integrity'])==6")
 LIBOK=1; for u in $LIBS; do
     case "$u" in */) u="${u}$( [ "${u#*draco}" != "$u" ] && echo draco_decoder.wasm || echo basis_transcoder.js)";; esac
-    H=$(curl -s -o /dev/null -D - "$A$u" | tr -d '\r'); echo "$H" | head -1 | grep -q 200 && echo "$H" | grep -qi '^cache-control: public, max-age=31536000, immutable' && echo "$H" | grep -qi '^content-type: \(text/javascript\|application/javascript\|application/wasm\)' || { LIBOK=0; bad "samples lib $u: $H"; }
+    H=$(curl -s -o /dev/null -D - "$A$u" | tr -d '\r'); echo "$H" | head -1 | grep -q 200 && echo "$H" | grep -qi '^cache-control: public, max-age=31536000, immutable' && echo "$H" | grep -qi '^content-type: \(text/javascript\|application/javascript\|application/wasm\)' || { LIBOK=0; bad "catalog lib $u: $H"; }
 done
-[ -n "$LIBS" ] && [ $LIBOK = 1 ] && [ "$(code "$A/samples/lib/manifest.json")" = "404" ] && [ "$(code "$A/samples/lib/nothing-123.mjs")" = "404" ] && [ "$(code "$A/samples/lib/..%2Fwrangler.jsonc")" = "404" ] \
-  && ok "samples page: its import map names the scripts built with the Worker, each served for a year" || bad "samples import map: $LIBS"
-SI=$(curl -s "$A/samples/lib/$(echo "$LIBS" | tr ' ' '\n' | grep -m1 '/threepipe-' | sed 's|/samples/lib/||')" | openssl dgst -sha384 -binary | base64)
-echo "$PAGE" | grep -q "sha384-$SI" && ok "samples page: the import map's integrity matches the script served" || bad "samples integrity: $SI"
-ET=$(curl -s -o /dev/null -D - "$A/samples/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/samples" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
-[ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/samples/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/samples")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/samples/page.js")" = "200" ] \
-  && ok "samples page and its script: 304 when unchanged (ETag)" || bad "samples etag: $ET"
+[ -n "$LIBS" ] && [ $LIBOK = 1 ] && [ "$(code "$A/catalog/lib/manifest.json")" = "404" ] && [ "$(code "$A/catalog/lib/nothing-123.mjs")" = "404" ] && [ "$(code "$A/catalog/lib/..%2Fwrangler.jsonc")" = "404" ] \
+  && ok "catalog page: its import map names the scripts built with the Worker, each served for a year" || bad "catalog import map: $LIBS"
+SI=$(curl -s "$A/catalog/lib/$(echo "$LIBS" | tr ' ' '\n' | grep -m1 '/threepipe-' | sed 's|/catalog/lib/||')" | openssl dgst -sha384 -binary | base64)
+echo "$PAGE" | grep -q "sha384-$SI" && ok "catalog page: the import map's integrity matches the script served" || bad "catalog integrity: $SI"
+ET=$(curl -s -o /dev/null -D - "$A/catalog/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/catalog" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
+[ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/catalog/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/catalog")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/catalog/page.js")" = "200" ] \
+  && ok "catalog page and its script: 304 when unchanged (ETag)" || bad "catalog etag: $ET"
+# /samples, the page's name before 2026-12-20: a link to it (a shared asset, a cached page's scripts) lands on /catalog
+R1=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples?a=khronos%2FFox&kind=model"); R2=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples/lib/threepipe-x.mjs")
+[ "$R1" = "301 $A/catalog?a=khronos%2FFox&kind=model" ] && [ "$R2" = "301 $A/catalog/lib/threepipe-x.mjs" ] && [ "$(code -L "$A/samples")" = "200" ] && ok "/samples and /samples/... redirect (301) to /catalog, the query kept" || bad "samples redirect: $R1 / $R2"
+R3=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples/x%0d%0aSet-Cookie:%20a=b")
+[ "$R3" = "301 $A/catalog/x%0d%0aSet-Cookie:%20a=b" ] && ok "/samples/<encoded CR LF> redirects with the path still encoded (no 500)" || bad "samples redirect of an encoded path: $R3"
 # --- the edge cache (Workers Cache works only deployed; these check the headers it acts on: src/cache.ts, src/files.ts) ---
 hdr() { curl -s -o /dev/null -D - "$@" | tr -d '\r'; }
 hv() { grep -i "^$1:" | head -1 | cut -d' ' -f2-; }
@@ -906,6 +917,62 @@ BURST=""; for i in $(seq 1 24); do BURST="$BURST $(printf 'nope' | code --data-b
 ! grep -qF "$CODE" "$TMP/dev.log" && ok "logs never hold the code of a new link" || bad "access code in the logs: $(grep -F "$CODE" "$TMP/dev.log" | head -2)"
 ! grep -qF "$ICODE" "$TMP/dev.log" && ok "logs never hold an invite's code" || bad "invite code in the logs: $(grep -F "$ICODE" "$TMP/dev.log" | head -2)"
 grep -q "GET /api/v1/access/…/key" "$TMP/dev.log" && ! grep -F "$OLDCODE" "$TMP/dev.log" | grep -qv '\[wrangler:' && ok "logs show a code in a path as …" || bad "access code in the logs: $(grep -F "$OLDCODE" "$TMP/dev.log" | grep -v '\[wrangler:' | head -2)"
+# --- big files in parts (src/parts.ts): start, the parts, complete, to every URL that takes one file with PUT ---
+MBY=$((1024 * 1024))
+head -c $((55 * MBY)) /dev/urandom > $TMP/big.bin # two parts: 50 MB and 5 MB
+BIGSZ=$((55 * MBY)); BIGSHA=$(sha256sum $TMP/big.bin | cut -d' ' -f1)
+head -c $((50 * MBY)) $TMP/big.bin > $TMP/big.1; tail -c +$((50 * MBY + 1)) $TMP/big.bin > $TMP/big.2
+# start <auth> <url> [curl args]: the start's answer
+start() { local h="$1" u="$2"; shift 2; local s='?'; [[ "$u" == *\?* ]] && s='&'; curl -s -X PUT -H "$h" "$@" "$u${s}upload=start&size=$BIGSZ"; }
+# parts <auth> <url> [curl args: the PUT's headers]: start, both parts, complete; the complete's answer (or the start's,
+# when it has no upload)
+parts() {
+  local h="$1" u="$2"; shift 2; local s='?'; [[ "$u" == *\?* ]] && s='&'
+  local st; st=$(start "$h" "$u" "$@"); local up; up=$(echo "$st" | j "['upload']" 2>/dev/null) || { echo "$st"; return; }
+  local q="$u${s}upload=$(enc "$up")"
+  local e1 e2; e1=$(curl -s -X PUT -H "$h" --data-binary @$TMP/big.1 "$q&part=1" | j "['etag']"); e2=$(curl -s -X PUT -H "$h" --data-binary @$TMP/big.2 "$q&part=2" | j "['etag']")
+  curl -s -X PUT -H "$h" "$@" -d "{\"parts\":[{\"part\":1,\"etag\":\"$e1\"},{\"part\":2,\"etag\":\"$e2\"}]}" "$q&complete"
+}
+R=$(start "$H0" "$A/api/v1/uploads/s/$U-big/big.bin"); [ "$(echo "$R" | j "['part_size'], d['part_count']")" = "$((50 * MBY)) 2" ] && echo "$R" | j "['upload']" | grep -qE '^[0-9a-f]{32}\.' && ok "parts: a start -> {upload, part_size, part_count}" || bad "parts start: $R"
+R=$(parts "$H0" "$A/api/v1/uploads/s/$U-big/big.bin"); [ "$(echo "$R" | j "['size'], d['sha256']")" = "$BIGSZ $BIGSHA" ] && [ "$(curl -s "$(echo "$R" | j "['url']")" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] \
+  && ok "parts: s/ 55 MB in 2 parts -> one file, served whole" || bad "parts s/: ${R:0:300}"
+R=$(parts "$H0" "$A/api/v1/uploads/a/$U-big.bin" -H "x-content-sha256: $BIGSHA"); [ "$(echo "$R" | j "['path']")" = "a/${BIGSHA:0:8}/$U-big.bin" ] && [ "$(curl -s "$(echo "$R" | j "['url']")" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] \
+  && ok "parts: a/ with its sha256" || bad "parts a/: ${R:0:300}"
+R=$(start "$H0" "$A/api/v1/uploads/a/$U-big.bin" -H "x-content-sha256: $BIGSHA"); [ "$(echo "$R" | j "['existed']")" = "True" ] && ok "parts: a start of an a/ file that is there -> the PUT's answer (existed), nothing to send" || bad "parts a/ existed: $R"
+Z=$(printf '0%.0s' {1..64}); R=$(parts "$H0" "$A/api/v1/uploads/a/$U-bigbad.bin" -H "x-content-sha256: $Z")
+echo "$R" | grep -q "does not match" && [ "$(code "$A/_files/a/00000000/$U-bigbad.bin")" = "404" ] && ok "parts: a/ joined bytes that are not its sha256 -> 400, nothing stored" || bad "parts a/ mismatch: ${R:0:300}"
+# a/ folder: a staff member (no daily cap) declares a folder with the big file, and sends it in parts
+R=$(curl -s -X POST -H "$HS" -H 'content-type: application/json' -d "{\"files\":[{\"path\":\"$U/big.bin\",\"sha256\":\"$BIGSHA\",\"size\":$BIGSZ}]}" "$A/api/v1/uploads/a/"); BFID=$(echo "$R" | j "['id']")
+R=$(parts "$HS" "$A/api/v1/uploads/a/$BFID/$U/big.bin" -H "x-content-sha256: $BIGSHA"); [ "$(echo "$R" | j "['size']")" = "$BIGSZ" ] && [ "$(curl -s "$A/_files/a/$BFID/$U/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] \
+  && ok "parts: a file of an a/ folder (1 GB in a manifest)" || bad "parts a/ folder ($BFID): ${R:0:300}"
+# drive: a start makes no item; the complete makes it
+R=$(start "$HS" "$A/api/v1/drive/files?name=start-only-$U.bin"); echo "$R" | grep -q '"upload"' && [ "$(code -H "$HS" "$A/api/v1/drive/resolve?path=$(enc "/start-only-$U.bin")")" = "404" ] && ok "parts: a drive start makes no item" || bad "parts drive start: $R"
+R=$(parts "$HS" "$A/api/v1/drive/files?name=big-$U.bin"); DID=$(echo "$R" | j "['id']")
+[ "$(curl -s -H "$HS" "$A/api/v1/drive/items/$DID" | j "['files'][0]['size']")" = "$BIGSZ" ] && [ "$(curl -s -H "$HS" "$A/api/v1/drive/items/$DID/big-$U.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] \
+  && ok "parts: a drive item of 55 MB" || bad "parts drive: ${R:0:300}"
+R=$(curl -s -X PUT -H "$HS" "$A/api/v1/drive/files?name=huge.bin&upload=start&size=$((60 * 1024 * MBY))"); echo "$R" | grep -q "max 1 GB" && ok "parts: over 1 GB -> 413" || bad "parts 1 GB: $R"
+# staff bucket (write-once): in parts, then a start of the same path answers it, as a PUT would
+R=$(parts "$HS" "$A/api/v1/buckets/e2e/blobs/$BIGSHA.bin" -H "x-content-sha256: $BIGSHA"); [ "$(echo "$R" | j "['size']")" = "$BIGSZ" ] \
+  && [ "$(start "$HS" "$A/api/v1/buckets/e2e/blobs/$BIGSHA.bin" -H "x-content-sha256: $BIGSHA" | j "['existed']")" = "True" ] && ok "parts: a staff bucket, and a start of a path that is there -> existed" || bad "parts bucket: ${R:0:300}"
+# the edges: one request over 90 MB, a part too big, a part number out of range, another user's upload, a drop, bad etags
+head -c $((91 * MBY)) /dev/zero > $TMP/z91.bin; R=$(curl -s -w '\n%{http_code}' -X PUT -H "$H0" --data-binary @$TMP/z91.bin "$A/api/v1/uploads/s/$U-big/z.bin")
+[ "$(echo "$R" | tail -1)" = "413" ] && echo "$R" | grep -q "upload=start" && ok "one PUT over 90 MB -> 413 that says how to send parts" || bad "PUT over 90 MB: ${R:0:300}"
+UP=$(start "$H0" "$A/api/v1/uploads/s/$U-big/e.bin" | j "['upload']"); Q="$A/api/v1/uploads/s/$U-big/e.bin?upload=$(enc "$UP")"
+head -c $((51 * MBY)) /dev/zero > $TMP/z51.bin
+[ "$(code -X PUT -H "$H0" --data-binary @$TMP/z51.bin "$Q&part=1")" = "413" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=0")" = "400" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=22")" = "400" ] \
+  && ok "parts: a part over 50 MB -> 413, part 0 or 22 -> 400" || bad "parts limits"
+[ "$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] && ok "parts: another user's upload takes no parts" || bad "parts other user"
+[ "$(code -X PUT -H "$H0" -d '{"parts":[{"part":1,"etag":"nope"}]}' "$Q&complete")" = "400" ] && [ "$(code "$A/_files/s/$U-big/e.bin")" = "404" ] && ok "parts: a complete with wrong etags -> 400, no file" || bad "parts bad etag"
+[ "$(code -X DELETE -H "$H0" "$Q")" = "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] \
+  && [ "$(curl -s "$A/_files/s/$U-big/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] && ok "parts: DELETE ?upload= drops the upload (and only that: the file stays)" || bad "parts drop"
+# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload; the local R2 ends a dropped upload
+# quietly, so a second drop answers as the first, and refuses an id it never gave): never a 200 for another user's upload
+UP2=$(start "$H0" "$A/api/v1/uploads/s/$U-big/f.bin" | j "['upload']")
+R=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")
+[ "$R" != "200" ] && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R); its own is" || bad "parts: another user's drop -> $R"
+curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-big/stray.txt"
+[ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "400" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "200" ] && ok "parts: a DELETE with ?upload= that is no upload id -> 400, the file stays (never a delete by a mistyped id)" || bad "parts: a mistyped upload id on a DELETE"
+rm -f $TMP/big.* $TMP/z91.bin $TMP/z51.bin
 # --- rate limits in enforce mode: the worker again with RATE_LIMITS=enforce and a limit of 5 a minute for every binding ---
 # wrangler takes a few seconds to stop (and restarts its runtime meanwhile): wait until its whole process group is gone
 kill -- -$DEV 2>/dev/null

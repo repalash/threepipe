@@ -90,8 +90,19 @@ const UI = (() => {
             if (value) localStorage.setItem('tp-cloud-signed-in', '1'); else localStorage.removeItem('tp-cloud-signed-in')
         } catch (e) { return true } // no storage: ask
     }
-    /* the side bar of `page` ('drive' | 'reports' | 'findings' | 'account' | 'samples'); `project` is the open project's slug. Fresh
-       data with `reload`. A page anyone can see (`open`) gets a bar without the account when nobody is signed in. */
+    /* a page's own part of the side bar, under the nav (the catalog's filters): kept across redraws of the bar */
+    let section = null
+    function sideSection(node) {
+        section = node
+        placeSection()
+    }
+    function placeSection() {
+        const foot = el('side').querySelector('.side-foot')
+        if (section && section.parentNode !== el('side') && foot) el('side').insertBefore(section, foot)
+    }
+    /* the side bar of `page` ('catalog' | 'drive' | 'reports' | 'findings' | 'account'); `project` is the open project's slug.
+       Fresh data with `reload`. A page anyone can see (`open`) gets a bar without the account when nobody is signed in: the
+       catalog, and the drive to sign in to (one app: the catalog, the drive and the rest, the same bar on every page) */
     async function side(pageName, project, reload, open) {
         page = pageName
         if (reload) { me = null; projects = null }
@@ -106,14 +117,15 @@ const UI = (() => {
         } catch (e) {
             me = null; projects = null
             if (!/HTTP 5/.test(e.message)) signedIn(false)
-            if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
+            if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/drive', 'cloud', 'Drive', page === 'drive') + '</div>'
                 + '<div class="side-foot"><div class="me"><a class="btn primary grow" href="/drive" data-sign-in>Sign in</a>' + themeButton() + '</div></div>'
+            placeSection()
             return
         }
         const d = me.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
         el('side').innerHTML = brand()
-            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
-                + (me.role === 'staff' || me.role === 'admin' ? a('/findings', 'search', 'Findings', page === 'findings') : '') + a('/account', 'grid', 'Apps & keys', page === 'account') + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
+            + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
+                + (me.role === 'staff' || me.role === 'admin' ? a('/findings', 'search', 'Findings', page === 'findings') : '') + a('/account', 'grid', 'Apps & keys', page === 'account') + '</div>'
             + (projects.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projects.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
             + '<div class="side-foot">'
             + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
@@ -123,6 +135,7 @@ const UI = (() => {
             + '<button class="icon" data-signout title="Sign out" aria-label="Sign out">' + icon('signout') + '</button></div></div>'
         // the bar's width without an inline style attribute (the page's CSP has no 'unsafe-inline')
         const bar = el('side').querySelector('.bar i'); if (bar) bar.style.width = pct + '%'
+        placeSection()
     }
 
     /* ---------- the sign-in card ---------- */
@@ -284,5 +297,5 @@ const UI = (() => {
 
     /** the signed-in user as the side bar read it (/api/v1/me), once side() is done; null before or signed out */
     const user = () => me
-    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, user, login, chooseHandle, dialog, prompt, confirm, toast}
+    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, sideSection, user, login, chooseHandle, dialog, prompt, confirm, toast}
 })()

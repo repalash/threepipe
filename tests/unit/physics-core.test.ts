@@ -125,6 +125,11 @@ describe('shapeFromObject', () => {
         d = tp.shapeFromObject(cap)!
         expect(d.shape).toMatchObject({type: 'capsule', halfHeight: 0.5})
         expect((d.shape as any).radius).toBeCloseTo(0.5, 5)
+        // three.js r180+ names the middle section `height` in the parameters (`length` before)
+        const r180 = new CapsuleGeometry(0.5, 1, 4, 8)
+        const {radius, length, capSegments, radialSegments} = r180.parameters as any
+        ;(r180 as any).parameters = {radius, height: length, capSegments, radialSegments, heightSegments: 1}
+        expect(tp.shapeFromObject(new Mesh(r180))!.shape).toMatchObject({type: 'capsule', halfHeight: 0.5})
         // a cylinder rotated onto x in its vertices: not the primitive any more (a hull of its vertices)
         const rotated = new CylinderGeometry(0.5, 0.5, 3, 16).rotateZ(Math.PI / 2)
         d = tp.shapeFromObject(new Mesh(rotated))!

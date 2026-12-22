@@ -108,7 +108,7 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
         const q = new URLSearchParams(url.search)
         q.delete('render')
         q.set('raw', '1')
-        // framed by the files host itself and by the API's pages (the page viewer of /samples)
+        // framed by the files host itself and by the API's pages (the page viewer of /catalog)
         return markdownResponse(file.obj, c.req.raw, {path: key, rawHref: `${encodeURIComponent(key.split('/').pop()!)}?${q}`, frameAncestors: `'self' ${config.appUrl}`})
     }
     const obj = file.obj, range = file.range

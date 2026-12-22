@@ -7,7 +7,7 @@ How the catalog is queried and used: [Sample Asset Catalog](https://threepipe.or
 
 An asset is a **kind**, a **source**, tags, files and a licence with its credit, named `<source>/<name>`:
 
-- The kind is the viewer that shows it on /samples, and the renderer of its previews here (`render-catalog.mjs`
+- The kind is the viewer that shows it on /catalog, and the renderer of its previews here (`render-catalog.mjs`
   `RENDERERS`): `model` (a 3D view: meshes, worlds, point clouds, splats, 3D tiles), `material` (on the shader ball),
   `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page) and
   `animation` (a skeletal clip, played on a model with its rig). Any format can be in any kind: the format only picks
@@ -55,6 +55,8 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 | `gltf-research-scenes` | [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes) v1.3.0 (the extended file when a scene has one) | an a/ folder each (since v1.3.0; the copies of v1.2.0 in the samples bucket are on the delete list) |
 | `bucket` | the models already in the samples bucket (`bucket-models.mjs`: threepipe's demos, minimal examples and tests, tags `demo`, `minimal`, `test`; the copies of others' models among them with their maker's source, licence and credit) | linked where they are |
 | `poly-haven` | models picked from Poly Haven, packed to one GLB with WebP textures | samples bucket (before 2026-12-14) |
+| `poly-haven-models` | every model of Poly Haven (its API): the glTF nearest 2k packed to one GLB with WebP textures, Poly Haven's image as the thumbnail until our render. `--skip-existing` leaves out what the catalog has (`--api`), `--drop-sources` deletes each download once it is staged, `--limit N` the first N | an a/ folder each |
+| `kenney`, `quaternius` | the makers' packs, listed in `kenney-kits.json` and `quaternius-packs.json` (the zips on OpenGameArt: kenney.nl refuses scripts, Quaternius's own downloads are Drive folders): one row per model, `<kit>-<model>`, tagged `kit:<source>-<kit>`; a GLB keeps its files, a glTF is packed to a GLB with WebP, an OBJ or FBX is zipped with its files; the pack's preview image as the thumbnail until our render. `--kits a,b` some packs only. A `.7z` pack needs `7z` (p7zip) | an a/ folder each |
 | `lists` | hand-picked files of any format, from `lists/*.json` (the 3D Viewer's samples: `lists/viewer-samples.json`) | an a/ folder each, or linked |
 | `poly-haven-hdris`, `poly-haven-materials` | every HDRI (kind `environment`) and material of Poly Haven | linked |
 | `ambientcg-hdris`, `ambientcg-materials` | every HDRI (kind `environment`) and material of ambientCG | linked |
@@ -221,7 +223,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets -- migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
 | `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
-| `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
+| `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /catalog loads with that integrity |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 
@@ -229,10 +231,12 @@ The catalog tables are admin-only to read too, so every script sends the token (
 
 The order (services/cloud/README.md has the Worker's side): export production → deploy → a/ uploads → migrate →
 inserts. Nothing may write the catalog between the export and the migration. The Worker refuses a procedural model
-whose `metadata.generator` is not pinned by hash, and /samples runs a module only when its a/ URL and sha256 match:
+whose `metadata.generator` is not pinned by hash, and /catalog runs a module only when its a/ URL and sha256 match:
 the migration and the inserts write the generators pinned to the a/ folder of their build (`G` below:
 `https://files.threepipe.org/a/d985790a6625dea0/`, staged in `tmp/generators-2026-12-14/a/d985790a6625dea0` by
-`assets -- patch-generators --build`), so that folder is uploaded before them.
+`assets -- patch-generators --build`), so that folder is uploaded before them. Done 2026-12-15. A rerun (or a convert)
+today pins to the current build instead, `https://files.threepipe.org/a/3b718d36386fb195/` (staged in
+`tmp/generators-2026-12-16/a/3b718d36386fb195`): a write refuses a folder that is no longer in `GENERATOR_FOLDERS`.
 
 1. **Export**, right before the deploy, with the admin token (an anonymous read of the table API can be an answer the
    edge cached, so stale): `npm run assets -- migrate-schema --export tmp/catalog-export-<date> --token-file <.prod.vars>`.
@@ -258,9 +262,11 @@ the migration and the inserts write the generators pinned to the a/ folder of th
    `POST /api/v1/catalog/purge` once (`--purge` on the last).
 
 `assets -- patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
-pins the rows in the tables). /samples runs scripts only from the folders in `GENERATOR_FOLDERS`
+pins the rows in the tables). /catalog runs scripts only from the folders in `GENERATOR_FOLDERS`
 (services/cloud/src/catalogRules.ts; the page's CSP), and a catalog write refuses a generator outside them: add the new
-folder's id there and deploy before the rows point at it. The p/generators/v1/ copies stay for now; no row points at them after step 5.
+folder's id there and deploy before the rows point at it; once no row uses the old folder, take it out. Done once:
+2026-12-16's build (`3b718d36386fb195`, update only for the models that change over time), rows switched 2026-12-18.
+The p/generators/v1/ copies stay for now; no row points at them after step 5.
 
 **A rerun** of step 5 with the same export gives the same tables for the export's assets and links. Rows and links
 other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written
