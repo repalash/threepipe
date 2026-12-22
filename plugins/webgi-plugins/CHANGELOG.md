@@ -8,6 +8,10 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
+- `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin`, the material extensions of webgi v0. Files saved with them in the old WebGi editor show them again (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`), and they are saved in glTF files
+  - Triplanar mapping: the base colour, roughness, metalness, normal and bump maps are projected from the three axes, in world or object space, without UVs. Works on materials with `transmission`, which did not compile in v0, and with instanced and batched meshes
+  - Thin film: a film of changing colours over the base colour, by view angle and noise
+  - Layered: a second layer with its own colour, roughness and metalness in the cavities of a surface, found from its curvature on screen
 - `SSReflectionPlugin`: thin objects and holes. The ray march (`traceRayThick` in `ssrt.glsl`, the trace pass and the materials that trace inline) takes a hit only where the ray crosses from in front of the depth buffer to behind it, refines the crossing by binary search, and goes on when the ray there is farther behind the surface than the object is thick: a ray passes behind a rod or a chain, and through a ring. The thickness comes from the back faces of the objects (`backfaceThickness`, on by default: `GBufferPlugin.requestBackfaces`, 0.2-0.3 ms at 1080p in the SSR examples), else `pass.thickness` (0.02 of the view depth). Before, any point up to `tolerance` behind a surface was a hit, so thin objects reflected as streaks and holes filled. Contact shadows keep `traceRay`
 - `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
 - `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
@@ -43,6 +47,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `SSContactShadowsPlugin`: with `CascadedShadowsPlugin` also added (even disabled), materials lit by a light with shadows and no cascades compiled no shader (`'getShadow' : no matching overloaded function found`): of the shadow calls in the lights chunk, only the first (one of the cascades') got the light's direction its `getShadow` takes. Every call gets it now
 - `SSGIPlugin`, `SSReflectionPlugin`: a transparent material that draws as opaque (opacity 1, no map or alpha map) but is left out of the G-buffer (`userData.renderToGBuffer` or `renderToDepth` false) took the SSGI and SSR of the surface behind it; it is now treated as not in the G-buffer, as `GBufferRenderPass` does
 - `OutlinePlugin` hides the box widget of the `PickingPlugin` with `PickingPlugin.setWidgetHidden`, not `widgetEnabled`, so it does not undo another plugin that hides it (`SelectionOutlinePlugin` of the tweakpane editor), and a removed `OutlinePlugin` stops hiding it (the box stayed off). The box also follows a change of the selection made while the transparency animation runs (a selected line keeps its box). On a threepipe before `setWidgetHidden` it hides the box through `widgetEnabled`, as before
 - `SSGIPlugin`, `SSReflectionPlugin`, `SSContactShadowsPlugin`, `AnisotropyPlugin` and the `ShadowMapBaker` extension list the defines they set on materials (`MaterialExtension.ownedDefines`), so they are removed with the plugin

@@ -3,7 +3,8 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {base64url, BUCKET, cleanSegments, fileUrl, hmacSha256, jsonBody, logError, randomCode} from './env'
 import {CloudUser, requireUser} from './auth'
-import {contentTypeFor, putStreamed, uploadSize} from './uploads'
+import {contentTypeFor, putStreamed} from './uploads'
+import {UploadSource, uploadSource} from './parts'
 import {grantFolder} from './appFolders'
 import {DRIVE_LIST_MAX, driveQuota, FOLDER_DEPTH_MAX, ITEM_FILES_MAX, NAME_COPIES_MAX, SIGN_DEFAULT_SECONDS, SIGN_MAX_SECONDS, sizeText} from './limits'
 
@@ -189,17 +190,18 @@ export async function driveUsage(c: Context<CloudEnv>, userId: string): Promise<
 }
 
 /**
- * Streams the request body into the item as `rel`: a quick check (quota, files in the item), the R2 write, then one D1
+ * Streams the upload (`src`: the request's body or joined parts, src/parts.ts) into the item as `rel`: a quick check
+ * (quota, files in the item), the R2 write (a part upload's start: its answer instead), then one D1
  * batch that registers it. The register checks the quota and the item's file count again in the statement that writes
  * the row, so parallel uploads cannot each spend the same free space, and it keeps the row of the newer object when two
  * uploads to one path register out of order (`version`, when R2 stored it). Two round trips.
  */
-async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel: string) {
+async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel: string, src: UploadSource) {
     const segs = cleanSegments(rel)
     if (!segs) throw new HTTPException(400, {message: 'bad file path (no \\ ? # %, control characters or dot files)'})
     rel = segs.join('/')
     const key = itemBase(user, item.id) + rel
-    const size = uploadSize(c)
+    const size = src.size
     const quota = driveQuota(user)
     const db = c.env.PRIMARY_DB
     const pre = await db.prepare(`SELECT COALESCE(SUM(size), 0) AS used, COALESCE(SUM(CASE WHEN path = ?1 THEN size END), 0) AS old,
@@ -211,10 +213,9 @@ async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel:
     const itemFull = () => new HTTPException(413, {message: `an item holds up to ${ITEM_FILES_MAX} files`})
     if (used - (pre?.old ?? 0) + size > quota) throw overQuota()
     if (!pre?.here && (pre?.files ?? 0) >= ITEM_FILES_MAX) throw itemFull()
-    const body = c.req.raw.body
-    if (!body) throw new HTTPException(400, {message: 'empty body'})
+    if (src.start) return src.start()
     const contentType = contentTypeFor(key, c.req.header('content-type'))
-    const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, key, body, size, {
+    const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, key, await src.body(), size, {
         httpMetadata: {contentType},
         customMetadata: {owner: user.id, item: item.id, visibility: item.visibility},
     })
@@ -472,13 +473,20 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         const start = await startFolder(c, user)
         const folder = c.req.query('folder') ?? start
         await scopedChain(c, user, folder)
+        const src = await uploadSource(c, user)
+        if (src.start) {
+            // a part upload (src/parts.ts): the item is made when the parts are joined, so a start makes nothing and checks the quota
+            const quota = driveQuota(user), {used} = await driveUsage(c, user.id)
+            if (used + src.size > quota) throw new HTTPException(413, {message: `drive quota: ${sizeText(quota)} (${sizeText(used)} used)`})
+            return c.json(await src.start())
+        }
         const name = await freeName(c, user.id, folder, label(c.req.query('name')))
         const rel = name.replace(/[\\?#%]/g, '_').replace(/^\./, '_')
         const item: Item = {id: randomCode(16), name, folder_id: folder, entry: null, visibility: newVisibility(c.req.query('visibility')), size: 0, files_count: 0, created: '', updated: ''}
         placed(await naming(name, c.env.PRIMARY_DB.prepare(`INSERT INTO drive_items (id, owner_id, folder_id, name, visibility) SELECT ?1, ?2, ?3, ?4, ?5
                 WHERE ${parentExists('?3', '?2')} AND ${nameFreeOf('folders', '?3', '?4', '?2')}`).bind(item.id, user.id, folder, name, item.visibility).run()), name)
         try {
-            await writeFile(c, user, item, rel)
+            await writeFile(c, user, item, rel, src)
         } catch (e) {
             // the item goes with its file: the row, and the object if it was written
             await c.env.PRIMARY_DB.batch([
@@ -513,7 +521,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
     app.put('/api/v1/drive/items/:id/:path{.+}', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
-        return c.json(await writeFile(c, user, item, c.req.param('path')))
+        return c.json(await writeFile(c, user, item, c.req.param('path'), await uploadSource(c, user)))
     })
 
     app.get('/api/v1/drive/items/:id', async(c) => {
