@@ -36,6 +36,7 @@ assetExporter.exportOptions.viewerConfig = true
 // set encryption
 assetExporter.exportOptions.encrypt = true
 assetExporter.exportOptions.encryptKey = 'superstrongpassword' // comment this to get prompted for a key during export.
+// the key is never saved: toJSON leaves it out of the plugin's settings (in presets and in the viewer config of exported files)
 
 // export scene as blob
 const blob = await assetExporter.exportScene()
