@@ -2,6 +2,7 @@
     "name": "@threepipe/plugin-env-map",
     "description": "Environment maps for ThreePipe: small downloads of 2k HDRIs (EXR with a compact copy), and GGX-filtered reflections read with one texture lookup",
     "version": "0.1.0",
+    "private": true,
     "dependencies": {
         "threepipe": "file:./../../src/"
     },
