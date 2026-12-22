@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Bake a generator recipe for the catalog</title>
+    <!-- Not an example: scripts/sample-assets/bake-variants.mjs opens this and calls window.__bake(url, params, seed). -->
+    <script type="importmap">
+    {
+        "imports": {
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        html, body { margin: 0; background: transparent; }
+        #mcanvas { display: block; width: 256px; height: 256px; }
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<canvas id="mcanvas"></canvas>
+</body>
+</html>

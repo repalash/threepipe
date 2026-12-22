@@ -77,6 +77,18 @@ describe.skipIf(!built)('treegen generator modules (generators/treegen/dist)', (
         expect(shape(run(mod, defaults(mod), 2)).h).not.toBe(sa.h) // another seed, another tree
     }, 60_000)
 
+    test('a tree grows: an age runs the growth simulation (0, the default, is the preset as designed); nothing else has an age', async() => {
+        const oak = await load('model-english-oak')
+        expect(oak.generator.params.age).toMatchObject({default: 0, min: 0, max: 500, group: 'Growth'})
+        // a flower (a plant kind), and a palm and a rock (no plant kind: the library takes a site, but their shape
+        // doesn't follow it)
+        for (const other of ['model-oxeye-daisy', 'model-banana', 'model-granite-boulder']) expect((await load(other)).generator.params.age, other).toBeUndefined()
+        const height = (o: any) => { const b = new tp.Box3().setFromObject(o); return b.max.y - b.min.y }
+        const designed = height(run(oak, defaults(oak))), young = height(run(oak, {...defaults(oak), age: 8}))
+        expect(young).toBeLessThan(designed * 0.5)
+        expect(height(run(oak, {...defaults(oak), age: 8}))).toBe(young) // the same for the same age and seed
+    }, 60_000)
+
     test('a parameter changes the tree: a taller oak', async() => {
         const mod = await load('model-english-oak')
         const p = mod.generator.params.height

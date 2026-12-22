@@ -489,7 +489,10 @@ async function drawPanel() {
     const previewOn = (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset || ''
     const rig = tags.find(t => t.startsWith('rig:')) || ''
     // a procedural model with its generator module pinned by hash: the model viewer builds it live, with its parameters
-    const gen = r.kind === 'model' ? pinnedGenerator(m.generator) : null
+    // a variant (another recipe of a generator: variant_of) is built with its recipe's parameters
+    const pinned = r.kind === 'model' ? pinnedGenerator(m.generator) : null
+    const recipeParams = m.recipe?.params && typeof m.recipe.params === 'object' && !Array.isArray(m.recipe.params) ? m.recipe.params : undefined
+    const gen = pinned && {...pinned, params: recipeParams}
     const a = {r, m, V, url: shown.url, loadAs: extOption(shown), format, size: shown.size, videos: videosOf(r), previewOn, rig, gen}
     const live = V.live(format, a)
     if (r.source_label) S.labels[r.source] = r.source_label
@@ -725,12 +728,15 @@ async function startModel(a, token) {
         // only the folder of this module, whose files were just checked against their hashes
         plugin.trustedUrls = [new URL('./', a.gen.url).href]
         plugin.provided['@threepipe/webgi-plugins'] = webgi
-        const root = await v.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
+        const root = await v.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed, ...a.gen.params ? {params: a.gen.params} : {}})
         if (token !== stageToken) return
         if (!root) throw new Error('the generator did not load')
         const module = await plugin.module(a.gen.url)
         if (token !== stageToken) return
-        genState = {plugin, root, info: module.generator, url: a.gen.url, defaults: {...root.userData.generator.params}}
+        // the module's own defaults: the code shows what this asset (a variant's recipe) or a tweak changes from them
+        const defaults = Object.fromEntries(Object.entries(module.generator.params || {}).map(([k, p]) => [k, p.default]))
+        // `start`: the asset's own parameters (a variant's recipe), where Reset goes back to
+        genState = {plugin, root, info: module.generator, url: a.gen.url, defaults, start: {...root.userData.generator.params}}
         // a change of parameters can make it move or stop moving (a new result, the plugin's `generate`)
         plugin.addEventListener('generate', e => { if (genState?.root === e.object) { genMotion(genState); genCode() } })
         genMotion(genState)
@@ -1159,7 +1165,7 @@ document.addEventListener('click', e => {
     if (g && genState) {
         const s = genState
         if (g.hasAttribute('data-gnewseed')) { const seed = Math.floor(Math.random() * 1e6); s.plugin.regenerate(s.root, {seed}).then(() => genState === s && drawGenParams()) }
-        else if (g.hasAttribute('data-greset')) s.plugin.regenerate(s.root, {params: {...s.defaults}, seed: stageFor?.gen?.seed ?? s.info.seed}).then(() => genState === s && drawGenParams())
+        else if (g.hasAttribute('data-greset')) s.plugin.regenerate(s.root, {params: {...s.start}, seed: stageFor?.gen?.seed ?? s.info.seed}).then(() => genState === s && drawGenParams())
         else if (g.hasAttribute('data-gglb')) {
             viewer.export(s.root, {exportExt: 'glb'}).then(blob => {
                 if (!blob) throw new Error('nothing to export')

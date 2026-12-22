@@ -13,6 +13,7 @@ import {createTree} from 'treegen-src/tree.js'
 import {limits, options, plantLimits, rules} from 'treegen-src/rules.js'
 import {assetCatalog} from 'treegen-src/catalog.js'
 import {isCard, plantKind, plantVariants} from 'treegen-src/plants/catalog.js'
+import {growthDefaults, growthLimits, soils, terrain} from 'treegen-src/growth-settings.js'
 import labels from '../labels.json' with {type: 'json'}
 import {slugOf} from './slug.mjs'
 
@@ -47,6 +48,10 @@ function paramsOf(name, recipe) {
         doc: 'The form of the plant: natural, young or old, weathered, seasonal, damaged'}
     if (options.detail) params.detail = {type: 'string', label: 'Detail', default: isCard(name) ? 'closeup' : recipe.detail ?? 'balanced', options: [...options.detail], group: 'shape',
         doc: 'balanced: the default mesh; closeup: more geometry (and a full mesh for grasses, flowers, crops and ferns, which are cards otherwise)'}
+    // a tree's growth simulation (the library's `growth` site): its age and the site it grew on. Age 0 is the preset as
+    // designed (no simulation, the default). Trees only: the library takes a site for any preset without a plant kind
+    // (rocks, palms, cacti, fungi too) but only a tree's shape follows it (checked on every kind, 2026-12-22)
+    if (presetOf(name)?.kind === 'tree') Object.assign(params, GROWTH)
     for (const [key, value] of Object.entries(recipe)) {
         if (SKIP.has(key) || key in params || value === null || value === undefined) continue
         const l = labels[key] ?? {}
@@ -65,6 +70,33 @@ function paramsOf(name, recipe) {
         } // nothing else: rules() refuses other fields given back (booleans, objects)
     }
     return params
+}
+
+/** The growth parameters (group Growth) and the library's `growth` field each sets */
+const GROWTH_KEYS = {age: 'age', soil: 'soil', terrain: 'terrain', water: 'water', sunlight: 'sunlight', sunAngle: 'sunAngle', fertility: 'fertility', exposure: 'wind'}
+const range = key => ({min: growthLimits[key][0], max: growthLimits[key][1]})
+const GROWTH = {
+    age: {type: 'number', label: 'Age', group: 'Growth', default: 0, min: 0, max: growthLimits.age[1], step: 1,
+        doc: 'Years of growth on the site below (1 to 500): height, trunk, crown, bark and dieback from a simulated life; 0: the preset as designed'},
+    soil: {type: 'string', label: 'Soil', group: 'Growth', default: growthDefaults.soil, options: Object.keys(soils), doc: 'Water storage, drainage and nutrients (with an age)'},
+    terrain: {type: 'string', label: 'Terrain', group: 'Growth', default: growthDefaults.terrain, options: Object.keys(terrain), doc: 'Runoff, exposure and lean (with an age)'},
+    water: {type: 'number', label: 'Water', group: 'Growth', default: growthDefaults.water, ...range('water'), step: 1, doc: 'Rain and irrigation, mm a week (with an age)'},
+    sunlight: {type: 'number', label: 'Sunlight', group: 'Growth', default: growthDefaults.sunlight, ...range('sunlight'), step: 1, doc: 'Available sunlight, % (with an age)'},
+    sunAngle: {type: 'number', label: 'Sun direction', group: 'Growth', default: growthDefaults.sunAngle, ...range('sunAngle'), step: 1, doc: 'Towards the light, degrees from +X towards +Z (with an age)'},
+    fertility: {type: 'number', label: 'Fertility', group: 'Growth', default: growthDefaults.fertility, ...range('fertility'), step: 1, doc: 'Soil fertility, % (with an age)'},
+    exposure: {type: 'number', label: 'Wind exposure', group: 'Growth', default: growthDefaults.wind, ...range('wind'), step: 1, doc: 'Long-term wind towards +X, %: anchoring and asymmetry (with an age)'},
+}
+
+/** The recipe input of parameters: the growth ones as the library's `growth` (only with an age), the rest as they are */
+function inputOf(name, params, seed) {
+    const input = {species: name, seed}
+    const growth = {}
+    for (const [key, value] of Object.entries(params ?? {})) {
+        if (key in GROWTH_KEYS) growth[GROWTH_KEYS[key]] = value
+        else input[key] = value
+    }
+    if (growth.age > 0) input.growth = growth
+    return input
 }
 
 /** A MeshStandardMaterial of the library as a threepipe PhysicalMaterial: its maps and values, not its shader patches */
@@ -118,7 +150,7 @@ export function treegen(name) {
  * The library's tree (its own materials) of a preset with parameters and a seed: what `generate` builds before its
  * materials become threepipe's, and what bake.mjs writes to GLB
  */
-export const buildTree = (name, params, seed) => createTree(rules({species: name, ...params, seed}))
+export const buildTree = (name, params, seed) => createTree(rules(inputOf(name, params, seed)))
 
 /** Every preset's catalog name, for the build */
 export const presetNames = () => assetCatalog.map(a => a.name)

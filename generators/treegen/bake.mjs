@@ -7,6 +7,7 @@
 //
 //   npm run bake:treegen -- --out <dir> [--only "English Oak,Oxeye Daisy"] [--shard 1/4] [--limit n]
 //   npm run bake:treegen -- --out <dir> --manifest     the shards' manifests as one, staged in <dir>/manifest/a/<id>
+//   npm run bake:treegen -- --out <other dir> --variants [--shard i/n]   the trees' variants (VARIANTS): young, old, seed 2
 // A run goes on where its shard's manifest stopped (the presets in it are skipped).
 //
 // The GLBs: plain glTF (any app opens them): quantized geometry (KHR_mesh_quantization, read by three.js without a
@@ -33,7 +34,18 @@ const {values: args} = parseArgs({options: {
     shard: {type: 'string'},
     limit: {type: 'string'},
     manifest: {type: 'boolean', default: false},
+    variants: {type: 'boolean', default: false},
 }})
+
+/**
+ * --variants: a few recipes of each tree preset as their own rows (variant_of the preset's row, its module with these
+ * parameters): species × age × seed. Young and old are the library's growth simulation (the Growth parameters)
+ */
+const VARIANTS = [
+    {suffix: 'young', label: 'young, 8 years', params: {age: 8}, tags: ['young', 'age-8']},
+    {suffix: 'old', label: 'old, 150 years', params: {age: 150}, tags: ['old', 'age-150']},
+    {suffix: 'seed-2', label: 'another specimen', seed: 2, tags: ['specimen']},
+]
 if (!args.out) throw new Error('--out <dir> is needed')
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
@@ -140,31 +152,38 @@ function dispose(o) {
     for (const t of textures) t.dispose()
 }
 
-let presets = assetCatalog
+const presets = assetCatalog
+// variants: the presets that grow (trees: the Growth parameters), each recipe of VARIANTS
+const jobs = args.variants
+    ? presets.flatMap(p => 'age' in treegen(p.name).generator.params ? VARIANTS.map(v => ({p, v})) : [])
+    : presets.map(p => ({p}))
+let todo = jobs
 if (args.only) {
     const only = new Set(args.only.split(',').map(s => s.trim()))
-    presets = presets.filter(p => only.has(p.name) || only.has(slugOf(p.name)))
+    todo = todo.filter(({p}) => only.has(p.name) || only.has(slugOf(p.name)))
 }
 if (args.shard) {
     const [i, n] = args.shard.split('/').map(Number)
-    presets = presets.filter((_, k) => k % n === i - 1)
+    todo = todo.filter((_, k) => k % n === i - 1)
 }
-if (args.limit) presets = presets.slice(0, +args.limit)
+if (args.limit) todo = todo.slice(0, +args.limit)
 
 fs.mkdirSync(args.out, {recursive: true})
 const manifestFile = path.join(args.out, `manifest${args.shard ? '-' + args.shard.replace('/', '-of-') : ''}.json`)
 const done = fs.existsSync(manifestFile) ? JSON.parse(fs.readFileSync(manifestFile, 'utf8')) : {props: []}
-const have = new Set(done.props.map(p => p.name))
+// done already: in any manifest of <out> (another shard's, an earlier run's with other shards)
+const have = new Set(fs.readdirSync(args.out).filter(f => /^manifest.*\.json$/.test(f))
+    .flatMap(f => JSON.parse(fs.readFileSync(path.join(args.out, f), 'utf8')).props.map(p => p.name)))
 const failed = []
 let n = 0
 const t0 = Date.now()
-for (const p of presets) {
-    const slug = slugOf(p.name)
+for (const {p, v} of todo) {
+    const base = slugOf(p.name), slug = v ? `${base}-${v.suffix}` : base
     if (have.has(slug)) continue
     try {
         const {generator} = treegen(p.name)
-        const params = Object.fromEntries(Object.entries(generator.params).map(([k, v]) => [k, v.default]))
-        const seed = generator.seed
+        const params = {...Object.fromEntries(Object.entries(generator.params).map(([k, d]) => [k, d.default])), ...v?.params}
+        const seed = v?.seed ?? generator.seed
         const tree = buildTree(p.name, params, seed)
         const plan = planTreeLODs(tree, {count: 3, system: 'none'})
         const levels = [tree, ...plan.levels.slice(1).map(l => createMeshLOD(tree, l.factor))]
@@ -179,7 +198,8 @@ for (const p of presets) {
         const folder = stageFolder(args.out, files)
         const box = new THREE.Box3().setFromObject(tree)
         done.props.push({
-            kind: 'model', set_name: 'treegen', name: slug, label: p.name, tags: tagsOf(p),
+            kind: 'model', set_name: 'treegen', name: slug, label: v ? `${p.name} (${v.label})` : p.name, tags: [...tagsOf(p), ...v?.tags ?? []],
+            ...v ? {module: base, relations: [['variant_of', `treegen/${base}`]]} : {},
             url: folder.url(files[0].path),
             files: files.map((f, i) => ({lod: i, url: folder.url(f.path), bytes: f.bytes.length, triangles: f.triangles})),
             metadata: {
@@ -187,8 +207,9 @@ for (const p of presets) {
                 botanical_name: p.botanicalName ?? undefined, plant_kind: p.kind, regions: p.regions, habitats: p.habitats,
                 lod_thresholds: plan.thresholds, studio: `${STUDIO}?species=${encodeURIComponent(p.name)}`,
             },
-            doc: generator.doc, params: generator.params,
-            bounds: {min: box.min.toArray().map(v => +v.toFixed(4)), max: box.max.toArray().map(v => +v.toFixed(4))},
+            doc: v ? `${generator.doc} This one: ${v.label} (${Object.entries(v.params ?? {seed}).map(([k, x]) => `${k} ${x}`).join(', ')}).` : generator.doc,
+            params: generator.params,
+            bounds: {min: box.min.toArray().map(x => +x.toFixed(4)), max: box.max.toArray().map(x => +x.toFixed(4))},
         })
         for (const l of levels.slice(1)) l.traverse(c => c.isMesh && c.geometry.dispose())
         dispose(tree)
@@ -198,7 +219,7 @@ for (const p of presets) {
             console.log(`${done.props.length} baked (${((Date.now() - t0) / n / 1000).toFixed(1)} s each)`)
         }
     } catch (e) {
-        failed.push({name: p.name, error: String(e?.message ?? e)})
+        failed.push({name: slug, error: String(e?.message ?? e)})
         console.error(`${p.name}: ${e?.stack ?? e}`)
     }
 }

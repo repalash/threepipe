@@ -1510,7 +1510,8 @@ async function* manifestRows(a, list) {
         const authors = toAuthors(common.authors, {original: metadata.port_of})
         // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's RuntimeGeneratorPlugin
         // pinned: its URL and the sha256 of it and of the chunks it imports, read where the list's base has them
-        const generator = a.generators ? await generatorOf(a.generators, p.name, recipe?.seed) : undefined
+        // a variant (another recipe of a generator) names the module it runs: `module`, the generator row's name
+        const generator = a.generators ? await generatorOf(a.generators, p.module ?? p.name, recipe?.seed) : undefined
         if (generator) files.push(generatorFile(generator))
         // facets (facets.mjs): the manifest's own (style, setting, material...) and the size class from the bounds
         const size = p.bounds?.min && p.bounds?.max ? sizeFacet(p.bounds.max.map((v, i) => v - p.bounds.min[i])) : undefined
@@ -1518,6 +1519,8 @@ async function* manifestRows(a, list) {
         if (unknown.length) throw new Error(`${p.name}: tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
         yield {
             ...common, authors, fromManifest: true, kind: kindOf(p.kind), source, folder: folderOf(p.set_name), name: p.name, label: p.label ?? p.name,
+            // links to other assets: [relation, key] (a variant: ['variant_of', '<source>/<generator row>'])
+            ...p.relations?.length ? {relations: p.relations} : {},
             tags: [...new Set([...p.tags ?? [], ...worldTag(p.kind), ...size ? [size] : [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
             extra: Object.fromEntries(Object.entries({...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
