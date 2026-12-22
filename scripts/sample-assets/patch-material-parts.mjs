@@ -30,7 +30,7 @@ const {values: args} = parseArgs({options: {
 }})
 if (!args.out) throw new Error('--out <dir>: where the thumbnails are written before the upload')
 const token = adminToken(args['token-file'])
-if (!token) throw new Error('no token: ADMIN_SERVICE_TOKEN (environment or --token-file), or a staff key TP_CLOUD_KEY (environment or ~/.config/threepipe-cloud/.env)')
+if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file (a staff key does not open the table API this script reads)')
 const FILES = 'https://files.threepipe.org'
 const HEADERS = {'User-Agent': 'threepipe-catalog'}
 

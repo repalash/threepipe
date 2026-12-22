@@ -409,16 +409,18 @@ export function fromTables(row, files, parts = []) {
 
 /** The admin token: ADMIN_SERVICE_TOKEN from the environment or a .prod.vars / .dev.vars file. Never printed. */
 /**
- * The token of the catalog's writes: the admin token (ADMIN_SERVICE_TOKEN from the environment or --token-file), else a
- * staff member's key (TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env, as cloud-upload reads it),
- * which the cloud also accepts for the writes and the purge
+ * The admin token (ADMIN_SERVICE_TOKEN from the environment or --token-file); with `staff`, else a staff member's key
+ * (TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env, as cloud-upload reads it), which the cloud
+ * accepts for the catalog's own API (the writes, the purge). Not for the table API (selectAll, readAssets): a key gets
+ * 403 there, so the scripts that read or write the tables take the admin token only
  */
-export function adminToken(tokenFile) {
+export function adminToken(tokenFile, {staff = false} = {}) {
     if (process.env.ADMIN_SERVICE_TOKEN) return process.env.ADMIN_SERVICE_TOKEN
     if (tokenFile) {
         const admin = /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
         if (admin) return admin
     }
+    if (!staff) return undefined
     if (process.env.TP_CLOUD_KEY) return process.env.TP_CLOUD_KEY
     const envFile = path.join(os.homedir(), '.config/threepipe-cloud/.env')
     if (!fs.existsSync(envFile)) return undefined

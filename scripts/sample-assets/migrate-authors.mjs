@@ -15,7 +15,7 @@ const {values: args} = parseArgs({options: {
 }})
 // the catalog tables are admin-only, reads too
 const token = adminToken(args['token-file'])
-if (!token) throw new Error('no token: ADMIN_SERVICE_TOKEN (environment or --token-file), or a staff key TP_CLOUD_KEY (environment or ~/.config/threepipe-cloud/.env)')
+if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file (a staff key does not open the table API this script reads)')
 
 const rows = await readAssets(args.api, token)
 const changed = [], kinds = {}
