@@ -65,7 +65,7 @@ if (args.rows) {
 if (!args.source) throw new Error('--source is needed')
 // the catalog tables are admin-only, reads too
 const token = adminToken(args['token-file'])
-if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+if (!token) throw new Error('no token: ADMIN_SERVICE_TOKEN (environment or --token-file), or a staff key TP_CLOUD_KEY (environment or ~/.config/threepipe-cloud/.env)')
 const rows = (await readAssets(args.api, token, `source == ${JSON.stringify(args.source)}`)).filter(r => r.tags.includes(args.tag))
 const changed = [], missing = []
 for (const asset of rows) {

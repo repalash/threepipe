@@ -145,7 +145,7 @@ if (!args.apply) {
 
 const token = adminToken(args['token-file'])
 if (!token) {
-    console.error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+    console.error('no token: ADMIN_SERVICE_TOKEN (environment or --token-file), or a staff key TP_CLOUD_KEY (environment or ~/.config/threepipe-cloud/.env)')
     process.exit(1)
 }
 

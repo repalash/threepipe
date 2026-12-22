@@ -11,6 +11,8 @@
 // toAsset() turns one into an asset, and assetProblems() checks it as the Worker does (the contract of 2026-12-14:
 // tmp/cloud-catalog-review/fix-contract.md), so a set is checked here before anything is written.
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
 
@@ -406,10 +408,21 @@ export function fromTables(row, files, parts = []) {
 /* ---------- the API ---------- */
 
 /** The admin token: ADMIN_SERVICE_TOKEN from the environment or a .prod.vars / .dev.vars file. Never printed. */
+/**
+ * The token of the catalog's writes: the admin token (ADMIN_SERVICE_TOKEN from the environment or --token-file), else a
+ * staff member's key (TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env, as cloud-upload reads it),
+ * which the cloud also accepts for the writes and the purge
+ */
 export function adminToken(tokenFile) {
     if (process.env.ADMIN_SERVICE_TOKEN) return process.env.ADMIN_SERVICE_TOKEN
-    if (!tokenFile) return undefined
-    return /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+    if (tokenFile) {
+        const admin = /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+        if (admin) return admin
+    }
+    if (process.env.TP_CLOUD_KEY) return process.env.TP_CLOUD_KEY
+    const envFile = path.join(os.homedir(), '.config/threepipe-cloud/.env')
+    if (!fs.existsSync(envFile)) return undefined
+    return /^TP_CLOUD_KEY\s*=\s*(.+)$/m.exec(fs.readFileSync(envFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
 }
 
 async function call(url, init, what) {
@@ -450,8 +463,8 @@ export async function readAssets(api, token, where) {
     await Promise.all(Array.from({length: 8}, async() => {
         while (queue.length) {
             const r = queue.shift()
-            const path = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
-            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${path}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
+            const assetPath = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
+            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${assetPath}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
         }
     }))
     return rows.map(r => fromTables(r, read.get(r.key).files, read.get(r.key).parts ?? []))

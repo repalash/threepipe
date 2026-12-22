@@ -1,7 +1,7 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, jsonBody} from './env'
-import {assertScope, requireUser} from './auth'
+import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {
@@ -28,9 +28,9 @@ export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PAR
  *   GET    /api/v1/catalog/tags?prefix&kind&source&status&order&limit → {items: [{tag, n}], facets}: the tags in use with
  *                                                     their number of assets, and the facets' vocabulary
  *   GET    /api/v1/catalog/summary                    → {total, kinds, sources, statuses, source_info}: counts of the `ok` assets
- *   POST   /api/v1/catalog/assets {assets: [...]}     admin token: writes assets with their files, tags, parts and links, one D1 batch
- *   DELETE /api/v1/catalog/assets/<source>/<name>     admin token: removes an asset with its files, tags, parts and links
- *   POST   /api/v1/catalog/purge                      admin: purges the cached catalog responses (once after a batch of writes)
+ *   POST   /api/v1/catalog/assets {assets: [...]}     staff or admin (or the admin token): writes assets with their files, tags, parts and links, one D1 batch
+ *   DELETE /api/v1/catalog/assets/<source>/<name>     staff or admin (or the admin token): removes an asset with its files, tags, parts and links
+ *   POST   /api/v1/catalog/purge                      staff or admin (or the admin token): purges the cached catalog responses (once after a batch of writes)
  *   GET    /api/v1/assets/<source>/<name>[?format&variant&res&lod&version] → 302 to the asset's file, wherever it is (a stable link)
  *
  * Every public response, errors too, is built by catalogJson(): the edge cache (the `catalog` cache tag, purged on write)
@@ -111,6 +111,18 @@ async function requireCatalogAdmin(c: Context<CloudEnv>) {
     const user = await requireUser(c)
     assertScope(user)
     if (user.role !== 'admin') throw new HTTPException(403, {message: 'admins only'})
+}
+/**
+ * The catalog's writers: the admin token, or a signed-in staff member or admin (a key of one too: a session's access
+ * link); else 401 or 403. For the writes and the purge
+ */
+async function requireCatalogWriter(c: Context<CloudEnv>) {
+    const db = c.get('$db')
+    await db.initAuth()
+    if (db.auth?.superadmin) return
+    const user = await requireUser(c)
+    assertScope(user) // app keys: never, as for the staff buckets
+    if (!isStaff(user)) throw new HTTPException(403, {message: 'the admin token, staff or admins only'})
 }
 /** Whether the request is an admin's (requireCatalogAdmin passes); an anonymous request is not, without a database read */
 async function isCatalogAdmin(c: Context<CloudEnv>) {
@@ -397,10 +409,10 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     /**
      * Purges the catalog responses from the edge cache. Writes with the admin token don't purge each request (the
      * importer writes in batches): a script that writes the catalog calls this once at the end.
-     * The admin token, or a signed-in admin. 503 with Retry-After when Cloudflare refused the purge (its rate limit).
+     * The admin token, or a signed-in staff member or admin. 503 with Retry-After when Cloudflare refused the purge (its rate limit).
      */
     app.post('/api/v1/catalog/purge', async(c) => {
-        await requireCatalogAdmin(c)
+        await requireCatalogWriter(c)
         const result = await purgeCache(c, [CATALOG_TAG])
         if (result.errors) return c.json({tags: [CATALOG_TAG], ...result}, 503, {'retry-after': '60'})
         // purged: false with no errors: no edge cache here (local dev)
@@ -482,7 +494,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     })
 
     app.post('/api/v1/catalog/assets', async c => {
-        await requireAdminToken(c)
+        await requireCatalogWriter(c)
         const body = await jsonBody<{assets: unknown[]}>(c)
         if (!Array.isArray(body.assets) || !body.assets.length || body.assets.length > WRITE_MAX) throw bad(`assets: 1 to ${WRITE_MAX}`)
         // a generator's files: in a generator folder on the files host (none locally: there the files are on this origin)
@@ -541,7 +553,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
      * token (an owner's own assets later); purges nothing, like a write: POST /api/v1/catalog/purge after.
      */
     app.delete('/api/v1/catalog/assets/:source/:name', async c => {
-        await requireAdminToken(c)
+        await requireCatalogWriter(c)
         const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
         const [asset, files, tags, parts, links] = await db.batch([
@@ -556,12 +568,6 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     })
 }
 
-/** The admin token (ADMIN_SERVICE_TOKEN) only: the catalog's writes */
-async function requireAdminToken(c: Context<CloudEnv>) {
-    const db = c.get('$db')
-    await db.initAuth()
-    if (!db.auth.superadmin) throw new HTTPException(db.auth.uid ? 403 : 401, {message: 'the admin token only'})
-}
 
 /* ---------- writing (the admin token) ---------- */
 

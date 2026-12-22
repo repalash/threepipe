@@ -27,9 +27,10 @@ const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/
  */
 const EXTRA_MODEL_FORMATS = ['3mf', 'amf', 'dae', 'wrl', 'vtk', 'vtp', 'xyz', 'pcd', 'mpd', '3ds', 'vox', 'gcode']
 const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', 'zip', ...EXTRA_MODEL_FORMATS])
-// threepipe's own material files (a material's toJSON: pmat, the PhysicalMaterial's, and the other materials' types), which
-// threepipe opens by their extension, and the materials plugins open: Poly Haven's glTFs and ambientCG's zips
-const MATERIAL_FORMATS = new Set(['pmat', 'bmat', 'lmat', 'blmat', 'phongmat', 'shmat', 'phmatgltf', 'acgzip'])
+// threepipe's own material files (a material's toJSON: pmat, the PhysicalMaterial's, and the other mesh materials'
+// types), which threepipe opens by their extension, and the materials plugins open: Poly Haven's glTFs and ambientCG's
+// zips. Not the line materials (lmat, blmat): they draw nothing on the shader ball's mesh (LineSegmentsGeometry only)
+const MATERIAL_FORMATS = new Set(['pmat', 'bmat', 'phongmat', 'shmat', 'phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
