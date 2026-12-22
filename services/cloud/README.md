@@ -294,7 +294,8 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
   2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw. A video in it plays: `![caption](clip.mp4)`
   or a raw `<video>`. A video (`.mp4 .m4v .webm .mov`) opened in a browser gets a player page the same way
-  (`src/video.js`, from ij-share); its `<video>`, curl and `?raw=1` get the file.
+  (`src/video.js`, from ij-share); its `<video>`, curl, `?raw=1` and the link crawlers of chat apps get the file, so a
+  link posted on Discord shows a player (Discord reads at most 50 MB in 10 seconds).
 - One byte range per request (a video seeking, a resumed download): checked against the size before R2 is read
   (`src/range.ts`), `206` with `content-range`, `416` with `bytes */<size>` for a range past the end; several ranges, another
   unit or a malformed one (an end before its start, too) are ignored: the whole file, `200` (RFC 9110 14.2). The read is pinned to the version the size is of
@@ -341,7 +342,7 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   | `s/ b/ p/` files | `public, max-age=60` | `max-age=60` | the scope: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` |
   | a 404 or 410 there | `no-store` | `max-age=60` | the scope |
   | `d/`, `t/` (drive) | `private` | not stored | |
-  | `.md` and video files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page or the player), drive files too | `no-store` for an answer decided by the User-Agent (an HTML `Accept`, no `Sec-Fetch-Dest`) | |
+  | `.md` and video files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page or the player), drive files too | `no-store` for a `.md` answer decided by the User-Agent (an HTML `Accept`, no `Sec-Fetch-Dest`) | |
   | the rendered `.md` page, the video player page | `private, no-cache`, `Vary: Accept, Sec-Fetch-Dest, User-Agent` | not stored | |
   | a `Range` (`206`, `416`) | the file's; a `416` `private` | never stored: the edge asks the Worker for the whole file without the `Range`, stores that and slices it | |
   | catalog reads (`/api/v1/catalog/…`, anonymous; the table API is admin-only) | `public, max-age=60` | `max-age=86400, stale-while-revalidate=3600` | `catalog` |
