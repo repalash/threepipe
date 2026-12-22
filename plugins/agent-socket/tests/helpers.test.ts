@@ -184,3 +184,34 @@ describe('AgentSocketPlugin', () => {
         expect(r.content.at(-1)).toEqual({type: 'text', text: 'the viewer is not ready yet'})
     })
 })
+
+describe('AgentSocketPlugin', () => {
+    test('saves the app 2 s after a change of the undo history, not after a pending count change', async() => {
+        vi.useFakeTimers()
+        try {
+            const {JSUndoManager} = await import('ts-browser-helpers')
+            const m = new JSUndoManager({limit: 10, debug: false, bindHotKeys: false})
+            const p = new AgentSocketPlugin()
+            const save = vi.fn(async() => true)
+            p.app = {save} as any
+            m.addChangeListener((p as any)._undoChanged)
+            let finish!: () => void
+            m.record({redo: () => undefined, undo: () => new Promise<void>(r => { finish = r })})
+            save.mockClear()
+            vi.advanceTimersByTime(2500)
+            expect(save).toHaveBeenCalledTimes(1) // the record
+            save.mockClear()
+            m.undo() // 'pending' 1, then 'undo'
+            finish()
+            await vi.advanceTimersByTimeAsync(2500) // 'pending' 0
+            expect(save).toHaveBeenCalledTimes(1) // the undo, not the two pending events
+            save.mockClear()
+            const e = {action: 'pending'}
+            ;(p as any)._undoChanged(e)
+            vi.advanceTimersByTime(2500)
+            expect(save).not.toHaveBeenCalled()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+})

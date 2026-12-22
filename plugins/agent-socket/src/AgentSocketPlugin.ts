@@ -199,8 +199,9 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
 
     // The person's edits (and the agent's) are kept for Continue on a later card; app.save() asks the app for the scene.
     private _saveTimer?: ReturnType<typeof setTimeout>
-    private _undoChanged = () => {
-        if (!this.app?.save) return
+    private _undoChanged = (e: {action: string}) => {
+        // 'pending': a command still running or waiting, not a change of the history (ts-browser-helpers 0.25)
+        if (e.action === 'pending' || !this.app?.save) return
         clearTimeout(this._saveTimer)
         this._saveTimer = setTimeout(() => void this.app?.save?.().catch(() => false), 2000)
     }
