@@ -46,5 +46,5 @@ export function estimateExportMemory(obj: Object3D, options: {compress?: boolean
  */
 export function isIOSBrowser(): boolean {
     if (typeof navigator === 'undefined') return false
-    return /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1
 }
