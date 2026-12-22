@@ -111,7 +111,7 @@ uniform sampler2D tSSRBackface;
 
 struct SsrtMarch {
     float t;
-    float lastD, lastZ;                 // ray - scene z, ray z at the last step
+    float lastD, lastZ, lastT;          // ray - scene z, ray z and t at the last step (the origin at first)
     float lo, hi, hiSceneZ, hiRayZ;     // binary search
     float crossD, crossZ, crossT;       // step of the crossing, to continue from if rejected
     float hitT;                         // > 1: no hit
@@ -143,7 +143,7 @@ void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 r
     }
     // crossed the depth buffer in this step
     if (m.lastD > 0. && d <= 0. && -d <= abs(rayZ - m.lastZ) + tolerance) {
-        m.lo = max(m.t - iStepCount, 0.);
+        m.lo = m.lastT;
         m.hi = m.t;
         m.hiSceneZ = sceneZ;
         m.hiRayZ = rayZ;
@@ -155,6 +155,7 @@ void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 r
     }
     m.lastD = d;
     m.lastZ = rayZ;
+    m.lastT = m.t;
     m.t += iStepCount;
 }
 
@@ -174,6 +175,7 @@ void _ssrtValidate(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ra
     // behind the object, continue
     m.lastD = m.crossD;
     m.lastZ = m.crossZ;
+    m.lastT = m.crossT;
     m.t = m.crossT + iStepCount;
 }
 
@@ -206,7 +208,7 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
     float iStepCount = 1./float(_STEP_COUNT);
     tolerance *= 0.125;
 
-    SsrtMarch m = SsrtMarch(state.y, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
+    SsrtMarch m = SsrtMarch(state.y, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
