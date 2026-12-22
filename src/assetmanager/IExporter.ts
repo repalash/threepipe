@@ -33,6 +33,12 @@ export type ExportFileOptions = {
      * @default true
      */
     viewerConfig?: boolean,
+    /**
+     * Ask before the export of a model that may need more memory than the browser allows
+     * ({@link AssetExporter.memoryBudget}, {@link AssetExporter.confirmLargeExport}). `false` skips the check.
+     * @default true
+     */
+    memoryCheck?: boolean,
 
     [key: string]: any
 } & GLTFExporter2Options
