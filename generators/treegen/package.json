@@ -1,0 +1,12 @@
+{
+  "name": "threepipe-generators-treegen",
+  "private": true,
+  "type": "module",
+  "description": "The build of TreeGen Studio's presets as threepipe generator modules (see README.md)",
+  "scripts": {
+    "labels": "node extract-labels.mjs"
+  },
+  "dependencies": {
+    "threejs-tree-gen": "https://github.com/SamG-Coder/ProcThreeTree/releases/download/v2.22.0/threejs-tree-gen-2.22.0.tgz"
+  }
+}

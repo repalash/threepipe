@@ -48,6 +48,7 @@
     "new:pack": "npm run build:all 1>&2 && npm run docs-all 1>&2 && clean-package && npm pack --silent && clean-package restore",
     "build-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json",
     "build:generators": "tsc -p generators/tsconfig.json",
+    "build:generators:treegen": "npm --prefix generators/treegen ci --no-audit --no-fund && node generators/treegen/build.mjs",
     "watch-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json -w",
     "serve-docs": "ws -d docs -p 8080",
     "serve": "ws -d . -p 9229",
