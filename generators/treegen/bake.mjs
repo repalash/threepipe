@@ -6,7 +6,7 @@
 // scripts/sample-assets/lists/treegen.json names the manifest's URL.
 //
 //   npm run bake:treegen -- --out <dir> [--only "English Oak,Oxeye Daisy"] [--shard 1/4] [--limit n]
-//   npm run bake:treegen -- --out <dir> --manifest     the shards' manifests as one, staged in <dir>/manifest/a/<id>
+//   npm run bake:treegen -- --out <dir> --manifest     the shards' manifests as one, staged in <dir>/a/<id> (uploaded with the rest)
 //   npm run bake:treegen -- --out <other dir> --variants [--shard i/n]   the trees' variants (VARIANTS): young, old, seed 2
 // A run goes on where its shard's manifest stopped (the presets in it are skipped).
 //
@@ -60,7 +60,8 @@ if (args.manifest) {
     for (const p of props) { if (names.has(p.name)) throw new Error(`${p.name} is in two shards`); names.add(p.name) }
     props.sort((a, b) => a.name.localeCompare(b.name))
     const manifest = {about: `TreeGen Studio's presets (threejs-tree-gen ${VERSION}) baked by generators/treegen/bake.mjs`, version: VERSION, props}
-    const folder = stageFolder(path.join(args.out, 'manifest'), [{path: 'manifest.json', bytes: Buffer.from(JSON.stringify(manifest))}])
+    // in <out>/a/ with the presets' folders: `assets -- upload --out <out>` uploads it with them
+    const folder = stageFolder(args.out, [{path: 'manifest.json', bytes: Buffer.from(JSON.stringify(manifest))}])
     console.log(`${props.length} presets of ${assetCatalog.length}: ${folder.url('manifest.json')} (staged in ${folder.dir})`)
     process.exit(0)
 }

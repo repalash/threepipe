@@ -7,7 +7,7 @@
 //
 //   npm run dev -- --host 0.0.0.0 --port <port>          serves examples/_bake-generator
 //   npm run assets -- bake-variants --list variants/props.json --source threepipe --out <dir> --page <dev server URL> [--only a,b]
-//   npm run assets -- bake-variants --out <dir> --manifest    the manifest staged as an a/ folder, for a list's `manifest`
+//   npm run assets -- bake-variants --out <dir> --manifest    the manifest staged as an a/ folder in <dir>/a/, for a list's `manifest`
 //
 // The browser: the GPU one of ~/.aibox/host/browser.url (Playwright of its version in --pw, as render-catalog.mjs; not
 // while a render runs: closing a page restarts it). A run goes on where its
@@ -35,7 +35,8 @@ const manifestFile = path.join(args.out, 'manifest.json')
 
 if (args.manifest) {
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'))
-    const folder = stageFolder(path.join(args.out, 'manifest'), [{path: 'manifest.json', bytes: Buffer.from(JSON.stringify(manifest))}])
+    // in <out>/a/ with the variants' folders: `assets -- upload --out <out>` uploads it with them
+    const folder = stageFolder(args.out, [{path: 'manifest.json', bytes: Buffer.from(JSON.stringify(manifest))}])
     console.log(`${manifest.props.length} variants: ${folder.url('manifest.json')} (staged in ${folder.dir})`)
     process.exit(0)
 }
