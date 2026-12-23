@@ -1,7 +1,7 @@
 // Builds the catalog of sample models from their sources: one GLB per model and catalog.json with what the table
 // holds (`threepipe_assets` in services/cloud/teenybase.ts). It only reads the sources and writes locally; nothing is uploaded.
 //
-//   npm run assets -- catalog [--src /tmp/models-src] [--out tmp/models] [--group khronos|gltf-research-scenes|bucket] [--only Name] [--list world-assets.json]
+//   npm run assets -- catalog [--src /tmp/models-src] [--out tmp/models] [--group khronos|gltf-research-scenes|bucket] [--only Name[,Name…]] [--list world-assets.json]
 //
 // An asset has a kind (the viewer that shows it: model, material, environment, texture, page) and a source (who made it:
 // threepipe, poly-haven, khronos, ...); it is named <source>/<name>. Its files are in a folder of the buckets, the
@@ -75,8 +75,10 @@ const {values: args} = parseArgs({options: {
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
     kits: {type: 'string'}, // kenney, quaternius: some kits or packs only, by name (car-kit,furniture-kit)
 }})
+/** --only: one name, or several, comma-separated */
+const onlyNames = args.only ? new Set(args.only.split(',').map(x => x.trim()).filter(Boolean)) : undefined
 // v1.3.0: transmissive materials have KHR_materials_volume (upstream f5cf8a25), so their glass and water are solid
-const RESEARCH_TAG = 'v1.3.0'
+const RESEARCH_TAG = 'v1.4.0'
 const SAMPLES = 'https://samples.threepipe.org'
 const FILES = 'https://files.threepipe.org'
 // Rooms the camera test gets wrong: seen from inside (with no camera in the file), and turned only a little (with one,
@@ -1907,14 +1909,30 @@ function researchThumbnail(id) {
     const dir = path.join(args.src, 'gltf-research-thumbnails')
     const file = path.join(dir, `${id}_thumbnail.png`)
     fs.mkdirSync(dir, {recursive: true})
-    if (!fs.existsSync(file)) {
+    // the image is named after the scene's folder, or with its dashes as underscores (sss-dragon: sss_dragon_thumbnail.png)
+    for (const name of [...new Set([id, id.replace(/-/g, '_')])]) {
+        if (fs.existsSync(file)) break
         try {
-            saveUrl(`https://media.githubusercontent.com/media/ErfanMo77/gltf-research-scenes/${RESEARCH_TAG}/scenes/${id}/${id}_thumbnail.png`, file)
-        } catch {
-            return []
-        }
+            saveUrl(`https://media.githubusercontent.com/media/ErfanMo77/gltf-research-scenes/${RESEARCH_TAG}/scenes/${id}/${name}_thumbnail.png`, file)
+        } catch { /* the other name */ }
     }
+    if (!fs.existsSync(file)) return []
     return [{file, label: 'thumbnail'}]
+}
+
+/** The extensions a GLB requires (its JSON chunk's extensionsRequired) */
+function requiredExtensions(file) {
+    const b = fs.readFileSync(file)
+    return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')).extensionsRequired ?? []
+}
+/** Extensions of the research scenes that three.js's GLTFLoader doesn't load (it warns and skips them) */
+const THREE_UNSUPPORTED = ['KHR_materials_scatter']
+/**
+ * Research scenes that show but with a known problem (the row's status wip, the reason in metadata.wip). Their scenes
+ * ship an environment HDR the importer doesn't use yet: free-floating clear glass refracts nothing without it
+ */
+const RESEARCH_WIP = {
+    'transparent-machines': 'clear glass frames with nothing around them: threepipe shows almost nothing until the scene\'s own environment HDR lights it and stands behind it (not imported yet)',
 }
 
 function* research() {
@@ -1933,20 +1951,34 @@ function* research() {
     for (const id of fs.readdirSync(scenes).sort()) {
         const gltf = path.join(scenes, id, 'gltf')
         if (!fs.existsSync(gltf)) continue // `common`: shared environment maps
-        // the extended file has the material extensions threepipe supports; a scene without them has one file
+        // the extended file has the material extensions threepipe supports; a scene without them has one file. An extended
+        // file that requires an extension three.js doesn't load (a draft: KHR_materials_scatter) loses the look it depends
+        // on (head's skin is black without it): the core file then (the extended one is on the scene's source page)
         const glbs = fs.readdirSync(gltf).filter(f => f.endsWith('.glb'))
-        const chosen = glbs.find(f => f.endsWith('_extended.glb')) ?? glbs.find(f => !f.endsWith('_core.glb')) ?? glbs[0]
+        const extended = glbs.find(f => f.endsWith('_extended.glb'))
+        const core = glbs.find(f => f.endsWith('_core.glb'))
+        const unloadable = extended && requiredExtensions(path.join(gltf, extended)).some(e => THREE_UNSUPPORTED.includes(e))
+        const chosen = (unloadable ? core : extended) ?? glbs.find(f => !f.endsWith('_core.glb')) ?? glbs[0]
         if (!chosen) continue
         const file = path.join(gltf, chosen)
         const yaml = fs.readFileSync(path.join(dir, 'scenes', id, 'gltf/conversion.yaml'), 'utf8')
         const {links, authors} = parseSceneReadme(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))
-        // a licence the README writes as a note ("CC0-1.0; environment map CC-BY-3.0"): its SPDX expression, the note kept
-        const {license, note} = spdxOf(licenses[id] ?? /^\s*license:\s*"([^"]+)"/m.exec(yaml)?.[1])
+        // a licence the README writes as a note ("CC0-1.0; environment map CC-BY-3.0"): its SPDX expression, the note kept.
+        // A cell in words ("Beeple project terms", "[Stanford 3D Scanning Repository terms](…)"): the scene's own
+        // source/LICENSE.txt, its SPDX-License-Identifier or a LicenseRef of the scene, with the file's words as the note
+        let {license, note} = spdxOf(licenses[id] ?? /^\s*license:\s*"([^"]+)"/m.exec(yaml)?.[1])
+        const licenseFile = path.join(dir, 'scenes', id, 'source/LICENSE.txt')
+        if (!license && fs.existsSync(licenseFile)) {
+            const text = fs.readFileSync(licenseFile, 'utf8')
+            license = /^SPDX-License-Identifier:\s*(\S+)/m.exec(text)?.[1] ?? `LicenseRef-${id}-terms`
+            note = text.replace(/^SPDX-License-Identifier:.*\n+/m, '').replace(/\s+/g, ' ').trim().slice(0, 1500)
+        }
         yield {
             source: 'gltf-research-scenes', name: id, label: /^# (.+)$/m.exec(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))?.[1] ?? id,
             tags: ['research'], license: license ?? null, license_note: note, authors,
             source_url: `https://github.com/ErfanMo77/gltf-research-scenes/tree/${RESEARCH_TAG}/scenes/${id}`, links, file, changes: null,
             images: researchThumbnail(id),
+            ...RESEARCH_WIP[id] ? {markers: {wip: RESEARCH_WIP[id]}} : {},
         }
     }
 }
@@ -1960,7 +1992,13 @@ class KHRNodeVisibility extends KnownOnlyByName {
     extensionName = 'KHR_node_visibility'
     static EXTENSION_NAME = 'KHR_node_visibility'
 }
-const UNKNOWN_EXTENSIONS = [KHRNodeVisibility]
+// a draft (volumetric subsurface scattering; gltf-research-scenes' head and sss-dragon require it): three.js loads the
+// file without it, with a warning
+class KHRMaterialsScatter extends KnownOnlyByName {
+    extensionName = 'KHR_materials_scatter'
+    static EXTENSION_NAME = 'KHR_materials_scatter'
+}
+const UNKNOWN_EXTENSIONS = [KHRNodeVisibility, KHRMaterialsScatter]
 
 /** Under the upload limit: lossless first, then WebP textures, then meshopt geometry (it needs the decoder plugin to load). */
 async function shrink(doc) {
@@ -1999,7 +2037,7 @@ for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
         m.hosting = HOSTING[group]
-        if (args.only && args.only !== m.name && args.only !== slugOf(m.name)) continue
+        if (onlyNames && !onlyNames.has(m.name) && !onlyNames.has(slugOf(m.name))) continue
         m.label ??= m.name
         m.name = slugOf(m.name)
         m.folder ??= m.source // the folder of its files in the buckets
