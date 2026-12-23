@@ -75,11 +75,12 @@ watch([color, roughness, status], () => app.value?.setMaterial(color.value, roug
 .workbench,.detail {position:relative;display:flex;align-items:center;min-width:0;min-height:280px}
 .workbench::before {content:'';position:absolute;inset:38% 0 0;background:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px);background-size:42px 30px;transform:perspective(140px) rotateX(58deg);mask-image:radial-gradient(ellipse,#000,transparent 68%)}
 .model {position:relative;width:67%;aspect-ratio:1.32;background:radial-gradient(ellipse 50% 10% at 50% 89%,#fe842643,transparent)}
+.model canvas {mask-image:radial-gradient(ellipse 53% 52% at 50% 45%,#000 79%,transparent 100%)}
 .model img {position:absolute;height:85%;top:7%;left:50%;transform:translateX(-50%)}
 .material {flex:1;font-variant-numeric:tabular-nums}
 .material label {display:flex;justify-content:space-between;align-items:center;gap:.55em;flex-wrap:wrap;margin-bottom:1em}
-.material label:last-child {display:block}
-.material input[type=range] {width:65%;margin-right:.3em;vertical-align:middle}
+.material label:last-child {display:grid;grid-template-columns:minmax(0,1fr) 4ch}
+.material input[type=range] {grid-column:1;width:100%}
 .material input[type=color] {width:36px;cursor:pointer}
 .detail {gap:6%}
 .detail img {width:44%;max-height:260px;object-fit:contain}

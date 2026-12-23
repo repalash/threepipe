@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- [ThreePipe homepage](https://threepipe.org/): explore six models, compare frame times with and without WebGI, edit the lamp material and open the asset catalog or Cloud Drive
+- [ThreePipe homepage](https://threepipe.org/): explore six models, compare lighting with a draggable split, measure frame rates with and without WebGI, edit the lamp material and open the asset catalog or Cloud Drive
 - `ILoader.noRootPath`: a loader whose results are made rather than read from the file (RuntimeGeneratorPlugin's) has the importer keep no `rootPath` for them, so they are saved with their own data, not as a reference to that URL
 - `IRenderTarget.dispose(untrack?)`: the parameter is in the types and documented. `dispose(true)` also untracks the target, the same as `renderManager.disposeTarget(target)`; `dispose()` keeps it tracked, as three.js calls it on each resize
 - `SpatioTemporalDenoiser` (`threepipe`, `src/postprocessing`): denoises a noisy screen-space signal over time and space, after SVGF (temporal accumulation with reprojection that keeps the history only on the same surface, then a variance-guided a-trous filter), with an optional temporal gradient (A-SVGF), a reflection mode for screen-space reflections, a history for each camera, reprojection with a velocity buffer (`setVelocityUnpackExtension`) or the camera matrices, perspective and orthographic cameras, and 8-bit history targets on devices that cannot render half float. The surface it follows is the normal-depth texture given to `render()`. Used by `TransmissionPlugin` (rough glass) and by webgi-plugins' `SSGIPlugin` and `SSReflectionPlugin`, which had their own copies

@@ -7,7 +7,7 @@
     min-height:100vh;
     overflow:clip;
 }
-.homepage .wrap {width:min(88%,1320px);margin:auto}
+.homepage .wrap {width:min(89%,1360px);margin:auto}
 .homepage :is(header,nav,footer,.row,.controls,.light,.brand) {display:flex;align-items:center;gap:clamp(16px,2.8vw,44px)}
 .homepage header {height:74px;position:relative;z-index:2}
 .homepage .brand {font-size:1.42em;font-weight:700;letter-spacing:-.045em;gap:.4em}
@@ -28,17 +28,25 @@
 .homepage :is(.hero,.tools,.start) {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:center}
 .homepage .stage {background:#0c0c0e;display:flex;flex-direction:column}
 .homepage .stage:fullscreen .viewport {flex:1}
-.homepage .viewport {position:relative;aspect-ratio:1.39;min-height:0;isolation:isolate}
+.homepage .viewport {position:relative;aspect-ratio:1.4;min-height:0;isolation:isolate}
 .homepage .viewport::before {
-    content:'';position:absolute;inset:55% -6% 0;
-    background:radial-gradient(ellipse 54% 27% at 50% 72%,#000 24%,#b5773b2b 53%,transparent 94%);
+    content:'';position:absolute;inset:6% -10% -12%;pointer-events:none;
+    background:radial-gradient(ellipse 46% 10% at 50% 78%,#000 35%,#77432848 66%,transparent),
+        radial-gradient(ellipse 56% 49% at 52% 56%,#94462142 24%,transparent 82%);
+}
+.homepage .viewport.courtyard::before {
+    background:radial-gradient(ellipse 7% 22% at 27% 74%,#ff903540,transparent 84%),
+        radial-gradient(ellipse 12% 17% at 71% 75%,#f9853848,transparent 86%),
+        radial-gradient(ellipse 55% 20% at 50% 74%,#000 36%,#994a2312 69%,transparent 97%),
+        radial-gradient(ellipse 60% 60% at 52% 50%,#9c501f40,transparent 86%);
     opacity:calc(.45 + var(--light)*.65);
 }
 .homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
+.homepage .viewport:not(.courtyard) canvas {mask-image:radial-gradient(ellipse 56% 54% at 50% 46%,#000 78%,transparent)}
 .homepage canvas:active {cursor:grabbing}
 .homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
-.homepage .controls {justify-content:space-between;gap:1em;padding:0 4% 12px;position:relative}
+.homepage .controls {justify-content:space-between;gap:1em;padding:0 4% 3px;position:relative}
 .homepage .controls button,.homepage .controls select {display:flex;align-items:center;gap:.7em;min-height:42px;background:none;color:inherit;cursor:pointer}
 .homepage option {background:#181819}
 .homepage svg {width:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round}
@@ -51,21 +59,59 @@
 .homepage [aria-checked=true] span::before {margin-left:auto}
 .homepage h2 {font-size:clamp(22px,2.4vw,34px);letter-spacing:-.04em;line-height:1.3;font-weight:600;margin-bottom:.25em}
 .homepage .row {justify-content:space-between}
-.homepage .shelf,.homepage .tools,.homepage .start {margin-top:clamp(40px,5vw,82px)}
-.homepage .shelf p,.homepage .detail p {color:#c2bec0}
-.homepage .models {display:flex;gap:2%;margin-top:1.2em}
+.homepage .shelf,.homepage .tools,.homepage .products,.homepage .start {margin-top:clamp(36px,4vw,64px)}
+.homepage .shelf p,.homepage .products p,.homepage .detail p {color:#c2bec0}
+.homepage .models {display:flex;gap:2%;margin-top:1.2em;position:relative}
+.homepage .models::before {
+    content:'';position:absolute;inset:47% -6% -14%;pointer-events:none;
+    background:radial-gradient(ellipse 51% 35% at 50% 47%,#ea9a5030,transparent)
+}
 .homepage .models button {flex:1;min-width:0;position:relative}
-.homepage .models button::before {content:'';position:absolute;bottom:1.25em;inset-inline:0;height:22%;background:radial-gradient(ellipse,#ff912d30,transparent 70%)}
-.homepage .models img {position:relative;width:100%;height:clamp(120px,15vw,220px);object-fit:contain;object-position:50% bottom;margin-bottom:.65em}
+.homepage .sample {display:block;position:relative;height:clamp(120px,15vw,220px);margin-bottom:1.65em;isolation:isolate}
+.homepage .sample::before {
+    content:'';position:absolute;inset:62% -26% -24%;pointer-events:none;
+    background:radial-gradient(ellipse 36% 9% at 50% 56%,#000 16%,transparent 92%),
+        radial-gradient(ellipse 48% 46% at 50% 53%,#ffaf613a,transparent 87%);
+}
+.homepage .models img {position:relative;width:100%;height:100%;object-fit:contain;object-position:50% bottom}
+.homepage .models .reflection {
+    position:absolute;top:100%;left:0;transform:scaleY(-.64);transform-origin:50% 0;translate:0 64%;
+    mask-image:linear-gradient(to top,#000 0%,transparent 35%);opacity:.5;
+    filter:blur(3px);pointer-events:none;z-index:-1
+}
 .homepage .models .coupe {flex:1.35}
 .homepage .models :is(.copper,.lamp) img {padding-inline:8%}
 .homepage .models button[aria-pressed=true],.homepage .start a {color:var(--gold)}
 .homepage .start button {display:flex;justify-content:space-between;align-items:center;background:#ffffff0d;padding:1.1em 1.4em;border-radius:10px}
 .homepage footer {padding:clamp(44px,6vw,96px) 0 38px;font-size:.92em}
 .homepage footer .brand {margin-right:auto}
+.homepage .products {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%}
+.homepage .products img {width:100%;aspect-ratio:1.85;object-fit:cover;object-position:top;border-radius:10px;margin-bottom:1.4em}
+.homepage .products h2 {font-size:clamp(20px,1.8vw,28px)}
+.homepage .products .out {font-size:.72em}
+.homepage .compare {position:absolute;inset:5% 0 7%;pointer-events:none}
+.homepage .compare span {position:absolute;bottom:3%;font-size:.88em;color:#f8ede0;text-shadow:0 1px 4px #000}
+.homepage .compare span:first-child {left:5%}
+.homepage .compare span:nth-child(2) {right:5%}
+.homepage .divider {position:absolute;left:var(--position);top:0;bottom:0;width:1px;background:linear-gradient(transparent,#fff9 15%,#fff9 85%,transparent)}
+.homepage .divider svg {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34px;background:#fff6e9;color:#222;border-radius:50%;padding:6px;box-shadow:0 2px 16px #0006}
+.homepage .compare input[type=range] {position:absolute;top:50%;left:-22px;translate:0 -50%;width:calc(100% + 44px);height:44px;appearance:none;opacity:0;touch-action:none;pointer-events:none;cursor:ew-resize}
+.homepage .compare input::-webkit-slider-thumb {pointer-events:auto;appearance:none;width:44px;height:44px}
+.homepage .compare input::-moz-range-thumb {pointer-events:auto;width:44px;height:44px;border:0}
+.homepage .compare:focus-within svg {box-shadow:0 0 0 3px var(--gold)}
+.homepage .tuning {display:flex;align-items:center;justify-content:space-between;gap:.6em 1.1em;padding:0 4%;font-size:clamp(12px,1vw,14px);color:#d2cfcb;flex-wrap:wrap}
+.homepage .tuning :is(button,label) {display:flex;align-items:center;gap:.5em;min-height:34px}
+.homepage .tuning svg {width:14px;height:14px;border-radius:4px;background:#454344}
+.homepage .tuning button[aria-checked=true] svg {background:var(--gold);color:#221c17;stroke-width:2}
+.homepage .tuning input[type=range] {width:clamp(60px,6vw,96px)}
+.homepage .tuning output {width:3.4em;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:1150px){
+    .homepage .tuning {display:grid;grid-template-columns:1fr 1fr;padding:0 2%;gap:0 .75em}
+    .homepage .tuning input[type=range] {flex:1}
+}
 @media (prefers-reduced-motion:no-preference) {
     .homepage .models img {transition:transform .35s}
-    .homepage .models button:hover img {transform:translateY(-6%)}
+    .homepage .models button:hover img:not(.reflection) {transform:translateY(-5%)}
 }
 @media(max-width:960px){
     .homepage .wrap {width:92%}
@@ -81,6 +127,13 @@
     .homepage nav {position:absolute;top:100%;left:-6%;right:-6%;background:#141416;padding:20px;box-shadow:0 20px 40px #0007}
     .homepage nav.open {display:flex;justify-content:center;flex-wrap:wrap}
     .homepage .menu {display:block}
+    .homepage .products {grid-template-columns:1fr;gap:30px}
+    .homepage .products img {margin-bottom:1em}
+    .homepage .divider svg {width:28px}
+    .homepage .compare span {font-size:11px;bottom:1%}
+    .homepage .tuning {padding:0;grid-template-columns:auto 1fr;font-size:11px}
+    .homepage .tuning input[type=range] {width:45px}
+    .homepage .controls .light {gap:5px}
     .homepage :is(.hero,.tools,.start) {grid-template-columns:1fr;gap:18px}
     .homepage .controls,.homepage .light {gap:8px;font-size:12px}
     .homepage .controls select {max-width:30%}
@@ -95,6 +148,8 @@
 
 @media (max-width:380px) {
     .homepage .brand {font-size:1.14em}
+    .homepage .tuning {display:flex;gap:.4em;justify-content:space-between}
+    .homepage .tuning label {width:100%}
     .homepage .controls .light svg {display:none}
     .homepage .controls .light {max-width:21%}
     .homepage header {gap:10px}

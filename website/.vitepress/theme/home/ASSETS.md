@@ -13,3 +13,7 @@ paint material named `Enamel` so the live material controls can find it.
 - The five sample objects are bundled separately from the catalog. The homepage
   displays their WebP previews and loads a GLB on selection. The second viewer
   loads the lamp when it enters the viewport.
+- The product views use the existing [ThreePipe Editor screenshot](/images/threepipe-editor-2.webp)
+  and a browser capture of the [public Cloud catalog](https://cloud.threepipe.org/catalog)
+  saved as `catalog.webp`. The latter shows catalog thumbnails in their original interface,
+  where each asset links to its own credits and usage terms.

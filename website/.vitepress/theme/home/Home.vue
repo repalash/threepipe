@@ -16,7 +16,14 @@ const {app, status} = useStage(canvas, selected)
 const running = ref(false)
 const ready = computed(() => status.value === 'ready')
 const time = ref(0.8)
-const gi = ref(true)
+const compare = ref(true)
+const split = ref(42)
+const resolution = ref(100)
+const effects = ref({bounce: true, reflections: true, occlusion: true})
+const names = {bounce: 'Global illumination', reflections: 'Reflections', occlusion: 'Ambient occlusion'}
+const enabled = computed(() => Object.values(effects.value).some(Boolean))
+const comparing = computed(() => compare.value && enabled.value && !running.value && ready.value)
+const settings = computed(() => ({...effects.value, split: compare.value ? split.value / 100 : 0}))
 const menu = ref(false)
 const copied = ref(false)
 const command = 'npm create threepipe@latest'
@@ -25,7 +32,8 @@ const preview = computed(() => withBase('/home/' + selected.value + '.webp'))
 
 watch(app, () => {canExpand.value = document.fullscreenEnabled})
 watch(time, value => app.value?.setTime(value))
-watch(gi, value => app.value?.setGI(value))
+watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
+watch(resolution, value => app.value?.setResolution(value))
 
 function choose(id) {
     selected.value = id
@@ -67,11 +75,19 @@ async function copy(event) {
       </header>
       <main>
         <section class="hero">
-          <Benchmark :key="selected" v-model:running="running" :label="assets[selected]" :app="app" :gi="gi" :ready="ready"/>
+          <Benchmark :key="selected" v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage">
-            <div class="viewport" :style="{'--light': time}">
+            <div class="viewport" :class="selected" :style="{'--light': time}">
               <canvas ref="canvas" :class="{ready}" :aria-label="'Drag to rotate ' + assets[selected]"></canvas>
               <img v-if="!ready" :src="preview" :alt="assets[selected]" fetchpriority="high">
+              <div v-if="comparing" class="compare" :style="{'--position': split + '%'}">
+                <span v-show="split > 19">Base</span>
+                <span v-show="split < 81">WebGI</span>
+                <div class="divider">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5m6-10 5 5-5 5"/></svg>
+                </div>
+                <input v-model.number="split" type="range" min="0" max="100" aria-label="Compare base rendering and WebGI" :aria-valuetext="split + '% base, ' + (100 - split) + '% WebGI'">
+              </div>
             </div>
             <div class="controls">
               <select v-model="selected" :disabled="running" aria-label="3D model">
@@ -83,12 +99,22 @@ async function copy(event) {
                   <input v-model.number="time" aria-label="Time of day" :disabled="running || !ready" type="range" min="0" max="1" step=".01">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a10 10 0 1 0 12 12A10 10 0 0 1 10 2Z"/></svg>
                 </label>
-                <button role="switch" :aria-checked="gi" :disabled="running || !ready" @click="gi = !gi">WebGI <span/></button>
+                <button role="switch" :aria-checked="compare && enabled" :disabled="running || !ready || !enabled" @click="compare = !compare">Compare <span/></button>
               </template>
               <span v-else role="status">3D unavailable · <a :href="withBase('/home/' + selected + '.glb')" download>Download GLB</a></span>
               <button v-if="canExpand && !running" aria-label="Toggle fullscreen" @click="expand">
                 <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
               </button>
+            </div>
+            <div v-if="status !== 'error'" class="tuning">
+              <button v-for="(label, key) in names" :key="key" role="switch" :aria-checked="effects[key]" :disabled="running || !ready" @click="effects[key] = !effects[key]">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path v-if="effects[key]" d="M3 8l3 3 7-7"/></svg>
+                {{ label }}
+              </button>
+              <label>Resolution
+                <input v-model.number="resolution" :disabled="running || !ready" type="range" min="25" max="100" step="5" aria-label="Resolution">
+                <output>{{ resolution }}%</output>
+              </label>
             </div>
           </div>
         </section>
@@ -101,12 +127,27 @@ async function copy(event) {
           <p>Select a model to explore it in the viewer.</p>
           <div class="models">
             <button v-for="id in Object.keys(assets).slice(1)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
-              <img :src="withBase('/home/' + id + '.webp')" alt="">{{ assets[id] }}
+              <span class="sample">
+                <img :src="withBase('/home/' + id + '.webp')" alt="">
+                <img class="reflection" :src="withBase('/home/' + id + '.webp')" alt="">
+              </span>{{ assets[id] }}
             </button>
           </div>
         </section>
 
         <Tools :selected="selected" :name="assets[selected]"/>
+        <section class="products" aria-label="Explore ThreePipe">
+          <a href="https://editor.threepipe.org/">
+            <img loading="lazy" src="/images/threepipe-editor-2.webp" alt="Times Square scene in the ThreePipe Editor">
+            <h2>3D Editor<i class="out" aria-hidden="true"></i></h2>
+            <p>Set up lighting, materials and cameras in the browser.</p>
+          </a>
+          <a href="https://cloud.threepipe.org/catalog">
+            <img loading="lazy" src="/home/catalog.webp" alt="The ThreePipe Cloud asset catalog">
+            <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
+            <p>Find models, environments and materials with licenses and credits.</p>
+          </a>
+        </section>
         <section class="start">
           <div><h2>Start building</h2><a href="/guide/getting-started.html">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>
           <button aria-label="Copy project command" @click="copy">
