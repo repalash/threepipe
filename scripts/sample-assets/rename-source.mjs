@@ -21,7 +21,7 @@ if (!args.from || !args.to || args.from === args.to) throw new Error('--from and
 const slug = /^[a-z0-9][a-z0-9-]*$/
 if (!slug.test(args.to)) throw new Error(`--to must be a slug: ${args.to}`)
 const token = adminToken(args['token-file'])
-if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file (a staff key does not open the table API this script reads)')
 const LINK_COLUMNS = ['from_asset', 'relation', 'to_asset']
 const q = s => JSON.stringify(s)
 

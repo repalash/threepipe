@@ -636,6 +636,35 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['asset
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][1]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links4.json"
 cat_post "$TMP/links4.json" > /dev/null; python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links5.json"; cat_post "$TMP/links5.json" > /dev/null
 [ "$(curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/gallery2" | j "['links']")" = "2" ] && check "/api/v1/catalog/assets/$S/gallery" "d['links']['uses']==[{'relation':'uses','asset':'$S/small'}]" "delete: the links to it go too" || bad "catalog: delete links"
+# staff write the catalog too (a session's access link of a staff account): write and delete; a member 403
+[ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $T2")" = "403" ] && [ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $TS")" = "200" ] \
+  && [ "$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/$S/gallery2" | j "['deleted']")" = "$S/gallery2" ] \
+  && ok "staff write and delete catalog assets (a member 403)" || bad "catalog: staff writes: $(cat "$TMP/cat.out")"
+# a link (a book, a paper, a tutorial: read or watched elsewhere): its metadata.resource is checked; only a link has one
+link_json() { python3 - "$S" "$1" > "$TMP/link.json" <<'PY'
+import json, sys
+s, case = sys.argv[1], sys.argv[2]
+a = {'kind': 'link', 'source': s, 'name': 'book', 'label': 'A book', 'license': 'LicenseRef-Proprietary', 'source_url': 'https://example.com/book',
+     'url': 'https://example.com/book', 'tags': ['e2e', 'book'], 'authors': [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}],
+     'status': 'ok', 'commercial': None, 'attribution': 1, 'metadata': {'resource': {'type': 'book', 'year': 2024, 'publisher': 'Example Press', 'isbn': '978-0-306-40615-7', 'cost': 'paid'}},
+     'files': [{'format': 'html', 'url': 'https://example.com/book', 'is_default': True}]}
+if case == 'none': del a['metadata']['resource']
+if case == 'isbn': a['metadata']['resource']['isbn'] = '978-0-306-40615-8'  # the check digit is 7
+if case == 'model': a['kind'] = 'model'
+print(json.dumps({'assets': [a]}))
+PY
+}
+link_json ok; C0=$(cat_post "$TMP/link.json")
+link_json none; C1=$(cat_post "$TMP/link.json"); link_json isbn; C2=$(cat_post "$TMP/link.json"); link_json model; C3=$(cat_post "$TMP/link.json")
+[ "$C0 $C1 $C2 $C3" = "200 400 400 400" ] \
+  && check "/api/v1/catalog/assets/$S/book" "d['kind']=='link' and d['metadata']['resource']['type']=='book' and d['metadata']['resource']['year']==2024" "links: a book with its resource; refused without one, with a wrong ISBN check digit, and on a model" \
+  || bad "catalog links: $C0 $C1 $C2 $C3 $(cat "$TMP/cat.out")"
+[ "$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=link" | j "['items'][0]['name'], len(d['items'])")" = "book 1" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/book")" = "200" ] \
+  && ok "links: listed by kind=link; deleted" || bad "catalog links: list or delete"
+# each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
+grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
+  && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \
+  && ok "catalog audit: a log line for each write and delete, with who (the admin token, a staff user)" || bad "catalog audit: no log line"
 # lists: status ok by default, filters, counts, order and paging
 check "/api/v1/catalog/assets?source=$S&count=1" "[i['name'] for i in d['items']]==['big','external','gallery','small'] and d['total']==4 and d['next'] is None and 'metadata' not in d['items'][0] and d['items'][0]['source']=='$S' and 'set_name' not in d['items'][0]" "list: a source's ok assets by name, counted, cards without metadata"
 check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i in d['items'])==['broken','withid']" "list: status=broken"
@@ -643,7 +672,8 @@ check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i i
   && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
   && [ "$(code "$A/api/v1/catalog/assets?source=$S&status=all")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/assets?source=$S&status=hidden")" = "403" ] \
   && [ "$(code "$A/api/v1/catalog/tags?status=pending")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/parts?status=all")" = "403" ] \
-  && ok "list: status=all and hidden for admins only (anyone 401, a member 403)" || bad "list: admin statuses"
+  && [ "$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
+  && ok "list: status=all and hidden for catalog writers only (staff see them; anyone 401, a member 403)" || bad "list: admin statuses"
 check "/api/v1/catalog/assets?source=$S&q=cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: q matches a facet's value (style:cycladic)"
 check "/api/v1/catalog/assets?source=$S&q=LOW" "[i['name'] for i in d['items']]==['small']" "list: q matches a whole tag, in any case"
 check "/api/v1/catalog/assets?source=$S&tag=Style:Cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: a tag asked as it is stored (case)"
@@ -904,7 +934,7 @@ HCA=$(hdr "$CQ")
   && ok "catalog reads with a cookie or the admin token, and errors: private" || bad "catalog private"
 C1=$(code -X POST "$A/api/v1/catalog/purge"); C2=$(code -X POST -H "$H0" "$A/api/v1/catalog/purge"); C3=$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/purge")
 R=$(curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/purge")
-[ "$C1 $C2 $C3" = "401 403 403" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token only (anonymous 401, member and staff 403)" || bad "catalog purge: $C1 $C2 $C3 $R"
+[ "$C1 $C2 $C3" = "401 403 200" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token or staff (anonymous 401, member 403, staff 200)" || bad "catalog purge: $C1 $C2 $C3 $R"
 # what purges the catalog (a `cache_purge` log line each, also locally with no cache): a write in the admin panel (not the
 # admin token), the purge route; not the admin token's batch writes, not a POST /select (a read anyone may send)
 curl -s -o /dev/null -c $TMP/pocket.jar -X POST -H 'content-type: application/json' -d '{"username":"editor","password":"editor"}' "$A/api/v1/pocket/login"
@@ -969,11 +999,14 @@ head -c $((51 * MBY)) /dev/zero > $TMP/z51.bin
 [ "$(code -X PUT -H "$H0" -d '{"parts":[{"part":1,"etag":"nope"}]}' "$Q&complete")" = "400" ] && [ "$(code "$A/_files/s/$U-big/e.bin")" = "404" ] && ok "parts: a complete with wrong etags -> 400, no file" || bad "parts bad etag"
 [ "$(code -X DELETE -H "$H0" "$Q")" = "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] \
   && [ "$(curl -s "$A/_files/s/$U-big/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] && ok "parts: DELETE ?upload= drops the upload (and only that: the file stays)" || bad "parts drop"
-# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload; the local R2 ends a dropped upload
-# quietly, so a second drop answers as the first, and refuses an id it never gave): never a 200 for another user's upload
+# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload: on production, another user's id or one
+# R2 never gave; a second drop, or one after the complete, is a 200 there as here, 2026-12-22): never a 200 for another
+# user's upload (the local R2 answers it with a 500)
 UP2=$(start "$H0" "$A/api/v1/uploads/s/$U-big/f.bin" | j "['upload']")
 R=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")
-[ "$R" != "200" ] && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R); its own is" || bad "parts: another user's drop -> $R"
+# the upload survived the other user's drop: its owner still sends a part to it
+[ "$R" != "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.1 "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")&part=1")" = "200" ] \
+  && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R) and leaves it (its owner still sends a part); its own drop is" || bad "parts: another user's drop -> $R"
 curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-big/stray.txt"
 [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "400" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "200" ] && ok "parts: a DELETE with ?upload= that is no upload id -> 400, the file stays (never a delete by a mistyped id)" || bad "parts: a mistyped upload id on a DELETE"
 rm -f $TMP/big.* $TMP/z91.bin $TMP/z51.bin
