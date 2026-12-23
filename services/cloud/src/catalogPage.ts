@@ -2,6 +2,9 @@ import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
 import {logError} from './env'
 import {GENERATOR_FOLDERS} from './catalogRules'
+import {CATALOG_TAG, sentCredentials} from './cache'
+import {catalogAssetMeta, catalogHead} from './catalogSeo'
+import {CATALOG_EDGE_CACHE} from './limits'
 import {etagOf, revalidated, sha256} from './page'
 import CATALOG from './page/catalog.html'
 import CATALOG_SCRIPT from './page/catalog.client.js'
@@ -84,7 +87,16 @@ export function catalogPageRoutes(app: Hono<CloudEnv>) {
             logError('catalog page', {error: String(e)})
             return c.text('The catalog page is not available right now.', 503, {'cache-control': 'no-store'})
         }
-        return revalidated(c, p.html, {'content-type': 'text/html; charset=utf-8', ...BASE_HEADERS, 'content-security-policy': p.csp}, p.etag)
+        // what search engines and link previews read: the asset of ?a= (one D1 read) or the catalog (src/catalogSeo.ts)
+        const asset = await catalogAssetMeta(c, c.req.query('a'))
+        const head = catalogHead(new URL(c.req.url).origin, asset)
+        const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+        const html = p.html.replace('<title>threepipe catalog</title>', () => `<title>${esc(head.title)}</title>`)
+            .replace('<meta name="description" content="">', () => `<meta name="description" content="${esc(head.description)}">`)
+            .replace('<meta name="seo" content="">', () => head.tags)
+        // the page follows the catalog: an anonymous one cached at the edge with its tag (purged with it), as its API is
+        const cache: Record<string, string> = sentCredentials(c.req.raw) ? {} : {'cloudflare-cdn-cache-control': CATALOG_EDGE_CACHE, 'cache-tag': CATALOG_TAG}
+        return revalidated(c, html, {'content-type': 'text/html; charset=utf-8', ...BASE_HEADERS, 'content-security-policy': p.csp, ...cache})
     })
     const headers = {...BASE_HEADERS, 'content-security-policy': 'default-src \'none\'; frame-ancestors \'none\''}
     app.get('/catalog/page.js', c => revalidated(c, CATALOG_SCRIPT, {'content-type': 'text/javascript; charset=utf-8', ...headers}))

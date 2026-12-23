@@ -497,8 +497,10 @@ function draw() {
 /** A file's name in the list: its own label, its level of detail, or its format and resolution */
 const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' + f.lod + ' · ' : '') + [f.format || ext(f.url), f.variant, f.resolution, f.version].filter(Boolean).join(' ')
 let open = '' // the asset in the panel
+/** The page's own title (the server's, before an asset is opened) */
+const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
 async function drawPanel() {
-    if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; return }
+    if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; document.title = CATALOG_TITLE; return }
     if (open === S.a) return
     open = S.a
     document.querySelectorAll('.sample.on').forEach(c => c.classList.toggle('on', c.dataset.a === S.a))
@@ -512,6 +514,8 @@ async function drawPanel() {
     if (open !== id) return
     if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
     const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || [], V = viewerOf(r.kind)
+    // the tab's title, as the server writes it for a link to this asset (src/catalogSeo.ts)
+    document.title = r.label + ' · threepipe catalog'
     // its files, the default first; an asset without files is its url alone
     const files = r.files && r.files.length ? r.files : [{url: r.url, size: r.size, format: ext(r.url), is_default: true}]
     const main = files[0]

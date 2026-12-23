@@ -776,6 +776,16 @@ echo "$PAGE" | grep -q "sha384-$SI" && ok "catalog page: the import map's integr
 ET=$(curl -s -o /dev/null -D - "$A/catalog/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/catalog" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
 [ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/catalog/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/catalog")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/catalog/page.js")" = "200" ] \
   && ok "catalog page and its script: 304 when unchanged (ETag)" || bad "catalog etag: $ET"
+# what search engines and link previews read (src/catalogSeo.ts): an asset's own title, Open Graph, canonical URL and
+# JSON-LD at /catalog?a=; the catalog's; robots.txt and the sitemap
+PA=$(curl -s "$A/catalog?a=$(enc "$S/small")"); PD=$(curl -s "$A/catalog")
+echo "$PA" | grep -q '<title>Small · 3D model by e2e author · threepipe catalog</title>' && echo "$PA" | grep -q '<meta property="og:title" content="Small · 3D model by e2e author · threepipe catalog">' \
+  && echo "$PA" | grep -q "<link rel=\"canonical\" href=\"$A/catalog?a=$S%2Fsmall\">" && echo "$PA" | grep -q '"@type":"3DModel"' && echo "$PA" | grep -q '<meta property="og:image"' \
+  && echo "$PD" | grep -q '"@type":"DataCatalog"' && echo "$PD" | grep -q "<link rel=\"canonical\" href=\"$A/catalog\">" \
+  && [ "$(curl -s "$A/catalog?a=$(enc "$S/nothing-here")" | grep -c '"@type":"DataCatalog"')" = "1" ] \
+  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
+  && curl -s "$A/sitemaps/catalog-0.xml" | grep -q "<loc>$A/catalog?a=$S%2Fsmall</loc>" && [ "$(code "$A/sitemaps/catalog-5000.xml")" = "404" ] \
+  && ok "catalog SEO: an asset's title, Open Graph and JSON-LD; the catalog's; robots.txt and the sitemap" || bad "catalog SEO: $(echo "$PA" | grep -oE '<title>[^<]*' | head -1)"
 # /samples, the page's name before 2026-12-20: a link to it (a shared asset, a cached page's scripts) lands on /catalog
 R1=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples?a=khronos%2FFox&kind=model"); R2=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples/lib/threepipe-x.mjs")
 [ "$R1" = "301 $A/catalog?a=khronos%2FFox&kind=model" ] && [ "$R2" = "301 $A/catalog/lib/threepipe-x.mjs" ] && [ "$(code -L "$A/samples")" = "200" ] && ok "/samples and /samples/... redirect (301) to /catalog, the query kept" || bad "samples redirect: $R1 / $R2"
