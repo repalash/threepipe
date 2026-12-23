@@ -1,11 +1,14 @@
 /* eslint-disable */
 // @ts-nocheck
-// r152 jsm/MTLLoader.js
+// r152 jsm/MTLLoader.js, with three.js's later changes up to r187: colours to the working colour space (#29448),
+// displacement maps (#30508), request priority and HTTP cache (#34936)
 import {
     Color,
+    ColorManagement,
     DefaultLoadingManager,
     FileLoader,
     FrontSide,
+    LinearSRGBColorSpace,
     Loader,
     LoaderUtils,
     MeshPhongMaterial,
@@ -47,6 +50,8 @@ class MTLLoader2 extends Loader {
         const path = (this.path === '') ? LoaderUtils.extractUrlBase(url) : this.path;
 
         const loader = new FileLoader(this.manager);
+        loader.setPriority(this.priority);
+        loader.setCache(this.cache);
         loader.setPath(this.path);
         loader.setRequestHeader(this.requestHeader);
         loader.setWithCredentials(this.withCredentials);
@@ -100,6 +105,11 @@ class MTLLoader2 extends Loader {
         let info = {};
         const delimiter_pattern = /\s+/;
         const materialsInfo = {};
+        // threepipe: Blender writes the colours (Kd, Ks, Ke) of its MTL files in linear RGB, as it holds them (its OBJ
+        // exporter, source/blender/io/wavefront_obj/exporter/obj_export_mtl.cc, and its importer reads them back as they
+        // are), where three.js takes MTL colours as sRGB (mrdoob/three.js#29407): both its exporters start the file with
+        // `# Blender MTL File` (2.7x) or `# Blender <version> MTL File`
+        let fromBlender = false;
 
         for (let i = 0; i < lines.length; i++) {
 
@@ -108,6 +118,7 @@ class MTLLoader2 extends Loader {
 
             if (line.length === 0 || line.charAt(0) === '#') {
 
+                if (/^#\s*Blender\b.*\bMTL File\b/i.test(line)) fromBlender = true;
                 // Blank line or comment ignore
                 continue;
 
@@ -145,9 +156,14 @@ class MTLLoader2 extends Loader {
 
         }
 
-        const materialCreator = new MaterialCreator(this.resourcePath || path, this.materialOptions);
+        const options = this.materialOptions || {};
+        const colorSpace = options.colorSpace || 'auto';
+        const linearColors = colorSpace === 'linear' || colorSpace === 'auto' && fromBlender;
+        const materialCreator = new MaterialCreator(this.resourcePath || path, {...options, linearColors});
         materialCreator.setCrossOrigin(this.crossOrigin);
         materialCreator.setManager(this.manager);
+        materialCreator.priority = this.priority;
+        materialCreator.cache = this.cache;
         materialCreator.setMaterials(materialsInfo);
         return materialCreator;
 
@@ -167,6 +183,9 @@ class MTLLoader2 extends Loader {
  *                                Default: false, assumed to be already normalized
  *                  ignoreZeroRGBs: Ignore values of RGBs (Ka,Kd,Ks) that are all 0's
  *                                  Default: false
+ *                  colorSpace: (threepipe) the colour space of the colours (Kd, Ks, Ke): 'srgb', 'linear', or 'auto':
+ *                              linear in a file Blender wrote (its `# Blender ... MTL File` header), else sRGB
+ *                              Default: 'auto'
  * @constructor
  */
 
@@ -183,6 +202,8 @@ class MaterialCreator {
         this.nameLookup = {};
 
         this.crossOrigin = 'anonymous';
+        this.priority = 'auto';
+        this.cache = 'default';
 
         this.side = (this.options.side !== undefined) ? this.options.side : FrontSide;
         this.wrap = (this.options.wrap !== undefined) ? this.options.wrap : RepeatWrapping;
@@ -193,6 +214,13 @@ class MaterialCreator {
 
         this.crossOrigin = value;
         return this;
+
+    }
+
+    /** threepipe: an MTL colour in the working colour space, from sRGB, or from linear sRGB when the file's colours are linear (Blender's) */
+    color_(value) {
+
+        return ColorManagement.colorSpaceToWorking(new Color().fromArray(value), this.options.linearColors ? LinearSRGBColorSpace : SRGBColorSpace);
 
     }
 
@@ -415,21 +443,21 @@ class MaterialCreator {
 
                     // Diffuse color (color under white light) using RGB values
 
-                    params.color = new Color().fromArray( value ).convertSRGBToLinear();
+                    params.color = this.color_( value );
 
                     break;
 
                 case 'ks':
 
                     // Specular color (color when light is reflected from shiny surface) using RGB values
-                    params.specular = new Color().fromArray( value ).convertSRGBToLinear();
+                    params.specular = this.color_( value );
 
                     break;
 
                 case 'ke':
 
                     // Emissive using RGB values
-                    params.emissive = new Color().fromArray( value ).convertSRGBToLinear();
+                    params.emissive = this.color_( value );
 
                     break;
 
@@ -469,6 +497,14 @@ class MaterialCreator {
                     // Bump texture map
 
                     setMapForType('bumpMap', value);
+
+                    break;
+
+                case 'disp':
+
+                    // Displacement texture map
+
+                    setMapForType('displacementMap', value);
 
                     break;
 
@@ -553,6 +589,16 @@ class MaterialCreator {
 
         }
 
+        pos = items.indexOf('-mm');
+
+        if (pos >= 0) {
+
+            matParams.displacementBias = parseFloat(items[pos + 1]);
+            matParams.displacementScale = parseFloat(items[pos + 2]);
+            items.splice(pos, 3);
+
+        }
+
         pos = items.indexOf('-s');
 
         if (pos >= 0) {
@@ -584,6 +630,8 @@ class MaterialCreator {
         if (loader === null) {
 
             loader = new TextureLoader(manager);
+            loader.setPriority(this.priority);
+            loader.setCache(this.cache);
 
         }
 

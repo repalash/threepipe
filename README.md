@@ -550,6 +550,7 @@ Many features will be added but the core API will not change significantly in fu
   - [VignettePlugin](https://threepipe.org/plugin/VignettePlugin.html) - Add Vignette effect  by patching the final screen pass
   - [ChromaticAberrationPlugin](https://threepipe.org/plugin/ChromaticAberrationPlugin.html) - Add [Chromatic Aberration](https://en.wikipedia.org/wiki/Chromatic_aberration) effect  by patching the final screen pass
   - [FilmicGrainPlugin](https://threepipe.org/plugin/FilmicGrainPlugin.html) - Add [Filmic Grain](https://en.wikipedia.org/wiki/Film_grain) effect  by patching the final screen pass
+  - [LUTPlugin](https://threepipe.org/plugin/LUTPlugin.html) - Color-grade with up to 3 `.cube` 3D LUTs, with per-material slot selection via GBuffer flags
   - [NoiseBumpMaterialPlugin](https://threepipe.org/plugin/NoiseBumpMaterialPlugin.html) - Sparkle Bump/Noise Bump material extension for PhysicalMaterial
   - [CustomBumpMapPlugin](https://threepipe.org/plugin/CustomBumpMapPlugin.html) - Adds multiple bump map support and bicubic filtering material extension for PhysicalMaterial
   - [ClearcoatTintPlugin](https://threepipe.org/plugin/ClearcoatTintPlugin.html) - Clearcoat Tint material extension for PhysicalMaterial
@@ -600,6 +601,7 @@ Many features will be added but the core API will not change significantly in fu
   - [@threepipe/plugin-r3f](https://threepipe.org/package/plugin-r3f.html) - React Three Fiber integration. Provides React components for declarative 3D experiences with ThreePipe viewer context
   - [@threepipe/plugin-troika-text](https://threepipe.org/package/plugin-troika-text.html) - [troika-three-text](https://protectwise.github.io/troika/troika-three-text/) integration plugin that provides high performance SDF Text
   - [@threepipe/plugin-annotations](https://threepipe.org/package/plugin-annotations.html) - 3D annotations (hotspots): numbered markers on objects with a title, a text and a camera view, saved in the scene
+  - [@threepipe/rapier](https://threepipe.org/package/rapier.html) - [Rapier](https://rapier.rs) physics for three.js scenes and a threepipe plugin with body and collider components
 
 ## Documentation
 

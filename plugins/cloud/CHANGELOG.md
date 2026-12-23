@@ -8,7 +8,10 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 ## [Unreleased]
 
-No changes to the plugin: only the version and the `threepipe` peer range, which allows the r177 lane builds.
+### Changed
+
+- `drive.save` and `drive.saveFolder` save files up to 1 GB: a file over 90 MB goes up in parts of 50 MB (threepipe cloud's
+  part uploads), with the same answer as before.
 
 ## [0.1.0] - 2026-12-01
 

@@ -315,6 +315,44 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
             isNonRelativeUrl(map.userData.rootPath)
 
         const externalImage = hasRootPath && !this.options.exporterOptions.embedUrlImages
+
+        // Fast path: preserved source bytes available — emit them directly and skip
+        // three.js's canvas re-encode (`ctx.drawImage` + `canvas.toBlob`). Deterministic
+        // across runs/Chromium builds, preserves original quality, avoids GPU readback.
+        // Only used when we're actually going to embed image bytes in the GLB —
+        // if the user asked for URL-reference export, fall through to the existing
+        // rootPath handling below.
+        // Also only when the source bytes are what the canvas would produce - the canvas path
+        // flips the pixels of flipY textures and resizes images larger than maxTextureSize.
+        const srcBuf = (map.source as any)?._sourceImgBuffer as ArrayBuffer | Uint8Array<ArrayBuffer> | undefined
+        const fastMimeOk = mimeType === 'image/jpeg' || mimeType === 'image/png' || mimeType === 'image/jpg'
+        const maxSize = this.options.maxTextureSize ?? Infinity
+        const image = map.image as {width: number, height: number} | undefined
+        const sameAsCanvas = !map.flipY && !!image && image.width <= maxSize && image.height <= maxSize
+        if (srcBuf && fastMimeOk && sameAsCanvas && !externalImage && !map.isRenderTargetTexture) {
+            if (!json.textures) json.textures = []
+            const fastMime = mimeType === 'image/jpg' ? 'image/jpeg' : mimeType
+            const blob = new Blob([srcBuf], {type: fastMime})
+            const sourceIndex = this.processImageBlob(blob, map)
+            const textureDef: any = {
+                sampler: this.processSampler(map),
+                source: sourceIndex,
+            }
+            if (map.name) textureDef.name = map.name
+            await this._invokeAllAsync(async(ext) => {
+                ext.writeTexture && await ext.writeTexture(map, textureDef)
+            })
+            const index = json.textures.push(textureDef) - 1
+            cache.textures.set(map, index)
+            const imageDef = json.images ? json.images[sourceIndex] : null
+            if (imageDef) {
+                if (!imageDef.extras) imageDef.extras = {}
+                if (map.source) imageDef.extras.uuid = map.source.uuid
+                imageDef.extras.t_uuid = map.uuid
+            }
+            return index
+        }
+
         if (externalImage) {
             if (srcData) { // handled below in GLTFWriter2.processImage
                 // todo make sure its only Texture, check for svg etc

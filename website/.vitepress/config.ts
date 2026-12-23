@@ -45,6 +45,7 @@ export default defineConfig({
           {text: 'UI Configuration', link: 'guide/ui-config'},
           {text: 'Serialization', link: 'guide/serialization'},
           {text: 'Plugin System', link: 'guide/plugin-system'},
+          {text: 'Physics', link: 'guide/physics'},
           {text: 'Material Extension', link: 'guide/material-extension'},
           {text: 'Screen Pass Shaders', link: 'guide/screen-pass'},
         ]
@@ -83,6 +84,8 @@ export default defineConfig({
               {text: 'KTXLoadPlugin', link: 'plugin/KTXLoadPlugin'},
               {text: 'USDZLoadPlugin', link: 'plugin/USDZLoadPlugin'},
               {text: 'GLTFMeshOptDecodePlugin', link: 'plugin/GLTFMeshOptDecodePlugin'},
+              {text: 'LUTCubeLoader2', link: 'plugin/LUTCubeLoader2'},
+              {text: 'TextureLoader2', link: 'plugin/TextureLoader2'},
             ],
           },
           {
@@ -92,6 +95,7 @@ export default defineConfig({
               {text: 'VignettePlugin', link: 'plugin/VignettePlugin'},
               {text: 'ChromaticAberrationPlugin', link: 'plugin/ChromaticAberrationPlugin'},
               {text: 'FilmicGrainPlugin', link: 'plugin/FilmicGrainPlugin'},
+              {text: 'LUTPlugin', link: 'plugin/LUTPlugin'},
             ],
           },
           {
@@ -121,6 +125,9 @@ export default defineConfig({
               {text: 'DepthOfFieldPlugin', link: 'plugin/DepthOfFieldPlugin'},
               {text: 'SSGIPlugin (Screen Space Global Illumination)', link: 'plugin/SSGIPlugin'},
               {text: 'AnisotropyPlugin', link: 'plugin/AnisotropyPlugin'},
+              {text: 'TriplanarUVMappingPlugin', link: 'plugin/TriplanarUVMappingPlugin'},
+              {text: 'ThinFilmLayerPlugin', link: 'plugin/ThinFilmLayerPlugin'},
+              {text: 'LayeredMaterialPlugin', link: 'plugin/LayeredMaterialPlugin'},
               {text: 'AdvancedGroundPlugin', link: 'plugin/AdvancedGroundPlugin'},
               {text: 'OutlinePlugin', link: 'plugin/OutlinePlugin'},
               {text: 'WatchHandsPlugin', link: 'plugin/WatchHandsPlugin'},
@@ -247,6 +254,8 @@ export default defineConfig({
           {text: 'React Three Fiber (r3f)', link: 'package/plugin-r3f'},
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
+          {text: 'Rapier Physics', link: 'package/rapier'},
+          {text: 'Cannon Physics', link: 'package/cannon'},
         ]
       },
     ],

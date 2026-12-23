@@ -1058,9 +1058,9 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             //     return this
             // }
 
-            // Note - by default unregister need to be false.
-            dispose(unregister = false) {
-                if (unregister === true) disposeTarget(this, true)
+            // untrack needs to be false by default: three.js calls dispose() in setSize(), so a resize would untrack the target
+            dispose(untrack = false) {
+                if (untrack === true) disposeTarget(this, true)
                 else super.dispose()
             }
 

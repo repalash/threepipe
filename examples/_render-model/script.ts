@@ -69,6 +69,12 @@ const rootMotion = query.get('rootMotion') ?? 'none'
 const MAX_CLIP_SECONDS = 8 // as long as an animated model's turntable at most
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
 const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1], material: [0, 0.35, 1]}
+/**
+ * A model that lies flat (its height under FLAT of its width: a rug, a plank, food on a plate, a decal) is seen from above,
+ * about 45 degrees down, instead of the model direction's 14 degrees, which shows it edge-on
+ */
+const FLAT = 0.2
+const FLAT_DIRECTION = [1, 1.8, 1.5]
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
 // Parts named in ballHide (material or node names, comma separated) are hidden (a floor, a second variant)
 // environment: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
@@ -428,8 +434,10 @@ async function render() {
         viewer.scene.updateMatrixWorld(true)
         if (kind === 'material' && ball) await frameBall(viewer, model, BALL_MARGIN)
         else {
-            const center = viewer.scene.getBounds(true).getCenter(new Vector3())
-            camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
+            const bounds = viewer.scene.getBounds(true)
+            const center = bounds.getCenter(new Vector3()), extent = bounds.getSize(new Vector3())
+            const flat = kind === 'model' && extent.y < FLAT * Math.max(extent.x, extent.z)
+            camera.position.fromArray(flat ? FLAT_DIRECTION : DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
             camera.target.copy(center)
             camera.setDirty()
             await viewer.fitToView(undefined, FIT, 0.1)
@@ -490,8 +498,7 @@ async function render() {
         const seconds = animated ? Math.min(8, Math.max(videoSeconds, clipSeconds)) : videoSeconds
         if (studioKey) {
             // a material: the camera stays and the light turns around the ball (the HDRI and the key light together),
-            // so the highlights sweep over the maps (Palash, 2026-12-05: "light rotate is a good idea, we can render
-            // video with that instead of turntable for mats"). A full turn by default (Palash, 2026-12-07: "Full turn");
+            // so the highlights sweep over the maps. A full turn by default;
             // `lightTurn=<degrees>` below 360 swings the light that far to each side and back instead (the backdrop, lit
             // by the same light, then stays bright). Both loop.
             // The swing slows at its ends like a pendulum (`lightSwing=sine`, default) or keeps one speed and turns back at

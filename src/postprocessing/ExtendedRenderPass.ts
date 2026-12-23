@@ -1,16 +1,23 @@
 import {IPipelinePass} from './Pass'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {
+    AddEquation,
     Box2,
     Color,
+    CustomBlending,
     HalfFloatType,
     LinearFilter,
     Material,
+    NoBlending,
     NoColorSpace,
+    NormalBlending,
+    OneFactor,
     RenderTarget,
     RGBAFormat,
+    SrcAlphaFactor,
     UnsignedByteType,
     WebGLRenderTarget,
+    ZeroFactor,
 } from 'three'
 import {generateUiConfig, UiObjectConfig, uiToggle} from 'uiconfig.js'
 import {serialize} from 'ts-browser-helpers'
@@ -42,6 +49,35 @@ export interface TransmissionRenderHook {
      * renderer's render target and scissor: the caller restores them before the object is drawn.
      */
     renderTransmission?(renderer: IWebGLRenderer, draw: () => void, sceneSoFar: (rect: Box2) => WebGLRenderTarget): void
+}
+
+/**
+ * Runs `draw`, which draws objects into `target`, a layer that is composited as premultiplied colour.
+ *
+ * Blending multiplies the colour of an object by its alpha. three.js turns it off for `NoBlending`, and for
+ * `NormalBlending` with `transparent: false` (a transmissive material, like a ground with some transmission that fades
+ * out at its edges). These are written as they are, so with an alpha below 1 they would be added to the layer below with
+ * their full colour. They are written multiplied by their alpha here, and still replace what is in `target`.
+ *
+ * Nothing changes on the materials, and not for what is drawn to other targets meanwhile (like a planar reflection).
+ */
+function premultiplyUnblended(renderer: IWebGLRenderer, target: IRenderTarget, draw: () => void) {
+    const state = renderer.state
+    const setMaterial = state.setMaterial
+    // the types miss the blend colour and alpha
+    const setBlending = state.setBlending as (...args: any[]) => void
+    state.setMaterial = (...args) => {
+        setMaterial.apply(state, args)
+        const material = args[0]
+        const unblended = material.blending === NoBlending || material.blending === NormalBlending && !material.transparent
+        if (!unblended || material.premultipliedAlpha || renderer.getRenderTarget() !== target as any) return
+        setBlending(CustomBlending, AddEquation, SrcAlphaFactor, ZeroFactor, AddEquation, OneFactor, ZeroFactor, material.blendColor, material.blendAlpha, false)
+    }
+    try {
+        draw()
+    } finally {
+        state.setMaterial = setMaterial
+    }
 }
 
 export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'render'> {
@@ -285,9 +321,9 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
 
             // readBuffer has data
 
-            renderFn = ()=> {
+            renderFn = ()=> premultiplyUnblended(renderer, this.transparentTarget, () => {
                 super.render(renderer, null, this.transparentTarget as any, deltaTime, maskActive, depthRenderBuffer)
-            }
+            })
 
             // Transparent
             {

@@ -1,5 +1,5 @@
 {
-    "about": "Blender's official demo scenes (blender.org/download/demo-files), in the samples bucket under blender/: the default file is a GLB exported by Blender 5.3's own glTF exporter (scripts/sample-assets/blender-export-glb.py), alt_files has the .blend compressed with zstd as Blender saves compressed files (scripts/sample-assets/blend-zstd.py; lossless, Blender 3.0+ opens it), the source's zip when the scene has its textures and linked files next to it, or blender.org's own download when the .blend is over 90 MB. Licences as the demo files page or the file's own text gives them (Palash, 2026-12-05: CC BY-SA is fine and our GLBs stay CC BY-SA; CC BY-ND allows sharing in any format). Same fields as preview-objects.json.",
+    "about": "Blender's official demo scenes (blender.org/download/demo-files), in the samples bucket under blender/: the default file is a GLB exported by Blender 5.3's own glTF exporter (scripts/sample-assets/blender-export-glb.py), alt_files has the .blend compressed with zstd as Blender saves compressed files (scripts/sample-assets/blend-zstd.py; lossless, Blender 3.0+ opens it), the source's zip when the scene has its textures and linked files next to it, or blender.org's own download when the .blend is over 90 MB. Licences as the demo files page or the file's own text gives them (CC BY-SA is fine and our GLBs stay CC BY-SA; CC BY-ND allows sharing in any format). Same fields as preview-objects.json.",
     "tag": "blender-demo",
     "assets": [
         {
@@ -410,7 +410,7 @@
                 }
             ],
             "license": null,
-            "license_note": "The file's README text: \"License: CC-BY-ND (only for sharing as a demo). Attribute to: Glenn Melenhorst http://www.glennmelenhorst.com\": CC BY-ND without a version. blender.org/download/demo-files: \"Mr. Elephant By Glenn Melenhorst\" (no licence on the page). No derivatives: the GLB is a format conversion and the .blend a lossless compression (Palash, 2026-12-05: \"cc by nd allows sharing in any format\"); nothing edited or shrunk.",
+            "license_note": "The file's README text: \"License: CC-BY-ND (only for sharing as a demo). Attribute to: Glenn Melenhorst http://www.glennmelenhorst.com\": CC BY-ND without a version. blender.org/download/demo-files: \"Mr. Elephant By Glenn Melenhorst\" (no licence on the page). No derivatives: the GLB is a format conversion and the .blend a lossless compression; nothing edited or shrunk.",
             "authors": [
                 "Glenn Melenhorst"
             ],

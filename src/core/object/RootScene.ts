@@ -755,13 +755,15 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
             }
         }
 
-        // some files have both for backwards compatibility, prefer environmentIntensity
-        if (json.environmentIntensity !== undefined && json.envMapIntensity !== undefined) {
-            json = {...json}
-            delete json.envMapIntensity
+        // legacy - envMapIntensity is environmentIntensity since three.js r163. Some files have both for backwards
+        // compatibility, prefer environmentIntensity
+        let data = json
+        if (json.envMapIntensity !== undefined) {
+            const {envMapIntensity, ...rest} = json
+            data = {...rest, environmentIntensity: rest.environmentIntensity ?? envMapIntensity}
         }
 
-        ThreeSerialization.Deserialize(json, this, meta, true)
+        ThreeSerialization.Deserialize(data, this, meta, true)
         json.environment = env
         return this
     }

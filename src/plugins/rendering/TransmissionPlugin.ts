@@ -459,7 +459,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         // also in a sorted frame: the glass whose chain is not refreshed reads it ({@link readsDenoised})
         if (chain && denoisePass) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
-            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
+            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0, viewer.scene.mainCamera)
         }
         return chain
     }

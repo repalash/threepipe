@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {DirectionalLight, DirectionalLightHelper2, Group, Scene, SpotLight, SpotLightHelper2, Vector3} from 'threepipe'
+import {DirectionalLight, DirectionalLightHelper2, Group, type Object3D, Scene, SpotLight, SpotLightHelper2, Vector3} from 'threepipe'
 
 // The widget's matrix is the light's matrixWorld. Since three.js r185 updateWorldMatrix (used by lookAt) recomputes a
 // world matrix only when matrixWorldNeedsUpdate is set, so a helper updated after its light moved (on the light's
@@ -19,7 +19,7 @@ describe('AHelperWidget', () => {
         light.position.set(0, 5, 0)
         parent.add(light, light.target)
         const helper = new DirectionalLightHelper2(light)
-        s.add(helper)
+        s.add(helper as Object3D)
         s.updateMatrixWorld()
         helper.update()
 
@@ -39,7 +39,7 @@ describe('AHelperWidget', () => {
         light.position.set(0, 5, 0)
         parent.add(light, light.target)
         const helper = new SpotLightHelper2(light)
-        s.add(helper)
+        s.add(helper as Object3D)
         s.updateMatrixWorld()
         helper.update()
 

@@ -4,6 +4,7 @@ import {ISerializedViewerConfig, ThreeViewer} from '../../viewer'
 import {Group, ImageUtils} from 'three'
 import {RGBEPNGLoader} from '../import/RGBEPNGLoader'
 import {SerializationMetaType, SerializationResourcesType} from '../../utils'
+import {isUntypedViewerConfig, untypedViewerConfigDefaults} from '../../utils/legacy'
 import {RootSceneImportResult} from '../IAssetImporter'
 import {halfFloatToRgbe} from '../../three'
 import {GLTFWriter2} from '../export'
@@ -44,6 +45,7 @@ export class GLTFViewerConfigExtension {
         const viewerConfig: ISerializedViewerConfig = {
             type: 'ThreeViewer',
             version: '0',
+            ...isUntypedViewerConfig(viewerConfig1) ? untypedViewerConfigDefaults : {}, // legacy
             plugins: [],
             assetType: 'config',
             ...viewerConfig1,

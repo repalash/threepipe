@@ -1,0 +1,414 @@
+{
+ "about": "Quaternius's packs (https://quaternius.com), from the zips Quaternius posted on OpenGameArt (the site's downloads are Google Drive folders). Licence per pack as OpenGameArt lists it: CC0, except three early packs under CC-BY-SA 3.0. Built by the quaternius group of build-catalog.mjs: one row per model, tagged kit:quaternius-<pack>.",
+ "kits": [
+  {
+   "kit": "4-trees-3-clouds-and-2-bushes",
+   "label": "4 Trees 3 Clouds and 2 Bushes",
+   "oga": "https://opengameart.org/content/4-trees-3-clouds-and-2-bushes",
+   "zip": "https://opengameart.org/sites/default/files/MoreNature.7z",
+   "license": "CC-BY-SA-3.0"
+  },
+  {
+   "kit": "5-low-poly-animals",
+   "label": "5 Low poly animals",
+   "oga": "https://opengameart.org/content/5-low-poly-animals",
+   "zip": "https://opengameart.org/sites/default/files/Animals%20Pack%20by%20Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "5-low-poly-trees",
+   "label": "5 low poly trees",
+   "oga": "https://opengameart.org/content/5-low-poly-trees",
+   "zip": "https://opengameart.org/sites/default/files/TreePack.7z",
+   "license": "CC-BY-SA-3.0"
+  },
+  {
+   "kit": "animated-animales-low-poly",
+   "label": "Animated Animales Low Poly",
+   "oga": "https://opengameart.org/content/animated-animales-low-poly",
+   "zip": "https://opengameart.org/sites/default/files/Animal%20Pack%20Vol.2%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "animated-characters-pack",
+   "label": "Animated Characters Pack",
+   "oga": "https://opengameart.org/content/animated-characters-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_animated_character_pack_by_quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "animated-fish",
+   "label": "Animated Fish",
+   "oga": "https://opengameart.org/content/animated-fish",
+   "zip": "https://opengameart.org/sites/default/files/Animated%20Fish%20Pack%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "animated-human-low-poly",
+   "label": "Animated Human Low Poly",
+   "oga": "https://opengameart.org/content/animated-human-low-poly",
+   "zip": "https://opengameart.org/sites/default/files/Animated%20Human%20by%20%40Quaternius_0.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "animated-lowpoly-robot",
+   "label": "Animated LowPoly Robot",
+   "oga": "https://opengameart.org/content/animated-lowpoly-robot",
+   "zip": "https://opengameart.org/sites/default/files/Animated%20Robot%20-%20Oct%202018.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "animated-mech-pack",
+   "label": "Animated Mech Pack",
+   "oga": "https://opengameart.org/content/animated-mech-pack",
+   "zip": "https://opengameart.org/sites/default/files/animated_mech_pack_-_march_2021.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "fantasy-low-poly-trees-and-bushes",
+   "label": "Fantasy Low Poly trees and bushes",
+   "oga": "https://opengameart.org/content/fantasy-low-poly-trees-and-bushes",
+   "zip": "https://opengameart.org/sites/default/files/Nature%20model%20pack_1.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "fantasy-props-megakit",
+   "label": "Fantasy Props MegaKit",
+   "oga": "https://opengameart.org/content/fantasy-props-megakit",
+   "zip": "https://opengameart.org/sites/default/files/fantasy_props_megakitstandard.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "furniture-low-poly",
+   "label": "Furniture Low Poly",
+   "oga": "https://opengameart.org/content/furniture-low-poly",
+   "zip": "https://opengameart.org/sites/default/files/Furniture%20Pack%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-animated-guns",
+   "label": "Low Poly Animated Guns",
+   "oga": "https://opengameart.org/content/low-poly-animated-guns",
+   "zip": "https://opengameart.org/sites/default/files/FPS%20Pack_0.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-cars-0",
+   "label": "Low poly Cars",
+   "oga": "https://opengameart.org/content/low-poly-cars-0",
+   "zip": "https://opengameart.org/sites/default/files/CarPack.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-desert-assets",
+   "label": "Low poly desert assets",
+   "oga": "https://opengameart.org/content/low-poly-desert-assets",
+   "zip": "https://opengameart.org/sites/default/files/DesertPack.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-food-pack",
+   "label": "Low Poly Food Pack",
+   "oga": "https://opengameart.org/content/low-poly-food-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_food_pack_by_quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-furniture-1",
+   "label": "Low poly furniture",
+   "oga": "https://opengameart.org/content/low-poly-furniture-1",
+   "zip": "https://opengameart.org/sites/default/files/Furniture%20pack%20Vol.2%20by%20Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-guns",
+   "label": "Low poly Guns",
+   "oga": "https://opengameart.org/content/low-poly-guns",
+   "zip": "https://opengameart.org/sites/default/files/GunPack%20Vol.1.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-guns-pack",
+   "label": "Low Poly Guns Pack",
+   "oga": "https://opengameart.org/content/low-poly-guns-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_gun_pack_by_quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-houses",
+   "label": "Low Poly Houses",
+   "oga": "https://opengameart.org/content/low-poly-houses",
+   "zip": "https://opengameart.org/sites/default/files/Suburban%20Pack%201.7z",
+   "license": "CC-BY-SA-3.0"
+  },
+  {
+   "kit": "low-poly-medieval-weapons",
+   "label": "Low poly medieval weapons",
+   "oga": "https://opengameart.org/content/low-poly-medieval-weapons",
+   "zip": "https://opengameart.org/sites/default/files/MedievalPack.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-nature-pack-1",
+   "label": "Low Poly Nature Pack",
+   "oga": "https://opengameart.org/content/low-poly-nature-pack-1",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_nature_pack_by_quaternius_1.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-pirate-pack",
+   "label": "Low poly pirate pack",
+   "oga": "https://opengameart.org/content/low-poly-pirate-pack",
+   "zip": "https://opengameart.org/sites/default/files/Pirate%20Pack%20by%20Quaternius%20-.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-rpg-pack",
+   "label": "Low Poly RPG Pack",
+   "oga": "https://opengameart.org/content/low-poly-rpg-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_rpg_items_pack_by_quaternius_0.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-space-assets",
+   "label": "Low poly space assets",
+   "oga": "https://opengameart.org/content/low-poly-space-assets",
+   "zip": "https://opengameart.org/sites/default/files/SpacePack.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "low-poly-spaceships",
+   "label": "Low poly spaceships",
+   "oga": "https://opengameart.org/content/low-poly-spaceships",
+   "zip": "https://opengameart.org/sites/default/files/Spaceship%20Pack%20by%20Quaternius.7z",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-animated-farm-animal-pack",
+   "label": "LowPoly Animated Farm Animal Pack",
+   "oga": "https://opengameart.org/content/lowpoly-animated-farm-animal-pack",
+   "zip": "https://opengameart.org/sites/default/files/Farm%20Animals%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-animated-knight",
+   "label": "LowPoly Animated Knight",
+   "oga": "https://opengameart.org/content/lowpoly-animated-knight",
+   "zip": "https://opengameart.org/sites/default/files/Knight%20Character%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-animated-monsters",
+   "label": "LowPoly Animated Monsters",
+   "oga": "https://opengameart.org/content/lowpoly-animated-monsters",
+   "zip": "https://opengameart.org/sites/default/files/Animated%20Monster%20Pack%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-buildings",
+   "label": "LowPoly Buildings",
+   "oga": "https://opengameart.org/content/lowpoly-buildings",
+   "zip": "https://opengameart.org/sites/default/files/Buildings%20pack%20by%20%40Quaternius_0.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-buildings-pack",
+   "label": "LowPoly Buildings Pack",
+   "oga": "https://opengameart.org/content/lowpoly-buildings-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_textured_building_pack_by_quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-cars",
+   "label": "LowPoly Cars",
+   "oga": "https://opengameart.org/content/lowpoly-cars",
+   "zip": "https://opengameart.org/sites/default/files/Car%20Pack.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-crops-pack",
+   "label": "LowPoly Crops Pack",
+   "oga": "https://opengameart.org/content/lowpoly-crops-pack",
+   "zip": "https://opengameart.org/sites/default/files/nature_crops_pack_by_quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-house-interior-pack",
+   "label": "LowPoly House Interior Pack",
+   "oga": "https://opengameart.org/content/lowpoly-house-interior-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_house_interior_pack_-_june_2020.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-medieval-buildings",
+   "label": "LowPoly Medieval Buildings",
+   "oga": "https://opengameart.org/content/lowpoly-medieval-buildings",
+   "zip": "https://opengameart.org/sites/default/files/Modular%20Medieval%20Pack%20by%20%40Quaternius_0.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-medieval-village-pack",
+   "label": "LowPoly Medieval Village Pack",
+   "oga": "https://opengameart.org/content/lowpoly-medieval-village-pack",
+   "zip": "https://opengameart.org/sites/default/files/medieval_village_pack_-_dec_2020.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-medieval-weapons",
+   "label": "LowPoly Medieval Weapons",
+   "oga": "https://opengameart.org/content/lowpoly-medieval-weapons",
+   "zip": "https://opengameart.org/sites/default/files/Medieval%20Weapons%20Pack%20-%20Sept%202018.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-modular-dungeon",
+   "label": "LowPoly Modular Dungeon",
+   "oga": "https://opengameart.org/content/lowpoly-modular-dungeon",
+   "zip": "https://opengameart.org/sites/default/files/Modular%20Dungeon%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-modular-dungeon-pack",
+   "label": "LowPoly Modular Dungeon Pack",
+   "oga": "https://opengameart.org/content/lowpoly-modular-dungeon-pack",
+   "zip": "https://opengameart.org/sites/default/files/Updated%20Modular%20Dungeon%20-%20May%202019.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-modular-sci-fi-environments",
+   "label": "LowPoly Modular Sci-Fi Environments",
+   "oga": "https://opengameart.org/content/lowpoly-modular-sci-fi-environments",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_modular_sci-fi_-_feb_2021.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-modular-street-pack",
+   "label": "LowPoly Modular Street Pack",
+   "oga": "https://opengameart.org/content/lowpoly-modular-street-pack",
+   "zip": "https://opengameart.org/sites/default/files/Street%20Pack%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-nature-pack",
+   "label": "LowPoly Nature Pack",
+   "oga": "https://opengameart.org/content/lowpoly-nature-pack",
+   "zip": "https://opengameart.org/sites/default/files/Nature%20pack%20vol.3.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-posed-humans",
+   "label": "LowPoly Posed Humans",
+   "oga": "https://opengameart.org/content/lowpoly-posed-humans",
+   "zip": "https://opengameart.org/sites/default/files/Posed%20Background%20Characters%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-public-transport",
+   "label": "LowPoly Public Transport",
+   "oga": "https://opengameart.org/content/lowpoly-public-transport",
+   "zip": "https://opengameart.org/sites/default/files/Public%20Transport_0.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-rpg",
+   "label": "LowPoly RPG",
+   "oga": "https://opengameart.org/content/lowpoly-rpg",
+   "zip": "https://opengameart.org/sites/default/files/RPG%20Pack.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-rpg-characters",
+   "label": "LowPoly RPG Characters",
+   "oga": "https://opengameart.org/content/lowpoly-rpg-characters",
+   "zip": "https://opengameart.org/sites/default/files/rpg_characters_-_nov_2020.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-ship-pack",
+   "label": "LowPoly Ship Pack",
+   "oga": "https://opengameart.org/content/lowpoly-ship-pack",
+   "zip": "https://opengameart.org/sites/default/files/Ships%20by%20%40Quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-spaceships-pack",
+   "label": "LowPoly Spaceships Pack",
+   "oga": "https://opengameart.org/content/lowpoly-spaceships-pack",
+   "zip": "https://opengameart.org/sites/default/files/ultimate_spaceships_-_may_2021.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-steampunk-turrets",
+   "label": "LowPoly Steampunk Turrets",
+   "oga": "https://opengameart.org/content/lowpoly-steampunk-turrets",
+   "zip": "https://opengameart.org/sites/default/files/turret_pack_by_quaternius.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-survival-pack",
+   "label": "LowPoly Survival Pack",
+   "oga": "https://opengameart.org/content/lowpoly-survival-pack",
+   "zip": "https://opengameart.org/sites/default/files/survival_pack_-_sept_2020.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "lowpoly-textured-trees",
+   "label": "LowPoly Textured Trees",
+   "oga": "https://opengameart.org/content/lowpoly-textured-trees",
+   "zip": "https://opengameart.org/sites/default/files/textured_stylized_trees_-_may_2020.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "medieval-village-megakit",
+   "label": "Medieval Village MegaKit",
+   "oga": "https://opengameart.org/content/medieval-village-megakit",
+   "zip": "https://opengameart.org/sites/default/files/medieval_village_megakitstandard.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "modular-sci-fi-megakit",
+   "label": "Modular Sci-Fi MegaKit",
+   "oga": "https://opengameart.org/content/modular-sci-fi-megakit",
+   "zip": "https://opengameart.org/sites/default/files/modular_scifi_megakitstandard.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "sci-fi-essentials-kit",
+   "label": "Sci-Fi Essentials Kit",
+   "oga": "https://opengameart.org/content/sci-fi-essentials-kit",
+   "license": "CC0-1.0",
+   "zips": [
+    "https://opengameart.org/sites/default/files/sci-fi_essentials_kit_models.zip",
+    "https://opengameart.org/sites/default/files/sci-fi_essentials_kit_textures.zip"
+   ]
+  },
+  {
+   "kit": "stylized-nature-megakit",
+   "label": "Stylized Nature MegaKit",
+   "oga": "https://opengameart.org/content/stylized-nature-megakit",
+   "zip": "https://opengameart.org/sites/default/files/stylized_nature_megakitstandard.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "textured-cute-monster-pack",
+   "label": "Textured Cute Monster Pack",
+   "oga": "https://opengameart.org/content/textured-cute-monster-pack",
+   "zip": "https://opengameart.org/sites/default/files/cute_animated_monsters_-_aug_2020.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "universal-animation-library",
+   "label": "Universal Animation Library",
+   "oga": "https://opengameart.org/content/universal-animation-library",
+   "zip": "https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip",
+   "license": "CC0-1.0"
+  },
+  {
+   "kit": "universal-animation-library-2",
+   "label": "Universal Animation Library 2",
+   "oga": "https://opengameart.org/content/universal-animation-library-2",
+   "zip": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+   "license": "CC0-1.0"
+  }
+ ]
+}

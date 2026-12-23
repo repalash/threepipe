@@ -3,7 +3,8 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex} from './env'
 import {assertScope, CloudUser, isStaff, requireUserAndScope, ScopeRow} from './auth'
-import {sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES, UPLOAD_MAX_BYTES} from './limits'
+import {sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES} from './limits'
+import {uploadSource} from './parts'
 import {purgeCache, scopeTag} from './cache'
 
 
@@ -20,6 +21,7 @@ const MIME: Record<string, string> = {
     ktx2: 'image/ktx2', woff2: 'font/woff2',
 }
 
+/** The Content-Type of a file: its extension's (MIME), else the one sent (not form or octet-stream), else octet-stream */
 export function contentTypeFor(path: string, given?: string | null): string {
     const ext = path.includes('.') ? path.split('.').pop()!.toLowerCase() : ''
     const type = given?.trim().toLowerCase()
@@ -44,7 +46,7 @@ function target(prefix: Prefix, segs: string[], c: Context<CloudEnv>): Target {
     switch (prefix) {
     case 's': {
         if (segs.length < 2) throw new HTTPException(400, {message: 's/<slug>/<file path>'})
-        // shares stay until deleted (Palash, 2026-12-04); a `?ttl=` from an older client is ignored
+        // shares stay until deleted; a `?ttl=` from an older client is ignored
         return {key: 's/' + segs.join('/'), scope: scopeOf(prefix, segs), expiresAt: null}
     }
     case 'b':
@@ -95,14 +97,6 @@ export async function putStreamed(bucket: R2Bucket, key: string, body: ReadableS
     }
     await Promise.all([piped, digested])
     return {stored, sha256: hex(await digest.digest), mismatch: false}
-}
-
-/** The size of an upload from its Content-Length, checked against the cap. */
-export function uploadSize(c: Context<CloudEnv>): number {
-    const size = Number(c.req.header('content-length'))
-    if (!Number.isInteger(size) || size <= 0) throw new HTTPException(411, {message: 'send the file as the request body, with Content-Length'})
-    if (size > UPLOAD_MAX_BYTES) throw new HTTPException(413, {message: `max ${sizeText(UPLOAD_MAX_BYTES)} per file`})
-    return size
 }
 
 /**
@@ -196,12 +190,11 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         const t = target(prefix, segs, c)
         // an a/ file's short hash (8 hex) is never an a/ folder's id (16 hex, src/assetFolders.ts): no folder to look for
         const {user, scopeRow} = await requireUserAndScope(c, t.scope)
-        const size = uploadSize(c)
+        const src = await uploadSource(c, user)
         assertScope(user)
         if (t.scope) await claimScope(c.env, t.scope, user, scopeRow)
-        const contentType = contentTypeFor(t.key, c.req.header('content-type'))
-        const body = c.req.raw.body
-        if (!body) throw new HTTPException(400, {message: 'empty body'})
+        // an a/ file never changes: its type is the extension's (MIME), not what its first uploader sent
+        const contentType = contentTypeFor(t.key, prefix === 'a' ? null : c.req.header('content-type'))
 
         if (prefix === 'a') {
             const existing = await c.env.CLOUD_BUCKET.head(t.key)
@@ -213,7 +206,8 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         }
 
         const onlyIf = prefix === 'a' ? new Headers({'if-none-match': '*'}) : await writeCondition(c, t.key)
-        const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, t.key, body, size, {
+        if (src.start) return c.json(await src.start())
+        const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, t.key, await src.body(), src.size, {
             httpMetadata: {contentType},
             customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}},
             ...t.sha256 ? {sha256: t.sha256} : {},
@@ -224,7 +218,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
 
         c.header('etag', stored.httpEtag)
-        return c.json({url: fileUrl(c, t.key), path: t.key, size, sha256, etag: stored.httpEtag, expires_at: t.expiresAt})
+        return c.json({url: fileUrl(c, t.key), path: t.key, size: src.size, sha256, etag: stored.httpEtag, expires_at: t.expiresAt})
     })
 
     // Many files in one request, like ij-share's folder upload: multipart/form-data, each part a file whose field name

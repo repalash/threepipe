@@ -19,7 +19,7 @@ credit, and counts to filter on (size, triangles); models also have turntable vi
 
 The catalog is an API you can query from any app, script or agent, with no key. It holds no files, only URLs: you
 find assets with a query, then load each file from its URL. Browse it at
-[cloud.threepipe.org/samples](https://cloud.threepipe.org/samples).
+[cloud.threepipe.org/catalog](https://cloud.threepipe.org/catalog).
 
 It holds about 4,700 assets (December 2026): 356 models (22 of them worlds), 1,440 environments, 2,919 materials and 2
 pages, and the 1,319 textures inside 210 of the models. More sources are being added.
@@ -31,16 +31,17 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
 
 - **Kind:** the viewer that shows it. Any format can be in any kind: the format only picks the loader.
 
-  | Kind | Viewer (on /samples) | Formats |
+  | Kind | Viewer (on /catalog) | Formats |
   |---|---|---|
   | `model` | a 3D view, with a generator's parameters when it has one | glb, gltf, fbx, obj, ply, stl, usdz, drc, 3dm, splats, 3D tiles, ... |
   | `material` | the material on a shader ball, with shapes and lights | a Poly Haven material glTF (`phmatgltf`), an ambientCG zip (`acgzip`) |
   | `environment` | the map around a chrome and a matte ball, with its exposure | hdr, exr, or an image: jpg, png, webp |
   | `texture` | the image | jpg, png, webp, ... |
   | `page` | the page in a frame, with a link to open it | html, md |
+  | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
-  `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, ... (`summary` lists
+  `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, `microsoft-rocketbox`, ... (`summary` lists
   them with their labels). The makers themselves are the `authors`.
 - **Tags:** what it is and what it has: `world`, `generator`, `demo`, `test`, `animated`, `transmission`, facets like
   `style:gothic` (below). What an asset is, a world or a generator, is a tag, not a kind.
@@ -83,7 +84,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture` or `page` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page` or `animation` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -250,8 +251,9 @@ Credit for a CC BY asset is the names of its `author`, `co-author` and `original
   `category:` (`tree`, `building`, `furniture`, `vehicle`, ...), `style:` (`cycladic`, `gothic`, `japanese`,
   `industrial`, ...), `setting:` (`coastal`, `forest`, `urban`, `interior`, ...), `era:` (`ancient`, `medieval`,
   `modern`, ...), `size:` (`tiny` under 0.3 m, `small` under 1.2 m, `medium` under 4 m, `large` under 20 m, `huge`),
-  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facet `rig:` (any
-  slug: the skeleton a model has and an animation is made for; a clip plays on the models with its rig tag). The procedural models and the
+  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facets `rig:` and `kit:` (any
+  slug: `rig:` the skeleton a model has and an animation is made for, a clip plays on the models with its rig tag; `kit:` the
+  kit a model is a piece of, e.g. `kit:kenney-city-kit-roads`). The procedural models and the
   avatars have them; the other assets follow. `tag=style:cycladic&tag=size:large` finds the large Cycladic ones, and
   `…/tags?prefix=style:` lists the styles in use. The values are a fixed list
   ([`facets.mjs`](https://github.com/repalash/threepipe/blob/master/scripts/sample-assets/facets.mjs); `…/tags` sends it
@@ -331,7 +333,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/parts?kind=texture&role=norm
 Each item has the part's fields with its `asset` (the key), and the asset's `asset_label`, `asset_kind`, `license`,
 `commercial` and `attribution`: the licence of a texture is its model's.
 
-## Environments, materials and procedural assets
+## Environments, materials, procedural assets and animations
 
 - **Environments** (`kind=environment`, the HDRIs): `url` is a 2k HDR (Poly Haven), or ambientCG's single EXR of
   1536 × 768 (its downloads are zips: every one is in `files`, `format: 'zip'`, `load_as: 'acgzip'`, with its 6144 ×
@@ -357,6 +359,31 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   `{url, sha256, chunks: [{url, sha256}], load_as, seed}` names the module and every module it imports, in an `a/`
   folder that never changes, so a page can load them with that integrity. The plugin is not in a threepipe release yet:
   until it is, load `url`, the baked GLB, which works in any viewer. A world (tag `world`) is a model like any other; the galleries of the worlds are pages.
+
+- **Animations** (`kind=animation`): a skeletal clip in a file of its own: the skeleton it was made on (no mesh) and the
+  clip. Its tracks bind by bone name, so any model with those bones plays it: the models with its `rig:` tag. Its
+  `preview_on` link names the model it was made on, which the viewer and the preview video play it on. `metadata` also has `rig`,
+  `duration`, `loop`, `root_motion` (`none`: in place; `xy`: the hips travel on the ground, `speed` in m/s; `xyz`: they
+  travel and change height, `turn_deg` for a turn) and `category`. Play one on a model:
+  ```ts
+  await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize() // the Rocketbox files are meshopt-compressed
+  viewer.addPluginSync(GLTFAnimationPlugin)
+  const clip = (await viewer.import(asset.url)).animations[0] // asset: kind animation
+  // the model of its preview_on link (`asset` read from …/catalog/assets/<source>/<name>), or any model with its rig: tag
+  const on = asset.links.uses.find(l => l.relation === 'preview_on').asset
+  const model = await viewer.import(`https://cloud.threepipe.org/api/v1/assets/${on}`, {fileExtension: 'glb'})
+  model.animations = [clip]
+  viewer.scene.addObject(model)
+  viewer.getPlugin(GLTFAnimationPlugin).playAnimation()
+  ```
+- **Microsoft Rocketbox** (`source=microsoft-rocketbox`, MIT): 115 avatars and 25 animals (`kind=model`, tags `avatar`,
+  `animal`) and 471 animations made on the avatars' two Biped rigs (tags `rig:rocketbox-female`, `rig:rocketbox-male`,
+  on the clips and on the avatars that play them: `kind=animation&tag=rig:rocketbox-female` and
+  `kind=model&tag=rig:rocketbox-female`). Each model has its levels of detail in `files` (`lod` 0 to 2, one skeleton:
+  any clip plays on any level), a 2048 px resolution, and for an avatar a file with all 175 face shapes (`variant:
+  'facial'`; the others keep ARKit's 52 and 15 visemes). An avatar's `metadata.rig.clips` says which rig's clips it
+  plays; a child plays its gender's, with the pelvis track scaled by `rig.clip_scale`. The files are in a/ folders of
+  threepipe cloud.
 
 Environments and materials are linked where their source hosts them (with CORS); their thumbnail is the source's own
 preview until threepipe's render of it replaces it.
@@ -418,8 +445,8 @@ A tool or a session that makes assets can publish them with a manifest in the ca
 like https://files.threepipe.org/p/ssgi-worlds/props/manifest.json): add it to a list in `scripts/sample-assets/lists`
 and run the steps below. Assets are added by the threepipe maintainers with the scripts in
 [`scripts/sample-assets`](https://github.com/repalash/threepipe/tree/master/scripts/sample-assets): they read the
-sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token.
-The steps are in its README. Only the admin token writes the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
+sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token or a staff member's key.
+The steps are in its README. Only the admin token and staff members' keys write the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
 tags and parts at once, checked: http(s) URLs, an SPDX licence, author objects, normalised tags and known facets;
 `DELETE /api/v1/catalog/assets/<source>/<name>`: an asset with its files, tags, parts and links); anyone reads it
 through the API above. A write may set `owner` (a user id; empty for the assets threepipe curates); later, users add their

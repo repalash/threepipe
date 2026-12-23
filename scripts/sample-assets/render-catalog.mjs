@@ -263,6 +263,13 @@ class SoftwareRenderer extends Error { constructor(renderer) { super(`software r
 let softwareRenderer = false
 const sizes = args['video-sizes'].split(',').map(Number)
 const frames = path.join(os.tmpdir(), `render-catalog-frames-${RUN}`)
+// this run's frame folders (and the alpha videos' scaled copies, <frames>-<size>) go when it ends, whatever ends it: a
+// failed last render or a stopped run left them in the temp folder (80 of them, 3.8 GB, filled a disk)
+const removeFrames = () => {
+    for (const f of fs.readdirSync(os.tmpdir())) if (f === path.basename(frames) || f.startsWith(path.basename(frames) + '-')) fs.rmSync(path.join(os.tmpdir(), f), {recursive: true, force: true})
+}
+process.on('exit', removeFrames)
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130))
 let done = 0
 const size = parseInt(args.size)
 // One tab for all models: closing a page restarts the server, so it stays open and goes to the next model.
