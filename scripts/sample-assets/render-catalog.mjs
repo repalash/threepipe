@@ -52,6 +52,7 @@ const {values: args} = parseArgs({options: {
     'allow-software': {type: 'boolean', default: false},
     ffmpeg: {type: 'string', default: 'ffmpeg'}, // one with libx264 and libvpx
     timeout: {type: 'string', default: '600'},
+    'page-settle': {type: 'string', default: '10'}, // a page: seconds after load before its still (a game's loading screen)
     pw: {type: 'string', default: '/tmp/pw'}, // Playwright of the server's version: npm i --prefix /tmp/pw playwright@<version>
     // materials on the studio's shader ball (examples/_render-model/studio.ts) instead of a plain sphere: the ball's file,
     // with its sphere as the part `Surface`; the material is tiled at its real size and also lies on a round mat
@@ -311,10 +312,48 @@ const RESTART_EVERY = 100
 /**
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
  * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
- * (the model its preview_on link names), from a fixed view. No renderer for a texture or a page yet:
- * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
+ * (the model its preview_on link names), from a fixed view; a page opened as a visitor sees it (renderPage). No
+ * renderer for a texture: it keeps its source's preview.
  */
-const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation'}
+const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation', page: 'page'}
+
+/**
+ * Whether a page lets another site frame it: no X-Frame-Options (DENY, SAMEORIGIN) and no CSP frame-ancestors that
+ * leaves out other origins. The catalog page shows a page that doesn't as its still and video (metadata.frame false)
+ */
+async function frameable(url) {
+    const res = await fetch(url, {redirect: 'follow', headers: {'user-agent': 'Mozilla/5.0 (catalog preview)'}}).catch(() => undefined)
+    if (!res) return undefined
+    await res.body?.cancel().catch(() => {})
+    if (/^(deny|sameorigin)/i.test(res.headers.get('x-frame-options') ?? '')) return false
+    const ancestors = /frame-ancestors([^;]*)/i.exec(res.headers.get('content-security-policy') ?? '')?.[1].trim()
+    return ancestors === undefined || /(^|\s)(\*|https:)(\s|$)/.test(ancestors)
+}
+
+/**
+ * A page's previews, as a visitor sees it: opened in the GPU browser at the stills' square size, a still after it has
+ * loaded and settled (--page-settle seconds: a game's loading screen), and with --video, a capture of it running (as
+ * many frames as a model's turntable, one screenshot each). It has its own background. Its metadata.frame says whether
+ * the catalog page can frame it.
+ */
+async function renderPage(row, dir) {
+    const m = JSON.parse(row.metadata ?? '{}')
+    const can = await frameable(row.url)
+    if (can !== undefined) m.frame = can
+    row.metadata = JSON.stringify(m)
+    await page.goto(row.url, {waitUntil: 'load', timeout: 120_000})
+    await page.waitForTimeout(parseFloat(args['page-settle']) * 1000)
+    const still = await page.screenshot({type: 'png'})
+    for (const t of THUMBS) await sharp(still).resize(t, t, {fit: 'cover', kernel: 'lanczos3'}).webp({quality: 85}).toFile(path.join(dir, `thumb-${t}.webp`))
+    const count = Math.round(parseFloat(args.video) * FRAME_RATE)
+    for (let i = 1; i <= count; i++) {
+        await page.screenshot({type: 'png', path: path.join(frames, `frame_${String(i).padStart(5, '0')}.png`)})
+        await page.waitForTimeout(1000 / FRAME_RATE)
+    }
+    if (count) encodeVideos(frames, dir, sizes, true)
+    await page.goto('about:blank') // a game keeps running (and playing sound) otherwise
+    return {frames: count, hasBackground: true}
+}
 const renderKind = row => RENDERERS[row.kind]
 const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
 // the dev server serving the page stopped: every asset after it would fail, so the run ends (rerun it, it continues)
@@ -340,6 +379,21 @@ for (const row of catalog.rows) {
     for (let attempt = 1; ; attempt++) {
         const start = Date.now()
         try {
+            if (kind === 'page') {
+                fs.rmSync(frames, {recursive: true, force: true})
+                fs.mkdirSync(frames, {recursive: true})
+                const result = await renderPage(row, dir)
+                fs.rmSync(frames, {recursive: true, force: true})
+                const made = renderedNames(sizes, result.frames, true, false)
+                for (const name of staleFiles(dir, made, !!result.frames)) fs.rmSync(path.join(dir, name))
+                fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, at: new Date().toISOString(), page: true}))
+                setUrls(row, dir)
+                console.log(`${row.name}: page ${((Date.now() - start) / 1000).toFixed(1)} s, ${result.frames} frames, frame ${JSON.parse(row.metadata).frame}`)
+                fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
+                done++
+                refusedInARow = 0
+                break
+            }
             // a file already in the bucket, or one in the folder to upload
             const {views, animations, play, files} = JSON.parse(row.metadata ?? '{}')
             // the extension to load it as, when its URL's own doesn't pick the loader

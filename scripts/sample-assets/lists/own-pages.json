@@ -1,0 +1,396 @@
+{
+ "about": "threepipe's own games, demos and apps as pages (kind page: shown in a frame, or their still and video when the site refuses one). Palash's projects count as MIT for the catalog (2026-12-23); Motion Bricks is Apache-2.0 (its repo; NVIDIA's model under the NVIDIA Open Model Agreement). Source threepipe.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "lighting-courtyard",
+   "label": "Lighting scene: Courtyard",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/courtyard.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/courtyard.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-courtyard-sky",
+   "label": "Lighting scene: Courtyard against the sky",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/courtyard-sky.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/courtyard-sky.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-window-room",
+   "label": "Lighting scene: Room lit through a window",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/window-room.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/window-room.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-night-room",
+   "label": "Lighting scene: Night room",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/night-room.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/night-room.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-reflections",
+   "label": "Lighting scene: Reflection test",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/reflections.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/reflections.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-slab",
+   "label": "Lighting scene: Box and sphere on a slab",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/slab.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/slab.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-arena",
+   "label": "Wreck Arena",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/wreck-arena/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "game",
+    "demo",
+    "vehicle",
+    "physics",
+    "webgi"
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks",
+   "label": "Peaks: a hill-climb racer",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "game",
+    "demo",
+    "vehicle",
+    "physics",
+    "procedural",
+    "webgi"
+   ],
+   "wip": "loads to a blank page: its release-2 bundle (2026-11-13) predates threepipe c3c6c5275, so reading window.caches throws in files.threepipe.org's sandbox; to rebuild on current threepipe"
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-editor",
+   "label": "Lighting editor (SSGI): Lighting That Feels Just Right",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/courtyard.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor",
+   "tags": [
+    "app",
+    "tool",
+    "demo",
+    "lighting",
+    "webgi"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/lighting-courtyard"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-courtyard-sky"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-window-room"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-night-room"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-reflections"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-slab"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "miniature-worlds",
+   "label": "Miniature worlds",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/miniature-worlds/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/miniature-worlds/",
+   "tags": [
+    "demo",
+    "procedural",
+    "world"
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks",
+   "label": "Motion Bricks for three.js",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "ai"
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-city",
+   "label": "Motion Bricks: white city",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/city/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "ai"
+   ]
+  }
+ ],
+ "source": "threepipe"
+}

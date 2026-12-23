@@ -1438,11 +1438,12 @@ async function* lists() {
             const dir = path.join(args.src, 'lists', folder, slugOf(name))
             let file, extra = [], sourceZip
             // a glTF already in our bucket (link): read where it is, like the bucket set
-            if (a.link && /\.(glb|gltf)$/i.test(a.url)) {
+            // its path, not a query (an editor page's ?m=scene.glb)
+            if (a.link && a.kind !== 'page' && /\.(glb|gltf)$/i.test(new URL(a.url).pathname)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
-                    links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, markers: markersOf(a),
+                    links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }
@@ -1471,7 +1472,7 @@ async function* lists() {
                 kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                 license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url ?? a.zip,
                 // copy: 'entry': the entry alone is the asset's file (one texture of a pack's zip), not the source's whole zip
-                links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
+                links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
                 // a texture is its own image: its thumbnail is made from it (sourceThumbnail)
@@ -1581,7 +1582,8 @@ async function sourceThumbnail(image, previews) {
 }
 
 function addOther(m, fields) {
-    const format = formatOf(m.file)
+    // a page whose URL names no file (https://site/game/): the document it serves, html
+    const format = formatOf(m.file) || (m.kind === 'page' ? 'html' : '')
     const root = path.basename(m.file)
     const srcDir = path.dirname(m.file)
     const all = [root, ...m.extra]
@@ -2031,7 +2033,8 @@ for (const [group, list] of Object.entries(groups)) {
                 continue
             }
             // a linked zip is classified by the file in it (read), and published at its own url (file)
-            if (!/\.(glb|gltf)$/i.test(read ?? file)) {
+            // a page is never read as a model, whatever its URL ends with (an editor's ?m=scene.glb)
+            if (m.kind === 'page' || !/\.(glb|gltf)$/i.test(read ?? file)) {
                 const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
                 if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
                 rows.push(row)
