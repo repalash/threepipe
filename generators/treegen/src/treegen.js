@@ -10,9 +10,11 @@
 // PhysicalMaterial with the same maps and values, without the patches, as the library's own GLB export does.
 // treegen-src/: the library's src (the build's alias; bake.mjs resolves it the same way in Node)
 import {createTree} from 'treegen-src/tree.js'
-import {limits, options, plantLimits, rules} from 'treegen-src/rules.js'
+import {options, plantLimits, rules} from 'treegen-src/rules.js'
 import {assetCatalog} from 'treegen-src/catalog.js'
 import {isCard, plantKind, plantVariants} from 'treegen-src/plants/catalog.js'
+import {isRock, rockVariants} from 'treegen-src/rocks/catalog.js'
+import {isNature, nature, natureVariants} from 'treegen-src/nature/catalog.js'
 import labels from '../labels.json' with {type: 'json'}
 import {slugOf} from './slug.mjs'
 
@@ -33,17 +35,28 @@ const SKIP = new Set(['species', 'seed', 'asset', 'leafSource', 'barkSource', 'r
 const presetOf = name => assetCatalog.find(a => a.name === name)
 
 /**
+ * The variant field of a preset and its choices, as rules() checks them: rocks (rockRules: natural, fractured, worn,
+ * polished) and the nature presets (natureRecipe: by their kind) have their own; a plant its kind's; a tree its habit
+ */
+function variantsOf(name) {
+    if (isRock(name)) return ['variant', rockVariants]
+    if (isNature(name)) return ['variant', natureVariants[nature[name].kind]]
+    const kind = plantKind[name]
+    if (kind && kind !== 'tree' && plantVariants[kind]) return ['variant', plantVariants[kind]]
+    return ['habit', options.habit]
+}
+
+/**
  * The documented parameters of a preset: the fields of its resolved recipe that rules() takes back, each with the range
- * rules() clamps it to for this preset (plantLimits: some kinds have their own) or its choices. A field whose preset value
- * is outside that range is left out: given back, rules() would clamp it and change the preset
+ * rules() clamps it to for this preset (plantLimits: rocks, the nature presets and some plant kinds have their own) or its
+ * choices. A field whose preset value is outside that range is left out: given back, rules() would clamp it and change
+ * the preset
  */
 function paramsOf(name, recipe) {
     const params = {}
-    // the variant first: a tree's habit (sapling, old, dead, snow…), another plant's variant of its kind
-    const kind = plantKind[name]
-    const variantKey = kind && plantVariants[kind] && kind !== 'tree' ? 'variant' : 'habit'
-    const variants = variantKey === 'habit' ? options.habit : plantVariants[kind]
-    if (variants?.length) params[variantKey] = {type: 'string', label: 'Variant', default: recipe[variantKey] ?? variants[0], options: [...variants], group: 'shape',
+    // the variant first: a tree's habit (sapling, old, dead, snow…), another asset's variant of its kind
+    const [variantKey, variants] = variantsOf(name)
+    if (variants?.length && (variantKey === 'habit' || variantKey in recipe)) params[variantKey] = {type: 'string', label: 'Variant', default: recipe[variantKey] ?? variants[0], options: [...variants], group: 'shape',
         doc: 'The form of the plant: natural, young or old, weathered, seasonal, damaged'}
     if (options.detail) params.detail = {type: 'string', label: 'Detail', default: isCard(name) ? 'closeup' : recipe.detail ?? 'balanced', options: [...options.detail], group: 'shape',
         doc: 'balanced: the default mesh; closeup: more geometry (and a full mesh for grasses, flowers, crops and ferns, which are cards otherwise)'}
@@ -51,8 +64,9 @@ function paramsOf(name, recipe) {
         if (SKIP.has(key) || key in params || value === null || value === undefined) continue
         const l = labels[key] ?? {}
         const base = {label: l.label ?? words(key), group: key === 'height' || key === 'radius' ? 'shape' : sectionOf(key)}
-        if (typeof value === 'number' && Object.hasOwn(limits, key)) {
-            const range = plantLimits(name, key) ?? limits[key]
+        if (typeof value === 'number') {
+            // this preset's range (a rock's width, a cactus's spread…); none: rules() doesn't take the field back
+            const range = plantLimits(name, key)
             if (!range || value < range[0] || value > range[1]) continue
             const [min, max] = range
             const step = l.step ?? (Number.isInteger(value) && Number.isInteger(min) && Number.isInteger(max) && max - min > 4 ? 1 : 0.01)
@@ -77,6 +91,8 @@ function toPhysical(T, m) {
         emissiveIntensity: m.emissiveIntensity, alphaMap: m.alphaMap, transparent: m.transparent, opacity: m.opacity,
         alphaTest: m.alphaTest, alphaToCoverage: m.alphaToCoverage, side: m.side, vertexColors: m.vertexColors,
         flatShading: m.flatShading, toneMapped: m.toneMapped,
+        // the render state setLeafOpacity sets for blended foliage (leafOpacity < 1): no depth writes, one pass, hidden at 0
+        depthWrite: m.depthWrite, forceSinglePass: m.forceSinglePass, visible: m.visible,
     })
     m.dispose() // its textures stay: the new material has them
     return p
