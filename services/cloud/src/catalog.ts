@@ -5,7 +5,7 @@ import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {
-    ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
+    ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
     LinkFile, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, VARIANT,
 } from './catalogRules'
 
@@ -632,6 +632,8 @@ function checkAsset(a: unknown, i: number, generatorFolders?: string[]): AssetIn
     if (isObject(a.metadata) && 'preview_model' in a.metadata) throw at('metadata.preview_model: the model is a preview_on link now (links: [{relation: \'preview_on\', asset}])')
     const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined, generatorFolders)
     if (generator) throw at(generator)
+    const resource = resourceProblem(a.kind, isObject(a.metadata) ? a.metadata.resource : undefined)
+    if (resource) throw at(resource)
     if (a.created !== undefined && !(typeof a.created === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(a.created))) throw at('created: YYYY-MM-DD HH:MM:SS')
     const filesIn = a.files ?? []
     if (!Array.isArray(filesIn) || !filesIn.length || filesIn.length > 100) throw at('files: 1 to 100, one of them the default (is_default: true, its url the asset\'s url)')

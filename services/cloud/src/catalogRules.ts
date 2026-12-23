@@ -17,11 +17,14 @@ import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
  *   material     a material on the shader ball
  *   environment  what lights a scene and stands behind it: hdr, exr, or an image (jpg, png, webp)
  *   texture      an image
- *   page         an html or md page, framed, with a link to it
+ *   page         something you open and use on the web, framed (a game, a demo, an app, a tool, a gallery: tags say
+ *                which), with a link to it; a site that refuses a frame shows its still and video
+ *   link         something you read or watch that the catalog doesn't show itself (a book, a paper, a tutorial, a course,
+ *                an article, a video, a talk, a repo): a card with its cover, its `metadata.resource` and a link to it
  *   animation    a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag, and one
  *                `preview_on` link names the model its preview uses (any model with the clip's bone names plays it)
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**
@@ -198,6 +201,31 @@ export const GENERATOR_FOLDERS = [
     // (2026-12-14, every model returned update): no row uses it since the switch of 2026-12-18
     '3b718d36386fb195',
 ]
+
+/** What a link is (its `metadata.resource.type`); the same word is its tag */
+export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool'] as const
+
+/**
+ * What is wrong with an asset's metadata.resource, or '': what a `link` is, {type, year?, publisher?, isbn?, doi?,
+ * cost?, language?}: a link must have one, nothing else may
+ */
+export function resourceProblem(kind: unknown, r: unknown): string {
+    if (kind !== 'link') return r === undefined || r === null ? '' : 'metadata.resource: only a link has one'
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return `metadata.resource: a link needs {type: one of ${RESOURCE_TYPES.join(', ')}, year?, publisher?, isbn?, doi?, cost?, language?}`
+    const o = r as Record<string, unknown>
+    const known = ['type', 'year', 'publisher', 'isbn', 'doi', 'cost', 'language']
+    const other = Object.keys(o).find(k => !known.includes(k))
+    if (other) return `metadata.resource.${other}: not a field (${known.join(', ')})`
+    if (!(RESOURCE_TYPES as readonly unknown[]).includes(o.type)) return `metadata.resource.type: one of ${RESOURCE_TYPES.join(', ')}`
+    if (o.year !== undefined && !(Number.isInteger(o.year) && (o.year as number) >= 1000 && (o.year as number) <= 3000)) return 'metadata.resource.year: a year'
+    const text = (k: string, max: number) => o[k] === undefined || typeof o[k] === 'string' && (o[k] as string).length > 0 && (o[k] as string).length <= max
+    if (!text('publisher', 200)) return 'metadata.resource.publisher: text, up to 200 characters'
+    if (o.isbn !== undefined && !(typeof o.isbn === 'string' && /^(97[89])?\d{9}[\dX]$/.test(o.isbn.replace(/-/g, '')))) return 'metadata.resource.isbn: an ISBN-10 or ISBN-13'
+    if (o.doi !== undefined && !(typeof o.doi === 'string' && /^10\.\d{4,9}\/\S{1,200}$/.test(o.doi))) return 'metadata.resource.doi: a DOI (10.xxxx/…)'
+    if (o.cost !== undefined && !['free', 'paid'].includes(o.cost as string)) return 'metadata.resource.cost: free or paid'
+    if (o.language !== undefined && !(typeof o.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(o.language))) return 'metadata.resource.language: a language tag (en, pt-BR)'
+    return ''
+}
 
 /**
  * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash:

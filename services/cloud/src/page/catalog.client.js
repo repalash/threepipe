@@ -189,15 +189,26 @@ const VIEWERS = {
     page: {
         one: 'Page', many: 'Pages', open: 'Open the page here', auto: false,
         meta: r => [hostOf(r.url)],
-        live: (f, a) => /^https:\/\//.test(a.url),
+        // a site that refuses to be framed (metadata.frame false, found by the importer) shows its still and video
+        live: (f, a) => /^https:\/\//.test(a.url) && a.m?.frame !== false,
         start: startPage,
         bar: a => '<span class="muted">' + esc(hostOf(a.url)) + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Open in a new tab</a>',
         acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open the page</a>',
         codeTitle: 'Embed it',
         code: (r, main) => '<iframe src=' + lit(main.url) + ' style="width: 100%; aspect-ratio: 16 / 9; border: 0" allow="fullscreen; xr-spatial-tracking"></iframe>',
     },
+    // something you read or watch that isn't shown here (a book, a paper, a tutorial, a video, a repo): its cover, what it
+    // is (metadata.resource, in the details) and a link to it
+    link: {
+        one: 'Link', many: 'Links', open: 'Open', auto: false,
+        meta: r => [hostOf(r.url)],
+        live: () => false,
+        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open ' + esc(hostOf(main.url) || 'the link') + '</a>',
+        codeTitle: 'Link',
+        code: (r, main) => '<a href=' + lit(main.url) + '>' + esc(r.label) + '</a>',
+    },
 }
-const KIND_ORDER = ['model', 'material', 'environment', 'animation', 'texture', 'page']
+const KIND_ORDER = ['model', 'material', 'environment', 'animation', 'texture', 'page', 'link']
 const KINDS = [['', 'All'], ...KIND_ORDER.map(k => [k, VIEWERS[k].many])]
 /** The viewer of a kind; a kind this page doesn't know yet shows as a model (its card and the 3D view) */
 const viewerOf = kind => VIEWERS[kind] || VIEWERS.model
@@ -516,6 +527,14 @@ async function drawPanel() {
         r.kind === 'animation' && m.loop !== undefined && ['Loops', m.loop ? 'yes' : 'no'],
         r.kind === 'animation' && m.speed && ['Speed', m.speed + ' m/s'],
         r.kind === 'animation' && m.turn_deg && ['Turns', m.turn_deg + '°'],
+        // a link: what it is
+        r.kind === 'link' && m.resource?.type && ['Type', m.resource.type],
+        r.kind === 'link' && m.resource?.year && ['Year', String(m.resource.year)],
+        r.kind === 'link' && m.resource?.publisher && ['Publisher', m.resource.publisher],
+        r.kind === 'link' && m.resource?.isbn && ['ISBN', m.resource.isbn],
+        r.kind === 'link' && m.resource?.doi && ['DOI', m.resource.doi],
+        r.kind === 'link' && m.resource?.cost && ['Cost', m.resource.cost === 'free' ? 'free' : 'paid'],
+        r.kind === 'page' && m.frame === false && ['Shown here', 'its still and video: the site does not allow a frame'],
     ].filter(Boolean)
     const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
