@@ -46,10 +46,12 @@ export const ADMIN_STATUSES: readonly string[] = ['hidden', 'pending']
  *   preview_on      an animation's preview and live view play it on this model (any model with the clip's `rig:` tag can)
  *   variant_of      the same thing in another look
  *   generated_by    the generator or kit row that builds it
- *   derived_from    a remix or a seed variant of it
+ *   derived_from    a remix or a seed variant of it; a port or conversion of it (code or data came from it: a generator
+ *                   from the library it ports, an asset from the game it was taken from)
+ *   based_on        made by its method or design, nothing copied (a generator from the paper or library it follows)
  *   optimized_from  an optimized copy of it
  */
-export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from'] as const
+export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from', 'based_on'] as const
 /** The roles and kinds of an author (threepipe_assets.authors: {name, role, kind, url?, credit?}) */
 export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool'] as const
 export const AUTHOR_KINDS = ['person', 'organisation', 'ai'] as const

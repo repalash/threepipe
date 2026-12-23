@@ -406,7 +406,8 @@ The relations, from one list:
 | `preview_on` | an animation's preview and live view play it on this model (any model with the same `rig:` tag can) |
 | `variant_of` | the same asset in another form, look or copy: a demo scene of a source's model, a hidden copy of an asset the catalog has from its source |
 | `generated_by` | the generator or kit that builds it |
-| `derived_from` | a remix or a seed variant of it |
+| `derived_from` | a remix or a seed variant of it; a port or conversion of it (a generator from the library it ports, an asset from the game it was taken from) |
+| `based_on` | made by its method or design, nothing copied (a generator from the paper or library it follows) |
 | `optimized_from` | an optimized copy of it |
 
 ## Licences and credit
