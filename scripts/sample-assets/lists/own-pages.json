@@ -317,7 +317,7 @@
     "procedural",
     "webgi"
    ],
-   "wip": "loads to a blank page: its release-2 bundle (2026-11-13) predates threepipe c3c6c5275, so reading window.caches throws in files.threepipe.org's sandbox; to rebuild on current threepipe"
+   "changes": "release rebuilt 2026-12-23 from threepipe-webgi cd67aea (Peaks with biomes) on threepipe 46bbeff: the November bundle read window.caches, which throws in the files host's sandbox (fixed in threepipe c3c6c5275)"
   },
   {
    "source": "threepipe",
@@ -415,6 +415,12 @@
     "animation",
     "character",
     "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ]
    ]
   },
   {
@@ -439,6 +445,12 @@
     "animation",
     "character",
     "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ]
    ]
   },
   {
@@ -790,6 +802,336 @@
     "ai-generated"
    ],
    "changes": "convex chunks with masses in their glTF extras"
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-park",
+   "label": "Motion Bricks: park (football)",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/park/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "game",
+    "demo",
+    "animation",
+    "character",
+    "ai",
+    "football"
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-tag",
+   "label": "Motion Bricks: tag",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/tag/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "game",
+    "demo",
+    "animation",
+    "character",
+    "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-playground",
+   "label": "Motion Bricks: playground",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/playground/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "ai",
+    "physics"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-astronaut"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-bodies",
+   "label": "Motion Bricks: seven bodies",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/bodies/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "robot",
+    "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ],
+    [
+     "uses",
+     "threepipe/mb-unitree-h1"
+    ],
+    [
+     "uses",
+     "threepipe/mb-booster-t1"
+    ],
+    [
+     "uses",
+     "threepipe/mb-robotis-op3"
+    ],
+    [
+     "uses",
+     "threepipe/mb-robot-expressive"
+    ],
+    [
+     "uses",
+     "threepipe/mb-astronaut"
+    ],
+    [
+     "uses",
+     "threepipe/mb-polybot"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-robot-expressive",
+   "label": "RobotExpressive (with morph targets)",
+   "url": "https://repalash.com/three-motionbricks/assets/characters/robot_expressive.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Tomás Laulhé (Quaternius)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://quaternius.com"
+    },
+    {
+     "name": "Don McCurdy",
+     "role": "co-author",
+     "kind": "person",
+     "credit": "morph targets"
+    }
+   ],
+   "source_url": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive",
+   "tags": [
+    "character",
+    "robot",
+    "animated",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-astronaut",
+   "label": "Astronaut (100 Avatars #048)",
+   "url": "https://repalash.com/three-motionbricks/assets/characters/astronaut.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Polygonal Mind",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://polygonalmind.com"
+    }
+   ],
+   "source_url": "https://github.com/ToxSam/open-source-avatars",
+   "tags": [
+    "character",
+    "avatar",
+    "vrm",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-polybot",
+   "label": "Polybot (100 Avatars #051)",
+   "url": "https://repalash.com/three-motionbricks/assets/characters/polybot.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Polygonal Mind",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://polygonalmind.com"
+    }
+   ],
+   "source_url": "https://github.com/ToxSam/open-source-avatars",
+   "tags": [
+    "character",
+    "avatar",
+    "robot",
+    "vrm",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-booster-t1",
+   "label": "Booster T1 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/robots/booster_t1.glb",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "Booster Robotics",
+     "role": "author",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-robotis-op3",
+   "label": "ROBOTIS OP3 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/robots/robotis_op3.glb",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "ROBOTIS",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.robotis.com"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-unitree-h1",
+   "label": "Unitree H1 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/robots/unitree_h1.glb",
+   "license": "BSD-3-Clause",
+   "authors": [
+    {
+     "name": "Unitree Robotics",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.unitree.com"
+    }
+   ],
+   "source_url": "https://github.com/unitreerobotics/unitree_ros",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-unitree-g1",
+   "label": "Unitree G1 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/unitree_g1.glb",
+   "license": "BSD-3-Clause",
+   "authors": [
+    {
+     "name": "Unitree Robotics",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.unitree.com"
+    }
+   ],
+   "source_url": "https://github.com/unitreerobotics/unitree_ros",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
   }
  ],
  "source": "threepipe"

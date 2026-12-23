@@ -23,7 +23,7 @@
      "url": "https://github.com/pixotronics"
     }
    ],
-   "source_url": "https://github.com/ektogamat/webgi-jewelry ; https://github.com/ektogamat/drill-webgi-tutorial ; https://github.com/pixotronics/webgi-vanilla-starter",
+   "source_url": "https://github.com/ektogamat/webgi-jewelry",
    "tags": [
     "demo",
     "jewellery",
@@ -34,7 +34,15 @@
    "links": [
     {
      "label": "Source code",
-     "url": "https://github.com/ektogamat/webgi-jewelry ; https://github.com/ektogamat/drill-webgi-tutorial ; https://github.com/pixotronics/webgi-vanilla-starter"
+     "url": "https://github.com/ektogamat/webgi-jewelry"
+    },
+    {
+     "label": "Source code",
+     "url": "https://github.com/ektogamat/drill-webgi-tutorial"
+    },
+    {
+     "label": "Source code",
+     "url": "https://github.com/pixotronics/webgi-vanilla-starter"
     }
    ]
   },
