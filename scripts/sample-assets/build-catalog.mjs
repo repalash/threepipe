@@ -1927,13 +1927,8 @@ function requiredExtensions(file) {
 }
 /** Extensions of the research scenes that three.js's GLTFLoader doesn't load (it warns and skips them) */
 const THREE_UNSUPPORTED = ['KHR_materials_scatter']
-/**
- * Research scenes that show but with a known problem (the row's status wip, the reason in metadata.wip). Their scenes
- * ship an environment HDR the importer doesn't use yet: free-floating clear glass refracts nothing without it
- */
-const RESEARCH_WIP = {
-    'transparent-machines': 'clear glass frames with nothing around them: threepipe shows almost nothing until the scene\'s own environment HDR lights it and stands behind it (not imported yet)',
-}
+/** Research scenes that show but with a known problem (the row's status wip, the reason in metadata.wip) */
+const RESEARCH_WIP = {}
 
 function* research() {
     // the caches are per release: a --src made for another tag is never read as this one's
@@ -1974,7 +1969,14 @@ function* research() {
             license = /^SPDX-License-Identifier:\s*(\S+)/m.exec(text)?.[1] ?? `LicenseRef-${id}-terms`
             note = text.replace(/^SPDX-License-Identifier:.*\n+/m, '').replace(/\s+/g, ' ').trim().slice(0, 1500)
         }
+        // the scene's own environment (conversion.yaml light_mappings: an equirectangular HDR next to the glTF, in glTF's
+        // orientation, which is three.js's; and its intensity scale): copied next to the model, metadata.environment
+        const envBlock = /^\s+environment_map:\s*\n((?:\s{6,}.*\n)+)/m.exec(yaml)?.[1] ?? ''
+        const envName = /^\s+uri:\s*"([^"]+\.(?:hdr|exr))"/m.exec(envBlock)?.[1]
+        const envFile = envName && path.join(gltf, envName)
+        const environment = envFile && fs.existsSync(envFile) ? {file: envName, intensity: parseFloat(/^\s+intensity_scale:\s*([0-9.]+)/m.exec(envBlock)?.[1] ?? '1'), background: true} : undefined
         yield {
+            ...environment ? {environmentFile: envFile, extra: {environment}} : {},
             source: 'gltf-research-scenes', name: id, label: /^# (.+)$/m.exec(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))?.[1] ?? id,
             tags: ['research'], license: license ?? null, license_note: note, authors,
             source_url: `https://github.com/ErfanMo77/gltf-research-scenes/tree/${RESEARCH_TAG}/scenes/${id}`, links, file, changes: null,
@@ -2047,7 +2049,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -2110,6 +2112,8 @@ for (const [group, list] of Object.entries(groups)) {
                 fs.mkdirSync(path.dirname(dest), {recursive: true})
                 fs.copyFileSync(file, dest)
             }
+            // a model's own environment map (a research scene's HDR, metadata.environment.file): in its folder, next to it
+            if (environmentFile && aHosted) fs.copyFileSync(environmentFile, path.join(path.dirname(dest), path.basename(environmentFile)))
             if (!linked && !several && fs.statSync(dest).size > MAX_BYTES) {
                 const was = fs.statSync(dest).size
                 const steps = await shrink(doc)
