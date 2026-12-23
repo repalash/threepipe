@@ -353,11 +353,10 @@ async function render() {
     } else if (ownEnvironment) {
         const env = await viewer.setEnvironmentMap(ownEnvironment, {setBackground: ownEnvironmentBackground})
         if (!env) throw new Error('the model\'s environment did not load')
+        // the intensity scales the light (a renderer's light units: PBRT's scale 6 for transparent-machines); the
+        // background is the image as it was captured (scaled too, a sky turns white)
         viewer.scene.environmentIntensity = ownEnvironmentIntensity
-        if (ownEnvironmentBackground) {
-            viewer.scene.backgroundIntensity = ownEnvironmentIntensity
-            if (tonemap) tonemap.tonemapBackground = true
-        }
+        if (ownEnvironmentBackground && tonemap) tonemap.tonemapBackground = true
     } else await viewer.setEnvironmentMap(ENVIRONMENT)
     const rendererName = () => {
         const gl = viewer.renderManager.webglRenderer.getContext()

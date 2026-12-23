@@ -762,13 +762,10 @@ async function startModel(a, token) {
     if (env && /^[\w.-]+\.(hdr|exr)$/i.test(env.file || '') && /^https:\/\//.test(a.url)) {
         const background = env.background !== false
         await viewer.setEnvironmentMap(new URL(env.file, a.url).href, {setBackground: background})
-        const intensity = +env.intensity > 0 ? +env.intensity : 1
-        viewer.scene.environmentIntensity = intensity
-        if (background) {
-            viewer.scene.backgroundIntensity = intensity
-            const tonemap = viewer.getPlugin(T.TonemapPlugin)
-            if (tonemap) tonemap.tonemapBackground = true
-        }
+        // the intensity scales the light; the background is the image as captured (scaled too, a sky turns white)
+        viewer.scene.environmentIntensity = +env.intensity > 0 ? +env.intensity : 1
+        const tonemap = background && viewer.getPlugin(T.TonemapPlugin)
+        if (tonemap) tonemap.tonemapBackground = true
     } else await viewer.setEnvironmentMap(STUDIO)
     if (token !== stageToken) return
     if (a.gen && T.RuntimeGeneratorPlugin) {
