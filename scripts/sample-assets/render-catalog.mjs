@@ -350,13 +350,39 @@ async function renderPage(row, dir) {
     const still = await page.screenshot({type: 'png'})
     for (const t of THUMBS) await sharp(still).resize(t, t, {fit: 'cover', kernel: 'lanczos3'}).webp({quality: 85}).toFile(path.join(dir, `thumb-${t}.webp`))
     const count = link ? 0 : Math.round(parseFloat(args.video) * FRAME_RATE)
-    for (let i = 1; i <= count; i++) {
-        await page.screenshot({type: 'png', path: path.join(frames, `frame_${String(i).padStart(5, '0')}.png`)})
-        await page.waitForTimeout(1000 / FRAME_RATE)
+    if (count) {
+        await capturePage(count)
+        encodeVideos(frames, dir, sizes, true)
     }
-    if (count) encodeVideos(frames, dir, sizes, true)
     await page.goto('about:blank') // a game keeps running (and playing sound) otherwise
     return {frames: count, hasBackground: true}
+}
+/**
+ * A running page's frames at the videos' rate, in its own time: the page goes on while a screenshot is taken (longer than
+ * a frame on the remote GPU browser), so frame i is captured when it is due (i / FRAME_RATE s from the start), a frame
+ * whose moment passed meanwhile is skipped, and each 1 / FRAME_RATE slot of the video gets the last screenshot taken by
+ * then. The video plays at the page's speed, with fewer distinct frames when screenshots are slow.
+ */
+async function capturePage(count) {
+    const shots = path.join(frames, 'shots')
+    fs.mkdirSync(shots, {recursive: true})
+    const step = 1000 / FRAME_RATE, taken = []
+    const start = performance.now()
+    for (let i = 0; i < count; i++) {
+        const late = performance.now() - (start + i * step)
+        if (late < 0) await new Promise(r => setTimeout(r, -late))
+        else if (late >= step) continue
+        const at = performance.now() - start
+        const file = path.join(shots, `${taken.length}.png`)
+        await page.screenshot({type: 'png', path: file})
+        taken.push({at, file})
+    }
+    for (let i = 0, k = 0; i < count; i++) {
+        while (k + 1 < taken.length && taken[k + 1].at <= i * step) k++
+        fs.copyFileSync(taken[k].file, path.join(frames, `frame_${String(i + 1).padStart(5, '0')}.png`))
+    }
+    fs.rmSync(shots, {recursive: true, force: true})
+    return taken.length
 }
 const renderKind = row => RENDERERS[row.kind]
 const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
