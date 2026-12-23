@@ -649,7 +649,7 @@ a = {'kind': 'link', 'source': s, 'name': 'book', 'label': 'A book', 'license': 
      'status': 'ok', 'commercial': None, 'attribution': 1, 'metadata': {'resource': {'type': 'book', 'year': 2024, 'publisher': 'Example Press', 'isbn': '978-0-306-40615-7', 'cost': 'paid'}},
      'files': [{'format': 'html', 'url': 'https://example.com/book', 'is_default': True}]}
 if case == 'none': del a['metadata']['resource']
-if case == 'isbn': a['metadata']['resource']['isbn'] = '12345'
+if case == 'isbn': a['metadata']['resource']['isbn'] = '978-0-306-40615-8'  # the check digit is 7
 if case == 'model': a['kind'] = 'model'
 print(json.dumps({'assets': [a]}))
 PY
@@ -657,10 +657,14 @@ PY
 link_json ok; C0=$(cat_post "$TMP/link.json")
 link_json none; C1=$(cat_post "$TMP/link.json"); link_json isbn; C2=$(cat_post "$TMP/link.json"); link_json model; C3=$(cat_post "$TMP/link.json")
 [ "$C0 $C1 $C2 $C3" = "200 400 400 400" ] \
-  && check "/api/v1/catalog/assets/$S/book" "d['kind']=='link' and d['metadata']['resource']['type']=='book' and d['metadata']['resource']['year']==2024" "links: a book with its resource; refused without one, with a bad ISBN, and on a model" \
+  && check "/api/v1/catalog/assets/$S/book" "d['kind']=='link' and d['metadata']['resource']['type']=='book' and d['metadata']['resource']['year']==2024" "links: a book with its resource; refused without one, with a wrong ISBN check digit, and on a model" \
   || bad "catalog links: $C0 $C1 $C2 $C3 $(cat "$TMP/cat.out")"
 [ "$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=link" | j "['items'][0]['name'], len(d['items'])")" = "book 1" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/book")" = "200" ] \
   && ok "links: listed by kind=link; deleted" || bad "catalog links: list or delete"
+# each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
+grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
+  && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \
+  && ok "catalog audit: a log line for each write and delete, with who (the admin token, a staff user)" || bad "catalog audit: no log line"
 # lists: status ok by default, filters, counts, order and paging
 check "/api/v1/catalog/assets?source=$S&count=1" "[i['name'] for i in d['items']]==['big','external','gallery','small'] and d['total']==4 and d['next'] is None and 'metadata' not in d['items'][0] and d['items'][0]['source']=='$S' and 'set_name' not in d['items'][0]" "list: a source's ok assets by name, counted, cards without metadata"
 check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i in d['items'])==['broken','withid']" "list: status=broken"
@@ -668,7 +672,8 @@ check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i i
   && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
   && [ "$(code "$A/api/v1/catalog/assets?source=$S&status=all")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/assets?source=$S&status=hidden")" = "403" ] \
   && [ "$(code "$A/api/v1/catalog/tags?status=pending")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/parts?status=all")" = "403" ] \
-  && ok "list: status=all and hidden for admins only (anyone 401, a member 403)" || bad "list: admin statuses"
+  && [ "$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
+  && ok "list: status=all and hidden for catalog writers only (staff see them; anyone 401, a member 403)" || bad "list: admin statuses"
 check "/api/v1/catalog/assets?source=$S&q=cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: q matches a facet's value (style:cycladic)"
 check "/api/v1/catalog/assets?source=$S&q=LOW" "[i['name'] for i in d['items']]==['small']" "list: q matches a whole tag, in any case"
 check "/api/v1/catalog/assets?source=$S&tag=Style:Cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: a tag asked as it is stored (case)"
