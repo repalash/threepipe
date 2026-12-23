@@ -37,8 +37,9 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `material` | the material on a shader ball, with shapes and lights | a Poly Haven material glTF (`phmatgltf`), an ambientCG zip (`acgzip`) |
   | `environment` | the map around a chrome and a matte ball, with its exposure | hdr, exr, or an image: jpg, png, webp |
   | `texture` | the image | jpg, png, webp, ... |
-  | `page` | the page in a frame, with a link to open it | html, md |
+  | `page` | something you open and use on the web, in a frame, with a link to open it (a game, a demo, an app, a tool, a gallery; tags say which). A site that refuses a frame (`metadata.frame: false`) shows its still and video | html, md |
   | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
+  | `link` | something you read or watch elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
   `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, `microsoft-rocketbox`, ... (`summary` lists
@@ -84,7 +85,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture`, `page` or `animation` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation` or `link` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -401,11 +402,12 @@ The relations, from one list:
 
 | Relation | |
 |---|---|
-| `uses` | a gallery page or a world uses the assets it shows or loads (the worlds, the procedural models) |
+| `uses` | a page (a game, a demo, a gallery) or a world uses the assets it shows or loads (the worlds, the procedural models); a link (a tutorial) the assets it teaches with |
 | `preview_on` | an animation's preview and live view play it on this model (any model with the same `rig:` tag can) |
 | `variant_of` | the same asset in another form, look or copy: a demo scene of a source's model, a hidden copy of an asset the catalog has from its source |
 | `generated_by` | the generator or kit that builds it |
-| `derived_from` | a remix or a seed variant of it |
+| `derived_from` | a remix or a seed variant of it; a port or conversion of it (a generator from the library it ports, an asset from the game it was taken from) |
+| `based_on` | made by its method or design, nothing copied (a generator from the paper or library it follows) |
 | `optimized_from` | an optimized copy of it |
 
 ## Licences and credit

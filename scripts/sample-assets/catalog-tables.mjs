@@ -17,7 +17,7 @@ import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
@@ -34,10 +34,12 @@ export const MARKED_STATUSES = ['broken', 'wip', 'hidden']
  *   preview_on      an animation's preview and live view play it on this model (any model with its `rig:` tag can)
  *   variant_of      the same asset in another form, look or copy
  *   generated_by    the generator or kit that builds it
- *   derived_from    a remix or a seed variant of it
+ *   derived_from    a remix or a seed variant of it; a port or conversion of it (code or data came from it: a generator
+ *                   from the library it ports, an asset from the game it was taken from)
+ *   based_on        made by its method or design, nothing copied (a generator from the paper or library it follows)
  *   optimized_from  an optimized copy of it
  */
-export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from']
+export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from', 'based_on']
 export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool']
 export const AUTHOR_KINDS = ['person', 'organisation', 'ai']
 /** Columns of an asset row that are copied as they are */

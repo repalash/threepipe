@@ -640,6 +640,27 @@ cat_post "$TMP/links4.json" > /dev/null; python3 -c "import json,sys;d=json.load
 [ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $T2")" = "403" ] && [ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $TS")" = "200" ] \
   && [ "$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/$S/gallery2" | j "['deleted']")" = "$S/gallery2" ] \
   && ok "staff write and delete catalog assets (a member 403)" || bad "catalog: staff writes: $(cat "$TMP/cat.out")"
+# a link (a book, a paper, a tutorial: read or watched elsewhere): its metadata.resource is checked; only a link has one
+link_json() { python3 - "$S" "$1" > "$TMP/link.json" <<'PY'
+import json, sys
+s, case = sys.argv[1], sys.argv[2]
+a = {'kind': 'link', 'source': s, 'name': 'book', 'label': 'A book', 'license': 'LicenseRef-Proprietary', 'source_url': 'https://example.com/book',
+     'url': 'https://example.com/book', 'tags': ['e2e', 'book'], 'authors': [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}],
+     'status': 'ok', 'commercial': None, 'attribution': 1, 'metadata': {'resource': {'type': 'book', 'year': 2024, 'publisher': 'Example Press', 'isbn': '978-0-306-40615-7', 'cost': 'paid'}},
+     'files': [{'format': 'html', 'url': 'https://example.com/book', 'is_default': True}]}
+if case == 'none': del a['metadata']['resource']
+if case == 'isbn': a['metadata']['resource']['isbn'] = '12345'
+if case == 'model': a['kind'] = 'model'
+print(json.dumps({'assets': [a]}))
+PY
+}
+link_json ok; C0=$(cat_post "$TMP/link.json")
+link_json none; C1=$(cat_post "$TMP/link.json"); link_json isbn; C2=$(cat_post "$TMP/link.json"); link_json model; C3=$(cat_post "$TMP/link.json")
+[ "$C0 $C1 $C2 $C3" = "200 400 400 400" ] \
+  && check "/api/v1/catalog/assets/$S/book" "d['kind']=='link' and d['metadata']['resource']['type']=='book' and d['metadata']['resource']['year']==2024" "links: a book with its resource; refused without one, with a bad ISBN, and on a model" \
+  || bad "catalog links: $C0 $C1 $C2 $C3 $(cat "$TMP/cat.out")"
+[ "$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=link" | j "['items'][0]['name'], len(d['items'])")" = "book 1" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/book")" = "200" ] \
+  && ok "links: listed by kind=link; deleted" || bad "catalog links: list or delete"
 # lists: status ok by default, filters, counts, order and paging
 check "/api/v1/catalog/assets?source=$S&count=1" "[i['name'] for i in d['items']]==['big','external','gallery','small'] and d['total']==4 and d['next'] is None and 'metadata' not in d['items'][0] and d['items'][0]['source']=='$S' and 'set_name' not in d['items'][0]" "list: a source's ok assets by name, counted, cards without metadata"
 check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i in d['items'])==['broken','withid']" "list: status=broken"
