@@ -96,7 +96,10 @@ export function catalogPageRoutes(app: Hono<CloudEnv>) {
             .replace('<meta name="seo" content="">', () => head.tags)
         // the page follows the catalog: an anonymous one cached at the edge with its tag (purged with it), as its API is
         const cache: Record<string, string> = sentCredentials(c.req.raw) ? {} : {'cloudflare-cdn-cache-control': CATALOG_EDGE_CACHE, 'cache-tag': CATALOG_TAG}
-        return revalidated(c, html, {'content-type': 'text/html; charset=utf-8', ...BASE_HEADERS, 'content-security-policy': p.csp, ...cache})
+        // its ETag from its bytes, not etagOf's memo (that keeps every body it has seen: one per asset here)
+        const digest = await sha256(html)
+        const etag = '"' + [...digest.slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('') + '"'
+        return revalidated(c, html, {'content-type': 'text/html; charset=utf-8', ...BASE_HEADERS, 'content-security-policy': p.csp, ...cache}, etag)
     })
     const headers = {...BASE_HEADERS, 'content-security-policy': 'default-src \'none\'; frame-ancestors \'none\''}
     app.get('/catalog/page.js', c => revalidated(c, CATALOG_SCRIPT, {'content-type': 'text/javascript; charset=utf-8', ...headers}))
