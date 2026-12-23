@@ -11,11 +11,13 @@
 // toAsset() turns one into an asset, and assetProblems() checks it as the Worker does (the contract of 2026-12-14:
 // tmp/cloud-catalog-review/fix-contract.md), so a set is checked here before anything is written.
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
@@ -32,10 +34,12 @@ export const MARKED_STATUSES = ['broken', 'wip', 'hidden']
  *   preview_on      an animation's preview and live view play it on this model (any model with its `rig:` tag can)
  *   variant_of      the same asset in another form, look or copy
  *   generated_by    the generator or kit that builds it
- *   derived_from    a remix or a seed variant of it
+ *   derived_from    a remix or a seed variant of it; a port or conversion of it (code or data came from it: a generator
+ *                   from the library it ports, an asset from the game it was taken from)
+ *   based_on        made by its method or design, nothing copied (a generator from the paper or library it follows)
  *   optimized_from  an optimized copy of it
  */
-export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from']
+export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from', 'based_on']
 export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool']
 export const AUTHOR_KINDS = ['person', 'organisation', 'ai']
 /** Columns of an asset row that are copied as they are */
@@ -406,10 +410,23 @@ export function fromTables(row, files, parts = []) {
 /* ---------- the API ---------- */
 
 /** The admin token: ADMIN_SERVICE_TOKEN from the environment or a .prod.vars / .dev.vars file. Never printed. */
-export function adminToken(tokenFile) {
+/**
+ * The admin token (ADMIN_SERVICE_TOKEN from the environment or --token-file); with `staff`, else a staff member's key
+ * (TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env, as cloud-upload reads it), which the cloud
+ * accepts for the catalog's own API (the writes, the purge). Not for the table API (selectAll, readAssets): a key gets
+ * 403 there, so the scripts that read or write the tables take the admin token only
+ */
+export function adminToken(tokenFile, {staff = false} = {}) {
     if (process.env.ADMIN_SERVICE_TOKEN) return process.env.ADMIN_SERVICE_TOKEN
-    if (!tokenFile) return undefined
-    return /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+    if (tokenFile) {
+        const admin = /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+        if (admin) return admin
+    }
+    if (!staff) return undefined
+    if (process.env.TP_CLOUD_KEY) return process.env.TP_CLOUD_KEY
+    const envFile = path.join(os.homedir(), '.config/threepipe-cloud/.env')
+    if (!fs.existsSync(envFile)) return undefined
+    return /^TP_CLOUD_KEY\s*=\s*(.+)$/m.exec(fs.readFileSync(envFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
 }
 
 async function call(url, init, what) {
@@ -450,8 +467,8 @@ export async function readAssets(api, token, where) {
     await Promise.all(Array.from({length: 8}, async() => {
         while (queue.length) {
             const r = queue.shift()
-            const path = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
-            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${path}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
+            const assetPath = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
+            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${assetPath}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
         }
     }))
     return rows.map(r => fromTables(r, read.get(r.key).files, read.get(r.key).parts ?? []))

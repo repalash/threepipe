@@ -226,7 +226,7 @@ The modules and the bake are in `generators/treegen` (its README): the files are
 
 `catalog.json` keeps the older shape of a row: JSON text columns and the files in `metadata.files`.
 `catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes through
-`POST /api/v1/catalog/assets` with the admin token: an asset's row, its files, tags and parts in one D1 batch. A
+`POST /api/v1/catalog/assets` with the admin token or a staff member's key (`TP_CLOUD_KEY`, from the environment or `~/.config/threepipe-cloud/.env`: `insert` uses it when no admin token is given; the scripts that read the tables, `migrate-*`, `patch-*` and `rename-source`, need the admin token, since the table API refuses keys): an asset's row, its files, tags and parts in one D1 batch. A
 rewritten asset keeps its id and created; its files, tags and parts are replaced, and its outgoing links when the
 request has them (assets -- insert sends them). From the row it takes:
 
