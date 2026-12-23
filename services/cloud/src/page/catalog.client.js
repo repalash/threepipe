@@ -762,6 +762,8 @@ async function startModel(a, token) {
     if (env && /^[\w.-]+\.(hdr|exr)$/i.test(env.file || '') && /^https:\/\//.test(a.url)) {
         const background = env.background !== false
         await viewer.setEnvironmentMap(new URL(env.file, a.url).href, {setBackground: background})
+        // another asset opened while the HDR loaded: \`viewer\` is its viewer now, leave its light alone
+        if (token !== stageToken) return
         // the intensity scales the light; the background is the image as captured (scaled too, a sky turns white)
         viewer.scene.environmentIntensity = +env.intensity > 0 ? +env.intensity : 1
         const tonemap = background && viewer.getPlugin(T.TonemapPlugin)
