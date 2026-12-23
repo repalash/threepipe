@@ -130,6 +130,27 @@ describe('overrideThreeCache', () => {
         expect(warn).toHaveBeenCalledTimes(2)
     })
 
+    it('stores only http(s) urls: CacheStorage rejects other schemes', async() => {
+        const cache = makeCache()
+        const put = vi.spyOn(cache, 'put')
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        overrideThreeCache(cache)
+
+        for (const url of ['files://localhost/Users/a/model.bin', 'asset://localhost/%2Fa.bin', 'tauri://localhost/a.bin',
+            'data:application/octet-stream;base64,AAAA', 'chrome-extension://id/a.bin']) {
+            await threeCache.add(url, 'data', 'text')
+            expect(await threeCache.get(url, 'text')).toBeUndefined()
+            threeCache.remove(url, 'text')
+        }
+        expect(put).not.toHaveBeenCalled()
+        expect(warn).not.toHaveBeenCalled()
+
+        await threeCache.add('http://example.com/a.txt', 'data', 'text')
+        await threeCache.add('https://example.com/b.txt', 'data', 'text')
+        expect(put).toHaveBeenCalledTimes(2)
+        expect(await threeCache.get('https://example.com/b.txt', 'text')).toBe('data')
+    })
+
     it('skips only blob: urls, not paths starting with blob', async() => {
         const cache = makeCache()
         overrideThreeCache(cache)
