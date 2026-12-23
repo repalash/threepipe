@@ -312,10 +312,10 @@ const RESTART_EVERY = 100
 /**
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
  * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
- * (the model its preview_on link names), from a fixed view; a page opened as a visitor sees it (renderPage). No
- * renderer for a texture: it keeps its source's preview.
+ * (the model its preview_on link names), from a fixed view; a page opened as a visitor sees it (renderPage), and a
+ * link without a cover of its own its page's still. No renderer for a texture: it keeps its source's preview.
  */
-const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation', page: 'page'}
+const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation', page: 'page', link: 'page'}
 
 /**
  * Whether a page lets another site frame it: no X-Frame-Options (DENY, SAMEORIGIN) and no CSP frame-ancestors that
@@ -337,15 +337,19 @@ async function frameable(url) {
  * the catalog page can frame it.
  */
 async function renderPage(row, dir) {
+    const link = row.kind === 'link'
     const m = JSON.parse(row.metadata ?? '{}')
-    const can = await frameable(row.url)
-    if (can !== undefined) m.frame = can
-    row.metadata = JSON.stringify(m)
+    // a link isn't framed by the catalog page: no frame check, and a still only
+    if (!link) {
+        const can = await frameable(row.url)
+        if (can !== undefined) m.frame = can
+        row.metadata = JSON.stringify(m)
+    }
     await page.goto(row.url, {waitUntil: 'load', timeout: 120_000})
     await page.waitForTimeout(parseFloat(args['page-settle']) * 1000)
     const still = await page.screenshot({type: 'png'})
     for (const t of THUMBS) await sharp(still).resize(t, t, {fit: 'cover', kernel: 'lanczos3'}).webp({quality: 85}).toFile(path.join(dir, `thumb-${t}.webp`))
-    const count = Math.round(parseFloat(args.video) * FRAME_RATE)
+    const count = link ? 0 : Math.round(parseFloat(args.video) * FRAME_RATE)
     for (let i = 1; i <= count; i++) {
         await page.screenshot({type: 'png', path: path.join(frames, `frame_${String(i).padStart(5, '0')}.png`)})
         await page.waitForTimeout(1000 / FRAME_RATE)
@@ -364,8 +368,15 @@ let sinceRestart = 0
 for (const row of catalog.rows) {
     const kind = renderKind(row)
     if (!kind) continue
+    // a link with a cover of its own (a repo's social image) needs no still of its page
+    if (row.kind === 'link' && row.thumb_url && !/^p\/samples\//.test(new URL(row.thumb_url).pathname.slice(1)) && !args.force) continue
     const dir = path.join(args.out, row.previews)
     const rendered = setUrls(row, dir) // for every row: a new catalog.json keeps what is rendered
+    // a page rendered before keeps what its render found (metadata.frame, in its marker), also in a rebuilt catalog.json
+    if (rendered && row.kind === 'page' && fs.existsSync(path.join(dir, DONE))) {
+        const {frame} = JSON.parse(fs.readFileSync(path.join(dir, DONE), 'utf8'))
+        if (typeof frame === 'boolean') row.metadata = JSON.stringify({...JSON.parse(row.metadata ?? '{}'), frame})
+    }
     if (only && !only.includes(row.name)) continue
     if (!args.force && rendered) continue
     fs.mkdirSync(dir, {recursive: true})
@@ -386,9 +397,9 @@ for (const row of catalog.rows) {
                 fs.rmSync(frames, {recursive: true, force: true})
                 const made = renderedNames(sizes, result.frames, true, false)
                 for (const name of staleFiles(dir, made, !!result.frames)) fs.rmSync(path.join(dir, name))
-                fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, at: new Date().toISOString(), page: true}))
+                fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, at: new Date().toISOString(), page: true, frame: JSON.parse(row.metadata ?? '{}').frame}))
                 setUrls(row, dir)
-                console.log(`${row.name}: page ${((Date.now() - start) / 1000).toFixed(1)} s, ${result.frames} frames, frame ${JSON.parse(row.metadata).frame}`)
+                console.log(`${row.name}: ${row.kind} ${((Date.now() - start) / 1000).toFixed(1)} s, ${result.frames} frames${row.kind === 'page' ? `, frame ${JSON.parse(row.metadata).frame}` : ''}`)
                 fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
                 done++
                 refusedInARow = 0

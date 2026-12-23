@@ -1437,13 +1437,26 @@ async function* lists() {
             if (!source) throw new Error(`${listFile}: ${name} has no source`)
             const dir = path.join(args.src, 'lists', folder, slugOf(name))
             let file, extra = [], sourceZip
+            // a link (a book, a paper, a repo): a URL, nothing to read or measure; what it is in its metadata (resource,
+            // description), its cover from `thumb` when the entry gives one (else the render's still of its page)
+            if (a.kind === 'link') {
+                yield {
+                    kind: 'link', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                    license: a.license ?? null, authors: a.authors ?? [], source_url: a.source_url ?? a.url, links: a.links ?? [], changes: a.changes ?? null,
+                    ...a.relations?.length ? {relations: a.relations} : {}, url: a.url, markers: markersOf(a),
+                    files: [{default: true, format: 'html', url: a.url}],
+                    extra: {...a.metadata ?? {}, ...a.license_note ? {license_note: a.license_note} : {}},
+                    ...a.thumb ? {remoteImages: [{url: a.thumb, label: 'cover'}]} : {},
+                }
+                continue
+            }
             // a glTF already in our bucket (link): read where it is, like the bucket set
             // its path, not a query (an editor page's ?m=scene.glb)
             if (a.link && a.kind !== 'page' && /\.(glb|gltf)$/i.test(new URL(a.url).pathname)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
-                    links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, file: a.url, linked: true, markers: markersOf(a),
+                    links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }
@@ -1472,7 +1485,7 @@ async function* lists() {
                 kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                 license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url ?? a.zip,
                 // copy: 'entry': the entry alone is the asset's file (one texture of a pack's zip), not the source's whole zip
-                links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
+                links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
                 // a texture is its own image: its thumbnail is made from it (sourceThumbnail)
@@ -1648,6 +1661,8 @@ function addOther(m, fields) {
         ...format === 'splat' ? {splats: Math.floor(fs.statSync(m.file).size / 32)} : {},
         ...m.tileset ? {tiles: m.extra.filter(rel => !rel.endsWith('.json')).length + (root.endsWith('.json') ? 0 : 1)} : {},
         ...m.license_note ? {license_note: m.license_note} : {},
+        // what a list entry says of itself (its metadata)
+        ...m.metadata,
         ...m.markers,
     }
     // a texture's maps (m.maps: {colour, bump, normal: path in its folder}) as one file of map_urls, as ambientCG's are
@@ -2028,7 +2043,7 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // an environment or material of a source's API: linked where it is (its url and files). One from a list has a
             // file fetched here: it is hosted like any other file of a list (below), with its kind
-            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture') && file === undefined) {
+            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture' || m.kind === 'link') && file === undefined) {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }
