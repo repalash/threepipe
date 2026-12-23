@@ -10,6 +10,8 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 const dist = join(__dirname, '../../generators/treegen/dist')
+// the library's own rules (the source the build bundles), to check each module's parameters against
+const librarySrc = join(__dirname, '../../generators/treegen/node_modules/threejs-tree-gen/src')
 const built = existsSync(join(dist, 'index.json'))
 
 let tp: typeof import('threepipe')
@@ -51,6 +53,7 @@ describe.skipIf(!built)('treegen generator modules (generators/treegen/dist)', (
         const chunk = await import(/* @vite-ignore */ pathToFileURL(join(dist, first.chunk)).href)
         const treegen = chunk[first.exported]
         expect(typeof treegen).toBe('function')
+        const {rules} = await import(/* @vite-ignore */ pathToFileURL(join(librarySrc, 'rules.js')).href)
         for (const name of names) {
             const e = entry(name)
             expect(e.chunk).toBe(first.chunk)
@@ -62,6 +65,15 @@ describe.skipIf(!built)('treegen generator modules (generators/treegen/dist)', (
                 expect(p.label, `${name} ${key}`).toBeTruthy()
                 if (p.type === 'number') expect(p.default >= p.min && p.default <= p.max, `${name} ${key} ${p.default} in [${p.min}, ${p.max}]`).toBe(true)
                 if (p.options) expect(p.options, `${name} ${key}`).toContain(p.default)
+            }
+            // the parameters at their defaults are what the library takes back, unchanged: each a field its rules check
+            // (a rock's own variant and ranges, not a tree's habit), none clamped
+            // (the Growth group isn't a recipe field: it is the library's `growth` input, tested below)
+            const given = Object.fromEntries(Object.entries<any>(generator.params).filter(([, p]) => p.group !== 'Growth').map(([k, p]) => [k, p.default]))
+            const own = rules({species: e.preset}), back = rules({species: e.preset, ...given})
+            for (const key of Object.keys(given)) {
+                expect(key in own, `${name} ${key}: a field of its recipe`).toBe(true)
+                if (key !== 'detail') expect(back[key], `${name} ${key}`).toEqual(own[key])
             }
         }
     }, 120_000)
@@ -87,6 +99,28 @@ describe.skipIf(!built)('treegen generator modules (generators/treegen/dist)', (
         const designed = height(run(oak, defaults(oak))), young = height(run(oak, {...defaults(oak), age: 8}))
         expect(young).toBeLessThan(designed * 0.5)
         expect(height(run(oak, {...defaults(oak), age: 8}))).toBe(young) // the same for the same age and seed
+    }, 60_000)
+
+    test('a rock has its own variants and shape: a fractured, wider boulder', async() => {
+        const mod = await load('model-granite-boulder')
+        const p = mod.generator.params
+        expect(p.habit).toBeUndefined()
+        expect(p.variant.options).toEqual(['natural', 'fractured', 'worn', 'polished'])
+        for (const key of ['width', 'depth', 'roundness', 'fractures', 'grain', 'relief']) expect(p[key]?.type, key).toBe('number')
+        const box = (o: any) => new tp.Box3().setFromObject(o)
+        const base = run(mod, defaults(mod))
+        expect(shape(run(mod, {...defaults(mod), variant: 'fractured'})).h).not.toBe(shape(base).h)
+        const wide = box(run(mod, {...defaults(mod), width: Math.min(p.width.max, p.width.default * 2)})), w0 = box(base)
+        expect(wide.max.x - wide.min.x).toBeGreaterThan((w0.max.x - w0.min.x) * 1.3)
+    }, 60_000)
+
+    test('see-through leaves keep the library\'s render state: no depth writes', async() => {
+        const mod = await load('model-english-oak')
+        expect(mod.generator.params.leafOpacity?.type).toBe('number')
+        const tree = run(mod, {...defaults(mod), leafOpacity: 0.5})
+        const blended = shape(tree).meshes.map(m => m.material as any).filter(m => m.transparent)
+        expect(blended.length).toBeGreaterThan(0)
+        for (const m of blended) expect([m.isPhysicalMaterial, m.depthWrite, m.opacity]).toEqual([true, false, 0.5])
     }, 60_000)
 
     test('a parameter changes the tree: a taller oak', async() => {
