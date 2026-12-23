@@ -23,8 +23,22 @@ hero:
       text: Examples ↗
       link: https://threepipe.org/examples
       target: _blank
+    - theme: alt
+      text: Asset Catalog ↗
+      link: https://cloud.threepipe.org/catalog
+      target: _blank
 
 features:
+  - title: Free 3D Asset Catalog
+    details: Thousands of free models, procedural models you tweak live, environments, materials, textures and animations, each with its licence and credit, a preview and a live 3D view. Load any of them in threepipe with one line.
+    link: https://cloud.threepipe.org/catalog
+    target: _blank
+    linkText: Open the catalog
+  - title: threepipe cloud
+    details: Upload, share and host your 3D files with a drive, permanent links and an API for apps and agents, made for threepipe projects.
+    link: https://cloud.threepipe.org
+    target: _blank
+    linkText: Open threepipe cloud
   - title: Start quickly
     details: Simple, intuitive API for creating 3D model viewers, configurators and editors on websites, with many built-in presets for common workflows and use-cases.
     link: ./guide/getting-started
