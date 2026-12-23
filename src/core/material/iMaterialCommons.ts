@@ -19,6 +19,7 @@ import {AnimateTimeMaterial, IMaterial, IMaterialEventMap, IMaterialSetDirtyOpti
 import {UnlitMaterial} from './UnlitMaterial'
 import {threeMaterialInterpolateProps, threeMaterialPropList} from './threeMaterialPropList'
 import {lerpParams} from '../../utils/lerp'
+import {isLegacyEnvRotationMaterial, legacyEnvRotationOrder} from '../../utils/legacy'
 import {ITexture} from '../ITexture'
 import {checkTexMapReference} from '../../three'
 
@@ -64,6 +65,12 @@ export const iMaterialCommons = {
 
             // from a material, the premultipliedAlpha set on it, not the one its blending forces
             if (params.premultipliedAlpha !== undefined && (parameters as Material).isMaterial) params.premultipliedAlpha = iMaterialCommons.userPremultipliedAlpha(parameters as Material)
+
+            // saved before three.js r184, which applies the rotation in another order
+            if (Array.isArray(params.envMapRotation) && isLegacyEnvRotationMaterial(parameters)) {
+                const [x, y, z, order] = params.envMapRotation
+                params.envMapRotation = [x, y, z, legacyEnvRotationOrder(x, y, z, order)]
+            }
 
             const userData = params.userData
             delete params.userData

@@ -77,7 +77,7 @@ import {OrbitControls3} from '../three'
 
 import {Object3DManager} from '../assetmanager/Object3DManager'
 import {ViewerTimeline} from '../utils/ViewerTimeline'
-import {isUntypedViewerConfig, untypedViewerConfigDefaults} from '../utils/legacy'
+import {isLegacyEnvRotationConfig, isUntypedViewerConfig, legacyEnvRotationOrder, untypedViewerConfigDefaults} from '../utils/legacy'
 import {defaultObjectProcessor} from '../utils/objectProcessor'
 import {AViewerPlugin} from './AViewerPlugin'
 
@@ -1536,6 +1536,13 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
             delete data2.background
         }
+        if (data2.scene && isLegacyEnvRotationConfig(data2)) {
+            data2.scene = {...data2.scene}
+            for (const key of ['environmentRotation', 'backgroundRotation']) {
+                const r = data2.scene[key]
+                if (r) data2.scene[key] = {...r, order: legacyEnvRotationOrder(r.x, r.y, r.z, r.order)}
+            }
+        }
 
         // endregion
 
@@ -1703,7 +1710,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         version: ThreeViewer.VERSION,
         metadata: {
             generator: 'ThreePipe',
-            version: 2,
+            version: 4, // 4: environment rotations as in three.js r184, see isLegacyEnvRotationConfig. 3 is taken by RootScene.backgroundFollowsEnvironment (#404)
         },
         plugins: [],
     }

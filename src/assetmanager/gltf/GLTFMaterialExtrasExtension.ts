@@ -5,6 +5,7 @@ import type {GLTFExporterPlugin, GLTFWriter} from 'three/examples/jsm/exporters/
 import {iMaterialCommons, ITexture, LineMaterial2, PhysicalMaterial} from '../../core'
 import {threeMaterialPropList} from '../../core/material/threeMaterialPropList'
 import {isNonRelativeUrl} from '../../utils'
+import {isLegacyEnvRotationGLTF, legacyEnvRotationOrder} from '../../utils/legacy'
 import {GLTFMaterialsBumpMapExtension} from './GLTFMaterialsBumpMapExtension'
 
 export class GLTFMaterialExtrasExtension {
@@ -22,6 +23,8 @@ export class GLTFMaterialExtrasExtension {
 
             // file-level legacy bump scale (three.js < r158 bump scale, see `IsLegacyBumpScaleFile`), used when the material has no own flag
             const fileLevelLegacy = GLTFMaterialExtrasExtension.IsLegacyBumpScaleFile(parser.json)
+
+            const legacyEnvRotation = isLegacyEnvRotationGLTF(parser.json)
 
             for (const s of scenes) {
                 const resExt = s.userData?.gltfExtensions?.[GLTFMaterialExtrasExtension.WebGiMaterialExtrasExtension] // Note: see exporter for details of material extra resources in scene.
@@ -57,7 +60,10 @@ export class GLTFMaterialExtrasExtension {
                     // if (ext.transparent !== undefined) o.transparent = ext.transparent // this is set by GLTFLoader based on alpha mode
 
                     if (ext.envMapIntensity !== undefined) o.envMapIntensity = ext.envMapIntensity // for when separateEnvMapIntensity is true
-                    if (ext.envMapRotation !== undefined && Array.isArray(ext.envMapRotation) && o.envMapRotation?.fromArray) o.envMapRotation.fromArray(ext.envMapRotation)
+                    if (ext.envMapRotation !== undefined && Array.isArray(ext.envMapRotation) && o.envMapRotation?.fromArray) {
+                        const [x, y, z, order] = ext.envMapRotation
+                        o.envMapRotation.set(x, y, z, legacyEnvRotation ? legacyEnvRotationOrder(x, y, z, order) : order)
+                    }
                     // if (ext.envMapSlotKey !== undefined) o.envMapSlotKey = ext.envMapSlotKey // in userdata
 
                     if (ext.blendSrc !== undefined) o.blendSrc = ext.blendSrc
