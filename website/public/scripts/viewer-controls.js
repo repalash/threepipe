@@ -1,4 +1,4 @@
-// Viewer controls shared by the live viewers of the home page (home-viewer.js) and package/webgi-plugins (webgi-showcase.js).
+// Controls for the live viewer on package/webgi-plugins (webgi-showcase.js).
 // Each button is a .model-tab element in a row (.model-tabs, .btn-bar, ...); the styles are in the theme custom.css.
 
 // lucide icons (https://lucide.dev, ISC license)
