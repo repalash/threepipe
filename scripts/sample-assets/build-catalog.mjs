@@ -1906,7 +1906,7 @@ function linkedRow(m, fields) {
 
 /** A research scene's image is in Git LFS, so the shallow clone has only a pointer to it. */
 function researchThumbnail(id) {
-    const dir = path.join(args.src, 'gltf-research-thumbnails')
+    const dir = path.join(args.src, `gltf-research-thumbnails-${RESEARCH_TAG}`)
     const file = path.join(dir, `${id}_thumbnail.png`)
     fs.mkdirSync(dir, {recursive: true})
     // the image is named after the scene's folder, or with its dashes as underscores (sss-dragon: sss_dragon_thumbnail.png)
@@ -1936,9 +1936,10 @@ const RESEARCH_WIP = {
 }
 
 function* research() {
-    const dir = path.join(args.src, 'gltf-research-scenes')
+    // the caches are per release: a --src made for another tag is never read as this one's
+    const dir = path.join(args.src, `gltf-research-scenes-${RESEARCH_TAG}`)
     fetchRepo('https://github.com/ErfanMo77/gltf-research-scenes', dir, RESEARCH_TAG)
-    const zipDir = path.join(args.src, 'gltf-research-scenes-glb')
+    const zipDir = path.join(args.src, `gltf-research-scenes-glb-${RESEARCH_TAG}`)
     if (!fs.existsSync(zipDir)) {
         const zip = `${zipDir}.zip`
         saveUrl(`https://github.com/ErfanMo77/gltf-research-scenes/releases/download/${RESEARCH_TAG}/gltf_research_scenes_glb.zip`, zip)
