@@ -19,8 +19,9 @@ import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
  *   texture      an image
  *   page         something you open and use on the web, framed (a game, a demo, an app, a tool, a gallery: tags say
  *                which), with a link to it; a site that refuses a frame shows its still and video
- *   link         something you read or watch that the catalog doesn't show itself (a book, a paper, a tutorial, a course,
- *                an article, a video, a talk, a repo): a card with its cover, its `metadata.resource` and a link to it
+ *   link         something you read, watch or download elsewhere that the catalog doesn't show itself (a book, a paper,
+ *                a tutorial, a course, an article, a video, a talk, a repo, a dataset, an asset pack): a card with its
+ *                cover, its `metadata.resource` and a link to it
  *   animation    a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag, and one
  *                `preview_on` link names the model its preview uses (any model with the clip's bone names plays it)
  */
@@ -208,7 +209,7 @@ export const GENERATOR_FOLDERS = [
 ]
 
 /** What a link is (its `metadata.resource.type`); the same word is its tag */
-export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool'] as const
+export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool', 'dataset', 'asset-pack'] as const
 
 /**
  * An ISBN-10 (nine digits and a check digit, 0-9 or X: the digits weighted 10 to 1 sum to a multiple of 11) or an
