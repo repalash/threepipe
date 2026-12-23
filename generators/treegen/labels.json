@@ -1,0 +1,460 @@
+{
+  "groundPower": {
+    "label": "Ground reflectance",
+    "step": 0.01,
+    "unit": "×",
+    "section": "Environment"
+  },
+  "skyRotation": {
+    "label": "Sky rotation",
+    "step": 1,
+    "unit": "°",
+    "section": "Environment"
+  },
+  "indirect": {
+    "label": "Indirect light",
+    "step": 0.05,
+    "unit": "×",
+    "section": "Lighting"
+  },
+  "transmission": {
+    "label": "Leaf transmission",
+    "step": 0.01,
+    "section": "Lighting"
+  },
+  "sunSize": {
+    "label": "Sun radius",
+    "step": 0.1,
+    "unit": "°",
+    "section": "Lighting"
+  },
+  "exposure": {
+    "label": "Exposure",
+    "step": 0.1,
+    "unit": "EV",
+    "section": "Lighting"
+  },
+  "cardLeaves": {
+    "label": "Leaves per card",
+    "step": 1,
+    "section": "Foliage"
+  },
+  "cardFan": {
+    "label": "Fan width",
+    "section": "Foliage"
+  },
+  "cardSplits": {
+    "label": "Branch splits",
+    "step": 1,
+    "section": "Foliage"
+  },
+  "cardThickness": {
+    "label": "Stem thickness",
+    "section": "Foliage"
+  },
+  "cardRelief": {
+    "label": "Normal strength",
+    "section": "Foliage"
+  },
+  "cardAlignment": {
+    "label": "Tip alignment",
+    "section": "Foliage"
+  },
+  "cardVariation": {
+    "label": "Scale variation",
+    "section": "Foliage"
+  },
+  "cardDistribution": {
+    "label": "Tip clustering",
+    "section": "Foliage"
+  },
+  "cardDroop": {
+    "label": "Card droop",
+    "section": "Foliage"
+  },
+  "curveRes": {
+    "label": "Along curve",
+    "step": 0.01,
+    "unit": "×",
+    "section": "Advanced mesh"
+  },
+  "ringRes": {
+    "label": "Ring profile",
+    "step": 0.01,
+    "unit": "×",
+    "section": "Advanced mesh"
+  },
+  "height": {
+    "label": "Height",
+    "step": 0.001,
+    "unit": "m",
+    "section": "Dimensions and form"
+  },
+  "spread": {
+    "label": "Spread",
+    "step": 0.01,
+    "unit": "×",
+    "section": "Dimensions and form"
+  },
+  "lean": {
+    "label": "Lean",
+    "section": "Dimensions and form"
+  },
+  "variation": {
+    "label": "Colour variation",
+    "section": "Dimensions and form"
+  },
+  "stemCount": {
+    "label": "Stems",
+    "step": 1,
+    "section": "Dimensions and form"
+  },
+  "stemThickness": {
+    "label": "Stem diameter",
+    "step": 0.001,
+    "unit": "m",
+    "section": "Dimensions and form"
+  },
+  "branchCount": {
+    "label": "Branches per stem",
+    "step": 1,
+    "section": "Dimensions and form"
+  },
+  "subBranches": {
+    "label": "Sub-branches",
+    "step": 1,
+    "section": "Dimensions and form"
+  },
+  "bladeScale": {
+    "label": "Leaf scale",
+    "section": "Dimensions and form"
+  },
+  "bladeCount": {
+    "label": "Leaves per shoot",
+    "step": 1,
+    "section": "Bamboo foliage"
+  },
+  "width": {
+    "label": "Width / height",
+    "section": "Stone surface"
+  },
+  "depth": {
+    "label": "Depth / height",
+    "section": "Stone surface"
+  },
+  "roundness": {
+    "label": "Roundness",
+    "section": "Erosion"
+  },
+  "fractures": {
+    "label": "Fractures",
+    "section": "Erosion"
+  },
+  "layers": {
+    "label": "Layering",
+    "section": "Erosion"
+  },
+  "pores": {
+    "label": "Porosity",
+    "section": "Erosion"
+  },
+  "unfurl": {
+    "label": "Unfurl"
+  },
+  "frondArch": {
+    "label": "Frond arch"
+  },
+  "frondWidth": {
+    "label": "Frond width"
+  },
+  "density": {
+    "label": "Density",
+    "step": 0.01
+  },
+  "coastalExposure": {
+    "label": "Exposure",
+    "section": "Coastal growth"
+  },
+  "windAngle": {
+    "label": "Wind direction",
+    "step": 1,
+    "unit": "°",
+    "section": "Coastal growth"
+  },
+  "vigour": {
+    "label": "Rootstock vigour",
+    "step": 0.01,
+    "unit": "×",
+    "section": "Pruning and rootstock"
+  },
+  "cutHeight": {
+    "label": "Cut height",
+    "step": 0.01,
+    "unit": "m",
+    "section": "Pruning and rootstock"
+  },
+  "regrowthYears": {
+    "label": "Years since cut",
+    "step": 0.1,
+    "section": "Pruning and rootstock"
+  },
+  "heightCap": {
+    "label": "Height cap",
+    "step": 0.01,
+    "unit": "m",
+    "section": "Pruning and rootstock"
+  },
+  "widthCap": {
+    "label": "Width cap",
+    "step": 0.01,
+    "unit": "m",
+    "section": "Pruning and rootstock"
+  },
+  "depthCap": {
+    "label": "Depth cap",
+    "step": 0.01,
+    "unit": "m",
+    "section": "Pruning and rootstock"
+  },
+  "radius": {
+    "label": "Base radius"
+  },
+  "bend": {
+    "label": "Bend"
+  },
+  "trunkNoise": {
+    "label": "Trunk noise",
+    "section": "Noise and smoothing"
+  },
+  "trunkNoiseScale": {
+    "label": "Noise scale",
+    "section": "Noise and smoothing"
+  },
+  "trunkSmooth": {
+    "label": "Path smooth",
+    "section": "Noise and smoothing"
+  },
+  "flare": {
+    "label": "Root flare",
+    "section": "Roots"
+  },
+  "surfaceRoots": {
+    "label": "Surface roots",
+    "section": "Roots"
+  },
+  "branches": {
+    "label": "Branches",
+    "step": 1,
+    "section": "Branches"
+  },
+  "forks": {
+    "label": "Forks per branch",
+    "step": 1,
+    "section": "Branches"
+  },
+  "start": {
+    "label": "Crown start",
+    "section": "Branches"
+  },
+  "lift": {
+    "label": "Upward growth",
+    "section": "Branches"
+  },
+  "twist": {
+    "label": "Twist",
+    "section": "Branches"
+  },
+  "irregularity": {
+    "label": "Irregularity",
+    "section": "Branches"
+  },
+  "tipRadius": {
+    "label": "Tip radius",
+    "step": 0.001,
+    "section": "Branches"
+  },
+  "leafOpacity": {
+    "label": "Leaf opacity",
+    "step": 1,
+    "unit": "%",
+    "section": "Foliage"
+  },
+  "leafSize": {
+    "label": "Leaf scale",
+    "step": 0.01,
+    "section": "Foliage"
+  },
+  "droop": {
+    "label": "Droop",
+    "section": "Foliage"
+  },
+  "roughness": {
+    "label": "Roughness",
+    "section": "Surface"
+  },
+  "veins": {
+    "label": "Surface relief",
+    "section": "Surface"
+  },
+  "grain": {
+    "label": "Grain frequency",
+    "section": "Stone surface"
+  },
+  "relief": {
+    "label": "Surface relief",
+    "section": "Stone surface"
+  },
+  "lichen": {
+    "label": "Lichen",
+    "section": "Stone surface"
+  },
+  "spots": {
+    "label": "Blemishes"
+  },
+  "bounce": {
+    "label": "Ground bounce",
+    "step": 0.05,
+    "unit": "×"
+  },
+  "rimPower": {
+    "label": "Rim light",
+    "step": 0.05
+  },
+  "barkScale": {
+    "label": "Bark scale",
+    "step": 0.01,
+    "unit": "×"
+  },
+  "ridges": {
+    "label": "Bark relief"
+  },
+  "grooveScale": {
+    "label": "Pattern scale",
+    "step": 0.01,
+    "unit": "×"
+  },
+  "grooveDepth": {
+    "label": "Groove depth"
+  },
+  "grainLean": {
+    "label": "Grain lean"
+  },
+  "peelAmount": {
+    "label": "Loose strips"
+  },
+  "peelLift": {
+    "label": "Peel lift"
+  },
+  "weathering": {
+    "label": "Weathering"
+  },
+  "scars": {
+    "label": "Branch scars"
+  },
+  "barkTransition": {
+    "label": "Rough base"
+  },
+  "twigSmooth": {
+    "label": "Twig smoothness"
+  },
+  "leafRoughness": {
+    "label": "Leaf roughness",
+    "section": "Foliage"
+  },
+  "autumn": {
+    "label": "Autumn progress",
+    "step": 1,
+    "unit": "%",
+    "section": "Foliage"
+  },
+  "leafWidth": {
+    "label": "Half-width",
+    "step": 0.001
+  },
+  "leafTeeth": {
+    "label": "Teeth",
+    "step": 1
+  },
+  "toothDepth": {
+    "label": "Tooth depth"
+  },
+  "leafLobes": {
+    "label": "Lobes",
+    "step": 1
+  },
+  "lobeDepth": {
+    "label": "Lobe depth",
+    "step": 0.01
+  },
+  "taper": {
+    "label": "Taper"
+  },
+  "asymmetry": {
+    "label": "Asymmetry"
+  },
+  "apex": {
+    "label": "Tip length"
+  },
+  "splitTip": {
+    "label": "Split tip"
+  },
+  "basalNotch": {
+    "label": "Base notch"
+  },
+  "leafBend": {
+    "label": "Side bend",
+    "step": 0.01
+  },
+  "needleRise": {
+    "label": "Needle rise",
+    "step": 0.01
+  },
+  "pinnae": {
+    "label": "Pinnae",
+    "step": 1
+  },
+  "scaleRows": {
+    "label": "Scale rows",
+    "step": 1
+  },
+  "leafFingers": {
+    "label": "Fingers",
+    "step": 1
+  },
+  "whorlSize": {
+    "label": "Per whorl",
+    "step": 1
+  },
+  "leafSpacing": {
+    "label": "Spacing"
+  },
+  "leafAge": {
+    "label": "Leaf maturity"
+  },
+  "leafRibs": {
+    "label": "Vein count",
+    "step": 1
+  },
+  "veinWidth": {
+    "label": "Vein width"
+  },
+  "undersideMix": {
+    "label": "Underside tint"
+  },
+  "organDensity": {
+    "label": "Frequency"
+  },
+  "organSize": {
+    "label": "Size"
+  },
+  "day": {
+    "label": "Day of year",
+    "step": 1
+  },
+  "fog": {
+    "label": "Fog"
+  },
+  "fogColor": {
+    "label": "Fog color"
+  }
+}
