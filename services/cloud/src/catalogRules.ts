@@ -211,6 +211,17 @@ export const GENERATOR_FOLDERS = [
 export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool'] as const
 
 /**
+ * An ISBN-10 (nine digits and a check digit, 0-9 or X: the digits weighted 10 to 1 sum to a multiple of 11) or an
+ * ISBN-13 (978 or 979 and ten more digits: weighted 1, 3, 1, 3 … they sum to a multiple of 10); hyphens and spaces ignored
+ */
+export function isbnValid(text: string): boolean {
+    const s = text.replace(/[-\s]/g, '').toUpperCase()
+    if (/^\d{9}[\dX]$/.test(s)) return [...s].reduce((sum, ch, i) => sum + (ch === 'X' ? 10 : +ch) * (10 - i), 0) % 11 === 0
+    if (/^97[89]\d{10}$/.test(s)) return [...s].reduce((sum, ch, i) => sum + +ch * (i % 2 ? 3 : 1), 0) % 10 === 0
+    return false
+}
+
+/**
  * What is wrong with an asset's metadata.resource, or '': what a `link` is, {type, year?, publisher?, isbn?, doi?,
  * cost?, language?}: a link must have one, nothing else may
  */
@@ -225,7 +236,7 @@ export function resourceProblem(kind: unknown, r: unknown): string {
     if (o.year !== undefined && !(Number.isInteger(o.year) && (o.year as number) >= 1000 && (o.year as number) <= 3000)) return 'metadata.resource.year: a year'
     const text = (k: string, max: number) => o[k] === undefined || typeof o[k] === 'string' && (o[k] as string).length > 0 && (o[k] as string).length <= max
     if (!text('publisher', 200)) return 'metadata.resource.publisher: text, up to 200 characters'
-    if (o.isbn !== undefined && !(typeof o.isbn === 'string' && /^(97[89])?\d{9}[\dX]$/.test(o.isbn.replace(/-/g, '')))) return 'metadata.resource.isbn: an ISBN-10 or ISBN-13'
+    if (o.isbn !== undefined && !(typeof o.isbn === 'string' && isbnValid(o.isbn))) return 'metadata.resource.isbn: an ISBN-10 or ISBN-13 (with its check digit)'
     if (o.doi !== undefined && !(typeof o.doi === 'string' && /^10\.\d{4,9}\/\S{1,200}$/.test(o.doi))) return 'metadata.resource.doi: a DOI (10.xxxx/…)'
     if (o.cost !== undefined && !['free', 'paid'].includes(o.cost as string)) return 'metadata.resource.cost: free or paid'
     if (o.language !== undefined && !(typeof o.language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(o.language))) return 'metadata.resource.language: a language tag (en, pt-BR)'
