@@ -1437,12 +1437,26 @@ async function* lists() {
             if (!source) throw new Error(`${listFile}: ${name} has no source`)
             const dir = path.join(args.src, 'lists', folder, slugOf(name))
             let file, extra = [], sourceZip
+            // a link (a book, a paper, a repo): a URL, nothing to read or measure; what it is in its metadata (resource,
+            // description), its cover from `thumb` when the entry gives one (else the render's still of its page)
+            if (a.kind === 'link') {
+                yield {
+                    kind: 'link', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                    license: a.license ?? null, authors: a.authors ?? [], source_url: a.source_url ?? a.url, links: a.links ?? [], changes: a.changes ?? null,
+                    ...a.relations?.length ? {relations: a.relations} : {}, url: a.url, markers: markersOf(a),
+                    files: [{default: true, format: 'html', url: a.url}],
+                    extra: {...a.metadata ?? {}, ...a.license_note ? {license_note: a.license_note} : {}},
+                    ...a.thumb ? {remoteImages: [{url: a.thumb, label: 'cover'}]} : {},
+                }
+                continue
+            }
             // a glTF already in our bucket (link): read where it is, like the bucket set
-            if (a.link && /\.(glb|gltf)$/i.test(a.url)) {
+            // its path, not a query (an editor page's ?m=scene.glb)
+            if (a.link && a.kind !== 'page' && /\.(glb|gltf)$/i.test(new URL(a.url).pathname)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
-                    links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, markers: markersOf(a),
+                    links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }
@@ -1471,7 +1485,7 @@ async function* lists() {
                 kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                 license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url ?? a.zip,
                 // copy: 'entry': the entry alone is the asset's file (one texture of a pack's zip), not the source's whole zip
-                links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
+                links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
                 // a texture is its own image: its thumbnail is made from it (sourceThumbnail)
@@ -1510,7 +1524,8 @@ async function* manifestRows(a, list) {
         const authors = toAuthors(common.authors, {original: metadata.port_of})
         // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's RuntimeGeneratorPlugin
         // pinned: its URL and the sha256 of it and of the chunks it imports, read where the list's base has them
-        const generator = a.generators ? await generatorOf(a.generators, p.name, recipe?.seed) : undefined
+        // a variant (another recipe of a generator) names the module it runs: `module`, the generator row's name
+        const generator = a.generators ? await generatorOf(a.generators, p.module ?? p.name, recipe?.seed) : undefined
         if (generator) files.push(generatorFile(generator))
         // facets (facets.mjs): the manifest's own (style, setting, material...) and the size class from the bounds
         const size = p.bounds?.min && p.bounds?.max ? sizeFacet(p.bounds.max.map((v, i) => v - p.bounds.min[i])) : undefined
@@ -1518,6 +1533,8 @@ async function* manifestRows(a, list) {
         if (unknown.length) throw new Error(`${p.name}: tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
         yield {
             ...common, authors, fromManifest: true, kind: kindOf(p.kind), source, folder: folderOf(p.set_name), name: p.name, label: p.label ?? p.name,
+            // links to other assets: [relation, key] (a variant: ['variant_of', '<source>/<generator row>'])
+            ...p.relations?.length ? {relations: p.relations} : {},
             tags: [...new Set([...p.tags ?? [], ...worldTag(p.kind), ...size ? [size] : [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
             extra: Object.fromEntries(Object.entries({...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
@@ -1578,7 +1595,8 @@ async function sourceThumbnail(image, previews) {
 }
 
 function addOther(m, fields) {
-    const format = formatOf(m.file)
+    // a page whose URL names no file (https://site/game/): the document it serves, html
+    const format = formatOf(m.file) || (m.kind === 'page' ? 'html' : '')
     const root = path.basename(m.file)
     const srcDir = path.dirname(m.file)
     const all = [root, ...m.extra]
@@ -1643,6 +1661,8 @@ function addOther(m, fields) {
         ...format === 'splat' ? {splats: Math.floor(fs.statSync(m.file).size / 32)} : {},
         ...m.tileset ? {tiles: m.extra.filter(rel => !rel.endsWith('.json')).length + (root.endsWith('.json') ? 0 : 1)} : {},
         ...m.license_note ? {license_note: m.license_note} : {},
+        // what a list entry says of itself (its metadata)
+        ...m.metadata,
         ...m.markers,
     }
     // a texture's maps (m.maps: {colour, bump, normal: path in its folder}) as one file of map_urls, as ambientCG's are
@@ -2023,12 +2043,13 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // an environment or material of a source's API: linked where it is (its url and files). One from a list has a
             // file fetched here: it is hosted like any other file of a list (below), with its kind
-            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture') && file === undefined) {
+            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture' || m.kind === 'link') && file === undefined) {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }
             // a linked zip is classified by the file in it (read), and published at its own url (file)
-            if (!/\.(glb|gltf)$/i.test(read ?? file)) {
+            // a page is never read as a model, whatever its URL ends with (an editor's ?m=scene.glb)
+            if (m.kind === 'page' || !/\.(glb|gltf)$/i.test(read ?? file)) {
                 const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
                 if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
                 rows.push(row)

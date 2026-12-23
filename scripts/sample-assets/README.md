@@ -109,7 +109,9 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   - `link: true`, to keep the source's URL (nothing is copied);
   - `alt_files`, the other files of the asset (`format`, `variant`, `url`, `size`, `label`);
   - `wip`, `broken`, `hidden`: the reason, which sets the status;
-  - `links`, `changes`, `tags`.
+  - `links`, `changes`, `tags`;
+  - `relations`: links to other assets, `[[relation, "<source>/<name>"], …]` (a page `uses` its models, a model
+    `based_on` a link).
 - The list's `tag` goes on every row.
 
 ### Files: format and variant

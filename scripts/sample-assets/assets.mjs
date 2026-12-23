@@ -7,6 +7,7 @@ const here = import.meta.dirname
 /** command → [script, what it does] */
 const COMMANDS = {
     'catalog': ['build-catalog.mjs', 'build catalog.json (and the copies of third-party files) from the sources and lists, locally'],
+    'bake-variants': ['bake-variants.mjs', 'bake curated recipes of the catalog\'s generators (variants/*.json) as rows of their own, on a GPU browser'],
     'render': ['render-catalog.mjs', 'render each row\'s previews (stills, turntable videos), on a browser with a real GPU'],
     'render-hdris': ['render-hdris.mjs', 'render environment previews as Poly Haven\'s look (panorama, four spheres), on a GPU browser'],
     'hdri-views': ['hdri-views.mjs', 'flat views of an HDRI from its pixels (panorama band, tiny planet, sky with the sun), no GPU'],

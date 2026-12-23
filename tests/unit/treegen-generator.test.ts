@@ -68,7 +68,8 @@ describe.skipIf(!built)('treegen generator modules (generators/treegen/dist)', (
             }
             // the parameters at their defaults are what the library takes back, unchanged: each a field its rules check
             // (a rock's own variant and ranges, not a tree's habit), none clamped
-            const given = Object.fromEntries(Object.entries<any>(generator.params).map(([k, p]) => [k, p.default]))
+            // (the Growth group isn't a recipe field: it is the library's `growth` input, tested below)
+            const given = Object.fromEntries(Object.entries<any>(generator.params).filter(([, p]) => p.group !== 'Growth').map(([k, p]) => [k, p.default]))
             const own = rules({species: e.preset}), back = rules({species: e.preset, ...given})
             for (const key of Object.keys(given)) {
                 expect(key in own, `${name} ${key}: a field of its recipe`).toBe(true)
@@ -86,6 +87,18 @@ describe.skipIf(!built)('treegen generator modules (generators/treegen/dist)', (
         expect(sa.h).toBe(sb.h)
         for (const m of sa.meshes) expect((m.material as any).isPhysicalMaterial, `${name} ${m.name}`).toBe(true)
         expect(shape(run(mod, defaults(mod), 2)).h).not.toBe(sa.h) // another seed, another tree
+    }, 60_000)
+
+    test('a tree grows: an age runs the growth simulation (0, the default, is the preset as designed); nothing else has an age', async() => {
+        const oak = await load('model-english-oak')
+        expect(oak.generator.params.age).toMatchObject({default: 0, min: 0, max: 500, group: 'Growth'})
+        // a flower (a plant kind), and a palm and a rock (no plant kind: the library takes a site, but their shape
+        // doesn't follow it)
+        for (const other of ['model-oxeye-daisy', 'model-banana', 'model-granite-boulder']) expect((await load(other)).generator.params.age, other).toBeUndefined()
+        const height = (o: any) => { const b = new tp.Box3().setFromObject(o); return b.max.y - b.min.y }
+        const designed = height(run(oak, defaults(oak))), young = height(run(oak, {...defaults(oak), age: 8}))
+        expect(young).toBeLessThan(designed * 0.5)
+        expect(height(run(oak, {...defaults(oak), age: 8}))).toBe(young) // the same for the same age and seed
     }, 60_000)
 
     test('a rock has its own variants and shape: a fractured, wider boulder', async() => {
