@@ -52,8 +52,8 @@ export const untypedViewerConfigDefaults = {
 /**
  * three.js r184 (#33077) turns the environment and the background as an object with the same rotation. Before, the
  * angles were applied in the reverse order, which is another orientation for a rotation about more than one axis.
- * Viewer configs have the new meaning from this `metadata.version`, material JSONs from version 4.7 (three-modded r187)
- * and glTF files from revision 184 of the GLTFExporter.
+ * Viewer configs have the new meaning from this `metadata.version`, material JSONs and glTF files from three.js revision 184
+ * (`metadata.threeRevision`, the revision of the GLTFExporter).
  */
 const envRotationConfigVersion = 4
 
@@ -63,9 +63,12 @@ export function isLegacyEnvRotationConfig(config: any): boolean {
     return version !== undefined && version < envRotationConfigVersion
 }
 
-/** Whether a material JSON has an `envMapRotation` from before three.js r184. */
+/**
+ * Whether a material JSON has an `envMapRotation` from before three.js r184. Its `metadata.version` does not tell: three.js
+ * writes 4.7 from r177 on. threepipe writes `metadata.threeRevision` since r187, a JSON without it is from before.
+ */
 export function isLegacyEnvRotationMaterial(json: any): boolean {
-    return json?.metadata?.version < 4.7
+    return json?.metadata?.version !== undefined && !(json.metadata.threeRevision >= 184)
 }
 
 /** The same for the materials of a glTF file (parsed json): by the three.js revision that wrote it, else by its viewer config. */

@@ -68,16 +68,18 @@ describe('environment rotations of files from before three.js r184', () => {
     })
 
     test('envMapRotation of a material JSON', () => {
-        const load = (version: number) => {
+        const load = (version: number, threeRevision?: number) => {
             const source = new PhysicalMaterial()
             source.envMapRotation.set(...angles)
             const json = JSON.parse(JSON.stringify(ThreeSerialization.Serialize(source)))
-            expect(json.metadata.version).toBe(4.7) // of this version of three.js
-            json.metadata.version = version
+            expect(json.metadata).toMatchObject({version: 4.7, threeRevision: 187}) // of this version of three.js
+            json.metadata = {...json.metadata, version, threeRevision}
+            if (!threeRevision) delete json.metadata.threeRevision
             return new PhysicalMaterial().fromJSON(json, undefined, true).envMapRotation
         }
         expectSame(now(load(4.6001)), before(...angles)) // three-modded 0.168
-        expect(load(4.7).toArray()).toEqual([...angles, 'XYZ'])
+        expectSame(now(load(4.7)), before(...angles)) // three.js r177 to r183 write 4.7 too
+        expect(load(4.7, 187).toArray()).toEqual([...angles, 'XYZ'])
         const byCode = new PhysicalMaterial()
         byCode.setValues({envMapRotation: new Euler(...angles)} as any)
         expect(byCode.envMapRotation.toArray()).toEqual([...angles, 'XYZ'])

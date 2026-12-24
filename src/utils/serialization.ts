@@ -33,6 +33,7 @@ import {
     QuadraticBezierCurve,
     QuadraticBezierCurve3,
     Quaternion,
+    REVISION,
     Shape,
     Spherical,
     SplineCurve,
@@ -204,6 +205,7 @@ export class ThreeSerialization {
                 serializeMaterialUserData(res, userData, meta)
                 res.userData.uuid = userData.uuid
                 // todo: override generator to mention that this is a custom serializer?
+                if (res.metadata) res.metadata.threeRevision = parseInt(REVISION) // tells what the values mean, see isLegacyEnvRotationMaterial
                 if (obj.constructor.TYPE) res.type = obj.constructor.TYPE // override type if specified as static property in the class
                 // Remove undefined values. Note that null values are kept.
                 for (const key of Object.keys(res)) if (res[key] === undefined) delete res[key]
