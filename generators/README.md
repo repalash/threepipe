@@ -39,17 +39,21 @@ marble, `walnut` for wood, and so on.
 
 A grammar is a building written as rules: split the lot into a house and a garage, the house into floors, each
 floor into bays, each bay into wall and window, and put a roof on top. The grammar modules build one live, with a
-slider for each of its numbers (the floors, a storey's height), its styles, the lot's size and the seed:
+slider for each of its numbers (the floors, a storey's height, how ruined), the lot's size and the seed; its styles
+are presets of the sliders (the panel's Presets folder):
 
 ```typescript
 const hall = await viewer.load<IObject3D>('https://files.threepipe.org/a/<build>/model-grammar-parametric-hall.js', {
     fileExtension: 'tpgen', params: {Floors: 6},
 })
-await generators.regenerate(hall, {params: {style: 'Grand'}})
+const {generator} = await generators.module(hall.userData.generator.url)
+await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors: 6}
 ```
 
 | Grammars | |
 | --- | --- |
+| `model-grammar-ruins` | a ruined temple compound: broken walls, a colonnade, a well or an apse, rubble; Fresh or Ancient |
+| `model-grammar-facade-street` | a row of town houses, each its own width, floors, colour and roof; Old town or Modern |
 | `model-grammar-detailed-villa` | a modern villa with a garage, a deck and a gable roof |
 | `model-grammar-medieval-castle` | a castle of curtain walls, towers, wings around a courtyard and a keep |
 | `model-grammar-parametric-hall` | a civic hall: a colonnade, windows of one style, its Modest and Grand styles |
@@ -57,9 +61,9 @@ await generators.regenerate(hall, {params: {style: 'Grand'}})
 | `model-grammar` | any grammar: its text and its registry (materials and meshes) are parameters |
 
 The language is the CGA dialect of [symbios-shape](https://github.com/TheJanusStream/symbios-shape) (MIT,
-TheJanusStream), ported to TypeScript in `src/lib/grammar`; the four grammars are its and
-[bevy_symbios_shape](https://github.com/TheJanusStream/bevy_symbios_shape)'s examples (MIT, TheJanusStream), with
-their colours.
+TheJanusStream), ported to TypeScript in `src/lib/grammar`. The ruins and the street are threepipe's; the villa,
+castle, hall and simple building are its and [bevy_symbios_shape](https://github.com/TheJanusStream/bevy_symbios_shape)'s
+examples (MIT, TheJanusStream), with their colours.
 
 <details>
 <summary>For developers: building, the noise, adding a generator</summary>
@@ -85,7 +89,10 @@ their colours.
   'round' one an elliptical prism). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
   `// @lot 20 x 16` (the lot's default size, else 16 x 16), `// @seed 99`, `// @root Lot`, and `// @param Floors
   1..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
-  from 1 for a whole number). An attr's slider at its declared value leaves a style's value of it; moved, it wins.
+  from 1 for a whole number). Any other `// @word` comment is an error (a misspelt directive fails the build, not
+  silently). Each style is a preset: the values of every attr (the declared ones, then the style's, through its
+  `extends`); a style may set only attrs. The module gives every attr to the interpreter from its slider and selects
+  no style: a preset is the style, applied to the sliders.
   `npm run build:generators` writes `dist/model-grammar-<name>.js` for each (a few lines: `grammarModule(text,
   registry, {name})`) after tsc, and `dist/grammars.json`; a grammar that does not parse fails the build. The
   materials are colours for now (the examples' Bevy textures are not ported); catalog materials, kit pieces and props

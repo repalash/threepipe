@@ -79,6 +79,11 @@ export interface GrammarText {
     attrs: {name: string, value: number}[]
     /** the styles, in order */
     styles: string[]
+    /**
+     * Each style as the values of every attr: the declared defaults, then the style's overrides (its `extends`
+     * chain's first, as the interpreter flattens them)
+     */
+    stylePresets: Record<string, Record<string, number>>
     params: Record<string, GrammarParamSpec>
     lot?: [number, number]
     seed?: number
@@ -92,7 +97,7 @@ const DIRECTIVES = ['label', 'doc', 'credit', 'lot', 'seed', 'root', 'param']
 
 /** The statements of a CGA text and its `// @…` lines; a statement that does not parse is an error with its line */
 export function parseGrammarText(text: string): GrammarText {
-    const out: GrammarText = {statements: [], attrs: [], styles: [], params: {}}
+    const out: GrammarText = {statements: [], attrs: [], styles: [], stylePresets: {}, params: {}}
     const lines = text.split(/\r?\n/)
     // the statements: from a line that starts one to the next
     const starts: {line: number, src: string[]}[] = []
@@ -104,6 +109,7 @@ export function parseGrammarText(text: string): GrammarText {
         if (/^[\s|})]/.test(line) && starts.length) starts[starts.length - 1].src.push(line)
         else starts.push({line: i + 1, src: [line]})
     })
+    const flats = new Map<string, Map<string, number>>(), styleLines = new Map<string, number>()
     for (const {line, src} of starts) {
         let stmt: Statement
         try {
@@ -114,7 +120,28 @@ export function parseGrammarText(text: string): GrammarText {
         }
         out.statements.push(stmt)
         if ('Attr' in stmt) out.attrs.push({name: stmt.Attr.name, value: stmt.Attr.value})
-        else if ('Style' in stmt) out.styles.push(stmt.Style.name)
+        else if ('Style' in stmt) {
+            const {name, extends: base, overrides} = stmt.Style
+            const flat = new Map<string, number>()
+            if (base !== null) {
+                const b = flats.get(base)
+                if (!b) throw new GrammarAssetError(`grammar:${line}`, `style ${name} extends unknown style ${base}`)
+                for (const [k, v] of b) flat.set(k, v)
+            }
+            for (const [k, v] of overrides) flat.set(k, v)
+            flats.set(name, flat)
+            styleLines.set(name, line)
+            out.styles.push(name)
+        }
+    }
+    // a style is a preset of the attr sliders: it may set only attrs
+    for (const [name, flat] of flats) {
+        const preset: Record<string, number> = Object.fromEntries(out.attrs.map(a => [a.name, a.value]))
+        for (const [k, v] of flat) {
+            if (!(k in preset)) throw new GrammarAssetError(`grammar:${styleLines.get(name)}`, `style ${name} sets ${k}, which is not an attr`)
+            preset[k] = v
+        }
+        out.stylePresets[name] = preset
     }
     for (const name of Object.keys(out.params)) {
         if (!out.attrs.some(a => a.name === name)) throw new GrammarAssetError(`grammar: @param ${name}`, `there is no attr ${name}`)

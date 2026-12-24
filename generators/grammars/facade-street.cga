@@ -1,0 +1,101 @@
+// @label Facade street
+// @doc A row of town houses along a street: each of its own width, height, colour and roof (gable, hip, mansard or flat), shops or doors on the ground floor, windows with sills and lintels, a cornice, and chimneys where no taller neighbour stands in the way
+// @credit threepipe (MIT)
+// @lot 40 x 12
+// @seed 3
+// @param Houses 2..12 step 1 "Houses"
+// @param Floors 2..8 step 1 "Floors (at most)"
+// @param Variety 0..1 step 0.05 "Variety"
+// @param Pitched 0..1 step 0.05 "Pitched roofs"
+
+// The knobs: how many houses, how tall they may be, how much they differ, how many have pitched roofs
+attr Houses = 6
+attr Floors = 4
+attr Variety = 0.6
+attr Pitched = 0.75
+style OldTown { Variety = 0.85, Pitched = 0.95, Floors = 4 }
+style Modern { Variety = 0.2, Pitched = 0.1, Floors = 6, Houses = 5 }
+
+const GroundH = 3.6
+const FloorH = 3.0
+const CorniceH = 0.45
+const RoofH = 3
+
+// ── The row: Houses houses, alternately narrower and wider (by Variety), stretched to fill the street
+Lot    --> Repeat(X, [scope.x / Houses * (1 - Variety * 0.35) - 0.0001, scope.x / Houses * (1 + Variety * 0.35) - 0.0001]) { House }
+
+// Each house its own number of floors (from 2 to Floors) and colour: plain plaster, or with Variety one of the palette
+House  --> when(rand() > Variety): Mat("Plaster") Body(floor(rand(2, Floors + 1)))
+         | else: Painted(floor(rand(2, Floors + 1)))
+Painted(n) --> 20% Mat("Ochre") Body(n)
+             | 20% Mat("Rose") Body(n)
+             | 20% Mat("Sage") Body(n)
+             | 20% Mat("Blue") Body(n)
+             | 20% Mat("Cream") Body(n)
+
+// The storeys: the ground floor, the upper floors, the cornice, the roof's room
+Body(n) --> Extrude(GroundH + (n - 1) * FloorH + CorniceH + RoofH) Split(Y) { GroundH: Ground | { FloorH: Storey }* | CorniceH: Cornice | RoofH: RoofSpace }
+
+// ── The ground floor: a shop front or a door between windows; party walls on the sides (for the chimneys' test)
+Ground     --> Comp(Faces) { Front: GroundFront | Back: Rear | Left: Party | Right: Party }
+GroundFront --> when(scope.x < 3.5): DoorFront
+              | else: ShopOrDoor
+ShopOrDoor --> 50% Shop
+             | 50% DoorFront
+Shop       --> Split(X) { 0.4: Wall | ~1: ShopWindow | 1.2: DoorBay | 0.4: Wall }
+ShopWindow --> Split(Y) { 0.5: Plinth | ~1: ShopGlass | 0.7: Sign }
+ShopGlass  --> Extrude(0.04) Mat("Glass") I("Pane")
+Plinth     --> Extrude(0.1) Mat("Stone") I("Plinth")
+Sign       --> Extrude(0.12) Mat("Sign") I("Sign")
+DoorFront  --> when(scope.x < 1.6): Wall
+             | else: Split(X) { ~1: GroundBays | 1.2: DoorBay | ~1: GroundBays }
+GroundBays --> when(scope.x < 2.0): Wall
+             | else: Repeat(X, 2.0) { Bay }
+DoorBay    --> Split(Y) { 2.4: Door | ~1: Wall }
+Door       --> Extrude(0.06) Mat("Wood") I("Door")
+
+// ── The upper floors: window bays every 2.2 m (a narrow front is plain wall)
+Storey   --> Comp(Faces) { Front: Facade | Back: Rear | Left: Party | Right: Party }
+Facade   --> when(scope.x < 2.2): Wall
+           | else: Repeat(X, 2.2) { Bay }
+Bay      --> Split(X) { ~1: Wall | 1.1: WinColumn | ~1: Wall }
+WinColumn --> Split(Y) { 0.85: Wall | 0.12: Sill | 1.45: Window | 0.16: Lintel | ~1: Wall }
+Sill     --> Extrude(0.14) Mat("Stone") I("Sill")
+Lintel   --> Extrude(0.08) Mat("Stone") I("Lintel")
+Window   --> Extrude(0.03) Mat("Glass") I("Pane")
+Wall     --> I("Wall")
+Rear     --> I("Wall")
+Party    --> Label("party") I("Wall")
+
+// ── The cornice, and on its top the chimney's place, by a party wall in the middle of the depth
+Cornice  --> Comp(Faces) { Front: CorniceBand | Back: Rear | Left: Rear | Right: Rear | Top: Attic }
+CorniceBand --> Extrude(0.3) Mat("Stone") I("Cornice")
+Attic    --> when(min(scope.x, scope.y) < 2): NIL
+           | else: Split(X) { 0.8: ChimneyRow | ~1: NIL }
+ChimneyRow --> Split(Y) { ~1: NIL | 0.8: Flue | ~1: NIL }
+
+// A chimney stands only where it is clear of the neighbours' party walls: beside a taller house it would run into
+// its wall (its own party walls end below the cornice; the chimney starts 2 cm above it, as a touch counts). The
+// few rule steps first let the whole street's walls be made before the test (rules run breadth-first).
+Flue     --> Flue1
+Flue1    --> Flue2
+Flue2    --> Flue3
+Flue3    --> Flue4
+Flue4    --> Extrude(RoofH + 1.4) Translate(-0.3, 0, 0.02) IfClear("party") { Chimney }
+Chimney  --> Mat("Brick") I("Chimney")
+
+// ── The roof: pitched (gable, hip or mansard) or flat; the street's tiles are one colour or the other
+RoofSpace --> when(rand() < Pitched): PitchedRoof
+            | else: FlatRoof
+PitchedRoof --> 45% Roof(Gable, 42, ridge=X, overhang=0.3) { Slope: Tiles | GableEnd: Gable }
+              | 30% Roof(Hip, 38, overhang=0.3) { Slope: Tiles }
+              | 25% Roof(Mansard, 72, 25, overhang=0.2, tier=0.6) { LowerSlope: Slate | UpperSlope: Slate }
+Gable    --> I("Wall")
+Tiles    --> Pick("tiles") { 60% RedTiles | 40% GreyTiles }
+RedTiles --> Label("roof") Mat("Tile") I("Roof")
+GreyTiles --> Label("roof") Mat("Slate") I("Roof")
+Slate    --> Label("roof") Mat("Slate") I("Roof")
+FlatRoof --> Split(Y) { 0.6: Parapet | ~1: NIL }
+Parapet  --> Comp(Faces) { Top: RoofDeck | Side: ParapetFace | Bottom: NIL }
+RoofDeck --> Mat("Concrete") I("Deck")
+ParapetFace --> Extrude(0.15) I("Parapet")

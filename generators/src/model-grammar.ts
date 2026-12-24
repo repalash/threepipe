@@ -2,8 +2,8 @@
  * Grammar (model): a building (or anything else) from a CGA shape grammar, the dialect of symbios-shape (lib/grammar):
  * rules that split a lot into masses, floors, bays and roofs. This module takes the grammar's text and its registry
  * (materials and mesh modes, JSON) as parameters, for grammars of one's own; `grammarModule` makes the module of one
- * grammar, whose parameters are its attrs, its styles, the lot and the seed (generators/grammars, built as
- * model-grammar-<name>.js).
+ * grammar, whose parameters are its attrs, the lot and the seed, its styles its presets (generators/grammars, built
+ * as model-grammar-<name>.js).
  */
 import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D} from 'threepipe'
 import {
@@ -18,11 +18,8 @@ Floor  --> Repeat(X, 2.5) { Window }
 Roof   --> Taper(0.75) I("RoofMesh")
 `
 
-/** The parameter names the lot, the style and the generic module take: an attr may not have them */
-const RESERVED = ['style', 'width', 'depth', 'root', 'grammar', 'registry']
-
-/** The `style` choice: no style, or one of the grammar's */
-const NO_STYLE = '(none)'
+/** The parameter names the lot and the generic module take: an attr may not have them */
+const RESERVED = ['width', 'depth', 'root', 'grammar', 'registry']
 
 /** A step for a value: a tenth of its order of magnitude (3.4 → 0.1, 0.3 → 0.01, 25 → 1) */
 function stepFor(v: number): number {
@@ -57,14 +54,13 @@ export interface GrammarModuleInfo {
     extras?: Record<string, any>
 }
 
-/** The parameters of a grammar: its attrs, its styles (`style`), the lot (`width`, `depth`) */
+/** The parameters of a grammar: its attrs and the lot (`width`, `depth`) */
 export function grammarParams(grammar: GrammarText): Record<string, GeneratorParam> {
     const params: Record<string, GeneratorParam> = {}
     for (const {name, value} of grammar.attrs) {
         if (RESERVED.includes(name)) throw new Error(`grammar: the attr ${name} has the name of a parameter of the module (${RESERVED.join(', ')})`)
         params[name] = attrParam(name, value, grammar.params[name])
     }
-    if (grammar.styles.length) params.style = {type: 'string', default: NO_STYLE, options: [NO_STYLE, ...grammar.styles], label: 'Style', doc: 'A style of the grammar: its attr values', group: 'shape'}
     const [w, d] = grammar.lot ?? [16, 16]
     params.width = lotParam('Width', w)
     params.depth = lotParam('Depth', d)
@@ -72,31 +68,29 @@ export function grammarParams(grammar: GrammarText): Record<string, GeneratorPar
 }
 
 /**
- * Builds a grammar into an object: an interpreter with the style and the attrs that differ from their declared
- * value (a host attr wins over a style, so an attr at its default leaves the style's), derived on a lot of width ×
- * depth (centred on the origin), meshed by buildObject with the registry's materials
+ * Builds a grammar into an object: an interpreter with every attr from its slider, derived on a lot of width × depth
+ * (centred on the origin), meshed by buildObject with the registry's materials. The grammar's styles are not
+ * selected here: a style is a preset (grammarModule), applied to the sliders.
  */
-function build(tp: Threepipe, grammar: GrammarText, registryJson: string | object, params: Record<string, any>, seed: number, root: string, name: string) {
+function build(tp: Threepipe, grammar: GrammarText, registryJson: string | object, params: Record<string, any>, seed: number, root: string, name: string,
+    withAttrs: boolean) {
     const interp = grammarInterpreter(grammar)
-    const style = params.style
-    if (style !== undefined && style !== NO_STYLE) interp.setStyle(style)
-    for (const {name: attr, value} of grammar.attrs) {
-        if (params[attr] !== undefined && params[attr] !== value) interp.setAttr(attr, params[attr])
-    }
+    if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
     const width = params.width, depth = params.depth
     const model = interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), root)
     const {registry, material} = grammarRegistry<Object3D, Material>(parseGrammarRegistry(registryJson), tp)
     const object = buildObject(tp, model, registry, {material})
     object.position.set(-width / 2, 0, -depth / 2)
-    const attrs = Object.fromEntries(grammar.attrs.map(a => [a.name, params[a.name] ?? a.value]))
-    return {object, extras: {grammar: name, attrs, style: style ?? NO_STYLE, root, terminals: model.terminals.length}}
+    const attrs = Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
+    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length}}
 }
 
 /**
  * The generator module of one grammar: `export const {generator, generate} = grammarModule(text, registry, info)`.
  * The text and registry are parsed and checked here (a bad one fails the import); the parameters are the grammar's
- * attrs (ranges from its `// @param` lines), its styles, the lot (`// @lot`), the seed (`// @seed`).
+ * attrs (ranges from its `// @param` lines), the lot (`// @lot`), the seed (`// @seed`); its presets its styles (each
+ * the values of every attr: the declared defaults with the style's overrides, through its `extends`).
  */
 export function grammarModule(text: string, registryJson: string | object, info: GrammarModuleInfo): {
     generator: GeneratorInfo
@@ -112,11 +106,12 @@ export function grammarModule(text: string, registryJson: string | object, info:
         seed: grammar.seed ?? 0,
         doc: info.doc ?? grammar.doc,
         params: grammarParams(grammar),
+        ...grammar.styles.length ? {presets: grammar.stylePresets} : {},
         extras: {tags: ['grammar', 'building'], ...grammar.credit ? {credit: grammar.credit} : {}, ...info.extras},
     }
     return {
         generator,
-        generate: ({params, seed, provided}: GenerateContext) => build(provided.threepipe as Threepipe, grammar, registryJson, params, seed, root, info.name),
+        generate: ({params, seed, provided}: GenerateContext) => build(provided.threepipe as Threepipe, grammar, registryJson, params, seed, root, info.name, true),
     }
 }
 
@@ -144,5 +139,5 @@ export function generate({params, seed, provided}: GenerateContext) {
     const grammar = parsed?.text === text ? parsed.grammar : parseGrammarText(text)
     parsed = {text, grammar}
     // the grammar's own attrs take their declared values (the generic module has no parameters for them)
-    return build(provided.threepipe as Threepipe, grammar, params.registry, params, seed, params.root, 'model-grammar')
+    return build(provided.threepipe as Threepipe, grammar, params.registry, params, seed, params.root, 'model-grammar', false)
 }

@@ -2,7 +2,7 @@
  * The grammar modules (generators/src/model-grammar.ts, generators/grammars built by generators/build-grammars.mjs)
  * through RuntimeGeneratorPlugin (Node, threepipe imported here only). The .cga files derive exactly the models of
  * the Rust examples they come from (fixtures/derive-golden.json.gz); each module loads, builds, and builds again
- * with a changed attr, style, seed or lot; the generic module builds a text and a registry; the registry and the text
+ * with a changed attr, preset (a style), seed or lot; the generic module builds a text and a registry; the registry and the text
  * are checked, their errors naming the field.
  */
 import {afterAll, beforeAll, describe, expect, test, vi} from 'vitest'
@@ -17,7 +17,8 @@ import {
     attrParam, grammarParams,
 } from '../../../generators/src/model-grammar.js'
 import {
-    grammarInterpreter, grammarRegistry, isGrammarAssetError, parseGrammarRegistry, parseGrammarText, type ShapeModel, type ShapeObjectData,
+    grammarInterpreter, grammarRegistry, type GrammarText, isGrammarAssetError, obbOverlap, parseGrammarRegistry, parseGrammarText, scopeNew,
+    type ShapeModel, type ShapeObjectData,
 } from '../../../generators/src/lib/grammar/index.js'
 import {canon} from './canon.js'
 import {type DeriveCase, fixtures, withGlibc} from './golden-cases.js'
@@ -26,7 +27,7 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['detailed-villa', 'medieval-castle', 'parametric-hall', 'simple-building']
+const NAMES = ['detailed-villa', 'facade-street', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -73,18 +74,18 @@ function shapeObjects(o: Object3D): Object3D[] {
     })
     return out
 }
+const derive: DeriveCase[] = JSON.parse(readFileSync(join(fixtures, 'derive-cases.json'), 'utf8'))
+const golden: {name: string, results: {model: ShapeModel}[]}[] = JSON.parse(gunzipSync(readFileSync(join(fixtures, 'derive-golden.json.gz'))).toString('utf8'))
 const terminalsOf = (o: Object3D) => shapeObjects(o).reduce((n, c) => n + (c.userData as ShapeObjectData).terminals.length, 0)
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples', () => {
+    test('are the four examples and our two', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
     // the .cga text is the examples' rules: the villa's and castle's `add_rule` calls written `Name --> ops`, the
     // castle's `add_weighted_rules` as `50% … | 50% …` (weights 0.5 for 50: the same odds), the hall's statements
-    const derive: DeriveCase[] = JSON.parse(readFileSync(join(fixtures, 'derive-cases.json'), 'utf8'))
-    const golden: {name: string, results: {model: ShapeModel}[]}[] = JSON.parse(gunzipSync(readFileSync(join(fixtures, 'derive-golden.json.gz'))).toString('utf8'))
     test.each([
         ['detailed-villa', 'bevy detailed_villa'], ['medieval-castle', 'bevy medieval_castle'], ['parametric-hall', 'bevy parametric_hall default'],
         ['parametric-hall', 'bevy parametric_hall Modest'], ['parametric-hall', 'bevy parametric_hall Grand'], ['simple-building', 'example simple_building'],
@@ -106,15 +107,16 @@ describe('the grammar files', () => {
 })
 
 describe('the grammar modules', () => {
-    test.each(NAMES)('%s: its parameters are its attrs, styles, lot and seed; it builds every terminal', async name => {
+    test.each(NAMES)('%s: its parameters are its attrs, lot and seed, its presets its styles; it builds every terminal', async name => {
         const plugin = setup()
         const module = await plugin.module(url(name))
         const grammar = parseGrammarText(readGrammar(name).text)
         const info = module.generator
         expect(info.name).toBe('model-grammar-' + name)
         expect(info.label).toBe(grammar.label)
-        expect(info.extras?.credit).toMatch(/MIT, TheJanusStream/)
-        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), ...grammar.styles.length ? ['style'] : [], 'width', 'depth'])
+        expect(info.extras?.credit).toMatch(name === 'ruins' || name === 'facade-street' ? /^threepipe \(MIT\)$/ : /MIT, TheJanusStream/)
+        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth'])
+        expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
         expect(info.params.depth.default).toBe(grammar.lot![1])
         expect(info.seed).toBe(grammar.seed ?? 0)
@@ -136,33 +138,45 @@ describe('the grammar modules', () => {
         expect(object.userData.generator).toMatchObject({name: 'model-grammar-' + name, seed: info.seed})
     })
 
-    test('the hall: Floors and the styles change its height; round columns, the registry\'s colours', async() => {
+    test('the hall: Floors changes its height; its styles are presets of the sliders; round columns, the registry\'s colours', async() => {
         const plugin = setup()
         const module = await plugin.module(url('parametric-hall'))
         expect(module.generator.params.Floors).toMatchObject({type: 'number', default: 4, min: 1, max: 12, step: 1, label: 'Floors'})
-        expect(module.generator.params.style).toMatchObject({type: 'string', default: '(none)', options: ['(none)', 'Modest', 'Grand']})
+        expect(module.generator.params.style).toBeUndefined()
+        // Grand extends Modest: Modest's Floors 2, then its own 6
+        expect(module.generator.presets).toEqual({Modest: {Floors: 2}, Grand: {Floors: 6}})
         const hall = await load(plugin, url('parametric-hall'))
         const base = {n: terminalsOf(hall), h: sizeOf(hall).y}
         await plugin.regenerate(hall, {params: {Floors: 6}})
         const six = {n: terminalsOf(hall), h: sizeOf(hall).y}
         expect(six.n).toBeGreaterThan(base.n)
         expect(six.h).toBeCloseTo(base.h + 2 * 3.4, 1)
-        // a style with the attr at its default: the style's floors (Grand: 6); Modest: 2
-        await plugin.regenerate(hall, {params: {Floors: 4, style: 'Grand'}})
-        expect(terminalsOf(hall)).toBe(six.n)
-        await plugin.regenerate(hall, {params: {style: 'Modest'}})
+        // a preset is the style applied to the sliders
+        await plugin.regenerate(hall, {params: module.generator.presets!.Modest})
         expect(sizeOf(hall).y).toBeCloseTo(base.h - 2 * 3.4, 1)
-        expect(plugin.resultOf(hall)?.extras).toMatchObject({style: 'Modest', attrs: {Floors: 4}})
-        // a moved attr wins over the style
-        await plugin.regenerate(hall, {params: {Floors: 3}})
-        expect(sizeOf(hall).y).toBeCloseTo(base.h - 3.4, 1)
+        expect(plugin.resultOf(hall)?.extras).toMatchObject({attrs: {Floors: 2}})
+        // Grand, then Floors 4: the slider is the attr (as the hall without a style)
+        await plugin.regenerate(hall, {params: module.generator.presets!.Grand})
+        expect(terminalsOf(hall)).toBe(six.n)
+        await plugin.regenerate(hall, {params: {Floors: 4}})
+        expect(terminalsOf(hall)).toBe(base.n)
         // its columns are 20-segment prisms; materials are PhysicalMaterials of the registry's colours
-        await plugin.regenerate(hall, {params: {Floors: 4, style: '(none)'}})
         const column = shapeObjects(hall).find(c => (c.userData as ShapeObjectData).meshIds.includes('Column')) as any
         expect(column.geometry.attributes.position.count).toBe(21 * 2 + 2 * 22)
         expect(column.material.isPhysicalMaterial ?? column.material.type === 'MeshPhysicalMaterial').toBe(true)
         expect('#' + column.material.color.getHexString(tp.SRGBColorSpace)).toBe('#e6e3d9')
         expect(column.material.roughness).toBe(0.35)
+    })
+
+    test.each(['Modest', 'Grand'])('the hall\'s preset %s gives the Rust models of setStyle(%s), exactly', style => {
+        const grammar = parseGrammarText(readGrammar('parametric-hall').text)
+        const c = derive.find(d => d.name === `bevy parametric_hall ${style}`)!, g = golden.find(d => d.name === c.name)!
+        c.seeds.forEach((seed, i) => {
+            const interp = grammarInterpreter(grammar)
+            for (const [k, v] of Object.entries(grammar.stylePresets[style])) interp.setAttr(k, v)
+            interp.seed = seed ?? 0
+            expect(canon({model: withGlibc(() => interp.derive(c.scopes[0], c.root))})).toBe(canon(g.results[i]))
+        })
     })
 
     test('the castle: a new seed rolls other towers and wings; the lot\'s width stretches it', async() => {
@@ -187,6 +201,98 @@ describe('the grammar modules', () => {
         const uv = Array.from(pane.geometry.attributes.uv.array as Float32Array)
         expect(Math.max(...uv)).toBeLessThanOrEqual(1)
         expect('#' + pane.material.color.getHexString(tp.SRGBColorSpace)).toBe('#1a334d')
+    })
+})
+
+/** A grammar's model at attr values (the declared ones, then `attrs`) on its lot, as the module derives it */
+function modelOf(grammar: GrammarText, attrs: Record<string, number>, seed: number): ShapeModel {
+    const interp = grammarInterpreter(grammar)
+    for (const a of grammar.attrs) interp.setAttr(a.name, attrs[a.name] ?? a.value)
+    interp.seed = seed
+    return interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [grammar.lot![0], 0, grammar.lot![1]]), 'Lot')
+}
+const count = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id === id).length
+const SEEDS = [0, 1, 2, 3, 4]
+
+describe('our grammars', () => {
+    const ruins = parseGrammarText(readGrammar('ruins').text), street = parseGrammarText(readGrammar('facade-street').text)
+
+    test.each(['ruins', 'facade-street'])('%s: the same seed gives the same model, another seed another; within the limits', name => {
+        const g = parseGrammarText(readGrammar(name).text)
+        const counts = SEEDS.map(seed => {
+            const a = modelOf(g, {}, seed)
+            expect(canon(modelOf(g, {}, seed))).toBe(canon(a))
+            return a.terminals.length
+        })
+        expect(canon(modelOf(g, {}, 0))).not.toBe(canon(modelOf(g, {}, 1)))
+        // a few hundred terminals on the default lot
+        expect(Math.min(...counts)).toBeGreaterThan(300)
+        expect(Math.max(...counts)).toBeLessThan(700)
+    })
+
+    test('ruins: more Decay, fewer wall stones and more rubble; more rooms, more floors; higher walls, more courses', () => {
+        for (const seed of SEEDS) {
+            const blocks = [0, 0.3, 0.6, 0.9].map(Decay => count(modelOf(ruins, {Decay}, seed), 'Block'))
+            expect(blocks.every((b, i) => i === 0 || b < blocks[i - 1]), `seed ${seed}: ${blocks}`).toBe(true)
+            const rubble = [0, 0.3, 0.6, 0.9].map(Decay => count(modelOf(ruins, {Decay}, seed), 'Rubble'))
+            expect(rubble[0]).toBe(0)
+            expect(rubble.every((r, i) => i === 0 || r > rubble[i - 1]), `seed ${seed}: ${rubble}`).toBe(true)
+            expect(count(modelOf(ruins, {Rooms: 6}, seed), 'Floor')).toBeGreaterThan(count(modelOf(ruins, {Rooms: 1}, seed), 'Floor'))
+            expect(count(modelOf(ruins, {WallH: 5}, seed), 'Block')).toBeGreaterThan(count(modelOf(ruins, {WallH: 2}, seed), 'Block'))
+        }
+        // ten columns on the 24 m front (on the platform's top face: their height is along its normal, scope Z);
+        // broken ones are shorter
+        const columns = modelOf(ruins, {Decay: 0.9}, 1).terminals.filter(t => t.mesh_id === 'Column')
+        expect(columns.length).toBe(10)
+        expect(Math.min(...columns.map(c => c.scope.size[2]))).toBeLessThan(4.5)
+        expect(Math.max(...columns.map(c => c.scope.size[2]))).toBe(4.5)
+        // a well or an apse, one for the compound
+        for (const seed of SEEDS) {
+            const m = modelOf(ruins, {}, seed)
+            expect(count(m, 'Well') + count(m, 'Apse')).toBe(1)
+        }
+    })
+
+    test('the facade street: Houses houses; Floors caps their height; no Variety, plain plaster; Pitched picks the roofs', () => {
+        for (const seed of SEEDS) {
+            for (const Houses of [2, 4, 6, 8, 12]) expect(count(modelOf(street, {Houses}, seed), 'Cornice')).toBe(Houses)
+            const top = (m: ShapeModel) => Math.max(...m.terminals.filter(t => t.mesh_id === 'Cornice').map(t => t.scope.position[1]))
+            const low = modelOf(street, {Floors: 2}, seed), high = modelOf(street, {Floors: 8}, seed)
+            // the cornice of a house of n floors is at 3.6 + (n - 1) · 3
+            expect(top(low)).toBeCloseTo(3.6 + 3, 6)
+            expect(top(high)).toBeGreaterThan(top(low))
+            expect(top(high)).toBeLessThanOrEqual(3.6 + 7 * 3 + 1e-9)
+            const plain = modelOf(street, {Variety: 0}, seed)
+            expect(plain.terminals.filter(t => t.mesh_id === 'Wall').every(t => t.material?.id === 'Plaster')).toBe(true)
+            expect(count(modelOf(street, {Pitched: 0}, seed), 'Roof')).toBe(0)
+            expect(count(modelOf(street, {Pitched: 1}, seed), 'Deck')).toBe(0)
+        }
+    })
+
+    test('the facade street: a chimney stands only where it runs into no party wall; beside a taller neighbour there is none', () => {
+        let skipped = 0
+        for (const seed of SEEDS) {
+            const m = modelOf(street, {}, seed)
+            const party = m.terminals.filter(t => t.label === 'party')
+            const chimneys = m.terminals.filter(t => t.mesh_id === 'Chimney')
+            for (const c of chimneys) expect(party.some(p => obbOverlap(c.scope, p.scope))).toBe(false)
+            skipped += count(m, 'Cornice') - chimneys.length
+        }
+        expect(skipped).toBeGreaterThan(0)
+    })
+
+    test('their presets are their styles', async() => {
+        const plugin = setup()
+        const r = await plugin.module(url('ruins')), s = await plugin.module(url('facade-street'))
+        expect(r.generator.presets).toEqual({Fresh: {Decay: 0.1, Rooms: 3, WallH: 3.5}, Ancient: {Decay: 0.8, Rooms: 3, WallH: 3.5}})
+        expect(s.generator.presets).toEqual({
+            OldTown: {Houses: 6, Floors: 4, Variety: 0.85, Pitched: 0.95},
+            Modern: {Houses: 5, Floors: 6, Variety: 0.2, Pitched: 0.1},
+        })
+        const o = await load(plugin, url('facade-street'))
+        await plugin.regenerate(o, {params: s.generator.presets!.Modern})
+        expect(plugin.resultOf(o)?.extras).toMatchObject({attrs: {Houses: 5, Floors: 6}})
+        expect(shapeObjects(o).flatMap(c => (c.userData as ShapeObjectData).meshIds).filter(id => id === 'Cornice').length).toBe(5)
     })
 })
 
@@ -249,6 +355,8 @@ describe('the asset: the registry and the text, checked', () => {
         expect(err(() => parseGrammarText('// @param Floors 4..1\nattr Floors = 2'))).toBe('grammar:1 @param: min 4 > max 1')
         expect(err(() => parseGrammarText('// @lot 10 by 4\nLot --> I("A")'))).toBe('grammar:1 @lot: "10 by 4" is not "<width> x <depth>"')
         expect(err(() => parseGrammarText('// @seed -1'))).toBe('grammar:1 @seed: -1 is not a whole number ≥ 0')
+        expect(err(() => parseGrammarText('const H = 3\nattr F = 2\nstyle Tall { H = 9 }'))).toBe('grammar:3: style Tall sets H, which is not an attr')
+        expect(err(() => parseGrammarText('attr F = 2\nstyle Tall extends Big { F = 9 }'))).toBe('grammar:2: style Tall extends unknown style Big')
     })
 
     test('a statement over several lines; the directives', () => {
@@ -264,7 +372,8 @@ A --> Split(Y) {
     ~1: C
 }`)
         expect(g.statements.length).toBe(4)
-        expect(g).toMatchObject({lot: [12, 8], seed: 3, attrs: [{name: 'Height', value: 9}], styles: ['Tall'], params: {Height: {min: 2, max: 20, step: 0.5, label: 'Height (m)'}}})
+        expect(g).toMatchObject({lot: [12, 8], seed: 3, attrs: [{name: 'Height', value: 9}], styles: ['Tall'], stylePresets: {Tall: {Height: 15}},
+            params: {Height: {min: 2, max: 20, step: 0.5, label: 'Height (m)'}}})
         expect(grammarParams(g).Height).toMatchObject({default: 9, min: 2, max: 20, step: 0.5, label: 'Height (m)'})
     })
 
