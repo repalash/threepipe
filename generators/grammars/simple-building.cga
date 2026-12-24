@@ -1,0 +1,17 @@
+// @label Simple building
+// @doc A classic CGA building: a ground floor of columns and a shop front, two floors of window bays, a tapered roof
+// @credit symbios-shape's simple_building example (MIT, TheJanusStream: https://github.com/TheJanusStream/symbios-shape)
+// @lot 15 x 15
+
+// Vertical subdivision: ground (3 m) + two floating floors + roof cap (2 m)
+Lot --> Extrude(12) Split(Y) { 3: Ground | ~1: Floor | ~1: Floor | 2: Roof }
+
+// Ground floor: flanking columns + wide shop window
+Ground --> Split(X) { 1.5: Column | ~1: ShopFront | 1.5: Column }
+
+// Upper floors: repeating window bays every 2.5 m
+Floor --> Repeat(X, 2.5) { Window }
+
+// Roof: tapered cap
+// Column, ShopFront and Window are implicit terminals (their mesh id is the rule name)
+Roof --> Taper(0.75) I("RoofMesh")

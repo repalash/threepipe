@@ -1,0 +1,123 @@
+// @label Medieval castle
+// @doc A castle of concentric wards: curtain walls with a gatehouse and towers, wings of random heights around a cloistered courtyard, and a keep, partly ruined
+// @credit bevy_symbios_shape's medieval_castle example (MIT, TheJanusStream: https://github.com/TheJanusStream/bevy_symbios_shape)
+// @lot 75 x 75
+// @param width 45..300 step 0.5 "Width"
+// @param depth 45..300 step 0.5 "Depth"
+// @seed 42
+
+// 1. Macro Layout (Concentric Wards)
+Lot            --> Split(X) { 8: LeftWall | ~1: CastleCore | 8: RightWall }
+CastleCore     --> Split(Z) { 8: FrontWall | ~1: InnerWard | 22: KeepMass }
+InnerWard      --> Split(X) { 8: WestWing | ~1: Courtyard | 8: EastWing }
+
+// 2. Courtyard & Cloisters
+Courtyard      --> Split(Z) { 4: CloisterZ | ~1: YardZ | 4: CloisterZ }
+YardZ          --> Split(X) { 4: CloisterX | ~1: YardCenter | 4: CloisterX }
+YardCenter     --> Mat("Grass") I("Grass")
+
+// Break the long cloisters into a ring of small ~4x4m vaulted blocks
+CloisterZ      --> Repeat(X, 4) { CloisterBlock }
+CloisterX      --> Repeat(Z, 4) { CloisterBlock }
+CloisterBlock  --> Extrude(4.5) Split(Y) { ~1: CloisterBody | 1.5: CloisterVault }
+CloisterBody   --> Comp(Faces) { Side: CloisterFacade }
+CloisterFacade --> Split(X) { 0.5: SolidWall | ~1: OpenArch | 0.5: SolidWall }
+OpenArch       --> Extrude(0.2) Mat("Dark") I("Hole")
+CloisterVault  --> Roof(Pyramid, 35, 0.2) { Slope: ShingleRoof }
+
+// 3. Barracks / Wings (Stochastic Heights)
+WestWing       --> 50% Extrude(14) WingSub
+    | 50% Extrude(10) WingSub
+EastWing       --> 50% Extrude(14) WingSub
+    | 50% Extrude(18) WingSub
+WingSub        --> Repeat(Z, 15) { WingPavilion }
+
+// Break the long 45m wing into distinct ~15m gabled pavilions
+WingPavilion   --> Split(Y) { ~1: WingBody | 5: WingRoof }
+WingBody       --> Comp(Faces) { Side: KeepFacade }
+WingRoof       --> 40% Roof(Gable, 40, 0.3) { Slope: ShingleRoof | GableEnd: SolidWall }
+    | 30% Roof(Jerkinhead, 45, overhang=0.3, tier=0.3) { Slope: ShingleRoof | GableEnd: SolidWall | HipEnd: ShingleRoof }
+    | 20% Roof(DutchGable, 40, overhang=0.4, tier=0.5) { Slope: ShingleRoof | GableEnd: SolidWall }
+    | 10% Roof(Gambrel, 55, 20, overhang=0.3, tier=0.6) { LowerSlope: ShingleRoof | UpperSlope: ShingleRoof | GableEnd: SolidWall }
+ShingleRoof    --> Mat("Shingle") I("Roof")
+
+// 4. Outer Walls & Gatehouse
+LeftWall       --> Split(Z) { 10: Tower | ~1: WallSegment | 10: Tower | ~1: WallSegment | 10: Tower }
+RightWall      --> Split(Z) { 10: Tower | ~1: WallSegment | 10: Tower | ~1: WallSegment | 10: Tower }
+FrontWall      --> Split(X) { ~1: WallSegment | 14: Gatehouse | ~1: WallSegment }
+WallSegment    --> Extrude(12) Split(Y) { ~1: WallBody | 1.5: Battlements }
+WallBody       --> Comp(Faces) { Side: WallFacade | Top: WallWalkway }
+WallWalkway    --> Mat("Stone") I("Walkway")
+WallFacade     --> Repeat(X, 4) { WallBay }
+WallBay        --> 70% SolidWall
+    | 30% ArrowSlitBay
+Gatehouse      --> Extrude(22) Split(Y) { 8: GatePassage | ~1: GateUpper | 2: Battlements }
+GatePassage    --> Comp(Faces) { Front: GateArch | Back: GateArch | Side: SolidWall }
+GateArch       --> Split(X) { ~1: SolidWall | 6: Portcullis | ~1: SolidWall }
+Portcullis     --> Split(Y) { ~1: GateHole | 4: WoodGate }
+GateHole       --> Extrude(0.1) Mat("Dark") I("Hole")
+WoodGate       --> Extrude(0.4) Mat("Wood") I("Gate")
+GateUpper      --> Comp(Faces) { Side: KeepFacade }
+
+// 5. Towers (Highly Stochastic)
+Tower          --> 30% Extrude(18) TowerSub
+    | 40% Extrude(26) TowerSub
+    | 30% Extrude(34) TowerSub
+TowerSub       --> Split(Y) { ~1: TowerBody | 3: TowerUpper }
+TowerBody      --> Comp(Faces) { Side: TowerFacade }
+
+// Kept upper sections flush (no scaling) so they sit perfectly on the towers
+TowerUpper     --> Split(Y) { 0.5: CorbelBand | ~1: TowerTop }
+CorbelBand     --> Comp(Faces) { Side: CorbelFace }
+CorbelFace     --> Extrude(0.2) Mat("Stone") I("Wall")
+TowerTop       --> 50% Battlements
+    | 50% TowerSpire
+TowerSpire     --> 40% Roof(Pyramid, 70, 0.2) { Slope: ShingleRoof }
+    | 30% Roof(Mansard, 75, 20, overhang=0.2, tier=0.6) { LowerSlope: ShingleRoof | UpperSlope: ShingleRoof }
+    | 30% Roof(PyramidHip, 65, 0.2) { Slope: ShingleRoof }
+TowerFacade    --> Repeat(Y, 4) { TowerFloor }
+TowerFloor     --> Repeat(X, 3) { TowerBay }
+TowerBay       --> 60% SolidWall
+    | 40% ArrowSlitBay
+
+// 6. Battlements & Details
+Battlements    --> Comp(Faces) { Side: BattlementSide }
+BattlementSide --> Repeat(X, 1.5) { Crenellation }
+Crenellation   --> Split(X) { 0.8: Merlon | ~1: Crenel }
+
+// Made the battlements flush with a slight 0.2m overhang
+Merlon         --> Extrude(0.2) Mat("Stone") I("Wall")
+Crenel         --> Extrude(0.05) Mat("Dark") I("Wall")
+
+// 7. The Great Keep (With Volumetric Ruin Variation)
+KeepMass       --> 70% GreatKeep
+    | 30% RuinedKeep
+GreatKeep      --> Extrude(45) Split(Y) { 37: KeepLower | 8: KeepUpper }
+KeepLower      --> Comp(Faces) { Side: KeepFacade | Top: WallWalkway }
+KeepUpper      --> Split(Y) { 1: CorbelBand | ~1: KeepTopBody | 1.5: Battlements }
+KeepTopBody    --> Comp(Faces) { Side: TowerFacade }
+
+// The ruined keep splits off the front to reveal an empty courtyard surrounded by inner walls
+RuinedKeep     --> Split(Z) { ~1: GreatKeep | 16: RuinedSection }
+RuinedSection  --> Extrude(18) Comp(Faces) { Bottom: RuinFloor | Back: KeepFacade | Left: KeepFacade | Right: KeepFacade }
+RuinFloor      --> Mat("Stone") I("Rubble")
+KeepFacade     --> Repeat(Y, 6) { KeepFloor }
+KeepFloor      --> Repeat(X, 4) { KeepBay }
+KeepBay        --> 50% SolidWall
+    | 30% LargeWindowBay
+    | 20% BalconyBay
+LargeWindowBay --> Split(X) { ~1: SolidWall | 2.5: WindowVert | ~1: SolidWall }
+WindowVert     --> Split(Y) { 1.5: SolidWall | 3.5: GlassWindow | ~1: SolidWall }
+GlassWindow    --> Extrude(0.4) Mat("Glass") I("Pane")
+BalconyBay     --> Split(Y) { 1.5: BalconySupport | 3.5: BalconyDoor | ~1: SolidWall }
+
+// Extrude outward locally instead of scaling to avoid off-center floating
+BalconySupport --> Extrude(1.0) Mat("Stone") I("Balcony")
+BalconyDoor    --> Split(X) { ~1: SolidWall | 1.8: WoodDoor | ~1: SolidWall }
+WoodDoor       --> Extrude(0.3) Mat("Wood") I("Door")
+
+// 8. Core Terminal Geometry
+SolidWall      --> Extrude(0.5) Mat("Stone") I("Wall")
+ArrowSlitBay   --> Split(X) { ~1: SolidWall | 0.4: ArrowSlit | ~1: SolidWall }
+ArrowSlit      --> Split(Y) { 1.5: SolidWall | 2.5: SlitHole | ~1: SolidWall }
+SlitHole       --> Extrude(0.1) Mat("Dark") I("Hole")

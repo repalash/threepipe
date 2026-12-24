@@ -1,0 +1,28 @@
+{
+    "materials": {
+        "Stone": {
+            "color": "#b5a68c",
+            "roughness": 0.95
+        },
+        "Marble": {
+            "color": "#e3ddd0",
+            "roughness": 0.6
+        },
+        "Paving": {
+            "color": "#8f8574",
+            "roughness": 0.9
+        },
+        "Water": {
+            "color": "#1d2b2e",
+            "roughness": 0.1,
+            "metalness": 0.2
+        }
+    },
+    "meshes": {
+        "Column": "round",
+        "Well": "round",
+        "Water": "round",
+        "Apse": "round"
+    },
+    "roundSegments": 24
+}

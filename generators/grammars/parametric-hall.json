@@ -1,0 +1,38 @@
+{
+    "materials": {
+        "Stone": {
+            "color": "#b8b09e",
+            "roughness": 0.9
+        },
+        "Marble": {
+            "color": "#e6e3d9",
+            "roughness": 0.35
+        },
+        "Tile": {
+            "color": "#733d2e",
+            "roughness": 0.8
+        },
+        "Foliage": {
+            "color": "#3d6b33",
+            "roughness": 0.95
+        },
+        "Shade": {
+            "color": "#0f0f14",
+            "roughness": 1
+        },
+        "Glass": {
+            "color": "#8cb8d9",
+            "roughness": 0.15,
+            "metalness": 0.2
+        }
+    },
+    "meshes": {
+        "Column": "round",
+        "Shrub": "round"
+    },
+    "roundSegments": 20,
+    "defaultMaterial": {
+        "color": "#ffffff",
+        "roughness": 0.5
+    }
+}

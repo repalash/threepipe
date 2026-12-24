@@ -1,0 +1,88 @@
+// @label Ruins
+// @doc The ruined stone compound of a temple or villa: rooms of broken walls with doors and windows, a colonnade of columns (some fallen short) on a stepped platform, a court with a well or a round apse, and rubble at the foot of the walls
+// @credit threepipe (MIT)
+// @lot 24 x 18
+// @seed 1
+// @param Decay 0..1 step 0.05 "Decay"
+// @param Rooms 1..6 step 1 "Rooms"
+// @param WallH 1.5..6 step 0.1 "Wall height (m)"
+
+// The knobs: how far gone it is, how many rooms, how high the walls stood
+attr Decay = 0.45
+attr Rooms = 3
+attr WallH = 3.5
+style Fresh { Decay = 0.1 }
+style Ancient { Decay = 0.8 }
+
+const WallT = 0.6
+const Course = 0.5
+const SegW = 1.6
+const ColH = 4.5
+
+// ── The plan: a colonnade along the front, the rooms behind it, a court at the side
+Lot      --> Split(Z) { min(3.5, scope.z * 0.25): Portico | ~1: Compound }
+Compound --> Split(X) { ~1: RoomRow | min(7, scope.x * 0.3): Court }
+RoomRow  --> Repeat(X, scope.x / Rooms - 0.001) { Room }
+
+// Some rooms are divided in two, front and back
+Room     --> 40% Split(Z) { ~1: Chamber | ~1: Chamber }
+           | 60% Chamber
+
+// ── A room: four walls as strips of its footprint (front and back the full width, the sides between), the floor
+// inside. Neighbouring rooms each have their own walls, so the walls between them are double.
+Chamber    --> when(min(scope.x, scope.z) < 2 * WallT + 1): Floor
+             | else: Split(Z) { WallT: WallAlongX | ~1: ChamberMid | WallT: WallAlongX }
+ChamberMid --> Split(X) { WallT: WallAlongZ | ~1: Floor | WallT: WallAlongZ }
+WallAlongX --> Extrude(WallH) Repeat(X, SegW) { Segment }
+WallAlongZ --> Extrude(WallH) Repeat(Z, SegW) { Segment }
+
+// Each stretch of wall is solid, a door or a window, and broken at its own height
+Segment  --> 60% Courses(0)
+           | 20% Courses(1)
+           | 20% Courses(2)
+Courses(kind) --> Broken(kind, rand(0.25, 1))
+Broken(kind, r) --> Repeat(Y, Course) { Stone(split.i, split.n, kind, r) }
+
+// ── The decay pass, course by course (i from the ground up, n courses): a door's courses up to 2.5 m are gone, a
+// window's from 1 to 2 m; above the stretch's broken height (lower with more Decay) nothing stands; below it a
+// stone is lost with a chance that rises with the height
+Stone(i, n, kind, r) --> when(kind == 1 && i < 5): NIL
+                       | when(kind == 2 && i >= 2 && i < 4): NIL
+                       | when(i >= n * (1 - Decay * r)): NIL
+                       | when(rand() < Decay * Decay * i / n): NIL
+                       | else: Mat("Stone") I("Block")
+
+// ── The floor: paving, and rubble heaped along the walls (more with Decay), a little in the middle
+Floor     --> Extrude(0.12) Split(Y) { 0.06: Paving | ~1: Debris }
+Paving    --> Mat("Paving") I("Floor")
+Debris    --> when(min(scope.x, scope.z) < 3): Heap
+            | else: Split(Z) { 1.2: Heap | ~1: DebrisMid | 1.2: Heap }
+DebrisMid --> Split(X) { 1.2: Heap | ~1: Sparse | 1.2: Heap }
+Heap      --> Scatter(Top, floor(Decay * scope.x * scope.z * 1.5)) { Rubble }
+Sparse    --> Scatter(Top, floor(Decay * scope.x * scope.z * 0.12)) { Rubble }
+Rubble    --> Size(rand(0.2, 0.6), rand(0.12, 0.35), rand(0.2, 0.6)) Rotate(1, 0, rand(-0.5, 0.5), 0) Mat("Stone") I("Rubble")
+
+// ── The colonnade: a stepped platform, a column every 2.4 m; with Decay some are broken short
+Portico   --> Extrude(0.4) Comp(Faces) { Top: Colonnade | Side: Step | Bottom: NIL }
+Step      --> Mat("Marble") I("Step")
+Colonnade --> when(scope.x < 2.4): Slab
+            | else: Repeat(X, 2.4) { ColBay }
+ColBay    --> Split(X) { ~1: Slab | 0.8: ColRow | ~1: Slab }
+ColRow    --> when(scope.y < 1): Slab
+            | else: Split(Y) { ~1: Slab | 0.8: Column | ~1: Slab }
+Slab      --> Mat("Marble") I("Slab")
+Column    --> when(rand() < Decay * 0.8): Extrude(ColH * rand(0.15, 0.6)) Mat("Marble") I("Column")
+            | else: Extrude(ColH) Taper(0.08) Mat("Marble") I("Column")
+
+// ── The court: a well, or a round apse at its back (one or the other for the whole compound)
+Court     --> Split(Z) { ~1: Yard | min(6, scope.z * 0.5): Feature }
+Yard      --> Extrude(0.06) Mat("Paving") I("Floor")
+Feature   --> Pick("feature") { 50% Well | 50% Apse }
+Well      --> when(min(scope.x, scope.z) < 2.2): Yard
+            | else: Split(Z) { ~1: Yard | 1.8: WellRow | ~1: Yard }
+WellRow   --> Split(X) { ~1: Yard | 1.8: WellBody | ~1: Yard }
+WellBody  --> Extrude(0.92) Split(Y) { 0.9: WellRim | ~1: WellTop }
+WellRim   --> Mat("Stone") I("Well")
+WellTop   --> Size(1.3, 0.02, 1.3) Center(XZ) Mat("Water") I("Water")
+Apse      --> Split(X) { ~1: Yard | min(5, scope.x * 0.8): ApseBody | ~1: Yard }
+ApseBody  --> Size(scope.x, 0, scope.x) Extrude(WallH * (1 - Decay * rand(0.2, 0.6))) Mat("Stone") I("Apse")

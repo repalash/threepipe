@@ -150,9 +150,12 @@ process.exit(failed ? 1 : 0)
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
-/** The core and plugin bundles and the examples, as `npm run serve` serves them (the examples import ../../dist/…). */
+/**
+ * The core and plugin bundles and the examples, as `npm run serve` serves them (the examples import ../../dist/…), and
+ * the generators package's build and grammars (examples load generator modules and grammar files from there)
+ */
 function buildFiles(prefix) {
-    const dirs = ['dist', 'examples', ...fs.readdirSync(path.join(root, 'plugins')).map(p => `plugins/${p}/dist`)]
+    const dirs = ['dist', 'examples', ...fs.readdirSync(path.join(root, 'plugins')).map(p => `plugins/${p}/dist`), 'generators/dist', 'generators/grammars']
         .filter(d => fs.existsSync(path.join(root, d)))
     if (!fs.existsSync(path.join(root, 'dist/index.mjs')) || !fs.existsSync(path.join(root, 'examples/globals.js')))
         usage('build first: npm run build:all')
