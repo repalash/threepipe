@@ -36,8 +36,9 @@
         import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
         // Three parts from NIST's CAD test models (MBE PMI validation, AP203 geometry): a housing, a flange and a plate
-        // whose faces have their own colours. NIST publishes them for use without restrictions.
-        const base = 'https://samples.threepipe.org/loaders/step/'
+        // whose faces have their own colours. NIST publishes them for use without restrictions (credits in the folder's
+        // README.md)
+        const base = 'https://files.threepipe.org/a/0ebf5528b680f8f1/'
         const parts = ['nist_ctc_02_asme1_rc.stp', 'nist_ctc_05_asme1_rd.stp', 'nist_ftc_10_asme1_rb.stp']
 
         const viewer = new ThreeViewer({
@@ -77,7 +78,7 @@
             createExampleCard(viewer, {
                 description: [
                     'Loads CAD files, STEP, IGES and BREP, with OCCTLoadPlugin from @threepipe/plugins-extra-importers. OpenCascade, compiled to WebAssembly by occt-import-js, turns the exact surfaces into triangles; the parts keep their names, assembly tree and colours, of whole parts and of single faces.',
-                    'Three parts from NIST\'s CAD test models. Detail sets how close the triangles follow the surfaces. Drop your own STEP file on the page.',
+                    'Three parts from NIST\'s CAD test models (National Institute of Standards and Technology, used without restrictions). Detail sets how close the triangles follow the surfaces. Drop your own STEP file on the page.',
                 ],
                 actions: [
                     {
