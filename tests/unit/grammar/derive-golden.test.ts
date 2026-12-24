@@ -9,51 +9,15 @@ import {describe, expect, test} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {
-    Interpreter, isShapeError, libm, parseOps, parseRule, parseStatement, type RuleDef, type Scope, type ShapeModel,
-    type ShapeOp,
-} from '../../../generators/src/lib/grammar/index.js'
+import {type Interpreter, isShapeError, type RuleDef, type ShapeModel} from '../../../generators/src/lib/grammar/index.js'
 import {canon} from './canon.js'
+import {build, type DeriveCase, type ErrJson, fixtures as dir, withGlibc} from './golden-cases.js'
 
-type Setup = {stmt: string} | {rule: string} | {ops: [string, string]} | {weighted: [string, [number, string][]]}
-    | {def: [string, string[], [number, string][]]} | {ast: [string, ShapeOp[]]} | {weighted_ast: [string, [number, ShapeOp[]][]]}
-interface DeriveCase {
-    name: string
-    setup: Setup[]
-    root: string
-    scopes: Scope[]
-    /** `null`: the interpreter's seed is left as it is (the default 0 when first) */
-    seeds: (number | null)[]
-    attrs?: [string, number][]
-    style?: string | null
-    max_depth?: number
-    max_terminals?: number
-}
-interface ErrJson {kind: string, message: string}
 type Result = {model: ShapeModel} | {err: ErrJson} | {panic: string}
 type Golden = ({name: string, setup_err: ErrJson} | {name: string, rules: Record<string, RuleDef>, results: Result[]})[]
 
-const dir = join(import.meta.dirname, 'fixtures')
 const cases: DeriveCase[] = JSON.parse(readFileSync(join(dir, 'derive-cases.json'), 'utf8'))
 const golden: Golden = JSON.parse(gunzipSync(readFileSync(join(dir, 'derive-golden.json.gz'))).toString('utf8'))
-
-function build(c: DeriveCase): Interpreter {
-    const interp = new Interpreter()
-    for (const step of c.setup) {
-        if ('stmt' in step) interp.addStatement(parseStatement(step.stmt))
-        else if ('rule' in step) interp.addGrammarRule(parseRule(step.rule))
-        else if ('ops' in step) interp.addRule(step.ops[0], parseOps(step.ops[1]))
-        else if ('weighted' in step) interp.addWeightedRules(step.weighted[0], step.weighted[1].map(([w, ops]) => [w, parseOps(ops)]))
-        else if ('def' in step) interp.addRuleDef(step.def[0], step.def[1], step.def[2].map(([w, ops]) => [w, parseOps(ops)]))
-        else if ('ast' in step) interp.addRule(step.ast[0], structuredClone(step.ast[1]))
-        else interp.addWeightedRules(step.weighted_ast[0], structuredClone(step.weighted_ast[1]))
-    }
-    for (const [k, v] of c.attrs ?? []) interp.setAttr(k, v)
-    if (c.style !== undefined && c.style !== null) interp.setStyle(c.style)
-    if (c.max_depth !== undefined) interp.max_depth = c.max_depth
-    if (c.max_terminals !== undefined) interp.max_terminals = c.max_terminals
-    return interp
-}
 
 function run(f: () => ShapeModel): Result {
     try {
@@ -142,41 +106,6 @@ function compareAll(): Outcome[] {
         }
     }
     return out
-}
-
-/** glibc's results for the inputs the corpus passes to the transcendental functions (hex f64 bits) */
-const glibc: Record<'sin' | 'cos' | 'tan' | 'atan' | 'pow', Record<string, string>> =
-    JSON.parse(readFileSync(join(dir, 'libm-glibc.json'), 'utf8'))
-
-function bits(x: number): string {
-    const v = new DataView(new ArrayBuffer(8))
-    v.setFloat64(0, x)
-    return v.getBigUint64(0).toString(16).padStart(16, '0')
-}
-
-function fromBits(h: string): number {
-    const v = new DataView(new ArrayBuffer(8))
-    v.setBigUint64(0, BigInt('0x' + h))
-    return v.getFloat64(0)
-}
-
-/** Runs `f` with the engine's `libm` giving glibc's results (a missing input fails the test) */
-function withGlibc<T>(f: () => T): T {
-    const saved = {...libm}
-    const table = (name: 'sin' | 'cos' | 'tan' | 'atan') => (x: number) => {
-        const h = glibc[name][bits(x)]
-        if (h === undefined) throw new Error(`no glibc ${name}(${x}): run golden/record-libm.mjs`)
-        return fromBits(h)
-    }
-    libm.sin = table('sin')
-    libm.cos = table('cos')
-    libm.tan = table('tan')
-    libm.atan = table('atan')
-    try {
-        return f()
-    } finally {
-        Object.assign(libm, saved)
-    }
 }
 
 const derivations = cases.reduce((n, c, i) => n + ('results' in golden[i] ? c.scopes.length * c.seeds.length : 1), 0)

@@ -2,8 +2,11 @@
 //! Usage: symbios-golden <inputs.json> <prefixes.json> grammar|rng|model > fixture.json,
 //! symbios-golden <derive-cases.json> - derive > derive-golden.json,
 //! symbios-golden <libm-inputs.json> - libm > libm-glibc.json,
-//! symbios-golden <obb-cases.json> - obb > obb-golden.json (see README.md).
+//! symbios-golden <obb-cases.json> - obb > obb-golden.json,
+//! symbios-golden <mesh-cases.json> - mesh|mikk|spawn > … (bevy_symbios_shape 0.11.0, meshing.rs; see README.md).
 use std::collections::HashMap;
+
+mod meshing;
 
 use rand::{Rng, RngCore, SeedableRng};
 use rand_pcg::Pcg64;
@@ -378,6 +381,10 @@ fn libm_golden(path: &str) -> Value {
                 "cos" => f(x).cos(),
                 "tan" => f(x).tan(),
                 "atan" => f(x).atan(),
+                "acos" => f(x).acos(),
+                // f32: the input and the result are f32 values, written as f64
+                "sinf" => ((f(x) as f32).sin()) as f64,
+                "cosf" => ((f(x) as f32).cos()) as f64,
                 "pow" => {
                     let (a, b) = x.split_once(' ').unwrap();
                     f(a).powf(f(b))
@@ -410,6 +417,9 @@ fn main() {
         "derive" => derive_golden(&args[1]),
         "libm" => libm_golden(&args[1]),
         "obb" => obb_golden(&args[1]),
+        "mesh" => meshing::mesh_golden(&args[1]),
+        "mikk" => meshing::mikk_golden(&args[1]),
+        "spawn" => meshing::spawn_golden(&args[1]),
         _ => panic!("unknown section"),
     };
     println!("{}", serde_json::to_string(&out).unwrap());

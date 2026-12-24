@@ -34,6 +34,12 @@ export const libm = {
     tan: Math.tan,
     atan: Math.atan,
     pow: Math.pow,
+    /** f64 `acos` (mikktspace's angle weights: `(x as f64).acos() as f32`) */
+    acos: Math.acos,
+    /** f32 `sin` (Rust's `f32::sin`, the platform's `sinf`), of and to an f32 value; the mesher's round sections */
+    sinf: (x: number) => Math.fround(Math.sin(x)),
+    /** f32 `cos` (Rust's `f32::cos`, the platform's `cosf`) */
+    cosf: (x: number) => Math.fround(Math.cos(x)),
 }
 
 /** A vector. */
