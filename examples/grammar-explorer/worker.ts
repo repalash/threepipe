@@ -71,7 +71,7 @@ function compose(out: Float32Array, o: number, t: number[], q: number[], s: numb
  * mesh and another draw call. The explorer's materials are plain colours, without UVs to tile, so its meshes are keyed
  * by profile and round sections only: the same vertices and normals for every size (checked: they do not depend on it).
  */
-function meshOf(e: Engine, t: SpawnedTerminal): {mesh: string, data: MeshArrays} {
+function meshOf(t: SpawnedTerminal): {mesh: string, data: MeshArrays} {
     const k = t.meshKey
     return {mesh: JSON.stringify(k.profile) + ' ' + k.round_segments, data: t.mesh!}
 }
@@ -101,7 +101,7 @@ self.onmessage = async(ev: MessageEvent) => {
         const meshes: LotMesh[] = []
         for (const t of spawned.terminals) {
             if (!t.mesh || !t.material) continue // a registered scene: the explorer's grammars have none
-            const {mesh, data} = meshOf(e, t)
+            const {mesh, data} = meshOf(t)
             const m = t.material
             const material = m.kind === 'registry' ? m.material : '(fallback) ' + m.meshId
             const key = mesh + '|' + material
