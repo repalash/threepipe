@@ -73,6 +73,33 @@ function field(x: number, y: number, k: number): number {
 /** 0 → 1 → 0 over 2 periods, continuous: an axis sweeps a parameter up and back down, forever */
 const triangle = (x: number) => 1 - Math.abs(((x % 2) + 2) % 2 - 1)
 
+/** What the page sends to a lot deriver, and gets back: a worker, or the page itself (where no worker can start) */
+interface Deriver {postMessage(msg: unknown): void, onmessage: ((ev: MessageEvent<WorkerReply>) => void) | null}
+
+/**
+ * The lot derivers. Each is a module worker of worker.js where the page may start one. A page with an opaque origin
+ * cannot (the files host serves its pages sandboxed: no worker of any kind runs there, not even from a blob): then one
+ * deriver on the page itself, which runs the worker's code a lot per task, so the page stays responsive.
+ */
+async function startDerivers(url: string, count: number): Promise<Deriver[]> {
+    try {
+        return Array.from({length: count}, () => new Worker(url, {type: 'module'}))
+    } catch (e) {
+        if ((e as Error).name !== 'SecurityError') throw e
+    }
+    const {handleMessage} = await import(url) as typeof import('./worker.js')
+    const local: Deriver = {
+        onmessage: null,
+        postMessage(msg: any) {
+            setTimeout(async() => {
+                const out = await handleMessage(msg)
+                if (out) local.onmessage?.({data: out.reply} as MessageEvent<WorkerReply>)
+            }, 0)
+        },
+    }
+    return [local]
+}
+
 async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -214,15 +241,15 @@ async function init() {
     // ── Lots and workers
     const lots = new Map<string, Lot>()
     const queue: Lot[] = []
-    const workers: {worker: Worker, busy?: Lot}[] = []
+    const workers: {worker: Deriver, busy?: Lot}[] = []
     const grammarData: Record<string, WorkerGrammar> = Object.fromEntries([...grammars.values()].map(g => [g.name, {text: g.text, registry: g.registry, root: g.root}]))
     const workerCount = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))
     let pieceTotal = 0, lotsDone = 0, msTotal = 0, firstDone = false
-    for (let w = 0; w < workerCount; w++) {
-        // worker.js once built; the dev server serves this script and the worker as .ts
-        const worker = new Worker(new URL(/\.ts(\?|$)/.test(here) ? './worker.ts' : './worker.js', here), {type: 'module'})
+    // worker.js once built; the dev server serves this script and the worker as .ts
+    const derivers = await startDerivers(new URL(/\.ts(\?|$)/.test(here) ? './worker.ts' : './worker.js', here).href, workerCount)
+    for (const worker of derivers) {
         worker.postMessage({type: 'grammars', grammars: grammarData})
-        const slot: {worker: Worker, busy?: Lot} = {worker}
+        const slot: {worker: Deriver, busy?: Lot} = {worker}
         worker.onmessage = (ev: MessageEvent<WorkerReply>) => {
             const lot = slot.busy
             slot.busy = undefined

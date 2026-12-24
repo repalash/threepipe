@@ -76,17 +76,20 @@ function meshOf(t: SpawnedTerminal): {mesh: string, data: MeshArrays} {
     return {mesh: JSON.stringify(k.profile) + ' ' + k.round_segments, data: t.mesh!}
 }
 
-self.onmessage = async(ev: MessageEvent) => {
+/**
+ * Handles a message of the page: the grammars (no reply), or a lot to derive (its reply and the buffers to transfer).
+ * Exported for the page to call itself where it cannot start a worker (see script.ts).
+ */
+export async function handleMessage(msg: {type: 'grammars', grammars: Record<string, WorkerGrammar>} | {type: 'job', job: LotJob}): Promise<{reply: WorkerReply, transfer: ArrayBuffer[]} | undefined> {
     const e = await enginePromise
-    const msg = ev.data
     if (msg.type === 'grammars') {
         for (const [name, g] of Object.entries(msg.grammars as Record<string, WorkerGrammar>)) {
             grammars.set(name, {grammar: e.parseGrammarText(g.text), registry: registryOf(e, e.parseGrammarRegistry(g.registry)), root: g.root})
         }
         cache = new e.ShapeMeshCache()
-        return
+        return undefined
     }
-    const job = msg.job as LotJob
+    const job = msg.job
     const started = performance.now()
     try {
         const g = grammars.get(job.grammar)
@@ -119,10 +122,17 @@ self.onmessage = async(ev: MessageEvent) => {
             list.forEach((t, i) => compose(matrices, i * 16, t.transform.translation, t.transform.rotation, t.transform.scale, job.x, job.z))
             groups.push({mesh, material, ...color ? {color} : {}, matrices})
         }
-        const transfer = [...groups.map(gr => gr.matrices.buffer), ...meshes.flatMap(m => [m.positions.buffer, m.normals.buffer, m.uvs.buffer, m.indices.buffer])]
-        const reply: WorkerReply = {id: job.id, groups, meshes, pieces: spawned.terminals.length, ms: performance.now() - started}
-        ;(self as unknown as Worker).postMessage(reply, transfer)
+        const transfer = [...groups.map(gr => gr.matrices.buffer), ...meshes.flatMap(m => [m.positions.buffer, m.normals.buffer, m.uvs.buffer, m.indices.buffer])] as ArrayBuffer[]
+        return {reply: {id: job.id, groups, meshes, pieces: spawned.terminals.length, ms: performance.now() - started}, transfer}
     } catch (err) {
-        (self as unknown as Worker).postMessage({id: job.id, error: String((err as Error)?.message ?? err)} satisfies WorkerReply)
+        return {reply: {id: job.id, error: String((err as Error)?.message ?? err)}, transfer: []}
+    }
+}
+
+// in a worker: answer the page's messages (on the page itself, the module only exports handleMessage)
+if (typeof (globalThis as any).WorkerGlobalScope !== 'undefined' && self instanceof (globalThis as any).WorkerGlobalScope) {
+    self.onmessage = async(ev: MessageEvent) => {
+        const out = await handleMessage(ev.data)
+        if (out) (self as unknown as Worker).postMessage(out.reply, out.transfer)
     }
 }
