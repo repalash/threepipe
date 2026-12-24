@@ -246,9 +246,10 @@ async function init() {
     // the ground, and a paved pad under each lot (a pool of its own)
     const ground = new Mesh(new PlaneGeometry(6000, 6000), new PhysicalMaterial({color: new Color('#c9cfc2'), roughness: 1}))
     ground.rotation.x = -Math.PI / 2
-    ground.position.y = -0.05
+    ground.position.y = -0.1
     root.add(ground)
-    const padGeometry = new BoxGeometry(1, 0.06, 1).translate(0.5, -0.03, 0.5)
+    // the pads' tops stay below the grammars' floors (at 0) and the ground below the pads: no two surfaces share a plane
+    const padGeometry = new BoxGeometry(1, 0.05, 1).translate(0.5, -0.04, 0.5)
     const padMaterial = new PhysicalMaterial({color: new Color('#b4b8ae'), roughness: 1})
 
     // ── Lots and workers
@@ -386,6 +387,19 @@ async function init() {
         controls.minDistance = 8
         controls.maxDistance = 700
     }
+    // near and far from the distance to the target, not from the scene's bounds: the ground is 6 km wide, and a near
+    // plane of 0.1 m with the camera 500 m out leaves a 24-bit depth buffer about 17 cm there (the lot pads and floors,
+    // centimetres apart, fought on a phone); at 2 % of the distance it is about 2 mm
+    camera.autoNearFar = false
+    const fitDepth = () => {
+        const d = camera.position.distanceTo(camera.target)
+        const near = Math.max(0.1, d * 0.02), far = Math.max(400, d * 6 + 600)
+        if (Math.abs(camera.near - near) > near * 0.05 || Math.abs(camera.far - far) > far * 0.05) {
+            camera.near = near
+            camera.far = far
+            camera.updateProjectionMatrix()
+        }
+    }
     camera.position.set(70, 75, 95)
     camera.target.set(0, 0, 0)
     camera.setDirty()
@@ -404,6 +418,7 @@ async function init() {
             camera.target.add(move)
             camera.setDirty()
         }
+        fitDepth()
         update()
     })
 
