@@ -33,6 +33,11 @@
 //   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
 //   cgbookcase, texturecan PBR sets (CC0): the 1k maps copied to an a/ folder, a .pmat of them in another (mapsMaterial)
 //   sharetextures          ShareTextures' PBR sets (CC0), the same way
+//   poly-haven-materials-copied
+//                          Poly Haven materials (CC0) copied: the 2k maps (1k for a set over 20 MB) in an a/ folder, a .pmat
+//                          of them in another (mapsMaterial, nor_gl); the rows update the linked ones (source poly-haven,
+//                          the same name): the copy becomes the default file, the linked glTFs stay as files, and
+//                          metadata.dimensions has Poly Haven's real-world size (mm). --only id,id,… (else the game palette)
 //   texture-ninja          Texture Ninja's photos (CC0): 2048 px copies (its host has no CORS), the originals linked
 //
 // Any format: a glTF is read here (counts, cameras, clips, embedded textures). Any other file is copied as it is, or zipped
@@ -64,7 +69,7 @@ const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
     out: {type: 'string', default: 'tmp/models'},
     group: {type: 'string'}, // one group (below) instead of all
-    only: {type: 'string'},
+    only: {type: 'string'}, // one asset by name, or several: a,b,c (poly-haven-materials-copied: the Poly Haven ids)
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets, poly-haven-models: the first N assets of each
     // with --skip-existing in batches: leave out what failed in an earlier batch of this group too (its names are kept in
@@ -1644,6 +1649,8 @@ function addOther(m, fields) {
         ...m.tileset ? {tiles: m.extra.filter(rel => !rel.endsWith('.json')).length + (root.endsWith('.json') ? 0 : 1)} : {},
         ...m.license_note ? {license_note: m.license_note} : {},
         ...m.markers,
+        // the source's own facts (Poly Haven's dimensions and maps)
+        ...m.facts,
     }
     // a texture's maps (m.maps: {colour, bump, normal: path in its folder}) as one file of map_urls, as ambientCG's are
     const maps = m.maps && staged ? {format, variant: 'maps', map_urls: Object.fromEntries(Object.entries(m.maps).map(([k, rel]) => [k, staged.url(rel)])),
@@ -1743,6 +1750,69 @@ async function* polyHavenMaterials() {
         yield {...polyHavenRow(id, info), kind: 'material', url: main.url, size: main.size, files: [{default: true, ...main}, ...gltfs.filter(f => f !== main)],
             // the maps it has (Diffuse, nor_gl, Rough, arm, AO, Displacement, ...), each at every resolution on Poly Haven
             extra: {maps: Object.keys(files).filter(k => !['blend', 'gltf', 'mtlx'].includes(k)).sort(), dimensions: info.dimensions}}
+    }
+}
+
+/** Poly Haven's materials copied by default: the grammar world's palette (generators/grammars: thatch, tiles, timber,
+ * planks, plaster, daub, stone, cobbles, grass, earth) */
+const POLY_HAVEN_COPIED = ['reed_roof_03', 'thatch_roof_angled', 'clay_roof_tiles_02', 'rough_wood', 'weathered_planks', 'white_plaster_02',
+    'clay_plaster', 'rock_boulder_dry', 'cobblestone_floor_08', 'sparse_grass', 'dirt_floor']
+/** The maps copied, Poly Haven's names: the colour, the OpenGL normal map (three.js's), roughness, AO, height, metalness */
+const POLY_HAVEN_COPY_MAPS = {Diffuse: 'color', nor_gl: 'normal', Rough: 'roughness', AO: 'ao', Displacement: 'height', Metal: 'metalness'}
+const POLY_HAVEN_COPY_RES = '2k', POLY_HAVEN_COPY_FALLBACK = '1k', POLY_HAVEN_COPY_MAX = 20e6
+
+/**
+ * Poly Haven's materials (CC0) copied to threepipe cloud: the maps of a resolution (2k, or 1k for a set of more than 20
+ * MB) in an a/ folder, a threepipe material file of them (mapsMaterial: nor_gl, so no normalScale flip) in another. The
+ * rows are the linked rows of poly-haven-materials (the same source and name), now with the copy as their default
+ * file: the linked glTFs stay as further files, and metadata keeps `maps` and `dimensions` (the real-world size, mm),
+ * which a grammar's registry uses for a material's scale.
+ */
+async function* polyHavenMaterialsCopied() {
+    const ids = args.only ? args.only.split(',').map(s => s.trim()).filter(Boolean) : POLY_HAVEN_COPIED
+    const assets = await getJson('https://api.polyhaven.com/assets?type=textures')
+    for (const id of ids) {
+        const info = assets[id]
+        if (!info) {
+            failed.push({source: 'poly-haven', name: id, error: 'not a Poly Haven texture'})
+            continue
+        }
+        const files = await getJson(`https://api.polyhaven.com/files/${id}`)
+        // each map at a resolution: its JPEG (a PNG where there is none)
+        const pick = res => Object.entries(POLY_HAVEN_COPY_MAPS).flatMap(([k, key]) => {
+            const byFormat = files[k]?.[res]
+            const f = byFormat?.jpg ?? byFormat?.png
+            return f ? [{k, key, url: f.url, size: f.size}] : []
+        })
+        let res = POLY_HAVEN_COPY_RES, maps = pick(res)
+        if (maps.reduce((n, m) => n + m.size, 0) > POLY_HAVEN_COPY_MAX) maps = pick(res = POLY_HAVEN_COPY_FALLBACK)
+        if (!maps.some(m => m.key === 'color')) {
+            failed.push({source: 'poly-haven', name: id, error: `no Diffuse map at ${res}`})
+            continue
+        }
+        const dir = path.join(args.src, 'poly-haven-materials-copied', id)
+        const local = []
+        try {
+            for (const m of maps) local.push({...m, file: await download(m.url, path.join(dir, path.basename(new URL(m.url).pathname)), API_HEADERS)})
+        } catch (e) {
+            failed.push({source: 'poly-haven', name: id, error: String(e.message ?? e).slice(0, 140)})
+            continue
+        }
+        const mapsFolder = stageFolder(args.out, local.map(m => ({path: path.basename(m.file), from: m.file})))
+        const urls = Object.fromEntries(local.map(m => [m.key, mapsFolder.url(path.basename(m.file))]))
+        const pmat = path.join(dir, `${id}.pmat`)
+        fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(info.name ?? id, urls)))
+        const gltfs = Object.entries(files.gltf ?? {}).sort(([a], [b]) => resolutionOrder(a) - resolutionOrder(b))
+            .map(([r, v]) => ({format: 'gltf', load_as: 'phmatgltf', resolution: r, url: v.gltf.url, size: v.gltf.size + Object.values(v.gltf.include ?? {}).reduce((n, f) => n + f.size, 0)}))
+        // the linked row's fields, but its file is the copy (not linked) and its thumbnail Poly Haven's
+        const row = polyHavenRow(id, info), remoteImages = row.remoteImages
+        delete row.remoteImages
+        delete row.linked
+        delete row.images
+        yield {...row, kind: 'material', file: pmat, resolution: res, thumb_url: remoteImages[0]?.url ?? null,
+            facts: {maps: Object.keys(files).filter(k => !['blend', 'gltf', 'mtlx'].includes(k)).sort(), dimensions: info.dimensions},
+            changes: `the ${res} maps of Poly Haven's set (${local.map(m => m.k).join(', ')}), as they are, and a threepipe material of them (normal map OpenGL: nor_gl)`,
+            files: [{format: 'jpg', variant: 'maps', resolution: res, map_urls: urls, label: 'the maps (single files)'}, ...gltfs]}
     }
 }
 
@@ -1988,18 +2058,20 @@ const failedFile = group => path.join(args.src, `failed-${group}.json`)
 const earlierFailed = group => new Set(args['skip-failed'] && fs.existsSync(failedFile(group)) ? JSON.parse(fs.readFileSync(failedFile(group), 'utf8')).map(n => String(n).toLowerCase()) : [])
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
 const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
-    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan, sharetextures, 'texture-ninja': textureNinja}
+    'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan, sharetextures, 'texture-ninja': textureNinja,
+    'poly-haven-materials-copied': polyHavenMaterialsCopied}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a', 'poly-haven-materials-copied': 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
         m.hosting = HOSTING[group]
-        if (args.only && args.only !== m.name && args.only !== slugOf(m.name)) continue
+        const only = args.only?.split(',').map(s => s.trim())
+        if (only && !only.includes(m.name) && !only.includes(slugOf(m.name))) continue
         m.label ??= m.name
         m.name = slugOf(m.name)
         m.folder ??= m.source // the folder of its files in the buckets
@@ -2016,6 +2088,7 @@ for (const [group, list] of Object.entries(groups)) {
         delete fields.folder // where its files are in the buckets, in their URLs
         delete fields.hosting
         delete fields.relations
+        delete fields.facts // into metadata (addOther)
         try {
             if (m.fromManifest) {
                 rows.push(manifestRow(m, fields))

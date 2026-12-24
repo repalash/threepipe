@@ -1,0 +1,180 @@
+// @label Cottage
+// @doc A small house of a settlement's first age in its yard: a timber frame with plastered panels on a stone plinth, a plank door up two steps, small framed windows (some shuttered), a thatched roof with a ridge roll and a sooty stone chimney; a post-and-rail fence round a meadow with a cobbled path, a woodpile, barrels, a well, a tree and a shrub. Wear weathers the plaster and the thatch and closes shutters; Grass sets the tufts
+// @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0); the tree and shrub: treegen (MIT, SamG-Coder)
+// @lot 14 x 12
+// @seed 7
+// @param width 12..24 step 0.5 "Width"
+// @param depth 10.5..15 step 0.5 "Depth"
+// @param WallH 2.3..3.4 step 0.1 "Wall height (m)"
+// @param RoofH 2.2..4.5 step 0.1 "Roof height (m)"
+// @param Wear 0..1 step 0.05 "Wear"
+// @param Grass 0..4 step 0.1 "Grass tufts (per m²)"
+
+// The knobs: the walls' and the roof's height, how worn it is, how grassy the yard
+attr WallH = 2.6
+attr RoofH = 3.3
+attr Wear = 0.3
+attr Grass = 1.5
+
+// Sizes (metres): the fence and the yard round the house, the plinth, the frame's timbers and bays, the openings
+const Fence = 0.1
+const FenceH = 1.05
+const GateW = 1.6
+const Side = 2.6
+const FrontY = 2.4
+const BackY = 1.8
+const Plinth = 0.55
+const PlinthD = 0.28
+const FrameD = 0.16
+const InfillD = 0.05
+const Beam = 0.16
+const PostW = 0.2
+const BayW = 1.5
+const DoorBayW = 1.5
+const DoorW = 0.95
+const DoorH = 1.95
+const WinW = 0.72
+const WinH = 0.85
+const SillH = 0.75
+const Eave = 0.45
+const RidgeW = 0.62
+
+// ── The lot: a fence round it (open at the path), a meadow, the house in the middle
+Lot        --> Split(Z) { Fence: FrontFence | ~1: LotBody | Fence: BackFence }
+LotBody    --> Split(X) { Fence: SideFence(0) | ~1: Grounds | Fence: SideFence(1) }
+// the fence on a strip of grass; the front and back runs widened over the corners
+FrontFence --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: FrontRun }
+FrontRun   --> Comp(Faces) { Front: FrontFace }
+FrontFace  --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) Split(X) { ~1: FenceRun | GateW: NIL | ~1: FenceRun }
+BackFence  --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: BackRun }
+BackRun    --> Comp(Faces) { Back: BackFace }
+BackFace   --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) FenceRun
+SideFence(r) --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: SideRun(r) }
+SideRun(r) --> when(r == 0): Comp(Faces) { Left: FenceRun }
+             | else: Comp(Faces) { Right: FenceRun }
+FenceRun   --> Mat("Fence") I("Fence")
+
+// The grounds: the side yards (a shrub, a woodpile against the house; a well, a tree), the front yard with the path,
+// the back yard with barrels by the wall
+Grounds    --> Split(X) { Side: LeftYard | ~1: Middle | Side: RightYard }
+Middle     --> Split(Z) { FrontY: FrontYard | ~1: House | BackY: BackYard }
+FrontYard  --> Split(X) { ~1: Meadow | DoorBayW: Path | ~1: Meadow }
+Path       --> Extrude(0.05) Mat("Cobbles") I("Ground")
+LeftYard   --> Split(Z) { min(2, scope.z * 0.25): ShrubCorner | ~1: Meadow | min(2.6, scope.z * 0.35): WoodArea | min(0.8, scope.z * 0.1): Meadow }
+WoodArea   --> Split(X) { ~1: Meadow | 1.3: WoodPile }
+WoodPile   --> Extrude(0.04) Split(Y) { 0.03: EarthSlab | ~1: Logs }
+Logs       --> Translate(0, 0, 0.1) Size(0.9, 0.95, scope.z - 0.2) Mat("Logs") I("Logs")
+RightYard  --> Split(Z) { min(3, scope.z * 0.35): WellArea | ~1: Meadow | min(4, scope.z * 0.4): TreeArea }
+BackYard   --> Split(X) { ~1: Meadow | min(2.4, scope.x * 0.3): BarrelSpot | ~1: Meadow }
+BarrelSpot --> Extrude(0.04) Split(Y) { 0.03: EarthSlab | ~1: BarrelRow }
+BarrelRow  --> Split(Z) { 0.4: NIL | 0.7: Barrels | ~1: NIL }
+Barrels    --> Split(X) { ~1: NIL | 0.62: Barrel | 0.12: NIL | 0.62: MaybeBarrel | ~1: NIL }
+MaybeBarrel --> 60% Barrel | 40% NIL
+Barrel     --> Size(scope.x, 0.85, scope.x) Mat("BarrelWood") I("Barrel")
+
+// The meadow: grass and tufts of it (`Grass` a square metre), earth under the woodpile and the barrels
+Meadow     --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: Tufts }
+GrassSlab  --> Mat("Grass") I("Ground")
+EarthSlab  --> Mat("Earth") I("Ground")
+Tufts      --> Scatter(Top, floor(scope.x * scope.z * Grass)) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 35% Size(0.3, 0.3, 0.3) Translate(-0.15, 0, -0.15) Mat("Tuft") I("Tuft")
+             | 35% Size(0.22, 0.2, 0.22) Translate(-0.11, 0, -0.11) Mat("Tuft") I("Tuft")
+             | 30% Size(0.4, 0.38, 0.4) Translate(-0.2, 0, -0.2) Mat("TuftDry") I("Tuft")
+
+// A shrub in the front corner, a tree at the back: treegen's, on a point in their area's middle
+ShrubCorner --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: ShrubLayer }
+ShrubLayer  --> Split(X) { ~1: NIL | 0.01: ShrubX | ~1: NIL }
+ShrubX      --> Split(Z) { ~1: NIL | 0.01: Shrub | ~1: NIL }
+Shrub       --> Translate(-0.73, 0, -0.76) Size(1.46, 1.53, 1.52) I("Shrub")
+TreeArea    --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: TreeLayer }
+TreeLayer   --> Split(X) { ~1: NIL | 0.01: TreeX | ~1: NIL }
+TreeX       --> Split(Z) { ~1: NIL | 0.01: Tree | ~1: NIL }
+Tree        --> Translate(-1.8, 0, -1.78) Size(3.6, 5.27, 3.55) I("Tree")
+
+// The well: four stone walls round dark water, two posts and a beam over it
+WellArea   --> Split(X) { 0.5: Meadow | 1.5: WellCol | ~1: Meadow }
+WellCol    --> Split(Z) { ~1: Meadow | 1.5: Well | ~1: Meadow }
+Well       --> Extrude(2.1) Split(Y) { 0.75: WellBase | ~1: WellTop }
+WellBase   --> Split(Z) { 0.25: WellWall | ~1: WellMid | 0.25: WellWall }
+WellMid    --> Split(X) { 0.25: WellWall | ~1: WellWater | 0.25: WellWall }
+WellWall   --> Mat("WellStone") I("WellStones")
+WellWater  --> Size(scope.x, 0.62, scope.z) Mat("Water") I("Water")
+WellTop    --> Split(X) { 0.12: WellPostZ | ~1: WellBeamY | 0.12: WellPostZ }
+WellPostZ  --> Split(Z) { ~1: NIL | 0.12: WellTimber | ~1: NIL }
+WellBeamY  --> Split(Y) { ~1: NIL | 0.12: WellBeamZ | 0.12: NIL }
+WellBeamZ  --> Split(Z) { ~1: NIL | 0.12: WellTimber | ~1: NIL }
+WellTimber --> Mat("Timber") I("Timber")
+
+// ── The house: the plinth, the storey, the roof's base (a sliver on top: the roof starts at its bottom)
+House     --> Extrude(Plinth + WallH + 0.02) Split(Y) { Plinth: PlinthMass | WallH: Storey | ~1: RoofBase }
+
+// The plinth: stone courses on each side, the front and back widened over the corners; steps at the door
+PlinthMass   --> Comp(Faces) { Front: PlinthFront | Back: PlinthLong | Left: PlinthSide | Right: PlinthSide }
+PlinthLong   --> Translate(-PlinthD, 0, 0) Size(scope.x + 2 * PlinthD, scope.y, 0) Mat("Stone") I("Plinth")
+PlinthSide   --> Mat("Stone") I("Plinth")
+PlinthFront  --> Translate(-PlinthD, 0, 0) Size(scope.x + 2 * PlinthD, scope.y, 0) Split(X) { ~1: PlinthSide | DoorBayW: Steps | ~1: PlinthSide }
+Steps        --> Extrude(PlinthD + 0.6) Split(Y) { ~1: StepLow | ~1: StepHigh }
+StepLow      --> Mat("Stone") I("Step")
+StepHigh     --> Split(Z) { PlinthD + 0.3: Step | ~1: NIL }
+Step         --> Mat("Stone") I("Step")
+
+// ── The storey: four walls framed in timber, the front and back widened over the corners (their end posts close them)
+Storey    --> Comp(Faces) { Front: FrontWall | Back: LongWall | Left: EndWall | Right: EndWall }
+LongWall  --> Translate(-FrameD, 0, 0) Size(scope.x + 2 * FrameD, scope.y, 0) Wall(2)
+EndWall   --> Wall(2)
+FrontWall --> Translate(-FrameD, 0, 0) Size(scope.x + 2 * FrameD, scope.y, 0) Extrude(FrameD) Split(Y) { Beam: Beam | ~1: FrontMid | Beam: Beam }
+FrontMid  --> Split(X) { ~1: Half(1) | DoorBayW: DoorBay | ~1: Half(0) }
+
+// A wall: a sill and a plate, posts and bays between them. `o` is where its outer ends are: 1 at its start, 0 at its
+// end, 2 at both (a whole wall); the bays at an outer end are braced, the others have a window
+Wall(o)   --> Extrude(FrameD) Split(Y) { Beam: Beam | ~1: Half(o) | Beam: Beam }
+Half(o)   --> Split(X) { ~1: Bays(o) | PostW: Post }
+// (a Repeat's rule arguments are evaluated before its tiles are: the tile's index is read in the tile's own rule)
+Bays(o)   --> Repeat(X, scope.x / max(1, rint(scope.x / BayW))) { Bay(o) }
+Bay(o)            --> Split(X) { PostW: Post | ~1: BayBody(split.i, split.n, o) }
+BayBody(i, n, o)  --> Split(Z) { InfillD: Infill | ~1: BayFront(i, n, o) }
+BayFront(i, n, o) --> when(i == 0 && o != 0): BraceLeft
+                    | when(i == n - 1 && o != 1): BraceRight
+                    | else: WindowBay
+BraceLeft  --> Mat("Timber") I("BraceLeft")
+BraceRight --> Mat("Timber") I("BraceRight")
+Beam       --> Mat("Timber") I("Timber")
+Post       --> Mat("Timber") I("Timber")
+Infill     --> when(rand() < Wear): Mat("PlasterWorn") I("Infill")
+             | else: Mat("Plaster") I("Infill")
+
+// A window: a frame of two lights over dark glass, or shut behind plank shutters
+WindowBay --> Split(Y) { min(SillH, scope.y * 0.35): NIL | min(WinH, scope.y * 0.45): WinRow | ~1: NIL }
+WinRow    --> Split(X) { ~1: NIL | min(WinW, scope.x - 0.2): Window | ~1: NIL }
+Window    --> when(rand() < Wear * 0.6): Split(Z) { 0.03: Glass | ~1: Shutter }
+            | else: Split(Z) { 0.03: Glass | ~1: WinFrame }
+Glass     --> Mat("Glass") I("Glass")
+Shutter   --> Mat("Shutter") I("Shutter")
+WinFrame  --> Mat("Timber") I("WinFrame")
+
+// The door: a plank leaf set back in a timber case, from the sill up
+DoorBay      --> Split(Z) { InfillD: Infill | ~1: DoorFront }
+DoorFront    --> Split(Y) { min(DoorH, scope.y - 0.25): DoorZone | ~1: NIL }
+DoorZone     --> Split(X) { ~1: NIL | DoorW + 0.2: DoorCase | ~1: NIL }
+DoorCase     --> Split(X) { 0.1: Jamb | ~1: DoorLeafZone | 0.1: Jamb }
+DoorLeafZone --> Split(Y) { ~1: DoorLeaf | 0.1: Jamb }
+DoorLeaf     --> Split(Z) { ~1: Leaf | 0.03: NIL }
+Leaf         --> Mat("Door") I("Door")
+Jamb         --> Mat("Timber") I("Trim")
+
+// ── The roof: thatch on the slopes, plaster in the gables; a ridge roll along the top, broken by the chimney
+RoofBase  --> Split(Y) { 0.01: RoofDeck | ~1: RidgeLine }
+RoofDeck  --> Roof(Gable, height=RoofH, ridge=X, overhang=Eave) { Slope: Thatch | GableEnd: Gable }
+Thatch    --> when(rand() < Wear): Mat("ThatchOld") I("Thatch")
+            | else: Mat("Thatch") I("Thatch")
+Gable     --> Mat("Plaster") I("Gable")
+RidgeLine --> Translate(-Eave - 0.1, RoofH + 0.26, 0) Size(scope.x + 2 * Eave + 0.2, 0, scope.z) Split(X) { ~1: Ridge | 1.0: Chimney | 1.4: Ridge }
+Ridge     --> Split(Z) { ~1: NIL | RidgeW: RidgeRoll | ~1: NIL }
+RidgeRoll --> Translate(0, -RidgeW * 0.4, 0) Extrude(RidgeW * 0.8) Mat("Thatch") I("Ridge")
+
+// The chimney: a stack of stones through the ridge, a slate cap
+Chimney      --> Split(Z) { ~1: NIL | 0.9: ChimneyStack | ~1: NIL }
+ChimneyStack --> Translate(0, -1.6, 0) Extrude(2.7) Split(Y) { ~1: Chimney2 | 0.12: ChimneyCap }
+Chimney2     --> Mat("ChimneyStone") I("ChimneyStones")
+ChimneyCap   --> Translate(-0.06, 0, -0.06) Size(scope.x + 0.12, scope.y, scope.z + 0.12) Mat("Slate") I("Cap")

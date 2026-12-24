@@ -24,6 +24,8 @@ import {isShapeError} from './error.js'
 import {type Statement, parseStatement} from './grammar.js'
 import {Interpreter} from './interpreter.js'
 import type {PieceSpec} from './pieces.js'
+import {checkGenPiece, type GenPieceSpec, isGenPiece} from './pieces-gen.js'
+import {type GrammarWeatherData, WEATHER_KEYS} from './weather.js'
 import {ShapeRegistry} from './registry.js'
 
 /** A grammar asset's error: `field` names what is wrong (`registry.materials.Brick.color`, `grammar:12`) */
@@ -55,18 +57,45 @@ export interface GrammarMaterialData {
     metalness?: number
     /** 0 to 1; below 1 the material is transparent */
     opacity?: number
+    /** its weathering (weather.ts), applied by the module */
+    weather?: GrammarWeatherData
+}
+
+/**
+ * A material of the registry from the catalog: a threepipe material file (a `.pmat`, or a model whose first material
+ * it is) on the catalog's files host, loaded through the viewer. The meshes' UVs are metres (Bevy's, and the
+ * generated pieces'), so `scale` is the metres one repeat of its textures covers.
+ */
+export interface GrammarCatalogMaterialData {
+    /** the catalog asset (`<source>/<name>`), for credits and relations */
+    catalog: string
+    /** its material file: an https URL on files.threepipe.org */
+    url: string
+    /** metres per repeat of its textures; default 1 */
+    scale?: number
+    /** a turn of its textures, degrees (a grain across the UVs' `u` turned along it) */
+    rotate?: number
+    /** '#rrggbb' (sRGB) multiplied into its colour */
+    tint?: string
+    /** '#rrggbb' (sRGB): the plain colour where the file is not loaded (a view of colours only); default the tint */
+    color?: string
+    /** its weathering (weather.ts), applied by the module */
+    weather?: GrammarWeatherData
 }
 
 /** A grammar's registry as data */
 export interface GrammarRegistryData {
-    materials?: Record<string, GrammarMaterialData>
+    materials?: Record<string, GrammarMaterialData | GrammarCatalogMaterialData>
     meshes?: Record<string, 'stretch' | 'round'>
     /** the tessellation of round meshes (registry.ts clamps it to [3, 256]); default 24 */
     roundSegments?: number
     /** the material of terminals without a `Mat` or with one not in `materials` */
     defaultMaterial?: GrammarMaterialData
-    /** kit pieces: a mesh id drawn as a model file (pieces.ts) instead of a procedural mesh */
-    pieces?: Record<string, PieceSpec>
+    /**
+     * pieces: a mesh id drawn as a model file of a kit (pieces.ts), or as a mesh of a piece generator made for each
+     * terminal's size (pieces-gen.ts), instead of a procedural mesh
+     */
+    pieces?: Record<string, PieceSpec | GenPieceSpec>
 }
 
 /** An attr's range in the panel, from a `// @param` line */
@@ -261,8 +290,60 @@ function checkKeys(field: string, value: unknown, keys: string[]): Record<string
     return value as Record<string, unknown>
 }
 
-function checkMaterial(field: string, value: unknown): GrammarMaterialData {
-    const m = checkKeys(field, value, ['color', 'roughness', 'metalness', 'opacity'])
+/** Whether a registry material is a catalog one */
+export function isCatalogMaterial(m: GrammarMaterialData | GrammarCatalogMaterialData): m is GrammarCatalogMaterialData {
+    return 'catalog' in m
+}
+
+/** An https URL on the catalog's files host, or an error naming the field */
+function checkFileUrl(field: string, value: unknown): void {
+    let url: URL | undefined
+    try {
+        url = typeof value === 'string' ? new URL(value) : undefined
+    } catch {
+        url = undefined
+    }
+    if (!url || url.protocol !== 'https:' || url.hostname !== PIECE_HOST) {
+        throw new GrammarAssetError(field, `${JSON.stringify(value)} is not an https URL on ${PIECE_HOST}`)
+    }
+}
+
+const CATALOG_KEY = /^[^/\s]+\/[^/\s]+$/
+
+function checkWeather(field: string, value: unknown): void {
+    const w = checkKeys(field, value, Object.keys(WEATHER_KEYS))
+    for (const [k, v] of Object.entries(w)) {
+        const kind = WEATHER_KEYS[k as keyof GrammarWeatherData]
+        const bad = kind === 'colour' ? typeof v !== 'string' || !COLOR.test(v)
+            : typeof v !== 'number' || !Number.isFinite(v) || (kind === 'strength' || kind === 'fraction' ? v < 0 || v > 1 : kind === 'metres' ? v <= 0 || v > 100 : Math.abs(v) > 1e4)
+        if (bad) {
+            const what = {colour: 'a \'#rrggbb\' colour', strength: 'a number from 0 to 1', fraction: 'a number from 0 to 1', metres: 'a number > 0 (metres)', height: 'a height (metres)'}[kind]
+            throw new GrammarAssetError(`${field}.${k}`, `${JSON.stringify(v)} is not ${what}`)
+        }
+    }
+}
+
+function checkCatalogMaterial(field: string, value: unknown): GrammarCatalogMaterialData {
+    const m = checkKeys(field, value, ['catalog', 'url', 'scale', 'rotate', 'tint', 'color', 'weather'])
+    if (m.weather !== undefined) checkWeather(`${field}.weather`, m.weather)
+    if (typeof m.catalog !== 'string' || !CATALOG_KEY.test(m.catalog)) throw new GrammarAssetError(`${field}.catalog`, `${JSON.stringify(m.catalog)} is not a catalog key <source>/<name>`)
+    checkFileUrl(`${field}.url`, m.url)
+    if (m.scale !== undefined && (typeof m.scale !== 'number' || !(m.scale > 0 && m.scale <= 1000))) {
+        throw new GrammarAssetError(`${field}.scale`, `${JSON.stringify(m.scale)} is not a number > 0 (metres per repeat)`)
+    }
+    if (m.rotate !== undefined && (typeof m.rotate !== 'number' || !Number.isFinite(m.rotate))) {
+        throw new GrammarAssetError(`${field}.rotate`, `${JSON.stringify(m.rotate)} is not a number (degrees)`)
+    }
+    for (const k of ['tint', 'color'] as const) {
+        if (m[k] !== undefined && (typeof m[k] !== 'string' || !COLOR.test(m[k] as string))) throw new GrammarAssetError(`${field}.${k}`, `${JSON.stringify(m[k])} is not a '#rrggbb' colour`)
+    }
+    return m as unknown as GrammarCatalogMaterialData
+}
+
+function checkMaterial(field: string, value: unknown, catalog = false): GrammarMaterialData | GrammarCatalogMaterialData {
+    if (catalog && typeof value === 'object' && value !== null && 'catalog' in value) return checkCatalogMaterial(field, value)
+    const m = checkKeys(field, value, catalog ? ['color', 'roughness', 'metalness', 'opacity', 'weather'] : ['color', 'roughness', 'metalness', 'opacity'])
+    if (m.weather !== undefined) checkWeather(`${field}.weather`, m.weather)
     if (typeof m.color !== 'string' || !COLOR.test(m.color)) throw new GrammarAssetError(`${field}.color`, `${JSON.stringify(m.color)} is not a '#rrggbb' colour`)
     for (const k of ['roughness', 'metalness', 'opacity'] as const) {
         const v = m[k]
@@ -284,7 +365,7 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
     const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial', 'pieces'])
     if (r.materials !== undefined) {
         const ms = checkKeys('registry.materials', r.materials, Object.keys(r.materials as object))
-        for (const [id, m] of Object.entries(ms)) checkMaterial(`registry.materials.${id}`, m)
+        for (const [id, m] of Object.entries(ms)) checkMaterial(`registry.materials.${id}`, m, true)
     }
     if (r.meshes !== undefined) {
         const ms = checkKeys('registry.meshes', r.meshes, Object.keys(r.meshes as object))
@@ -307,16 +388,13 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
 export const PIECE_HOST = 'files.threepipe.org'
 
 function checkPiece(field: string, value: unknown) {
+    if (typeof value === 'object' && value !== null && !Array.isArray(value) && isGenPiece(value)) {
+        const e = checkGenPiece(value as Record<string, unknown>)
+        if (e) throw new GrammarAssetError(`${field}.${e.key}`, e.message)
+        return
+    }
     const p = checkKeys(field, value, ['url', 'fit', 'rotate', 'size', 'offset', 'key'])
-    let url: URL | undefined
-    try {
-        url = typeof p.url === 'string' ? new URL(p.url) : undefined
-    } catch {
-        url = undefined
-    }
-    if (!url || url.protocol !== 'https:' || url.hostname !== PIECE_HOST) {
-        throw new GrammarAssetError(`${field}.url`, `${JSON.stringify(p.url)} is not an https URL on ${PIECE_HOST}`)
-    }
+    checkFileUrl(`${field}.url`, p.url)
     if (p.fit !== undefined && p.fit !== 'stretch' && p.fit !== 'fit' && p.fit !== 'tile') {
         throw new GrammarAssetError(`${field}.fit`, `${JSON.stringify(p.fit)} is not 'stretch', 'fit' or 'tile'`)
     }
@@ -332,7 +410,7 @@ function checkPiece(field: string, value: unknown) {
     }
     vector('size', true)
     vector('offset', false)
-    if (p.key !== undefined && (typeof p.key !== 'string' || !/^[^/\s]+\/[^/\s]+$/.test(p.key))) {
+    if (p.key !== undefined && (typeof p.key !== 'string' || !CATALOG_KEY.test(p.key))) {
         throw new GrammarAssetError(`${field}.key`, `${JSON.stringify(p.key)} is not a catalog key <source>/<name>`)
     }
 }
@@ -345,10 +423,13 @@ export interface GrammarMaterialNamespace {
 
 /**
  * The registry of a grammar's data, and the material callback of buildObject: a threepipe PhysicalMaterial per
- * material id, made when a terminal first uses it (each call makes new ones: they belong to the built object). Each
- * piece with its loaded model in `pieces` is a registered mesh (registry.rs `register_mesh`).
+ * material id, made when a terminal first uses it (each call makes new ones: they belong to the built object); a
+ * catalog material is the loaded one in `catalogMaterials` (by material id), else its plain colour. Each piece with its
+ * loaded model in `pieces` is a registered mesh (registry.rs `register_mesh`); a generated piece is not registered (it
+ * stays procedural: buildObject's `pieceMesh` gives its mesh).
  */
-export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarMaterialNamespace, pieces?: ReadonlyMap<string, S>): {
+export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarMaterialNamespace, pieces?: ReadonlyMap<string, S>,
+    catalogMaterials?: ReadonlyMap<string, M>): {
     registry: ShapeRegistry<S, M>
     material: (id: string) => M | undefined
 } {
@@ -375,8 +456,13 @@ export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarM
     const material = (id: string): M | undefined => {
         const m = data.materials?.[id]
         if (!m) return undefined
+        if (isCatalogMaterial(m)) {
+            const loaded = catalogMaterials?.get(id)
+            if (loaded !== undefined) return loaded
+        }
         let mat = made.get(id)
-        if (!mat) made.set(id, mat = make(m, id))
+        // a catalog material not loaded: its plain colour
+        if (!mat) made.set(id, mat = make(isCatalogMaterial(m) ? {color: m.color ?? m.tint ?? '#808080'} : m, id))
         return mat
     }
     return {registry, material}

@@ -27,7 +27,7 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['detailed-villa', 'facade-street', 'facade-street-kit', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
+const NAMES = ['cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -56,12 +56,36 @@ function setup() {
         renderManager: {resetShadows: vi.fn()},
         setDirty: vi.fn(),
         timeline: {time: 0},
-        import: parseKit,
+        import: importFile,
     }) as any
     const plugin = new tp.RuntimeGeneratorPlugin()
     plugin.trustedUrls.push(trusted)
     plugin.onAdded(viewer)
     return plugin
+}
+
+/** The treegen models the cottage's yard uses: their LOD1 files' sizes (m), for stand-ins (Node loads no images) */
+const TREEGEN: Record<string, [number, number, number]> = {
+    'post-oak-young-lod1.glb': [2.251, 3.292, 2.219], 'american-elderberry-lod1.glb': [2.921, 3.050, 3.035],
+}
+
+/** The files a grammar imports: a catalog material or a treegen model (stand-ins), or a Kenney kit piece */
+function importFile(file: string): Promise<unknown> {
+    if (file.endsWith('.pmat')) return Promise.resolve(catalogMaterial(file))
+    const tree = TREEGEN[file.split('/').pop()!]
+    if (tree) {
+        const mesh = new tp.Mesh(new tp.BoxGeometry(...tree), new tp.PhysicalMaterial())
+        mesh.position.y = tree[1] / 2
+        return Promise.resolve(new tp.Group().add(mesh))
+    }
+    return parseKit(file)
+}
+
+/** A catalog material's stand-in: a PhysicalMaterial with a colour map and a normal map without images */
+function catalogMaterial(file: string) {
+    const m = new tp.PhysicalMaterial({map: new tp.Texture(), normalMap: new tp.Texture()})
+    m.name = file.split('/').pop()!
+    return m
 }
 
 /** A Kenney piece's catalog URL parsed from its fixture copy (fixtures/kenney-modular-buildings; Node decodes no images) */
@@ -93,7 +117,7 @@ const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData a
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples and our three', () => {
+    test('are the four examples and our four', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
@@ -127,8 +151,12 @@ describe('the grammar modules', () => {
         const info = module.generator
         expect(info.name).toBe('model-grammar-' + name)
         expect(info.label).toBe(grammar.label)
-        expect(info.extras?.credit).toMatch(name === 'ruins' || name === 'facade-street' ? /^threepipe \(MIT\)$/
-            : name === 'facade-street-kit' ? /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/ : /MIT, TheJanusStream/)
+        const credits: Record<string, RegExp> = {
+            'ruins': /^threepipe \(MIT\)$/, 'facade-street': /^threepipe \(MIT\)$/,
+            'cottage': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
+            'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
+        }
+        expect(info.extras?.credit).toMatch(credits[name] ?? /MIT, TheJanusStream/)
         expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
@@ -382,7 +410,7 @@ describe('the asset: the registry and the text, checked', () => {
     test('registry errors name the field', () => {
         expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#12345"}}}'))).toBe('registry.materials.Brick.color: "#12345" is not a \'#rrggbb\' colour')
-        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity)')
+        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity, weather)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "roughness": 2}}}'))).toBe('registry.materials.Brick.roughness: 2 is not a number from 0 to 1')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": "red"}}'))).toBe('registry.materials.Brick: is not an object')
         expect(err(() => parseGrammarRegistry('{"meshes": {"Pane": "stretched"}}'))).toBe('registry.meshes.Pane: "stretched" is not \'stretch\' or \'round\'')
@@ -486,7 +514,7 @@ describe('built modules', () => {
         for (const name of NAMES) {
             const module = await plugin.module(pathToFileURL(join(dist, `model-grammar-${name}.js`)).href)
             const params = Object.fromEntries(Object.entries(module.generator.params).map(([k, p]) => [k, p.default]))
-            const out: any = await module.generate({params, seed: module.generator.seed, viewer: {import: parseKit} as any, provided: {threepipe: tp}})
+            const out: any = await module.generate({params, seed: module.generator.seed, viewer: {import: importFile} as any, provided: {threepipe: tp}})
             expect(out.extras.terminals).toBeGreaterThan(0)
             expect(terminalsOf(out.object)).toBe(out.extras.terminals)
         }

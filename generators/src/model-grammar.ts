@@ -7,8 +7,9 @@
  */
 import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D} from 'threepipe'
 import {
-    buildObject, grammarInterpreter, grammarRegistry, type GrammarRegistryData, type GrammarText, parseGrammarRegistry, parseGrammarText,
-    piecePlacements, scopeNew,
+    buildObject, type GenPieceCache, genPiecePlacement, type GenPieceSpec, type GrammarCatalogMaterialData, grammarInterpreter,
+    grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, parseGrammarRegistry, parseGrammarText,
+    type GrammarWeatherData, type PieceSpec, piecePlacements, scopeNew, weatherExtension,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
 
@@ -104,12 +105,93 @@ function loadPiece(tp: Threepipe, importer: PieceImporter, url: string): Promise
     return piece
 }
 
-/** The registry's pieces, loaded through the viewer */
+/** The registry's kit pieces (the ones with a file), loaded through the viewer */
 async function loadPieces(tp: Threepipe, viewer: PieceImporter | undefined, data: GrammarRegistryData): Promise<Map<string, LoadedPiece>> {
-    const entries = Object.entries(data.pieces ?? {})
+    const entries = Object.entries(data.pieces ?? {}).filter((e): e is [string, PieceSpec] => !isGenPiece(e[1]))
     if (!entries.length) return new Map()
     if (!viewer?.import) throw new Error('grammar: its pieces load through the viewer (ctx.viewer.import), and there is none')
     return new Map(await Promise.all(entries.map(async([id, spec]) => [id, await loadPiece(tp, viewer, spec.url)] as const)))
+}
+
+/**
+ * The meshes of generated pieces, shared by every build (keyed by generator, parameters, rounded size and seed
+ * bucket: pieces-gen.ts); emptied when it holds more than `GEN_CACHE_LIMIT` (a grammar's sizes change with its sliders)
+ */
+const genCache: GenPieceCache = new Map()
+const GEN_CACHE_LIMIT = 4000
+
+/** The catalog materials loaded, per viewer (or importer) and URL: each file once */
+const loadedMaterials = new WeakMap<object, Map<string, Promise<Material>>>()
+
+function loadMaterial(importer: PieceImporter, url: string): Promise<Material> {
+    let byUrl = loadedMaterials.get(importer)
+    if (!byUrl) loadedMaterials.set(importer, byUrl = new Map())
+    let material = byUrl.get(url)
+    if (!material) {
+        material = importer.import(url).then(o => {
+            // a material file, or a model: its first mesh's material
+            let m = (o as Material)?.isMaterial ? o as Material : undefined
+            if (!m && (o as Object3D)?.isObject3D) {
+                (o as Object3D).traverse(c => {
+                    const mat = (c as any).material
+                    if (!m && mat) m = Array.isArray(mat) ? mat[0] : mat
+                })
+            }
+            if (!m) throw new Error(`grammar: the material ${url} is not a material, nor a model with one`)
+            return m
+        })
+        material.catch(() => byUrl!.delete(url))
+        byUrl.set(url, material)
+    }
+    return material
+}
+
+/** The materials made from a catalog material (its scale, turn and tint), per loaded material: shared by the builds */
+const scaledMaterials = new WeakMap<Material, Map<string, Material>>()
+
+/**
+ * A catalog material for the grammar's UVs (metres): a clone whose textures (clones too, sharing their images) repeat
+ * every `scale` metres, turned by `rotate`, its colour multiplied by `tint`. The loaded material is left as it is.
+ */
+function scaledMaterial(tp: Threepipe, base: Material, m: GrammarCatalogMaterialData, id: string): Material {
+    const key = JSON.stringify([m.scale ?? 1, m.rotate ?? 0, m.tint ?? '', m.weather ?? {}])
+    let byKey = scaledMaterials.get(base)
+    if (!byKey) scaledMaterials.set(base, byKey = new Map())
+    let mat = byKey.get(key)
+    if (mat) return mat
+    mat = (base as any).clone() as Material
+    const repeat = 1 / (m.scale ?? 1), turn = (m.rotate ?? 0) * Math.PI / 180
+    for (const [k, v] of Object.entries(mat)) {
+        if (!(v as any)?.isTexture) continue
+        const t = (v as import('threepipe').Texture).clone()
+        t.wrapS = t.wrapT = tp.RepeatWrapping
+        t.repeat.set(repeat, repeat)
+        t.rotation = turn
+        ;(mat as any)[k] = t
+    }
+    if (m.tint) (mat as any).color?.multiply(new tp.Color().setStyle(m.tint, tp.SRGBColorSpace))
+    mat.name = id
+    weather(tp, mat, m.weather)
+    byKey.set(key, mat)
+    return mat
+}
+
+/** The materials weathered (each gets its extension once) */
+const weathered = new WeakSet<Material>()
+
+/** A material's weathering (weather.ts) registered on it, once */
+function weather(tp: Threepipe, material: Material | undefined, data: GrammarWeatherData | undefined): void {
+    if (!material || !data || weathered.has(material)) return
+    weathered.add(material)
+    ;(material as any).registerMaterialExtensions?.([weatherExtension(tp, data)])
+}
+
+/** The registry's catalog materials, loaded through the viewer and scaled for it, by material id */
+async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undefined, data: GrammarRegistryData): Promise<Map<string, Material>> {
+    const entries = Object.entries(data.materials ?? {}).filter((e): e is [string, GrammarCatalogMaterialData] => isCatalogMaterial(e[1]))
+    if (!entries.length) return new Map()
+    if (!viewer?.import) throw new Error('grammar: its catalog materials load through the viewer (ctx.viewer.import), and there is none')
+    return new Map(await Promise.all(entries.map(async([id, m]) => [id, scaledMaterial(tp, await loadMaterial(viewer, m.url), m, id)] as const)))
 }
 
 /**
@@ -121,24 +203,36 @@ async function loadPieces(tp: Threepipe, viewer: PieceImporter | undefined, data
 async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: GrammarText, registryJson: string | object, params: Record<string, any>,
     seed: number, root: string, name: string, withAttrs: boolean) {
     const data = parseGrammarRegistry(registryJson)
-    const pieces = await loadPieces(tp, viewer, data)
+    const [pieces, catalogMaterials] = await Promise.all([loadPieces(tp, viewer, data), loadCatalogMaterials(tp, viewer, data)])
     const interp = grammarInterpreter(grammar)
     if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
     const width = params.width, depth = params.depth
     const model = interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), root)
-    const {registry, material} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])))
+    const {registry, material: plain} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])), catalogMaterials)
+    // a plain material's weathering (a catalog one has it already: its clone is shared by the builds)
+    const material = (id: string) => {
+        const m = plain(id), spec = data.materials?.[id]
+        if (spec && !isCatalogMaterial(spec)) weather(tp, m, spec.weather)
+        return m
+    }
+    if (genCache.size > GEN_CACHE_LIMIT) genCache.clear()
     const object = buildObject(tp, model, registry, {
         material,
         instanceAssets: true,
         assetPlacements: (id, _asset, scope, holderScale) => {
             const p = pieces.get(id)!
-            return piecePlacements(data.pieces![id], p.min, p.max, scope.size, holderScale)
+            return piecePlacements(data.pieces![id] as PieceSpec, p.min, p.max, scope.size, holderScale)
+        },
+        pieceMesh: t => {
+            const spec = data.pieces?.[t.mesh_id]
+            return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache) : undefined
         },
     })
     object.position.set(-width / 2, 0, -depth / 2)
     const attrs = Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
-    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, p.key ?? p.url]))}}
+    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
+        materials: Object.fromEntries(Object.entries(data.materials ?? {}).flatMap(([id, m]) => isCatalogMaterial(m) ? [[id, m.catalog]] : []))}}
 }
 
 /**
@@ -179,7 +273,7 @@ export const generator: GeneratorInfo = {
     doc: 'A building from a CGA shape grammar (the text) and its registry (materials and meshes, JSON)',
     params: {
         grammar: {type: 'string', default: SIMPLE, label: 'Grammar', doc: 'The CGA text: rules, attrs, consts, styles', group: 'shape'},
-        registry: {type: 'string', default: '{}', label: 'Registry', doc: 'JSON: {materials: {<id>: {color, roughness, metalness, opacity}}, meshes: {<id>: \'stretch\' | \'round\'}, roundSegments, defaultMaterial, pieces: {<id>: {url, fit, rotate, size, offset, key}}}', group: 'look'},
+        registry: {type: 'string', default: '{}', label: 'Registry', doc: 'JSON: {materials: {<id>: {color, roughness, metalness, opacity} | {catalog, url, scale, rotate, tint, color}}, meshes: {<id>: \'stretch\' | \'round\'}, roundSegments, defaultMaterial, pieces: {<id>: {url, fit, rotate, size, offset, key} | {gen, depth, variants, …its params}}}', group: 'look'},
         root: {type: 'string', default: 'Lot', label: 'Root rule', doc: 'The rule the lot starts from', group: 'shape'},
         width: lotParam('Width', 16),
         depth: lotParam('Depth', 16),

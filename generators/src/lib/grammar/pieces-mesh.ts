@@ -1,0 +1,425 @@
+// Procedural pieces (threepipe's own, not part of the port): the shared builder of their meshes.
+//
+// A generated piece is a MeshData (mesh.ts's: positions, normals, UVs, tangents, indices; Bevy's conventions: Y up,
+// counter-clockwise front faces, UV (0, 0) at the texture's top-left, V growing down) made for one scope size, in
+// metres, centred on the scope's centre: it fills the scope's box [−size/2, size/2] on each axis exactly, so it is
+// placed with the terminal's translation and rotation and no stretch (pieces-gen.ts). An axis of size 0 (a face's
+// depth) takes the piece's own thickness, outward: [0, depth] on that axis. UVs are metres, as Bevy's meshes, each
+// face projected on its plane, `u` along the piece's grain axis where the face has it; tangents by mikktspace.ts.
+//
+// The base of most pieces is `addBox`: a box with bevelled edges, the Minkowski sum of an inner box and a ball of the
+// bevel's radius. Each of its six faces is a grid whose rows are, along each of the face's two axes, the inner box's
+// two sides with the bevel's directions from the face's normal to 45° (where the next face takes over). A round bevel
+// (an L2 ball) puts the grid's points at the inner point + radius · normalize(direction); a chamfer (an L1 ball, an
+// octahedron) at + radius · direction / |direction|₁, which lands on the chamfer's planes.
+
+import {generateTangentsForMesh} from './mikktspace.js'
+import type {MeshData} from './mesh.js'
+
+/**
+ * A generated piece's mesh: mesh.ts's MeshData and, per vertex, `weather` (2 values): how far into a bevel the vertex is
+ * (0 on a flat face, 1 at the bevel's middle: the edge band, for edge wear) and its height in the piece (0 at its
+ * bottom, 1 at its top: soot from a chimney's top). Shaders read them as the attribute `weather` (weather.ts).
+ */
+export interface PieceMeshData extends MeshData {
+    weather: Float32Array
+}
+
+export type V3 = [number, number, number]
+export type V2 = [number, number]
+
+/** A deterministic random stream in [0, 1) from a 32-bit seed (mulberry32): the jitter of a piece's parts */
+export function pieceRandom(seed: number): () => number {
+    let a = seed >>> 0
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0
+        let t = a
+        t = Math.imul(t ^ (t >>> 15), t | 1)
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
+
+/** A number in [lo, hi) from a stream */
+export function between(rand: () => number, lo: number, hi: number): number {
+    return lo + (hi - lo) * rand()
+}
+
+/** A 32-bit hash of numbers and strings (FNV-1a over their text): seeds from positions and ids */
+export function hash32(...parts: (number | string)[]): number {
+    let h = 0x811c9dc5
+    for (const ch of parts.join('|')) {
+        h ^= ch.charCodeAt(0)
+        h = Math.imul(h, 0x01000193) >>> 0
+    }
+    return h >>> 0
+}
+
+function normalize(v: V3): V3 {
+    const l = Math.hypot(v[0], v[1], v[2])
+    return l > 0 ? [v[0] / l, v[1] / l, v[2] / l] : [0, 0, 0]
+}
+
+function cross(a: V3, b: V3): V3 {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+function sub(a: V3, b: V3): V3 {
+    return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+/**
+ * UVs in metres by planar projection on the plane across `axis` (the face's normal axis): `u` along the grain axis
+ * when it lies in that plane, else along the plane's first axis; `v` along the other, growing down (−y), as Bevy's.
+ */
+export function planarUv(p: V3, axis: number, grain: number, offset: V2 = [0, 0]): V2 {
+    const plane = [0, 1, 2].filter(k => k !== axis)
+    const ua = plane.includes(grain) ? grain : plane[0]
+    const va = plane[0] === ua ? plane[1] : plane[0]
+    // v grows down the face (Bevy's UV origin is the top-left): −y where y is the v axis, else the axis as it is
+    return [p[ua] + offset[0], (va === 1 ? -p[va] : p[va]) + offset[1]]
+}
+
+/** A placement of a part: a rotation (3×3, row-major) then a translation */
+export interface PartMatrix {
+    rotation: [V3, V3, V3]
+    translation: V3
+}
+
+/** A rotation by `a` radians about Z (the face's normal: a turn in the face's plane) */
+export function rotationZ(a: number, translation: V3 = [0, 0, 0]): PartMatrix {
+    const c = Math.cos(a), s = Math.sin(a)
+    return {rotation: [[c, -s, 0], [s, c, 0], [0, 0, 1]], translation}
+}
+
+/** A rotation by `a` radians about X (a tilt out of the face's plane) */
+export function rotationX(a: number, translation: V3 = [0, 0, 0]): PartMatrix {
+    const c = Math.cos(a), s = Math.sin(a)
+    return {rotation: [[1, 0, 0], [0, c, -s], [0, s, c]], translation}
+}
+
+function applyMatrix(m: PartMatrix, p: V3): V3 {
+    const r = m.rotation
+    return [
+        r[0][0] * p[0] + r[0][1] * p[1] + r[0][2] * p[2] + m.translation[0],
+        r[1][0] * p[0] + r[1][1] * p[1] + r[1][2] * p[2] + m.translation[1],
+        r[2][0] * p[0] + r[2][1] * p[1] + r[2][2] * p[2] + m.translation[2],
+    ]
+}
+
+function rotate(m: PartMatrix, n: V3): V3 {
+    const r = m.rotation
+    return [r[0][0] * n[0] + r[0][1] * n[1] + r[0][2] * n[2], r[1][0] * n[0] + r[1][1] * n[1] + r[1][2] * n[2], r[2][0] * n[0] + r[2][1] * n[1] + r[2][2] * n[2]]
+}
+
+/**
+ * A smooth change of a part's shape: the point moved, and the normal carried by the inverse transpose of the map's
+ * Jacobian at the point (the exact normal of the moved surface)
+ */
+export interface Deform {
+    point(p: V3): V3
+    /** the normal at `p` (before the move) moved: J(p)^−T · n, any length */
+    normal(p: V3, n: V3): V3
+}
+
+/** How a box's edges are bevelled, its grain and texture offset, and how it is moved */
+export interface BoxOptions {
+    /** the bevel's radius (metres), at most just under half the box's thinnest side; 0: sharp edges */
+    radius?: number
+    /** 1: a chamfer (flat, shaded flat); k ≥ 2: a round edge of k segments a quarter (made even: two faces share it) */
+    segments?: number
+    /** the axis the texture's `u` runs along (wood grain: a plank's length); default X */
+    grain?: number
+    /** added to the UVs (metres): parts of one material that do not all show the same patch of texture */
+    uvOffset?: V2
+    /** a change of shape before the placement */
+    deform?: Deform
+    /** the placement (after `deform`); default where it is */
+    matrix?: PartMatrix
+    /** faces left out, each with its bevel's half: ones nothing can see (a slab's back on a deck, a row's top under the next) */
+    skip?: BoxFace[]
+    /** the flat middle of each axis in this many parts (default 1): room for a `deform` that bends it */
+    divisions?: V3
+}
+
+/** A face of a box: its normal's sign and axis */
+export type BoxFace = '+x' | '-x' | '+y' | '-y' | '+z' | '-z'
+
+/** The faces of a box: the normal's axis and sign, and the grid's axes U, V with U × V the outward normal */
+const FACES: {axis: number, sign: 1 | -1, u: number, v: number}[] = [
+    {axis: 0, sign: 1, u: 1, v: 2}, {axis: 0, sign: -1, u: 2, v: 1},
+    {axis: 1, sign: 1, u: 2, v: 0}, {axis: 1, sign: -1, u: 0, v: 2},
+    {axis: 2, sign: 1, u: 0, v: 1}, {axis: 2, sign: -1, u: 1, v: 0},
+]
+
+/** A mesh being built: vertices (position, normal, UV) and triangles */
+export class PieceBuilder {
+    readonly positions: V3[] = []
+    readonly normals: V3[] = []
+    readonly uvs: V2[] = []
+    /** each vertex's place in a bevel band (0 flat, 1 the bevel's middle) */
+    readonly edges: number[] = []
+    readonly indices: number[] = []
+
+    vertex(p: V3, n: V3, uv: V2, edge = 0): number {
+        this.positions.push(p)
+        this.normals.push(normalize(n))
+        this.uvs.push(uv)
+        this.edges.push(edge)
+        return this.positions.length - 1
+    }
+
+    triangle(a: number, b: number, c: number): void {
+        this.indices.push(a, b, c)
+    }
+
+    /**
+     * A box from `min` to `max` (before `deform` and `matrix`) with bevelled edges: round ones smooth-shaded (each
+     * vertex's normal the ball's direction), a chamfer and sharp edges shaded flat (each face's own vertices).
+     */
+    addBox(min: V3, max: V3, options: BoxOptions = {}): void {
+        const half: V3 = [0, 1, 2].map(k => (max[k] - min[k]) / 2) as V3
+        const centre: V3 = [0, 1, 2].map(k => (max[k] + min[k]) / 2) as V3
+        const thinnest = Math.min(...half)
+        if (!(thinnest > 0)) return
+        // the radius leaves a sliver of flat face (a face of zero size would have no normal)
+        const radius = Math.min(Math.max(options.radius ?? 0, 0), thinnest * 0.98)
+        const segments = Math.max(1, Math.round(options.segments ?? 2))
+        const chamfer = segments === 1
+        // the steps from a face's normal to 45°, on each side of the face
+        const steps = radius === 0 ? 0 : chamfer ? 1 : Math.ceil(segments / 2)
+        const inner: V3 = half.map(h => h - radius) as V3
+        const grain = options.grain ?? 0
+        const offset = options.uvOffset ?? [0, 0]
+        // the direction's tangent components along a face's axis: the low side (−1 → 0), then the high side (0 → 1)
+        const ts: number[] = []
+        for (let k = 0; k <= steps; k++) {
+            const f = steps === 0 ? 0 : k / steps
+            ts.push(chamfer ? f - 1 : Math.tan((f - 1) * Math.PI / 4))
+        }
+        // a grid line: its place across the inner box (−1 to 1) and the direction's tangent there; per axis, the flat
+        // middle in `divisions` parts
+        const rowsOf = (axis: number): {side: number, t: number}[] => {
+            const m = Math.max(1, Math.round(options.divisions?.[axis] ?? 1))
+            const middle = Array.from({length: m - 1}, (_, k) => ({side: -1 + 2 * (k + 1) / m, t: 0}))
+            return [...ts.map(t => ({side: -1, t})), ...middle, ...ts.slice().reverse().map(t => ({side: 1, t: -t}))]
+        }
+        const axisRows = [rowsOf(0), rowsOf(1), rowsOf(2)]
+        const flatShade = chamfer || radius === 0
+        for (const face of FACES) {
+            if (options.skip?.includes(`${face.sign > 0 ? '+' : '-'}${'xyz'[face.axis]}` as BoxFace)) continue
+            const rowsU = axisRows[face.u], rowsV = axisRows[face.v]
+            const grid: {p: V3, n: V3, edge: number}[][] = rowsU.map(ru => rowsV.map(rv => {
+                const c: V3 = [0, 0, 0], d: V3 = [0, 0, 0]
+                c[face.axis] = face.sign * inner[face.axis]
+                d[face.axis] = face.sign
+                c[face.u] = ru.side * inner[face.u]
+                d[face.u] = ru.t
+                c[face.v] = rv.side * inner[face.v]
+                d[face.v] = rv.t
+                const len = chamfer ? Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) : Math.hypot(d[0], d[1], d[2])
+                const p: V3 = [0, 1, 2].map(k => centre[k] + c[k] + radius * d[k] / len) as V3
+                // the edge band: 0 where the face is flat, 1 at the 45° line in the bevel's middle
+                const edge = radius === 0 ? 0 : Math.max(Math.abs(ru.t), Math.abs(rv.t))
+                return {p, n: normalize(d), edge}
+            }))
+            const moved = grid.map(row => row.map(({p, n, edge}) => {
+                let q = p, m = n
+                if (options.deform) {
+                    m = options.deform.normal(p, n)
+                    q = options.deform.point(p)
+                }
+                if (options.matrix) {
+                    q = applyMatrix(options.matrix, q)
+                    m = rotate(options.matrix, m)
+                }
+                return {p: q, n: normalize(m), edge}
+            }))
+            const nu = rowsU.length, nv = rowsV.length
+            if (!flatShade) {
+                const ids = moved.map(row => row.map(({p, n: nn, edge}) => this.vertex(p, nn, planarUv(p, face.axis, grain, offset), edge)))
+                for (let i = 0; i + 1 < nu; i++) {
+                    for (let j = 0; j + 1 < nv; j++) {
+                        // the flat middle of a face is one quad; the bevel's quads around it
+                        this._quad(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ids[i][j + 1], moved[i][j].p, moved[i + 1][j].p, moved[i + 1][j + 1].p, moved[i][j + 1].p)
+                    }
+                }
+                continue
+            }
+            for (let i = 0; i + 1 < nu; i++) {
+                for (let j = 0; j + 1 < nv; j++) {
+                    const quad = [moved[i][j], moved[i + 1][j], moved[i + 1][j + 1], moved[i][j + 1]]
+                    this.flatTriangle(quad[0].p, quad[1].p, quad[2].p, face.axis, grain, offset, [quad[0].edge, quad[1].edge, quad[2].edge])
+                    this.flatTriangle(quad[0].p, quad[2].p, quad[3].p, face.axis, grain, offset, [quad[0].edge, quad[2].edge, quad[3].edge])
+                }
+            }
+        }
+    }
+
+    /** A quad of shared vertices as two triangles, leaving out a triangle of no area (the bevel's collapsed corners) */
+    private _quad(a: number, b: number, c: number, d: number, pa: V3, pb: V3, pc: V3, pd: V3): void {
+        if (area(pa, pb, pc) > 1e-14) this.triangle(a, b, c)
+        if (area(pa, pc, pd) > 1e-14) this.triangle(a, c, d)
+    }
+
+    /** A triangle with its own vertices and its plane's normal (no triangle when it has no area) */
+    flatTriangle(a: V3, b: V3, c: V3, axis: number, grain: number, offset: V2 = [0, 0], edges: V3 = [0, 0, 0]): void {
+        const n = cross(sub(b, a), sub(c, a))
+        if (Math.hypot(n[0], n[1], n[2]) <= 1e-14) return
+        const i = this.vertex(a, n, planarUv(a, axis, grain, offset), edges[0])
+        const j = this.vertex(b, n, planarUv(b, axis, grain, offset), edges[1])
+        const k = this.vertex(c, n, planarUv(c, axis, grain, offset), edges[2])
+        this.triangle(i, j, k)
+    }
+
+    /** The mesh: f32 arrays, tangents by mikktspace (bevy_mikktspace's, as Bevy's meshes), the weather data */
+    finish(): PieceMeshData {
+        const tangents = this.indices.length ? generateTangentsForMesh(this.positions, this.normals, this.uvs, this.indices) : []
+        let lo = Infinity, hi = -Infinity
+        for (const p of this.positions) {
+            lo = Math.min(lo, p[1])
+            hi = Math.max(hi, p[1])
+        }
+        const weather = new Float32Array(this.positions.length * 2)
+        this.positions.forEach((p, i) => {
+            weather[i * 2] = this.edges[i]
+            weather[i * 2 + 1] = hi > lo ? (p[1] - lo) / (hi - lo) : 0
+        })
+        return {
+            positions: new Float32Array(this.positions.flat()),
+            normals: new Float32Array(this.normals.flat()),
+            uvs: new Float32Array(this.uvs.flat()),
+            tangents: new Float32Array(tangents.flat()),
+            indices: new Uint32Array(this.indices),
+            weather,
+        }
+    }
+}
+
+function area(a: V3, b: V3, c: V3): number {
+    const n = cross(sub(b, a), sub(c, a))
+    return Math.hypot(n[0], n[1], n[2]) / 2
+}
+
+/**
+ * A move of the front (+Z) of a part, growing from nothing at its back (`zBack`) to all of it at its front
+ * (`zFront`): `dz(x, y)` at the front, an affine function `a + bx · x + by · y` (a lean or a lift), so planes stay
+ * planes. z′ = z + dz(x, y) · s(z), s = (z − zBack) / (zFront − zBack).
+ */
+export function frontShift(zBack: number, zFront: number, a: number, bx: number, by: number): Deform {
+    const depth = zFront - zBack
+    const s = (z: number) => (z - zBack) / depth
+    const dz = (x: number, y: number) => a + bx * x + by * y
+    return {
+        point: p => [p[0], p[1], p[2] + dz(p[0], p[1]) * s(p[2])],
+        normal: (p, n) => {
+            // J = I + e_z · (bx·s, by·s, dz/depth)ᵀ; J^−T · n = n − (n_z / (1 + dz/depth)) · (bx·s, by·s, dz/depth) on the
+            // z component's row, i.e. the cofactor form below
+            const sv = s(p[2]), g = dz(p[0], p[1]) / depth
+            const jzz = 1 + g
+            return [n[0] - n[2] * bx * sv / jzz, n[1] - n[2] * by * sv / jzz, n[2] / jzz]
+        },
+    }
+}
+
+/** An affine map as a Deform: p′ = M · p + t (M row-major), the normal by M's inverse transpose (its cofactors) */
+export function affine(m: [V3, V3, V3], t: V3 = [0, 0, 0]): Deform {
+    const [[a, b, c], [d, e, f], [g, h, i]] = m
+    // the cofactor matrix is det · M^−T: the same direction, no division
+    const cof: [V3, V3, V3] = [
+        [e * i - f * h, f * g - d * i, d * h - e * g],
+        [c * h - b * i, a * i - c * g, b * g - a * h],
+        [b * f - c * e, c * d - a * f, a * e - b * d],
+    ]
+    const det = a * cof[0][0] + b * cof[0][1] + c * cof[0][2]
+    const s = det < 0 ? -1 : 1
+    return {
+        point: p => [a * p[0] + b * p[1] + c * p[2] + t[0], d * p[0] + e * p[1] + f * p[2] + t[1], g * p[0] + h * p[1] + i * p[2] + t[2]],
+        normal: (_p, n) => [
+            s * (cof[0][0] * n[0] + cof[0][1] * n[1] + cof[0][2] * n[2]),
+            s * (cof[1][0] * n[0] + cof[1][1] * n[1] + cof[1][2] * n[2]),
+            s * (cof[2][0] * n[0] + cof[2][1] * n[1] + cof[2][2] * n[2]),
+        ],
+    }
+}
+
+/**
+ * A mesh moved and scaled on each axis so its bounds are exactly the box `[−size/2, size/2]` (normals by the inverse
+ * scale, tangents by the scale). The generators build to the box; this takes out what a bevel leaves where a part is
+ * leaned or lifted (a lift is measured at the part's end, where its bevel has already curved away: up to a few
+ * millimetres) and f32's rounding. An axis whose mesh is more than `tolerance` of its side off is left as it is: there
+ * the parameters leave the box's side empty (a frame of braces under a rail, with no posts or plate above), not
+ * something to stretch.
+ */
+export function fitBox(mesh: MeshData, size: readonly number[], tolerance = 0.05): MeshData {
+    const p = mesh.positions
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < p.length; i += 3) {
+        for (let k = 0; k < 3; k++) {
+            lo[k] = Math.min(lo[k], p[i + k])
+            hi[k] = Math.max(hi[k], p[i + k])
+        }
+    }
+    const fits = [0, 1, 2].map(k => Math.max(Math.abs(lo[k] + size[k] / 2), Math.abs(hi[k] - size[k] / 2)) <= tolerance * size[k])
+    const scale = [0, 1, 2].map(k => fits[k] ? size[k] / (hi[k] - lo[k]) : 1)
+    const base = [0, 1, 2].map(k => fits[k] ? lo[k] : -size[k] / 2)
+    for (let i = 0; i < p.length; i += 3) {
+        for (let k = 0; k < 3; k++) if (fits[k]) p[i + k] = -size[k] / 2 + (p[i + k] - base[k]) * scale[k]
+    }
+    // the exact sides (f32 rounding of the scaled values)
+    for (let i = 0; i < p.length; i += 3) {
+        for (let k = 0; k < 3; k++) {
+            if (Math.abs(p[i + k] + size[k] / 2) < 1e-6 * size[k]) p[i + k] = Math.fround(-size[k] / 2)
+            if (Math.abs(p[i + k] - size[k] / 2) < 1e-6 * size[k]) p[i + k] = Math.fround(size[k] / 2)
+        }
+    }
+    // tangents are directions on the surface: they scale as positions do (the bitangent's sign is kept)
+    const t = mesh.tangents
+    for (let i = 0; i < t.length; i += 4) {
+        const x = t[i] * scale[0], y = t[i + 1] * scale[1], z = t[i + 2] * scale[2]
+        const l = Math.hypot(x, y, z) || 1
+        t[i] = x / l
+        t[i + 1] = y / l
+        t[i + 2] = z / l
+    }
+    const n = mesh.normals
+    for (let i = 0; i < n.length; i += 3) {
+        const x = n[i] / scale[0], y = n[i + 1] / scale[1], z = n[i + 2] / scale[2]
+        const l = Math.hypot(x, y, z) || 1
+        n[i] = x / l
+        n[i + 1] = y / l
+        n[i + 2] = z / l
+    }
+    return mesh
+}
+
+/** Two deforms, `first` then `second` */
+export function composeDeforms(first: Deform, second: Deform): Deform {
+    return {
+        point: p => second.point(first.point(p)),
+        normal: (p, n) => second.normal(first.point(p), first.normal(p, n)),
+    }
+}
+
+/**
+ * A smooth deform from its map alone: the normal by the inverse transpose of the map's Jacobian, taken by central
+ * differences (a step of 1e-5 m: exact to ~1e-9 for the smooth maps the pieces use)
+ */
+export function smoothDeform(point: (p: V3) => V3): Deform {
+    const e = 1e-5
+    return {
+        point,
+        normal: (p, n) => {
+            // the Jacobian's columns: ∂point/∂x, ∂point/∂y, ∂point/∂z
+            const col = [0, 1, 2].map(k => {
+                const a: V3 = [...p], b: V3 = [...p]
+                a[k] += e
+                b[k] -= e
+                const pa = point(a), pb = point(b)
+                return [0, 1, 2].map(r => (pa[r] - pb[r]) / (2 * e)) as V3
+            })
+            const m: [V3, V3, V3] = [[col[0][0], col[1][0], col[2][0]], [col[0][1], col[1][1], col[2][1]], [col[0][2], col[1][2], col[2][2]]]
+            return affine(m).normal(p, n)
+        },
+    }
+}

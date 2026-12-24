@@ -52,6 +52,7 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 
 | Grammars | |
 | --- | --- |
+| `model-grammar-cottage` | a first-age cottage in its yard: a timber frame on a stone plinth, a plank door, shuttered windows, a thatched roof, a sooty stone chimney; a fence, a woodpile, barrels, a well, grass, a tree and a shrub; of generated pieces and catalog materials, weathered; Wear, Grass |
 | `model-grammar-ruins` | a ruined temple compound: broken walls, a colonnade, a well or an apse, rubble; Fresh or Ancient |
 | `model-grammar-facade-street` | a row of town houses, each its own width, floors, colour and roof; Old town or Modern |
 | `model-grammar-facade-street-kit` | the same street with Kenney's windows and doors (CC0, from the catalog) |
@@ -62,9 +63,18 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 | `model-grammar` | any grammar: its text and its registry (materials and meshes) are parameters |
 
 The language is the CGA dialect of [symbios-shape](https://github.com/TheJanusStream/symbios-shape) (MIT,
-TheJanusStream), ported to TypeScript in `src/lib/grammar`. The ruins and the street are threepipe's; the villa,
-castle, hall and simple building are its and [bevy_symbios_shape](https://github.com/TheJanusStream/bevy_symbios_shape)'s
+TheJanusStream), ported to TypeScript in `src/lib/grammar`. The cottage, the ruins and the street are threepipe's;
+the villa, castle, hall and simple building are its and [bevy_symbios_shape](https://github.com/TheJanusStream/bevy_symbios_shape)'s
 examples (MIT, TheJanusStream), with their colours.
+
+The cottage is built of pieces made for each part's size (planks, stone courses, timber frames, thatch, logs, grass
+tufts: below) with Poly Haven's materials (CC0, copied to the catalog), each at its real-world size: `rough_wood`
+(timber, door, shutters, fence, logs; 0.5 m), `weathered_planks` (the barrels' staves; 2 m), `white_plaster_02`
+(plaster; 1 m), `clay_plaster` (worn panels; 2 m), `rock_boulder_dry` (plinth, chimney, well; 1.8 m), `reed_roof_03`
+(thatch; 2.5 m), `thatch_roof_angled` (old thatch; 0.54 m), `cobblestone_floor_08` (the path; 2 m), `sparse_grass`
+(2 m), `dirt_floor` (earth; 2.07 m); `sharetextures/dark-olive-slate` the chimney's cap. For the tile roofs of later
+ages the catalog has `poly-haven/clay_roof_tiles_02` (2.5 m). The tree and shrub are treegen's (`treegen/post-oak-young`,
+`treegen/american-elderberry`, their LOD1; MIT, SamG-Coder).
 
 <details>
 <summary>For developers: building, the noise, adding a generator</summary>
@@ -85,11 +95,12 @@ examples (MIT, TheJanusStream), with their colours.
   not flipped, so row 0 is v = 0.
 - **Grammars** are in `grammars/`: `<name>.cga`, the text (one statement per line, or over several: a line that starts
   with white space, `|`, `}` or `)`, or inside a `/* … */` comment, continues one; comments are `//` and `/* … */`,
-  over lines too), and `<name>.json`, its registry: `{materials: {<id>: {color:
-  '#rrggbb', roughness, metalness, opacity}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial,
-  pieces: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}` (a material id is a `Mat("…")` of the text, a mesh id
-  an `I("…")`; a 'stretch' mesh gets UVs once per face, a 'round' one an elliptical prism; a piece draws the mesh id
-  as a model file of the catalog, an https URL on files.threepipe.org). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
+  over lines too), and `<name>.json`, its registry: `{materials: {<id>: {color, roughness, metalness, opacity} |
+  {catalog, url, scale?, rotate?, tint?, color?}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments,
+  defaultMaterial, pieces: {<id>: {url, fit?, rotate?, size?, offset?, key?} | {gen, depth?, variants?, …}}}` (a
+  material id is a `Mat("…")` of the text, a mesh id an `I("…")`; a 'stretch' mesh gets UVs once per face, a 'round'
+  one an elliptical prism; a piece draws the mesh id as a model file of the catalog, an https URL on
+  files.threepipe.org, or as a generated piece, below; a catalog material is below too). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
   `// @lot 20 x 16` (the lot's default size, else 16 x 16), `// @seed 99`, `// @root Lot`, and `// @param Floors
   2..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
   from 1 for a whole number). `// @param width 20..80` and `// @param depth 16..64` are the lot sliders' ranges (else
@@ -101,8 +112,10 @@ examples (MIT, TheJanusStream), with their colours.
   no style: a preset is the style, applied to the sliders.
   `npm run build:generators` writes `dist/model-grammar-<name>.js` for each (a few lines: `grammarModule(text,
   registry, {name})`) after tsc, and `dist/grammars.json`; a grammar that does not parse fails the build. The
-  materials are colours for now (the examples' Bevy textures are not ported); catalog materials, kit pieces and props
-  come next.
+  examples' materials are colours (their Bevy textures are not ported).
+  A rule's arguments are evaluated where the rule is called, before its shapes exist: in `Repeat(X, 2) { Bay(split.i) }`
+  every tile gets its parent's `split.i`. Read a tile's index in the tile's own rule and pass it on from there
+  (`Bay --> Split(X) { 0.2: Post | ~1: Body(split.i, split.n) }`), as the cottage does.
 - **Kit pieces** (`src/lib/grammar/pieces.ts`): bevy_symbios_shape places a registered scene with the terminal's
   transform alone (the scope's centroid, rotation, and its size as the scale), assuming the scene is unit-scale, as
   its own meshes are (the unit box [−0.5, 0.5]³). A piece's model is put into that box: `stretch` (the default) maps
@@ -114,6 +127,53 @@ examples (MIT, TheJanusStream), with their colours.
   piece's own materials. Kenney's kits are CC0 with a shared colour atlas next to each GLB (`Textures/colormap.png`),
   their pieces Y up with the pivot at the bottom centre; Modular Buildings' face +Z (its windows' and doors' boxes
   are mapped whole, so the pivot does not matter), the Building Kit's walls face ±X (`rotate: 90` or `-90`).
+- **Generated pieces** (`src/lib/grammar/pieces-*.ts`, threepipe's own code): a registry piece `{gen: <name>, …its
+  parameters}` draws its mesh id with a mesh made for each terminal's size, in metres, so it fits its scope exactly
+  instead of a unit mesh stretched to it: placed with the terminal's rotation and translation. An axis of size 0 (a
+  face of `Comp(Faces)` or a roof's slope) takes the piece's `depth`, outward along the face's normal. The
+  generators (metres; `segments` 1 is a chamfer, 2 and up a round bevel):
+
+  | `gen` | builds | parameters (defaults) |
+  | --- | --- | --- |
+  | `bevel` | a box with bevelled edges: beams, posts, slabs, steps, a ridge roll | `radius` 0.02, `segments` 2 |
+  | `planks` | boards side by side, each a bevelled box, set back, shortened and leaned a little at random; a backing board behind the gaps | `axis` 'y' (or 'x'), `width` 0.16, `gap` 0.006, `bevel` 0.005, `segments` 2, `jitterDepth` 0.006, `jitterLength` 0.015, `jitterTilt` 0.004, `backing` 0.3 (of the depth) |
+  | `stones` | courses of stones of random lengths, staggered, bevelled, set back at random; a mortar block behind the joints | `course` 0.28, `lengthMin` 0.3, `lengthMax` 0.6, `gap` 0.012, `bevel` 0.025, `segments` 2, `jitter` 0.015, `mortar` 0.02 |
+  | `tiles` | rows of overlapping tiles up a slope (X the eave, Y up the slope), every other row shifted half a tile, each lying on the row below; a deck behind | `width` 0.22, `length` 0.32, `overlap` 0.45, `thickness` 0.018, `gap` 0.004, `bevel` 0.003, `segments` 1, `jitter` 0.006 |
+  | `thatch` | layers up a slope, each a round-bevelled strip the eave's width lying on the layer below, its lower edge wavering (smooth noise); a deck behind | `layer` 0.4, `length` 0.9, `thickness` 0.12, `ragged` 0.12 (at most a tenth of `wave`), `wave` 1, `bevel` 0.06, `segments` 3 |
+  | `frame` | a timber frame on a wall: sill, plate, posts by `spacing`, rails, braces in the end bays (or every bay, crossed, none), each timber set back at random | `post` 0.16, `beam` 0.15, `spacing` 1.2, `rails` 1, `braces` 'ends' ('none', 'all', 'cross'), `brace` 0.12, `bevel` 0.012, `segments` 2, `sill` 1, `plate` 1, `posts` 1, `lean` 'out' ('left', 'right'), `jitter` 0.004 |
+  | `post` | a round post or column along Y filling the box (an ellipse in a box that is not square), tapered, with flutes, or bulging (a barrel) | `segments` 12, `taper` 0, `flutes` 0, `fluteDepth` 0.12, `bulge` 0 |
+  | `logs` | a woodpile: round logs along Z (or X) in settled rows, each a little thinner and shorter at random | `radius` 0.08, `axis` 'z', `jitter` 0.15, `jitterLength` 0.05, `segments` 9 |
+  | `tuft` | a grass tuft: tapered blades leaning out and bending, double-sided | `blades` 14, `width` 0.08, `lean` 0.5 |
+
+  Each also takes `depth` (its thickness on a face; per generator 0.04 to 0.5) and `variants` (4). UVs are metres,
+  each face projected on its plane, `u` along the piece's grain (a plank's length, a post's height); tangents by
+  mikktspace. A mesh depends on its size, so for instancing they are shared by (generator, parameters, size rounded
+  to 1 cm, seed bucket): the instance's scale is the size over the rounded size (within half a centimetre of 1;
+  sides under 5 cm are not rounded); the seed is a hash of the mesh id and the terminal's position (to 1 cm, so it
+  stays while other parts change), its bucket that seed modulo `variants`: a few variants per size, neighbours
+  differ and equal parts share a mesh. A module keeps the meshes across builds (up to 4,000, then starts again).
+  Faces nothing can see are left out (a tile's back on the deck, a row's top under the next). The tiles and thatch
+  fill their face's rectangle: use them on rectangular slopes (a gable's; a hip's triangles would show the corners).
+- **Weathering** (`src/lib/grammar/weather.ts`): a material of the registry (plain or from the catalog) may have
+  `weather: {grime, grimeHeight, grimeColor, damp, dampHeight, soot, sootFrom, sootColor, edges, ground, noise}`
+  (strengths 0 to 1, heights in metres): darker and rougher near the ground fading by `grimeHeight`, a damp band below
+  `dampHeight` with a wavering edge, soot on the tops of pieces from `sootFrom` of their height, worn edges lighter on
+  the bevels. The module registers it on the material as a threepipe material extension (its uniforms that
+  material's). It reads the fragment's world height (above `ground`, default 0: the lot) and two numbers per vertex of a
+  generated piece, the attribute `weather`: the vertex's place in a bevel band (0 on a flat face, 1 at the bevel's
+  middle) and its height in the piece (0 to 1). So it holds under instancing (one mesh at many heights), needs no
+  texture of its own (a grime or AO map would be per mesh and end the sharing), and costs a few instructions and a
+  value noise a fragment. Bevy's meshes and kit pieces get zeros: grime and damp only.
+- **Catalog materials**: `{catalog: '<source>/<name>', url: '<its .pmat, or a model whose first material it is, on
+  files.threepipe.org>', scale?, rotate?, tint?, color?, weather?}`. `scale` is the catalog row's
+  `metadata.dimensions` (a Poly Haven set's real-world size, mm) in metres. A module loads each file once per viewer
+  (`viewer.import`), and makes, per scale, turn and tint, a clone whose textures (clones sharing their images)
+  repeat every `scale` metres (the UVs are metres, Bevy's and the generated pieces'), turned by `rotate` degrees, its
+  colour multiplied by `tint`; the loaded material stays as it is. `color` is its plain colour where the file is not
+  loaded (a view of colours only, as the grammar explorer). The catalog's materials on files.threepipe.org are
+  ShareTextures', cgbookcase's, physically-based's and the Poly Haven sets copied there (`.pmat`, CC0;
+  scripts/sample-assets `poly-haven-materials-copied`); the other Poly Haven and ambientCG ones are on their own hosts,
+  not allowed here.
 - **A new generator**: copy one of the same kind, keep `output`, give it a `name` (its file's), parameters with
   `default`, `min`, `max`, `step` and `doc`, and add it to the tests (tests/unit/generators-package.test.ts).
 

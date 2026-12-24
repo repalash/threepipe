@@ -9,13 +9,15 @@
 // in the registry) is cloned per terminal under a Group placed as Bevy places a scene's root entity (upstream's way,
 // the default); with `instanceAssets`, each mesh of an asset is one InstancedMesh over all its placements instead.
 // `assetPlacements` puts the asset in the holder's unit space (pieces.ts: a kit piece's file fitted to the scope).
+// `pieceMesh` draws a terminal with a mesh made for its size (pieces-gen.ts: a generated piece) instead of the unit
+// mesh of its profile, grouped by that mesh's key.
 
 import type {BufferGeometry, Material, Object3D} from 'threepipe'
 import {meshCacheKeyString, ShapeMeshCache} from './cache.js'
 import type {MeshData} from './mesh.js'
 import type {Scope} from './scope.js'
 import type {Mat4} from './pieces.js'
-import type {ShapeModel} from './model.js'
+import type {ShapeModel, Terminal} from './model.js'
 import type {ShapeRegistry} from './registry.js'
 import {spawnModel, type SpawnedTerminal, type SpawnRegistry, type TerminalMass} from './spawn.js'
 import type {Transform} from './transform.js'
@@ -53,12 +55,18 @@ export interface BuildObjectOptions {
      * materials; their objects' userData lists a terminal once per copy, and `part` is the asset's mesh.
      */
     instanceAssets?: boolean
+    /**
+     * A mesh of a terminal's own instead of its profile's unit mesh (threepipe's generated pieces, pieces-gen.ts): its
+     * key (terminals with one key and material are one InstancedMesh), the mesh, and the scale it is placed with (in
+     * place of the scope's size: the mesh has its size already). Undefined: the procedural mesh, as Bevy.
+     */
+    pieceMesh?: (terminal: Terminal) => {key: string, mesh: MeshData, scale: [number, number, number]} | undefined
 }
 
 /** The geometries made from each MeshData, per three namespace and V flip (MeshData is shared through the mesh cache) */
 const geometries = new WeakMap<object, Map<boolean, WeakMap<MeshData, BufferGeometry>>>()
 
-/** A MeshData as a BufferGeometry (position, normal, uv, tangent, index) */
+/** A MeshData as a BufferGeometry (position, normal, uv, tangent, `weather` (weather.ts), index) */
 export function meshGeometry(THREE: ThreeNamespace, mesh: MeshData, flipV = true): BufferGeometry {
     let byFlip = geometries.get(THREE)
     if (!byFlip) geometries.set(THREE, byFlip = new Map())
@@ -78,6 +86,9 @@ export function meshGeometry(THREE: ThreeNamespace, mesh: MeshData, flipV = true
     geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3))
     geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
     geometry.setAttribute('tangent', new THREE.BufferAttribute(tangents, 4))
+    // the weathering's data (weather.ts): a generated piece's, else zeros, so every mesh a weathered material draws has it
+    const weather = (mesh as {weather?: Float32Array}).weather ?? new Float32Array(mesh.positions.length / 3 * 2)
+    geometry.setAttribute('weather', new THREE.BufferAttribute(weather, 2))
     geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1))
     cache.set(mesh, geometry)
     return geometry
@@ -225,13 +236,15 @@ export function buildObject(THREE: ThreeNamespace, model: ShapeModel, registry: 
         const material = materialOf(t)
         let mid = materialIds.get(material)
         if (mid === undefined) materialIds.set(material, mid = materialIds.size)
-        const key = instancing ? meshCacheKeyString(t.meshKey!) + '|' + mid : String(t.index)
+        const piece = options.pieceMesh?.(t.terminal)
+        const meshKey = piece ? 'piece ' + piece.key : meshCacheKeyString(t.meshKey!)
+        const key = instancing ? meshKey + '|' + mid : String(t.index)
         let group = groups.get(key)
         if (!group) {
             groups.set(key, group = [])
             order.push(group)
         }
-        group.push(t)
+        group.push(piece ? {...t, mesh: piece.mesh, transform: {...t.transform, scale: piece.scale}} : t)
     }
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
     for (const entry of order) {
