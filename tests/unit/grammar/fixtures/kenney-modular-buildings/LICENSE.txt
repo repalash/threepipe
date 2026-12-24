@@ -1,0 +1,7 @@
+Modular Buildings by Kenney (https://kenney.nl/assets/modular-buildings), CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+window-white.glb, door-brown.glb, door-white-glass.glb and Textures/colormap.png are copies of the threepipe catalog's
+files of kenney/modular-buildings-window-white, kenney/modular-buildings-door-brown and
+kenney/modular-buildings-door-white-glass (https://files.threepipe.org/a/4733c25fe47919fc/,
+https://files.threepipe.org/a/6726c6e2a941e94f/, https://files.threepipe.org/a/1159a7428a98b3ed/; the same atlas).

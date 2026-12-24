@@ -7,7 +7,8 @@
  */
 import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D} from 'threepipe'
 import {
-    buildObject, grammarInterpreter, grammarRegistry, type GrammarText, parseGrammarRegistry, parseGrammarText, scopeNew,
+    buildObject, grammarInterpreter, grammarRegistry, type GrammarRegistryData, type GrammarText, parseGrammarRegistry, parseGrammarText,
+    piecePlacements, scopeNew,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
 
@@ -67,23 +68,75 @@ export function grammarParams(grammar: GrammarText): Record<string, GeneratorPar
     return params
 }
 
+/** A loaded kit piece: its model and bounding box in its own frame */
+interface LoadedPiece {
+    object: Object3D
+    min: [number, number, number]
+    max: [number, number, number]
+}
+
+/** The pieces loaded, per viewer (or importer) and URL: each file is loaded once and shared by every build */
+const loaded = new WeakMap<object, Map<string, Promise<LoadedPiece>>>()
+
+/** Something that imports a file without adding it to a scene: the viewer (`viewer.import`, cached by its importer) */
+interface PieceImporter {
+    import(url: string): Promise<unknown>
+}
+
+function loadPiece(tp: Threepipe, importer: PieceImporter, url: string): Promise<LoadedPiece> {
+    let byUrl = loaded.get(importer)
+    if (!byUrl) loaded.set(importer, byUrl = new Map())
+    let piece = byUrl.get(url)
+    if (!piece) {
+        piece = importer.import(url).then(o => {
+            const object = o as Object3D
+            if (!object?.isObject3D) throw new Error(`grammar: the piece ${url} is not a model`)
+            object.updateMatrixWorld(true)
+            const box = new tp.Box3().setFromObject(object)
+            return {object, min: box.min.toArray(), max: box.max.toArray()}
+        })
+        // a failed load is tried again next build
+        piece.catch(() => byUrl!.delete(url))
+        byUrl.set(url, piece)
+    }
+    return piece
+}
+
+/** The registry's pieces, loaded through the viewer */
+async function loadPieces(tp: Threepipe, viewer: PieceImporter | undefined, data: GrammarRegistryData): Promise<Map<string, LoadedPiece>> {
+    const entries = Object.entries(data.pieces ?? {})
+    if (!entries.length) return new Map()
+    if (!viewer?.import) throw new Error('grammar: its pieces load through the viewer (ctx.viewer.import), and there is none')
+    return new Map(await Promise.all(entries.map(async([id, spec]) => [id, await loadPiece(tp, viewer, spec.url)] as const)))
+}
+
 /**
  * Builds a grammar into an object: an interpreter with every attr from its slider, derived on a lot of width × depth
- * (centred on the origin), meshed by buildObject with the registry's materials. The grammar's styles are not
+ * (centred on the origin), meshed by buildObject with the registry's materials and its kit pieces (each drawn as
+ * InstancedMeshes over all its placements, fitted to their scopes by pieces.ts). The grammar's styles are not
  * selected here: a style is a preset (grammarModule), applied to the sliders.
  */
-function build(tp: Threepipe, grammar: GrammarText, registryJson: string | object, params: Record<string, any>, seed: number, root: string, name: string,
-    withAttrs: boolean) {
+async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: GrammarText, registryJson: string | object, params: Record<string, any>,
+    seed: number, root: string, name: string, withAttrs: boolean) {
+    const data = parseGrammarRegistry(registryJson)
+    const pieces = await loadPieces(tp, viewer, data)
     const interp = grammarInterpreter(grammar)
     if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
     const width = params.width, depth = params.depth
     const model = interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), root)
-    const {registry, material} = grammarRegistry<Object3D, Material>(parseGrammarRegistry(registryJson), tp)
-    const object = buildObject(tp, model, registry, {material})
+    const {registry, material} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])))
+    const object = buildObject(tp, model, registry, {
+        material,
+        instanceAssets: true,
+        assetPlacements: (id, _asset, scope, holderScale) => {
+            const p = pieces.get(id)!
+            return piecePlacements(data.pieces![id], p.min, p.max, scope.size, holderScale)
+        },
+    })
     object.position.set(-width / 2, 0, -depth / 2)
     const attrs = Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
-    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length}}
+    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, p.key ?? p.url]))}}
 }
 
 /**
@@ -94,7 +147,7 @@ function build(tp: Threepipe, grammar: GrammarText, registryJson: string | objec
  */
 export function grammarModule(text: string, registryJson: string | object, info: GrammarModuleInfo): {
     generator: GeneratorInfo
-    generate: (ctx: GenerateContext) => {object: Object3D, extras: Record<string, any>}
+    generate: (ctx: GenerateContext) => Promise<{object: Object3D, extras: Record<string, any>}>
 } {
     const grammar = parseGrammarText(text)
     parseGrammarRegistry(registryJson)
@@ -111,7 +164,8 @@ export function grammarModule(text: string, registryJson: string | object, info:
     }
     return {
         generator,
-        generate: ({params, seed, provided}: GenerateContext) => build(provided.threepipe as Threepipe, grammar, registryJson, params, seed, root, info.name, true),
+        generate: ({params, seed, viewer, provided}: GenerateContext) =>
+            build(provided.threepipe as Threepipe, viewer, grammar, registryJson, params, seed, root, info.name, true),
     }
 }
 
@@ -123,7 +177,7 @@ export const generator: GeneratorInfo = {
     doc: 'A building from a CGA shape grammar (the text) and its registry (materials and meshes, JSON)',
     params: {
         grammar: {type: 'string', default: SIMPLE, label: 'Grammar', doc: 'The CGA text: rules, attrs, consts, styles', group: 'shape'},
-        registry: {type: 'string', default: '{}', label: 'Registry', doc: 'JSON: {materials: {<id>: {color, roughness, metalness, opacity}}, meshes: {<id>: \'stretch\' | \'round\'}, roundSegments, defaultMaterial}', group: 'look'},
+        registry: {type: 'string', default: '{}', label: 'Registry', doc: 'JSON: {materials: {<id>: {color, roughness, metalness, opacity}}, meshes: {<id>: \'stretch\' | \'round\'}, roundSegments, defaultMaterial, pieces: {<id>: {url, fit, rotate, size, offset, key}}}', group: 'look'},
         root: {type: 'string', default: 'Lot', label: 'Root rule', doc: 'The rule the lot starts from', group: 'shape'},
         width: lotParam('Width', 16),
         depth: lotParam('Depth', 16),
@@ -134,10 +188,10 @@ export const generator: GeneratorInfo = {
 /** The last text parsed (a change of another parameter builds again without parsing) */
 let parsed: {text: string, grammar: GrammarText} | undefined
 
-export function generate({params, seed, provided}: GenerateContext) {
+export function generate({params, seed, viewer, provided}: GenerateContext) {
     const text: string = params.grammar
     const grammar = parsed?.text === text ? parsed.grammar : parseGrammarText(text)
     parsed = {text, grammar}
     // the grammar's own attrs take their declared values (the generic module has no parameters for them)
-    return build(provided.threepipe as Threepipe, grammar, params.registry, params, seed, params.root, 'model-grammar', false)
+    return build(provided.threepipe as Threepipe, viewer, grammar, params.registry, params, seed, params.root, 'model-grammar', false)
 }

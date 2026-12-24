@@ -14,13 +14,15 @@
 //     // @param Floors 1..12 step 1 "Floors"   an attr's range, step and label in the panel
 //
 // The registry: `{materials?: {<id>: {color: '#rrggbb', roughness?, metalness?, opacity?}}, meshes?: {<id>: 'stretch' |
-// 'round'}, roundSegments?, defaultMaterial?: {color, …}}`. A material id is a `Mat("…")` of the grammar, a mesh id an
-// `I("…")`: 'stretch' stretches its UVs to [0, 1] (once per face), 'round' renders it as an elliptical prism
-// (registry.ts). Unknown keys and bad values are errors that name the field.
+// 'round'}, roundSegments?, defaultMaterial?: {color, …}, pieces?: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}`.
+// A material id is a `Mat("…")` of the grammar, a mesh id an `I("…")`: 'stretch' stretches its UVs to [0, 1] (once
+// per face), 'round' renders it as an elliptical prism (registry.ts); a piece draws it as a model file of the
+// catalog (pieces.ts), on its files host over https. Unknown keys and bad values are errors that name the field.
 
 import {isShapeError} from './error.js'
 import {type Statement, parseStatement} from './grammar.js'
 import {Interpreter} from './interpreter.js'
+import type {PieceSpec} from './pieces.js'
 import {ShapeRegistry} from './registry.js'
 
 /** A grammar asset's error: `field` names what is wrong (`registry.materials.Brick.color`, `grammar:12`) */
@@ -62,6 +64,8 @@ export interface GrammarRegistryData {
     roundSegments?: number
     /** the material of terminals without a `Mat` or with one not in `materials` */
     defaultMaterial?: GrammarMaterialData
+    /** kit pieces: a mesh id drawn as a model file (pieces.ts) instead of a procedural mesh */
+    pieces?: Record<string, PieceSpec>
 }
 
 /** An attr's range in the panel, from a `// @param` line */
@@ -223,7 +227,7 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
             throw new GrammarAssetError('registry', `not JSON (${(e as Error).message})`, {cause: e})
         }
     }
-    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial'])
+    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial', 'pieces'])
     if (r.materials !== undefined) {
         const ms = checkKeys('registry.materials', r.materials, Object.keys(r.materials as object))
         for (const [id, m] of Object.entries(ms)) checkMaterial(`registry.materials.${id}`, m)
@@ -238,7 +242,45 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
         throw new GrammarAssetError('registry.roundSegments', `${JSON.stringify(r.roundSegments)} is not a whole number ≥ 0`)
     }
     if (r.defaultMaterial !== undefined) checkMaterial('registry.defaultMaterial', r.defaultMaterial)
+    if (r.pieces !== undefined) {
+        const ps = checkKeys('registry.pieces', r.pieces, Object.keys(r.pieces as object))
+        for (const [id, p] of Object.entries(ps)) checkPiece(`registry.pieces.${id}`, p)
+    }
     return r as GrammarRegistryData
+}
+
+/** The host of the catalog's files: a piece's file is there (a content-addressed `a/` folder, or threepipe's `p/`) */
+export const PIECE_HOST = 'files.threepipe.org'
+
+function checkPiece(field: string, value: unknown) {
+    const p = checkKeys(field, value, ['url', 'fit', 'rotate', 'size', 'offset', 'key'])
+    let url: URL | undefined
+    try {
+        url = typeof p.url === 'string' ? new URL(p.url) : undefined
+    } catch {
+        url = undefined
+    }
+    if (!url || url.protocol !== 'https:' || url.hostname !== PIECE_HOST) {
+        throw new GrammarAssetError(`${field}.url`, `${JSON.stringify(p.url)} is not an https URL on ${PIECE_HOST}`)
+    }
+    if (p.fit !== undefined && p.fit !== 'stretch' && p.fit !== 'fit' && p.fit !== 'tile') {
+        throw new GrammarAssetError(`${field}.fit`, `${JSON.stringify(p.fit)} is not 'stretch', 'fit' or 'tile'`)
+    }
+    if (p.rotate !== undefined && (typeof p.rotate !== 'number' || !Number.isFinite(p.rotate))) {
+        throw new GrammarAssetError(`${field}.rotate`, `${JSON.stringify(p.rotate)} is not a number (degrees)`)
+    }
+    const vector = (k: 'size' | 'offset', positive: boolean) => {
+        const v = p[k]
+        if (v === undefined) return
+        if (!Array.isArray(v) || v.length !== 3 || !v.every(x => typeof x === 'number' && Number.isFinite(x) && (!positive || x > 0))) {
+            throw new GrammarAssetError(`${field}.${k}`, `${JSON.stringify(v)} is not [x, y, z]${positive ? ' of numbers > 0' : ''}`)
+        }
+    }
+    vector('size', true)
+    vector('offset', false)
+    if (p.key !== undefined && (typeof p.key !== 'string' || !/^[^/\s]+\/[^/\s]+$/.test(p.key))) {
+        throw new GrammarAssetError(`${field}.key`, `${JSON.stringify(p.key)} is not a catalog key <source>/<name>`)
+    }
 }
 
 /** The parts of the three.js (or threepipe) namespace a registry's materials need */
@@ -249,13 +291,18 @@ export interface GrammarMaterialNamespace {
 
 /**
  * The registry of a grammar's data, and the material callback of buildObject: a threepipe PhysicalMaterial per
- * material id, made when a terminal first uses it (each call makes new ones: they belong to the built object).
+ * material id, made when a terminal first uses it (each call makes new ones: they belong to the built object). Each
+ * piece with its loaded model in `pieces` is a registered mesh (registry.rs `register_mesh`).
  */
-export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarMaterialNamespace): {
+export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarMaterialNamespace, pieces?: ReadonlyMap<string, S>): {
     registry: ShapeRegistry<S, M>
     material: (id: string) => M | undefined
 } {
     const registry = new ShapeRegistry<S, M>()
+    for (const id of Object.keys(data.pieces ?? {})) {
+        const asset = pieces?.get(id)
+        if (asset !== undefined) registry.registerMesh(id, asset)
+    }
     for (const [id, mode] of Object.entries(data.meshes ?? {})) {
         if (mode === 'stretch') registry.registerStretchMesh(id)
         else registry.registerRoundMesh(id)

@@ -6,7 +6,7 @@
  * are checked, their errors naming the field.
  */
 import {afterAll, beforeAll, describe, expect, test, vi} from 'vitest'
-import {EventDispatcher} from 'three'
+import {EventDispatcher, LoadingManager} from 'three'
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -27,7 +27,7 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['detailed-villa', 'facade-street', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
+const NAMES = ['detailed-villa', 'facade-street', 'facade-street-kit', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -56,11 +56,22 @@ function setup() {
         renderManager: {resetShadows: vi.fn()},
         setDirty: vi.fn(),
         timeline: {time: 0},
+        import: parseKit,
     }) as any
     const plugin = new tp.RuntimeGeneratorPlugin()
     plugin.trustedUrls.push(trusted)
     plugin.onAdded(viewer)
     return plugin
+}
+
+/** A Kenney piece's catalog URL parsed from its fixture copy (fixtures/kenney-modular-buildings; Node decodes no images) */
+async function parseKit(file: string): Promise<Object3D> {
+    const kenney = join(fixtures, 'kenney-modular-buildings')
+    const loader = new tp.GLTFLoader2(new LoadingManager())
+    for (const ext of tp.GLTFLoader2.ImportExtensions) loader.register(ext)
+    loader.register(() => ({name: 'node-no-images', loadTexture: () => Promise.resolve(new tp.Texture())}) as any)
+    const b = readFileSync(join(kenney, file.split('/').pop()!))
+    return ((await loader.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), pathToFileURL(kenney).href + '/')) as any).scene
 }
 
 /** Builds a module into a new object, as `viewer.load(url, {fileExtension: 'tpgen', ...})` does */
@@ -76,11 +87,13 @@ function shapeObjects(o: Object3D): Object3D[] {
 }
 const derive: DeriveCase[] = JSON.parse(readFileSync(join(fixtures, 'derive-cases.json'), 'utf8'))
 const golden: {name: string, results: {model: ShapeModel}[]}[] = JSON.parse(gunzipSync(readFileSync(join(fixtures, 'derive-golden.json.gz'))).toString('utf8'))
-const terminalsOf = (o: Object3D) => shapeObjects(o).reduce((n, c) => n + (c.userData as ShapeObjectData).terminals.length, 0)
+/** The terminals built: each in one object (an instanced asset's terminals are in each of its meshes' objects: once) */
+const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData as ShapeObjectData).part! > 0))
+    .reduce((n, c) => n + new Set((c.userData as ShapeObjectData).terminals).size, 0)
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples and our two', () => {
+    test('are the four examples and our three', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
@@ -114,7 +127,8 @@ describe('the grammar modules', () => {
         const info = module.generator
         expect(info.name).toBe('model-grammar-' + name)
         expect(info.label).toBe(grammar.label)
-        expect(info.extras?.credit).toMatch(name === 'ruins' || name === 'facade-street' ? /^threepipe \(MIT\)$/ : /MIT, TheJanusStream/)
+        expect(info.extras?.credit).toMatch(name === 'ruins' || name === 'facade-street' ? /^threepipe \(MIT\)$/
+            : name === 'facade-street-kit' ? /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/ : /MIT, TheJanusStream/)
         expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
@@ -335,7 +349,7 @@ describe('the asset: the registry and the text, checked', () => {
     }
 
     test('registry errors name the field', () => {
-        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial)')
+        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#12345"}}}'))).toBe('registry.materials.Brick.color: "#12345" is not a \'#rrggbb\' colour')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "roughness": 2}}}'))).toBe('registry.materials.Brick.roughness: 2 is not a number from 0 to 1')
@@ -411,7 +425,7 @@ describe('built modules', () => {
         for (const name of NAMES) {
             const module = await plugin.module(pathToFileURL(join(dist, `model-grammar-${name}.js`)).href)
             const params = Object.fromEntries(Object.entries(module.generator.params).map(([k, p]) => [k, p.default]))
-            const out: any = await module.generate({params, seed: module.generator.seed, viewer: undefined as any, provided: {threepipe: tp}})
+            const out: any = await module.generate({params, seed: module.generator.seed, viewer: {import: parseKit} as any, provided: {threepipe: tp}})
             expect(out.extras.terminals).toBeGreaterThan(0)
             expect(terminalsOf(out.object)).toBe(out.extras.terminals)
         }

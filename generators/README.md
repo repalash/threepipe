@@ -54,6 +54,7 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 | --- | --- |
 | `model-grammar-ruins` | a ruined temple compound: broken walls, a colonnade, a well or an apse, rubble; Fresh or Ancient |
 | `model-grammar-facade-street` | a row of town houses, each its own width, floors, colour and roof; Old town or Modern |
+| `model-grammar-facade-street-kit` | the same street with Kenney's windows and doors (CC0, from the catalog) |
 | `model-grammar-detailed-villa` | a modern villa with a garage, a deck and a gable roof |
 | `model-grammar-medieval-castle` | a castle of curtain walls, towers, wings around a courtyard and a keep |
 | `model-grammar-parametric-hall` | a civic hall: a colonnade, windows of one style, its Modest and Grand styles |
@@ -84,9 +85,10 @@ examples (MIT, TheJanusStream), with their colours.
   not flipped, so row 0 is v = 0.
 - **Grammars** are in `grammars/`: `<name>.cga`, the text (one statement per line, or over several: a line that starts
   with white space, `|`, `}` or `)` continues one), and `<name>.json`, its registry: `{materials: {<id>: {color:
-  '#rrggbb', roughness, metalness, opacity}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial}`
-  (a material id is a `Mat("…")` of the text, a mesh id an `I("…")`; a 'stretch' mesh gets UVs once per face, a
-  'round' one an elliptical prism). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
+  '#rrggbb', roughness, metalness, opacity}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial,
+  pieces: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}` (a material id is a `Mat("…")` of the text, a mesh id
+  an `I("…")`; a 'stretch' mesh gets UVs once per face, a 'round' one an elliptical prism; a piece draws the mesh id
+  as a model file of the catalog, an https URL on files.threepipe.org). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
   `// @lot 20 x 16` (the lot's default size, else 16 x 16), `// @seed 99`, `// @root Lot`, and `// @param Floors
   1..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
   from 1 for a whole number). Any other `// @word` comment is an error (a misspelt directive fails the build, not
@@ -97,6 +99,17 @@ examples (MIT, TheJanusStream), with their colours.
   registry, {name})`) after tsc, and `dist/grammars.json`; a grammar that does not parse fails the build. The
   materials are colours for now (the examples' Bevy textures are not ported); catalog materials, kit pieces and props
   come next.
+- **Kit pieces** (`src/lib/grammar/pieces.ts`): bevy_symbios_shape places a registered scene with the terminal's
+  transform alone (the scope's centroid, rotation, and its size as the scale), assuming the scene is unit-scale, as
+  its own meshes are (the unit box [−0.5, 0.5]³). A piece's model is put into that box: `stretch` (the default) maps
+  its bounding box onto it, axis by axis; `fit` scales it uniformly to the largest size inside the scope (a face's
+  depth of 0 keeps the piece's own); `tile` repeats it along the scope's X at its proportions. `rotate` (degrees
+  about Y) turns a piece to face +Z, a face's outward normal, first; `size` gives its proportions, `offset` moves it
+  in fractions of the scope, `key` names the catalog asset (credits, relations). A module loads each piece once per
+  viewer (`viewer.import`) and draws it as one InstancedMesh per mesh of the piece over all its placements, with the
+  piece's own materials. Kenney's kits are CC0 with a shared colour atlas next to each GLB (`Textures/colormap.png`),
+  their pieces Y up with the pivot at the bottom centre; Modular Buildings' face +Z (its windows' and doors' boxes
+  are mapped whole, so the pivot does not matter), the Building Kit's walls face ±X (`rotate: 90` or `-90`).
 - **A new generator**: copy one of the same kind, keep `output`, give it a `name` (its file's), parameters with
   `default`, `min`, `max`, `step` and `doc`, and add it to the tests (tests/unit/generators-package.test.ts).
 
