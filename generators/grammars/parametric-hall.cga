@@ -1,0 +1,53 @@
+// @label Parametric hall
+// @doc A civic hall: an L-plan wing around a planted court, a colonnade on the ground storey, upper floors of windows that agree on one style, and a hip roof; its styles Modest and Grand change the floors
+// @credit bevy_symbios_shape's parametric_hall example (MIT, TheJanusStream: https://github.com/TheJanusStream/bevy_symbios_shape)
+// @lot 18 x 16
+// @param Floors 1..12 step 1 "Floors"
+
+// Declarations: the knobs a host can turn
+const FloorH = 3.4
+attr Floors = 4
+style Modest { Floors = 2 }
+style Grand extends Modest { Floors = 6 }
+
+// Massing: an L-plan wing around a planted court
+Lot     --> ShapeL(7, 6) { Shape: Wing | Remainder: Court }
+Wing    --> Extrude(Floors * FloorH) Massing
+Massing --> Split(Y) { FloorH: Ground | ~1: Upper | 2.2: Cap }
+
+// The court gets a scatter of shrubs; its ground plane stays bare.
+Court   --> Scatter(Top, 7) { Shrub }
+Shrub   --> Size(rand(0.5, 0.9), rand(0.7, 1.3), rand(0.5, 0.9)) Mat("Foliage") I("Shrub")
+
+// Ground storey: a colonnade that stands down on narrow faces
+Ground  --> Comp(Faces) { Side: Portico | Bottom: NIL | Top: NIL }
+Portico --> when(scope.x < 3): StoneWall | else: Split(X) { 0.5: StoneWall | { 0.6: Column | ~1: Opening }* | 0.5: StoneWall }
+
+// Extruding a face scope pushes it out along the normal, so the column
+// stands proud of the wall; `register_round_mesh` makes it cylindrical.
+Column  --> Extrude(0.6) Taper(0.14) Mat("Marble") I("Column")
+Opening --> Extrude(0.08) Mat("Shade") I("Shade")
+
+// Upper storeys: bays with one coherent window style
+Upper   --> Comp(Faces) { Side: FloorBands | Top: NIL | Bottom: NIL }
+
+// Bands before bays: without the vertical tile, extra storeys would
+// stretch a single window row over the whole elevation.
+FloorBands --> Repeat(Y, FloorH) { Facade }
+Facade  --> when(scope.x < 2.5): StoneWall | else: Repeat(X, 2.4) { Bay }
+Bay     --> Split(X) { ~1: StoneWall | 1.3: WinSlot | ~1: StoneWall }
+WinSlot --> Split(Y) { 0.9: StoneWall | 1.9: Win | ~1: StoneWall }
+
+// Same key everywhere → the whole building agrees on one window style.
+Win     --> Pick("winStyle") { 55% WinPlain | 45% WinMullioned }
+WinPlain     --> Extrude(0.12) Mat("Glass") I("Pane")
+WinMullioned --> Split(Y) { ~1: Pane | 0.12: Mullion | ~1: Pane }
+Pane    --> Extrude(0.12) Mat("Glass") I("Pane")
+Mullion --> Extrude(0.16) Mat("Marble") I("Mullion")
+
+// Roof: one target rise, whatever the wing's width
+Cap     --> Roof(Hip, height=2.2, overhang=0.4) { Slope: Tiles | _: StoneWall }
+Tiles   --> Label("roof") Mat("Tile") I("Tile")
+
+// Shared terminals
+StoneWall --> Extrude(0.35) Mat("Stone") I("Wall")

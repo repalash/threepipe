@@ -1,0 +1,50 @@
+// Builds the grammars of generators/grammars (<name>.cga, the CGA text, and <name>.json, its registry) as
+// RuntimeGeneratorPlugin modules: generators/dist/model-grammar-<name>.js, a module of a few lines that calls
+// grammarModule of model-grammar.js with the text and the registry, and generators/dist/grammars.json (their names).
+// It runs after tsc (`npm run build:generators`): each grammar is parsed and its registry checked with the built
+// engine, so a bad one fails the build, not the page.
+import {readdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+
+const here = import.meta.dirname
+const grammars = join(here, 'grammars')
+const dist = join(here, 'dist')
+
+/** The names of the grammars (the .cga files, each with its .json) */
+export function grammarNames() {
+    return readdirSync(grammars).filter(f => f.endsWith('.cga')).map(f => f.slice(0, -4)).sort()
+}
+
+/** The text and registry of a grammar */
+export function readGrammar(name) {
+    return {text: readFileSync(join(grammars, name + '.cga'), 'utf8'), registry: JSON.parse(readFileSync(join(grammars, name + '.json'), 'utf8'))}
+}
+
+/** The module of a grammar; `engine` is the specifier of model-grammar.js (`./model-grammar.js` beside it) */
+export function grammarModuleSource(name, text, registry, engine = './model-grammar.js') {
+    const credit = /^\s*\/\/\s*@credit\s+(.*?)\s*$/m.exec(text)?.[1]
+    return `// The grammar ${name} as a RuntimeGeneratorPlugin module, built by generators/build-grammars.mjs from
+// generators/grammars/${name}.cga and ${name}.json.${credit ? `\n// ${credit}` : ''}
+import {grammarModule} from ${JSON.stringify(engine)}
+
+export const {generator, generate} = grammarModule(${JSON.stringify(text)}, ${JSON.stringify(registry)}, {name: ${JSON.stringify('model-grammar-' + name)}})
+`
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const lib = await import(pathToFileURL(join(dist, 'lib/grammar/index.js')).href)
+    const names = grammarNames()
+    for (const name of names) {
+        const {text, registry} = readGrammar(name)
+        try {
+            lib.parseGrammarText(text)
+            lib.parseGrammarRegistry(registry)
+        } catch (e) {
+            throw new Error(`generators/grammars/${name}: ${e.message}`)
+        }
+        writeFileSync(join(dist, `model-grammar-${name}.js`), grammarModuleSource(name, text, registry))
+    }
+    writeFileSync(join(dist, 'grammars.json'), JSON.stringify(names.map(n => 'model-grammar-' + n), null, 1) + '\n')
+    console.log(`${names.length} grammar modules in generators/dist: ${names.join(', ')}`)
+}

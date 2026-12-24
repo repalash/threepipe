@@ -1,0 +1,34 @@
+{
+    "materials": {
+        "Stone": {
+            "color": "#666666",
+            "roughness": 0.9
+        },
+        "Shingle": {
+            "color": "#262e38",
+            "roughness": 0.8
+        },
+        "Wood": {
+            "color": "#33261a",
+            "roughness": 0.7
+        },
+        "Glass": {
+            "color": "#1a2633",
+            "roughness": 0.1,
+            "metalness": 0.8
+        },
+        "Dark": {
+            "color": "#0d0d0d",
+            "roughness": 1
+        },
+        "Grass": {
+            "color": "#335926",
+            "roughness": 0.95
+        }
+    },
+    "meshes": {
+        "Door": "stretch",
+        "Gate": "stretch",
+        "Pane": "stretch"
+    }
+}

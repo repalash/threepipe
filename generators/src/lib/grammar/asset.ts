@@ -1,0 +1,255 @@
+// A grammar asset (threepipe's, not part of the symbios-shape port): CGA text and a registry as JSON data, made into
+// what a derivation and buildObject need.
+//
+// The text is the dialect of grammar.ts, one statement per line or over several: a statement starts on a line that
+// begins with a name or `attr`, `const`, `style`; a line that begins with white space, `|`, `}` or `)` continues it.
+// Comments are `//` and `/* … */`. A few `// @…` comment lines describe the grammar for its generator module:
+//
+//     // @label Detailed villa          the module's label
+//     // @doc A modern villa: …         its description
+//     // @credit TheJanusStream, …      who made the grammar (and its licence)
+//     // @lot 20 x 16                   the lot's default width and depth (metres)
+//     // @seed 99                       the default seed
+//     // @root Lot                      the rule the lot starts from (default Lot)
+//     // @param Floors 1..12 step 1 "Floors"   an attr's range, step and label in the panel
+//
+// The registry: `{materials?: {<id>: {color: '#rrggbb', roughness?, metalness?, opacity?}}, meshes?: {<id>: 'stretch' |
+// 'round'}, roundSegments?, defaultMaterial?: {color, …}}`. A material id is a `Mat("…")` of the grammar, a mesh id an
+// `I("…")`: 'stretch' stretches its UVs to [0, 1] (once per face), 'round' renders it as an elliptical prism
+// (registry.ts). Unknown keys and bad values are errors that name the field.
+
+import {isShapeError} from './error.js'
+import {type Statement, parseStatement} from './grammar.js'
+import {Interpreter} from './interpreter.js'
+import {ShapeRegistry} from './registry.js'
+
+/** A grammar asset's error: `field` names what is wrong (`registry.materials.Brick.color`, `grammar:12`) */
+export class GrammarAssetError extends Error {
+    readonly field: string
+    /** the error it comes from (a ShapeError of the parser, a JSON SyntaxError) */
+    readonly cause: unknown
+
+    constructor(field: string, message: string, options?: {cause?: unknown}) {
+        super(`${field}: ${message}`)
+        this.name = 'GrammarAssetError'
+        this.field = field
+        this.cause = options?.cause
+    }
+}
+
+/** Whether `e` is a {@link GrammarAssetError} */
+export function isGrammarAssetError(e: unknown): e is GrammarAssetError {
+    return e instanceof Error && e.name === 'GrammarAssetError' && typeof (e as GrammarAssetError).field === 'string'
+}
+
+/** A material of the registry: PhysicalMaterial values */
+export interface GrammarMaterialData {
+    /** '#rrggbb' (sRGB) */
+    color: string
+    /** 0 to 1; default 1 (PhysicalMaterial's) */
+    roughness?: number
+    /** 0 to 1; default 0 */
+    metalness?: number
+    /** 0 to 1; below 1 the material is transparent */
+    opacity?: number
+}
+
+/** A grammar's registry as data */
+export interface GrammarRegistryData {
+    materials?: Record<string, GrammarMaterialData>
+    meshes?: Record<string, 'stretch' | 'round'>
+    /** the tessellation of round meshes (registry.ts clamps it to [3, 256]); default 24 */
+    roundSegments?: number
+    /** the material of terminals without a `Mat` or with one not in `materials` */
+    defaultMaterial?: GrammarMaterialData
+}
+
+/** An attr's range in the panel, from a `// @param` line */
+export interface GrammarParamSpec {
+    min: number
+    max: number
+    step?: number
+    label?: string
+}
+
+/** A parsed grammar: its statements and what they and its `// @…` lines declare */
+export interface GrammarText {
+    statements: Statement[]
+    /** the declared attrs, in order, with their default values */
+    attrs: {name: string, value: number}[]
+    /** the styles, in order */
+    styles: string[]
+    params: Record<string, GrammarParamSpec>
+    lot?: [number, number]
+    seed?: number
+    root?: string
+    label?: string
+    doc?: string
+    credit?: string
+}
+
+const DIRECTIVES = ['label', 'doc', 'credit', 'lot', 'seed', 'root', 'param']
+
+/** The statements of a CGA text and its `// @…` lines; a statement that does not parse is an error with its line */
+export function parseGrammarText(text: string): GrammarText {
+    const out: GrammarText = {statements: [], attrs: [], styles: [], params: {}}
+    const lines = text.split(/\r?\n/)
+    // the statements: from a line that starts one to the next
+    const starts: {line: number, src: string[]}[] = []
+    lines.forEach((line, i) => {
+        const directive = /^\s*\/\/\s*@(\w+)\s*(.*?)\s*$/.exec(line)
+        if (directive) return parseDirective(out, directive[1], directive[2], i + 1)
+        const trimmed = line.trim()
+        if (trimmed === '' || trimmed.startsWith('//')) return
+        if (/^[\s|})]/.test(line) && starts.length) starts[starts.length - 1].src.push(line)
+        else starts.push({line: i + 1, src: [line]})
+    })
+    for (const {line, src} of starts) {
+        let stmt: Statement
+        try {
+            stmt = parseStatement(src.join('\n'))
+        } catch (e) {
+            if (isShapeError(e)) throw new GrammarAssetError(`grammar:${line}`, e.message, {cause: e})
+            throw e
+        }
+        out.statements.push(stmt)
+        if ('Attr' in stmt) out.attrs.push({name: stmt.Attr.name, value: stmt.Attr.value})
+        else if ('Style' in stmt) out.styles.push(stmt.Style.name)
+    }
+    for (const name of Object.keys(out.params)) {
+        if (!out.attrs.some(a => a.name === name)) throw new GrammarAssetError(`grammar: @param ${name}`, `there is no attr ${name}`)
+    }
+    return out
+}
+
+function parseDirective(out: GrammarText, key: string, value: string, line: number) {
+    const field = `grammar:${line} @${key}`
+    if (!DIRECTIVES.includes(key)) throw new GrammarAssetError(field, `unknown (one of ${DIRECTIVES.map(d => '@' + d).join(', ')})`)
+    const number = (s: string) => {
+        const v = Number(s)
+        if (s.trim() === '' || !Number.isFinite(v)) throw new GrammarAssetError(field, `${JSON.stringify(s)} is not a number`)
+        return v
+    }
+    if (key === 'label' || key === 'doc' || key === 'credit') out[key] = value
+    else if (key === 'root') {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) throw new GrammarAssetError(field, `${JSON.stringify(value)} is not a rule name`)
+        out.root = value
+    } else if (key === 'seed') {
+        const v = number(value)
+        if (!Number.isInteger(v) || v < 0) throw new GrammarAssetError(field, `${value} is not a whole number ≥ 0`)
+        out.seed = v
+    } else if (key === 'lot') {
+        const m = /^(\S+)\s*x\s*(\S+)$/.exec(value)
+        if (!m) throw new GrammarAssetError(field, `${JSON.stringify(value)} is not "<width> x <depth>"`)
+        const w = number(m[1]), d = number(m[2])
+        if (w <= 0 || d <= 0) throw new GrammarAssetError(field, 'the lot\'s width and depth are > 0')
+        out.lot = [w, d]
+    } else {
+        // @param Name min..max [step s] ["Label"]
+        const m = /^([A-Za-z_][A-Za-z0-9_]*)\s+(\S+?)\.\.(\S+)(?:\s+step\s+(\S+))?(?:\s+"([^"]*)")?$/.exec(value)
+        if (!m) throw new GrammarAssetError(field, `${JSON.stringify(value)} is not "<attr> <min>..<max> [step <s>] ["<label>"]"`)
+        const spec: GrammarParamSpec = {min: number(m[2]), max: number(m[3])}
+        if (spec.min > spec.max) throw new GrammarAssetError(field, `min ${spec.min} > max ${spec.max}`)
+        if (m[4] !== undefined) {
+            spec.step = number(m[4])
+            if (spec.step <= 0) throw new GrammarAssetError(field, 'the step is > 0')
+        }
+        if (m[5] !== undefined) spec.label = m[5]
+        out.params[m[1]] = spec
+    }
+}
+
+/** An interpreter of the grammar's statements (a fresh one: `derive` reads its attrs, style and seed) */
+export function grammarInterpreter(grammar: GrammarText): Interpreter {
+    const interp = new Interpreter()
+    for (const s of grammar.statements) interp.addStatement(s)
+    return interp
+}
+
+const COLOR = /^#[0-9a-fA-F]{6}$/
+
+function checkKeys(field: string, value: unknown, keys: string[]): Record<string, unknown> {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new GrammarAssetError(field, 'is not an object')
+    for (const k of Object.keys(value)) {
+        if (!keys.includes(k)) throw new GrammarAssetError(`${field}.${k}`, `unknown key (one of ${keys.join(', ')})`)
+    }
+    return value as Record<string, unknown>
+}
+
+function checkMaterial(field: string, value: unknown): GrammarMaterialData {
+    const m = checkKeys(field, value, ['color', 'roughness', 'metalness', 'opacity'])
+    if (typeof m.color !== 'string' || !COLOR.test(m.color)) throw new GrammarAssetError(`${field}.color`, `${JSON.stringify(m.color)} is not a '#rrggbb' colour`)
+    for (const k of ['roughness', 'metalness', 'opacity'] as const) {
+        const v = m[k]
+        if (v !== undefined && (typeof v !== 'number' || !(v >= 0 && v <= 1))) throw new GrammarAssetError(`${field}.${k}`, `${JSON.stringify(v)} is not a number from 0 to 1`)
+    }
+    return m as unknown as GrammarMaterialData
+}
+
+/** A registry's JSON text (or its value), checked: unknown keys and bad values are errors naming the field */
+export function parseGrammarRegistry(json: string | unknown): GrammarRegistryData {
+    let value = json
+    if (typeof json === 'string') {
+        try {
+            value = json.trim() === '' ? {} : JSON.parse(json)
+        } catch (e) {
+            throw new GrammarAssetError('registry', `not JSON (${(e as Error).message})`, {cause: e})
+        }
+    }
+    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial'])
+    if (r.materials !== undefined) {
+        const ms = checkKeys('registry.materials', r.materials, Object.keys(r.materials as object))
+        for (const [id, m] of Object.entries(ms)) checkMaterial(`registry.materials.${id}`, m)
+    }
+    if (r.meshes !== undefined) {
+        const ms = checkKeys('registry.meshes', r.meshes, Object.keys(r.meshes as object))
+        for (const [id, mode] of Object.entries(ms)) {
+            if (mode !== 'stretch' && mode !== 'round') throw new GrammarAssetError(`registry.meshes.${id}`, `${JSON.stringify(mode)} is not 'stretch' or 'round'`)
+        }
+    }
+    if (r.roundSegments !== undefined && (typeof r.roundSegments !== 'number' || !Number.isInteger(r.roundSegments) || r.roundSegments < 0)) {
+        throw new GrammarAssetError('registry.roundSegments', `${JSON.stringify(r.roundSegments)} is not a whole number ≥ 0`)
+    }
+    if (r.defaultMaterial !== undefined) checkMaterial('registry.defaultMaterial', r.defaultMaterial)
+    return r as GrammarRegistryData
+}
+
+/** The parts of the three.js (or threepipe) namespace a registry's materials need */
+export interface GrammarMaterialNamespace {
+    PhysicalMaterial: new (parameters?: Record<string, unknown>) => {color: {setStyle(style: string, colorSpace?: string): unknown}}
+    SRGBColorSpace: string
+}
+
+/**
+ * The registry of a grammar's data, and the material callback of buildObject: a threepipe PhysicalMaterial per
+ * material id, made when a terminal first uses it (each call makes new ones: they belong to the built object).
+ */
+export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarMaterialNamespace): {
+    registry: ShapeRegistry<S, M>
+    material: (id: string) => M | undefined
+} {
+    const registry = new ShapeRegistry<S, M>()
+    for (const [id, mode] of Object.entries(data.meshes ?? {})) {
+        if (mode === 'stretch') registry.registerStretchMesh(id)
+        else registry.registerRoundMesh(id)
+    }
+    if (data.roundSegments !== undefined) registry.setRoundSegments(data.roundSegments)
+    const make = (m: GrammarMaterialData, name: string): M => {
+        const opacity = m.opacity ?? 1
+        const mat = new THREE.PhysicalMaterial({
+            name, roughness: m.roughness ?? 1, metalness: m.metalness ?? 0, opacity, transparent: opacity < 1,
+        })
+        mat.color.setStyle(m.color, THREE.SRGBColorSpace)
+        return mat as unknown as M
+    }
+    if (data.defaultMaterial) registry.defaultMaterial = make(data.defaultMaterial, 'default')
+    const made = new Map<string, M>()
+    const material = (id: string): M | undefined => {
+        const m = data.materials?.[id]
+        if (!m) return undefined
+        let mat = made.get(id)
+        if (!mat) made.set(id, mat = make(m, id))
+        return mat
+    }
+    return {registry, material}
+}

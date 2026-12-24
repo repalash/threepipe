@@ -1,0 +1,47 @@
+{
+    "materials": {
+        "Brick": {
+            "color": "#804026",
+            "roughness": 0.9
+        },
+        "Stucco": {
+            "color": "#e0d6c7",
+            "roughness": 0.8
+        },
+        "Concrete": {
+            "color": "#999999",
+            "roughness": 0.85
+        },
+        "Shingle": {
+            "color": "#333340",
+            "roughness": 0.8
+        },
+        "Metal": {
+            "color": "#2e2e33",
+            "roughness": 0.3,
+            "metalness": 0.85
+        },
+        "Glass": {
+            "color": "#1a334d",
+            "roughness": 0.05,
+            "metalness": 0.9
+        },
+        "Wood": {
+            "color": "#61381f",
+            "roughness": 0.6
+        },
+        "Pavers": {
+            "color": "#807a73",
+            "roughness": 0.85
+        },
+        "Grass": {
+            "color": "#335926",
+            "roughness": 0.9
+        }
+    },
+    "meshes": {
+        "Pane": "stretch",
+        "Door": "stretch",
+        "GDoor": "stretch"
+    }
+}

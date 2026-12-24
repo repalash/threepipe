@@ -5,6 +5,7 @@
 // as data: the procedural meshes (mesh.ts, with mikktspace.ts's tangents), the placements (transform.ts), the
 // registry, the mesh cache and the spawn plan (spawn.ts); three.ts builds three.js objects from them.
 
+export * from './asset.js'
 export * from './cache.js'
 export * from './error.js'
 export * from './expr.js'

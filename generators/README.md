@@ -1,8 +1,8 @@
 # threepipe generators
 
-Textures and materials made from a few parameters: noise, checkers, bricks, tiles, marble, wood. Load one into a
-threepipe viewer and it comes with a panel: drag a slider and the texture or material is drawn again, live, on
-everything that uses it.
+Textures, materials and buildings made from a few parameters: noise, checkers, bricks, tiles, marble, wood, and
+houses and castles from grammars. Load one into a threepipe viewer and it comes with a panel: drag a slider and the
+texture, material or building is made again, live, on everything that uses it.
 
 ```typescript
 const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
@@ -35,6 +35,32 @@ work in Node.js too, and the same parameters and seed always give the same pixel
 Each has presets (the panel's Presets folder): `clouds`, `cracks` and `marble` for noise, `nero` and `verde` for
 marble, `walnut` for wood, and so on.
 
+## Buildings from grammars
+
+A grammar is a building written as rules: split the lot into a house and a garage, the house into floors, each
+floor into bays, each bay into wall and window, and put a roof on top. The grammar modules build one live, with a
+slider for each of its numbers (the floors, a storey's height), its styles, the lot's size and the seed:
+
+```typescript
+const hall = await viewer.load<IObject3D>('https://files.threepipe.org/a/<build>/model-grammar-parametric-hall.js', {
+    fileExtension: 'tpgen', params: {Floors: 6},
+})
+await generators.regenerate(hall, {params: {style: 'Grand'}})
+```
+
+| Grammars | |
+| --- | --- |
+| `model-grammar-detailed-villa` | a modern villa with a garage, a deck and a gable roof |
+| `model-grammar-medieval-castle` | a castle of curtain walls, towers, wings around a courtyard and a keep |
+| `model-grammar-parametric-hall` | a civic hall: a colonnade, windows of one style, its Modest and Grand styles |
+| `model-grammar-simple-building` | the classic: a shop front, two floors of windows, a roof |
+| `model-grammar` | any grammar: its text and its registry (materials and meshes) are parameters |
+
+The language is the CGA dialect of [symbios-shape](https://github.com/TheJanusStream/symbios-shape) (MIT,
+TheJanusStream), ported to TypeScript in `src/lib/grammar`; the four grammars are its and
+[bevy_symbios_shape](https://github.com/TheJanusStream/bevy_symbios_shape)'s examples (MIT, TheJanusStream), with
+their colours.
+
 <details>
 <summary>For developers: building, the noise, adding a generator</summary>
 
@@ -52,6 +78,18 @@ marble, `walnut` for wood, and so on.
   Simplex noise has no periodic form in 2D: a simplex texture doesn't tile.
 - **Normal maps** are in OpenGL's convention (three.js's), from the height by central differences; a DataTexture is
   not flipped, so row 0 is v = 0.
+- **Grammars** are in `grammars/`: `<name>.cga`, the text (one statement per line, or over several: a line that starts
+  with white space, `|`, `}` or `)` continues one), and `<name>.json`, its registry: `{materials: {<id>: {color:
+  '#rrggbb', roughness, metalness, opacity}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial}`
+  (a material id is a `Mat("…")` of the text, a mesh id an `I("…")`; a 'stretch' mesh gets UVs once per face, a
+  'round' one an elliptical prism). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
+  `// @lot 20 x 16` (the lot's default size, else 16 x 16), `// @seed 99`, `// @root Lot`, and `// @param Floors
+  1..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
+  from 1 for a whole number). An attr's slider at its declared value leaves a style's value of it; moved, it wins.
+  `npm run build:generators` writes `dist/model-grammar-<name>.js` for each (a few lines: `grammarModule(text,
+  registry, {name})`) after tsc, and `dist/grammars.json`; a grammar that does not parse fails the build. The
+  materials are colours for now (the examples' Bevy textures are not ported); catalog materials, kit pieces and props
+  come next.
 - **A new generator**: copy one of the same kind, keep `output`, give it a `name` (its file's), parameters with
   `default`, `min`, `max`, `step` and `doc`, and add it to the tests (tests/unit/generators-package.test.ts).
 
