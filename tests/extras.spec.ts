@@ -15,6 +15,7 @@ test('dropzone-plugin', async({page}) => expect(page).toHaveTitle('Dropzone Plug
 test('exr-load', async({page}) => expect(page).toHaveTitle('EXR Load'))
 test('extra-importer-plugins', async({page}) => expect(page).toHaveTitle('Extra Importer Plugins'))
 test('fbx-load', async({page}) => expect(page).toHaveTitle('FBX Load'))
+test('step-load', async({page}) => expect(page).toHaveTitle('STEP Load'))
 test('gltf-animation-page-scroll', async({page}) => expect(page).toHaveTitle('GLTF Animation Page Scroll'))
 test('gltf-animation-plugin', async({page}) => expect(page).toHaveTitle('GLTF Animation Plugin'))
 test('gltf-camera-animation', async({page}) => expect(page).toHaveTitle('GLTF Camera Animation'))

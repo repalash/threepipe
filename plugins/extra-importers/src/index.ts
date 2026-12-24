@@ -31,8 +31,10 @@ import {VTKLoader} from 'three/examples/jsm/loaders/VTKLoader.js'
 import {XYZLoader} from 'three/examples/jsm/loaders/XYZLoader.js'
 import {AmbientCGZipLoader} from './AmbientCGZipLoader'
 import {PolyhavenMaterialGLTFLoader} from './PolyhavenMaterialGLTFLoader'
+import {OCCTLoader} from './OCCTLoader'
 
 export {PolyhavenMaterialGLTFLoader} from './PolyhavenMaterialGLTFLoader'
+export {OCCTLoader, type OCCTImportParams} from './OCCTLoader'
 export {AmbientCGZipLoader, AmbientCGMaterialMaps, parseAmbientCGFileName, pickAmbientCGMapFiles, findAmbientCGHDRIFile, ambientCGMaterialParameters, type AmbientCGMapFile} from './AmbientCGZipLoader'
 
 // 3ds
@@ -249,6 +251,17 @@ export class PolyhavenMaterialLoadPlugin extends BaseImporterPlugin {
     protected _importer = new Importer(PolyhavenMaterialGLTFLoader, ['phmatgltf'], [], true)
 }
 
+// STEP, IGES, BREP (CAD)
+/**
+ * Adds support for loading CAD files: STEP (`.step`, `.stp`, `model/step`), IGES (`.iges`, `.igs`, `model/iges`) and
+ * BREP (`.brep`). They are tessellated with OpenCascade (occt-import-js), downloaded the first time a file loads from
+ * {@link OCCTLoader.LIBRARY_PATH}; see {@link OCCTLoader} for the tessellation settings, units and colours.
+ */
+export class OCCTLoadPlugin extends BaseImporterPlugin {
+    public static readonly PluginType = 'OCCTLoadPlugin'
+    protected _importer = new Importer(OCCTLoader, ['step', 'stp', 'iges', 'igs', 'brep', 'brp'], ['model/step', 'model/iges', 'application/step', 'application/iges'], false)
+}
+
 export const extraImportPlugins = [
     TDSLoadPlugin,
     ThreeMFLoadPlugin,
@@ -263,6 +276,7 @@ export const extraImportPlugins = [
     LDrawLoadPlugin,
     VTKLoadPlugin,
     XYZLoadPlugin,
+    OCCTLoadPlugin,
     AmbientCGLoadPlugin,
     PolyhavenMaterialLoadPlugin,
 ] as const
