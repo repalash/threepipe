@@ -374,6 +374,9 @@ queued('Scatter', 99995, 'Scatter(Top, 5) { NIL }')
 queued('Offset border', 99996, 'Offset(-0.1) { Border: NIL }')
 queued('SplitArea', 99998, 'SplitArea(X) { ~1: NIL | ~1: NIL }')
 queued('Repeat', 99990, 'Repeat(X, 1) { NIL }')
+// Repeat's 1e-12 slack packs one tile more than its check counts (3 tiles in 3 − 1e-13): the queue reaches 100 001,
+// and the next pop's check (more than MAX_QUEUE) is what decides
+queued('Repeat slack', 99998, 'Size(3 - 0.0000000000001, 1, 1) Repeat(X, 1) { Leaf }')
 queued('Comp edges', 99988, 'Comp(Edges) { All: NIL }')
 queued('Comp faces', 99994, 'Comp(Faces) { All: NIL }')
 queued('Split', 99998, 'Split(X) { ~1: NIL | ~1: NIL }')

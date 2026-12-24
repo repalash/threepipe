@@ -268,8 +268,8 @@ describe('meshing golden (bevy_symbios_shape 0.11.0)', () => {
         expect(mikkCases.length).toBe(27)
         expect(spawnCases.length).toBe(27)
         const runs = spawnDeriveGolden.flatMap(g => 'results' in g ? g.results : [])
-        expect(runs.length).toBe(2119)
-        expect(runs.reduce((n, r) => n + ('terminals' in r ? r.terminals.length : 0), 0)).toBe(25639)
+        expect(runs.length).toBe(2120)
+        expect(runs.reduce((n, r) => n + ('terminals' in r ? r.terminals.length : 0), 0)).toBe(25642)
     })
 
     test('with glibc: build_profiled_mesh_with gives the same meshes, bit for bit', () => {

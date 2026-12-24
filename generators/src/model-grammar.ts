@@ -41,9 +41,11 @@ export function attrParam(name: string, value: number, spec?: GrammarText['param
     return {...p, min: lo, max: hi, step: stepFor(value)}
 }
 
-/** A lot side's parameter: from a quarter to four times its default */
-function lotParam(label: string, value: number): GeneratorParam {
-    return {type: 'number', default: value, min: value / 4, max: value * 4, step: value < 5 ? 0.1 : 0.5, label, doc: `The lot's ${label.toLowerCase()} (m)`, group: 'shape'}
+/** A lot side's parameter: the range of its `// @param width|depth` line, else from a quarter to four times its default */
+function lotParam(label: string, value: number, spec?: GrammarText['params'][string]): GeneratorParam {
+    const p: GeneratorParam = {type: 'number', default: value, label: spec?.label ?? label, doc: `The lot's ${label.toLowerCase()} (m)`, group: 'shape'}
+    if (spec) return {...p, min: spec.min, max: spec.max, step: spec.step ?? (value < 5 ? 0.1 : 0.5)}
+    return {...p, min: value / 4, max: value * 4, step: value < 5 ? 0.1 : 0.5}
 }
 
 /** What a grammar module adds to the plugin's `generator` export (name and the rest; params and seed are made) */
@@ -63,8 +65,8 @@ export function grammarParams(grammar: GrammarText): Record<string, GeneratorPar
         params[name] = attrParam(name, value, grammar.params[name])
     }
     const [w, d] = grammar.lot ?? [16, 16]
-    params.width = lotParam('Width', w)
-    params.depth = lotParam('Depth', d)
+    params.width = lotParam('Width', w, grammar.params.width)
+    params.depth = lotParam('Depth', d, grammar.params.depth)
     return params
 }
 

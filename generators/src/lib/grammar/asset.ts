@@ -2,8 +2,8 @@
 // what a derivation and buildObject need.
 //
 // The text is the dialect of grammar.ts, one statement per line or over several: a statement starts on a line that
-// begins with a name or `attr`, `const`, `style`; a line that begins with white space, `|`, `}` or `)` continues it.
-// Comments are `//` and `/* … */`. A few `// @…` comment lines describe the grammar for its generator module:
+// begins with a name or `attr`, `const`, `style`; a line that begins with white space, `|`, `}` or `)` (after any
+// comment), or inside a block comment, continues it. Comments are `//` and `/* … */` (over lines too). A few `// @…` comment lines describe the grammar for its generator module:
 //
 //     // @label Detailed villa          the module's label
 //     // @doc A modern villa: …         its description
@@ -12,6 +12,7 @@
 //     // @seed 99                       the default seed
 //     // @root Lot                      the rule the lot starts from (default Lot)
 //     // @param Floors 1..12 step 1 "Floors"   an attr's range, step and label in the panel
+//     // @param width 20..40 step 0.5           the lot's (`width`, `depth`)
 //
 // The registry: `{materials?: {<id>: {color: '#rrggbb', roughness?, metalness?, opacity?}}, meshes?: {<id>: 'stretch' |
 // 'round'}, roundSegments?, defaultMaterial?: {color, …}, pieces?: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}`.
@@ -99,18 +100,64 @@ export interface GrammarText {
 
 const DIRECTIVES = ['label', 'doc', 'credit', 'lot', 'seed', 'root', 'param']
 
+/**
+ * A text with its comments as spaces (newlines kept, `"…"` strings as they are, as the parser lexes them:
+ * grammar.ts `comment`), for each line whether it starts inside a block comment, and the `// @…` lines (a `//`
+ * comment that is the line's first text)
+ */
+function blankComments(text: string): {code: string[], inComment: boolean[], directives: {line: number, key: string, value: string}[]} {
+    const out: string[] = []
+    const inComment: boolean[] = []
+    const directives: {line: number, key: string, value: string}[] = []
+    let block = false, blockLine = 0
+    text.split(/\r?\n/).forEach((line, i) => {
+        inComment.push(block)
+        let code = '', string = false
+        for (let k = 0; k < line.length; k++) {
+            const c = line[k]
+            if (block) {
+                if (c === '*' && line[k + 1] === '/') {
+                    block = false
+                    code += '  '
+                    k++
+                } else code += ' '
+            } else if (string) {
+                code += c
+                if (c === '"') string = false
+            } else if (c === '"') {
+                string = true
+                code += c
+            } else if (c === '/' && line[k + 1] === '*') {
+                block = true
+                blockLine = i + 1
+                code += '  '
+                k++
+            } else if (c === '/' && line[k + 1] === '/') {
+                const d = code.trim() === '' && /^\/\/\s*@(\w+)\s*(.*?)\s*$/.exec(line.slice(k))
+                if (d) directives.push({line: i + 1, key: d[1], value: d[2]})
+                code += ' '.repeat(line.length - k)
+                break
+            } else code += c
+        }
+        out.push(code)
+    })
+    if (block) throw new GrammarAssetError(`grammar:${blockLine}`, 'a /* comment that is not closed')
+    return {code: out, inComment, directives}
+}
+
 /** The statements of a CGA text and its `// @…` lines; a statement that does not parse is an error with its line */
 export function parseGrammarText(text: string): GrammarText {
     const out: GrammarText = {statements: [], attrs: [], styles: [], stylePresets: {}, params: {}}
-    const lines = text.split(/\r?\n/)
-    // the statements: from a line that starts one to the next
+    const {code, inComment, directives} = blankComments(text)
+    for (const d of directives) parseDirective(out, d.key, d.value, d.line)
+    // the statements: from a line that starts one to the next. A line continues the statement before when it starts
+    // with white space, inside a block comment, or (after comments) with `|`, `}` or `)`. Comments are blanks here.
     const starts: {line: number, src: string[]}[] = []
-    lines.forEach((line, i) => {
-        const directive = /^\s*\/\/\s*@(\w+)\s*(.*?)\s*$/.exec(line)
-        if (directive) return parseDirective(out, directive[1], directive[2], i + 1)
-        const trimmed = line.trim()
-        if (trimmed === '' || trimmed.startsWith('//')) return
-        if (/^[\s|})]/.test(line) && starts.length) starts[starts.length - 1].src.push(line)
+    const raws = text.split(/\r?\n/)
+    code.forEach((line, i) => {
+        const lead = line.trimStart()
+        if (lead === '') return
+        if (starts.length && (inComment[i] || /^\s/.test(raws[i]) || /^[|})]/.test(lead))) starts[starts.length - 1].src.push(line)
         else starts.push({line: i + 1, src: [line]})
     })
     const flats = new Map<string, Map<string, number>>(), styleLines = new Map<string, number>()
@@ -147,8 +194,15 @@ export function parseGrammarText(text: string): GrammarText {
         }
         out.stylePresets[name] = preset
     }
-    for (const name of Object.keys(out.params)) {
-        if (!out.attrs.some(a => a.name === name)) throw new GrammarAssetError(`grammar: @param ${name}`, `there is no attr ${name}`)
+    // a @param is of an attr, or of the lot (`width`, `depth`); its default (the attr's value, the @lot's) in its range
+    for (const [name, spec] of Object.entries(out.params)) {
+        const lotSide = name === 'width' ? 0 : name === 'depth' ? 1 : undefined
+        const attr = out.attrs.find(a => a.name === name)
+        if (lotSide === undefined && !attr) throw new GrammarAssetError(`grammar: @param ${name}`, `there is no attr ${name}`)
+        const value: number = lotSide !== undefined ? (out.lot ?? [16, 16])[lotSide] : attr!.value
+        if (value < spec.min || value > spec.max) {
+            throw new GrammarAssetError(`grammar: @param ${name}`, `the default ${value} is outside ${spec.min}..${spec.max}`)
+        }
     }
     return out
 }

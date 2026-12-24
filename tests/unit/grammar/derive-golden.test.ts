@@ -111,12 +111,12 @@ function compareAll(): Outcome[] {
 const derivations = cases.reduce((n, c, i) => n + ('results' in golden[i] ? c.scopes.length * c.seeds.length : 1), 0)
 
 describe('derive golden (symbios-shape 0.5.0 Interpreter::derive)', () => {
-    test('the corpus: 729 cases, 2125 derivations, models and errors', () => {
-        expect(cases.length).toBe(729)
-        expect(cases.reduce((n, c) => n + c.scopes.length * c.seeds.length, 0)).toBe(2125)
+    test('the corpus: 730 cases, 2126 derivations, models and errors', () => {
+        expect(cases.length).toBe(730)
+        expect(cases.reduce((n, c) => n + c.scopes.length * c.seeds.length, 0)).toBe(2126)
         const results = golden.flatMap(g => 'results' in g ? g.results : [])
         const models = results.filter(r => 'model' in r) as {model: ShapeModel}[]
-        expect(models.length).toBe(1909)
+        expect(models.length).toBe(1910)
         expect(results.filter(r => 'err' in r).length).toBe(207)
         expect(results.filter(r => 'panic' in r).length).toBe(3)
         expect(golden.filter(g => 'setup_err' in g).length).toBe(6)
@@ -131,7 +131,7 @@ describe('derive golden (symbios-shape 0.5.0 Interpreter::derive)', () => {
 
     test('with the JavaScript Math: the same, but for 1-ulp libm differences in roof coordinates (at most 8.9e-16)', () => {
         // V8's sin/cos/tan/atan differ from glibc's in the last bit for a few percent of inputs: those, and only
-        // those (the test above), move numbers derived from them by an ulp or two. Measured: 54 of 2125 derivations,
+        // those (the test above), move numbers derived from them by an ulp or two. Measured: 54 of 2126 derivations,
         // the largest difference 8.9e-16 (a roof panel's size). In two of them (Hip fascia at 5° and 27°) a side
         // wall's matrix has m22 exactly 0 with one libm and not the other, so `quatFromRotationAxes` takes its other
         // branch and gives −q for the same rotation: those count as flips, not as differences

@@ -14,7 +14,7 @@ import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 import type {IObject3D, Object3D, RuntimeGeneratorPlugin as RuntimeGeneratorPluginType} from 'threepipe'
 import {
-    attrParam, grammarParams,
+    attrParam, grammarModule, grammarParams,
 } from '../../../generators/src/model-grammar.js'
 import {
     grammarInterpreter, grammarRegistry, type GrammarText, isGrammarAssetError, obbOverlap, parseGrammarRegistry, parseGrammarText, scopeNew,
@@ -155,7 +155,8 @@ describe('the grammar modules', () => {
     test('the hall: Floors changes its height; its styles are presets of the sliders; round columns, the registry\'s colours', async() => {
         const plugin = setup()
         const module = await plugin.module(url('parametric-hall'))
-        expect(module.generator.params.Floors).toMatchObject({type: 'number', default: 4, min: 1, max: 12, step: 1, label: 'Floors'})
+        expect(module.generator.params.Floors).toMatchObject({type: 'number', default: 4, min: 2, max: 12, step: 1, label: 'Floors'})
+        expect(module.generator.params.width).toMatchObject({default: 18, min: 8, max: 72, step: 0.5})
         expect(module.generator.params.style).toBeUndefined()
         // Grand extends Modest: Modest's Floors 2, then its own 6
         expect(module.generator.presets).toEqual({Modest: {Floors: 2}, Grand: {Floors: 6}})
@@ -227,6 +228,36 @@ function modelOf(grammar: GrammarText, attrs: Record<string, number>, seed: numb
 }
 const count = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id === id).length
 const SEEDS = [0, 1, 2, 3, 4]
+
+describe('every slider\'s range derives', () => {
+    // each module at each parameter's min and max (the others at their defaults), and the lot at both mins and both
+    // maxes, on two seeds: no error (a range that a grammar cannot fill is the range's mistake)
+    test.each(NAMES)('%s', name => {
+        const {text, registry} = readGrammar(name)
+        const {generator} = grammarModule(text, registry, {name})
+        const grammar = parseGrammarText(text)
+        const params = generator.params
+        const defaults = Object.fromEntries(Object.entries(params).map(([k, p]) => [k, p.default as number]))
+        const runs: Record<string, number>[] = [
+            ...Object.entries(params).flatMap(([k, p]) => [{...defaults, [k]: p.min!}, {...defaults, [k]: p.max!}]),
+            {...defaults, width: params.width.min!, depth: params.depth.min!}, {...defaults, width: params.width.max!, depth: params.depth.max!},
+        ]
+        const failed: string[] = []
+        for (const ps of runs) {
+            for (const seed of [generator.seed, generator.seed + 1]) {
+                const interp = grammarInterpreter(grammar)
+                for (const a of grammar.attrs) interp.setAttr(a.name, ps[a.name])
+                interp.seed = seed
+                try {
+                    interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [ps.width, 0, ps.depth]), grammar.root ?? 'Lot')
+                } catch (e) {
+                    failed.push(`${JSON.stringify(ps)} seed ${seed}: ${(e as Error).message}`)
+                }
+            }
+        }
+        expect(failed).toEqual([])
+    })
+})
 
 describe('our grammars', () => {
     const ruins = parseGrammarText(readGrammar('ruins').text), street = parseGrammarText(readGrammar('facade-street').text)
@@ -371,6 +402,36 @@ describe('the asset: the registry and the text, checked', () => {
         expect(err(() => parseGrammarText('// @seed -1'))).toBe('grammar:1 @seed: -1 is not a whole number ≥ 0')
         expect(err(() => parseGrammarText('const H = 3\nattr F = 2\nstyle Tall { H = 9 }'))).toBe('grammar:3: style Tall sets H, which is not an attr')
         expect(err(() => parseGrammarText('attr F = 2\nstyle Tall extends Big { F = 9 }'))).toBe('grammar:2: style Tall extends unknown style Big')
+    })
+
+    test('block comments, over lines too: before, between and inside statements; strings keep their slashes', () => {
+        const plain = parseGrammarText('attr F = 2\nLot --> Split(X) { 1: A | ~1: B }\nB --> I("B//x")')
+        const commented = parseGrammarText(`/* a header,
+   over two lines */
+attr F = 2 /* a trailing note */
+/* between
+   the rules */
+Lot --> Split(X) { 1: A /* the first
+  and the second */
+    | ~1: B }
+/* c */ B --> I("B//x") // a line comment`)
+        expect(commented.statements).toEqual(plain.statements)
+        // a comment before a continuation keeps it a continuation; one before a rule starts it
+        expect(parseGrammarText('Lot --> 50% I("A")\n/* or */ | 50% I("B")').statements).toEqual(parseGrammarText('Lot --> 50% I("A") | 50% I("B")').statements)
+        expect(parseGrammarText('A --> I("A")\n/* the next */ B --> I("B /* not a comment */")').statements.length).toBe(2)
+        // a // @ line inside a block comment is not a directive
+        expect(parseGrammarText('/*\n// @lot 99 x 99\n*/\nLot --> I("A")').lot).toBeUndefined()
+        expect(err(() => parseGrammarText('Lot --> I("A")\n/* never closed\nB --> I("B")'))).toBe('grammar:2: a /* comment that is not closed')
+        // a statement's error has its first line
+        expect(err(() => parseGrammarText('/* one\ntwo */\nLot --> Split(Q) { 1: A }'))).toMatch(/^grammar:3: /)
+    })
+
+    test('the lot\'s ranges are @param width and depth; a default outside its range is an error', () => {
+        const g = parseGrammarText('// @lot 20 x 16\n// @param width 20..40 step 0.5 "Width (m)"\nLot --> I("A")')
+        expect(grammarParams(g).width).toMatchObject({default: 20, min: 20, max: 40, step: 0.5, label: 'Width (m)'})
+        expect(grammarParams(g).depth).toMatchObject({default: 16, min: 4, max: 64})
+        expect(err(() => parseGrammarText('// @lot 20 x 16\n// @param width 30..40'))).toBe('grammar: @param width: the default 20 is outside 30..40')
+        expect(err(() => parseGrammarText('attr F = 1\n// @param F 2..4'))).toBe('grammar: @param F: the default 1 is outside 2..4')
     })
 
     test('a statement over several lines; the directives', () => {

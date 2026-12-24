@@ -2,7 +2,9 @@
 // @doc A civic hall: an L-plan wing around a planted court, a colonnade on the ground storey, upper floors of windows that agree on one style, and a hip roof; its styles Modest and Grand change the floors
 // @credit bevy_symbios_shape's parametric_hall example (MIT, TheJanusStream: https://github.com/TheJanusStream/bevy_symbios_shape)
 // @lot 18 x 16
-// @param Floors 1..12 step 1 "Floors"
+// @param Floors 2..12 step 1 "Floors"
+// @param width 8..72 step 0.5 "Width"
+// @param depth 8..64 step 0.5 "Depth"
 
 // Declarations: the knobs a host can turn
 const FloorH = 3.4

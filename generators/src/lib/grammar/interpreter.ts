@@ -574,6 +574,13 @@ export class Interpreter {
                 for (;;) {
                     const next = tileSizes[placed.length % tileSizes.length]
                     if (acc + next > total + 1e-12) break
+                    // Not upstream: a bound on the packing (interpreter.rs's `Repeat` loop, about line 3276, has none).
+                    // The check above counts floor(total / min) tiles, but the loop packs up to total + 1e-12: with
+                    // tiles below 1e-12 that is far more (`Size(1e-20, 1, 1) Repeat(X, 1e-23)`: 1e11, which Rust
+                    // packs until its allocation fails). Past MAX_QUEUE + 1 tiles upstream's queue would end the
+                    // derivation with CapacityOverflow at its next pop (or run out of memory first); this ends it
+                    // here, with the same error. Every input below the bound is as upstream.
+                    if (queue.length + placed.length > MAX_QUEUE + 1) throw new ShapeError('CapacityOverflow')
                     placed.push(next)
                     acc += next
                 }

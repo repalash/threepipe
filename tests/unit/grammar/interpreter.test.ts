@@ -307,3 +307,22 @@ describe('tests/interpreter_tests.rs', () => {
         expect(() => interp.derive(box([NaN, 1, 1]), 'R')).toThrow()
     })
 })
+
+describe('not upstream: the bound on Repeat\'s packing', () => {
+    // interpreter.rs's Repeat counts floor(total / min) tiles in its capacity check, but packs up to total + 1e-12:
+    // with tiles below 1e-12 that is ~1e11 here, which upstream packs until its allocation fails; the port ends it
+    // with CapacityOverflow past MAX_QUEUE + 1 tiles, the error upstream's queue would give
+    test('tiles far below the 1e-12 slack: CapacityOverflow, at once', () => {
+        const interp = new Interpreter()
+        interp.addRule('Lot', parseOps('Size(0.00000000000000000001, 1, 1) Repeat(X, 0.00000000000000000000001) { Leaf }'))
+        const t = Date.now()
+        expect(errorKind(() => interp.derive(box([1, 0, 1]), 'Lot'))).toBe('CapacityOverflow')
+        expect(Date.now() - t).toBeLessThan(2000)
+    })
+
+    test('within the bound, as upstream: the slack packs one tile more than floor(total / tile)', () => {
+        const interp = new Interpreter()
+        interp.addRule('Lot', parseOps('Size(3 - 0.0000000000001, 1, 1) Repeat(X, 1) { Leaf }'))
+        expect(interp.derive(box([1, 0, 1]), 'Lot').terminals.length).toBe(3)
+    })
+})

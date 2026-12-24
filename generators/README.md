@@ -84,14 +84,18 @@ examples (MIT, TheJanusStream), with their colours.
 - **Normal maps** are in OpenGL's convention (three.js's), from the height by central differences; a DataTexture is
   not flipped, so row 0 is v = 0.
 - **Grammars** are in `grammars/`: `<name>.cga`, the text (one statement per line, or over several: a line that starts
-  with white space, `|`, `}` or `)` continues one), and `<name>.json`, its registry: `{materials: {<id>: {color:
+  with white space, `|`, `}` or `)`, or inside a `/* … */` comment, continues one; comments are `//` and `/* … */`,
+  over lines too), and `<name>.json`, its registry: `{materials: {<id>: {color:
   '#rrggbb', roughness, metalness, opacity}}, meshes: {<id>: 'stretch' | 'round'}, roundSegments, defaultMaterial,
   pieces: {<id>: {url, fit?, rotate?, size?, offset?, key?}}}` (a material id is a `Mat("…")` of the text, a mesh id
   an `I("…")`; a 'stretch' mesh gets UVs once per face, a 'round' one an elliptical prism; a piece draws the mesh id
   as a model file of the catalog, an https URL on files.threepipe.org). Comment lines describe the module: `// @label`, `// @doc`, `// @credit`,
   `// @lot 20 x 16` (the lot's default size, else 16 x 16), `// @seed 99`, `// @root Lot`, and `// @param Floors
-  1..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
-  from 1 for a whole number). Any other `// @word` comment is an error (a misspelt directive fails the build, not
+  2..12 step 1 "Floors"` (an attr's range and label; without one, from a quarter to four times its value, whole steps
+  from 1 for a whole number). `// @param width 20..80` and `// @param depth 16..64` are the lot sliders' ranges (else
+  a quarter to four times the lot): set them where the grammar's fixed sizes need a smallest lot. A default outside
+  its range is an error, and a unit test derives every module at each slider's min and max (the lot at both mins and
+  both maxes too) on two seeds: a range must derive everywhere. Any other `// @word` comment is an error (a misspelt directive fails the build, not
   silently). Each style is a preset: the values of every attr (the declared ones, then the style's, through its
   `extends`); a style may set only attrs. The module gives every attr to the interpreter from its slider and selects
   no style: a preset is the style, applied to the sliders.
