@@ -63,6 +63,7 @@ import {
 } from 'uiconfig.js'
 import {UiTags} from '../ui/uiconfig'
 import {bindToValue, generateUUID, textureDataToImageData} from '../three'
+import {setShadowNoiseFrame} from '../three/utils/shadowNoise'
 import {BlobExt, EXRExporter2} from '../assetmanager'
 import {IRenderManagerEventMap, RendererBlitOptions} from '../core/IRenderer'
 
@@ -509,6 +510,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             this.dispatchEvent({type: 'preRender', scene, renderToScreen: this._composer.renderToScreen})
             shadowsPending = outer && this._renderer.shadowMap.needsUpdate
             shadowEpoch = this._shadowEpoch
+            setShadowNoiseFrame(this._frameCount)
             this._composer.render()
             this.dispatchEvent({type: 'postRender', scene, renderToScreen: this._composer.renderToScreen})
         } finally {

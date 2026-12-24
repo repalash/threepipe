@@ -19,6 +19,7 @@ import {AnimateTimeMaterial, IMaterial, IMaterialEventMap, IMaterialSetDirtyOpti
 import {UnlitMaterial} from './UnlitMaterial'
 import {threeMaterialInterpolateProps, threeMaterialPropList} from './threeMaterialPropList'
 import {lerpParams} from '../../utils/lerp'
+import {turnShadowNoise} from '../../three/utils/shadowNoise'
 import {isLegacyEnvRotationMaterial, legacyEnvRotationOrder} from '../../utils/legacy'
 import {ITexture} from '../ITexture'
 import {checkTexMapReference} from '../../three'
@@ -161,6 +162,7 @@ export const iMaterialCommons = {
     },
 
     onBeforeCompile: function(this: IMaterial, shader: WebGLProgramParametersWithUniforms, renderer: WebGLRenderer): void {
+        turnShadowNoise(shader)
         if (this.materialExtensions) MaterialExtender.ApplyMaterialExtensions(this, shader, this.materialExtensions, renderer)
 
         this.dispatchEvent({type: 'beforeCompile', shader, renderer})
