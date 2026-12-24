@@ -1,0 +1,75 @@
+{
+    "name": "@threepipe/plugin-env-map",
+    "description": "Environment maps for ThreePipe: small downloads of 2k HDRIs (EXR with a compact copy), and GGX-filtered reflections read with one texture lookup",
+    "version": "0.1.0",
+    "private": true,
+    "dependencies": {
+        "threepipe": "file:./../../src/"
+    },
+    "peerDependencies": {
+        "threepipe": ">=0.7.0-next.1"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.js"
+        },
+        "./dist/": {
+            "import": "./dist/",
+            "require": "./dist/"
+        }
+    },
+    "type": "module",
+    "main": "dist/index.js",
+    "module": "dist/index.mjs",
+    "types": "dist/index.d.ts",
+    "files": [
+        "dist",
+        "src",
+        "README.md",
+        "CHANGELOG.md",
+        "THIRD_PARTY_NOTICES.md",
+        "docs",
+        "tsconfig.json"
+    ],
+    "scripts": {
+        "new:pack": "npm run build 1>&2 && npm run docs 1>&2 && clean-package && npm pack --silent && clean-package restore",
+        "build": "rimraf dist && vite build",
+        "watch": "NODE_ENV=development vite build --watch",
+        "docs": "rimraf docs && npx typedoc --skipErrorChecking"
+    },
+    "author": "repalash <palash@shaders.app>",
+    "license": "Apache-2.0",
+    "keywords": [
+        "three",
+        "three.js",
+        "threepipe",
+        "plugin",
+        "environment-map",
+        "hdri",
+        "pmrem",
+        "ggx",
+        "ibl"
+    ],
+    "bugs": {
+        "url": "https://github.com/repalash/threepipe/issues"
+    },
+    "homepage": "https://github.com/repalash/threepipe#readme",
+    "repository": {
+        "type": "git",
+        "url": "git://github.com/repalash/threepipe.git",
+        "directory": "plugins/env-map"
+    },
+    "clean-package": {
+        "remove": [
+            "clean-package",
+            "scripts",
+            "devDependencies",
+            "//"
+        ],
+        "replace": {
+            "dependencies": {}
+        }
+    }
+}

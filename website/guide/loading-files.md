@@ -264,6 +264,8 @@ await viewer.load<ITexture>('https://acg-download.struffelproductions.com/file/a
 ```
 The texture keeps the zip url, so a saved scene refers to the zip and loads it again from there.
 
+An EXR whose url ends in `?ijhdr=<bytes>` has a small copy of the map in its header. With `CompactEnvMapLoadPlugin` of [@threepipe/plugin-env-map](https://threepipe.org/package/plugin-env-map.html) only that part is downloaded, 25 to 500 kB for most 2k maps; without the plugin the whole file is loaded.
+
 ## SVG strings
 SVG strings can be converted to data urls using the [svgUrl](https://repalash.com/ts-browser-helpers/functions/svgUrl.html) string template function
 

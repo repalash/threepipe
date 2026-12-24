@@ -19,6 +19,7 @@ const COMMANDS = {
     'patch-generators': ['patch-generators.mjs', 'pin the generator modules of procedural assets by hash (a/ URL, sha256) in their rows'],
     'rename-source': ['rename-source.mjs', 'rename a source in the catalog tables, keeping everything else of its assets'],
     'patch-ambientcg': ['patch-ambientcg-files.mjs', 'add ambientCG\'s single files to rows already in the tables (new builds have them)'],
+    'patch-compact-hdris': ['patch-compact-hdris.mjs', 'add to the Poly Haven HDRIs their 2k EXR with a compact copy in its header (a/ folders)'],
     'patch-material-parts': ['patch-material-parts.mjs', 'give the materials in the tables their maps as parts (thumbnails uploaded, then the rows written)'],
     'migrate-authors': ['migrate-authors.mjs', 'rewrite rows\' authors as objects (new builds write objects)'],
 }
