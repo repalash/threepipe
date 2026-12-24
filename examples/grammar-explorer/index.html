@@ -37,6 +37,15 @@
         #ge-stats { margin-top: 8px; color: #4a525c; font-variant-numeric: tabular-nums; }
         #explorer-info { bottom: 12px; display: none; }
         #explorer-info button { margin-top: 6px; }
+        /* a phone: a compact panel at the top, without the help text */
+        @media (max-width: 520px) {
+            #explorer-panel, #explorer-info { left: 8px; right: 8px; max-width: none; padding: 8px 10px; font-size: 12px; }
+            #explorer-panel { top: 8px; }
+            #explorer-panel p { display: none; }
+            #explorer-panel h1 { font-size: 13px; }
+            #explorer-panel label { margin: 3px 0; }
+            #explorer-panel select, #explorer-panel input { width: 60%; }
+        }
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./worker.ts"></script>

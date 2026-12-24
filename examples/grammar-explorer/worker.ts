@@ -135,4 +135,6 @@ if (typeof (globalThis as any).WorkerGlobalScope !== 'undefined' && self instanc
         const out = await handleMessage(ev.data)
         if (out) (self as unknown as Worker).postMessage(out.reply, out.transfer)
     }
+    // ready once the engine has loaded (the page falls back to deriving lots itself when a worker never says so)
+    enginePromise.then(() => (self as unknown as Worker).postMessage({ready: true}), e => (self as unknown as Worker).postMessage({ready: false, error: String(e)}))
 }

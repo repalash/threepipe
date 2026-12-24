@@ -77,16 +77,29 @@ const triangle = (x: number) => 1 - Math.abs(((x % 2) + 2) % 2 - 1)
 interface Deriver {postMessage(msg: unknown): void, onmessage: ((ev: MessageEvent<WorkerReply>) => void) | null}
 
 /**
- * The lot derivers. Each is a module worker of worker.js where the page may start one. A page with an opaque origin
- * cannot (the files host serves its pages sandboxed: no worker of any kind runs there, not even from a blob): then one
+ * The lot derivers. Each is a module worker of worker.js, once it says it is ready (its engine loaded). A page with
+ * an opaque origin may not run workers (the files host serves its pages sandboxed): Chromium refuses to start one,
+ * Safari starts it and it never runs. Then (or when a worker reports an error, or says nothing for a while) one
  * deriver on the page itself, which runs the worker's code a lot per task, so the page stays responsive.
  */
 async function startDerivers(url: string, count: number): Promise<Deriver[]> {
+    let workers: Worker[] = []
     try {
-        return Array.from({length: count}, () => new Worker(url, {type: 'module'}))
+        workers = Array.from({length: count}, () => new Worker(url, {type: 'module'}))
+        const ready = await Promise.all(workers.map(w => new Promise<boolean>(resolve => {
+            const timer = setTimeout(() => resolve(false), 8000)
+            w.onmessage = (ev: MessageEvent) => { clearTimeout(timer); resolve(ev.data?.ready === true) }
+            w.onerror = () => { clearTimeout(timer); resolve(false) }
+        })))
+        if (ready.every(Boolean)) {
+            for (const w of workers) { w.onmessage = null; w.onerror = null }
+            return workers
+        }
+        console.warn('grammar explorer: workers did not start; lots are derived on the page')
     } catch (e) {
         if ((e as Error).name !== 'SecurityError') throw e
     }
+    for (const w of workers) w.terminate()
     const {handleMessage} = await import(url) as typeof import('./worker.js')
     const local: Deriver = {
         onmessage: null,
