@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Grammar Explorer</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+
+    </script>
+    <style id="example-style">
+        html, body, #canvas-container, #mcanvas {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+        #explorer-panel, #explorer-info {
+            position: fixed; left: 12px; z-index: 10; max-width: 330px; padding: 12px 14px; border-radius: 10px;
+            background: rgba(255, 255, 255, 0.9); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+            font: 13px/1.45 system-ui, sans-serif; color: #1d2228;
+        }
+        #explorer-panel { top: 12px; }
+        #explorer-panel h1 { font-size: 15px; margin: 0 0 4px; }
+        #explorer-panel p { margin: 0 0 8px; color: #4a525c; }
+        #explorer-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 5px 0; }
+        #explorer-panel select, #explorer-panel input { width: 190px; }
+        #ge-stats { margin-top: 8px; color: #4a525c; font-variant-numeric: tabular-nums; }
+        #explorer-info { bottom: 12px; display: none; }
+        #explorer-info button { margin-top: 6px; }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./worker.ts"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+
+</body>
+</html>
