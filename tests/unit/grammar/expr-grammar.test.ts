@@ -1,8 +1,7 @@
 /**
- * symbios-shape 0.5.0 tests/expr_grammar_tests.rs, for the language half of the TypeScript port: the test that only
- * parses (`else_weight_sugar_takes_the_remaining_mass`) in full, and the parse-level assertions of four others. The
- * remaining 28 derive models with the interpreter, which is not ported yet: they are listed as todos (their grammar
- * text is in fixtures/grammar-golden.json, checked against the Rust parser).
+ * symbios-shape 0.5.0 tests/expr_grammar_tests.rs, the parsing part: the test that only parses
+ * (`else_weight_sugar_takes_the_remaining_mass`) and the parse-level assertions of four others. The derivations are
+ * in expr-grammar-derive.test.ts.
  */
 import {describe, expect, test} from 'vitest'
 import {
@@ -78,22 +77,4 @@ describe('tests/expr_grammar_tests.rs (parsing)', () => {
             }
         }
     })
-
-    for (const name of [
-        'rand_extrude_is_in_range_and_seed_deterministic', 'scope_dependent_split_sizes',
-        'host_attributes_parameterize_a_grammar', 'unknown_identifier_surfaces_as_error',
-        'expression_scale_reads_current_scope', 'division_by_zero_is_a_derivation_error',
-        'rule_call_arguments_bind_to_parameters', 'arity_mismatch_is_a_derivation_error',
-        'split_index_vars_differentiate_first_and_last_bays', 'text_level_parameterized_recursion_with_guards',
-        'guards_read_scope_dimensions', 'nil_vanishes_in_slots_and_variants', 'defining_nil_is_rejected (the rejection)',
-        'rhythm_split_repeats_pattern_between_bookends', 'rhythm_split_leftover_goes_to_floats',
-        'fit_takes_the_first_candidate_that_fits', 'split_area_divides_by_target_areas (the derivation)',
-        'shape_l_carves_two_boxes_and_a_remainder', 'shape_u_carves_three_boxes_around_a_court',
-        'size_and_center_place_a_fixed_size_centred_box', 'mirror_flips_the_pending_polygon_profile',
-        'comp_edges_yields_corner_posts_and_rings', 'ridge_override_turns_the_gable', 'shed_back_wall_supports_northlights',
-        'roof_by_height_aligns_mixed_width_wings', 'labelled_occlusion_filters_by_class',
-        'if_inside_and_if_touches_grade_the_overlap', 'scatter_is_seed_stable_and_sized_by_rule',
-        'pick_agrees_across_the_whole_derivation', 'statements_declare_attrs_consts_and_styles (the derivations)',
-        'mutated_feature_soup_never_panics', 'terminal_label_serde_round_trips_and_defaults (the derived model)',
-    ]) test.todo(`${name}: needs the interpreter (stage 2)`)
 })

@@ -22,6 +22,20 @@ export const VEC3_NEG_Y: Vec3 = [0, -1, 0]
 export const VEC3_NEG_Z: Vec3 = [0, 0, -1]
 export const QUAT_IDENTITY: Quat = [0, 0, 0, 1]
 
+/**
+ * The transcendental functions of the engine: JavaScript's `Math` by default. Rust's std calls the platform's libm
+ * (glibc on Linux), and V8's results differ from glibc's in the last bit (1 ulp) for a few percent of inputs, so a
+ * roof's coordinates can differ from a Rust build by ~1e-15. A host that needs models bit-identical to a Rust build
+ * on one platform can set these to an implementation with that platform's results.
+ */
+export const libm = {
+    sin: Math.sin,
+    cos: Math.cos,
+    tan: Math.tan,
+    atan: Math.atan,
+    pow: Math.pow,
+}
+
 /** A vector. */
 export function vec3(x: number, y: number, z: number): Vec3 {
     return [x, y, z]
@@ -196,4 +210,93 @@ export function mat3Mul(a: DMat3, b: DMat3): DMat3 {
 /** The transpose. */
 export function mat3Transpose(m: DMat3): DMat3 {
     return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]
+}
+
+// ── Used by the interpreter ──────────────────────────────────────────────────
+
+/** Rust's `f64::signum`: 1 or −1 by the sign bit (−0 gives −1), NaN for NaN. */
+export function signumF64(v: number): number {
+    if (Number.isNaN(v)) return NaN
+    return v < 0 || Object.is(v, -0) ? -1 : 1
+}
+
+/** Any unit vector orthogonal to a unit vector (glam's `any_orthonormal_vector`, Pixar's ONB). */
+export function vec3AnyOrthonormalVector(v: Vec3): Vec3 {
+    const sign = signumF64(v[2])
+    const a = -1 / (sign + v[2])
+    const b = v[0] * v[1] * a
+    return [b, sign + v[1] * v[1] * a, -v[1]]
+}
+
+/** The rotation of `angle` radians about a unit `axis` (glam's `from_axis_angle`: `axis * sin(a/2)`, `cos(a/2)`). */
+export function quatFromAxisAngle(axis: Vec3, angle: number): Quat {
+    const s = libm.sin(angle * 0.5), c = libm.cos(angle * 0.5)
+    const v = vec3Scale(axis, s)
+    return [v[0], v[1], v[2], c]
+}
+
+/** The rotation about X (glam's `from_rotation_x`). */
+export function quatFromRotationX(angle: number): Quat {
+    return [libm.sin(angle * 0.5), 0, 0, libm.cos(angle * 0.5)]
+}
+
+/** The rotation about Y (glam's `from_rotation_y`). */
+export function quatFromRotationY(angle: number): Quat {
+    return [0, libm.sin(angle * 0.5), 0, libm.cos(angle * 0.5)]
+}
+
+/** The rotation about Z (glam's `from_rotation_z`). */
+export function quatFromRotationZ(angle: number): Quat {
+    return [0, 0, libm.sin(angle * 0.5), libm.cos(angle * 0.5)]
+}
+
+/** The rotation whose matrix has these unit columns (glam's `from_rotation_axes`, DirectXMath's method). */
+export function quatFromRotationAxes(xAxis: Vec3, yAxis: Vec3, zAxis: Vec3): Quat {
+    const [m00, m01, m02] = xAxis
+    const [m10, m11, m12] = yAxis
+    const [m20, m21, m22] = zAxis
+    if (m22 <= 0) {
+        // x² + y² >= z² + w²
+        const dif10 = m11 - m00
+        const omm22 = 1 - m22
+        if (dif10 <= 0) {
+            const fourXsq = omm22 - dif10
+            const inv4x = 0.5 / Math.sqrt(fourXsq)
+            return [fourXsq * inv4x, (m01 + m10) * inv4x, (m02 + m20) * inv4x, (m12 - m21) * inv4x]
+        }
+        const fourYsq = omm22 + dif10
+        const inv4y = 0.5 / Math.sqrt(fourYsq)
+        return [(m01 + m10) * inv4y, fourYsq * inv4y, (m12 + m21) * inv4y, (m20 - m02) * inv4y]
+    }
+    // z² + w² >= x² + y²
+    const sum10 = m11 + m00
+    const opm22 = 1 + m22
+    if (sum10 <= 0) {
+        const fourZsq = opm22 - sum10
+        const inv4z = 0.5 / Math.sqrt(fourZsq)
+        return [(m02 + m20) * inv4z, (m12 + m21) * inv4z, fourZsq * inv4z, (m01 - m10) * inv4z]
+    }
+    const fourWsq = opm22 + sum10
+    const inv4w = 0.5 / Math.sqrt(fourWsq)
+    return [(m12 - m21) * inv4w, (m20 - m02) * inv4w, (m01 - m10) * inv4w, fourWsq * inv4w]
+}
+
+/** A matrix from its three columns. */
+export function mat3FromCols(x: Vec3, y: Vec3, z: Vec3): DMat3 {
+    return [x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]
+}
+
+/** The rotation of a rotation matrix (glam's `DQuat::from_mat3`). */
+export function quatFromMat3(m: DMat3): Quat {
+    return quatFromRotationAxes([m[0], m[1], m[2]], [m[3], m[4], m[5]], [m[6], m[7], m[8]])
+}
+
+/** The shortest rotation from unit vector `from` to unit vector `to` (glam's `from_rotation_arc`). */
+export function quatFromRotationArc(from: Vec3, to: Vec3): Quat {
+    const ONE_MINUS_EPS = 1 - 2 * Number.EPSILON
+    const dot = vec3Dot(from, to)
+    if (dot > ONE_MINUS_EPS) return QUAT_IDENTITY // 0°: from ≈ to
+    if (dot < -ONE_MINUS_EPS) return quatFromAxisAngle(vec3AnyOrthonormalVector(from), Math.PI) // 180°
+    const c = vec3Cross(from, to)
+    return quatNormalize([c[0], c[1], c[2], 1 + dot])
 }

@@ -1,5 +1,8 @@
 //! Golden outputs of symbios-shape 0.5.0 for the TypeScript port (threepipe generators/src/lib/grammar).
-//! Usage: symbios-golden <inputs.json> <prefixes.json> grammar|rng|model > fixture.json (see README.md).
+//! Usage: symbios-golden <inputs.json> <prefixes.json> grammar|rng|model > fixture.json,
+//! symbios-golden <derive-cases.json> - derive > derive-golden.json,
+//! symbios-golden <libm-inputs.json> - libm > libm-glibc.json,
+//! symbios-golden <obb-cases.json> - obb > obb-golden.json (see README.md).
 use std::collections::HashMap;
 
 use rand::{Rng, RngCore, SeedableRng};
@@ -8,7 +11,7 @@ use serde_json::{Value, json};
 use symbios_shape::expr::{EvalCtx, parse_expr_str};
 use symbios_shape::grammar::{GrammarRule, Statement, parse_ops, parse_rule, parse_statement};
 use symbios_shape::model::{FaceProfile, Material, Terminal, compute_mass_properties, taper_to_profile};
-use symbios_shape::{Quat, Scope, ShapeError, Vec3};
+use symbios_shape::{Interpreter, Quat, Scope, ShapeError, Vec3};
 
 // ── Verbatim copies of private interpreter.rs functions (checked against the source below) ──
 const SPLITMIX_SRC: &str = r#"fn splitmix64(mut z: u64) -> u64 {
@@ -238,16 +241,175 @@ fn model_golden() -> Value {
         "validate": validate, "world_points": world_points})
 }
 
+// ── derive: models of grammars ───────────────────────────────────────────────
+
+/// One step building an interpreter, as upstream's tests and the bevy examples do.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Setup {
+    /// `parse_statement` + `add_statement`
+    Stmt(String),
+    /// `parse_rule` + `add_grammar_rule` (the `interp_from` helper of upstream's tests)
+    Rule(String),
+    /// `add_rule(name, parse_ops(ops))`
+    Ops(String, String),
+    /// `add_weighted_rules(name, [(weight, parse_ops(ops))])`
+    Weighted(String, Vec<(f64, String)>),
+    /// `add_rule_def(name, params, [(weight, parse_ops(ops))])`
+    Def(String, Vec<String>, Vec<(f64, String)>),
+    /// `add_rule(name, ops)` with ops as serde JSON (hand-built ASTs the text grammar cannot write)
+    Ast(String, Vec<symbios_shape::ops::ShapeOp>),
+    /// `add_weighted_rules(name, [(weight, ops)])` with ops as serde JSON
+    WeightedAst(String, Vec<(f64, Vec<symbios_shape::ops::ShapeOp>)>),
+}
+
+#[derive(serde::Deserialize)]
+struct DeriveCase {
+    name: String,
+    setup: Vec<Setup>,
+    root: String,
+    scopes: Vec<Scope>,
+    /// `null`: leave the interpreter's seed as it is (the default 0 when first)
+    seeds: Vec<Option<u64>>,
+    #[serde(default)]
+    attrs: Vec<(String, f64)>,
+    #[serde(default)]
+    style: Option<String>,
+    #[serde(default)]
+    max_depth: Option<usize>,
+    #[serde(default)]
+    max_terminals: Option<usize>,
+}
+
+fn build(case: &DeriveCase) -> Result<Interpreter, ShapeError> {
+    let mut interp = Interpreter::new();
+    for step in &case.setup {
+        match step {
+            Setup::Stmt(s) => interp.add_statement(symbios_shape::grammar::parse_statement(s)?)?,
+            Setup::Rule(s) => interp.add_grammar_rule(parse_rule(s)?)?,
+            Setup::Ops(name, ops) => interp.add_rule(name.as_str(), parse_ops(ops)?),
+            Setup::Weighted(name, vs) => {
+                let mut v = Vec::new();
+                for (w, ops) in vs {
+                    v.push((*w, parse_ops(ops)?));
+                }
+                interp.add_weighted_rules(name.as_str(), v)?
+            }
+            Setup::Def(name, params, vs) => {
+                let mut v = Vec::new();
+                for (w, ops) in vs {
+                    v.push((*w, parse_ops(ops)?));
+                }
+                interp.add_rule_def(name.as_str(), params.clone(), v)?
+            }
+            Setup::Ast(name, ops) => interp.add_rule(name.as_str(), ops.clone()),
+            Setup::WeightedAst(name, vs) => interp.add_weighted_rules(name.as_str(), vs.clone())?,
+        }
+    }
+    for (k, v) in &case.attrs {
+        interp.set_attr(k.as_str(), *v);
+    }
+    if let Some(style) = &case.style {
+        interp.set_style(style.as_str())?;
+    }
+    if let Some(d) = case.max_depth {
+        interp.max_depth = d;
+    }
+    if let Some(t) = case.max_terminals {
+        interp.max_terminals = t;
+    }
+    Ok(interp)
+}
+
+fn panic_message(p: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = p.downcast_ref::<String>() {
+        s.clone()
+    } else if let Some(s) = p.downcast_ref::<&str>() {
+        s.to_string()
+    } else {
+        "panic".to_string()
+    }
+}
+
+fn derive_golden(path: &str) -> Value {
+    std::panic::set_hook(Box::new(|_| {}));
+    let cases: Vec<DeriveCase> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut out = Vec::new();
+    for case in &cases {
+        let mut interp = match build(case) {
+            Ok(i) => i,
+            Err(e) => {
+                out.push(json!({"name": case.name, "setup_err": err_json(&e)}));
+                continue;
+            }
+        };
+        let rules = serde_json::to_value(interp.rules()).unwrap();
+        let mut results = Vec::new();
+        for scope in &case.scopes {
+            for &seed in &case.seeds {
+                if let Some(seed) = seed {
+                    interp.seed = seed;
+                }
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| interp.derive(*scope, case.root.as_str())));
+                results.push(match r {
+                    Ok(Ok(model)) => json!({"model": model}),
+                    Ok(Err(e)) => json!({"err": err_json(&e)}),
+                    Err(p) => json!({"panic": panic_message(p)}),
+                });
+            }
+        }
+        out.push(json!({"name": case.name, "rules": rules, "results": results}));
+    }
+    json!(out)
+}
+
+// ── libm: the platform's sin, cos, tan, atan and pow ─────────────────────────
+
+fn libm_golden(path: &str) -> Value {
+    let inputs: HashMap<String, Vec<String>> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let f = |h: &str| f64::from_bits(u64::from_str_radix(h, 16).unwrap());
+    let hex = |v: f64| format!("{:016x}", v.to_bits());
+    let mut out = serde_json::Map::new();
+    for (name, xs) in &inputs {
+        let mut m = serde_json::Map::new();
+        for x in xs {
+            let v = match name.as_str() {
+                "sin" => f(x).sin(),
+                "cos" => f(x).cos(),
+                "tan" => f(x).tan(),
+                "atan" => f(x).atan(),
+                "pow" => {
+                    let (a, b) = x.split_once(' ').unwrap();
+                    f(a).powf(f(b))
+                }
+                _ => panic!("unknown function {name}"),
+            };
+            m.insert(x.clone(), json!(hex(v)));
+        }
+        out.insert(name.clone(), Value::Object(m));
+    }
+    Value::Object(out)
+}
+
+// ── obb: the separating-axis overlap test ────────────────────────────────────
+
+fn obb_golden(path: &str) -> Value {
+    let pairs: Vec<(Scope, Scope)> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    json!(pairs.iter().map(|(a, b)| symbios_shape::obb_overlap(a, b)).collect::<Vec<_>>())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let inputs: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&args[1]).unwrap()).unwrap();
-    let prefixes: Vec<String> = serde_json::from_str(&std::fs::read_to_string(&args[2]).unwrap()).unwrap();
     let what = args.get(3).map(String::as_str).unwrap_or("grammar");
+    let strings = |i: usize| -> Vec<String> { serde_json::from_str(&std::fs::read_to_string(&args[i]).unwrap()).unwrap() };
     let out = match what {
-        "grammar" => json!({"cases": inputs.iter().map(|s| case(s, true)).collect::<Vec<_>>(),
-            "prefixes": prefixes.iter().map(|s| case(s, false)).collect::<Vec<_>>()}),
+        "grammar" => json!({"cases": strings(1).iter().map(|s| case(s, true)).collect::<Vec<_>>(),
+            "prefixes": strings(2).iter().map(|s| case(s, false)).collect::<Vec<_>>()}),
         "rng" => rng_golden(),
         "model" => model_golden(),
+        "derive" => derive_golden(&args[1]),
+        "libm" => libm_golden(&args[1]),
+        "obb" => obb_golden(&args[1]),
         _ => panic!("unknown section"),
     };
     println!("{}", serde_json::to_string(&out).unwrap());

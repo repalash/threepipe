@@ -18,7 +18,7 @@
 import {parseError, ShapeError} from './error.js'
 import {displayF64, debugStr} from './fmt.js'
 import {identifier, spaceOrComment} from './grammar.js'
-import type {Vec3} from './math.js'
+import {libm, type Vec3} from './math.js'
 import {ch, done, error, failure, nomErrToString, type Parser, type Res, tag, verify, double} from './nom.js'
 import type {Pcg64} from './rng.js'
 
@@ -302,7 +302,7 @@ function evalInner(e: Expr, ctx: EvalCtx): number {
     }
     case 'Pow': {
         const base = evalExpr(args[0], ctx)
-        return Math.pow(base, evalExpr(args[1], ctx))
+        return libm.pow(base, evalExpr(args[1], ctx))
     }
     case 'Clamp': {
         const v = evalExpr(args[0], ctx)
