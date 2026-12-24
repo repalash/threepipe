@@ -268,6 +268,8 @@ async function init() {
             const lot = slot.busy
             slot.busy = undefined
             const reply = ev.data
+            // a mesh comes once from each worker: keep it even when its lot is no longer wanted (later lots use it)
+            if (!('error' in reply)) for (const m of reply.meshes) geometryOf(m)
             if (lot && lots.get(lot.key) === lot) {
                 if ('error' in reply) console.warn('grammar explorer: lot', lot.key, reply.error)
                 else placeLot(lot, reply)
@@ -277,7 +279,6 @@ async function init() {
         workers.push(slot)
     }
     function placeLot(lot: Lot, reply: Extract<WorkerReply, {groups: LotGroup[]}>) {
-        for (const m of reply.meshes) geometryOf(m)
         lot.pools = []
         for (const group of reply.groups) {
             const poolKey = lot.grammar + '|' + group.mesh + '|' + group.material

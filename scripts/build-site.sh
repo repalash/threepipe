@@ -4,6 +4,8 @@ set -euo pipefail
 # packages other packages' docs need (not the core), so a fresh checkout (Cloudflare Pages runs only this script) has no
 # dist. Core and plugins come from the turbo cache when already built (GitHub Pages restores it).
 npm run build:all
+# the generators package: examples load its modules and grammar files (examples/grammar-explorer)
+npm run build:generators
 npm run docs-all
 rm -rf _site
 mkdir _site
@@ -11,6 +13,8 @@ cp -r src docs dist examples README.md LICENSE NOTICE _site
 cp -r website/.vitepress/dist/* _site
 mkdir -p _site/plugins
 find plugins -maxdepth 2 -type d \( -name dist -o -name docs -o -name src \) -exec sh -c "mkdir -p _site/{} && cp -r {} _site/{}/.." \;
+mkdir -p _site/generators
+cp -r generators/dist generators/grammars _site/generators
 
 # threepipe.org is GitHub Pages (deploy-pages.yml). Every build on Cloudflare (dev.threepipe.org, from
 # master, and its per-deployment addresses) is a copy of it: keep them out of search results. Crawling
