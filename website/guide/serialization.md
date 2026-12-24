@@ -292,6 +292,7 @@ A viewer config saves two versions:
 There is no general migration system that upgrades files between versions. Files from older versions are handled with targeted fixes where the format changed, for example:
 - `ThreeViewer.fromJSON` moves the old top-level `background` and `backgroundIntensity` to the scene, and drops `useLegacyLights`.
 - `RootScene.fromJSON` moves the environment rotation saved in the texture to `environmentRotation` for `ViewerApp` configs with `metadata.version` below 2.
+- `ThreeViewer.fromJSON` sets `backgroundFollowsEnvironment` to `false` for files with `metadata.version` below 3 and the environment as the background, since it did not turn the background then.
 - `ThreeViewer.fromJSON`, material `setValues` and the glTF material extras load `environmentRotation`, `backgroundRotation` and `envMapRotation` saved before three.js r184 (configs with `metadata.version` below 4) with the `Euler` order `ZYX` when they turn about more than one axis, since r184 applies the angles in another order.
 - `iMaterialCommons` (material `setValues`) handles old color management and bump map scale using the `metadata.version` of the material JSON.
 

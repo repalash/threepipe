@@ -1543,6 +1543,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
                 if (r) data2.scene[key] = {...r, order: legacyEnvRotationOrder(r.x, r.y, r.z, r.order)}
             }
         }
+        // files saved before config version 3 (or, with only the viewer version, before there was a config version): the
+        // environment did not turn the background. A config without any version was not saved by a viewer.
+        const configVersion = data2.metadata?.version ?? (data2.version ? 0 : undefined)
+        if (configVersion !== undefined && configVersion < 3 && data2.scene?.background === 'environment' && data2.scene.backgroundFollowsEnvironment === undefined) {
+            data2.scene = {...data2.scene, backgroundFollowsEnvironment: false}
+        }
 
         // endregion
 
@@ -1710,7 +1716,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         version: ThreeViewer.VERSION,
         metadata: {
             generator: 'ThreePipe',
-            version: 4, // 4: environment rotations as in three.js r184, see isLegacyEnvRotationConfig. 3 is taken by RootScene.backgroundFollowsEnvironment (#404)
+            version: 4, // 3: RootScene.backgroundFollowsEnvironment. 4: environment rotations as in three.js r184, see isLegacyEnvRotationConfig
         },
         plugins: [],
     }

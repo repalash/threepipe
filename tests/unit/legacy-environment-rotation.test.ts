@@ -56,6 +56,17 @@ describe('environment rotations of files from before three.js r184', () => {
         expectSame(now(again.environmentRotation), before(...angles))
     })
 
+    test('with the environment as the background, the sky of an old file stays where it was too', () => {
+        const scene = {background: 'environment', environmentRotation: euler()}
+        const load = (version: number) => {
+            const s = loadScene({version: '0.7.0', metadata: {version}, scene})
+            return [s.environmentRotation.order, s.backgroundFollowsEnvironment]
+        }
+        expect(load(2)).toEqual(['ZYX', false])
+        expect(load(3)).toEqual(['ZYX', true]) // the background turned already, on three.js r168
+        expect(load(4)).toEqual(['XYZ', true])
+    })
+
     test('envMapRotation of a material JSON', () => {
         const load = (version: number) => {
             const source = new PhysicalMaterial()
