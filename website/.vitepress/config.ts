@@ -107,6 +107,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'ScreenSpaceDecalsPlugin', link: 'plugin/ScreenSpaceDecalsPlugin'},
               {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
@@ -172,6 +173,7 @@ export default defineConfig({
               {text: 'ClearcoatTintPlugin', link: 'plugin/ClearcoatTintPlugin'},
               {text: 'FragmentClippingExtensionPlugin', link: 'plugin/FragmentClippingExtensionPlugin'},
               {text: 'ParallaxMappingPlugin', link: 'plugin/ParallaxMappingPlugin'},
+              {text: 'ProjectedDecalsPlugin', link: 'plugin/ProjectedDecalsPlugin'},
             ],
           },
           {
@@ -196,6 +198,7 @@ export default defineConfig({
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
               {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'HotspotUVPlugin', link: 'plugin/HotspotUVPlugin'},
+              {text: 'DecalsPlugin', link: 'plugin/DecalsPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},

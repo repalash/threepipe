@@ -341,14 +341,14 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     })
     const eps = 1e-9
     const bestAspectError = (logAspect: number) => placements.reduce((m, p) => Math.min(m, Math.abs(p.logAspect - logAspect)), Infinity)
-    /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
     /** The height of a row inside its padding (v is laid over it), in UV units */
     const rowHeight = (r: HotspotRect) => Math.max(r.h - 2 * Math.min(padding, r.h / 2), eps)
-    const pickRow = (height: number, force: boolean) => {
-        const errors = rows.map(i => Math.abs(Math.log(rowHeight(rects[i]) * worldH) - Math.log(Math.max(height, eps))))
+    /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
+    const pickRow = (height: number, force: boolean, candidates = rows) => {
+        const errors = candidates.map(i => Math.abs(Math.log(rowHeight(rects[i]) * worldH) - Math.log(Math.max(height, eps))))
         const best = Math.min(...errors)
-        if (!rows.length || !force && best > trimFit + eps) return -1
-        const equal = rows.filter((_, k) => errors[k] <= best + sizeSlack + eps)
+        if (!candidates.length || !force && best > trimFit + eps) return -1
+        const equal = candidates.filter((_, k) => errors[k] <= best + sizeSlack + eps)
         return equal[Math.min(equal.length - 1, Math.floor(random() * equal.length))]
     }
 
@@ -499,11 +499,16 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
         const logAspect = Math.log(width / height), logArea = Math.log(width * height)
         const bestAspect = bestAspectError(logAspect)
         if (rows.length && (!placements.length || bestAspect > aspectSlack)) {
-            if (frame.height > frame.width) { // the long side along u: turn the frame by 90° (u × v stays n)
+            // the long side along u: turn the frame by 90° (u × v stays n), only onto rows that can rotate (a row with
+            // an up direction, like the leaks of a decal atlas, stays upright)
+            const turnable = rows.filter(k => rects[k].rotate ?? layoutRotate)
+            let candidates = rows
+            if (frame.height > frame.width && turnable.length) {
                 frame = frameOf(frame.v.clone(), frame.u.clone().negate(), islandData[i].vertexIds)
                 frames[i] = frame
+                candidates = turnable
             }
-            const row = pickRow(frame.height, !placements.length)
+            const row = pickRow(frame.height, !placements.length, candidates)
             if (row >= 0) {
                 const r = rects[row]
                 trimOf[i] = {row, u0: random(), uScale: rowHeight(r) * worldH / Math.max(frame.height, eps) / worldW, chain: -1}
