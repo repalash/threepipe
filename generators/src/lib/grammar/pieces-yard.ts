@@ -62,8 +62,9 @@ export function logs(size: V3, p: LogsParams, seed: number, shape?: PieceShape):
             const t = k / seg * Math.PI * 2
             return [Math.cos(t), Math.sin(t)]
         })
+        // the bark: u along the log, v round it
         const ids = [l0, l1].map(l => ring.map(([c, s], k) => b.vertex(place(q.a + q.r * c, q.y + q.r * s, l), place(c, s, 0),
-            [l, k / seg * Math.PI * 2 * q.r])))
+            [l, k / seg * Math.PI * 2 * q.r], place(0, 0, 1), place(-s, c, 0))))
         for (let k = 0; k < seg; k++) {
             if (sign > 0) {
                 b.triangle(ids[0][k], ids[0][k + 1], ids[1][k + 1])
@@ -76,8 +77,9 @@ export function logs(size: V3, p: LogsParams, seed: number, shape?: PieceShape):
         // the cut ends: fans, facing out along the log
         for (const [l, out] of [[l0, -1], [l1, 1]] as const) {
             const normal = place(0, 0, out)
-            const c = b.vertex(place(q.a, q.y, l), normal, [q.a, q.y])
-            const rim = ring.slice(0, seg).map(([cc, s]) => b.vertex(place(q.a + q.r * cc, q.y + q.r * s, l), normal, [q.a + q.r * cc, q.y + q.r * s]))
+            const c = b.vertex(place(q.a, q.y, l), normal, [q.a, q.y], place(1, 0, 0), place(0, 1, 0))
+            const rim = ring.slice(0, seg).map(([cc, s]) => b.vertex(place(q.a + q.r * cc, q.y + q.r * s, l), normal, [q.a + q.r * cc, q.y + q.r * s],
+                place(1, 0, 0), place(0, 1, 0)))
             for (let k = 0; k < seg; k++) {
                 const k2 = (k + 1) % seg
                 if (out * sign > 0) b.triangle(c, rim[k], rim[k2])

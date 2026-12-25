@@ -14,7 +14,7 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import type {IObject3D, Material, Object3D, RuntimeGeneratorPlugin as RuntimeGeneratorPluginType} from 'threepipe'
 import {
-    buildObject, type GenPieceSpec, genPiecePlacement, generatePiece, grammarInterpreter, grammarRegistry, isGrammarAssetError, type MeshData,
+    buildObject, type GenPieceSpec, genPiecePlacement, generatePiece, generateTangentsForMesh, grammarInterpreter, grammarRegistry, isGrammarAssetError, type MeshData,
     meshGeometry, parseGrammarRegistry, parseGrammarText, PIECE_GENERATORS, type PieceGeneratorName, type PieceMeshData, roundedSide, scopeNew,
     type ShapeObjectData, ShapeRegistry, WEATHER_SHADER, weatherExtension, buildProfiledMeshWith,
 } from '../../../generators/src/lib/grammar/index.js'
@@ -117,6 +117,36 @@ describe('the piece generators', () => {
         // the rail's top: the middle of the height and half a beam
         expect(hi[1]).toBeCloseTo(0.075, 6)
         expect(problems(m, [3.3, 2.7, 0.2])).toEqual([`axis 1: ${lo[1]}..${hi[1]} in a side of 2.7`])
+    })
+
+    test('the tangents (made per vertex from the planar UVs, no mikktspace pass) are mikktspace\'s: the same w, the same direction within 0.1° flat, 1° smooth', () => {
+        // flat-shaded pieces (chamfers, sharp boxes, tiles, tufts, a clipped roof): each triangle's ∂P/∂u exactly;
+        // smooth ones (round bevels, thatch, posts, logs): the same angle-weighted mean of the triangles' (measured:
+        // 0.49° at most, frame's round bevel; flat ones 0.08°)
+        const cases: [string, Record<string, unknown>, number][] = [
+            ['bevel', {radius: 0}, 0.1], ['bevel', {segments: 1, radius: 0.05}, 0.1], ['planks', {segments: 1}, 0.1], ['stones', {segments: 1}, 0.1],
+            ['frame', {segments: 1}, 0.1], ['tiles', {}, 0.1], ['tuft', {}, 0.1], ['tiles', {profile: {Triangle: {peak_offset: 0.5}}}, 0.15],
+            ['bevel', {}, 1], ['planks', {}, 1], ['stones', {}, 1], ['frame', {}, 1], ['thatch', {}, 1], ['post', {segments: 16}, 1], ['logs', {}, 1],
+            ['thatch', {profile: {Trapezoid: {top_width: 0.4, offset_x: 0.3}}}, 1],
+        ]
+        for (const [gen, params, tolerance] of cases) {
+            const {profile, ...rest} = params as any
+            const size = gen === 'post' ? [0.4, 2, 0.4] : gen === 'tuft' ? [0.3, 0.3, 0.3] : [3.3, 2.7, 0.3]
+            const m = generatePiece({gen, ...rest} as GenPieceSpec, size, 3, profile)
+            const n = m.positions.length / 3
+            const at = (a: Float32Array, i: number, k: number) => Array.from(a.slice(i * k, i * k + k))
+            const mikk = generateTangentsForMesh(
+                Array.from({length: n}, (_, i) => at(m.positions, i, 3) as [number, number, number]),
+                Array.from({length: n}, (_, i) => at(m.normals, i, 3) as [number, number, number]),
+                Array.from({length: n}, (_, i) => at(m.uvs, i, 2) as [number, number]), m.indices)
+            let worst = 0
+            for (let i = 0; i < n; i++) {
+                const t = at(m.tangents, i, 4), k = mikk[i]
+                expect(t[3], `${gen} ${JSON.stringify(params)} w of ${i}`).toBe(k[3])
+                worst = Math.max(worst, Math.acos(Math.min(1, t[0] * k[0] + t[1] * k[1] + t[2] * k[2])) * 180 / Math.PI)
+            }
+            expect(worst, `${gen} ${JSON.stringify(params)}`).toBeLessThan(tolerance)
+        }
     })
 
     test('the same seed gives the same mesh; another seed moves the jittered ones', () => {

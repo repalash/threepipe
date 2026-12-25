@@ -5,7 +5,11 @@
 // metres, centred on the scope's centre: it fills the scope's box [−size/2, size/2] on each axis exactly, so it is
 // placed with the terminal's translation and rotation and no stretch (pieces-gen.ts). An axis of size 0 (a face's
 // depth) takes the piece's own thickness, outward: [0, depth] on that axis. UVs are metres, as Bevy's meshes, each
-// face projected on its plane, `u` along the piece's grain axis where the face has it; tangents by mikktspace.ts.
+// face projected on its plane, `u` along the piece's grain axis where the face has it. Tangents are exact and per
+// vertex: the UVs are planar (or a piece's own parametrisation), so each vertex knows the directions its `u` and `v`
+// grow along: the tangent is the `u` direction orthogonalised against the normal, `w` from the `v` direction's side of
+// `n × tangent` (in Bevy's sign, vertexTangent), no mikktspace pass (it cost most of a piece's time; Bevy's meshes keep
+// theirs, mesh.ts).
 //
 // The base of most pieces is `addBox`: a box with bevelled edges, the Minkowski sum of an inner box and a ball of the
 // bevel's radius. Each of its six faces is a grid whose rows are, along each of the face's two axes, the inner box's
@@ -13,7 +17,6 @@
 // (an L2 ball) puts the grid's points at the inner point + radius · normalize(direction); a chamfer (an L1 ball, an
 // octahedron) at + radius · direction / |direction|₁, which lands on the chamfer's planes.
 
-import {generateTangentsForMesh} from './mikktspace.js'
 import type {MeshData} from './mesh.js'
 import type {FaceProfile} from './model.js'
 
@@ -69,16 +72,54 @@ function sub(a: V3, b: V3): V3 {
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
+/** The axes of a planar projection on the plane across `axis`: `u`'s axis, `v`'s, and `v`'s sign (−1 on y: it grows down) */
+function planarAxes(axis: number, grain: number): [number, number, number] {
+    const plane = [0, 1, 2].filter(k => k !== axis)
+    const ua = plane.includes(grain) ? grain : plane[0]
+    const va = plane[0] === ua ? plane[1] : plane[0]
+    return [ua, va, va === 1 ? -1 : 1]
+}
+
 /**
  * UVs in metres by planar projection on the plane across `axis` (the face's normal axis): `u` along the grain axis
  * when it lies in that plane, else along the plane's first axis; `v` along the other, growing down (−y), as Bevy's.
  */
 export function planarUv(p: V3, axis: number, grain: number, offset: V2 = [0, 0]): V2 {
-    const plane = [0, 1, 2].filter(k => k !== axis)
-    const ua = plane.includes(grain) ? grain : plane[0]
-    const va = plane[0] === ua ? plane[1] : plane[0]
+    const [ua, va, vs] = planarAxes(axis, grain)
     // v grows down the face (Bevy's UV origin is the top-left): −y where y is the v axis, else the axis as it is
-    return [p[ua] + offset[0], (va === 1 ? -p[va] : p[va]) + offset[1]]
+    return [p[ua] + offset[0], vs * p[va] + offset[1]]
+}
+
+/** The directions a planar projection's `u` and `v` grow along (planarUv's) */
+export function planarDirections(axis: number, grain: number): [V3, V3] {
+    const [ua, va, vs] = planarAxes(axis, grain)
+    const u: V3 = [0, 0, 0], v: V3 = [0, 0, 0]
+    u[ua] = 1
+    v[va] = vs
+    return [u, v]
+}
+
+/**
+ * A vertex's tangent from the directions its UV's `u` and `v` grow along: ∂P/∂u on the surface, the direction that
+ * keeps `v` (v = dv · P on a planar projection): n × dv, turned toward `du` (on a face across the projection that is
+ * `du` itself; on a bevel's facet it leans with the facet, as mikktspace's from the triangles); `w` −1 when `v`'s
+ * lies on the side of n × tangent, else +1: Bevy's sign, which negates mikktspace's (bevy_mesh's
+ * `generate_tangents_for_mesh`, mikktspace.ts: "mikktspace seems to assume left-handedness"), as the pieces had
+ * through it and three.ts expects.
+ */
+export function vertexTangent(n: V3, du: V3, dv: V3): [number, number, number, number] {
+    let t = cross(n, dv)
+    let l = Math.hypot(t[0], t[1], t[2])
+    if (l < 1e-9) {
+        // `v` along the normal: u's direction on the plane
+        const d = n[0] * du[0] + n[1] * du[1] + n[2] * du[2]
+        t = [du[0] - n[0] * d, du[1] - n[1] * d, du[2] - n[2] * d]
+        l = Math.hypot(t[0], t[1], t[2]) || 1
+    }
+    const toward = t[0] * du[0] + t[1] * du[1] + t[2] * du[2] < 0 ? -1 : 1
+    t = [toward * t[0] / l, toward * t[1] / l, toward * t[2] / l]
+    const b = cross(n, t)
+    return [t[0], t[1], t[2], b[0] * dv[0] + b[1] * dv[1] + b[2] * dv[2] >= 0 ? -1 : 1]
 }
 
 /** A placement of a part: a rotation (3×3, row-major) then a translation */
@@ -219,19 +260,25 @@ export class PieceBuilder {
     readonly uvs: V2[] = []
     /** each vertex's place in a bevel band (0 flat, 1 the bevel's middle) */
     readonly edges: number[] = []
+    /** each vertex's UV directions: where its `u` and `v` grow (for its tangent) */
+    readonly uvDirections: [V3, V3][] = []
     readonly indices: number[] = []
 
     /** `shape`: the outline of the face the piece is made for (its warp applied to every vertex); none for a rectangle */
     constructor(readonly shape?: PieceShape) {}
 
-    /** A vertex; `warped`: its position (and normal) already on the face's outline (addBox warps before its UVs) */
-    vertex(p: V3, n: V3, uv: V2, edge = 0, warped = false): number {
+    /**
+     * A vertex: its position, normal, UV and the directions its UV's `u` and `v` grow along (`du`, `dv`: for its
+     * tangent); `warped`: its position (and normal) already on the face's outline (addBox warps before its UVs)
+     */
+    vertex(p: V3, n: V3, uv: V2, du: V3, dv: V3, edge = 0, warped = false): number {
         if (this.shape && !warped) {
             n = this.shape.warp.normal(p, n)
             p = this.shape.warp.point(p)
         }
         this.positions.push(p)
         this.normals.push(normalize(n))
+        this.uvDirections.push([du, dv])
         this.uvs.push(uv)
         this.edges.push(edge)
         return this.positions.length - 1
@@ -309,8 +356,9 @@ export class PieceBuilder {
                 return {p: q, n: normalize(m), edge}
             }))
             const nu = rowsU.length, nv = rowsV.length
+            const [du, dv] = planarDirections(face.axis, grain)
             if (!flatShade) {
-                const ids = moved.map(row => row.map(({p, n: nn, edge}) => this.vertex(p, nn, planarUv(p, face.axis, grain, offset), edge, true)))
+                const ids = moved.map(row => row.map(({p, n: nn, edge}) => this.vertex(p, nn, planarUv(p, face.axis, grain, offset), du, dv, edge, true)))
                 for (let i = 0; i + 1 < nu; i++) {
                     for (let j = 0; j + 1 < nv; j++) {
                         // the flat middle of a face is one quad; the bevel's quads around it
@@ -344,34 +392,118 @@ export class PieceBuilder {
         }
         const n = cross(sub(b, a), sub(c, a))
         if (Math.hypot(n[0], n[1], n[2]) <= 1e-14) return
-        const i = this.vertex(a, n, planarUv(a, axis, grain, offset), edges[0], true)
-        const j = this.vertex(b, n, planarUv(b, axis, grain, offset), edges[1], true)
-        const k = this.vertex(c, n, planarUv(c, axis, grain, offset), edges[2], true)
+        const [du, dv] = planarDirections(axis, grain)
+        const i = this.vertex(a, n, planarUv(a, axis, grain, offset), du, dv, edges[0], true)
+        const j = this.vertex(b, n, planarUv(b, axis, grain, offset), du, dv, edges[1], true)
+        const k = this.vertex(c, n, planarUv(c, axis, grain, offset), du, dv, edges[2], true)
         this.triangle(i, j, k)
     }
 
-    /** The mesh: f32 arrays, tangents by mikktspace (bevy_mikktspace's, as Bevy's meshes), the weather data */
+    /** The mesh: f32 arrays, each vertex's tangent (pieceTangents), the weather data */
     finish(): PieceMeshData {
-        const tangents = this.indices.length ? generateTangentsForMesh(this.positions, this.normals, this.uvs, this.indices) : []
+        const n = this.positions.length
+        const positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), uvs = new Float32Array(n * 2)
         let lo = Infinity, hi = -Infinity
-        for (const p of this.positions) {
-            lo = Math.min(lo, p[1])
-            hi = Math.max(hi, p[1])
+        for (let i = 0; i < n; i++) {
+            const p = this.positions[i], q = this.normals[i], t = this.uvs[i]
+            positions[i * 3] = p[0]
+            positions[i * 3 + 1] = p[1]
+            positions[i * 3 + 2] = p[2]
+            normals[i * 3] = q[0]
+            normals[i * 3 + 1] = q[1]
+            normals[i * 3 + 2] = q[2]
+            uvs[i * 2] = t[0]
+            uvs[i * 2 + 1] = t[1]
+            if (p[1] < lo) lo = p[1]
+            if (p[1] > hi) hi = p[1]
         }
-        const weather = new Float32Array(this.positions.length * 2)
-        this.positions.forEach((p, i) => {
+        const weather = new Float32Array(n * 2)
+        for (let i = 0; i < n; i++) {
             weather[i * 2] = this.edges[i]
-            weather[i * 2 + 1] = hi > lo ? (p[1] - lo) / (hi - lo) : 0
-        })
-        return {
-            positions: new Float32Array(this.positions.flat()),
-            normals: new Float32Array(this.normals.flat()),
-            uvs: new Float32Array(this.uvs.flat()),
-            tangents: new Float32Array(tangents.flat()),
-            indices: new Uint32Array(this.indices),
-            weather,
+            weather[i * 2 + 1] = hi > lo ? (this.positions[i][1] - lo) / (hi - lo) : 0
+        }
+        return {positions, normals, uvs, tangents: pieceTangents(positions, normals, this.uvDirections, this.indices), indices: new Uint32Array(this.indices), weather}
+    }
+}
+
+/**
+ * The tangents of a piece's mesh, as mikktspace makes them for planar UVs, without its pass over the mesh (welding,
+ * grouping: most of a piece's time): each triangle's ∂P/∂u (vertexTangent with the face's normal and the triangle's
+ * UV directions), at each corner projected onto the vertex's normal and weighted by the corner's angle, summed per
+ * vertex and normalised; `w` from the vertex's own directions (Bevy's sign). The vertices of a piece are shared exactly
+ * where its UVs are continuous (a face's grid), as mikktspace's welding would share them. A vertex no triangle has
+ * takes its own directions' tangent.
+ */
+function pieceTangents(p: Float32Array, nrm: Float32Array, dirs: [V3, V3][], indices: number[]): Float32Array {
+    const n = p.length / 3
+    const sum = new Float64Array(n * 3)
+    const ids = [0, 0, 0]
+    for (let k = 0; k < indices.length; k += 3) {
+        ids[0] = indices[k]
+        ids[1] = indices[k + 1]
+        ids[2] = indices[k + 2]
+        const a = ids[0] * 3, b = ids[1] * 3, c = ids[2] * 3
+        const e1x = p[b] - p[a], e1y = p[b + 1] - p[a + 1], e1z = p[b + 2] - p[a + 2]
+        const e2x = p[c] - p[a], e2y = p[c + 1] - p[a + 1], e2z = p[c + 2] - p[a + 2]
+        let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x
+        const nl = Math.hypot(nx, ny, nz)
+        if (nl === 0) continue
+        nx /= nl
+        ny /= nl
+        nz /= nl
+        // the triangle's UV directions: its corners' summed (equal on a planar face; along a post's ring, their mean)
+        let ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0
+        for (const i of ids) {
+            const [du, dv] = dirs[i]
+            ux += du[0]
+            uy += du[1]
+            uz += du[2]
+            vx += dv[0]
+            vy += dv[1]
+            vz += dv[2]
+        }
+        // ∂P/∂u on the triangle: n × dv, toward du (vertexTangent's, inline)
+        let sx = ny * vz - nz * vy, sy = nz * vx - nx * vz, sz = nx * vy - ny * vx
+        let sl = Math.hypot(sx, sy, sz)
+        if (sl < 1e-9) {
+            const d = nx * ux + ny * uy + nz * uz
+            sx = ux - nx * d
+            sy = uy - ny * d
+            sz = uz - nz * d
+            sl = Math.hypot(sx, sy, sz) || 1
+        }
+        if (sx * ux + sy * uy + sz * uz < 0) sl = -sl
+        sx /= sl
+        sy /= sl
+        sz /= sl
+        for (let j = 0; j < 3; j++) {
+            const o = ids[j] * 3, o1 = ids[(j + 1) % 3] * 3, o2 = ids[(j + 2) % 3] * 3
+            const ax = p[o1] - p[o], ay = p[o1 + 1] - p[o + 1], az = p[o1 + 2] - p[o + 2]
+            const bx = p[o2] - p[o], by = p[o2 + 1] - p[o + 1], bz = p[o2 + 2] - p[o + 2]
+            const cos = (ax * bx + ay * by + az * bz) / (Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz) || 1)
+            const angle = Math.acos(cos > 1 ? 1 : cos < -1 ? -1 : cos)
+            const mx = nrm[o], my = nrm[o + 1], mz = nrm[o + 2], d = mx * sx + my * sy + mz * sz
+            const qx = sx - mx * d, qy = sy - my * d, qz = sz - mz * d, ql = Math.hypot(qx, qy, qz)
+            if (ql === 0) continue
+            sum[o] += qx / ql * angle
+            sum[o + 1] += qy / ql * angle
+            sum[o + 2] += qz / ql * angle
         }
     }
+    const out = new Float32Array(n * 4)
+    for (let i = 0; i < n; i++) {
+        const nv: V3 = [nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]]
+        const own = vertexTangent(nv, dirs[i][0], dirs[i][1])
+        const tx = sum[i * 3], ty = sum[i * 3 + 1], tz = sum[i * 3 + 2], tl = Math.hypot(tx, ty, tz)
+        if (tl === 0) out.set(own, i * 4)
+        else {
+            out[i * 4] = tx / tl
+            out[i * 4 + 1] = ty / tl
+            out[i * 4 + 2] = tz / tl
+            out[i * 4 + 3] = own[3]
+        }
+    }
+    return out
 }
 
 function area(a: V3, b: V3, c: V3): number {

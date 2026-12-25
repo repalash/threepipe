@@ -88,7 +88,9 @@ export function post(sizeIn: V3, p: PostParams, seed: number, shape?: PieceShape
         const row: number[] = []
         for (let i = 0; i <= n; i++) {
             const a = i / n * Math.PI * 2
-            row.push(b.vertex(at(a, y), normalAt(a, y), [y, a * meanR * radius(y)]))
+            // u up the post, v round it (its tangent along the ring: ∂p/∂a)
+            const e = 1e-5, pa = at(a + e, y), pb = at(a - e, y)
+            row.push(b.vertex(at(a, y), normalAt(a, y), [y, a * meanR * radius(y)], [0, 1, 0], [pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]]))
         }
         ids.push(row)
     }
@@ -100,11 +102,11 @@ export function post(sizeIn: V3, p: PostParams, seed: number, shape?: PieceShape
     }
     // the caps: fans from the centre
     for (const [y, up] of [[-sy / 2, -1], [sy / 2, 1]] as const) {
-        const c = b.vertex([0, y, 0], [0, up, 0], [0, 0])
+        const c = b.vertex([0, y, 0], [0, up, 0], [0, 0], [1, 0, 0], [0, 0, 1])
         const rim: number[] = []
         for (let i = 0; i < n; i++) {
             const q = at(i / n * Math.PI * 2, y)
-            rim.push(b.vertex(q, [0, up, 0], [q[0], q[2]]))
+            rim.push(b.vertex(q, [0, up, 0], [q[0], q[2]], [1, 0, 0], [0, 0, 1]))
         }
         for (let i = 0; i < n; i++) {
             const j = (i + 1) % n
