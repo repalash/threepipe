@@ -3,10 +3,10 @@ import {loadThreepipeWebgi} from '../load-scripts.js'
 
 const viewpoints = {
     courtyard: [-0.82, 0.06, 1],
-    lamp: [0, -0.11, 1],
+    lamp: [0, -0.08, 1],
     copper: [0.1, 0.16, 1],
     olive: [0.14, 0.13, 1],
-    pagoda: [0.59, -0.035, 1],
+    pagoda: [0.59, 0.1, 1],
     coupe: [1.14, 0.23, 1],
 }
 
@@ -29,11 +29,38 @@ export async function createViewer(canvas, {editor = false} = {}) {
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
     ground.bakedShadows = false
     ground.groundReflection = true
-    ground.physicalReflections = false
-    ground.material.roughness = 0.2
-    ground.material.color.set(0x221913)
-    ground.material.transparent = true
-    ground.material.opacity = editor ? 0.36 : 0.8
+    // The shadow catcher normally makes unshadowed pixels transparent.
+    // Keep the reflected image there too, fading only at the floor perimeter.
+    ground.material.registerMaterialExtensions([{
+        shaderExtender(shader) {
+            shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+                #ifdef USE_AOMAP
+                    float radius = length(vAoMapUv - 0.5);
+                    gl_FragColor.a = opacity * (1.0 - smoothstep(0.14, 0.48, radius));
+                #endif
+                #include <tonemapping_fragment>
+            `)
+        },
+        isCompatible: () => true,
+    }])
+
+    function setGround(size, room) {
+        const span = Math.max(size.x, size.y, size.z)
+        ground.size = span * (room ? 2 : 3)
+        // Positive offsets lower the reflector. Keep it clear of coplanar faces.
+        ground.yOffset = span * 0.0005
+        ground.physicalReflections = !room
+        ground.bakedShadows = !room
+        if (!room) ground.shadowBaker.maxFrameNumber = 32
+        const floor = ground.material
+        floor.transparent = true
+        floor.opacity = editor ? 0.36 : 0.78
+        floor.color.set(room ? 0x483832 : 0x433831)
+        floor.metalness = room ? 0 : 0.07
+        floor.roughness = room ? 0.135 : 0.115
+        floor.setDirty()
+    }
+
     if (gi) {
         // Reproject indirect light only. Whole-frame TAA softened the silhouette
         // and left trails behind the railings while orbiting.
@@ -74,7 +101,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
     ]
     const eye = new Vector3()
     let time = 0.8, courtyard = false, revision = 0, disposed = false
-    let model, studio, onFrame, previous, frame
+    let model, bounds, studio, onFrame, previous, frame
     let lights = []
     let lastAspect, listener, lastFrame, frameId = 0, savedPosition
     let settings = {bounce: true, reflections: true, occlusion: true, split: 0}
@@ -133,18 +160,22 @@ export async function createViewer(canvas, {editor = false} = {}) {
         if (lastAspect === aspect) return
         stopReveal()
         lastAspect = aspect
-        const bounds = new Box3().setFromObject(model)
         const size = bounds.getSize(new Vector3())
         eye.normalize()
         const width = Math.hypot(size.x, size.z)
         const height = size.y + width * Math.abs(eye.y)
         const distance = Math.max(width / aspect, height) / (2 * Math.tan(camera.fov * Math.PI / 360))
-        eye.setLength(distance * (courtyard ? 1.09 : 1.05) + size.z / 2)
-        // Zoom and pan are locked. Bound the depth range to the orbit,
-        // leaving room for the ground reflection below the object.
+        // The coupe's long axis already contributes to the projected width.
+        const padding = courtyard ? 1.09 : 1.05
+        eye.setLength(size.z > 2 * size.y ? distance * 1.14 : distance * padding + size.z / 2)
+        // Allow low views of the lamp shade without orbiting under the floor.
+        const clearance = camera.target.y - bounds.min.y
+        camera.controls.maxPolarAngle = Math.acos(-0.9 * clearance / eye.length())
+        // Include the floor between the camera and model. Clipping at the
+        // model bounds cuts a horizontal line across low-angle reflections.
         const radius = size.length() * 0.55 + bounds.getCenter(new Vector3()).distanceTo(camera.target)
         camera.autoNearFar = false
-        camera.near = Math.max(0.01, eye.length() - radius)
+        camera.near = Math.max(0.01, Math.min(eye.length() * 0.1, eye.length() - radius))
         camera.far = eye.length() + radius * 3
         camera.position.copy(camera.target).add(eye)
         camera.lookAt(camera.target)
@@ -174,7 +205,9 @@ export async function createViewer(canvas, {editor = false} = {}) {
         scene.environment = environment || null
         if (!environment) studio = null // replacing the map disposes the old texture
         camera.controls.stopDamping?.()
-        new Box3().setFromObject(model).getCenter(camera.target)
+        bounds = new Box3().setFromObject(model)
+        bounds.getCenter(camera.target)
+        setGround(bounds.getSize(new Vector3()), room)
         if (room) camera.target.set(0, 1.82, 0)
         lights = room ? bulbs.map(([x, y, z]) => {
             const light = scene.addObject(new PointLight2(0xffad56, 0, 3))
@@ -185,7 +218,6 @@ export async function createViewer(canvas, {editor = false} = {}) {
         previous = undefined
         viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : 0.05
         applyEffects(settings)
-        ground.yOffset = -0.006
         eye.fromArray(viewpoints[name])
         setTime(time)
         fit()

@@ -32,8 +32,7 @@
 .homepage .viewport {position:relative;aspect-ratio:1.4;min-height:0;isolation:isolate}
 .homepage .viewport::before {
     content:'';position:absolute;inset:6% -10% -12%;pointer-events:none;
-    background:radial-gradient(ellipse 46% 10% at 50% 78%,#000 35%,#77432848 66%,transparent),
-        radial-gradient(ellipse 56% 49% at 52% 56%,#94462142 24%,transparent 82%);
+    background:radial-gradient(ellipse 54% 44% at 52% 53%,#a45a343d 10%,transparent 84%);
 }
 .homepage .viewport.courtyard::before {
     background:radial-gradient(ellipse 7% 22% at 27% 74%,#ff903540,transparent 84%),
@@ -44,7 +43,7 @@
 }
 .homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
-.homepage .viewport:not(.courtyard) canvas {mask-image:radial-gradient(ellipse 56% 54% at 50% 46%,#000 78%,transparent)}
+.homepage .viewport:not(.courtyard) canvas {mask-image:radial-gradient(ellipse 51% 49% at 50% 49%,#000 78%,transparent)}
 .homepage canvas:active {cursor:grabbing}
 .homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .homepage .controls {justify-content:space-between;gap:1em;padding:0 4% 3px;position:relative}
