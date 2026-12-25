@@ -28,7 +28,8 @@ const ARCHIVE = 'https://files.threepipe.org/p/game-assets-archive-2026-12-25/'
 const {values: args} = parseArgs({options: {
     from: {type: 'string', default: ARCHIVE + 'inventory.json'},
     cards: {type: 'string'},
-    same: {type: 'string'},
+    // the matches of the first run (2026-12-25), committed: a rerun gives the rows the catalog has; `--same ''` finds them again
+    same: {type: 'string', default: path.join(import.meta.dirname, 'archive-same.json')},
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
 }})
 const UA = {'user-agent': 'threepipe-asset-catalog (https://threepipe.org)'}
@@ -49,7 +50,9 @@ async function cards() {
     }
     return all
 }
-const catalog = await cards()
+// the catalog's other rows: this archive's own (tagged game-asset-archive) are what a rerun updates, so they neither take
+// a name (keys) nor count as an existing copy (same), else a rerun renames them or makes them links to themselves
+const catalog = (await cards()).filter(c => !c.tags?.includes('game-asset-archive'))
 const keys = new Set(catalog.map(c => c.key))
 let same = args.same ? JSON.parse(fs.readFileSync(args.same, 'utf8')) : undefined
 if (!same) {
