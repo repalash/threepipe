@@ -3,8 +3,9 @@ import {
     _testStart,
     BufferGeometry,
     Color,
+    ConeGeometry,
+    CylinderGeometry,
     DirectionalLight2,
-    DoubleSide,
     Float32BufferAttribute,
     IObject3D,
     LineBasicMaterial,
@@ -15,11 +16,9 @@ import {
     Object3D,
     PCFSoftShadowMap,
     PhysicalMaterial,
-    Plane,
     PlaneGeometry,
     Raycaster,
     RuntimeGeneratorPlugin,
-    SphereGeometry,
     SSAOPlugin,
     ThreeViewer,
     Vector2,
@@ -111,7 +110,7 @@ async function init() {
         if (boxes) { shadows(boxes); boxes.visible = false }
         updateGizmo()
         renderPills()
-        status.textContent = 'Drag a face of the box, the wall top or the ridge'
+        status.textContent = 'Pull an arrow to change the house'
     }
 
     // ── Rebuilds: the boxes on every move (skipping moves while one runs), the detailed house throttled or on release
@@ -138,57 +137,68 @@ async function init() {
         status.textContent = `Rebuilt in ${Math.round(performance.now() - t0)} ms`
     }
 
-    // ── The gizmo: the lot's line box, its four side faces (grab to drag), handles at the wall top and the ridge
+    // ── The gizmo: a faint line box round the lot, and push-pull arrows: one on each side face (width, depth) and
+    // upright ones at the wall top and on the ridge (their heights). Only the arrows are grabbed (a drag anywhere else
+    // turns the camera); they keep their size on screen and draw on top of the house
     const gizmo = new Object3D()
     gizmo.name = 'Edit handles'
     viewer.scene.addObject(gizmo, {addToRoot: true})
-    const lineMaterial = new LineBasicMaterial({color: '#ffffff', depthTest: false, transparent: true, opacity: 0.85})
+    const lineMaterial = new LineBasicMaterial({color: '#ffffff', depthTest: false, transparent: true, opacity: 0.35})
     const box = new LineSegments(new BufferGeometry(), lineMaterial)
     box.renderOrder = 998
     gizmo.add(box)
-    const faceMaterial = () => new MeshBasicMaterial({color: '#7fb4ff', transparent: true, opacity: 0.06, depthTest: false, side: DoubleSide})
-    interface Handle {mesh: Mesh, param: string, axis: 'x' | 'y' | 'z', sign: number, label: string}
+    interface Handle {arrow: Object3D, grab: Mesh, material: MeshBasicMaterial, param: string, dir: Vector3, double: boolean, label: string}
     const handles: Handle[] = []
-    for (const [param, axis, sign] of [['width', 'x', 1], ['width', 'x', -1], ['depth', 'z', 1], ['depth', 'z', -1]] as const) {
-        const face = new Mesh(new PlaneGeometry(1, 1), faceMaterial())
-        if (axis === 'x') face.rotation.y = Math.PI / 2
-        face.renderOrder = 997
-        gizmo.add(face)
-        handles.push({mesh: face, param, axis, sign, label: param === 'width' ? 'Width' : 'Depth'})
-    }
-    for (const [param, label] of [['WallH', 'Wall height'], ['RoofH', 'Roof height']] as const) {
-        const knob = new Mesh(new SphereGeometry(0.45, 24, 16), new MeshBasicMaterial({color: '#ffb347', depthTest: false, transparent: true, opacity: 0.95}))
-        knob.renderOrder = 999
-        gizmo.add(knob)
-        handles.push({mesh: knob, param, axis: 'y', sign: 1, label})
+    // an arrow along +Y, 1 unit long at scale 1: a shaft, a cone, and a fatter invisible cylinder to grab
+    const shaftGeometry = new CylinderGeometry(0.045, 0.045, 0.7, 12).translate(0, 0.35, 0)
+    const headGeometry = new ConeGeometry(0.15, 0.3, 20).translate(0, 0.85, 0)
+    const grabGeometry = new CylinderGeometry(0.2, 0.2, 1.05, 8).translate(0, 0.5, 0)
+    const grabMaterial = new MeshBasicMaterial({visible: false})
+    const UP = new Vector3(0, 1, 0)
+    for (const [param, dir, color, label] of [
+        ['width', [1, 0, 0], '#5aa9ff', 'Width'], ['width', [-1, 0, 0], '#5aa9ff', 'Width'],
+        ['depth', [0, 0, 1], '#6fd38a', 'Depth'], ['depth', [0, 0, -1], '#6fd38a', 'Depth'],
+        ['WallH', [0, 1, 0], '#ffb347', 'Wall height'], ['RoofH', [0, 1, 0], '#ff8a5a', 'Roof height'],
+    ] as const) {
+        const material = new MeshBasicMaterial({color, depthTest: false, transparent: true, opacity: 0.9})
+        const arrow = new Object3D()
+        const shaft = new Mesh(shaftGeometry, material), head = new Mesh(headGeometry, material), grab = new Mesh(grabGeometry, grabMaterial)
+        for (const m of [shaft, head]) m.renderOrder = 999
+        arrow.add(shaft, head, grab)
+        const d = new Vector3(...dir)
+        arrow.quaternion.setFromUnitVectors(UP, d)
+        gizmo.add(arrow)
+        handles.push({arrow, grab, material, param, dir: d, double: param === 'width' || param === 'depth', label})
     }
 
-    /** The lot's box and the handles at the current values */
+    /** The lot's box and the arrows at the current values */
     function updateGizmo() {
         const w = params.width ?? 14, d = params.depth ?? 12, wall = plinth + (params.WallH ?? 2.6), ridge = wall + (params.RoofH ?? 3.3)
-        const x = w / 2, z = d / 2, y0 = 0, y1 = ridge
+        const x = w / 2, z = d / 2, y0 = 0, y1 = ridge, mid = Math.min(wall, plinth + 1.2)
         const c = [[-x, y0, -z], [x, y0, -z], [x, y0, z], [-x, y0, z], [-x, y1, -z], [x, y1, -z], [x, y1, z], [-x, y1, z]]
         const e = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7]
         box.geometry.setAttribute('position', new Float32BufferAttribute(e.flatMap(i => c[i]), 3))
         box.geometry.computeBoundingSphere()
         for (const h of handles) {
-            if (h.axis === 'x') {
-                h.mesh.position.set(h.sign * x, ridge / 2, 0)
-                h.mesh.scale.set(d, ridge, 1)
-            } else if (h.axis === 'z') {
-                h.mesh.position.set(0, ridge / 2, h.sign * z)
-                h.mesh.scale.set(w, ridge, 1)
-            } else if (h.param === 'WallH') h.mesh.position.set(x, wall, z)
-            else h.mesh.position.set(0, ridge, 0)
+            if (h.param === 'width') h.arrow.position.set(h.dir.x * x, mid, 0)
+            else if (h.param === 'depth') h.arrow.position.set(0, mid, h.dir.z * z)
+            else if (h.param === 'WallH') h.arrow.position.set(x * 0.55, wall, z)
+            else h.arrow.position.set(0, ridge, 0)
         }
         viewer.setDirty()
     }
 
-    // ── Dragging
-    const raycaster = new Raycaster(), pointer = new Vector2(), hit = new Vector3()
+    // ── Dragging: along the arrow as it appears on screen; the drag's pixels become metres by the arrow's own
+    // projected length, the same from any angle
+    const raycaster = new Raycaster(), pointer = new Vector2()
     const camera = viewer.scene.mainCamera
     const controls = camera.controls as any
-    let drag: {handle: Handle, plane: Plane} | undefined
+    /** the arrows' size on screen: their scale follows their distance from the camera */
+    const ARROW = 0.11
+    viewer.addEventListener('preFrame', () => {
+        for (const h of handles) h.arrow.scale.setScalar(camera.position.distanceTo(h.arrow.position) * ARROW * (h === hover || h === drag?.handle ? 1.25 : 1))
+    })
+    let drag: {handle: Handle, start: [number, number], from: number, screenDir: [number, number], pxPerMetre: number} | undefined
     let hover: Handle | undefined
     const label = document.createElement('div')
     label.id = 'edit-label'
@@ -200,50 +210,48 @@ async function init() {
     }
     function handleAt(e: PointerEvent): Handle | undefined {
         pick(e)
-        // the knobs before the faces: they sit on the faces' edges
-        const hits = raycaster.intersectObjects(handles.map(h => h.mesh), false)
-        hits.sort((a, b) => Number((b.object as Mesh).geometry.type === 'SphereGeometry') - Number((a.object as Mesh).geometry.type === 'SphereGeometry'))
-        return hits[0] && handles.find(h => h.mesh === hits[0].object)
+        const hit = raycaster.intersectObjects(handles.map(h => h.grab), false)[0]
+        return hit && handles.find(h => h.grab === hit.object)
+    }
+    /** a world point's position on the canvas, in pixels */
+    function toScreen(v: Vector3): [number, number] {
+        const rect = viewer.canvas.getBoundingClientRect(), q = v.clone().project(camera)
+        return [(q.x + 1) / 2 * rect.width, (1 - q.y) / 2 * rect.height]
     }
     function setHover(h?: Handle) {
         if (hover === h) return
-        if (hover && hover.axis !== 'y') (hover.mesh.material as MeshBasicMaterial).opacity = 0.06
         hover = h
-        if (hover && hover.axis !== 'y') (hover.mesh.material as MeshBasicMaterial).opacity = 0.22
-        viewer.canvas.style.cursor = hover ? (hover.axis === 'y' ? 'ns-resize' : 'ew-resize') : ''
+        for (const x of handles) x.material.opacity = x === hover ? 1 : 0.9
+        lineMaterial.opacity = hover ? 0.85 : 0.35
+        viewer.canvas.style.cursor = hover ? 'grab' : ''
         viewer.setDirty()
     }
     viewer.canvas.addEventListener('pointerdown', e => {
         const h = handleAt(e)
         if (!h) return
-        // a horizontal drag moves on the ground's plane at the handle; a vertical one on an upright plane facing the camera
-        const point = h.mesh.getWorldPosition(new Vector3())
-        let normal: Vector3
-        if (h.axis === 'y') normal = new Vector3().subVectors(camera.position, point).setY(0).normalize()
-        else normal = new Vector3(0, 1, 0)
-        drag = {handle: h, plane: new Plane().setFromNormalAndCoplanarPoint(normal, point)}
+        const a = toScreen(h.arrow.position), b = toScreen(h.arrow.position.clone().add(h.dir))
+        const sx = b[0] - a[0], sy = b[1] - a[1], len = Math.hypot(sx, sy) || 1
+        drag = {handle: h, start: [e.clientX, e.clientY], from: params[h.param], screenDir: [sx / len, sy / len], pxPerMetre: len}
         if (controls) controls.enabled = false
         viewer.canvas.setPointerCapture(e.pointerId)
+        viewer.canvas.style.cursor = 'grabbing'
+        lineMaterial.opacity = 0.9
         if (state.mode === 'boxes' && boxes && detailed) { boxes.visible = true; detailed.visible = false }
         e.preventDefault()
     })
     viewer.canvas.addEventListener('pointermove', e => {
         if (!drag) { setHover(handleAt(e)); return }
-        pick(e)
-        if (!raycaster.ray.intersectPlane(drag.plane, hit)) return
-        const {param, axis} = drag.handle
-        let v: number
-        if (axis === 'x') v = 2 * Math.abs(hit.x)
-        else if (axis === 'z') v = 2 * Math.abs(hit.z)
-        else if (param === 'WallH') v = hit.y - plinth
-        else v = hit.y - plinth - (params.WallH ?? 0)
-        v = snap(param, v)
+        const {handle, start, from, screenDir, pxPerMetre} = drag
+        const metres = ((e.clientX - start[0]) * screenDir[0] + (e.clientY - start[1]) * screenDir[1]) / pxPerMetre
+        // a side face moves by the drag, the opposite one mirrors it: the width or depth grows by twice the drag
+        const v = snap(handle.param, from + metres * (handle.double ? 2 : 1))
         label.style.display = 'block'
-        label.style.left = e.clientX + 14 + 'px'
-        label.style.top = e.clientY + 14 + 'px'
-        label.textContent = `${drag.handle.label} ${v} m`
-        if (v === params[param]) return
-        params[param] = v
+        label.style.left = e.clientX + 16 + 'px'
+        label.style.top = e.clientY + 16 + 'px'
+        const p = specs[handle.param]
+        label.textContent = `${handle.label} ${v} m` + (p?.min !== undefined ? `  (${p.min}–${p.max})` : '')
+        if (v === params[handle.param]) return
+        params[handle.param] = v
         updateGizmo()
         renderPills()
         if (state.mode === 'boxes') rebuildBoxes()
@@ -254,6 +262,8 @@ async function init() {
         drag = undefined
         label.style.display = 'none'
         if (controls) controls.enabled = true
+        viewer.canvas.style.cursor = ''
+        lineMaterial.opacity = 0.35
         await rebuildDetailed()
         if (boxes && detailed) { boxes.visible = false; detailed.visible = true }
         viewer.setDirty()
@@ -266,7 +276,7 @@ async function init() {
     panel.id = 'edit-panel'
     panel.innerHTML = `
         <h1>Edit by dragging</h1>
-        <p>Drag a side of the box for the width or depth, the orange knobs for the wall and roof heights, and the pills below for the rest.</p>
+        <p>Pull the arrows: blue for the width, green for the depth, orange for the wall and roof heights. Drag anywhere else to turn the view; the pills below set the rest.</p>
         <label>Grammar <select id="ge-grammar">${Object.entries(NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         <label>While dragging <select id="ge-mode"><option value="boxes">Derived boxes, live</option><option value="detailed">Detailed, a few times a second</option><option value="outline">Outline only</option></select></label>
         <div id="ge-pills"></div>
