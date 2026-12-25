@@ -1441,6 +1441,50 @@
    ],
    [
     "uses",
+    "threepipe/peaks-barn-and-silo"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-coin-and-fuel-can"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-dune-buggy"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-fences-hay-rocks-rails"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-jeep"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-mine-headframe"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-monster-truck"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-oil-storage-tank"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-plank-bridge"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-stylised-trees"
+   ],
+   [
+    "uses",
+    "threepipe/peaks-tractor"
+   ],
+   [
+    "uses",
     "threepipe/pumpjack"
    ],
    [
@@ -1540,6 +1584,12 @@
    [
     "uses",
     "threepipe/wreck-water_normal_gl-ci6vrefn"
+   ]
+  ],
+  "motionbricks-park": [
+   [
+    "uses",
+    "threepipe/soma-mannequin"
    ]
   ],
   "motionbricks-playground": [

@@ -58,11 +58,7 @@
      "size": 9336
     }
    },
-   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/arkanoid.app.json",
-   "link": true,
-   "fetch": false,
-   "format": "json",
-   "size": 9336
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/arkanoid.app.json"
   },
   {
    "source": "threejs",
@@ -121,11 +117,7 @@
      "size": 6143
     }
    },
-   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/camera.app.json",
-   "link": true,
-   "fetch": false,
-   "format": "json",
-   "size": 6143
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/camera.app.json"
   },
   {
    "source": "threejs",
@@ -183,11 +175,7 @@
      "size": 3879
     }
    },
-   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/particles.app.json",
-   "link": true,
-   "fetch": false,
-   "format": "json",
-   "size": 3879
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/particles.app.json"
   },
   {
    "source": "threejs",
@@ -246,11 +234,7 @@
      "size": 5689
     }
    },
-   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/pong.app.json",
-   "link": true,
-   "fetch": false,
-   "format": "json",
-   "size": 5689
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/pong.app.json"
   },
   {
    "source": "threejs",
@@ -309,11 +293,7 @@
      "size": 2263
     }
    },
-   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/shaders.app.json",
-   "link": true,
-   "fetch": false,
-   "format": "json",
-   "size": 2263
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/shaders.app.json"
   }
  ]
 }

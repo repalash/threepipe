@@ -15,6 +15,8 @@ const COMMANDS = {
     'hevc-batch': ['hevc-batch.mjs', 'make the Safari videos (HEVC with alpha) of rendered assets on a Mac, in batches'],
     'rocketbox': ['rocketbox/rocketbox.mjs', 'build the Microsoft Rocketbox assets (avatars, animals, clips) and their rows'],
     'rocketbox-check': ['rocketbox/check-rocketbox.mjs', 'load the Rocketbox files in Node and check them (skins, LODs, clips on every avatar)'],
+    'stage-exports': ['page-assets/stage-exports.mjs', 'stage the code-built models\' GLB exports (export-peaks, export-soma) as a/ folders, their URLs in exports.json'],
+    'previews-from-catalog': ['previews-from-catalog.mjs', 'fetch the previews the catalog has of a rebuild\'s rows into its folders (a rebuild made where their render isn\'t)'],
     'upload': ['upload-folders.mjs', 'upload a build\'s copied files (a/ folders) and previews (p/samples/) to threepipe cloud'],
     'insert': ['insert-catalog.mjs', 'write catalog.json\'s rows (files, tags, parts, links) to a catalog, local or remote'],
     'migrate-schema': ['migrate-schema.mjs', 'convert the catalog\'s rows of before 2026-12-10 to the current schema (the deploy\'s migration)'],
@@ -23,6 +25,8 @@ const COMMANDS = {
     'patch-ambientcg': ['patch-ambientcg-files.mjs', 'add ambientCG\'s single files to rows already in the tables (new builds have them)'],
     'patch-material-parts': ['patch-material-parts.mjs', 'give the materials in the tables their maps as parts (thumbnails uploaded, then the rows written)'],
     'migrate-authors': ['migrate-authors.mjs', 'rewrite rows\' authors as objects (new builds write objects)'],
+    'export-peaks': ['page-assets/exports/export-peaks.mjs', 'export the Peaks game\'s code-built models (cars, landmarks, trees, props) as GLBs from a threepipe-webgi checkout'],
+    'export-soma': ['page-assets/exports/export-soma.mjs', 'export the SOMA wooden mannequin of three-motionbricks (its joint hierarchy, rest pose) as a GLB from a checkout'],
 }
 
 const [command, ...args] = process.argv.slice(2)

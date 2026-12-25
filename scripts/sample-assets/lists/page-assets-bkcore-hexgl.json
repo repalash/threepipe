@@ -56,11 +56,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/ships/feisar/feisar.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 1083773,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/diffuse.jpg",
@@ -137,11 +133,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/booster/booster.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 451087,
-   "alt_files": [
+   "other_files": [
     {
      "format": "png",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/booster/booster.png",
@@ -211,11 +203,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/track.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 2225921,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/diffuse.jpg",
@@ -292,11 +280,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/scrapers1.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 525728,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers1/diffuse.jpg",
@@ -373,11 +357,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/scrapers2.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 397542,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers2/diffuse.jpg",
@@ -454,11 +434,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/start.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 278820,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/start/diffuse.jpg",
@@ -535,11 +511,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/startbanner.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 33952,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/start/start.jpg",
@@ -602,11 +574,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/bonus/base/base.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 275211,
-   "alt_files": [
+   "other_files": [
     {
      "format": "jpg",
      "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/bonus/base/diffuse.jpg",
@@ -681,11 +649,7 @@
      "size": 15257
     }
    },
-   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/bonus/speed.js",
-   "link": true,
-   "fetch": false,
-   "format": "js",
-   "size": 15257
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/bonus/speed.js"
   },
   {
    "source": "bkcore",

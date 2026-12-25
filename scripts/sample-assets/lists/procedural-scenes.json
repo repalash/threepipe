@@ -1,5 +1,5 @@
 {
- "about": "threepipe's procedural scenes (threepipe-webgi's SSGI worlds, baked GLB with their recipe). Licence and credit: MIT (Palash's works, 2026-12-25; CC BY 4.0 before), threepipe. Source threepipe, folder scenes; each scene is a model with the tag world, the gallery a page (2026-12-10: a kind is the viewer). On hold while the models are done.",
+ "about": "threepipe's procedural scenes (threepipe-webgi's SSGI worlds, baked GLB with their recipe). Licence and credit: MIT (Palash's works, 2026-12-25; CC BY 4.0 before), threepipe. Source threepipe, folder webgi-worlds (the previews the rows have); each scene is a model with the tag world, the gallery a page (2026-12-10: a kind is the viewer). On hold while the models are done.",
  "tag": "procedural",
  "assets": [
   {
@@ -23,7 +23,7 @@
  "source": "threepipe",
  "folders": {
   "webgi-props": "models",
-  "webgi-worlds": "scenes"
+  "webgi-worlds": "webgi-worlds"
  },
  "relations": {
   "worlds": [

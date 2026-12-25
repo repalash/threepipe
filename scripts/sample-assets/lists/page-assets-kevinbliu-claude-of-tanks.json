@@ -62,11 +62,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
-   "link": true,
-   "fetch": false,
-   "format": "gz",
-   "size": 190712,
-   "alt_files": [
+   "other_files": [
     {
      "format": "json",
      "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
@@ -137,11 +133,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
-   "link": true,
-   "fetch": false,
-   "format": "gz",
-   "size": 190712,
-   "alt_files": [
+   "other_files": [
     {
      "format": "json",
      "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
@@ -212,11 +204,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
-   "link": true,
-   "fetch": false,
-   "format": "gz",
-   "size": 190712,
-   "alt_files": [
+   "other_files": [
     {
      "format": "json",
      "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
@@ -286,11 +274,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
-   "link": true,
-   "fetch": false,
-   "format": "gz",
-   "size": 190712,
-   "alt_files": [
+   "other_files": [
     {
      "format": "json",
      "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",

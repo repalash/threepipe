@@ -6119,6 +6119,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-ashlar.jpg",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-ashlar.jpg",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/orm-ashlar.jpg",
@@ -6178,6 +6179,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-paint.jpg",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-paint.jpg",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/orm-paint.jpg",
@@ -6237,6 +6239,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-statue.jpg",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-statue.jpg",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/orm-statue.jpg",
@@ -6296,6 +6299,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-travertine.jpg",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-travertine.jpg",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/orm-travertine.jpg",
@@ -6355,6 +6359,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-window.jpg",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-window.jpg",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/orm-window.jpg",
@@ -6414,6 +6419,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-wrought.jpg",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/normal-wrought.jpg",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/models/surfaces/orm-wrought.jpg",
@@ -6474,6 +6480,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/covers/albedo.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/covers/albedo.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/covers/normal.webp",
@@ -6533,6 +6540,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-0-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-0-relief-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-0-relief-rough.webp",
@@ -6615,6 +6623,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-1-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-1-relief-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-1-relief-rough.webp",
@@ -6697,6 +6706,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-2-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-2-relief-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-2-relief-rough.webp",
@@ -6780,6 +6790,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-belle-epoque-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-belle-epoque-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-belle-epoque-relief-rough.webp",
@@ -6862,6 +6873,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-brick-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-brick-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-brick-relief-rough.webp",
@@ -7058,6 +7070,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-interwar-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-interwar-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-interwar-rough.webp",
@@ -7117,6 +7130,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-ironwork-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-ironwork-normal.webp",
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-ironwork.webp"
@@ -7175,6 +7189,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-neutral-retail-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-neutral-retail-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-neutral-retail-rough.webp",
@@ -7234,6 +7249,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-old-paris-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-old-paris-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-old-paris-relief-rough.webp",
@@ -7316,6 +7332,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-photo-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-photo-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-photo-relief-rough.webp",
@@ -7398,6 +7415,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-plaster-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-plaster-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-plaster-relief-rough.webp",
@@ -7480,6 +7498,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-postwar-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-postwar-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-postwar-rough.webp",
@@ -7539,6 +7558,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-saint-louis-limestone-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-saint-louis-limestone-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-saint-louis-limestone-relief-rough.webp",
@@ -7678,6 +7698,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-studio-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-studio-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-studio-rough.webp",
@@ -7794,6 +7815,7 @@
      "files": 6
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-tower-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-tower-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/facade-tower-relief-rough.webp",
@@ -7876,6 +7898,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/limestone-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/limestone-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/limestone-nor_gl.webp",
@@ -7943,6 +7966,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/plane-bark-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/plane-bark-normal.webp",
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/plane-bark.webp"
@@ -8008,6 +8032,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/ridged-bark-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/ridged-bark-normal.webp",
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/ridged-bark.webp"
@@ -8293,6 +8318,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/bank-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/bank-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/bank-normal.webp",
@@ -8352,6 +8378,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/civic-granite-finish.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/civic-granite-finish.webp"
    },
@@ -8475,6 +8502,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/court-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/court-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/court-rough.webp"
@@ -8533,6 +8561,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/dressed-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/dressed-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/dressed-normal.webp",
@@ -8592,6 +8621,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/fan-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/fan-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/fan-normal.webp"
@@ -8659,6 +8689,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/footway-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/footway-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/footway-normal.webp",
@@ -8831,6 +8862,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/iron-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/iron-normal.webp",
     "roughness": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/iron-rough.webp"
@@ -8889,6 +8921,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/kerb-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/kerb-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/kerb-normal.webp",
@@ -9005,6 +9038,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/louvre-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/louvre-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/louvre-normal.webp"
@@ -9072,6 +9106,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/parvis-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/parvis-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/parvis-normal.webp"
@@ -9253,6 +9288,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/road-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/road-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/road-normal.webp",
@@ -9369,6 +9405,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/setts-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/setts-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/setts-normal.webp"
@@ -9493,6 +9530,7 @@
      "files": 4
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/square-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/square-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/square-normal.webp",
@@ -9561,6 +9599,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/tactile-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/tactile-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/tactile-normal.webp"
@@ -9628,6 +9667,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/wood-diff.webp",
    "maps": {
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/wood-diff.webp",
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/street/wood-normal.webp",
@@ -9809,6 +9849,7 @@
      "files": 2
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/tree-sprays-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/tree-sprays-normal.webp",
     "color": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/tree-sprays.webp"
@@ -9866,6 +9907,7 @@
      "files": 3
     }
    },
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/zinc-normal.webp",
    "maps": {
     "normal": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/zinc-normal.webp",
     "ao": "https://paris-atlas-street-explorer.openai.chatgpt.site/surfaces/zinc-orm.webp",

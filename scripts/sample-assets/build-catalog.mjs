@@ -1536,8 +1536,10 @@ async function* lists() {
                 links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
+                // a GLB whose images are files next to it (`files`): copied with them, as a glTF's
+                ...(a.files?.length && /\.glb$/i.test(file) ? {several: true} : {}),
                 // a texture is its own image: its thumbnail is made from it (sourceThumbnail)
-                ...(a.kind === 'texture' ? {images: [{file, label: 'the texture'}], sourceThumb: true} : {}),
+                ...(a.kind === 'texture' && /\.(jpe?g|png|webp|avif|gif|tiff?)$/i.test(file) ? {images: [{file, label: 'the texture'}], sourceThumb: true} : {}),
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
                 link: a.link ? a.url : undefined,
                 // `wip`, `broken`, `hidden`: why (metadata.<status>, which sets the row's status)

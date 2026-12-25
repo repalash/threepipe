@@ -57,7 +57,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-empty.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-empty.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-empty.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -115,7 +118,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-forest.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-forest.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-forest.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -173,7 +179,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-tents.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-tents.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-tents.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -231,7 +240,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-bump.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-bump.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-bump.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -289,7 +301,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-corner.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-corner.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-corner.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -347,7 +362,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-finish.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-finish.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-finish.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -405,7 +423,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-straight.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-straight.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-straight.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -463,7 +484,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-tents.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-tents.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-tents.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -521,7 +545,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-green.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-green.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-green.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -579,7 +606,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-purple.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-purple.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-purple.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -637,7 +667,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-red.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-red.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-red.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   },
   {
    "source": "kenney",
@@ -695,7 +728,10 @@
     },
     "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-yellow.glb"
    },
-   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-yellow.glb"
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-yellow.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
   }
  ]
 }

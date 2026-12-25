@@ -275,6 +275,26 @@ async function originRow(o) {
     return {...base, source: slug(host.split('.').slice(-2, -1)[0]), name: slug(parts.join('-') || host), resource: 'asset-pack'}
 }
 
+/** The external files a GLB names (images and buffers that aren't in it or data: URIs), from its JSON chunk (range reads, cached) */
+async function glbUris(url) {
+    const file = path.join(args.cache, 'glb-' + crypto.createHash('sha256').update(url).digest('hex').slice(0, 20) + '.json')
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'))
+    let uris = []
+    try {
+        // a host that ignores the range sends the whole file (200, not 206): the chunk is read from it
+        const first = await fetch(url, {headers: {...UA, range: 'bytes=0-19'}})
+        const head = Buffer.from(await first.arrayBuffer())
+        if (head.readUInt32LE(0) === 0x46546c67) {
+            const length = head.readUInt32LE(12)
+            const body = first.status === 206 ? Buffer.from(await (await fetch(url, {headers: {...UA, range: `bytes=20-${19 + length}`}})).arrayBuffer()) : head.subarray(20)
+            const json = JSON.parse(body.subarray(0, length).toString('utf8'))
+            uris = [...json.images ?? [], ...json.buffers ?? []].map(x => x.uri).filter(u => u && !/^data:/.test(u)).map(decodeURIComponent)
+        }
+    } catch { /* not a GLB we can read: none */ }
+    fs.writeFileSync(file, JSON.stringify(uris))
+    return uris
+}
+
 // ---- convert ----
 
 const groups = new Map() // group → {entries: [], page, stats}
@@ -497,7 +517,7 @@ for (let r of inventory) {
     const main = files[mainIndex]
     const others = files.filter((_, i) => i !== mainIndex)
     const dirOf = u => stripQuery(u).replace(/[^/]*$/, '')
-    const hold = r.copy_allowed && !custom
+    const hold = r.copy_allowed && !isPacked(r) // a custom format we may hold is copied too (wip); a packed or sealed file never
 
     // a material of map images: a threepipe material file of them (copied maps, or the source's where they are)
     if (kind === 'material' && files.every(f => /^(jpg|png|webp|ktx2|avif)$/.test(f.format ?? extOf(f.url) ?? ''))) {
@@ -514,7 +534,7 @@ for (let r of inventory) {
         }
         if (!Object.keys(maps).length) problems.push(`${g}: ${r.label}: no map role in ${files.map(f => f.url.split('/').pop()).join(', ')}`)
         const dx = /(_dx|nor_dx|normaldx)/i.test(maps.normal ?? '')
-        group(g).entries.push({...common, maps, ...dx ? {normal_dx: true} : {}, ...hold && !onOurHost ? {} : {link: true},
+        group(g).entries.push({...common, url: main.url, maps, ...dx ? {normal_dx: true} : {}, ...hold && !onOurHost ? {} : {link: true},
             ...alt.length ? {alt_files: altFiles(alt, extOf(main.url))} : {}})
         addUse(ctx.page, key, r)
         count(g, hold && !onOurHost ? 'row:copy-maps' : 'row:link-maps')
@@ -524,6 +544,8 @@ for (let r of inventory) {
     if (hold && !onOurHost) {
         // copied: the files next to a glTF/OBJ are its parts; any other file of the asset is linked where it is
         const sidecars = MULTI.has(format) ? others.filter(f => stripQuery(f.url).startsWith(dirOf(main.url))) : []
+        // a GLB whose images are files next to it (FM1's optimised props): those files, from its JSON chunk
+        if (format === 'glb') for (const uri of await glbUris(main.url)) if (!sidecars.some(f => f.url.endsWith('/' + uri))) sidecars.push({url: new URL(uri, main.url).href})
         const alt = others.filter(f => !sidecars.includes(f))
         const entry = {...common, url: main.url, ...sidecars.length ? {files: sidecars.map(f => decodeURIComponent(stripQuery(f.url).slice(dirOf(main.url).length)))} : {},
             ...alt.length ? {other_files: altFiles(alt, extOf(main.url) ?? format)} : {}}

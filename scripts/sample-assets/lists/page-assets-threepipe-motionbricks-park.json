@@ -1,0 +1,213 @@
+{
+ "about": "The assets of threepipe-motionbricks-park (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "soma-mannequin",
+   "label": "SOMA wooden mannequin",
+   "kind": "model",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://repalash.com/three-motionbricks/park/",
+   "tags": [
+    "character",
+    "mannequin",
+    "rigged",
+    "procedural",
+    "exported"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "nvidia/motionbricks-soma_base_skel_minimal_no_root"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/three-motionbricks/blob/main/README.md#licenses",
+       "says": "The code is Apache 2.0."
+      },
+      {
+       "url": "https://github.com/NVlabs/motionbricks/blob/main/LICENSE",
+       "says": "NVIDIA's contributions to the following rig assets are licensed under the Apache License, Version 2.0, above: motionbricks/assets/human/soma_base_skel_minimal_no_root.usd ... The SOMA asset is adapted from the minimal rig in NVIDIA SOMA Retargeter."
+      }
+     ],
+     "note": "the mannequin's geometry is ours (capsules, spheres, boxes in src/SOMAMannequin.ts); its skeleton (77 joints, rest transforms in src/SOMASkeleton.ts) is extracted from NVIDIA's USD (Apache-2.0 rig asset). Its motion is generated at runtime by NVIDIA's SOMA MotionBricks ONNX model (NVIDIA Open Model Agreement) and is not part of the mannequin.. owner's decision 2026-12-25: Apache-2.0, NVIDIA's SOMA rig (motionbricks LICENSE, NVIDIA RIG ASSETS)"
+    },
+    "page": "threepipe/motionbricks-park",
+    "origin": {
+     "url": "https://github.com/NVlabs/motionbricks/blob/main/motionbricks/assets/human/soma_base_skel_minimal_no_root.usd",
+     "maker": "NVIDIA (adapted from the minimal rig in NVIDIA SOMA Retargeter)",
+     "license": "Apache-2.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Built in code at runtime (src/SOMAMannequin.ts on the skeleton of src/SOMASkeleton.ts): no file. The park page loads no 3D file at all (network: only the SOMA ONNX model, soma-model/graph.onnx + 14 weights.q8.* parts ~170 MB, under the NVIDIA Open Model Agreement: a model, not a catalog asset). A row needs a GLB export (rigged, rest pose)."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/three-motionbricks",
+      "private": false,
+      "commit": "0dfe1929dc513a636643422420fe53a0646e4a1f",
+      "dirty": false,
+      "file": "src/SOMAMannequin.ts (src/SOMASkeleton.ts)",
+      "function": "new SOMAMannequin() (defaults)",
+      "params": {
+       "joints": 77,
+       "jointNames": [
+        "Hips",
+        "Spine1",
+        "Spine2",
+        "Chest",
+        "Neck1",
+        "Neck2",
+        "Head",
+        "HeadEnd",
+        "Jaw",
+        "LeftEye",
+        "RightEye",
+        "LeftShoulder",
+        "LeftArm",
+        "LeftForeArm",
+        "LeftHand",
+        "LeftHandThumb1",
+        "LeftHandThumb2",
+        "LeftHandThumb3",
+        "LeftHandThumbEnd",
+        "LeftHandIndex1",
+        "LeftHandIndex2",
+        "LeftHandIndex3",
+        "LeftHandIndex4",
+        "LeftHandIndexEnd",
+        "LeftHandMiddle1",
+        "LeftHandMiddle2",
+        "LeftHandMiddle3",
+        "LeftHandMiddle4",
+        "LeftHandMiddleEnd",
+        "LeftHandRing1",
+        "LeftHandRing2",
+        "LeftHandRing3",
+        "LeftHandRing4",
+        "LeftHandRingEnd",
+        "LeftHandPinky1",
+        "LeftHandPinky2",
+        "LeftHandPinky3",
+        "LeftHandPinky4",
+        "LeftHandPinkyEnd",
+        "RightShoulder",
+        "RightArm",
+        "RightForeArm",
+        "RightHand",
+        "RightHandThumb1",
+        "RightHandThumb2",
+        "RightHandThumb3",
+        "RightHandThumbEnd",
+        "RightHandIndex1",
+        "RightHandIndex2",
+        "RightHandIndex3",
+        "RightHandIndex4",
+        "RightHandIndexEnd",
+        "RightHandMiddle1",
+        "RightHandMiddle2",
+        "RightHandMiddle3",
+        "RightHandMiddle4",
+        "RightHandMiddleEnd",
+        "RightHandRing1",
+        "RightHandRing2",
+        "RightHandRing3",
+        "RightHandRing4",
+        "RightHandRingEnd",
+        "RightHandPinky1",
+        "RightHandPinky2",
+        "RightHandPinky3",
+        "RightHandPinky4",
+        "RightHandPinkyEnd",
+        "LeftLeg",
+        "LeftShin",
+        "LeftFoot",
+        "LeftToeBase",
+        "LeftToeEnd",
+        "RightLeg",
+        "RightShin",
+        "RightFoot",
+        "RightToeBase",
+        "RightToeEnd"
+       ],
+       "pose": "referencePose() (SOMA_SKELETON.reference)",
+       "options": "defaults (shadows on)",
+       "materials": [
+        {
+         "type": "MeshStandardMaterial",
+         "color": "#f4f2ee",
+         "roughness": 0.55
+        },
+        {
+         "type": "MeshStandardMaterial",
+         "color": "#16171a",
+         "roughness": 0.45
+        }
+       ],
+       "parts": [
+        "Head: SphereGeometry",
+        "Neck1: CapsuleGeometry",
+        "LeftHand: BoxGeometry",
+        "LeftForeArm: CapsuleGeometry",
+        "LeftForeArm: SphereGeometry",
+        "LeftArm: CapsuleGeometry",
+        "LeftArm: SphereGeometry",
+        "LeftShoulder: CapsuleGeometry",
+        "RightHand: BoxGeometry",
+        "RightForeArm: CapsuleGeometry",
+        "RightForeArm: SphereGeometry",
+        "RightArm: CapsuleGeometry",
+        "RightArm: SphereGeometry",
+        "RightShoulder: CapsuleGeometry",
+        "Chest: CapsuleGeometry",
+        "Spine2: CapsuleGeometry",
+        "Spine1: CapsuleGeometry",
+        "LeftFoot: BoxGeometry",
+        "LeftShin: CapsuleGeometry",
+        "LeftShin: SphereGeometry",
+        "LeftLeg: CapsuleGeometry",
+        "LeftLeg: SphereGeometry",
+        "RightFoot: BoxGeometry",
+        "RightShin: CapsuleGeometry",
+        "RightShin: SphereGeometry",
+        "RightLeg: CapsuleGeometry",
+        "RightLeg: SphereGeometry",
+        "Hips: CapsuleGeometry"
+       ]
+      }
+     },
+     "notes": [
+      "Rigid, not skinned: as SOMAMannequin builds it, one node per joint of NVIDIA's SOMA skeleton (77 joints, named as in soma_base_skel_minimal_no_root.usd: Hips, Spine1 ... RightToeEnd) in a parent hierarchy, with the capsules, spheres and boxes parented to the joints they follow. Rotating a joint node poses the figure; there is no glTF skin (no bones, no weights), so engines see a node hierarchy rather than a skeleton.",
+      "In the SOMA reference pose (SOMA_SKELETON.reference, the pose the parts are built in), the root (Hips) at its reference height; Y up, metres, facing +Z as in SOMA model space. The park shows it animated by the MotionBricks model (its rest pose is SOMA_BRICKS.rest[0]); no animation is in the file.",
+      "Two MeshStandardMaterials as the code makes them (body #f4f2ee roughness 0.55, joints/hands/feet #16171a roughness 0.45), exported as glTF PBR."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/4b4b4d72762c998a/soma-mannequin.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (src/SOMAMannequin.ts (src/SOMASkeleton.ts) new SOMAMannequin() (defaults) at 0dfe1929dc513a636643422420fe53a0646e4a1f)"
+  }
+ ]
+}

@@ -199,11 +199,7 @@
     }
    },
    "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback.bin",
-   "link": true,
-   "fetch": false,
-   "format": "bin",
-   "size": 20659225,
-   "alt_files": [
+   "other_files": [
     {
      "format": "json",
      "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback.json",

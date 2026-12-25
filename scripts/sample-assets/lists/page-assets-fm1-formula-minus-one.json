@@ -8701,7 +8701,23 @@
      "size": 1527596
     }
    },
-   "url": "https://fm1.moises.cloud/models/levels/orbita/props/station_v_optimized.glb"
+   "url": "https://fm1.moises.cloud/models/levels/orbita/props/station_v_optimized.glb",
+   "files": [
+    "station_v_optimized_baseColor.webp",
+    "station_v_optimized_baseColor_2.webp",
+    "station_v_optimized_baseColor_3.webp",
+    "station_v_optimized_baseColor_4.webp",
+    "station_v_optimized_baseColor_5.webp",
+    "station_v_optimized_baseColor_6.webp",
+    "station_v_optimized_baseColor_7.webp",
+    "station_v_optimized_baseColor.ktx2",
+    "station_v_optimized_baseColor_2.ktx2",
+    "station_v_optimized_baseColor_3.ktx2",
+    "station_v_optimized_baseColor_4.ktx2",
+    "station_v_optimized_baseColor_5.ktx2",
+    "station_v_optimized_baseColor_6.ktx2",
+    "station_v_optimized_baseColor_7.ktx2"
+   ]
   },
   {
    "source": "fm1",
