@@ -56,7 +56,15 @@ async function load() {
     broken.clear()
     render()
     let folders, err
-    try { folders = ((await api('')).folders || []).filter(f => pathOf(f.path)) } catch (e) {
+    try {
+        // every page (the search and the sorts need them all), newest first
+        folders = []
+        for (let next = ''; next !== null && g === gen;) {
+            const j = await api(next ? '?after=' + encodeURIComponent(next) : '')
+            folders.push(...(j.folders || []).filter(f => pathOf(f.path)))
+            next = j.next ?? null
+        }
+    } catch (e) {
         if (e.message === 'signed out') return
         err = String(e.message || e)
     }

@@ -187,6 +187,8 @@ printf '<!doctype html><title>Demo</title>' > $TMP/index.html
 curl -s -o /dev/null -X POST -H "$AF" -F "index.html=@$TMP/index.html" -F "app.js=@$TMP/a.txt" -F "preview.png=@$TMP/a.txt" -F "gone.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-files/"
 curl -s -o /dev/null -X DELETE -H "$AF" "$A/api/v1/uploads/s/$U-files/gone.txt"
 R=$(curl -s -H "$AF" "$A/api/v1/folders"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin)['folders'];f={x['path']:x for x in d};x=f['s/$U-files'];assert x['owner'] and x['created'] and f['s/$U-share']['owner']=='$U' and not any(p.startswith(('a/','d/')) for p in f)" && ok "staff list the upload folders" || bad "files folders: ${R:0:300}"
+R=$(curl -s -H "$AF" "$A/api/v1/folders?limit=1"); N=$(echo "$R" | j "['next']"); R2=$(curl -s -H "$AF" "$A/api/v1/folders?limit=1&after=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$N")"); python3 -c "import json,sys;a=json.loads(sys.argv[1]);b=json.loads(sys.argv[2]);assert len(a['folders'])==1 and len(b['folders'])==1 and a['folders'][0]['path']!=b['folders'][0]['path'] and a['folders'][0]['created']>=b['folders'][0]['created']" "$R" "$R2" && ok "the folders in pages, newest first" || bad "folders pages: ${R:0:200} ${R2:0:200}"
+[ "$(code -H "$AF" "$A/api/v1/folders?after=nonsense")" = "400" ] && ok "folders: a bad after is 400" || bad "folders bad after"
 R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-files"); echo "$R" | python3 -c "import json,sys;s=json.load(sys.stdin)['summary'];assert s['files']==3 and s['entry']=='index.html' and s['thumb']=='preview.png' and s['kinds']==['page']" && ok "what is in a folder, without its deleted file" || bad "files summary: $R"
 R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-files"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);assert [x['path'] for x in d['files']]==['app.js','index.html','preview.png'] and d['next'] is None and d['files'][1]['url'].endswith('/s/$U-files/index.html')" && ok "the files of a folder" || bad "files list: $R"
 # who made an upload (src/uploads.ts madeBy): the access link through which it came, the agent's own headers; files host never sends them
@@ -833,7 +835,7 @@ echo "$PA" | grep -q '<title>Small · 3D model by e2e author · threepipe catalo
   && echo "$PD" | grep -q '"@type":"DataCatalog"' && echo "$PD" | grep -q "<link rel=\"canonical\" href=\"$A/catalog\">" \
   && echo "$PD" | grep -q '<meta property="og:image" content="https://files.threepipe.org/p/catalog/og.jpg">' && echo "$PD" | grep -q '<meta property="og:video" content="https://files.threepipe.org/p/catalog/og.mp4">' \
   && [ "$(curl -s "$A/catalog?a=$(enc "$S/nothing-here")" | grep -c '"@type":"DataCatalog"')" = "1" ] \
-  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
+  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/robots.txt" | grep -q "^Disallow: /files$" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
   && curl -s "$A/sitemaps/catalog-0.xml" | grep -q "<loc>$A/catalog?a=$S%2Fsmall</loc>" && [ "$(code "$A/sitemaps/catalog-5000.xml")" = "404" ] \
   && ok "catalog SEO: an asset's title, Open Graph and JSON-LD; the catalog's; robots.txt and the sitemap" || bad "catalog SEO: $(echo "$PA" | grep -oE '<title>[^<]*' | head -1)"
 # an asset whose doc isn't text (metadata is free JSON) still has its page; a compound licence gives no one licence URL
