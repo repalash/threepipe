@@ -51,14 +51,14 @@ const LICENSE_CHECK = tool => ({state: 'unchecked', candidates: ['MIT'], evidenc
 ], note: `made with ${TOOLS[tool].name} in Palash's work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence`})
 
 /** The key of ~/.config/threepipe-cloud/.env (never printed) */
-const key = () => /^TP_CLOUD_KEY=(.*)$/m.exec(fs.readFileSync(path.join(os.homedir(), '.config/threepipe-cloud/.env'), 'utf8'))?.[1]?.replace(/["']/g, '').trim()
+const cloudKey = () => /^TP_CLOUD_KEY=(.*)$/m.exec(fs.readFileSync(path.join(os.homedir(), '.config/threepipe-cloud/.env'), 'utf8'))?.[1]?.replace(/["']/g, '').trim()
 async function listing(folder) {
     const file = args.listings && path.join(args.listings, `fl-${folder.replace(/\//g, '_')}.json`)
     if (file && fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'))
     const files = []
     let next
     do {
-        const r = await fetch(`${args.api}/api/v1/folders/list/${folder}${next ? `?cursor=${next}` : ''}`, {headers: {...UA, authorization: `Bearer ${key()}`}})
+        const r = await fetch(`${args.api}/api/v1/folders/list/${folder}${next ? `?cursor=${next}` : ''}`, {headers: {...UA, authorization: `Bearer ${cloudKey()}`}})
         if (!r.ok) throw new Error(`${folder}: the list answers ${r.status}`)
         const d = await r.json()
         files.push(...d.files)
