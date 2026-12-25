@@ -20,7 +20,12 @@ export interface ListedFile {
     size: number
     /** ISO time */
     uploaded: string
+    /** who made it, as recorded at upload (src/uploads.ts madeBy) */
+    by?: MadeBy
 }
+
+/** Who made an upload: the access link it came through and what the uploader said of itself. */
+export interface MadeBy {link?: string, link_name?: string, agent?: string, session?: string, note?: string}
 
 export interface FolderSummary {
     files: number
@@ -36,6 +41,8 @@ export interface FolderSummary {
     thumb?: string
     /** the folder has more files than were read: `files` and `size` are of the ones read */
     more?: boolean
+    /** who made its files: each different link, agent and session once (the notes are on the files), newest first */
+    by?: MadeBy[]
 }
 
 /** Images a browser shows, and that are not too big to load on a page with many cards. */
@@ -93,6 +100,16 @@ export function summarize(files: ListedFile[], more = false): FolderSummary | un
         && (!model || THUMB_NAME.test(baseOf(f.path)) || baseOf(f.path).startsWith(model))),
     f => [THUMB_NAME.test(baseOf(f.path)) ? 0 : 1, depth(f.path), f.size <= THUMB_BYTES_SMALL ? 0 : 1])
 
-    return {files: files.length, size, updated, kinds: KINDS.map(k => k[0]).concat('other').filter(k => kinds.has(k)),
+    // who made it: the newest uploads first, each link, agent and session once
+    const by: MadeBy[] = [], seen = new Set<string>()
+    for (const f of files.slice().sort((a, b) => a.uploaded < b.uploaded ? 1 : -1)) {
+        if (!f.by) continue
+        const who: MadeBy = {...f.by}
+        delete who.note
+        const id = JSON.stringify(who)
+        if (Object.keys(who).length && !seen.has(id)) { seen.add(id); by.push(who) }
+    }
+
+    return {files: files.length, size, updated, ...by.length ? {by} : {}, kinds: KINDS.map(k => k[0]).concat('other').filter(k => kinds.has(k)),
         entry: entry.path, entry_kind: kindOf(entry.path), ...thumb ? {thumb: thumb.path} : {}, ...more ? {more} : {}}
 }

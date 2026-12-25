@@ -27,3 +27,4 @@
 .frow .i { color: var(--muted) }
 .frow > a:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg) }
 .frow .n { color: var(--muted); font-size: 11px }
+.frow .note { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

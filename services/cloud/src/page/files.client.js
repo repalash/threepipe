@@ -197,6 +197,12 @@ function put(target, h) {
 /* ---------- one folder, in the panel ---------- */
 const find = p => (S.folders || []).concat(S.assets, S.linked).find(f => f.path === p)
 const kv = (k, v) => v ? '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>' : ''
+/* who made an upload (src/uploads.ts madeBy): the agent, the access link's name, the session (a link when it is one) */
+const madeBy = b => {
+    const s = b.session ? (/^https:\/\//.test(b.session) ? '<a href="' + esc(b.session) + '" target="_blank" rel="noopener noreferrer">' + esc(b.session) + '</a>' : esc(b.session)) : ''
+    const v = [b.agent, b.link_name && 'link: ' + b.link_name].filter(Boolean).map(esc).concat(s ? [s] : []).join(' · ')
+    return v ? '<div class="kv"><b>Made by</b><span>' + v + '</span></div>' : ''
+}
 function stage(f) {
     const s = f.summary, url = openUrl(f)
     if (S.live) return '<div class="stage"><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock" allow="fullscreen" title="' + esc(titleOf(f)) + '" src="' + esc(url) + '"></iframe></div>'
@@ -216,7 +222,7 @@ function drawPanel() {
         h += '<div class="sec"><div class="sb pad">' + stage(f) + '<div class="acts-row"><a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + icon('open') + 'Open</a>'
             + (EDITOR_FILES.test(s.entry) ? '<a class="btn" href="' + esc(EDITOR + encodeURIComponent(new URL(url, location.href).href)) + '" target="_blank" rel="noopener noreferrer">' + icon('cube') + 'Open in the editor</a>' : '')
             + '<button data-copy="' + esc(new URL(url, location.href).href) + '">' + icon('copy') + 'Copy link</button></div>'
-            + kv('Opens', s.entry) + kv('Files', count(s) + ', ' + bytes(s.size)) + kv('Updated', stamp(s.updated)) + kv('First upload', stamp(f.created)) + kv('Owner', f.owner && '@' + f.owner)
+            + kv('Opens', s.entry) + kv('Files', count(s) + ', ' + bytes(s.size)) + kv('Updated', stamp(s.updated)) + kv('First upload', stamp(f.created)) + kv('Owner', f.owner && '@' + f.owner) + (s.by || []).map(madeBy).join('')
             + (f.path === 's/report' ? '<div class="note">The write-ups in it, with a search of their text: <a href="/findings">Findings</a>.</div>' : '') + '</div></div><div id="pfiles"></div>'
     }
     el('panel').innerHTML = h
@@ -237,7 +243,7 @@ function fileRows(shut) {
     if (!S.files) return '<div class="sec"><div class="sb pad muted">Reading the files…</div></div>'
     const isShot = x => SHOWN_IMAGES.test(x.path) && x.size <= PANEL_IMAGE_BYTES
     const shot = x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '"><img loading="lazy" decoding="async" alt="' + esc(x.path) + '" src="' + esc(x.url) + '"></a>'
-    const line = x => '<div class="frow">' + icon((KINDS[x.kind] || KINDS.other)[1]) + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '">' + esc(x.path) + '</a><span class="n">' + esc(bytes(x.size)) + '</span></div>'
+    const line = x => '<div class="frow">' + icon((KINDS[x.kind] || KINDS.other)[1]) + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '">' + esc(x.path) + '</a>' + (x.by && x.by.note ? '<span class="n note" title="' + esc(x.by.note) + '">' + esc(x.by.note) + '</span>' : '') + '<span class="n">' + esc(bytes(x.size)) + '</span></div>'
     /* a section shows PANEL_ROWS of its files, and as many more with each click */
     const sec = (id, title, list, body) => {
         const shown = S.shown[id] || PANEL_ROWS, left = list.length - shown
