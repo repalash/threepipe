@@ -565,6 +565,7 @@ Many features will be added but the core API will not change significantly in fu
   - [RuntimeGeneratorPlugin](https://threepipe.org/plugin/RuntimeGeneratorPlugin.html) - Load procedural models from generator modules (like the asset catalog's), live: a control per parameter, presets and a seed, saved with their recipe.
   - [ShapeTubeExtrudePlugin](https://threepipe.org/plugin/ShapeTubeExtrudePlugin.html) - Interactive extrusion of flat geometry along a curve path, with configurable cross-sections and multi-material splits.
   - [PathToolPlugin](https://threepipe.org/plugin/PathToolPlugin.html) - Draw and edit 3D paths on the screen, like the vector edit of Figma: drag, add and remove points, and a pen that draws Bezier paths (an editable GeometryGenerator line), with undo.
+  - [HotspotUVPlugin](https://threepipe.org/plugin/HotspotUVPlugin.html) - Automatic UV mapping of every flat face to the best fitting rectangle of a hotspot texture atlas, for edge detail on blockout geometry without unwrapping.
   - [DeviceOrientationControlsPlugin](https://threepipe.org/plugin/DeviceOrientationControlsPlugin.html) - Adds a `controlsMode` to the `mainCamera` for device orientation controls(gyroscope rotation control).
   - [PointerLockControlsPlugin](https://threepipe.org/plugin/PointerLockControlsPlugin.html) - Adds a `controlsMode` to the `mainCamera` for pointer lock controls.
   - [ThreeFirstPersonControlsPlugin](https://threepipe.org/plugin/ThreeFirstPersonControlsPlugin.html) - Adds a `controlsMode` to the `mainCamera` for first person controls from threejs.
