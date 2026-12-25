@@ -112,6 +112,12 @@
   max-width: 100%;
   object-fit: contain;
 }
+.loadingScreenLogoElement svg {
+  height: 5rem;
+}
+.loadingScreenLogoElement .loadingScreenLogoTrack {
+  display: none;
+}
 .loadingScreenLogoImage {
   width: max-content;
   height: max-content;

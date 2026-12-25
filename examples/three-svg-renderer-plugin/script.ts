@@ -22,7 +22,7 @@ async function init() {
         rgbm: false,
         // zPrepass: true,
         tonemap: false,
-        plugins: [GBufferPlugin, PickingPlugin, TransformControlsPlugin, LoadingScreenPlugin], /* TransformControlsPlugin */ // todo: transform controls doesnt work when selected object is in a parent.
+        plugins: [GBufferPlugin, PickingPlugin, TransformControlsPlugin, new LoadingScreenPlugin({preset: 'Paper'})], /* TransformControlsPlugin */ // todo: transform controls doesnt work when selected object is in a parent.
         dropzone: {
             autoAdd: true,
             addOptions: {

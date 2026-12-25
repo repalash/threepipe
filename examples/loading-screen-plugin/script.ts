@@ -8,17 +8,23 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     })
 
-    const loadingScreen = viewer.addPluginSync(new LoadingScreenPlugin())
+    // The look of the logo, and what to change in it. Without a preset, it is the one that fits the background of the scene.
+    // All of them are in the Preset dropdown
+    const loadingScreen = viewer.addPluginSync(new LoadingScreenPlugin({
+        preset: 'Holographic',
+        colors: ['#ff2d78', '#ff8a00', '#ffd500'], // one to three
+        logoMode: '3d', // or 2d, or auto
+    }))
     loadingScreen.loadingTextHeader = 'Loading Helmet 3D Model'
     loadingScreen.errorTextHeader = 'Error Loading Helmet 3D Model'
     loadingScreen.showFileNames = true
     loadingScreen.showProcessStates = true
     loadingScreen.showProgress = true
-    loadingScreen.backgroundOpacity = 0.4 // 0-1
+    loadingScreen.backgroundOpacity = 0.9 // 0-1
     loadingScreen.backgroundBlur = 28 // px
 
-    // The built-in loaders, in the Loader dropdown: Progress bar (the default), Spinner 1, Progress ring, Race track, Handwriting
-    loadingScreen.loader = 'Race track'
+    // The other built-in loaders are in the Loader dropdown: Progress bar, Spinner 1, Progress ring, Race track, Handwriting
+    // loadingScreen.loader = 'Race track'
 
     // Your own loader: html, and css that follows --loading-progress (0 to 1)
     loadingScreen.addLoader({
@@ -35,7 +41,7 @@ async function init() {
     await viewer.load<IObject3D>('https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf')
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
-    // Pick a Loader and press Toggle preview to see it run
+    // Pick a Preset or a Loader and press Toggle preview to see it run
     ui.setupPluginUi(LoadingScreenPlugin, {expanded: true})
 
 }

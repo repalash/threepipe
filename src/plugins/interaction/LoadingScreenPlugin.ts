@@ -1,9 +1,18 @@
 import {createDiv, createStyles, escapeHtml, getOrCall, onChange, parseFileExtension, serialize, timeout} from 'ts-browser-helpers'
 import styles from './LoadingScreenPlugin.css?inline'
-import {LoadingScreenLoader, loadingScreenLoaders} from './loaders'
+import {LoadingScreenLoader, loadingScreenLoaders, LogoPreset, logoPresets} from './loaders'
+import {closestLogoPreset, logoSvg} from './loaders/logo'
 import {uiButton, uiDropdown, uiFolderContainer, uiInput, uiSlider, uiToggle} from 'uiconfig.js'
 import {AAssetManagerProcessStatePlugin} from '../base/AAssetManagerProcessStatePlugin'
 import {ThreeViewer} from '../../viewer'
+import {Color} from 'three'
+
+/** The settings of the {@link LoadingScreenPlugin} that can be passed to its constructor. */
+export type LoadingScreenPluginOptions = Partial<Pick<LoadingScreenPlugin, 'preset' | 'colors' | 'presetFromBackground' | 'logoMode' | 'loader' | 'logoImage' | 'background' | 'textColor' |
+    'backgroundOpacity' | 'backgroundBlur' | 'loadingTextHeader' | 'errorTextHeader' | 'showFileNames' | 'showProcessStates' | 'showProgress' | 'maxFileNames' | 'minimizeOnSceneObjectLoad'>>
+
+// what these settings are when nobody changed them: the preset gives them then
+const defaultBackground = '#ffffff', defaultText = '#222222', defaultOpacity = 0.5, defaultLogo = 'https://threepipe.org/logo.svg'
 
 interface FileRow {name: string, state: string, progress?: number | undefined, group?: boolean}
 
@@ -11,6 +20,13 @@ interface FileRow {name: string, state: string, progress?: number | undefined, g
  * Loading Screen Plugin
  *
  * Shows a configurable loading screen overlay over the canvas.
+ *
+ * The logo on it fills with the progress. Its look is a preset, chosen for the background of the scene, or set one with
+ * optional changes:
+ *
+ * ```typescript
+ * new ThreeViewer({plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#0b3dff', '#2f7bff', '#0a2bb8']})]})
+ * ```
  *
  * @category Plugins
  */
@@ -53,7 +69,54 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
      */
     @uiDropdown('Loader', undefined, (that: LoadingScreenPlugin) => ({children: () => that.spinners.map(s => ({label: s.name, value: s.name}))}))
     @onChange(LoadingScreenPlugin.prototype.refresh)
-    @serialize() loader: string | number = 'Progress bar'
+    @serialize() loader: string | number = 'Logo'
+
+    /**
+     * The look of the logo, and with it the background and the text: a name in {@link logoPresets}. Empty is automatic, see {@link presetFromBackground}.
+     */
+    @uiDropdown('Preset', undefined, {children: [{label: 'Automatic', value: ''}, ...Object.keys(logoPresets).map(value => ({label: value, value}))]})
+    @onChange(LoadingScreenPlugin.prototype.refresh)
+    @serialize() preset = ''
+
+    /**
+     * Without a {@link preset}, use the one that fits the background color of the scene. When off, it is the first preset, on white.
+     */
+    @uiToggle('Preset from background')
+    @onChange(LoadingScreenPlugin.prototype.refresh)
+    @serialize() presetFromBackground = true
+
+    /**
+     * Other colors for the preset, one to three, as hex or any css color.
+     */
+    @onChange(LoadingScreenPlugin.prototype.refresh)
+    @serialize() colors: string[] = []
+
+    /**
+     * Show the logo in 3D, or in 2D as an svg.
+     */
+    @uiDropdown('Logo mode', ['auto', '3d', '2d'].map(value => ({label: value, value})))
+    @onChange(LoadingScreenPlugin.prototype.refresh)
+    @serialize() logoMode: 'auto' | '3d' | '2d' = 'auto'
+
+    get is3D() {
+        return this.logoMode === '3d' || this.logoMode === 'auto' && !globalThis.matchMedia?.('(pointer: coarse)').matches
+    }
+
+    private _look?: LogoPreset
+    /** The preset that is used now, with {@link colors}, {@link background} and {@link textColor} when they are set. */
+    get look(): LogoPreset {
+        return this._look ??= this._getLook()
+    }
+
+    private _getLook(): LogoPreset {
+        const scene = this.presetFromBackground ? this._viewer?.scene.backgroundColor : undefined
+        const set = this.background !== defaultBackground ? this.background : undefined
+        let background = set ?? (scene ? '#' + scene.getHexString() : defaultBackground)
+        let preset = logoPresets[this.preset]
+        if (preset) background = set ?? preset.background
+        else preset = logoPresets[this.presetFromBackground ? closestLogoPreset('#' + new Color(background).getHexString()) : Object.keys(logoPresets)[0]]
+        return {...preset, background, colors: this.colors.length ? this.colors : preset.colors, text: this.textColor !== defaultText ? this.textColor : preset.text}
+    }
 
     @uiInput('Loading text header')
     @onChange(LoadingScreenPlugin.prototype.refresh)
@@ -118,7 +181,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     @uiSlider('Background Opacity', [0, 1])
     @onChange(LoadingScreenPlugin.prototype.refresh)
-    @serialize() backgroundOpacity = 0.5
+    @serialize() backgroundOpacity = defaultOpacity
 
     @uiSlider('Background Blur', [0, 100])
     @onChange(LoadingScreenPlugin.prototype.refresh)
@@ -126,17 +189,18 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     @uiInput('Background Color')
     @onChange(LoadingScreenPlugin.prototype.refresh)
-    @serialize() background = '#ffffff'
+    @serialize() background = defaultBackground
 
     @uiInput('Text Color')
     @onChange(LoadingScreenPlugin.prototype.refresh)
-    @serialize() textColor = '#222222'
+    @serialize() textColor = defaultText
 
     /**
-     * Default logo image shown during loading
+     * Default logo image shown during loading. The threepipe logo is not loaded from this url, it is drawn: see {@link preset}.
+     * With any other image, the loader is the progress bar unless you set another {@link loader}.
      * @default 'https://threepipe.org/logo.svg'
      */
-    static LS_DEFAULT_LOGO = 'https://threepipe.org/logo.svg'
+    static LS_DEFAULT_LOGO = defaultLogo
 
     @uiInput('Logo Image')
     @onChange(LoadingScreenPlugin.prototype.refresh)
@@ -177,8 +241,13 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     filesElement = createDiv({classList: ['loadingScreenFilesElement'], addToBody: false})
     logoElement = createDiv({classList: ['loadingScreenLogoElement'], addToBody: false})
 
-    constructor(container?: HTMLElement) {
-        super('LoadingScreen', container)
+    /**
+     * @param options - settings like the {@link preset}, or the element to add it to
+     * @param container - the element to add it to, by default the container of the viewer
+     */
+    constructor(options: LoadingScreenPluginOptions | HTMLElement = {}, container?: HTMLElement) {
+        const element = 'nodeType' in options ? options : container
+        super('LoadingScreen', element)
         // const popupClose = createDiv({
         //     id: 'assetManagerLoadingScreenClose',
         //     addToBody: false,
@@ -192,6 +261,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         this._mainDiv.prepend(this.loadingElement)
         this._mainDiv.prepend(this.logoElement)
         this._mainDiv.appendChild(this.filesElement)
+        if (options !== element) Object.assign(this, options)
     }
 
     private _isHidden = false
@@ -207,6 +277,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         if (this._isHidden) {
             this._mainDiv.style.display = 'none'
             this._showMainDiv()
+            this._stop()
         }
     }
     async hideWithDelay() {
@@ -322,17 +393,33 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     private _loader?: LoadingScreenLoader
     private _loaderHTML = ''
+    private _stopLoader?: () => void
+    private _stop() {
+        this._stopLoader?.()
+        this._stopLoader = undefined
+    }
+
+    // it is the threepipe logo, which is drawn, and not an image
+    private get _isOwnLogo() {
+        return this.logoImage === defaultLogo
+    }
     protected _updateLoader(text: string) {
-        const loader = this.spinners.find(s => s.name === this.loader) ?? this.spinners[this.loader as number] ?? this.spinners[0]
+        const name = this.loader === 'Logo' && !this._isOwnLogo ? 'Progress bar' : this.loader
+        const loader = this.spinners.find(s => s.name === name) ?? this.spinners[name as number] ?? this.spinners[0]
         if (loader !== this._loader) {
+            this._stop()
             this._loader = loader
             if (this.stylesheetLoader) this.stylesheetLoader.textContent = loader.styles ?? ''
         }
         // compared with the html that was set: update() can change the element
-        const html = typeof loader.html === 'function' ? loader.html(text) : loader.html
-        if (html !== this._loaderHTML) this.loadingElement.innerHTML = this._loaderHTML = html
+        const html = typeof loader.html === 'function' ? loader.html(text, this) : loader.html
+        if (html !== this._loaderHTML) {
+            this._stop()
+            this.loadingElement.innerHTML = this._loaderHTML = html
+        }
         this._mainDiv.style.setProperty('--loading-progress', this._progress.toFixed(4))
         loader.update?.(this.loadingElement, this._progress)
+        if (!this._isHidden && !this._stopLoader) this._stopLoader = loader.start?.(this.loadingElement, this)
     }
 
     protected _updateMainDiv(processState: Map<string, {state: string, progress?: number|undefined}>, updateVisibility = true) {
@@ -343,6 +430,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             return
         }
         this._updateBatch(processState)
+        this._look = undefined
         if (this.showFileNames) {
             let text = ''
             // The name on the left and the status on the right. A long name is truncated with an ellipsis, the status stays visible (see the css)
@@ -362,12 +450,15 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         const header = onlyErrors ? this.errorTextHeader : this.loadingTextHeader
         this._setHTML(this._contentDiv, escapeHtml(header))
         this._updateLoader(header)
-        this._mainDiv.style.setProperty('--b-opacity', this.backgroundOpacity.toString())
-        this._mainDiv.style.setProperty('--b-background', this.background)
+        // the background of a preset can be far from the one of the scene, and half of each fits neither
+        const opacity = this._isOwnLogo && logoPresets[this.preset] && this.backgroundOpacity === defaultOpacity ? 0.92 : this.backgroundOpacity
+        this._mainDiv.style.setProperty('--b-opacity', opacity.toString())
+        this._mainDiv.style.setProperty('--b-background', this._isOwnLogo ? this.look.background : this.background)
         this._mainDiv.style.setProperty('--b-blur', this.backgroundBlur + 'px')
         // ;(this._mainDiv.style as any).backdropFilter = `blur(${this.backgroundBlur}px)`
-        this._mainDiv.style.color = this.textColor
-        this._setHTML(this.logoElement, this.logoImage ? `<img class="loadingScreenLogoImage" src=${JSON.stringify(this.logoImage)}/>` : '')
+        this._mainDiv.style.color = this._isOwnLogo ? this.look.text : this.textColor
+        // the logo is the loader, or an image over it
+        this._setHTML(this.logoElement, this._loader?.name === 'Logo' ? '' : this._isOwnLogo ? logoSvg(this.look.colors) : this.logoImage ? `<img class="loadingScreenLogoImage" src=${JSON.stringify(this.logoImage)}/>` : '')
         if (updateVisibility) {
             this._updateVisibility(processState, errors.length)
         }
@@ -432,6 +523,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         viewer.scene.removeEventListener('sceneUpdate', this._sceneUpdate)
         clearInterval(this._previewTimer)
         this._isPreviewing = false
+        this._stop()
         this.stylesheet?.remove()
         this.stylesheet = undefined
         this.stylesheetLoader?.remove()

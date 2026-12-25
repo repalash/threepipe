@@ -14,7 +14,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [SSAAPlugin, LoadingScreenPlugin],
+    plugins: [SSAAPlugin, new LoadingScreenPlugin({preset: 'White paper'})],
     tonemap: false,
 })
 

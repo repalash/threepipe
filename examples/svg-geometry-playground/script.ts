@@ -20,7 +20,7 @@ async function init() {
         rgbm: false,
         // zPrepass: true,
         tonemap: false,
-        plugins: [GBufferPlugin, PickingPlugin, TransformControlsPlugin, LoadingScreenPlugin],
+        plugins: [GBufferPlugin, PickingPlugin, TransformControlsPlugin, new LoadingScreenPlugin({preset: 'Paper'})],
     })
     viewer.addPluginSync(new EditorViewWidgetPlugin('bottom-left', 128))
 

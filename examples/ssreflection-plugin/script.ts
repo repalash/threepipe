@@ -25,7 +25,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GBufferPlugin, BloomPlugin, SSAAPlugin, TemporalAAPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Chrome'}), GBufferPlugin, BloomPlugin, SSAAPlugin, TemporalAAPlugin],
         // rgbm: false,
     })
     viewer.renderManager.stableNoise = true

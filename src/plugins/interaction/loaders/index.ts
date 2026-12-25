@@ -4,6 +4,12 @@ import progressBar from './progressBar.css?inline'
 import progressRing from './progressRing.css?inline'
 import raceTrack from './raceTrack.css?inline'
 import handwriting from './handwriting.css?inline'
+import logo from './logo.css?inline'
+import {logoSvg} from './logo'
+import {Logo3D} from './logo3d'
+import type {LoadingScreenPlugin} from '../LoadingScreenPlugin'
+
+export {logoPresets, type LogoPreset} from './logo'
 
 /**
  * A loader of the {@link LoadingScreenPlugin}: what it shows over the text while files load.
@@ -15,17 +21,44 @@ export interface LoadingScreenLoader {
     /** Shown in the Loader dropdown, and the value of {@link LoadingScreenPlugin.loader} */
     name: string
     /** The html, or a function that makes it from the text of the loading screen (its result can change with the text) */
-    html: string | ((text: string) => string)
+    html: string | ((text: string, plugin: LoadingScreenPlugin) => string)
     /** Only on the page while this loader is the selected one, so it can also change other parts of the loading screen */
     styles?: string
     /** Called on every change with the element that has the html and the progress, 0 to 1, for what css cannot do */
     update?: (element: HTMLElement, progress: number) => void
+    /** Called with the element when the loader comes on the screen, to run something of its own, like a canvas. Returns the function that stops it. */
+    start?: (element: HTMLElement, plugin: LoadingScreenPlugin) => () => void
 }
 
 const track = 'M60 100 H170 C215 100 215 55 180 55 C150 55 160 20 125 20 H60 C5 20 5 100 60 100 Z'
 
 /** The loaders that every {@link LoadingScreenPlugin} starts with. The first one is the default. */
 export const loadingScreenLoaders: LoadingScreenLoader[] = [{
+    name: 'Logo',
+    styles: logo,
+    html: (_, plugin) => `<div class="loadingScreenLogo">${logoSvg(plugin.look.colors)}</div>`,
+    start: (element, plugin) => {
+        if (!plugin.is3D) return () => { return }
+        // The svg is there at once. The 3D logo takes some time to start: only a load that goes on gets it, and while the
+        // page has nothing else to do, so it does not make a load longer
+        let logo3d: Logo3D | undefined, stopped = false
+        const idle = globalThis.requestIdleCallback ?? setTimeout
+        const timer = setTimeout(() => idle(() => {
+            if (stopped || plugin.progress >= 1) return
+            try {
+                logo3d = new Logo3D(element.firstElementChild as HTMLElement, () => plugin.progress, plugin.look)
+                logo3d.start().catch(e => console.warn('LoadingScreenPlugin: no 3D logo', e))
+            } catch (e) {
+                console.warn('LoadingScreenPlugin: no 3D logo', e) // no WebGL: the svg stays
+            }
+        }), 400)
+        return () => {
+            stopped = true
+            clearTimeout(timer)
+            logo3d?.dispose()
+        }
+    },
+}, {
     name: 'Progress bar',
     styles: progressBar,
     html: '<span class="loadingScreenBar"></span>',

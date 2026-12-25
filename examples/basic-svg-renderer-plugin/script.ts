@@ -9,7 +9,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false,
         tonemap: false,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper'})],
     })
 
     viewer.scene.mainCamera.controls!.enableDamping = false

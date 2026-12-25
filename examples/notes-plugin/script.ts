@@ -8,7 +8,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker'}), PickingPlugin],
     })
 
     // The notes and where they are kept: in the file (the viewer config, so an exported .glb) and in this browser.

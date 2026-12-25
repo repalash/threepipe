@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, GeometryGeneratorPlugin, BloomPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper'}), GeometryGeneratorPlugin, BloomPlugin, PickingPlugin],
     })
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

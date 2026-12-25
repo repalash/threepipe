@@ -17,7 +17,7 @@ next:
 [Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/interaction/LoadingScreenPlugin.ts) &mdash;
 [API Reference](https://threepipe.org/docs/classes/LoadingScreenPlugin.html)
 
-Loading Screen Plugin adds configurable overlay with a logo, loading text, spinner and the list of loading items. It also provides options to minimize and maximize the loading popup when there is no objects in the scene.
+Loading Screen Plugin adds configurable overlay with a logo that fills with the progress, loading text and the list of loading items. It also provides options to minimize and maximize the loading popup when there is no objects in the scene.
 
 The overlay is automatically added to the viewer container and shown when any files are loading. Behaviour can be configured to change how its shown and hidden, and can even be triggered programmatically.
 
@@ -36,6 +36,28 @@ loadingScreen.showProgress = true
 loadingScreen.backgroundOpacity = 0.4 // 0-1
 loadingScreen.backgroundBlur = 28 // px
 ```
+
+## The logo and its preset
+
+The threepipe logo is the loader: it fills with the progress, in 3D or in 2D. Its look is a preset, which also has the background and the text color. Pass one with changes, if you like:
+
+```typescript
+new ThreeViewer({
+    canvas,
+    plugins: [new LoadingScreenPlugin({
+        preset: 'Sticker',
+        colors: ['#0b3dff', '#2f7bff', '#0a2bb8'], // one to three
+    })],
+})
+```
+
+- Without a `preset`, it is the one made for a background that is close to the background color of the scene. Set `presetFromBackground` to `false` for the first one, on white, on every scene.
+- Solid presets: `Car paint`, `Blue`, `XYZ`, `Chrome`, `Gold`, `Black glass`, `Pearl` and `Clay`. Flat ones: `Paper` and `White paper` (strips roll out), `Cardboard` (a laser cuts it), `Sticker` and `Holographic` (the print appears, then a corner comes off) and `Enamel pin` (the enamel rises like a liquid).
+- `background` and `textColor` change those of the preset.
+- `logoMode` is `'auto'`, `'3d'` or `'2d'`. LOGOMODE
+- `logoPresets` has them all. Add your own: `logoPresets.Mint = {colors: ['#0a7'], background: '#e8fff6', text: '#033'}`.
+
+For your own logo, set `logoImage` to its url, or to `''` for none. The loader is then the progress bar, with the `background` and `textColor` that are set, and presets are not used.
 
 ## Many files
 
@@ -58,7 +80,7 @@ loadingScreen.fileKinds['model/b3dm'] = 'tiles'
 
 ## Loaders
 
-`loader` is the name of the animation over the text: `Progress bar` (the default), `Spinner 1`, `Progress ring`, `Race track` (a car drives a lap) or `Handwriting` (writes the loading text). In the UI, pick one in the Loader dropdown and press Toggle preview to see it run with a made-up load.
+`loader` is the name of the animation over the text: `Logo` (the default, see above), `Progress bar`, `Spinner 1`, `Progress ring`, `Race track` (a car drives a lap) or `Handwriting` (writes the loading text). In the UI, pick one in the Loader dropdown and press Toggle preview to see it run with a made-up load.
 
 ```typescript
 loadingScreen.loader = 'Race track'
@@ -83,7 +105,7 @@ Some css to start from:
 - A line that is drawn: an svg `<path pathLength="1">` with `stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--loading-progress))`
 - Something that moves along a path: `offset-path: path('…'); offset-distance: calc(var(--loading-progress) * 100%)`
 
-For what css cannot do, `update(element, progress)` is called on every change. `html` can also be a function that gets the loading text. `loadingScreen.progress` has the same value for code outside the loader, on each `processStateUpdate` event of `viewer.assetManager`.
+For what css cannot do, `update(element, progress)` is called on every change. `start(element, plugin)` is called when the loader comes on the screen, to run a canvas for example, and returns the function that stops it. `html` can also be a function that gets the loading text. `loadingScreen.progress` has the same value for code outside the loader, on each `processStateUpdate` event of `viewer.assetManager`.
 
 The progress is the mean of the files of the load, each counted the same whatever its size. It can go back when a file brings more files, like a glTF file and its textures. For a loading screen that shares nothing with this one, extend the base class.
 

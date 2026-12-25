@@ -1,0 +1,33 @@
+/* The logo as the loader: the svg fills around its hole with the progress, and the 3D logo comes over it in the same place. */
+.loadingScreenLogo {
+  position: relative;
+  width: min(13rem, 34vh);
+  aspect-ratio: 1;
+}
+.loadingScreenLogo svg {
+  position: absolute;
+  width: 92.7%;
+  left: 4.5%;
+  top: -5.6%;
+  transition: opacity 0.3s;
+}
+.loadingScreenLogoTrack {
+  fill: currentColor;
+  opacity: 0.18;
+}
+.loadingScreenLogoFill {
+  mask: conic-gradient(at 49% 54%, #000 calc(var(--loading-progress) * 360deg), transparent 0);
+}
+.loadingScreenLogo canvas {
+  position: absolute;
+  inset: 0;
+  animation: loadingScreenLogoIn 0.3s;
+}
+.loadingScreenLogo:has(canvas) svg {
+  opacity: 0;
+}
+@keyframes loadingScreenLogoIn {
+  from {
+    opacity: 0;
+  }
+}

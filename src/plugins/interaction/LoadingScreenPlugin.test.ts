@@ -47,12 +47,12 @@ const importers = [
     {ext: ['mtl'], mime: ['model/mtl']},
     {ext: ['pmat'], mime: []},
 ]
-const viewer = {assetManager: {importer: {importers}}}
+const viewer = {assetManager: {importer: {importers}}, scene: {backgroundColor: null as any}}
 
 /** The html of the file list for the process state. */
 function filesHTML(options: Record<string, any> = {}) {
     const p = new tp.LoadingScreenPlugin()
-    Object.assign(p, options)
+    Object.assign(p, {logoMode: '2d', ...options})
     p._viewer = viewer
     p._updateMainDiv(files, false)
     return {p, html: p.filesElement.innerHTML as string}
@@ -117,7 +117,7 @@ describe('LoadingScreenPlugin file list', {timeout}, () => {
 describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
     function setup(options: Record<string, any> = {}) {
         const p = new tp.LoadingScreenPlugin()
-        Object.assign(p, options)
+        Object.assign(p, {logoMode: '2d', ...options}) // no WebGL here
         p._viewer = viewer
         const state = new Map<string, {state: string, progress?: number}>()
         return {state, rows: () => {
@@ -206,7 +206,8 @@ describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
     function setup() {
         const p = new tp.LoadingScreenPlugin()
         const state = new Map<string, {state: string, progress?: number}>()
-        p._viewer = {assetManager: {...viewer.assetManager, processState: state}} // changing a setting refreshes
+        p.logoMode = '2d'
+        p._viewer = {assetManager: {...viewer.assetManager, processState: state}, scene: {backgroundColor: null}} // changing a setting refreshes
         const vars: Record<string, string> = {}
         p._mainDiv.style.setProperty = (k: string, v: string) => vars[k] = v
         return {p, state, vars, update: () => {
@@ -255,13 +256,52 @@ describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
         expect(other.spinners.some((s: any) => s.name === 'Mine')).toBe(false)
     })
 
-    test('the default, the index of an old file and an unknown name show the progress bar', () => {
+    test('the default, the index of an old file and an unknown name show the logo', () => {
         const {p, update} = setup()
         for (const loader of [p.loader, 0, 'not here']) {
             p.loader = loader
             update()
-            expect(p.loadingElement.innerHTML).toBe('<span class="loadingScreenBar"></span>')
+            expect(p.loadingElement.innerHTML).toContain('loadingScreenLogoFill')
+            expect(p.logoElement.innerHTML).toBe('')
         }
+    })
+
+    test('an own logo image, or none, has the progress bar, and the colors that are set', () => {
+        const {p, vars, update} = setup()
+        for (const logoImage of ['mine.png', '']) {
+            p.logoImage = logoImage
+            p._viewer.scene.backgroundColor = new tp.Color('#101010')
+            update()
+            expect(p.loadingElement.innerHTML).toBe('<span class="loadingScreenBar"></span>')
+            expect(p.logoElement.innerHTML).toBe(logoImage && '<img class="loadingScreenLogoImage" src="mine.png"/>')
+            expect(vars['--b-background']).toBe('#ffffff')
+            expect(p._mainDiv.style.color).toBe('#222222')
+        }
+    })
+
+    test('the threepipe logo is over another loader', () => {
+        const {p, update} = setup()
+        p.loader = 'Progress bar'
+        update()
+        expect(p.logoElement.innerHTML).toContain('loadingScreenLogoFill')
+    })
+
+    test('start is called when the loader is on the screen, and its result when it changes', () => {
+        const {p, update} = setup(), log: string[] = []
+        p.addLoader({name: 'Mine', html: 'a', start: (element: any, plugin: any) => {
+            log.push(element.innerHTML + (plugin === p))
+            return () => log.push('stop')
+        }})
+        update()
+        expect(log).toEqual(['atrue'])
+        p.loader = 'Progress bar'
+        expect(log).toEqual(['atrue', 'stop'])
+        p._isHidden = true
+        p.loader = 'Mine'
+        expect(log.length).toBe(2)
+        p._isHidden = false
+        update()
+        expect(log.length).toBe(3)
     })
 
     test('handwriting has a letter of the text in each span, escaped', () => {
@@ -277,5 +317,62 @@ describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
         const list = rule(css, '.loadingScreenFilesElement')
         expect(list).toMatch(/[^-]height: 4rem/)
         expect(list).toMatch(/flex-shrink: 0/)
+    })
+})
+
+describe('LoadingScreenPlugin presets', {timeout}, () => {
+    function look(options = {}, scene?: string) {
+        const p = new tp.LoadingScreenPlugin({logoMode: '2d', ...options})
+        p._viewer = {...viewer, scene: {backgroundColor: scene ? new tp.Color(scene) : null}}
+        return p.look
+    }
+
+    test('every preset is the closest one to its own background, and its text can be read on it', () => {
+        const light = (c: string) => new tp.Color(c).getRGB({}, tp.LinearSRGBColorSpace)
+        const luminance = (c: string) => (({r, g, b}) => 0.2126 * r + 0.7152 * g + 0.0722 * b)(light(c))
+        for (const [name, preset] of Object.entries<any>(tp.logoPresets)) {
+            expect(look({}, preset.background).colors, name).toEqual(preset.colors)
+            expect(look({preset: name}).background).toBe(preset.background)
+            const [a, b] = [luminance(preset.background), luminance(preset.text)].sort((x, y) => y - x)
+            expect((a + 0.05) / (b + 0.05), name).toBeGreaterThan(4.5)
+        }
+    })
+
+    test('without a preset it follows the background of the scene, unless the flag is off', () => {
+        expect(look().background).toBe('#ffffff')
+        expect(look({}, '#16171b')).toMatchObject({background: '#16171b', text: tp.logoPresets.XYZ.text})
+        expect(look({presetFromBackground: false}, '#16171b')).toEqual({...tp.logoPresets['Car paint']})
+    })
+
+    test('a preset with changes', () => {
+        const sticker = look({preset: 'Sticker', colors: ['red'], textColor: '#123456'}, '#000000')
+        expect(sticker).toEqual({...tp.logoPresets.Sticker, colors: ['red'], text: '#123456'})
+        expect(look({background: '#1d1408'}).colors).toEqual(tp.logoPresets.Gold.colors)
+    })
+
+    test('a chosen preset covers the scene, unless an opacity is set', () => {
+        const opacity = (options: any) => {
+            const p = new tp.LoadingScreenPlugin({logoMode: '2d', ...options})
+            let value = ''
+            p._mainDiv.style.setProperty = (k: string, v: string) => k === '--b-opacity' && (value = v)
+            p._viewer = viewer
+            p._updateMainDiv(files, false)
+            return value
+        }
+        expect(opacity({})).toBe('0.5')
+        expect(opacity({preset: 'Gold'})).toBe('0.92')
+        expect(opacity({preset: 'Gold', backgroundOpacity: 0.3})).toBe('0.3')
+        expect(opacity({preset: 'Gold', logoImage: 'mine.png'})).toBe('0.5')
+    })
+
+    test('the first argument can still be the container', () => {
+        const element = {nodeType: 1}
+        expect(new tp.LoadingScreenPlugin(element).container).toBe(element)
+        expect(new tp.LoadingScreenPlugin({preset: 'Gold'}, element)).toMatchObject({container: element, preset: 'Gold'})
+    })
+
+    test('the colors are escaped: they can be from a file', () => {
+        const {p} = filesHTML({colors: ['"><img src=x onerror=alert(1)>']})
+        expect(p.loadingElement.innerHTML).not.toContain('<img')
     })
 })
