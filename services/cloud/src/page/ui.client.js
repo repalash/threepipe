@@ -297,5 +297,8 @@ const UI = (() => {
 
     /** the signed-in user as the side bar read it (/api/v1/me), once side() is done; null before or signed out */
     const user = () => me
-    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, sideSection, user, login, chooseHandle, dialog, prompt, confirm, toast}
+    /** The loading state: the logo, and what it waits for. `small`: in a panel or at the end of a list. Html; a quick answer never shows it (ui.css) */
+    const wait = (text, small) => '<div class="wait' + (small ? ' small' : '') + '" role="status"><img src="/loader.svg" alt="">' + (text ? '<span>' + esc(text) + '</span>' : '') + '</div>'
+
+    return {el, esc, wait, bytes, when, stamp, short, icon, idOf, api, send, side, sideSection, user, login, chooseHandle, dialog, prompt, confirm, toast}
 })()

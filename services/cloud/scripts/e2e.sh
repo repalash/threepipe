@@ -339,6 +339,11 @@ admin files/delete "{\"where\":\"path == 'd/$U/big'\"}" > /dev/null
 curl -sI "$A/drive" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" && [ "$(code "$A/drive/page.js")" = "200" ] && ok "drive page" || bad "drive page"
 [ "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$A/ui.css")" = "200 text/css; charset=utf-8" ] && [ "$(code "$A/ui.js")" = "200" ] && ok "the pages' look (/ui.css, /ui.js)" || bad "ui.css"
 [ "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$A/favicon.svg")" = "200 image/svg+xml" ] && [ "$(code "$A/favicon.ico")" = "301" ] && curl -s "$A/drive" | grep -q 'rel="icon" href="/favicon.svg"' && ok "favicon" || bad "favicon"
+# the loading state: a picture that runs its own animation and no script, asked for again only when it changed
+LH=$(curl -s -o "$TMP/loader.svg" -D - "$A/loader.svg" | tr -d '\r'); LE=$(echo "$LH" | grep -i '^etag:' | cut -d' ' -f2-)
+echo "$LH" | grep -qi "^content-type: image/svg+xml" && echo "$LH" | grep -qi "content-security-policy: default-src 'none'; style-src 'unsafe-inline'" && grep -q "@keyframes" "$TMP/loader.svg" && [ -n "$LE" ] \
+  && [ "$(code -H "If-None-Match: $LE" "$A/loader.svg")" = "304" ] && [ "$(code "$A/logo-outline.svg")" = "200" ] && curl -s "$A/ui.js" | grep -q 'src="/loader.svg"' && curl -s "$A/drive" | grep -q 'id="boot"' \
+  && ok "the loading state (/loader.svg) and the outline of a picture" || bad "loader.svg: $LH"
 R=$(curl -s -H "$H0" "$A/api/v1/me"); [ "$(echo "$R" | j "['username']")" = "$U" ] && [ "$(echo "$R" | j "['drive']['quota']")" = "5368709120" ] && echo "$R" | grep -q '"feedback":' && ok "me: the handle, the drive quota (5 GB, a member's), the feedback project" || bad "me: $R"
 # a Google sign-up: teenybase made a username from the email and handle_set is empty (only SQL can clear it)
 GU=g$RANDOM; GT=$(curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$GU\",\"email\":\"$GU@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$GU\"}" | j "['token']")

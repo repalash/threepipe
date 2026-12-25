@@ -59,6 +59,17 @@ new ThreeViewer({
 
 For your own logo, set `logoImage` to its url, or to `''` for none. The loader is then the progress bar, with the `background` and `textColor` that are set, and presets are not used.
 
+On a page with its own loading state, `showLogo3D` puts the 3D logo alone in an element, while threepipe loads something or before there is a viewer. It adds a canvas and no css:
+
+```typescript
+import {logoPresets, showLogo3D} from 'threepipe'
+
+// the element is empty, has a width, and `position: relative`
+const stop = showLogo3D(element, () => loaded / total, logoPresets.Gold)
+await load()
+stop()
+```
+
 ## Many files
 
 Up to `maxFileNames` files (8 by default) are listed by name. When more load at the same time, like the textures of a large scene, the list has one row per kind of file, with the progress of all its files. Failed files have their own row:

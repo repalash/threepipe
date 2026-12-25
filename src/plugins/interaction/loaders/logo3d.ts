@@ -24,7 +24,7 @@ import {
     VSMShadowMap,
     WebGLRenderer,
 } from 'three'
-import {logoBack, logoBands, logoBox, logoOutline, LogoPreset} from './logo'
+import {logoBack, logoBands, logoBox, logoOutline, LogoPreset, logoPresets} from './logo'
 
 // The scene has the size and the place of the logo: `scale` units of its paths are 1, and `center` is at the origin
 const scale = 177.2, center = [935.1, 356.5]
@@ -423,5 +423,44 @@ export class Logo3D {
         // everything on the gpu is only used here, so it goes with the context
         this._renderer.dispose()
         this._renderer.forceContextLoss()
+    }
+}
+
+/**
+ * Shows the logo in 3D in an element while something loads, as the `LoadingScreenPlugin` does. For a page with its own
+ * loading state: it adds only a canvas to the element, as large as the element is wide, and no css.
+ *
+ * It takes some time to start, so it does that only when the load still goes on after the delay, and while the page has
+ * nothing else to do. Without WebGL nothing is added. Keep something else there until then, like the logo as an svg.
+ *
+ * ```typescript
+ * const stop = showLogo3D(element, () => loaded / total)
+ * await load()
+ * stop()
+ * ```
+ *
+ * @param element - an empty element with a width, `position: relative`
+ * @param progress - the progress now, 0 to 1. It is asked for on each frame. At 1 the logo settles
+ * @param look - one of {@link logoPresets}, or your own
+ * @param delay - in ms
+ * @returns removes it
+ */
+export function showLogo3D(element: HTMLElement, progress: () => number, look: LogoPreset = logoPresets['Car paint'], delay = 400) {
+    let logo: Logo3D | undefined, stopped = false
+    const failed = (e: unknown) => console.warn('No 3D logo', e)
+    const idle = globalThis.requestIdleCallback ?? setTimeout
+    const timer = setTimeout(() => idle(() => {
+        if (stopped || progress() >= 1) return
+        try {
+            logo = new Logo3D(element, progress, look)
+            logo.start().catch(failed)
+        } catch (e) {
+            failed(e) // no WebGL
+        }
+    }), delay)
+    return () => {
+        stopped = true
+        clearTimeout(timer)
+        logo?.dispose()
     }
 }
