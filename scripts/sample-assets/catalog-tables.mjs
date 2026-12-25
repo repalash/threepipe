@@ -15,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
-import {FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
+import {fileView, FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
 export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file']
@@ -264,6 +264,9 @@ export function toAsset(row, {keepCreated = false} = {}) {
         ...keepCreated && row.created ? {created: row.created} : {},
         ...keepCreated && row.id ? {id: row.id} : {},
     }
+    // a file's metadata.view from its default file's format, as the Worker writes it (one stored before FILE_VIEWS
+    // changed is replaced, not refused)
+    if (asset.kind === 'file' && files.length) asset.metadata = {...asset.metadata, view: fileView((files.find(f => f.is_default) ?? files[0]).format)}
     problems.push(...assetProblems(asset))
     return {id, asset, problems}
 }
@@ -519,21 +522,22 @@ export function withLinks(assets, links) {
 }
 /** The assets that have to be in one request (a cycle of links), by asset (withLinks) */
 const GROUP = new WeakMap()
-const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
+// the Worker's limits of one write (services/cloud/src/catalog.ts WRITE_MAX, STATEMENTS_MAX, FILES_PER_WRITE)
+const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100, BATCH_FILES = 4000
 
 /**
- * Requests of at most 100 assets and 800 statements each, in order; the assets of a cycle of links (withLinks) stay in
+ * Requests of at most 100 assets, 800 statements and 4,000 files each, in order; the assets of a cycle of links (withLinks) stay in
  * one request, and a cycle too big for one is an error before anything is written
  */
 export function writeBatches(assets) {
     const out = []
-    let cur = [], n = 0
+    let cur = [], n = 0, files = 0
     for (let i = 0; i < assets.length;) {
         const group = GROUP.get(assets[i]) ?? [assets[i]]
-        const s = group.reduce((t, a) => t + statementsOf(a), 0)
-        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
-        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS)) { out.push(cur); cur = []; n = 0 }
-        cur.push(...group); n += s
+        const s = group.reduce((t, a) => t + statementsOf(a), 0), f = group.reduce((t, a) => t + (a.files?.length ?? 0), 0)
+        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS || f > BATCH_FILES) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
+        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS || files + f > BATCH_FILES)) { out.push(cur); cur = []; n = 0; files = 0 }
+        cur.push(...group); n += s; files += f
         i += group.length
     }
     if (cur.length) out.push(cur)

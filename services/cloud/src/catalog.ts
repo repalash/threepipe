@@ -496,6 +496,9 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const by = await requireCatalogWriter(c)
         const body = await jsonBody<{assets: unknown[]}>(c)
         if (!Array.isArray(body.assets) || !body.assets.length || body.assets.length > WRITE_MAX) throw bad(`assets: 1 to ${WRITE_MAX}`)
+        // the files of the whole write, before any asset is checked (a sequence has up to FRAMES_MAX)
+        const fileCount = body.assets.reduce((n: number, a) => n + (isObject(a) && Array.isArray(a.files) ? a.files.length : 0), 0)
+        if (fileCount > FILES_PER_WRITE) throw bad(`assets: ${fileCount} files in one write, at most ${FILES_PER_WRITE}: split it into several writes (fewer assets in each; a long sequence in one of its own)`)
         // a generator's files: in a generator folder on the files host (none locally: there the files are on this origin)
         const folders = c.env.FILES_HOST ? GENERATOR_FOLDERS.map(id => `https://${c.env.FILES_HOST}/a/${id}/`) : undefined
         const assets = body.assets.map((a, i) => checkAsset(a, i, folders))
@@ -573,13 +576,21 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
 /* ---------- writing (the admin token, staff or admins) ---------- */
 
 const WRITE_MAX = 100 // assets in one request
-const STATEMENTS_MAX = 900 // statements in one D1 batch (a Worker runs at most 1,000 queries per request)
+// statements in one D1 batch: D1 counts a batch as one query, but runs it as one call that must end in 30 s (D1 limits);
+// 900 statements keep a write well inside that
+const STATEMENTS_MAX = 900
 const D1_PARAMS = 100 // bound parameters in one statement
 const PARTS_MAX = 500 // parts of one asset
 const LINKS_MAX = 500 // links from one asset (an asset reads up to 500 each way)
 const ASSET_COLUMNS = ['kind', 'source', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url',
     'size', 'triangles', 'poly', 'metadata', 'key', 'status', 'owner', 'commercial', 'attribution', 'files_main'] as const
 const FILE_COLUMNS = ['asset', ...FILE] as const
+/**
+ * The files of one write at most, checked before the assets are: a file row has FILE_COLUMNS and its id as bound
+ * parameters, so an INSERT takes 5 of them (D1_PARAMS 100), and 800 such statements leave 100 of STATEMENTS_MAX for the
+ * asset rows, deletes, tags, parts and links: 4,000 files (four sequences of 1,000 frames, or 100 assets of 40 files)
+ */
+const FILES_PER_WRITE = (STATEMENTS_MAX - 100) * Math.floor(D1_PARAMS / (FILE_COLUMNS.length + 1))
 
 interface FileIn {format: string, is_default: number, [k: string]: unknown}
 interface PartIn {kind: string, name: string, [k: string]: unknown}
@@ -674,7 +685,8 @@ function checkAsset(a: unknown, i: number, generatorFolders?: string[]): AssetIn
         if (links && previewOn.length !== 1) throw at('links: an animation has one preview_on link, to the model its preview plays on')
     } else if (previewOn.length) throw at('links: preview_on is an animation\'s link to the model it plays on')
     const json = (v: unknown) => v === undefined || v === null ? null : JSON.stringify(v)
-    // a file's metadata.view: how a browser shows it (text, markdown, pdf, video, audio) or download, from its format
+    // a file's metadata.view: how a browser shows it (text, markdown, pdf, video, audio) or download, from its format; a
+    // view sent (a copy of the catalog, written before FILE_VIEWS changed) is replaced
     const metadata = a.kind === 'file' ? {...isObject(a.metadata) ? a.metadata : {}, view: fileView(defaults[0].format)} : a.metadata
     const row = {
         kind: a.kind, source: a.source, name: a.name, label: a.label, tags: JSON.stringify(tags), license: nul(a.license), authors: json(a.authors),

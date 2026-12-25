@@ -746,20 +746,28 @@ if case != 'ok':
     if case == 'seq-none': del a['metadata']['frames']  # 112 files without frames: over the 100 of an asset
     if case == 'seq-order': a['files'][0]['is_default'] = False; a['files'][5]['is_default'] = True; a['url'] = a['files'][5]['url']
     if case == 'file-format': a['files'][0]['format'] = 'glb'
-    if case == 'file-view': a['metadata']['view'] = 'text'
+    if case == 'file-view': a['metadata']['view'] = 'text'  # a view stored before FILE_VIEWS changed: replaced, not refused
+    if case == 'files-cap':  # five sequences of 1,000 frames: 5,000 files in one write, over its 4,000
+        seq = lambda n: asset('image', f'long{n}', f'Long {n}', [{'format': 'png', 'url': f'{F}/long{n}/f{i:04d}.png'} for i in range(1000)], {'frames': {'count': 1000, 'fps': 24}})
+        out = [seq(n) for n in range(5)]
+        print(json.dumps({'assets': out})); sys.exit()
     out = [a]
 print(json.dumps({'assets': out}))
 PY
 }
 imgfile_json ok
 [ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":7' "$TMP/cat.out" && ok "images and files are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
-for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format file-view; do
+for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format files-cap; do
     imgfile_json $c; C=$(cat_post "$TMP/if.json")
     [ "$C" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "images and files: $c was written: $C $(cat "$TMP/cat.out")"
 done
 imgfile_json image-zip; cat_post "$TMP/if.json" > /dev/null; grep -q 'format zip: an image is png, jpg' "$TMP/cat.out" && imgfile_json seq-count && cat_post "$TMP/if.json" > /dev/null && grep -q 'metadata.frames.count: the number of frames, its files (112)' "$TMP/cat.out" \
   && imgfile_json file-format && cat_post "$TMP/if.json" > /dev/null && grep -q "format glb: a file's format is the extension of its url (zip)" "$TMP/cat.out" \
-  && ok "a wrong image or file is refused, saying what to send (a zip or an hdr as an image; a sequence's count, fps, frames without metadata.frames, its first frame not the default; a file's format not its extension, a wrong metadata.view)" || bad "images and files: messages: $(cat "$TMP/cat.out")"
+  && imgfile_json files-cap && cat_post "$TMP/if.json" > /dev/null && grep -q 'assets: 5000 files in one write, at most 4000: split it into several writes' "$TMP/cat.out" \
+  && ok "a wrong image or file is refused, saying what to send (a zip or an hdr as an image; a sequence's count, fps, frames without metadata.frames, its first frame not the default; a file's format not its extension; over 4,000 files in one write)" || bad "images and files: messages: $(cat "$TMP/cat.out")"
+# a file's metadata.view sent (a copy written before FILE_VIEWS changed) is replaced by its format's, not refused
+imgfile_json file-view; [ "$(cat_post "$TMP/if.json")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$SI/bundle" | j "['metadata']['view']")" = "download" ] \
+  && ok "a file's stale metadata.view is replaced by its format's (a zip: download)" || bad "file view replaced: $(cat "$TMP/cat.out")"
 # the panel's data: a sequence's frames in order, its first the default (and its stable link); a file's view
 check "/api/v1/catalog/assets/$SI/crash" "d['kind']=='image' and d['metadata']['frames']=={'count':112,'fps':24} and len(d['files'])==112 and [f['label'] for f in d['files'][:3]]==['frame 1','frame 2','frame 3'] and d['files'][-1]['url'].endswith('frame_0112.png') and d['files'][0]['is_default'] and not any(f['is_default'] for f in d['files'][1:])" "an image sequence: its 112 frames in order, the first the default"
 [ "$(curl -s -o /dev/null -w '%{redirect_url}' "$A/api/v1/assets/$SI/crash")" = "https://files.threepipe.org/a/e2e/crash/frame_0001.png" ] && ok "a sequence's stable link: its first frame" || bad "sequence stable link: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets/$SI/crash")"

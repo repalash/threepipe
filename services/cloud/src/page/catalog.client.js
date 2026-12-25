@@ -64,6 +64,8 @@ const LIGHTS = [['studio', 'Studio', STUDIO], ['outdoor', 'Outdoor', 'https://dl
     ['sunset', 'Sunset', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_sunset_puresky_1k.hdr']]
 const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap', 'emissiveMap']
 const phone = matchMedia('(max-width: 760px)')
+/** The bytes an asset's live view opens by itself (a phone less); a larger one opens on a press */
+const AUTO_MAX = () => phone.matches ? 12e6 : 30e6
 const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
 /* ---------- small helpers ---------- */
@@ -245,7 +247,8 @@ const VIEWERS = {
     // a picture (concept art, a UI concept, a reference sheet, a render), large and zoomable; a sequence (metadata.frames)
     // plays and scrubs
     image: {
-        one: 'Image', many: 'Images', open: 'View image', auto: true,
+        // by itself up to the size rule's bytes (AUTO_MAX), a sequence by all of its frames; larger on a press
+        one: 'Image', many: 'Images', open: 'View image', auto: a => pictureBytes(a) < AUTO_MAX(),
         meta: r => [formatOf(r), size(r.size)],
         live: f => IMAGE_FORMATS.has(f),
         start: startPicture,
@@ -281,6 +284,8 @@ const KINDS = [['', 'All'], ...KIND_ORDER.map(k => [k, VIEWERS[k].many])]
 /** The viewer of a kind; a kind this page doesn't know yet shows as a model (its card and the 3D view) */
 const viewerOf = kind => VIEWERS[kind] || VIEWERS.model
 const hostOf = u => { try { return new URL(u).host } catch (e) { return '' } }
+/** The bytes an image's live view reads: its file, or a sequence's frames (the row's size, else its first frame's times their count) */
+const pictureBytes = a => a.m?.frames ? a.r.size ?? (a.size || 0) * (a.m.frames.count || a.r.files?.length || 1) : a.size || 0
 /** A card's format (its default file's, upper case): JPG, ZIP, MD */
 const formatOf = r => (r.files_main?.[0]?.format || ext(r.url) || '').toUpperCase()
 /** The stable link of an asset (it redirects to its file, wherever that is) */
@@ -645,7 +650,9 @@ async function drawPanel() {
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
         + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : r.kind === 'file' ? formatTile(r, 'big') : '')
         + '<div class="progress" id="progress"></div>'
-        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
+        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">'
+            // a sequence: all of its frames
+            + esc(r.kind === 'image' && m.frames ? size(pictureBytes(a)) + ' · ' + (m.frames.count || files.length) + ' frames' : size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         // a file a browser can't show here: what it is, and its download
         + (!live && r.kind === 'file' ? '<div class="over"><span class="note">' + esc(fileView(format) === 'download' ? 'A browser can\'t show a ' + (format || 'this').toUpperCase() + ' file: download it.'
             : 'Open the PDF in a new tab, or download it.') + '</span></div>' : '')
@@ -684,7 +691,7 @@ async function drawPanel() {
         + linksSection(r)
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
     // small files open live at once; large ones (a world of 60 MB) and pages on a click
-    const auto = live && (V.auto ?? (shown.size || 0) < (phone.matches ? 12e6 : 30e6))
+    const auto = live && (typeof V.auto === 'function' ? V.auto(a) : V.auto ?? (shown.size || 0) < AUTO_MAX())
     stageFor = a
     a.main = main
     // an animation: the models it plays on, read now for its code (the model's format), and again by its live view
@@ -1139,7 +1146,8 @@ function pictureView(box, node, w, h) {
         if (v.fitted) v.zoom(1 / v.s, e.clientX - r.left, e.clientY - r.top); else v.fit()
     })
     // the panel resized (its handle, a phone turned, full screen): the whole picture again
-    new ResizeObserver(() => { if (pic === v && v.fitted) v.fit() }).observe(box)
+    v.observer = new ResizeObserver(() => { if (pic === v && v.fitted) v.fit() })
+    v.observer.observe(box)
     return v
 }
 /** The zoom shown in the bar (1:1 is 100%) */
@@ -1164,51 +1172,97 @@ async function startPicture(a, token, stage) {
         pic.fit()
         return
     }
-    // a sequence: the first frame shown, the others loaded in order (a few at a time); it plays once they are there
+    // a sequence: its frames decoded in a window around the playhead (frameWindow), the first one first; it plays as
+    // they arrive, and each frame that leaves the window is released
     const fps = +a.m.frames.fps > 0 ? Math.min(240, +a.m.frames.fps) : 24
-    const first = new Image()
-    first.src = frames[0].url
-    await first.decode()
-    if (token !== stageToken) return
+    const first = await decodeFrame(frames[0].url)
+    if (token !== stageToken) { first.close(); return }
     const canvas = document.createElement('canvas')
-    canvas.width = first.naturalWidth; canvas.height = first.naturalHeight
+    canvas.width = first.width; canvas.height = first.height
     canvas.style.width = canvas.width + 'px'; canvas.style.height = canvas.height + 'px'
     a.dims = canvas.width + ' × ' + canvas.height + ' px'
     box.appendChild(canvas); stage.appendChild(box)
     pic = pictureView(box, canvas, canvas.width, canvas.height)
     pic.fit()
-    const ctx = canvas.getContext('2d')
-    const s = seq = {frames: [first], n: frames.length, fps, i: 0, playing: true, loaded: 1, ctx, canvas}
+    const s = seq = {urls: frames.map(f => f.url), n: frames.length, fps, i: 0, playing: true, ctx: canvas.getContext('2d'), canvas,
+        frames: new Map([[0, first]]), loading: new Set(), failed: new Set(), ...frameWindow(frames.length, canvas.width * canvas.height * 4)}
     showFrame(0)
-    const queue = frames.slice(1).map((f, i) => [f, i + 1])
-    const next = async() => {
-        while (queue.length && seq === s) {
-            const [f, i] = queue.shift()
-            const img = new Image()
-            img.src = f.url
-            try { await img.decode(); s.frames[i] = img } catch (e) { s.frames[i] = null } // a missing frame is skipped
-            s.loaded++
-            // the frame shown (scrubbed to before it loaded) is drawn now; else the counter only
-            if (seq === s) { if (s.i === i && s.frames[i]) showFrame(i); else drawFrameInfo() }
-        }
-    }
-    for (let k = 0; k < 6; k++) next()
     playSequence(s)
 }
-/** Draws frame i of the open sequence (a frame not loaded yet: the last one drawn stays) */
+/**
+ * How many decoded frames a sequence keeps (RGBA, width × height × 4 bytes each): what fits in FRAME_BUDGET, 8 to 120, a
+ * quarter of them behind the playhead and the rest ahead; all of them when the sequence is shorter
+ */
+const FRAME_BUDGET = () => phone.matches ? 96e6 : 320e6
+function frameWindow(n, frameBytes) {
+    const kept = Math.min(n, Math.max(8, Math.min(120, Math.floor(FRAME_BUDGET() / frameBytes))))
+    const behind = kept >= n ? n : Math.floor(kept / 4)
+    return {behind, ahead: kept >= n ? n : kept - behind - 1}
+}
+/** Whether frame j is in the window around the playhead of s (ahead of it, looping, or a little behind) */
+function inWindow(s, j) {
+    const d = (j - s.i + s.n) % s.n
+    return d <= s.ahead || s.n - d <= s.behind
+}
+/**
+ * A frame decoded to an ImageBitmap, which close() releases: read as bytes (the files host allows any origin) and decoded
+ * off the main thread; a host without CORS: through an <img>, released once the bitmap is made
+ */
+async function decodeFrame(url) {
+    try {
+        const r = await fetch(url)
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        return await createImageBitmap(await r.blob())
+    } catch (e) {
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        try { return await createImageBitmap(img) } finally { img.src = '' }
+    }
+}
+/** The frames of the window that are not decoded yet, the nearest ahead first, then those behind; four at a time */
+function pumpFrames(s) {
+    if (seq !== s) return
+    for (const [j, bitmap] of s.frames) if (!inWindow(s, j)) { bitmap.close(); s.frames.delete(j) }
+    const order = [...Array(s.ahead + 1).keys()].map(d => (s.i + d) % s.n).concat([...Array(s.behind).keys()].map(d => (s.i - d - 1 + s.n) % s.n))
+    for (const j of order) {
+        if (s.loading.size >= 4) break
+        if (!s.frames.has(j) && !s.loading.has(j) && !s.failed.has(j)) loadFrame(s, j)
+    }
+}
+/** Decodes frame j of s into its window (released at once when the sequence closed or the playhead moved away meanwhile) */
+function loadFrame(s, j) {
+    s.loading.add(j)
+    decodeFrame(s.urls[j]).then(bitmap => {
+        if (seq !== s || !inWindow(s, j)) { bitmap.close(); return }
+        s.frames.set(j, bitmap)
+        // the frame shown (scrubbed to before it loaded) is drawn now; else the counter only
+        if (s.i === j) showFrame(j); else drawFrameInfo()
+    }, () => { s.failed.add(j) }).finally(() => { s.loading.delete(j); pumpFrames(s) })
+}
+/** Releases every decoded frame of a sequence */
+function closeSequence(s) {
+    if (!s) return
+    for (const bitmap of s.frames.values()) bitmap.close()
+    s.frames.clear()
+}
+/** Draws frame i of the open sequence (a frame not decoded yet: the last one drawn stays), and moves its window there */
 function showFrame(i) {
     const s = seq; if (!s) return
     s.i = i
-    const img = s.frames[i]
-    if (img) { s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height); s.ctx.drawImage(img, 0, 0, s.canvas.width, s.canvas.height) }
+    const bitmap = s.frames.get(i)
+    if (bitmap) { s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height); s.ctx.drawImage(bitmap, 0, 0, s.canvas.width, s.canvas.height) }
     drawFrameInfo()
+    pumpFrames(s)
 }
 function drawFrameInfo() {
     const s = seq; if (!s) return
     const scrub = el('scrub'); if (scrub && document.activeElement !== scrub) scrub.value = String(s.i)
-    const info = el('framev'); if (info) info.textContent = (s.i + 1) + ' / ' + s.n + (s.loaded < s.n ? ' · loading ' + s.loaded + '/' + s.n : '')
+    // loading: the frame shown, or the next one, is still being read
+    const next = (s.i + 1) % s.n, waiting = [s.i, next].some(j => !s.frames.has(j) && !s.failed.has(j))
+    const info = el('framev'); if (info) info.textContent = (s.i + 1) + ' / ' + s.n + (waiting ? ' · loading' : '')
 }
-/** Plays the sequence at its fps, frame by frame by the clock; a frame that is still loading is waited for */
+/** Plays the sequence at its fps, frame by frame by the clock; a frame that is still loading is waited for (a broken one skipped) */
 function playSequence(s) {
     let start = null, from = s.i
     // one clock at a time: a Pause and Play within a frame starts a new one, and this one stops
@@ -1218,7 +1272,7 @@ function playSequence(s) {
         if (start === null) start = t
         const want = (from + Math.floor((t - start) * s.fps / 1000)) % s.n
         if (want !== s.i) {
-            if (s.frames[want] === undefined) { start = null; from = s.i } // not loaded yet: wait here
+            if (!s.frames.has(want) && !s.failed.has(want)) { start = null; from = s.i; pumpFrames(s) } // not decoded yet: wait here
             else showFrame(want)
         }
         requestAnimationFrame(tick)
@@ -1433,7 +1487,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic = null; seq = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null; closeViewerOnly() }
 
 /**
  * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips
