@@ -3244,14 +3244,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "okayama_piper",
+     "variant": "okayama-piper",
      "url": "https://librecorsa.org/tracks/okayama_piper/okayama_piper.glb",
      "size": 21733548,
      "label": "okayama_piper.glb"
     },
     {
      "format": "glb",
-     "variant": "okayama_drift",
+     "variant": "okayama-drift",
      "url": "https://librecorsa.org/tracks/okayama_drift/okayama_drift.glb",
      "size": 21724996,
      "label": "okayama_drift.glb"
@@ -3329,14 +3329,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "spielberg_south",
+     "variant": "spielberg-south",
      "url": "https://librecorsa.org/tracks/spielberg_south/spielberg_south.glb",
      "size": 30269228,
      "label": "spielberg_south.glb"
     },
     {
      "format": "glb",
-     "variant": "spielberg_inner",
+     "variant": "spielberg-inner",
      "url": "https://librecorsa.org/tracks/spielberg_inner/spielberg_inner.glb",
      "size": 28887624,
      "label": "spielberg_inner.glb"
@@ -3815,42 +3815,42 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "vir_north",
+     "variant": "vir-north",
      "url": "https://librecorsa.org/tracks/vir_north/vir_north.glb",
      "size": 28088380,
      "label": "vir_north.glb"
     },
     {
      "format": "glb",
-     "variant": "vir_south",
+     "variant": "vir-south",
      "url": "https://librecorsa.org/tracks/vir_south/vir_south.glb",
      "size": 27406864,
      "label": "vir_south.glb"
     },
     {
      "format": "glb",
-     "variant": "vir_grand_east",
+     "variant": "vir-grand-east",
      "url": "https://librecorsa.org/tracks/vir_grand_east/vir_grand_east.glb",
      "size": 29462136,
      "label": "vir_grand_east.glb"
     },
     {
      "format": "glb",
-     "variant": "vir_grand_west",
+     "variant": "vir-grand-west",
      "url": "https://librecorsa.org/tracks/vir_grand_west/vir_grand_west.glb",
      "size": 29714428,
      "label": "vir_grand_west.glb"
     },
     {
      "format": "glb",
-     "variant": "vir_patriot",
+     "variant": "vir-patriot",
      "url": "https://librecorsa.org/tracks/vir_patriot/vir_patriot.glb",
      "size": 27100832,
      "label": "vir_patriot.glb"
     },
     {
      "format": "glb",
-     "variant": "vir_patriot_reverse",
+     "variant": "vir-patriot-reverse",
      "url": "https://librecorsa.org/tracks/vir_patriot_reverse/vir_patriot_reverse.glb",
      "size": 27106452,
      "label": "vir_patriot_reverse.glb"
@@ -3996,7 +3996,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "sachsenring_short",
+     "variant": "sachsenring-short",
      "url": "https://librecorsa.org/tracks/sachsenring_short/sachsenring_short.glb",
      "size": 20656408,
      "label": "sachsenring_short.glb"
@@ -4414,14 +4414,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "riverside_short",
+     "variant": "riverside-short",
      "url": "https://librecorsa.org/tracks/riverside_short/riverside_short.glb",
      "size": 22131140,
      "label": "riverside_short.glb"
     },
     {
      "format": "glb",
-     "variant": "riverside_nascar",
+     "variant": "riverside-nascar",
      "url": "https://librecorsa.org/tracks/riverside_nascar/riverside_nascar.glb",
      "size": 22175172,
      "label": "riverside_nascar.glb"
@@ -4499,7 +4499,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "watkins_glen_short",
+     "variant": "watkins-glen-short",
      "url": "https://librecorsa.org/tracks/watkins_glen_short/watkins_glen_short.glb",
      "size": 36774992,
      "label": "watkins_glen_short.glb"
@@ -4774,7 +4774,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "road_america_moto",
+     "variant": "road-america-moto",
      "url": "https://librecorsa.org/tracks/road_america_moto/road_america_moto.glb",
      "size": 43990552,
      "label": "road_america_moto.glb"
@@ -5002,7 +5002,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "daytona_oval",
+     "variant": "daytona-oval",
      "url": "https://librecorsa.org/tracks/daytona_oval/daytona_oval.glb",
      "size": 23024663,
      "label": "daytona_oval.glb"
@@ -5220,14 +5220,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "hokkaido_east",
+     "variant": "hokkaido-east",
      "url": "https://librecorsa.org/tracks/hokkaido_east/hokkaido_east.glb",
      "size": 11297326,
      "label": "hokkaido_east.glb"
     },
     {
      "format": "glb",
-     "variant": "hokkaido_west",
+     "variant": "hokkaido-west",
      "url": "https://librecorsa.org/tracks/hokkaido_west/hokkaido_west.glb",
      "size": 11275533,
      "label": "hokkaido_west.glb"
@@ -5312,14 +5312,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "korea_national",
+     "variant": "korea-national",
      "url": "https://librecorsa.org/tracks/korea_national/korea_national.glb",
      "size": 11931316,
      "label": "korea_national.glb"
     },
     {
      "format": "glb",
-     "variant": "korea_short",
+     "variant": "korea-short",
      "url": "https://librecorsa.org/tracks/korea_short/korea_short.glb",
      "size": 11690664,
      "label": "korea_short.glb"

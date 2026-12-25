@@ -214,7 +214,7 @@
     },
     {
      "format": "png",
-     "variant": "humpback_height",
+     "variant": "humpback-height",
      "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback_height.png",
      "size": 12896017,
      "label": "humpback_height.png"

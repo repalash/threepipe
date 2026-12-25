@@ -66,14 +66,14 @@
    "alt_files": [
     {
      "format": "drc",
-     "variant": "igloo_cage",
+     "variant": "igloo-cage",
      "url": "https://www.igloo.inc/assets/geometries/igloo/igloo_cage.drc",
      "size": 5732,
      "label": "igloo_cage.drc"
     },
     {
      "format": "drc",
-     "variant": "igloo_outline",
+     "variant": "igloo-outline",
      "url": "https://www.igloo.inc/assets/geometries/igloo/igloo_outline.drc",
      "size": 20334,
      "label": "igloo_outline.drc"
@@ -93,14 +93,14 @@
     },
     {
      "format": "ktx2",
-     "variant": "igloo_exploded_color",
+     "variant": "igloo-exploded-color",
      "url": "https://www.igloo.inc/assets/images/igloo/igloo_exploded_color.ktx2",
      "size": 842242,
      "label": "igloo_exploded_color.ktx2"
     },
     {
      "format": "ktx2",
-     "variant": "triangles_tiling",
+     "variant": "triangles-tiling",
      "url": "https://www.igloo.inc/assets/images/igloo/triangles_tiling.ktx2",
      "size": 47616,
      "label": "triangles_tiling.ktx2"
@@ -177,14 +177,14 @@
     },
     {
      "format": "ktx2",
-     "variant": "ground_glow",
+     "variant": "ground-glow",
      "url": "https://www.igloo.inc/assets/images/igloo/ground_glow.ktx2",
      "size": 213732,
      "label": "ground_glow.ktx2"
     },
     {
      "format": "ktx2",
-     "variant": "ground_sansigloo_color",
+     "variant": "ground-sansigloo-color",
      "url": "https://www.igloo.inc/assets/images/igloo/ground_sansigloo_color.ktx2",
      "size": 628793,
      "label": "ground_sansigloo_color.ktx2"
@@ -402,7 +402,7 @@
     },
     {
      "format": "ktx2",
-     "variant": "shattered_ring_ao",
+     "variant": "shattered-ring-ao",
      "url": "https://www.igloo.inc/assets/images/shattered_ring_ao.ktx2",
      "size": 17010,
      "label": "shattered_ring_ao.ktx2"
@@ -479,7 +479,7 @@
     },
     {
      "format": "ktx2",
-     "variant": "shattered_ring2_ao",
+     "variant": "shattered-ring2-ao",
      "url": "https://www.igloo.inc/assets/images/shattered_ring2_ao.ktx2",
      "size": 17943,
      "label": "shattered_ring2_ao.ktx2"
@@ -794,7 +794,7 @@
    "alt_files": [
     {
      "format": "drc",
-     "variant": "blurrytext_cylinder",
+     "variant": "blurrytext-cylinder",
      "url": "https://www.igloo.inc/assets/geometries/blurrytext_cylinder.drc",
      "size": 5571,
      "label": "blurrytext_cylinder.drc"
@@ -948,7 +948,7 @@
     },
     {
      "format": "ktx2",
-     "variant": "cube1_roughness",
+     "variant": "cube1-roughness",
      "url": "https://www.igloo.inc/assets/images/cubes/cube1_roughness.ktx2",
      "size": 236683,
      "label": "cube1_roughness.ktx2"
@@ -1026,7 +1026,7 @@
     },
     {
      "format": "ktx2",
-     "variant": "cube3_roughness",
+     "variant": "cube3-roughness",
      "url": "https://www.igloo.inc/assets/images/cubes/cube3_roughness.ktx2",
      "size": 240240,
      "label": "cube3_roughness.ktx2"
@@ -1103,7 +1103,7 @@
     },
     {
      "format": "ktx2",
-     "variant": "pudgy_color",
+     "variant": "pudgy-color",
      "url": "https://www.igloo.inc/assets/images/cubes/pudgy_color.ktx2",
      "size": 183042,
      "label": "pudgy_color.ktx2"
@@ -1180,7 +1180,7 @@
     },
     {
      "format": "ktx2",
-     "variant": "overpass_logo_color",
+     "variant": "overpass-logo-color",
      "url": "https://www.igloo.inc/assets/images/cubes/overpass_logo_color.ktx2",
      "size": 233248,
      "label": "overpass_logo_color.ktx2"

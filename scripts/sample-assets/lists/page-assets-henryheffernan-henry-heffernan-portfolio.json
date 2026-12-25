@@ -166,7 +166,7 @@
     },
     {
      "format": "jpg",
-     "variant": "baked_decor",
+     "variant": "baked-decor",
      "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Decor/baked_decor.jpg",
      "size": 1030172,
      "label": "baked_decor.jpg"

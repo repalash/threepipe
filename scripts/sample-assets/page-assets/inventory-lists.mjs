@@ -212,8 +212,6 @@ function mapRole(file) {
 /** Origins that are a maker's page, not one original: no row of their own (the note says so) */
 const PROFILE = [/\/members\//, /patreon\.com\/cw\//, /boosty\.to\//, /^https?:\/\/[^/]+\/?$/, /^https?:\/\/sketchfab\.com\/[^/]+\/?$/]
 const isProfile = u => !u || PROFILE.some(re => re.test(u))
-/** Known originals in the catalog the inventory didn't match (key by origin URL) */
-const ORIGIN_KEYS = {}
 /** The packs several copies come from: their own label and publisher (not the maker of the first copy) */
 const PACKS = {
     'blender/demo-files': {label: 'Blender demo files', authors: [{name: 'Blender Foundation', role: 'author', kind: 'organisation', url: 'https://www.blender.org'}]},
@@ -236,7 +234,7 @@ async function originRow(o) {
     const parts = u.pathname.split('/').filter(Boolean)
     const base = {kind: 'link', link: true, url: o.url, license: o.license, authors: [{name: o.maker ?? host, role: 'author', kind: /\b(studio|inc|llc|nvidia|intel|epic|amazon|blender|kenney|quaternius|nasa|ign|instituto|copernicus|esa|id software|carla|virtua|google|renderpeople|three\.js|mirada)\b/i.test(o.maker ?? '') ? 'organisation' : 'person'}], tags: ['original']}
     if (host === 'sketchfab.com' || host === 'skfb.ly') {
-        let uid = /([0-9a-f]{32})\/?$/.exec(u.pathname)?.[1]
+        const uid = /([0-9a-f]{32})\/?$/.exec(u.pathname)?.[1]
         const api = uid ? await cachedJson(`https://api.sketchfab.com/v3/models/${uid}`) : {}
         const thumbs = (api.thumbnails?.images ?? []).filter(i => i.width <= 1100).sort((a, b) => b.width - a.width)
         const name = slug(api.slug ?? (parts.at(-1)?.replace(/-?[0-9a-f]{32}$/, '') || api.name || uid))
@@ -334,17 +332,24 @@ function nameOf(ctx, r) {
 }
 
 /** An alt file of a row (linked where the source has it): its format, and a variant when the format is taken */
-function altFiles(list, mainFormat) {
+function altFiles(list, mainFormat, mainUrl) {
     const taken = new Set([`${mainFormat}|`])
+    // a file once (a pack's members share its URL: the pack is one file), and at most 99 besides the default (the Worker
+    // takes 100 files an asset; the inventory's metadata keeps the count)
+    const seen = new Set(mainUrl ? [stripQuery(mainUrl)] : [])
+    list = list.filter(f => !seen.has(stripQuery(f.url)) && seen.add(stripQuery(f.url))).slice(0, 99)
+    // a variant is lower case letters, digits, dots and dashes (catalog-tables TOKEN)
+    const token = v => v.replace(/_/g, '-').replace(/[^a-z0-9.+-]/g, '-').replace(/-{2,}/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 40).replace(/[-.]+$/, '')
     return list.map(f => {
         const format = (f.format && f.format !== 'bin.gz' ? f.format : extOf(f.url)) ?? 'bin'
         let variant
         if (taken.has(`${format}|`)) {
             const p = decodeURIComponent(new URL(f.url).pathname).split('/').filter(Boolean)
             for (let i = 1; i <= p.length; i++) {
-                const v = slug(p.slice(-i).join('-').replace(/\.[A-Za-z0-9]+$/, '')).slice(0, 40).replace(/[-.]+$/, '')
+                const v = token(slug(p.slice(-i).join('-').replace(/\.[A-Za-z0-9]+$/, '')))
                 if (v && !taken.has(`${format}|${v}`)) { variant = v; break }
             }
+            for (let i = 2; !variant; i++) if (!taken.has(`${format}|file-${i}`)) variant = `file-${i}`
         }
         taken.add(`${format}|${variant ?? ''}`)
         return {format, ...variant ? {variant} : {}, url: f.url, ...f.size ? {size: f.size} : {}, label: f.label ?? decodeURIComponent(f.url.split('/').pop().split('?')[0])}
@@ -357,9 +362,6 @@ const EXPORT_NAMES = {'Spring Falls tile': 'tile_falls', 'Peaks jeep': 'peaks-je
     'Peaks barn and silo': 'peaks-barn-and-silo', 'Peaks mine headframe': 'peaks-mine-headframe', 'Peaks oil storage tank': 'peaks-oil-storage-tank',
     'Peaks stylised trees (round, pine, birch, cactus, acacia, cypress, dead snag)': 'peaks-stylised-trees', 'Peaks plank bridge': 'peaks-plank-bridge',
     'Peaks fences, hay bales, rock stacks, mine rails': 'peaks-fences-hay-rocks-rails', 'Peaks coin and fuel can': 'peaks-coin-and-fuel-can', 'SOMA wooden mannequin': 'soma-mannequin'}
-
-// pass 1: the rows of copies whose original is another row of this inventory (Bruno Simon's folio files in velocity-loop)
-const byOriginPath = new Map()
 
 const notImported = [] // what has no row, and why
 const restrictedNote = r => `restricted (owner's decision ${DATE}): threepipe hosts a processed copy for its game at ${r.url}, not for redistribution and not offered here; this row links the original`
@@ -535,7 +537,7 @@ for (let r of inventory) {
         if (!Object.keys(maps).length) problems.push(`${g}: ${r.label}: no map role in ${files.map(f => f.url.split('/').pop()).join(', ')}`)
         const dx = /(_dx|nor_dx|normaldx)/i.test(maps.normal ?? '')
         group(g).entries.push({...common, url: main.url, maps, ...dx ? {normal_dx: true} : {}, ...hold && !onOurHost ? {} : {link: true},
-            ...alt.length ? {alt_files: altFiles(alt, extOf(main.url))} : {}})
+            ...alt.length ? {alt_files: altFiles(alt, extOf(main.url), main.url)} : {}})
         addUse(ctx.page, key, r)
         count(g, hold && !onOurHost ? 'row:copy-maps' : 'row:link-maps')
         continue
@@ -548,7 +550,7 @@ for (let r of inventory) {
         if (format === 'glb') for (const uri of await glbUris(main.url)) if (!sidecars.some(f => f.url.endsWith('/' + uri))) sidecars.push({url: new URL(uri, main.url).href})
         const alt = others.filter(f => !sidecars.includes(f))
         const entry = {...common, url: main.url, ...sidecars.length ? {files: sidecars.map(f => decodeURIComponent(stripQuery(f.url).slice(dirOf(main.url).length)))} : {},
-            ...alt.length ? {other_files: altFiles(alt, extOf(main.url) ?? format)} : {}}
+            ...alt.length ? {other_files: altFiles(alt, extOf(main.url) ?? format, main.url)} : {}}
         if (kind === 'environment' && others.length === 5 && /\/px\.jpg$/.test(main.url)) {
             entry.wip = [entry.wip, 'a cube map of six images: the viewer shows one of them'].filter(Boolean).join('; ')
             entry.files = others.map(f => decodeURIComponent(stripQuery(f.url).slice(dirOf(main.url).length)))
@@ -561,7 +563,7 @@ for (let r of inventory) {
     }
     // linked: on our host (read where it is), or the source's file, not fetched
     group(g).entries.push({...common, url: main.url, link: true, ...onOurHost ? {} : {fetch: false, format: format === 'bin.gz' ? 'gz' : (format ?? extOf(main.url)), ...r.size ? {size: r.size} : main.size ? {size: main.size} : {}},
-        ...others.length ? {alt_files: altFiles(others, format)} : {}})
+        ...others.length ? {alt_files: altFiles(others, format, main.url)} : {}})
     addUse(ctx.page, key, r)
     count(g, onOurHost ? 'row:link-ours' : 'row:link')
 }
@@ -592,7 +594,6 @@ for (const e of allEntries) if (e.kind === 'animation' && !(e.relations ?? []).s
 
 // ---- write ----
 
-const PAGE_LIST = {'threepipe': 'own-pages.json'}
 const write = (file, list) => { if (!args.dry) fs.writeFileSync(path.join(LISTS, file), JSON.stringify(list, null, 1) + '\n') }
 const ABOUT = g => `The assets of ${g} (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.`
 const summary = []
@@ -611,10 +612,10 @@ for (const [page, keys] of uses) pageRelations[page] = [...keys].sort().map(k =>
 for (const file of ['web-pages.json', 'own-pages.json', 'procedural-scenes.json']) {
     const list = JSON.parse(fs.readFileSync(path.join(LISTS, file), 'utf8'))
     // the entries' names, and the manifest's rows (procedural-scenes: the worlds page is its gallery)
-    const names = new Set(list.assets.filter(a => a.name).map(a => `${a.source ?? list.source}/${a.name}`))
-    if (file === 'procedural-scenes.json') names.add('threepipe/worlds')
+    const keys = new Set(list.assets.filter(a => a.name).map(a => `${a.source ?? list.source}/${a.name}`))
+    if (file === 'procedural-scenes.json') keys.add('threepipe/worlds')
     const relations = {}
-    for (const key of Object.keys(pageRelations).filter(k => names.has(k))) {
+    for (const key of Object.keys(pageRelations).filter(k => keys.has(k))) {
         const own = list.assets.find(a => `${a.source ?? list.source}/${a.name}` === key)?.relations ?? []
         const have = new Set(own.map(([r, k]) => `${r}|${k}`))
         relations[key.split('/')[1]] = pageRelations[key].filter(([r, k]) => !have.has(`${r}|${k}`))

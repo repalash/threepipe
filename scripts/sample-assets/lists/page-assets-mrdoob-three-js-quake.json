@@ -517,7 +517,7 @@
     },
     {
      "format": "txt",
-     "variant": "ultrav_it",
+     "variant": "ultrav-it",
      "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/ultrav_it.txt",
      "size": 1912,
      "label": "ultrav_it.txt"

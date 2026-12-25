@@ -67,7 +67,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "computer_tower_lod1",
+     "variant": "computer-tower-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/computer_tower_lod1.glb",
      "size": 23328,
      "label": "computer_tower_lod1.glb"
@@ -140,7 +140,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "crt_terminal_lod1",
+     "variant": "crt-terminal-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/crt_terminal_lod1.glb",
      "size": 31560,
      "label": "crt_terminal_lod1.glb"
@@ -213,7 +213,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "desk_workstation_lod1",
+     "variant": "desk-workstation-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/desk_workstation_lod1.glb",
      "size": 26300,
      "label": "desk_workstation_lod1.glb"
@@ -286,7 +286,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_cable_tray_lod1",
+     "variant": "infra-cable-tray-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_cable_tray_lod1.glb",
      "size": 44740,
      "label": "infra_cable_tray_lod1.glb"
@@ -359,7 +359,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_ceiling_damage_lod1",
+     "variant": "infra-ceiling-damage-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_ceiling_damage_lod1.glb",
      "size": 12576,
      "label": "infra_ceiling_damage_lod1.glb"
@@ -432,7 +432,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_fixture_dead_lod1",
+     "variant": "infra-fixture-dead-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_dead_lod1.glb",
      "size": 20464,
      "label": "infra_fixture_dead_lod1.glb"
@@ -505,7 +505,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_fixture_emergency_lod1",
+     "variant": "infra-fixture-emergency-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_emergency_lod1.glb",
      "size": 9216,
      "label": "infra_fixture_emergency_lod1.glb"
@@ -578,7 +578,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_fixture_panel_lod1",
+     "variant": "infra-fixture-panel-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_panel_lod1.glb",
      "size": 20316,
      "label": "infra_fixture_panel_lod1.glb"
@@ -651,7 +651,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_fixture_strip_lod1",
+     "variant": "infra-fixture-strip-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_strip_lod1.glb",
      "size": 9184,
      "label": "infra_fixture_strip_lod1.glb"
@@ -724,7 +724,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_fixture_twin_lod1",
+     "variant": "infra-fixture-twin-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_twin_lod1.glb",
      "size": 41140,
      "label": "infra_fixture_twin_lod1.glb"
@@ -797,7 +797,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_floor_access_lod1",
+     "variant": "infra-floor-access-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_floor_access_lod1.glb",
      "size": 12688,
      "label": "infra_floor_access_lod1.glb"
@@ -870,7 +870,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_loose_cable_lod1",
+     "variant": "infra-loose-cable-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_loose_cable_lod1.glb",
      "size": 7696,
      "label": "infra_loose_cable_lod1.glb"
@@ -943,7 +943,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_wall_panel_lod1",
+     "variant": "infra-wall-panel-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_panel_lod1.glb",
      "size": 12860,
      "label": "infra_wall_panel_lod1.glb"
@@ -1016,7 +1016,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_wall_repair_lod1",
+     "variant": "infra-wall-repair-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_repair_lod1.glb",
      "size": 4956,
      "label": "infra_wall_repair_lod1.glb"
@@ -1089,7 +1089,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_wall_vent_lod1",
+     "variant": "infra-wall-vent-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_vent_lod1.glb",
      "size": 25924,
      "label": "infra_wall_vent_lod1.glb"
@@ -1162,7 +1162,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "keyboard_lod1",
+     "variant": "keyboard-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/keyboard_lod1.glb",
      "size": 33628,
      "label": "keyboard_lod1.glb"
@@ -1235,7 +1235,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "mouse_lod1",
+     "variant": "mouse-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/mouse_lod1.glb",
      "size": 13128,
      "label": "mouse_lod1.glb"
@@ -1308,7 +1308,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_box_lod1",
+     "variant": "prop-box-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_lod1.glb",
      "size": 25624,
      "label": "prop_box_lod1.glb"
@@ -1381,7 +1381,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_box_tape_lod1",
+     "variant": "prop-box-tape-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_tape_lod1.glb",
      "size": 20836,
      "label": "prop_box_tape_lod1.glb"
@@ -1454,7 +1454,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_cabinet_lod1",
+     "variant": "prop-cabinet-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cabinet_lod1.glb",
      "size": 44528,
      "label": "prop_cabinet_lod1.glb"
@@ -1527,7 +1527,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_cable_reel_lod1",
+     "variant": "prop-cable-reel-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cable_reel_lod1.glb",
      "size": 26700,
      "label": "prop_cable_reel_lod1.glb"
@@ -1600,7 +1600,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_chair_lod1",
+     "variant": "prop-chair-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_chair_lod1.glb",
      "size": 11316,
      "label": "prop_chair_lod1.glb"
@@ -1673,7 +1673,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_component_bin_lod1",
+     "variant": "prop-component-bin-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_component_bin_lod1.glb",
      "size": 11504,
      "label": "prop_component_bin_lod1.glb"
@@ -1746,7 +1746,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_crate_lod1",
+     "variant": "prop-crate-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_crate_lod1.glb",
      "size": 29924,
      "label": "prop_crate_lod1.glb"
@@ -1819,7 +1819,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_extinguisher_lod1",
+     "variant": "prop-extinguisher-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_extinguisher_lod1.glb",
      "size": 21420,
      "label": "prop_extinguisher_lod1.glb"
@@ -1892,7 +1892,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_filing_cabinet_lod1",
+     "variant": "prop-filing-cabinet-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_filing_cabinet_lod1.glb",
      "size": 39576,
      "label": "prop_filing_cabinet_lod1.glb"
@@ -1965,7 +1965,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_flight_case_lod1",
+     "variant": "prop-flight-case-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_flight_case_lod1.glb",
      "size": 39312,
      "label": "prop_flight_case_lod1.glb"
@@ -2038,7 +2038,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_folding_chair_lod1",
+     "variant": "prop-folding-chair-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_folding_chair_lod1.glb",
      "size": 10388,
      "label": "prop_folding_chair_lod1.glb"
@@ -2111,7 +2111,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_ladder_lod1",
+     "variant": "prop-ladder-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ladder_lod1.glb",
      "size": 39980,
      "label": "prop_ladder_lod1.glb"
@@ -2184,7 +2184,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_linked_seat_lod1",
+     "variant": "prop-linked-seat-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_linked_seat_lod1.glb",
      "size": 25268,
      "label": "prop_linked_seat_lod1.glb"
@@ -2257,7 +2257,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_locker_lod1",
+     "variant": "prop-locker-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_locker_lod1.glb",
      "size": 27452,
      "label": "prop_locker_lod1.glb"
@@ -2330,7 +2330,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_loose_server_lod1",
+     "variant": "prop-loose-server-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_loose_server_lod1.glb",
      "size": 30328,
      "label": "prop_loose_server_lod1.glb"
@@ -2403,7 +2403,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_noc_console_lod1",
+     "variant": "prop-noc-console-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_noc_console_lod1.glb",
      "size": 48668,
      "label": "prop_noc_console_lod1.glb"
@@ -2476,7 +2476,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_pallet_lod1",
+     "variant": "prop-pallet-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_pallet_lod1.glb",
      "size": 29304,
      "label": "prop_pallet_lod1.glb"
@@ -2549,7 +2549,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_paper_stack_lod1",
+     "variant": "prop-paper-stack-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_paper_stack_lod1.glb",
      "size": 12652,
      "label": "prop_paper_stack_lod1.glb"
@@ -2622,7 +2622,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_phone_lod1",
+     "variant": "prop-phone-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_phone_lod1.glb",
      "size": 12340,
      "label": "prop_phone_lod1.glb"
@@ -2695,7 +2695,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_rack_door_lod1",
+     "variant": "prop-rack-door-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_rack_door_lod1.glb",
      "size": 31032,
      "label": "prop_rack_door_lod1.glb"
@@ -2768,7 +2768,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_shelf_lod1",
+     "variant": "prop-shelf-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_shelf_lod1.glb",
      "size": 20956,
      "label": "prop_shelf_lod1.glb"
@@ -2841,7 +2841,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_table_lod1",
+     "variant": "prop-table-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_table_lod1.glb",
      "size": 28264,
      "label": "prop_table_lod1.glb"
@@ -2914,7 +2914,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_task_chair_lod1",
+     "variant": "prop-task-chair-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_task_chair_lod1.glb",
      "size": 46356,
      "label": "prop_task_chair_lod1.glb"
@@ -2987,7 +2987,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_tool_cart_lod1",
+     "variant": "prop-tool-cart-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_lod1.glb",
      "size": 43976,
      "label": "prop_tool_cart_lod1.glb"
@@ -3060,7 +3060,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_tool_cart_tape_lod1",
+     "variant": "prop-tool-cart-tape-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_tape_lod1.glb",
      "size": 47468,
      "label": "prop_tool_cart_tape_lod1.glb"
@@ -3133,7 +3133,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_tote_lod1",
+     "variant": "prop-tote-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tote_lod1.glb",
      "size": 32096,
      "label": "prop_tote_lod1.glb"
@@ -3206,7 +3206,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_ups_block_lod1",
+     "variant": "prop-ups-block-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ups_block_lod1.glb",
      "size": 43552,
      "label": "prop_ups_block_lod1.glb"
@@ -3279,7 +3279,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_waste_bin_lod1",
+     "variant": "prop-waste-bin-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_waste_bin_lod1.glb",
      "size": 13844,
      "label": "prop_waste_bin_lod1.glb"
@@ -3352,7 +3352,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_whiteboard_lod1",
+     "variant": "prop-whiteboard-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_whiteboard_lod1.glb",
      "size": 10500,
      "label": "prop_whiteboard_lod1.glb"
@@ -3425,7 +3425,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_workbench_lod1",
+     "variant": "prop-workbench-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_workbench_lod1.glb",
      "size": 24308,
      "label": "prop_workbench_lod1.glb"
@@ -3498,7 +3498,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "prop_wrapped_rack_lod1",
+     "variant": "prop-wrapped-rack-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_wrapped_rack_lod1.glb",
      "size": 18776,
      "label": "prop_wrapped_rack_lod1.glb"
@@ -3571,7 +3571,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_crac_lod1",
+     "variant": "rack-crac-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_crac_lod1.glb",
      "size": 61164,
      "label": "rack_crac_lod1.glb"
@@ -3644,7 +3644,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_disk_array_lod1",
+     "variant": "rack-disk-array-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_disk_array_lod1.glb",
      "size": 140256,
      "label": "rack_disk_array_lod1.glb"
@@ -3717,7 +3717,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_half_height_lod1",
+     "variant": "rack-half-height-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_half_height_lod1.glb",
      "size": 49124,
      "label": "rack_half_height_lod1.glb"
@@ -3790,7 +3790,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_legacy_mainframe_lod1",
+     "variant": "rack-legacy-mainframe-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_legacy_mainframe_lod1.glb",
      "size": 54776,
      "label": "rack_legacy_mainframe_lod1.glb"
@@ -3863,7 +3863,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_open_telecom_lod1",
+     "variant": "rack-open-telecom-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_open_telecom_lod1.glb",
      "size": 233792,
      "label": "rack_open_telecom_lod1.glb"
@@ -3936,7 +3936,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_patch_frame_lod1",
+     "variant": "rack-patch-frame-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_patch_frame_lod1.glb",
      "size": 157496,
      "label": "rack_patch_frame_lod1.glb"
@@ -4009,7 +4009,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_perforated_42u_lod1",
+     "variant": "rack-perforated-42u-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_perforated_42u_lod1.glb",
      "size": 140712,
      "label": "rack_perforated_42u_lod1.glb"
@@ -4082,7 +4082,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_stripped_lod1",
+     "variant": "rack-stripped-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_stripped_lod1.glb",
      "size": 55468,
      "label": "rack_stripped_lod1.glb"
@@ -4155,7 +4155,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_tape_library_lod1",
+     "variant": "rack-tape-library-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_tape_library_lod1.glb",
      "size": 132020,
      "label": "rack_tape_library_lod1.glb"
@@ -4228,7 +4228,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rack_ups_cabinet_lod1",
+     "variant": "rack-ups-cabinet-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_ups_cabinet_lod1.glb",
      "size": 85548,
      "label": "rack_ups_cabinet_lod1.glb"
@@ -4301,7 +4301,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "infra_wall_plaque_lod1",
+     "variant": "infra-wall-plaque-lod1",
      "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_plaque_lod1.glb",
      "size": 8864,
      "label": "infra_wall_plaque_lod1.glb"

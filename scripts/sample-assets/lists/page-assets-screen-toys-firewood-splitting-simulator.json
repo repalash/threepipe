@@ -164,7 +164,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "stump_v02_data-d59ff6e960963e20",
+     "variant": "stump-v02-data-d59ff6e960963e20",
      "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/stump_v02_data-d59ff6e960963e20.glb",
      "size": 11276,
      "label": "stump_v02_data-d59ff6e960963e20.glb"
@@ -288,7 +288,7 @@
     },
     {
      "format": "jpg",
-     "variant": "top_n-369a4db6b981804d",
+     "variant": "top-n-369a4db6b981804d",
      "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/top_n-369a4db6b981804d.jpg",
      "size": 122977,
      "label": "top_n-369a4db6b981804d.jpg"
@@ -302,7 +302,7 @@
     },
     {
      "format": "jpg",
-     "variant": "insidegrain_n-910ae6c3506568f1",
+     "variant": "insidegrain-n-910ae6c3506568f1",
      "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/insidegrain_n-910ae6c3506568f1.jpg",
      "size": 384049,
      "label": "insidegrain_n-910ae6c3506568f1.jpg"

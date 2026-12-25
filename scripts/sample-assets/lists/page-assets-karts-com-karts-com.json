@@ -15985,14 +15985,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "dead_trees.m",
+     "variant": "dead-trees.m",
      "url": "https://karts.com/assets/models/vegetation/dead_trees.m.glb?v=b71ea01896",
      "size": 604656,
      "label": "dead_trees.m.glb"
     },
     {
      "format": "glb",
-     "variant": "dead_trees.nw",
+     "variant": "dead-trees.nw",
      "url": "https://karts.com/assets/models/vegetation/dead_trees.nw.glb?v=9dbd0034f5",
      "size": 2343240,
      "label": "dead_trees.nw.glb"
@@ -16052,7 +16052,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "flower_bushes.m",
+     "variant": "flower-bushes.m",
      "url": "https://karts.com/assets/models/vegetation/flower_bushes.m.glb?v=39018171a6",
      "size": 111712,
      "label": "flower_bushes.m.glb"
@@ -16239,14 +16239,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "palm_trees.m",
+     "variant": "palm-trees.m",
      "url": "https://karts.com/assets/models/vegetation/palm_trees.m.glb?v=5a3cb23b77",
      "size": 125580,
      "label": "palm_trees.m.glb"
     },
     {
      "format": "glb",
-     "variant": "palm_trees.nw",
+     "variant": "palm-trees.nw",
      "url": "https://karts.com/assets/models/vegetation/palm_trees.nw.glb?v=11326f1678",
      "size": 486988,
      "label": "palm_trees.nw.glb"

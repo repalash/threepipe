@@ -67,7 +67,7 @@
     },
     {
      "format": "jpg",
-     "variant": "boss_col_c",
+     "variant": "boss-col-c",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/models/boss_col_c.jpg",
      "size": 1001272,
      "label": "boss_col_c.jpg"
@@ -81,7 +81,7 @@
     },
     {
      "format": "jpg",
-     "variant": "boss_col_b",
+     "variant": "boss-col-b",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/models/boss_col_b.jpg",
      "size": 57082,
      "label": "boss_col_b.jpg"
@@ -154,7 +154,7 @@
     },
     {
      "format": "jpg",
-     "variant": "brute_col_c",
+     "variant": "brute-col-c",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/models/brute_col_c.jpg",
      "size": 898403,
      "label": "brute_col_c.jpg"
@@ -168,7 +168,7 @@
     },
     {
      "format": "jpg",
-     "variant": "brute_col_b",
+     "variant": "brute-col-b",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/models/brute_col_b.jpg",
      "size": 54331,
      "label": "brute_col_b.jpg"
@@ -241,7 +241,7 @@
     },
     {
      "format": "jpg",
-     "variant": "runner_col_c",
+     "variant": "runner-col-c",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/models/runner_col_c.jpg",
      "size": 996454,
      "label": "runner_col_c.jpg"
@@ -255,7 +255,7 @@
     },
     {
      "format": "jpg",
-     "variant": "runner_col_b",
+     "variant": "runner-col-b",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/models/runner_col_b.jpg",
      "size": 58304,
      "label": "runner_col_b.jpg"
@@ -328,7 +328,7 @@
     },
     {
      "format": "jpg",
-     "variant": "zombie_col_c",
+     "variant": "zombie-col-c",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/models/zombie_col_c.jpg",
      "size": 1126965,
      "label": "zombie_col_c.jpg"
@@ -342,7 +342,7 @@
     },
     {
      "format": "jpg",
-     "variant": "zombie_col_b",
+     "variant": "zombie-col-b",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/models/zombie_col_b.jpg",
      "size": 63552,
      "label": "zombie_col_b.jpg"
@@ -554,7 +554,7 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "tank_wreck",
+     "variant": "tank-wreck",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/models/tank_wreck.glb",
      "size": 3164812,
      "label": "tank_wreck.glb"
@@ -859,42 +859,42 @@
     },
     {
      "format": "png",
-     "variant": "far_n",
+     "variant": "far-n",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/terrain/far_n.png",
      "size": 11327269,
      "label": "far_n.png"
     },
     {
      "format": "png",
-     "variant": "local_h",
+     "variant": "local-h",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/terrain/local_h.png",
      "size": 8209489,
      "label": "local_h.png"
     },
     {
      "format": "png",
-     "variant": "local_n",
+     "variant": "local-n",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/terrain/local_n.png",
      "size": 9185463,
      "label": "local_n.png"
     },
     {
      "format": "png",
-     "variant": "mask_a",
+     "variant": "mask-a",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/terrain/mask_a.png",
      "size": 2581902,
      "label": "mask_a.png"
     },
     {
      "format": "png",
-     "variant": "mask_b",
+     "variant": "mask-b",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/terrain/mask_b.png",
      "size": 102029,
      "label": "mask_b.png"
     },
     {
      "format": "png",
-     "variant": "mask_c",
+     "variant": "mask-c",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/terrain/mask_c.png",
      "size": 455529,
      "label": "mask_c.png"
@@ -907,14 +907,14 @@
     },
     {
      "format": "bin",
-     "variant": "far_mesh",
+     "variant": "far-mesh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/terrain/far_mesh.bin",
      "size": 7768256,
      "label": "far_mesh.bin"
     },
     {
      "format": "png",
-     "variant": "far_h",
+     "variant": "far-h",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/terrain/far_h.png",
      "size": 1710816,
      "label": "far_h.png"
@@ -927,7 +927,7 @@
     },
     {
      "format": "jpg",
-     "variant": "local_n",
+     "variant": "local-n",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/terrain/local_n.jpg",
      "size": 316268,
      "label": "local_n.jpg"
@@ -1008,21 +1008,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "bark_conifer_col",
+     "variant": "bark-conifer-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/bark_conifer_col.jpg",
      "size": 69470,
      "label": "bark_conifer_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "bark_conifer_nrm",
+     "variant": "bark-conifer-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/bark_conifer_nrm.jpg",
      "size": 302682,
      "label": "bark_conifer_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "bark_conifer_arh",
+     "variant": "bark-conifer-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/bark_conifer_arh.jpg",
      "size": 178625,
      "label": "bark_conifer_arh.jpg"
@@ -1096,21 +1096,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "bark_deciduous_col",
+     "variant": "bark-deciduous-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/bark_deciduous_col.jpg",
      "size": 77768,
      "label": "bark_deciduous_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "bark_deciduous_nrm",
+     "variant": "bark-deciduous-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/bark_deciduous_nrm.jpg",
      "size": 217266,
      "label": "bark_deciduous_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "bark_deciduous_arh",
+     "variant": "bark-deciduous-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/bark_deciduous_arh.jpg",
      "size": 117794,
      "label": "bark_deciduous_arh.jpg"
@@ -1184,21 +1184,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "cobblestone_col",
+     "variant": "cobblestone-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/cobblestone_col.jpg",
      "size": 91610,
      "label": "cobblestone_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "cobblestone_nrm",
+     "variant": "cobblestone-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/cobblestone_nrm.jpg",
      "size": 289920,
      "label": "cobblestone_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "cobblestone_arh",
+     "variant": "cobblestone-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/cobblestone_arh.jpg",
      "size": 204417,
      "label": "cobblestone_arh.jpg"
@@ -1272,21 +1272,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "concrete_old_col",
+     "variant": "concrete-old-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/concrete_old_col.jpg",
      "size": 38202,
      "label": "concrete_old_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "concrete_old_nrm",
+     "variant": "concrete-old-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/concrete_old_nrm.jpg",
      "size": 171477,
      "label": "concrete_old_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "concrete_old_arh",
+     "variant": "concrete-old-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/concrete_old_arh.jpg",
      "size": 57612,
      "label": "concrete_old_arh.jpg"
@@ -1360,21 +1360,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "dirt_mud_col",
+     "variant": "dirt-mud-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/dirt_mud_col.jpg",
      "size": 46984,
      "label": "dirt_mud_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "dirt_mud_nrm",
+     "variant": "dirt-mud-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/dirt_mud_nrm.jpg",
      "size": 217351,
      "label": "dirt_mud_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "dirt_mud_arh",
+     "variant": "dirt-mud-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/dirt_mud_arh.jpg",
      "size": 152922,
      "label": "dirt_mud_arh.jpg"
@@ -1448,21 +1448,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "forest_floor_col",
+     "variant": "forest-floor-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/forest_floor_col.jpg",
      "size": 68175,
      "label": "forest_floor_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "forest_floor_nrm",
+     "variant": "forest-floor-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/forest_floor_nrm.jpg",
      "size": 281667,
      "label": "forest_floor_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "forest_floor_arh",
+     "variant": "forest-floor-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/forest_floor_arh.jpg",
      "size": 115585,
      "label": "forest_floor_arh.jpg"
@@ -1536,21 +1536,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "grass_ground_col",
+     "variant": "grass-ground-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/grass_ground_col.jpg",
      "size": 74170,
      "label": "grass_ground_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "grass_ground_nrm",
+     "variant": "grass-ground-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/grass_ground_nrm.jpg",
      "size": 284268,
      "label": "grass_ground_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "grass_ground_arh",
+     "variant": "grass-ground-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/grass_ground_arh.jpg",
      "size": 164910,
      "label": "grass_ground_arh.jpg"
@@ -1624,21 +1624,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "gravel_road_col",
+     "variant": "gravel-road-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/gravel_road_col.jpg",
      "size": 77697,
      "label": "gravel_road_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "gravel_road_nrm",
+     "variant": "gravel-road-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/gravel_road_nrm.jpg",
      "size": 259740,
      "label": "gravel_road_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "gravel_road_arh",
+     "variant": "gravel-road-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/gravel_road_arh.jpg",
      "size": 163474,
      "label": "gravel_road_arh.jpg"
@@ -1712,21 +1712,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "moss_col",
+     "variant": "moss-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/moss_col.jpg",
      "size": 58373,
      "label": "moss_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "moss_nrm",
+     "variant": "moss-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/moss_nrm.jpg",
      "size": 311948,
      "label": "moss_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "moss_arh",
+     "variant": "moss-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/moss_arh.jpg",
      "size": 121179,
      "label": "moss_arh.jpg"
@@ -1800,21 +1800,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "plaster_damaged_col",
+     "variant": "plaster-damaged-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/plaster_damaged_col.jpg",
      "size": 60367,
      "label": "plaster_damaged_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "plaster_damaged_nrm",
+     "variant": "plaster-damaged-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/plaster_damaged_nrm.jpg",
      "size": 184779,
      "label": "plaster_damaged_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "plaster_damaged_arh",
+     "variant": "plaster-damaged-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/plaster_damaged_arh.jpg",
      "size": 93213,
      "label": "plaster_damaged_arh.jpg"
@@ -1888,21 +1888,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "plaster_old_col",
+     "variant": "plaster-old-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/plaster_old_col.jpg",
      "size": 40462,
      "label": "plaster_old_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "plaster_old_nrm",
+     "variant": "plaster-old-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/plaster_old_nrm.jpg",
      "size": 116591,
      "label": "plaster_old_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "plaster_old_arh",
+     "variant": "plaster-old-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/plaster_old_arh.jpg",
      "size": 33961,
      "label": "plaster_old_arh.jpg"
@@ -1976,21 +1976,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "riverbed_pebbles_col",
+     "variant": "riverbed-pebbles-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/riverbed_pebbles_col.jpg",
      "size": 82844,
      "label": "riverbed_pebbles_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "riverbed_pebbles_nrm",
+     "variant": "riverbed-pebbles-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/riverbed_pebbles_nrm.jpg",
      "size": 252374,
      "label": "riverbed_pebbles_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "riverbed_pebbles_arh",
+     "variant": "riverbed-pebbles-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/riverbed_pebbles_arh.jpg",
      "size": 177626,
      "label": "riverbed_pebbles_arh.jpg"
@@ -2064,21 +2064,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "rock_limestone_col",
+     "variant": "rock-limestone-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rock_limestone_col.jpg",
      "size": 76071,
      "label": "rock_limestone_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "rock_limestone_nrm",
+     "variant": "rock-limestone-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rock_limestone_nrm.jpg",
      "size": 280218,
      "label": "rock_limestone_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "rock_limestone_arh",
+     "variant": "rock-limestone-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rock_limestone_arh.jpg",
      "size": 155227,
      "label": "rock_limestone_arh.jpg"
@@ -2152,21 +2152,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "roof_tiles_col",
+     "variant": "roof-tiles-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/roof_tiles_col.jpg",
      "size": 65727,
      "label": "roof_tiles_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "roof_tiles_nrm",
+     "variant": "roof-tiles-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/roof_tiles_nrm.jpg",
      "size": 170065,
      "label": "roof_tiles_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "roof_tiles_arh",
+     "variant": "roof-tiles-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/roof_tiles_arh.jpg",
      "size": 99832,
      "label": "roof_tiles_arh.jpg"
@@ -2240,21 +2240,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "rubble_col",
+     "variant": "rubble-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rubble_col.jpg",
      "size": 85329,
      "label": "rubble_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "rubble_nrm",
+     "variant": "rubble-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rubble_nrm.jpg",
      "size": 296956,
      "label": "rubble_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "rubble_arh",
+     "variant": "rubble-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rubble_arh.jpg",
      "size": 141717,
      "label": "rubble_arh.jpg"
@@ -2329,21 +2329,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "rust_metal_col",
+     "variant": "rust-metal-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rust_metal_col.jpg",
      "size": 65918,
      "label": "rust_metal_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "rust_metal_nrm",
+     "variant": "rust-metal-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rust_metal_nrm.jpg",
      "size": 201388,
      "label": "rust_metal_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "rust_metal_arh",
+     "variant": "rust-metal-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/rust_metal_arh.jpg",
      "size": 102833,
      "label": "rust_metal_arh.jpg"
@@ -2417,21 +2417,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "slate_dark_col",
+     "variant": "slate-dark-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/slate_dark_col.jpg",
      "size": 42919,
      "label": "slate_dark_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "slate_dark_nrm",
+     "variant": "slate-dark-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/slate_dark_nrm.jpg",
      "size": 116414,
      "label": "slate_dark_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "slate_dark_arh",
+     "variant": "slate-dark-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/slate_dark_arh.jpg",
      "size": 89747,
      "label": "slate_dark_arh.jpg"
@@ -2505,21 +2505,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "stone_blocks_col",
+     "variant": "stone-blocks-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/stone_blocks_col.jpg",
      "size": 53996,
      "label": "stone_blocks_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "stone_blocks_nrm",
+     "variant": "stone-blocks-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/stone_blocks_nrm.jpg",
      "size": 187812,
      "label": "stone_blocks_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "stone_blocks_arh",
+     "variant": "stone-blocks-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/stone_blocks_arh.jpg",
      "size": 83473,
      "label": "stone_blocks_arh.jpg"
@@ -2593,21 +2593,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "stone_masonry_col",
+     "variant": "stone-masonry-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/stone_masonry_col.jpg",
      "size": 75511,
      "label": "stone_masonry_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "stone_masonry_nrm",
+     "variant": "stone-masonry-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/stone_masonry_nrm.jpg",
      "size": 262157,
      "label": "stone_masonry_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "stone_masonry_arh",
+     "variant": "stone-masonry-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/stone_masonry_arh.jpg",
      "size": 134715,
      "label": "stone_masonry_arh.jpg"
@@ -2681,21 +2681,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "wood_beam_col",
+     "variant": "wood-beam-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_beam_col.jpg",
      "size": 44718,
      "label": "wood_beam_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "wood_beam_nrm",
+     "variant": "wood-beam-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_beam_nrm.jpg",
      "size": 127255,
      "label": "wood_beam_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "wood_beam_arh",
+     "variant": "wood-beam-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_beam_arh.jpg",
      "size": 65445,
      "label": "wood_beam_arh.jpg"
@@ -2769,21 +2769,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "wood_charred_col",
+     "variant": "wood-charred-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_charred_col.jpg",
      "size": 50214,
      "label": "wood_charred_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "wood_charred_nrm",
+     "variant": "wood-charred-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_charred_nrm.jpg",
      "size": 266877,
      "label": "wood_charred_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "wood_charred_arh",
+     "variant": "wood-charred-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_charred_arh.jpg",
      "size": 201085,
      "label": "wood_charred_arh.jpg"
@@ -2857,21 +2857,21 @@
    "alt_files": [
     {
      "format": "jpg",
-     "variant": "wood_planks_col",
+     "variant": "wood-planks-col",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_planks_col.jpg",
      "size": 49282,
      "label": "wood_planks_col.jpg"
     },
     {
      "format": "jpg",
-     "variant": "wood_planks_nrm",
+     "variant": "wood-planks-nrm",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_planks_nrm.jpg",
      "size": 110649,
      "label": "wood_planks_nrm.jpg"
     },
     {
      "format": "jpg",
-     "variant": "wood_planks_arh",
+     "variant": "wood-planks-arh",
      "url": "https://raw.githubusercontent.com/Leonxlnx/valle-morta/main/public/assets/m/tex/wood_planks_arh.jpg",
      "size": 73393,
      "label": "wood_planks_arh.jpg"

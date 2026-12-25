@@ -376,21 +376,21 @@
     },
     {
      "format": "buf",
-     "variant": "coaster_anim",
+     "variant": "coaster-anim",
      "url": "https://oryzo.ai/models/featuresAnimations/COASTER_ANIM.buf",
      "size": 7652,
      "label": "COASTER_ANIM.buf"
     },
     {
      "format": "buf",
-     "variant": "coaster_flip_anim",
+     "variant": "coaster-flip-anim",
      "url": "https://oryzo.ai/models/COASTER_FLIP_ANIM.buf",
      "size": 2364,
      "label": "COASTER_FLIP_ANIM.buf"
     },
     {
      "format": "buf",
-     "variant": "coaster_hero_animation",
+     "variant": "coaster-hero-animation",
      "url": "https://oryzo.ai/models/coaster_hero_animation.buf",
      "size": 2964,
      "label": "coaster_hero_animation.buf"
@@ -452,7 +452,7 @@
    "alt_files": [
     {
      "format": "buf",
-     "variant": "hand_animation",
+     "variant": "hand-animation",
      "url": "https://oryzo.ai/models/hand_animation.buf",
      "size": 41512,
      "label": "hand_animation.buf"
@@ -465,14 +465,14 @@
     },
     {
      "format": "webp",
-     "variant": "env_hand",
+     "variant": "env-hand",
      "url": "https://oryzo.ai/textures/hero/env_hand.webp",
      "size": 5480,
      "label": "env_hand.webp"
     },
     {
      "format": "webp",
-     "variant": "env_hand_spec_20",
+     "variant": "env-hand-spec-20",
      "url": "https://oryzo.ai/textures/hero/env_hand_spec_20.webp",
      "size": 1156,
      "label": "env_hand_spec_20.webp"
@@ -534,14 +534,14 @@
    "alt_files": [
     {
      "format": "buf",
-     "variant": "condom_back",
+     "variant": "condom-back",
      "url": "https://oryzo.ai/models/wearable/condom_back.buf",
      "size": 316821,
      "label": "condom_back.buf"
     },
     {
      "format": "buf",
-     "variant": "coaster_first",
+     "variant": "coaster-first",
      "url": "https://oryzo.ai/models/wearable/coaster_first.buf",
      "size": 1692,
      "label": "coaster_first.buf"
@@ -554,14 +554,14 @@
     },
     {
      "format": "avif",
-     "variant": "harmonics_0",
+     "variant": "harmonics-0",
      "url": "https://oryzo.ai/textures/wearable/condom/front/harmonics_0.avif",
      "size": 30462,
      "label": "harmonics_0.avif"
     },
     {
      "format": "avif",
-     "variant": "harmonics_1",
+     "variant": "harmonics-1",
      "url": "https://oryzo.ai/textures/wearable/condom/front/harmonics_1.avif",
      "size": 32266,
      "label": "harmonics_1.avif"
@@ -575,14 +575,14 @@
     },
     {
      "format": "avif",
-     "variant": "back-harmonics_0",
+     "variant": "back-harmonics-0",
      "url": "https://oryzo.ai/textures/wearable/condom/back/harmonics_0.avif",
      "size": 35089,
      "label": "harmonics_0.avif"
     },
     {
      "format": "avif",
-     "variant": "back-harmonics_1",
+     "variant": "back-harmonics-1",
      "url": "https://oryzo.ai/textures/wearable/condom/back/harmonics_1.avif",
      "size": 35439,
      "label": "harmonics_1.avif"
@@ -669,14 +669,14 @@
     },
     {
      "format": "webp",
-     "variant": "desk_hd",
+     "variant": "desk-hd",
      "url": "https://oryzo.ai/textures/table/DESK_HD.webp",
      "size": 669878,
      "label": "DESK_HD.webp"
     },
     {
      "format": "webp",
-     "variant": "env_table",
+     "variant": "env-table",
      "url": "https://oryzo.ai/textures/table/env_table.webp",
      "size": 9430,
      "label": "env_table.webp"
@@ -864,7 +864,7 @@
     },
     {
      "format": "webp",
-     "variant": "waterbear_2",
+     "variant": "waterbear-2",
      "url": "https://oryzo.ai/textures/table/WATERBEAR_2.webp",
      "size": 33652,
      "label": "WATERBEAR_2.webp"
@@ -1025,21 +1025,21 @@
     },
     {
      "format": "webp",
-     "variant": "harmonics_0",
+     "variant": "harmonics-0",
      "url": "https://oryzo.ai/textures/coffee/smoke/harmonics_0.webp",
      "size": 19760,
      "label": "harmonics_0.webp"
     },
     {
      "format": "webp",
-     "variant": "harmonics_1",
+     "variant": "harmonics-1",
      "url": "https://oryzo.ai/textures/coffee/smoke/harmonics_1.webp",
      "size": 20568,
      "label": "harmonics_1.webp"
     },
     {
      "format": "buf",
-     "variant": "coffee_anim",
+     "variant": "coffee-anim",
      "url": "https://oryzo.ai/models/featuresAnimations/COFFEE_ANIM.buf",
      "size": 7756,
      "label": "COFFEE_ANIM.buf"
@@ -1229,7 +1229,7 @@
    "alt_files": [
     {
      "format": "buf",
-     "variant": "sustainability_text_outline",
+     "variant": "sustainability-text-outline",
      "url": "https://oryzo.ai/models/sustainability_text_outline.buf",
      "size": 82045,
      "label": "sustainability_text_outline.buf"

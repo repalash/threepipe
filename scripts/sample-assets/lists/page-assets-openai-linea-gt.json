@@ -126,15 +126,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 908832,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "cdf0b069f89800779598082dcddaf5b4c88a4e8e",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
-     "size": 99794,
-     "label": "cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",
@@ -324,15 +316,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 1318073,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "64640c33d5c87ffdd005fc27fde4e52bfc9fbbfb",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin",
-     "size": 205432,
-     "label": "64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",
@@ -1461,15 +1445,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 1135223,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "2089a1046edd0e548dff825ec4eb89f2df3e9480",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
-     "size": 172438,
-     "label": "2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",
@@ -1658,15 +1634,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 954775,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "cdf0b069f89800779598082dcddaf5b4c88a4e8e",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
-     "size": 119205,
-     "label": "cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",
@@ -1981,15 +1949,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 1037607,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "64640c33d5c87ffdd005fc27fde4e52bfc9fbbfb",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin",
-     "size": 157796,
-     "label": "64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",
@@ -2117,15 +2077,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 857685,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "cdf0b069f89800779598082dcddaf5b4c88a4e8e",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
-     "size": 110112,
-     "label": "cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",
@@ -3060,15 +3012,7 @@
    "fetch": false,
    "format": "lgt",
    "size": 1358316,
-   "alt_files": [
-    {
-     "format": "lgt",
-     "variant": "2089a1046edd0e548dff825ec4eb89f2df3e9480",
-     "url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
-     "size": 238940,
-     "label": "2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin"
-    }
-   ]
+   "alt_files": []
   },
   {
    "source": "openai",

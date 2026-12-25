@@ -2154,7 +2154,15 @@ for (const [group, list] of Object.entries(groups)) {
                 rows.push(row)
                 continue
             }
-            const doc = await io.read(read ?? file)
+            // a glTF with an extension gltf-transform doesn't know yet (KHR_meshopt_compression, ratified after its release):
+            // copied as it is, like any other format, and counted on the render page
+            const doc = await io.read(read ?? file).catch(e => { if (/Missing required extension/.test(e.message) && !linked) return e; throw e })
+            if (doc instanceof Error) {
+                const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
+                row.changes = [row.changes, `not read here (${doc.message.replace(/\.$/, '')} in gltf-transform): copied as it is`].filter(Boolean).join('; ')
+                rows.push(row)
+                continue
+            }
             // a file saved from the viewer has its settings and camera, and maybe the credit of where it came from (Sketchfab)
             const raw = linked ? await rawJson(read ?? file) : undefined
             const firstScene = raw?.scenes?.[0]

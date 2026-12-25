@@ -87,7 +87,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "fir_tree_01.lod1",
+     "variant": "fir-tree-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/fir_tree_01.lod1.glb",
      "size": 3035628,
      "label": "fir_tree_01.lod1.glb"
@@ -180,14 +180,14 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "pine_tree_01.lod1",
+     "variant": "pine-tree-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/pine_tree_01.lod1.glb",
      "size": 3353644,
      "label": "pine_tree_01.lod1.glb"
     },
     {
      "format": "glb",
-     "variant": "pine_tree_01.bake",
+     "variant": "pine-tree-01.bake",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/pine_tree_01.bake.glb",
      "size": 75924068,
      "label": "pine_tree_01.bake.glb"
@@ -280,7 +280,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "jacaranda_tree.lod1",
+     "variant": "jacaranda-tree.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/jacaranda_tree.lod1.glb",
      "size": 1505788,
      "label": "jacaranda_tree.lod1.glb"
@@ -373,7 +373,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "island_tree_01.lod1",
+     "variant": "island-tree-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/island_tree_01.lod1.glb",
      "size": 1212312,
      "label": "island_tree_01.lod1.glb"
@@ -466,7 +466,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "island_tree_02.lod1",
+     "variant": "island-tree-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/island_tree_02.lod1.glb",
      "size": 1175088,
      "label": "island_tree_02.lod1.glb"
@@ -559,7 +559,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "fir_sapling.lod1",
+     "variant": "fir-sapling.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/fir_sapling.lod1.glb",
      "size": 544332,
      "label": "fir_sapling.lod1.glb"
@@ -652,7 +652,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "pine_sapling_small.lod1",
+     "variant": "pine-sapling-small.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/pine_sapling_small.lod1.glb",
      "size": 515904,
      "label": "pine_sapling_small.lod1.glb"
@@ -1219,7 +1219,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "tree_stump_01.lod1",
+     "variant": "tree-stump-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/tree_stump_01.lod1.glb",
      "size": 300560,
      "label": "tree_stump_01.lod1.glb"
@@ -1305,7 +1305,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "pine_roots.lod1",
+     "variant": "pine-roots.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/pine_roots.lod1.glb",
      "size": 519496,
      "label": "pine_roots.lod1.glb"
@@ -1553,7 +1553,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rock_moss_set_01.lod1",
+     "variant": "rock-moss-set-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/rock_moss_set_01.lod1.glb",
      "size": 153208,
      "label": "rock_moss_set_01.lod1.glb"
@@ -1640,7 +1640,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rock_moss_set_02.lod1",
+     "variant": "rock-moss-set-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/rock_moss_set_02.lod1.glb",
      "size": 195460,
      "label": "rock_moss_set_02.lod1.glb"
@@ -1727,7 +1727,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "boulder_01.lod1",
+     "variant": "boulder-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/boulder_01.lod1.glb",
      "size": 268444,
      "label": "boulder_01.lod1.glb"
@@ -1814,7 +1814,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rock_face_01.lod1",
+     "variant": "rock-face-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/rock_face_01.lod1.glb",
      "size": 309816,
      "label": "rock_face_01.lod1.glb"
@@ -1907,7 +1907,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rock_face_02.lod1",
+     "variant": "rock-face-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/rock_face_02.lod1.glb",
      "size": 343872,
      "label": "rock_face_02.lod1.glb"
@@ -2092,7 +2092,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "namaqualand_cliff_01.lod1",
+     "variant": "namaqualand-cliff-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/namaqualand_cliff_01.lod1.glb",
      "size": 281856,
      "label": "namaqualand_cliff_01.lod1.glb"
@@ -2184,7 +2184,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "namaqualand_cliff_02.lod1",
+     "variant": "namaqualand-cliff-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/namaqualand_cliff_02.lod1.glb",
      "size": 345376,
      "label": "namaqualand_cliff_02.lod1.glb"
@@ -2283,7 +2283,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "quiver_tree_01.lod1",
+     "variant": "quiver-tree-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/quiver_tree_01.lod1.glb",
      "size": 485836,
      "label": "quiver_tree_01.lod1.glb"
@@ -2368,7 +2368,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "street_lamp_01.lod1",
+     "variant": "street-lamp-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/street_lamp_01.lod1.glb",
      "size": 139788,
      "label": "street_lamp_01.lod1.glb"
@@ -2454,7 +2454,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "street_lamp_02.lod1",
+     "variant": "street-lamp-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/street_lamp_02.lod1.glb",
      "size": 150184,
      "label": "street_lamp_02.lod1.glb"
@@ -2539,7 +2539,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "fire_hydrant.lod1",
+     "variant": "fire-hydrant.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/fire_hydrant.lod1.glb",
      "size": 294588,
      "label": "fire_hydrant.lod1.glb"
@@ -2624,7 +2624,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "utility_box_01.lod1",
+     "variant": "utility-box-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/utility_box_01.lod1.glb",
      "size": 129192,
      "label": "utility_box_01.lod1.glb"
@@ -2709,7 +2709,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "utility_box_02.lod1",
+     "variant": "utility-box-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/utility_box_02.lod1.glb",
      "size": 127808,
      "label": "utility_box_02.lod1.glb"
@@ -2794,7 +2794,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "metal_trash_can.lod1",
+     "variant": "metal-trash-can.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/metal_trash_can.lod1.glb",
      "size": 390784,
      "label": "metal_trash_can.lod1.glb"
@@ -2880,7 +2880,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "covered_car.lod1",
+     "variant": "covered-car.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/covered_car.lod1.glb",
      "size": 193924,
      "label": "covered_car.lod1.glb"
@@ -2965,7 +2965,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "wooden_crate_01.lod1",
+     "variant": "wooden-crate-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/wooden_crate_01.lod1.glb",
      "size": 153344,
      "label": "wooden_crate_01.lod1.glb"
@@ -3058,7 +3058,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "wooden_crate_02.lod1",
+     "variant": "wooden-crate-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/wooden_crate_02.lod1.glb",
      "size": 157420,
      "label": "wooden_crate_02.lod1.glb"
@@ -3145,7 +3145,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "barrel_03.lod1",
+     "variant": "barrel-03.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/barrel_03.lod1.glb",
      "size": 136156,
      "label": "barrel_03.lod1.glb"
@@ -3230,7 +3230,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "wooden_barrels_01.lod1",
+     "variant": "wooden-barrels-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/wooden_barrels_01.lod1.glb",
      "size": 650440,
      "label": "wooden_barrels_01.lod1.glb"
@@ -3318,7 +3318,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "old_tyre.lod1",
+     "variant": "old-tyre.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/old_tyre.lod1.glb",
      "size": 160644,
      "label": "old_tyre.lod1.glb"
@@ -3404,7 +3404,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "rusted_wheel_rim_01.lod1",
+     "variant": "rusted-wheel-rim-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/rusted_wheel_rim_01.lod1.glb",
      "size": 169052,
      "label": "rusted_wheel_rim_01.lod1.glb"
@@ -3490,7 +3490,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "dead_tree_trunk.lod1",
+     "variant": "dead-tree-trunk.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/dead_tree_trunk.lod1.glb",
      "size": 221944,
      "label": "dead_tree_trunk.lod1.glb"
@@ -3658,7 +3658,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "namaqualand_stones_01.lod1",
+     "variant": "namaqualand-stones-01.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/namaqualand_stones_01.lod1.glb",
      "size": 240724,
      "label": "namaqualand_stones_01.lod1.glb"
@@ -3821,7 +3821,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "tree_stump_02.lod1",
+     "variant": "tree-stump-02.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/tree_stump_02.lod1.glb",
      "size": 279656,
      "label": "tree_stump_02.lod1.glb"
@@ -7235,7 +7235,7 @@
    "alt_files": [
     {
      "format": "glb",
-     "variant": "modular_electricity_poles.lod1",
+     "variant": "modular-electricity-poles.lod1",
      "url": "https://files.threepipe.org/p/wreck-endless/v1/modular_electricity_poles.lod1.glb",
      "size": 1314300,
      "label": "modular_electricity_poles.lod1.glb"

@@ -75,14 +75,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "ring_vegetation",
+     "variant": "ring-vegetation",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_vegetation.glb",
      "size": 8498468,
      "label": "ring_vegetation.glb"
     },
     {
      "format": "glb",
-     "variant": "ring_collision",
+     "variant": "ring-collision",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_collision.glb",
      "size": 1070432,
      "label": "ring_collision.glb"
@@ -95,7 +95,7 @@
     },
     {
      "format": "bin",
-     "variant": "ring_contain",
+     "variant": "ring-contain",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_contain.bin",
      "size": 27344,
      "label": "ring_contain.bin"
@@ -108,7 +108,7 @@
     },
     {
      "format": "json",
-     "variant": "ring_gaps",
+     "variant": "ring-gaps",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_gaps.json",
      "size": 3536,
      "label": "ring_gaps.json"
@@ -121,35 +121,35 @@
     },
     {
      "format": "ktx2",
-     "variant": "detail_dirt_n",
+     "variant": "detail-dirt-n",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_dirt_n.ktx2",
      "size": 1223023,
      "label": "detail_dirt_n.ktx2"
     },
     {
      "format": "ktx2",
-     "variant": "detail_grass_n",
+     "variant": "detail-grass-n",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_grass_n.ktx2",
      "size": 1263715,
      "label": "detail_grass_n.ktx2"
     },
     {
      "format": "ktx2",
-     "variant": "detail_kerb_n",
+     "variant": "detail-kerb-n",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_kerb_n.ktx2",
      "size": 1142839,
      "label": "detail_kerb_n.ktx2"
     },
     {
      "format": "ktx2",
-     "variant": "detail_gravel_n",
+     "variant": "detail-gravel-n",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_gravel_n.ktx2",
      "size": 1269821,
      "label": "detail_gravel_n.ktx2"
     },
     {
      "format": "ktx2",
-     "variant": "detail_wall_n",
+     "variant": "detail-wall-n",
      "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_wall_n.ktx2",
      "size": 1279378,
      "label": "detail_wall_n.ktx2"

@@ -59,14 +59,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_default",
+     "variant": "guard-default",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_default.glb",
      "size": 90280,
      "label": "guard_default.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_default",
+     "variant": "hilt-default",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_default.glb",
      "size": 361540,
      "label": "hilt_default.glb"
@@ -137,7 +137,7 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "hilt_beast",
+     "variant": "hilt-beast",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_beast.glb",
      "size": 132928,
      "label": "hilt_beast.glb"
@@ -208,14 +208,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_flame",
+     "variant": "guard-flame",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_flame.glb",
      "size": 45156,
      "label": "guard_flame.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_flame",
+     "variant": "hilt-flame",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_flame.glb",
      "size": 174468,
      "label": "hilt_flame.glb"
@@ -286,14 +286,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_insect",
+     "variant": "guard-insect",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_insect.glb",
      "size": 37000,
      "label": "guard_insect.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_insect",
+     "variant": "hilt-insect",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_insect.glb",
      "size": 222204,
      "label": "hilt_insect.glb"
@@ -364,14 +364,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_love",
+     "variant": "guard-love",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_love.glb",
      "size": 54648,
      "label": "guard_love.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_love",
+     "variant": "hilt-love",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_love.glb",
      "size": 145496,
      "label": "hilt_love.glb"
@@ -442,14 +442,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_mist",
+     "variant": "guard-mist",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_mist.glb",
      "size": 31340,
      "label": "guard_mist.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_mist",
+     "variant": "hilt-mist",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_mist.glb",
      "size": 240456,
      "label": "hilt_mist.glb"
@@ -520,14 +520,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_serpent",
+     "variant": "guard-serpent",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_serpent.glb",
      "size": 75048,
      "label": "guard_serpent.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_serpent",
+     "variant": "hilt-serpent",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_serpent.glb",
      "size": 49676,
      "label": "hilt_serpent.glb"
@@ -598,14 +598,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_thunder",
+     "variant": "guard-thunder",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_thunder.glb",
      "size": 63696,
      "label": "guard_thunder.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_thunder",
+     "variant": "hilt-thunder",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_thunder.glb",
      "size": 241436,
      "label": "hilt_thunder.glb"
@@ -676,14 +676,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_water",
+     "variant": "guard-water",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_water.glb",
      "size": 50104,
      "label": "guard_water.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_water",
+     "variant": "hilt-water",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_water.glb",
      "size": 230612,
      "label": "hilt_water.glb"
@@ -754,14 +754,14 @@
    "other_files": [
     {
      "format": "glb",
-     "variant": "guard_wind",
+     "variant": "guard-wind",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_wind.glb",
      "size": 106460,
      "label": "guard_wind.glb"
     },
     {
      "format": "glb",
-     "variant": "hilt_wind",
+     "variant": "hilt-wind",
      "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_wind.glb",
      "size": 277580,
      "label": "hilt_wind.glb"
