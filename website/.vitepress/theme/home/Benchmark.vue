@@ -127,8 +127,8 @@ function start() {
 .headings > div {grid-area:1/1;align-self:center}
 .headings > [inert] {visibility:hidden}
 h1,.title {font-size:clamp(32px,4.1vw,62px);line-height:1.07;font-weight:500;letter-spacing:-.055em}
-h1 span {color:#aaa5a3}
-p {color:#dedbdd;font-size:clamp(16px,1.4vw,20px);max-width:32ch;margin:1.15em 0;text-wrap:pretty}
+h1 span {color:var(--secondary,#aaa5a3)}
+p {color:var(--body,#dedbdd);font-size:clamp(16px,1.4vw,20px);max-width:32ch;margin:1.15em 0;text-wrap:pretty}
 small {display:block;margin-bottom:1em;color:var(--gold)}
 .legend,.actions,.readout,.units {display:flex;align-items:center;gap:clamp(12px,2vw,28px);flex-wrap:wrap}
 .actions {margin-top:1.55em}
@@ -136,12 +136,12 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
 .readout {gap:.7em}
 .readout strong {color:var(--gold);font-weight:500}
 .units {margin-left:auto;gap:.95em}
-.units button {padding:.35em 0;color:#aca8a4}
+.units button {padding:.35em 0;color:var(--quiet,#aca8a4)}
 .units button[aria-pressed=true] {color:var(--gold)}
 .legend {gap:.85em}
 .legend span::before, small::before {content:"";display:inline-block;width:7px;height:7px;background:#bfbcc1;margin-right:7px;border-radius:50%}
 .legend span:last-child::before,small::before {background:var(--gold)}
-.hint {color:#a7a3a0;font-size:12px}
+.hint {color:var(--quiet,#a7a3a0);font-size:12px}
 .intro svg {width:100%;height:clamp(32px,3.7vw,60px);stroke:none;margin:.2em 0}
 .play,.stop {display:inline-block;margin-right:.65em}
 .play {border:solid transparent;border-width:.41em 0 .41em .68em;border-left-color:currentColor}

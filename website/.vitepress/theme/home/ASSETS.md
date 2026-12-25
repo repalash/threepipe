@@ -11,9 +11,15 @@ The [Cloud build](https://files.threepipe.org/a/3c497133749b7158/source.txt) con
 GLBs use metres, Y up, with the default views defined in `viewer.js`. Keep the lamp's
 paint material named `Enamel` so the live material controls can find it.
 
-- The [loading preview](https://files.threepipe.org/a/5fe1f7568d0e31e5/courtyard.webp)
-  is a transparent WebGI canvas capture of this courtyard at the initial time of day.
-  Refresh it when the model, framing or lighting changes. The viewer, Cloud tab and guides share it.
+- The [loading previews](https://files.threepipe.org/a/0fee07e669c8c81a/courtyard.webp)
+  are transparent WebGI frames captured on an Apple M4 Pro. The desktop
+  [wide view](https://files.threepipe.org/a/0fee07e669c8c81a/courtyard-wide.webp)
+  adds 30% to the left of the frame. Capture both with the initial sun and camera
+  after the viewer settles. The other five use the default slider values in studios.js.
+- The [pagoda lake](https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) and
+  [olive studio](https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) are AI-generated
+  background images, loaded on selection. Their scenery is static. The foreground
+  meshes, material highlights and ground reflections are rendered by ThreePipe.
 - [`courtyard.glb`](https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb) is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)
   by Rob Tuytel, [CC0](https://polyhaven.com/license). The GLB contains four `KHR_lights_punctual` spots, two wall washers, a tree uplight
@@ -46,3 +52,17 @@ paint material named `Enamel` so the live material controls can find it.
   `ssgi-plugin`, `ssao-plugin` and `r3f-router-transitions-demo` for the Examples gallery.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)
   shows the same lamp as the material workbench. Its link opens that GLB.
+
+## Rendering layers
+
+Layers pauses the motion and takes three captures in the existing viewer with
+the same camera and lighting. The base includes ambient occlusion and planar
+ground reflections. The next capture adds SSGI and the last enables screen-space
+reflections. Since SSR is inline, the top two plates show absolute differences
+of the displayed RGB values multiplied by six, including any postprocessing and
+sampling differences. They cannot be summed to reconstruct linear radiance.
+Reassemble restores the live viewer with the previous effect settings.
+
+The homepage uses three GI rays on the first frame after an update and six
+during progressive refinement and layer inspection. The tutorial keeps its
+own sample count. This never resizes the full-resolution GI buffers.

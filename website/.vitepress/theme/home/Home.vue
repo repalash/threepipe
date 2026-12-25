@@ -1,23 +1,48 @@
 <script setup>
-import {computed, onBeforeUnmount, ref, watch} from 'vue'
-import {modelUrl, posterUrl, studio} from './assets.js'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {modelUrl, renderPosters, studio} from './assets.js'
 import {useStage} from './useStage.js'
+import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
+import RenderLayers from './RenderLayers.vue'
 import Tools from './Tools.vue'
 import Turntable from './Turntable.vue'
 import {useTravel} from './useTravel.js'
 
-const assets = {
-    courtyard: 'Courtyard', lamp: 'Mushroom lamp', coupe: 'Silver coupe',
-    pagoda: 'Pagoda', copper: 'Copper', olive: 'Olive tree',
-}
+const assets = Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.name]))
+const values = ref(Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.value])))
 const selected = ref('courtyard')
+onMounted(() => {
+    const name = new URLSearchParams(location.search).get('model')
+    if (Object.hasOwn(studios, name)) selected.value = name
+})
 const stage = ref(null)
 const canvas = ref(null)
 const {app, status, inView} = useStage(canvas, selected)
 const running = ref(false)
+const inspecting = ref(false)
+const layerButton = ref(null)
+
+function closeLayers() {
+    if (!inspecting.value) return
+    inspecting.value = false
+    nextTick(() => layerButton.value?.focus({preventScroll: true}))
+}
 const ready = computed(() => status.value === 'ready')
-const time = ref(0.8)
+const time = computed({
+    get: () => values.value[selected.value],
+    set: value => { values.value[selected.value] = value },
+})
+const control = computed(() => studios[selected.value].control)
+const reading = computed(() => {
+    if (selected.value === 'courtyard') {
+        const minutes = Math.round(720 + time.value * 450)
+        return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0')
+    }
+    if (control.value.endsWith('angle')) return Math.round((time.value - 0.5) * 180) + '°'
+    if (selected.value === 'copper') return time.value.toFixed(2)
+    return Math.round(time.value * 100) + '%'
+})
 const compare = ref(false)
 const split = ref(42)
 const resolution = ref(100)
@@ -31,7 +56,7 @@ const feedback = ref('')
 let feedbackTimer
 const command = 'npm create threepipe@latest'
 const canExpand = ref(false)
-const preview = computed(() => posterUrl(selected.value))
+const preview = computed(() => renderPosters + selected.value + '.webp')
 
 // Start at the current slider value. A full cycle runs dusk to noon and
 // back, easing at both ends, until paused or the visitor takes control.
@@ -52,14 +77,14 @@ function toggleCycle() {
     }
     cycleFrame = requestAnimationFrame(tick)
 }
-watch([inView, running, selected], stopCycle)
+watch([inView, running, selected, inspecting], stopCycle)
 onBeforeUnmount(() => {
     stopCycle()
     clearTimeout(feedbackTimer)
 })
 
 watch(app, () => {canExpand.value = document.fullscreenEnabled})
-watch(time, value => app.value?.setTime(value))
+watch([time, ready], ([value, loaded]) => { if (loaded) app.value.setTime(value) })
 watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
 watch(resolution, value => app.value?.setResolution(value))
 
@@ -85,6 +110,7 @@ function inspect(event) {
 }
 
 function choose(id) {
+    inspecting.value = false
     selected.value = id
     const box = stage.value.getBoundingClientRect()
     if (box.top >= 0 && box.bottom <= innerHeight) return
@@ -112,7 +138,7 @@ async function copy(event) {
 
 <template>
   <div class="homepage" @keydown.esc="menu = false">
-    <div class="wrap">
+    <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
       <header>
         <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
@@ -128,13 +154,19 @@ async function copy(event) {
         <button class="menu" :aria-expanded="menu" aria-controls="navigation" @click="menu = !menu">{{ menu ? 'Close' : 'Menu' }}</button>
       </header>
       <main>
-        <section class="hero">
-          <Benchmark v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
-          <div ref="stage" class="stage">
-            <div class="viewport" :class="selected" :style="{'--light': time}">
+        <section class="hero" :class="{inspecting}" @keydown.esc="closeLayers">
+          <Transition name="atmosphere">
+            <div :key="selected" class="atmosphere" :class="inspecting ? 'courtyard' : selected" aria-hidden="true"/>
+          </Transition>
+          <Benchmark :inert="inspecting" v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
+          <div ref="stage" class="stage" :inert="inspecting">
+            <div class="viewport" :class="selected">
               <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
               <Transition name="poster">
-                <img v-if="!ready" :key="selected" :src="preview" :alt="assets[selected]" fetchpriority="high">
+                <picture v-if="!ready" :key="selected">
+                  <source v-if="selected === 'courtyard'" media="(min-width:961px)" :srcset="renderPosters + 'courtyard-wide.webp'">
+                  <img :src="preview" :class="{'wide-poster': selected === 'courtyard'}" :alt="assets[selected]" fetchpriority="high">
+                </picture>
               </Transition>
               <div v-if="comparing" class="compare" :style="{'--position': split + '%'}">
                 <span v-show="split > 19">Base</span>
@@ -160,10 +192,14 @@ async function copy(event) {
                       <path v-else d="M10 8v8l6-4z" fill="currentColor" stroke="none"/>
                     </svg>
                   </button>
-                  <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12 3 3M3 21l3-3M18 6l3-3"/></svg>
-                  <input v-model.number="time" aria-label="Time of day" @input="stopCycle" @pointerdown="stopCycle" :disabled="running || !ready" type="range" min="0" max="1" step=".01">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a10 10 0 1 0 12 12A10 10 0 0 1 10 2Z"/></svg>
+                  <span v-else>{{ control }}</span>
+                  <input v-model.number="time" :aria-label="control" :aria-valuetext="reading" @input="stopCycle" @pointerdown="stopCycle" :disabled="running || !ready" type="range" :min="selected === 'copper' ? .04 : 0" max="1" step=".01">
+                  <output>{{ reading }}</output>
                 </div>
+                <button ref="layerButton" class="layers" :disabled="running || !ready" title="Inspect rendering layers" aria-label="Inspect rendering layers" @click="inspecting = true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+                  <span>Layers</span>
+                </button>
                 <button role="switch" :aria-checked="compare && enabled" :disabled="running || !ready || !enabled" @click="compare = !compare">Compare <span/></button>
               </template>
               <span v-else role="status">3D unavailable · <a :href="modelUrl(selected)" download>Download GLB</a></span>
@@ -182,6 +218,7 @@ async function copy(event) {
               </label>
             </div>
           </div>
+          <RenderLayers v-if="inspecting" :app="app" @close="closeLayers"/>
         </section>
 
         <section class="shelf">

@@ -27,23 +27,63 @@
 .homepage :is(button,select,input):disabled {cursor:default;opacity:.58}
 .homepage :focus-visible {outline:2px solid var(--gold);outline-offset:4px}
 .homepage :is(.hero,.tools,.start) {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:center}
-.homepage .stage {background:#0c0c0e;display:flex;flex-direction:column}
+.homepage .stage {position:relative;display:flex;flex-direction:column}
+.homepage .stage:fullscreen {background:var(--studio,#0c0c0e)}
 .homepage .stage:fullscreen .viewport {flex:1}
 .homepage .viewport {position:relative;aspect-ratio:1.4;min-height:0;isolation:isolate}
-.homepage .viewport::before {
-    content:'';position:absolute;inset:6% -10% -12%;pointer-events:none;
-    background:radial-gradient(ellipse 54% 44% at 52% 53%,#a45a343d 10%,transparent 84%);
+/* Continuous surface behind the header and viewer. Only the selected set
+   fetches its backdrop. The foreground and its reflections stay in WebGL. */
+.homepage .hero {position:relative}
+.homepage .atmosphere {
+    position:absolute;pointer-events:none;left:50%;width:100vw;translate:-50% 0;
+    top:-74px;bottom:-44px;mask-image:linear-gradient(#000 calc(100% - 34px),transparent)
 }
-.homepage .viewport.courtyard::before {
-    background:radial-gradient(ellipse 53% 16% at 50% 75%,#000 28%,transparent 95%),
-        radial-gradient(ellipse 60% 60% at 52% 50%,#7845252b,transparent 86%);
-    opacity:calc(.45 + var(--light)*.65);
+.homepage .atmosphere.courtyard {background:radial-gradient(ellipse 54% 75% at 68% 55%,#301e16,transparent 83%)}
+.homepage .atmosphere.lamp {background:radial-gradient(ellipse 44% 34% at 66% 75%,#9b3620 0,transparent 78%),radial-gradient(ellipse 70% 83% at 67% 44%,#531308,#160907 82%)}
+.homepage .atmosphere.coupe {background:radial-gradient(ellipse 72% 34% at 55% 70%,#ffffffc9,transparent),linear-gradient(169deg,#91a4b8,transparent 52%),linear-gradient(#cad7e2,#bdccd9 52%,#aabed0 65%,#c3ccd6)}
+.homepage .atmosphere.copper {background:radial-gradient(ellipse 70% 25% at 62% 77%,#f17a3a,transparent),linear-gradient(158deg,#7d2810,#ec7436 28%,#ffaf69 52%,#ae3a15 74%,#eb8644 91%)}
+.homepage .atmosphere.olive {background:#d5d6b8 url(https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) 68% center/cover}
+.homepage .atmosphere.pagoda {background:#10182a url(https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) 68% center/cover}
+.homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--studio:#111c30}
+.homepage [data-scene=courtyard] {--secondary:#cdb7a3}
+.homepage [data-scene=coupe] {--studio:#afc0d2;--ink:#132433;--gold:#144977}
+.homepage [data-scene=olive] {--studio:#ced2aa;--ink:#16251a;--gold:#355424}
+.homepage [data-scene=copper] {--studio:#f58c4b;--ink:#301104;--gold:#541c07}
+.homepage [data-scene=lamp] {--studio:#30100c}
+.homepage [data-scene] :is(.shelf,.tools,.start,.products,footer) {--gold:#ffb642}
+.homepage .wrap :is(header,.hero) {color:var(--ink,inherit)}
+.homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive]) :is(header,.hero) {
+    --secondary:color-mix(in srgb,var(--ink) 74%,transparent);
+    --body:var(--ink);--quiet:var(--ink);color-scheme:light
+}
+.homepage .wrap .tuning {color:var(--body,#d2cfcb)}
+.homepage [data-scene] .primary {background:var(--ink,#fff4e6);color:var(--studio,#16110c)}
+.homepage [data-scene=lamp] .primary,.homepage [data-scene=pagoda] .primary {color:#16110c}
+.homepage [data-scene] .primary:hover {background:var(--gold);color:var(--studio,#16110c)}
+.homepage .controls option {color:white}
+.homepage .controls .light {gap:.65em;font-size:.9em}
+.homepage .light span {white-space:nowrap}
+.homepage .light output {font-variant-numeric:tabular-nums;min-width:4.2em;text-align:right}
+/* A defined max-width keeps ThreeViewer from setting width:100% inline. */
+.homepage .viewport canvas {max-width:130%}
+.homepage .wrap .viewport.courtyard :is(canvas,img) {mask-image:linear-gradient(90deg,transparent,black 12%,black 81%,transparent),linear-gradient(black 90%,transparent);mask-composite:intersect}
+@media(min-width:961px) {
+    .homepage .stage:not(:fullscreen) .viewport.courtyard :is(canvas,.wide-poster) {left:-30%;width:130%}
+}
+@media(max-width:760px) {
+    .homepage .atmosphere {top:-60px;background-position:65% bottom}
+    .homepage .wrap nav.open {--gold:#ffb642;color:#eee}
+}
+@media (prefers-reduced-motion:no-preference) {
+    .homepage .atmosphere-enter-active,.homepage .atmosphere-leave-active {transition:opacity .48s var(--ease)}
+    .homepage .atmosphere-enter-from,.homepage .atmosphere-leave-to {opacity:0}
 }
 .homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
-.homepage .viewport:not(.courtyard) canvas {mask-image:radial-gradient(ellipse 51% 49% at 50% 49%,#000 78%,transparent)}
+.homepage .viewport:not(.courtyard) :is(canvas,img) {mask-image:radial-gradient(ellipse 51% 49% at 50% 49%,#000 78%,transparent)}
 .homepage canvas:active {cursor:grabbing}
-.homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.homepage .viewport picture {position:absolute;inset:0;pointer-events:none}
+.homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;max-width:130%}
 .homepage .controls {justify-content:space-between;gap:1em;padding:0 4% 3px;position:relative}
 .homepage .controls button,.homepage .controls select {display:flex;align-items:center;gap:.7em;min-height:42px;background:none;color:inherit;cursor:pointer}
 .homepage option {background:#181819}
@@ -100,10 +140,10 @@
 .homepage .compare input::-webkit-slider-thumb {pointer-events:auto;appearance:none;width:44px;height:44px}
 .homepage .compare input::-moz-range-thumb {pointer-events:auto;width:44px;height:44px;border:0}
 .homepage .compare:focus-within svg {box-shadow:0 0 0 3px var(--gold)}
-.homepage .tuning {display:flex;align-items:center;justify-content:space-between;gap:.6em 1.1em;padding:0 4%;font-size:clamp(12px,1vw,14px);color:#d2cfcb;flex-wrap:wrap}
+.homepage .tuning {display:flex;align-items:center;justify-content:space-between;gap:.6em 1.1em;padding:0 4%;font-size:clamp(12px,1vw,14px);flex-wrap:wrap}
 .homepage .tuning :is(button,label) {display:flex;align-items:center;gap:.5em;min-height:34px}
 .homepage .tuning svg {width:14px;height:14px;border-radius:4px;background:#454344}
-.homepage .tuning button[aria-checked=true] svg {background:var(--gold);color:#221c17;stroke-width:2}
+.homepage .tuning button[aria-checked=true] svg {background:var(--gold);color:var(--studio,#221c17);stroke-width:2}
 .homepage .tuning input[type=range] {width:clamp(60px,6vw,96px)}
 .homepage .tuning output {width:3.4em;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:1150px){
@@ -168,10 +208,8 @@
     .homepage .compare span {font-size:11px;bottom:1%}
     .homepage .tuning {padding:0;grid-template-columns:auto 1fr;font-size:11px}
     .homepage .tuning input[type=range] {width:45px}
-    .homepage .controls .light {gap:5px}
     .homepage :is(.hero,.tools,.start) {grid-template-columns:1fr;gap:18px}
     .homepage .controls,.homepage .light {gap:8px;font-size:12px}
-    .homepage .controls select {max-width:30%}
     .homepage .controls svg {width:16px}
     .homepage .models {overflow-x:auto;gap:18px;scrollbar-width:thin;padding:10px 6px}
     .homepage .models button {min-width:118px}
@@ -199,4 +237,25 @@
     .homepage .controls .cycle svg {width:17px}
     .homepage .controls {gap:5px}
     .homepage header {gap:10px}
+}
+
+.homepage .inspecting > [inert] {visibility:hidden}
+.homepage .controls .layers {gap:.4em}
+.homepage .layers svg {width:1.15em}
+.homepage .stage:fullscreen .layers {display:none}
+.homepage .controls select {max-width:25%}
+@media(max-width:1250px) {
+    .homepage .controls {gap:.65em;font-size:.9em}
+    .homepage .controls .light {gap:.48em}
+    .homepage .controls .layers span {display:none}
+    .homepage .layers svg {width:1.38em}
+}
+@media(max-width:960px) {
+    .homepage .controls {flex-wrap:wrap;gap:0 .42em}
+    .homepage .controls .light {order:1;flex-basis:100%;max-width:none;min-height:42px}
+    .homepage .controls select {max-width:40%}
+    .homepage .controls .layers span {display:inline}
+}
+@media(max-width:380px) {
+    .homepage .controls .layers span {display:none}
 }

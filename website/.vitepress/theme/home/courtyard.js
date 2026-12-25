@@ -35,8 +35,8 @@ export function courtyardMotion(canvas, model, sun, camera, viewer, motion) {
     }, options)
 
     function point(event) {
-        const r = canvas.getBoundingClientRect()
-        const u = 2 * (event.clientX - r.left) / r.width - 1
+        const r = canvas.parentElement.getBoundingClientRect()
+        const u = Math.max(-1, 2 * (event.clientX - r.left) / r.width - 1)
         const v = 1 - 2 * (event.clientY - r.top) / r.height
         if (previousX !== undefined) gust((event.clientX - previousX) * 7 / r.width)
         previousX = event.clientX
@@ -72,7 +72,7 @@ export function courtyardMotion(canvas, model, sun, camera, viewer, motion) {
 
     function aim(time) {
         right.setFromMatrixColumn(camera.matrixWorld, 0)
-        sun.position.set(-1.5 - 5 * time, 13 - 5 * time + 1.65 * y, 2 - 4 * time)
+        sun.position.set(1 + 7 * time, 13 - 5 * time + 1.65 * y, 1 - time)
             .addScaledVector(right, 2.45 * x)
         sun.lookAt(0, 2, 0)
     }

@@ -1,3 +1,5 @@
+import {captureLayers} from './layers.js'
+import {lightStudio, studios} from './studios.js'
 import {courtyardMotion} from './courtyard.js'
 import {studio as assets} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
@@ -35,9 +37,9 @@ export async function createViewer(canvas, {editor = false} = {}) {
     ground.material.registerMaterialExtensions([{
         shaderExtender(shader) {
             shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
-                #ifdef USE_AOMAP
-                    float radius = length(vAoMapUv - 0.5);
-                    gl_FragColor.a = opacity * (1.0 - smoothstep(0.14, 0.48, radius));
+                #ifdef USE_UV
+                    float radius = length(vUv - 0.5);
+                    gl_FragColor.a = opacity * (1.0 - smoothstep(0.2, 0.485, radius));
                 #endif
                 #include <tonemapping_fragment>
             `)
@@ -47,18 +49,27 @@ export async function createViewer(canvas, {editor = false} = {}) {
 
     function setGround(size, room) {
         const span = Math.max(size.x, size.y, size.z)
-        ground.size = span * (room ? 2 : 3)
+        ground.size = span * 3
         // Positive offsets lower the reflector. Keep it clear of coplanar faces.
         ground.yOffset = span * 0.0005
-        ground.physicalReflections = !room
+        ground.physicalReflections = true
         ground.bakedShadows = !room
         if (!room) ground.shadowBaker.maxFrameNumber = 32
         const floor = ground.material
+        // Reuse the courtyard limestone. Its normal and color textures share
+        // the paving mesh's UV scale, so give the larger floor its own repeat.
+        const stone = room && model.getObjectByName('Paving')?.material
+        for (const key of ['map', 'normalMap']) {
+            floor[key]?.dispose()
+            floor[key] = stone ? stone[key].clone() : null
+            floor[key]?.repeat.setScalar(7)
+        }
+        floor.normalScale.setScalar(0.28)
         floor.transparent = true
-        floor.opacity = editor ? 0.36 : 0.78
-        floor.color.set(room ? 0x483832 : 0x433831)
+        floor.opacity = editor ? 0.36 : room ? 0.9 : 0.55
+        floor.color.set(editor ? 0x433831 : studios[exhibit].floor)
         floor.metalness = room ? 0 : 0.07
-        floor.roughness = room ? 0.135 : 0.115
+        floor.roughness = room ? 0.34 : 0.115
         floor.setDirty()
     }
 
@@ -92,6 +103,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
     const sun = scene.addObject(new DirectionalLight2(0xffedd2), {addToRoot: true})
     sun.shadow.mapSize.set(2048, 2048)
     sun.shadowFar = 24
+    sun.shadowFrustum = 13
     sun.shadow.normalBias = 0.008
     sun.shadow.bias = -0.00012
     ground.mesh.castShadow = false
@@ -130,9 +142,9 @@ export async function createViewer(canvas, {editor = false} = {}) {
     }
 
     const eye = new Vector3()
-    let time = 0.8, courtyard = false, revision = 0, disposed = false
+    let exhibit, time = studios.courtyard.value, courtyard = false, revision = 0, disposed = false
     let model, bounds, studio, onFrame, previous, frame
-    let lastAspect, listener, lastFrame, frameId = 0, savedPosition
+    let overscan = 0, lastAspect, listener, lastFrame, frameId = 0, savedPosition
     let settings = {bounce: true, reflections: true, occlusion: true, split: 0}
 
     // Both inline passes read the same screen-space boundary. No second viewer
@@ -143,7 +155,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         ssr.enabled = reflections
         gi.pass.giEnabled = bounce
         gi.pass.power = occlusion ? 1.1 : 0
-        gi.pass.split = ssr.pass.split = split
+        gi.pass.split = ssr.pass.split = split ? (split + overscan) / (1 + overscan) : 0
         viewer.setDirty()
     }
 
@@ -154,13 +166,15 @@ export async function createViewer(canvas, {editor = false} = {}) {
         if (courtyard) {
             weather?.aim(time)
             sun.color.setRGB(1, 0.95 - 0.42 * time, 0.88 - 0.64 * time)
-            sun.intensity = 5.5 * day
-            sky.intensity = 1.05 + 1.9 * day
+            sun.intensity = 13 * day
+            sky.intensity = 0.87 + 1.5 * day
             backdrop.color.setScalar(0.64 + 1.8 * day)
             const dimmer = time * time * (3 - 2 * time)
             spots.forEach((power, light) => { light.intensity = power * dimmer })
             emitters.forEach((strength, material) => { material.emissiveIntensity = strength * dimmer })
             viewer.renderManager.resetShadows()
+        } else if (exhibit && !editor) {
+            lightStudio(exhibit, value, model, scene, sky, sun)
         } else {
             sky.intensity = 0.32
             sun.position.set(-5, 6, -4)
@@ -173,7 +187,12 @@ export async function createViewer(canvas, {editor = false} = {}) {
     // An opening camera move, never an idle loop. Stop as soon as the
     // visitor takes control, starts a measurement or leaves the viewport.
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)')
-    let revealFrame
+    let revealFrame, inspecting, customRays
+    // Moving frames have no accumulated samples. Keep the full-resolution
+    // buffers and spend more rays as soon as progressive refinement begins.
+    if (gi) viewer.addEventListener('preRender', () => {
+        gi.pass.rayCount = customRays ?? (viewer.renderManager.frameCount === 0 && !inspecting ? 3 : 6)
+    })
     function stopReveal() {
         cancelAnimationFrame(revealFrame)
     }
@@ -192,15 +211,23 @@ export async function createViewer(canvas, {editor = false} = {}) {
     canvas.addEventListener('pointerdown', stopReveal, {passive: true})
     function syncMotion() {
         if (!motion.matches) stopReveal()
-        weather?.pause(!motion.matches || !viewer.enabled || !!onFrame, time)
+        weather?.pause(!motion.matches || !viewer.enabled || !!onFrame || !!inspecting, time)
     }
     motion.addEventListener('change', syncMotion)
 
     function fit() {
         if (!model || !canvas.clientHeight || !canvas.clientWidth) return
         sizeReflection()
-        const aspect = canvas.clientWidth / canvas.clientHeight
-        if (lastAspect === aspect) return
+        // The desktop courtyard extends under the copy to catch the sun.
+        // Keep the model and the comparison divider in the original viewport.
+        const widthPx = courtyard ? canvas.parentElement.clientWidth : canvas.clientWidth
+        const aspect = widthPx / canvas.clientHeight
+        const extra = canvas.clientWidth / widthPx - 1
+        if (lastAspect === aspect && extra === overscan) return
+        overscan = extra
+        camera.filmOffset = -camera.getFilmWidth() * Math.tan(camera.fov * Math.PI / 360) * aspect * extra
+        camera.updateProjectionMatrix()
+        if (!onFrame && !inspecting) applyEffects(settings)
         stopReveal()
         lastAspect = aspect
         const size = bounds.getSize(new Vector3())
@@ -244,6 +271,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
             return
         }
         if (!next?.isObject3D) throw new Error('Cannot load ' + url)
+        exhibit = name
         courtyard = room
         camera.fov = room ? 40 : 28
         model = scene.addObject(next, {disposeSceneObjects: true})
@@ -261,7 +289,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : 0.05
         applyEffects(settings)
         eye.fromArray(viewpoints[name])
-        setTime(time)
+        setTime(editor ? time : studios[name].value)
         fit()
         viewer.renderEnabled = true
         reveal()
@@ -281,7 +309,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         camera.setDirty()
     })
     viewer.addEventListener('postRender', () => {
-        if (!onFrame && !listener) return
+        if (inspecting || !onFrame && !listener) return
         const now = performance.now()
         const start = previous
         previous = now
@@ -302,7 +330,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         },
         setEffects(options) {
             settings = options
-            if (!onFrame) applyEffects(settings)
+            if (!onFrame && !inspecting) applyEffects(settings)
         },
         setResolution(percent) {
             viewer.renderManager.renderScale = nativeScale * percent / 100
@@ -311,7 +339,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         },
         setGI(intensity, rays) {
             gi.pass.intensity = intensity
-            gi.pass.rayCount = rays
+            customRays = rays
             viewer.setDirty()
         },
         setLamp(lit) {
@@ -334,6 +362,34 @@ export async function createViewer(canvas, {editor = false} = {}) {
                 material.roughness = roughness
                 material.setDirty()
             })
+        },
+        async inspect(signal) {
+            inspecting = signal
+            stopReveal()
+            camera.controls.stopDamping?.()
+            camera.setInteractions(false, 'layers')
+            syncMotion()
+            const width = canvas.width, height = canvas.height
+            try {
+                return await captureLayers(canvas, overscan, async options => {
+                    applyEffects(options)
+                    // Wait for the same number of progressive samples per exposure.
+                    for (let i = 0; i < 8; i++) {
+                        if (!await viewer.nextFrame() || disposed || signal.aborted ||
+                            width !== canvas.width || height !== canvas.height) {
+                            throw new Error('Capture interrupted')
+                        }
+                    }
+                })
+            } finally {
+                if (!disposed && inspecting === signal) {
+                    inspecting = undefined
+                    previous = undefined
+                    camera.setInteractions(true, 'layers')
+                    applyEffects(settings)
+                    syncMotion()
+                }
+            }
         },
         monitor(callback) {
             listener = callback
@@ -370,6 +426,8 @@ export async function createViewer(canvas, {editor = false} = {}) {
             listener = onFrame = undefined
             spots.clear()
             emitters.clear()
+            ground.material.map?.dispose()
+            ground.material.normalMap?.dispose()
             viewer.dispose()
         },
     }
