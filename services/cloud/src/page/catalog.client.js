@@ -391,22 +391,60 @@ const ROWS = [
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
 let homeToken = 0
-async function drawHome() {
-    const token = ++homeToken
+let rowObserver
+function drawHome() {
+    const token = homeToken
     el('content').innerHTML = '<div class="home">'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
-        + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
-            + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span></div>'.repeat(8) + '</div></section>').join('')
+        + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><button class="see" data-see="' + i + '">See all</button>'
+            + '<span class="steps"><button disabled aria-label="Previous ' + esc(r.title) + '">‹</button><button disabled aria-label="Next ' + esc(r.title) + '">›</button></span></div>'
+            + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(8) + '</div></section>').join('')
         + '</div>'
     const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
         .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
     featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
-        .catch(() => { if (el('featured')) el('featured').remove() })
-    ROWS.forEach((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
-        if (token !== homeToken || !el('row' + i)) return
-        el('row' + i).innerHTML = items.map(x => card(x)).join('')
-        el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
-    }).catch(() => { const x = el('row' + i); if (x) x.closest('.row').remove() }))
+        .catch(() => { if (token === homeToken) el('featured')?.remove() })
+
+    // Keep the initial requests for the featured assets and the first visible shelves.
+    const loadRow = async strip => {
+        const row = strip.closest('.row')
+        const see = row.querySelector('[data-see]')
+        const r = ROWS[see.dataset.see]
+        try {
+            const {items, total} = await api('assets', {...r.query, limit: 16, count: 1})
+            if (token !== homeToken || !strip.isConnected) return
+            if (!items.length) return row.remove()
+            see.textContent = 'See all ' + total.toLocaleString()
+            const [prev, next] = row.querySelectorAll('.steps button')
+            let start = 0, pageSize = 0
+            // Only create cards and video elements that fit. Phones use a native swipe strip.
+            const render = () => {
+                start = Math.max(0, Math.min(start, items.length - pageSize))
+                strip.innerHTML = items.slice(start, start + pageSize).map(x => card(x)).join('')
+                prev.disabled = !start
+                next.disabled = start + pageSize >= items.length
+            }
+            prev.onclick = () => { start -= pageSize; render() }
+            next.onclick = () => { start += pageSize; render() }
+            const resize = () => {
+                const columns = getComputedStyle(strip).gridTemplateColumns.split(' ').length
+                const visibleCount = matchMedia('(max-width: 760px)').matches ? items.length : columns
+                if (visibleCount === pageSize) return
+                pageSize = visibleCount
+                render()
+            }
+            resize()
+            new ResizeObserver(resize).observe(strip)
+        } catch { row.remove() }
+    }
+    rowObserver = new IntersectionObserver((entries, observer) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting || token !== homeToken) continue
+            observer.unobserve(entry.target)
+            loadRow(entry.target)
+        }
+    }, {root: el('scroll'), rootMargin: '280px 0px'})
+    for (const strip of el('content').querySelectorAll('.strip')) rowObserver.observe(strip)
 }
 
 /* ---------- the results ---------- */
@@ -501,6 +539,8 @@ const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' 
 document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more() })
 
 function draw() {
+    rowObserver?.disconnect()
+    homeToken++
     drawToolbar()
     if (browsing()) drawResults(); else drawHome()
 }

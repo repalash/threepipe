@@ -24,30 +24,43 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
         }
     }
 
+    async function start() {
+        if (!inView.value || started || disposed) return
+        started = true
+        try {
+            const {createViewer} = await import('./viewer.js')
+            if (disposed) return
+            const instance = await createViewer(canvas.value, {editor})
+            if (disposed) return instance.dispose()
+            app.value = instance
+            syncVisibility()
+            await load()
+        } catch (error) {
+            console.warn('Could not start the 3D viewer', error)
+            status.value = 'error'
+        }
+    }
+
+    // Compiling another renderer during a fling can stall both the scroll
+    // and the courtyard. Keep the poster until the visitor settles here.
+    let pending
+    function waitForScroll() {
+        clearTimeout(pending)
+        if (inView.value && !started) pending = setTimeout(start, 120)
+    }
     function syncVisibility() {
         inView.value = visible && active.value && !document.hidden
         app.value?.setActive(inView.value)
+        if (editor) waitForScroll()
+        else start()
     }
 
     onMounted(() => {
         document.addEventListener('visibilitychange', syncVisibility)
-        observer = new IntersectionObserver(async ([entry]) => {
+        if (editor) window.addEventListener('scroll', waitForScroll, {passive: true})
+        observer = new IntersectionObserver(([entry]) => {
             visible = entry.isIntersecting
             syncVisibility()
-            if (!visible || started || disposed) return
-            started = true
-            try {
-                const {createViewer} = await import('./viewer.js')
-                if (disposed) return
-                const instance = await createViewer(canvas.value, {editor})
-                if (disposed) return instance.dispose()
-                app.value = instance
-                syncVisibility()
-                await load()
-            } catch (error) {
-                console.warn('Could not start the 3D viewer', error)
-                status.value = 'error'
-            }
         })
         observer.observe(canvas.value)
     })
@@ -55,6 +68,8 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
     watch(asset, load)
     onBeforeUnmount(() => {
         disposed = true
+        clearTimeout(pending)
+        window.removeEventListener('scroll', waitForScroll)
         observer?.disconnect()
         document.removeEventListener('visibilitychange', syncVisibility)
         app.value?.dispose()

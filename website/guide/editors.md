@@ -8,22 +8,26 @@ next:
     link: './features'
 ---
 
-# Editors in Threepipe
+# Editors in ThreePipe
 
-Threepipe provides a set of editors to create, edit and configure 3D scenes in the browser. These editors are built on top of the core framework(as plugins) and provide a simple and intuitive way to interact with the 3D scene, materials, lights, cameras, and other objects.
-
-The editors render `uiConfig` from the viewer, scene, and plugins along with several custom UI elements to provide a completely dynamic and extendable interface. 
-
-A common workflow is drop a 3d model into the editor, enable the required plugins, set proper lighting, background, environment maps, set plugin properties like post-processing settings, materials, animations, camera views etc., and export a compressed glb file with scene settings and plugin data. This glb file can then be loaded into the viewer(with all the plugins) to get the same scene and settings. 
+Choose an editor for the task. Both read the viewer and plugin `uiConfig`, so the controls follow the plugins you install.
 
 ## Tweakpane Editor
 
-![tweakpane-editor.webp](../public/images/tweakpane-editor.webp)
+For adjusting a material or debugging a plugin, start with a model you can change. Open the silver coupe and try rotating the studio environment. Watch the reflections travel across the door and hood.
 
-[Tweakpane Editor](https://threepipe.org/examples/tweakpane-editor/) - A simple editor to simply tweak the scene and plugins. It provides a tab-bar to manage different plugin categories. It is built on top of the [Tweakpane](https://tweakpane.github.io/docs/) library with custom themes. This can be quickly added to any apps as a debug UI, to create scenes, presets etc.
+[![Silver coupe and render controls in the Tweakpane Editor](https://files.threepipe.org/a/b5b9fa1633fcf0fe/tweakpane.webp)](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/6bb39cd659e3062c/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr)
 
-## Threepipe Editor
+[Open the coupe](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/6bb39cd659e3062c/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr) · [Add Tweakpane to your viewer](https://threepipe.org/examples/#tweakpane-editor/)
 
-![threepipe-editor-2.webp](../public/images/threepipe-editor-2.webp)
+## ThreePipe Editor
 
-[Threepipe Editor](https://editor.threepipe.org) - A more advanced editor to create, edit and configure 3D scenes in the browser. It provides a more traditional style of editor with a sidebar to manage different objects and properties and toolbars with tools managing various plugins. This is used to create and setup full scenes, configurators and experiences. It is built on top of the [React](https://react.dev) and [Blueprint.js](https://blueprintjs.com/) libraries.
+For a complete scene, use the [ThreePipe Editor](https://editor.threepipe.org/). The scene tree and property panels let you move between objects, materials, lights and cameras.
+
+[![Studio lamp in the standalone ThreePipe Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb)
+
+1. Drop in a GLB or [start with the studio lamp](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb).
+2. Set the lighting, choose a camera view and adjust the post-processing plugins.
+3. Export a GLB with the scene settings. Load it into a viewer with the same plugins to restore the setup.
+
+[Browse models and environments](./asset-catalog.md) · [Create a viewer](./getting-started.md)

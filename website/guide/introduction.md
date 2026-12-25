@@ -6,57 +6,30 @@ next:
 
 # Introduction
 
-A new way to work with three.js, 3D models and rendering on the web.
+ThreePipe is a TypeScript framework for building 3D viewers, configurators and editors on top of three.js. Start with a [ThreeViewer](./viewer-api.md) and add plugins for the parts of your scene that need them.
 
-[![NPM Package](https://img.shields.io/npm/v/threepipe.svg)](https://www.npmjs.com/package/threepipe)
+## Choose a starting point
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://opensource.org/license/apache-2-0/)
+| I want to | Start here |
+| --- | --- |
+| Render a model | [Load a studio lamp](./getting-started.md#your-first-viewer) and switch on its light |
+| Improve the lighting | [Compare indirect light](../plugin/SSGIPlugin.md) in the courtyard |
+| Tune a material | [Open the coupe in an editor](./editors.md) |
+| Find models and HDRIs | [Browse the public catalog](https://cloud.threepipe.org/catalog) or [query the API](./asset-catalog.md) |
 
-[//]: # (todo image)
+## How the pieces fit
 
-Threepipe provides a high-level API over three.js to create 3D model viewers, configurators. editors and other interactive 3D applications on websites. 
-
-It can be used to quickly get into production-ready WebGL and 3D web graphics without getting into graphics and shaders. The framework is also fully customisable with an extensive API for experienced programmers to add features and make more cool stuff.
-
-<div class="tip custom-block" style="padding-top: 8px">
-
-Just want to try it out? Skip to the [Quickstart](./getting-started).
-
-</div>
-
-Key features include:
-- Simple, intuitive API for creating 3D model viewers/configurators/editors on web pages, with many built-in presets for common workflows and use-cases.
-- Companion [editor](https://editor.threepipe.org/) to create, edit and configure 3D scenes in the browser.
-- Modular architecture that allows you to easily extend the viewer, scene objects, materials, shaders, rendering, post-processing and serialization with custom functionality.
-- Plugin system along with a rich library of built-in plugins that allows you to easily add new features to the viewer.
-- [uiconfig](https://github.com/repalash/uiconfig.js) compatibility to automatically generate configuration UIs in the browser.
-- Modular rendering pipeline with built-in deferred rendering, post-processing, RGBM HDR rendering, etc.
-- Material extension framework to modify/inject/build custom shader code into existing materials at runtime from plugins.
-- Extendable asset import, export and management pipeline with built-in support for gltf, glb, obj+mtl, fbx, materials(pmat/bmat), json, zip, png, jpeg, svg, webp, ktx2, ply, 3dm and many more.
-- Built-in undo/redo support for user actions.
-- Automatic serialization of all viewer and plugin settings in GLB(with custom extensions) and JSON formats.
-- Automatic disposal of all three.js resources with built-in reference management.
+The viewer owns the scene, camera and render loop. Plugins add importers, effects and tools. The editor reads their controls from [uiconfig](https://github.com/repalash/uiconfig.js). You can save the scene and plugin settings in a GLB and restore them in a viewer with the same plugins.
 
 ## Examples
 
-Code samples and demos covering various usecases and test are present in the [examples](https://github.com/repalash/threepipe/tree/master/examples/) folder.
+Open [Examples](https://threepipe.org/examples/) and press `/` to search. Press Enter to open a match. In the playground, press `.` outside the editor to switch between code and the full preview. Use **Save and run** to test a change.
 
-Try them: https://threepipe.org/examples/
-
-View the source code by pressing the code button on the top left of the example page.
-
-To make changes and run the example, click on the Codepen Button <input type="image" src="https://s3-us-west-2.amazonaws.com/s.cdpn.io/t-1/cp-arrow-right.svg" width="35" height="35" style="margin-bottom: -0.6rem; cursor: unset;"> on the top right of the source code.
-
-::: tip TUTORIALS
-
-There are some step-by-step tutorials to get you started if you are new to 3D or Threepipe.
-- [Create an interactive Device Showcase](https://tympanus.net/codrops/2024/08/07/interactive-3d-device-showcase-with-threepipe/) on codrops.
-
-:::
+[Browse the source on GitHub](https://github.com/repalash/threepipe/tree/master/examples/) · [Follow the device showcase tutorial](https://tympanus.net/codrops/2024/08/07/interactive-3d-device-showcase-with-threepipe/)
 
 ### Sample
 
-Here is what a sample `threepipe` code looks like -
+This viewer adds contact shadows and progressive sampling to a loaded model.
 
 ```typescript
 import {

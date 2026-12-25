@@ -279,7 +279,7 @@
     gap: 10px;
 }
 .webgi-plugins-page .r-section {
-    min-height: 500px;
+    scroll-margin-top: calc(var(--vp-nav-height) + 12px);
 }
 @media (min-width: 960px) {
     /* the viewer runs from the nav bar to the screen bottom and to the right screen edge, as the sidebar does on the left */
@@ -316,7 +316,7 @@
         margin: -32px -24px 0; /* padding of .VPDoc */
     }
     .webgi-showcase {
-        height: 50vh;
+        height: clamp(240px, 40svh, 420px);
     }
     .webgi-showcase .effect-bar {
         top: 10px;

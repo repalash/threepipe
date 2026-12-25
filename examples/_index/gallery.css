@@ -102,6 +102,10 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 .preview img, .preview video { width: 100%; height: 100%; object-fit: cover; position: absolute; transition: transform .45s ease }
 .preview img.catalog, .preview img.studio { object-fit: contain; padding: 7%; filter: drop-shadow(0 16px 11px #0009) }
 .preview img.studio { padding: 4% }
+.preview .turn { position: absolute; height: 86%; aspect-ratio: 1; background-size: 400% 400%; pointer-events: none }
+.preview .turn.studio-reflections { aspect-ratio: 2; height: 79% }
+.preview:has(.turn.ready) img.studio { visibility: hidden }
+.search kbd { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums }
 .preview img:not([src]) { visibility: hidden }
 .preview:after {
     content: 'Open example ↗';

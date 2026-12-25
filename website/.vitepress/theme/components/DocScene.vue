@@ -13,15 +13,36 @@ const rays = ref(4)
 const lit = ref(true)
 
 watchEffect(() => {
-    if (status.value !== 'ready') return
-    if (!compare) {
-        app.value.setLamp(lit.value)
-        return
-    }
-    // Only the SSGI pass changes across this split. Keep SSR off on both sides.
-    app.value.setEffects({bounce: true, occlusion: true, reflections: false, split: split.value / 100})
-    app.value.setGI(intensity.value, rays.value)
+    // Configure the comparison before the first render. Moving the divider
+    // should never reconfigure the ray count or intensity.
+    if (compare) app.value?.setEffects({bounce: true, occlusion: true, reflections: false, split: split.value / 100})
 })
+watchEffect(() => {
+    if (compare) app.value?.setGI(intensity.value, rays.value)
+    else if (status.value === 'ready') app.value.setLamp(lit.value)
+})
+
+const snippet = computed(() => compare ?
+    `ssgi.pass.intensity = ${intensity.value.toFixed(1)}
+ssgi.pass.rayCount = ${rays.value}
+ssgi.pass.split = ${(split.value / 100).toFixed(2)}
+viewer.setDirty()` :
+    `const opal = viewer.scene.getObjectByName('Opal')
+if (opal && 'material' in opal && opal.material instanceof PhysicalMaterial) {
+  opal.material.emissiveIntensity = ${lit.value ? 4.2 : 0}
+  opal.material.setDirty()
+}`)
+const code = ref(null)
+const copied = ref('')
+async function copy() {
+    const text = snippet.value
+    try {
+        await navigator.clipboard.writeText(text)
+        copied.value = text
+    } catch {
+        window.getSelection()?.selectAllChildren(code.value)
+    }
+}
 
 function reset() {
     split.value = 42
@@ -55,11 +76,22 @@ function reset() {
       <label>Ray count <input v-model.number="rays" :disabled="status !== 'ready'" type="range" min="1" max="8"><output>{{ rays }}</output></label>
       <button @click="reset">Reset</button>
     </div>
+    <details v-if="status !== 'error'" class="live-code">
+      <summary>{{ compare ? 'SSGI settings' : 'Lamp material' }} <code>{{ compare ? rays + (rays === 1 ? ' ray · ' : ' rays · ') + intensity.toFixed(1) + '×' : 'emissiveIntensity = ' + (lit ? 4.2 : 0) }}</code></summary>
+      <button @click="copy">{{ copied === snippet ? 'Copied' : 'Copy' }}</button>
+      <pre><code ref="code">{{ snippet }}</code></pre>
+    </details>
   </div>
 </template>
 
 <style scoped>
 .doc-demo {background:var(--vp-code-block-bg);border-radius:12px;overflow:hidden;margin:16px 0}
+.live-code {grid-column:1/-1;padding:8px 16px;font-size:13px}
+.live-code summary {cursor:pointer}
+.live-code summary code {margin-left:6px;color:var(--vp-c-brand-1)}
+.live-code button {float:right;color:var(--vp-c-brand-1);padding:8px 0}
+.live-code pre {margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.live-code pre code {padding:0}
 .sample {min-width:0;align-self:center}
 .sample :deep(div[class*="language-"]) {margin:0;border-radius:0}
 .sample :deep(pre code) {font-size:13px;min-width:0;padding-inline:16px;white-space:pre-wrap;overflow-wrap:anywhere}

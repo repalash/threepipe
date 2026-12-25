@@ -26,7 +26,7 @@ const editor = 'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl(
 const {app, status} = useStage(canvas, ref('lamp'), true, computed(() => tab.value === 0))
 watch([color, roughness, status], () => app.value?.setMaterial(color.value, roughness.value))
 
-useTravel(panels, value => { progress.value = value })
+useTravel(panels, value => { progress.value = value == null ? null : Math.round(value * 120) / 120 })
 watch([progress, status, tab], () => {
     if (tab.value === 0 && status.value === 'ready') app.value.setStudioLight(progress.value ?? 0.5)
 })

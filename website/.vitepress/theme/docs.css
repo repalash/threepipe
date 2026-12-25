@@ -102,3 +102,24 @@
     .VPNavBar.has-sidebar .VPNavBarTitle .title {font-size:0}
     .Layout .VPLocalNavOutlineDropdown {left:88px}
 }
+
+/* A reading position for long guides, without another sticky bar. */
+@supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .Layout:has(.VPDoc) .VPNav::after {
+            content: '';
+            position: absolute;
+            inset: auto 0 0;
+            height: 2px;
+            pointer-events: none;
+            background: var(--vp-c-brand-1);
+            transform-origin: left;
+            animation: reading-progress linear both;
+            animation-timeline: scroll(root);
+        }
+        @keyframes reading-progress {
+            from { transform: scaleX(0) }
+            to { transform: scaleX(1) }
+        }
+    }
+}

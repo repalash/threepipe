@@ -8,6 +8,6 @@ export function modelUrl(name) {
 }
 
 export function posterUrl(name) {
-    if (name === 'courtyard') return 'https://files.threepipe.org/a/de2c4d494290f1a8/courtyard.svg'
+    if (name === 'courtyard') return 'https://files.threepipe.org/a/5fe1f7568d0e31e5/courtyard.webp'
     return studio + name + '.webp'
 }

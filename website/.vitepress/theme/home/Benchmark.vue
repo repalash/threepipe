@@ -5,6 +5,13 @@ const props = defineProps({app: Object, label: String, ready: Boolean, enabled: 
 const running = defineModel('running', {type: Boolean})
 const phase = ref('')
 const history = ref([])
+const intervals = []
+let lastDraw = 0, pendingDraw
+function draw() {
+    lastDraw = performance.now()
+    history.value = intervals.slice()
+    pendingDraw = undefined
+}
 const results = ref([[], []])
 const unit = ref('fps')
 const modes = ['Base', 'WebGI']
@@ -24,14 +31,20 @@ function path(data) {
 }
 
 watch(() => props.app, app => app?.monitor(ms => {
-    history.value.push(ms)
-    if (history.value.length > frames) history.value.shift()
+    // Sample every presented frame but redraw the SVG at most 15 times/s.
+    intervals.push(ms)
+    if (intervals.length > frames) intervals.shift()
+    if (pendingDraw === undefined) pendingDraw = setTimeout(draw, Math.max(0, 67 - (performance.now() - lastDraw)))
 }), {immediate: true})
 watch(() => props.label, () => {
+    intervals.length = 0
     history.value = []
     phase.value = ''
 })
-onBeforeUnmount(() => props.app?.monitor(null))
+onBeforeUnmount(() => {
+    clearTimeout(pendingDraw)
+    props.app?.monitor(null)
+})
 
 function finish(complete = false) {
     props.app.benchmark(null)

@@ -30,6 +30,15 @@ export function loadScript(src, type) {
 
 // window.threepipe and window['@threepipe/webgi-plugins'] are set after this resolves.
 export async function loadThreepipeWebgi() {
+    // Fetch the paired bundles in parallel, preserving their execution order.
+    if (!loaded[THREEPIPE_URL]) {
+        const preload = document.createElement('link')
+        preload.rel = 'preload'
+        preload.as = 'script'
+        preload.crossOrigin = 'anonymous'
+        preload.href = WEBGI_PLUGINS_URL
+        document.head.appendChild(preload)
+    }
     await loadScript(THREEPIPE_URL)
     await loadScript(WEBGI_PLUGINS_URL)
 }

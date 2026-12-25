@@ -21,7 +21,9 @@ export function createButtonRow(container, className, buttons) {
     const row = document.createElement('div')
     row.className = className
     const elems = buttons.map((button) => {
-        const elem = document.createElement('div')
+        const elem = document.createElement('button')
+        elem.type = 'button'
+        elem.setAttribute('aria-label', button.label)
         elem.className = 'model-tab' + (button.className ? ` ${button.className}` : '')
         if (button.icon) elem.innerHTML = button.icon
         else elem.textContent = button.text
@@ -37,13 +39,18 @@ export function createButtonRow(container, className, buttons) {
 
     function update() {
         buttons.forEach((button, i) => {
-            elems[i].classList.toggle('model-tab-selected', !!button.active?.())
+            const pressed = !!button.active?.()
+            elems[i].classList.toggle('model-tab-selected', pressed)
+            if (button.active) elems[i].setAttribute('aria-pressed', String(pressed))
             if (button.visible) elems[i].style.display = button.visible() ? 'flex' : 'none'
         })
     }
 
     function setDisabled(disabled) {
-        elems.forEach(elem => elem.classList.toggle('disabled', disabled))
+        elems.forEach(elem => {
+            elem.disabled = disabled
+            elem.classList.toggle('disabled', disabled)
+        })
     }
 
     update()

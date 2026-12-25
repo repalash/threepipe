@@ -200,13 +200,13 @@ async function copy(event) {
 
         <Tools :selected="selected" :name="assets[selected]"/>
         <section class="products" aria-label="Explore ThreePipe">
-          <a href="https://editor.threepipe.org/">
-            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="/images/threepipe-editor-2.webp" alt="Times Square scene in the ThreePipe Editor"></div>
+          <a :href="'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl('lamp'))">
+            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/f9f398a3386c8910/editor.webp" alt="Studio lamp in the ThreePipe Editor"></div>
             <h2>3D Editor<i class="out" aria-hidden="true"></i></h2>
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="studio + 'catalog.webp'" alt="The ThreePipe Cloud asset catalog"></div>
+            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/b5b9fa1633fcf0fe/catalog.webp" alt="The ThreePipe Cloud asset catalog"></div>
             <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
             <p>Find models, environments and materials with licenses and credits.</p>
           </a>

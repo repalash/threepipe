@@ -39,7 +39,7 @@ yarn create threepipe
 <DocScene asset="lamp">
 
 ```ts
-import { ThreeViewer } from 'threepipe'
+import { ThreeViewer, PhysicalMaterial } from 'threepipe'
 
 const viewer = new ThreeViewer({
   canvas: document.querySelector('canvas')!

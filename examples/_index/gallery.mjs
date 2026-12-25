@@ -15,7 +15,7 @@ const cube = 'M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10'
 // Keep the same link inventory for local builds and the published examples.
 // Only curated entries get artwork. The rest stay searchable as compact rows.
 const covers = new Map([
-    ['ssgi-plugin', 'home/courtyard.webp'],
+    ['ssgi-plugin', 'shots/ssgi.webp'],
     ['studio-reflections', 'home/coupe.webp'],
     ['studio-lamp', 'home/lamp.webp'],
     ['glass-gallery', 'GlassVaseFlowers'],
@@ -23,9 +23,9 @@ const covers = new Map([
     ['gltf-load', 'ChronographWatch'],
     ['bloom-plugin', 'DamagedHelmet'],
     ['transmission-plugin', 'MosquitoInAmber'],
-    ['tweakpane-editor', 'images/tweakpane-editor.webp'],
-    ['ssao-plugin', 'images/examples-ssao.webp'],
-    ['r3f-router-transitions-demo', 'images/examples-r3f-router.webp'],
+    ['tweakpane-editor', 'shots/tweakpane.webp'],
+    ['ssao-plugin', 'shots/ssao.webp'],
+    ['r3f-router-transitions-demo', 'shots/router.webp'],
 ])
 const previews = new Map()
 async function catalogPreview(name) {
@@ -47,26 +47,45 @@ function addPreview(card, link, slug) {
     image.decoding = 'async'
     image.loading = 'lazy'
     function fallback() {
-        if (!card.isConnected) return
-        card.querySelector('.credit')?.remove()
-        preview.remove()
-        $('#results').prepend(card)
+        covers.delete(slug)
+        cards.delete(entries.get(slug))
+        render()
     }
     image.onerror = fallback
-    image.onload = () => preview.replaceChildren(image)
+    image.onload = () => preview.querySelector('svg')?.remove()
     preview.append(image)
     if (source.startsWith('home/')) {
-        if (slug !== 'ssgi-plugin') image.className = 'studio'
-        image.src = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/' + source.slice(5)
+        image.className = 'studio'
+        const file = source.slice(5)
+        image.src = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/' + file
+        // Load the 16-view sheet on first interaction, never on a touch scroll.
+        const motion = matchMedia('(prefers-reduced-motion: no-preference)')
+        const turn = document.createElement('span')
+        turn.className = 'turn ' + slug
+        const sheet = new Image()
+        sheet.onload = () => {
+            turn.style.backgroundImage = 'url(' + sheet.src + ')'
+            turn.classList.add('ready')
+        }
+        link.onpointermove = event => {
+            if (!motion.matches || event.pointerType !== 'mouse') return
+            const box = preview.getBoundingClientRect()
+            const frame = Math.max(0, Math.min(15, Math.round(15 * (event.clientX - box.left) / box.width)))
+            if (!turn.parentNode) {
+                if (!sheet.src) sheet.src = 'https://files.threepipe.org/a/b3252bb01ac63830/' + file
+                preview.append(turn)
+            }
+            turn.style.backgroundPosition = (frame % 4 * 100 / 3) + '% ' + (Math.floor(frame / 4) * 100 / 3) + '%'
+        }
+        link.onpointerleave = () => turn.remove()
         return
     }
-    if (source.startsWith('images/')) {
-        image.src = (location.port === '9229' ? '../website/public/' : '../') + source
+    if (source.startsWith('shots/')) {
+        image.src = 'https://files.threepipe.org/a/b5b9fa1633fcf0fe/' + source.slice(6)
         return
     }
     if (!previews.has(source)) previews.set(source, catalogPreview(source).catch(() => null))
     previews.get(source).then(asset => {
-        if (!card.isConnected) return
         if (!asset) return fallback()
         const credit = document.createElement('a')
         const names = (asset.authors || []).map(a => a.name).join(', ')
@@ -155,7 +174,10 @@ function forget(item) {
     render()
 }
 
+// Keep the same nodes, bookmarks and decoded thumbnails across searches.
+const cards = new WeakMap()
 function exampleCard(item) {
+    if (cards.has(item)) return cards.get(item)
     const {label, slug, category} = item
     const node = document.createElement('div')
     node.className = 'example' + (item.custom ? ' custom' : '')
@@ -195,6 +217,7 @@ function exampleCard(item) {
         actions.append(remove)
     }
     node.append(link, actions)
+    cards.set(item, node)
     return node
 }
 
@@ -205,7 +228,9 @@ function render() {
         (filter === 'All examples' || filter === 'Recently viewed' || filter === category || filter === 'Saved' && saved.has(slug)) &&
         (label + ' ' + category + ' ' + slug).toLowerCase().includes(query))
     const featured = filter === 'Recently viewed' ? [] : [...covers.keys()].map(id => entries.get(id)).filter(item => matches.includes(item))
+    for (const media of gallery.querySelectorAll('video, .turn')) media.closest('a').onpointerleave()
     $('#featured').replaceChildren(...featured.map(exampleCard))
+    $('#match-count').textContent = query ? matches.length : '/'
     $('#results').replaceChildren(...matches.filter(item => !featured.includes(item)).map(exampleCard))
     $('#empty').hidden = matches.length !== 0
     for (const button of document.querySelectorAll('#filters button')) {
@@ -230,6 +255,15 @@ addFilter('Saved', bookmark)
 addFilter('Recently viewed', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2')
 $('#filters').insertAdjacentHTML('beforeend', '<h2>Categories</h2>')
 for (const category of categories) addFilter(category)
+input.onkeydown = event => {
+    if (event.isComposing) return
+    if (event.key === 'Enter') gallery.querySelector('.example > a')?.click()
+    if (event.key === 'Escape') {
+        event.preventDefault()
+        input.value = ''
+        input.oninput()
+    }
+}
 input.oninput = () => {
     const url = new URL(location.href)
     if (input.value) url.searchParams.set('q', input.value)

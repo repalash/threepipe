@@ -21,7 +21,9 @@ Drag the divider to see how screen-space global illumination adds bounced light 
 
 [Open the Sponza example](https://threepipe.org/examples/#ssgi-plugin/) · [API reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
 
-The SSGIPlugin implements an advanced screen-space ray-tracing algorithm that traces rays from surface points through the depth buffer to gather indirect illumination from visible surfaces. This creates physically-plausible global illumination effects including color bleeding, soft shadows, and ambient occlusion without the computational cost of traditional ray-tracing or light probes.
+Watch the underside of the steps and the patch of floor beside the red wall. The lights and shadows stay the same on both sides. SSGI samples the visible scene to estimate how much light bounces onto nearby surfaces and how much the surrounding geometry blocks.
+
+Try one ray while orbiting, then increase the count. More rays reduce sampling noise at a higher cost per frame. Expand **SSGI settings** to copy the values into the example below.
 
 ## Features
 

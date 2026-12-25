@@ -11,9 +11,9 @@ The [Cloud build](https://files.threepipe.org/a/3c497133749b7158/source.txt) con
 GLBs use metres, Y up, with the default views defined in `viewer.js`. Keep the lamp's
 paint material named `Enamel` so the live material controls can find it.
 
-- The [loading illustration](https://files.threepipe.org/a/de2c4d494290f1a8/courtyard.svg)
-  uses the courtyard camera, stair lighting, handrail, branch axes and a sample of the planting geometry.
-  It replaces the previous lighting preview in the viewer, Cloud tab and docs.
+- The [loading preview](https://files.threepipe.org/a/5fe1f7568d0e31e5/courtyard.webp)
+  is a transparent WebGI canvas capture of this courtyard at the initial time of day.
+  Refresh it when the model, framing or lighting changes. The viewer, Cloud tab and guides share it.
 - [`courtyard.glb`](https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb) is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)
   by Rob Tuytel, [CC0](https://polyhaven.com/license). The GLB contains four `KHR_lights_punctual` spots, two wall washers, a tree uplight
@@ -40,7 +40,9 @@ paint material named `Enamel` so the live material controls can find it.
   aligned across frames so the reflection meets the object. The five sheets total
   1.1 MB and load near the shelf when motion is enabled. Keep the single-frame
   previews for reduced motion, initial display and network failures.
-- The product views use the existing [ThreePipe Editor screenshot](/images/threepipe-editor-2.webp)
-  and a browser capture of the [public Cloud catalog](https://cloud.threepipe.org/catalog)
-  saved as `catalog.webp`. The latter shows catalog thumbnails in their original interface,
-  where each asset links to its own credits and usage terms.
+- The [Tweakpane Editor](https://files.threepipe.org/a/b5b9fa1633fcf0fe/tweakpane.webp)
+  shows the repaired coupe in the studio. The [Catalog](https://files.threepipe.org/a/b5b9fa1633fcf0fe/catalog.webp)
+  shows the public browse view. The same Cloud folder contains canvas captures of
+  `ssgi-plugin`, `ssao-plugin` and `r3f-router-transitions-demo` for the Examples gallery.
+- The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)
+  shows the same lamp as the material workbench. Its link opens that GLB.

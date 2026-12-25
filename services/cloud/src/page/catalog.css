@@ -77,7 +77,13 @@ body { font-size: 13px; letter-spacing: -.01em }
 .row-h { display: flex; align-items: baseline; gap: 12px; padding: 0 24px 12px }
 .row-h h2 { font-size: 14px; font-weight: 600; margin: 0 }
 .row-h p { margin: 0; color: var(--muted); font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.row-h a { font-size: 12px; white-space: nowrap; cursor: pointer }
+.row-h button { background: none; border: 0; box-shadow: none; padding: 0; height: 26px; color: var(--accent); white-space: nowrap; font-size: 12px }
+.row-h .see:hover { text-decoration: underline }
+.steps { display: flex; align-self: center }
+.steps button { width: 28px; font-size: 20px; color: var(--fg) }
+.steps button:enabled:hover { background: var(--hover) }
+.steps button:disabled { opacity: .3 }
+@media (max-width: 760px) { .row-h .steps { display: none } }
 /* a row of the front page: one row of cards that fits the width (the rest is behind See all); no sideways scrolling on
    a desktop, where a trackpad's slight sideways drag would lock it and fight the page's own scroll. Phones swipe (below) */
 .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; column-gap: 12px; row-gap: 0; overflow: hidden; padding: 0 24px }
