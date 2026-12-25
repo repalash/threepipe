@@ -2,7 +2,7 @@ import {createRig} from './rig.js'
 import {createEffects, groundShaders, rig} from './effects.js'
 import * as THREE from 'threepipe'
 import {GLTFLoader, OrbitControls, _testStart, _testFinish} from 'threepipe'
-import {createLights, stageSweep, loadEnvironments, type Environment} from './light.js'
+import {createLights, stageSweep, loadEnvironment, type Environment} from './light.js'
 import {element as $, getFile, input, root, type Assembly, type Form} from './studio.js'
 
 // The paired finishes use two thumbnails on one swatch.
@@ -19,9 +19,9 @@ const swatches: Record<string, string[]> = {
 }
 
 async function init() {
-    const [models, env] = await Promise.all([
+    const [models, studioMap] = await Promise.all([
         getFile('models/catalog.json').then((r) => r.json() as Promise<Form[]>),
-        loadEnvironments(),
+        loadEnvironment('studio'),
     ])
     const dialog = $('collection') as HTMLDialogElement
     const main = document.querySelector('main')!
@@ -54,6 +54,7 @@ async function init() {
     orbit.maxPolarAngle = Math.PI * 0.94
     orbit.minZoom = 0.5
     orbit.maxZoom = 6
+    const env: Partial<Record<Environment, ArrayBuffer>> = {studio: studioMap}
     const setLighting = createLights(scene, renderer, env)
     const sweep = stageSweep(scene)
 
@@ -294,7 +295,7 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
         dirty = true
         shadowDirty = true
     }
-    function updateParts() {
+    function updateParts(resetCamera = false) {
         if (!active) return
         const amount = Number(input('explode').value) / 100
         $('amount').textContent = Math.round(amount * 100) + '%'
@@ -302,7 +303,7 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
             item.mesh.position.copy(item.home).addScaledVector(item.shift, amount)
             item.mesh.visible = !item.grid || gridOn
         }
-        reframe(false)
+        reframe(resetCamera)
     }
     function activate(button: Element, flag: boolean) {
         button.classList.toggle('active', flag)
@@ -367,6 +368,7 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
             t.source.data?.close?.()
         }
     }
+    let firstFrame = true
     async function open(index: number) {
         const token = ++version
         selected = index
@@ -440,19 +442,25 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
             effects.attach(materials)
             active = result
             scene.add(active.group)
-            reframe(true)
+            // Honour changes to Explode and Grid made while the model was downloading.
+            updateParts(true)
             $('message').hidden = true
             ;($('download') as HTMLButtonElement).disabled = false
             ;($('photo') as HTMLButtonElement).disabled = false
             layout()
             render()
+            if (firstFrame) {
+                firstFrame = false
+                await studio.viewer.nextFrame()
+                _testFinish()
+            }
         } catch (e) {
             if (token !== version) return
 
             $('message').hidden = false
             $('message').classList.remove('loading')
-            $('message').firstElementChild!.textContent = 'Could not load this model. ' + String(e)
-            throw e
+            $('message').firstElementChild!.textContent = 'Could not load ' + spec.title + '. Select it again to retry.'
+            console.error(e)
         }
     }
     // Rewrite only the default material indices. Keep all named variants, animations and buffers.
@@ -668,8 +676,19 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
     $('lights')
         .querySelectorAll('button')
         .forEach((b) => {
+            const id = b.dataset.id as Environment
+            // Optional environments can finish loading independently of the studio.
+            if (id !== 'studio') {
+                b.disabled = true
+                loadEnvironment(id).then(data => {
+                    env[id] = data
+                    b.disabled = false
+                }).catch(() => {
+                    b.title = 'Environment unavailable'
+                })
+            }
             b.onclick = () => {
-                lightName = b.dataset.id as Environment
+                lightName = id
                 changeLighting()
             }
         })
@@ -717,16 +736,13 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
     })
     resize()
     resetLighting()
-    await open(0)
     tick()
-    await studio.viewer.nextFrame()
+    await open(0)
 }
 _testStart()
-init()
-    .then(_testFinish)
-    .catch((error) => {
-        $('message').hidden = false
-        $('message').classList.remove('loading')
-        $('message').textContent = 'Studio unavailable. ' + String(error)
-        console.error(error)
-    })
+init().catch((error) => {
+    $('message').hidden = false
+    $('message').classList.remove('loading')
+    $('message').firstElementChild!.textContent = 'Studio unavailable. ' + String(error)
+    console.error(error)
+})

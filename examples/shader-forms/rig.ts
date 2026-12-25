@@ -192,6 +192,7 @@ export function createRig(camera: T.OrthographicCamera, orbit: T.OrbitControls, 
         pitch = 0.435,
         stamp = '',
         moving: {
+            pointerId: number
             x: number
             y: number
             i: number
@@ -429,7 +430,7 @@ export function createRig(camera: T.OrthographicCamera, orbit: T.OrbitControls, 
         $(k + 'Out').textContent = a.value + (a.dataset.unit || '')
     }
     el.onpointerdown = (e) => {
-        if (e.button !== 0) return
+        if (moving || e.button !== 0) return
         const i = pick(e)
         if (i !== -1) {
             select(i)
@@ -437,6 +438,7 @@ export function createRig(camera: T.OrthographicCamera, orbit: T.OrbitControls, 
         }
         el.setPointerCapture(e.pointerId)
         moving = {
+            pointerId: e.pointerId,
             x: e.clientX,
             y: e.clientY,
             i,
@@ -452,7 +454,7 @@ export function createRig(camera: T.OrthographicCamera, orbit: T.OrbitControls, 
         el.classList.add('dragging')
     }
     el.onpointermove = (e) => {
-        if (!moving) return
+        if (moving?.pointerId !== e.pointerId) return
         const {i, pos} = moving,
             dx = e.clientX - moving.x,
             dy = e.clientY - moving.y
@@ -482,7 +484,8 @@ export function createRig(camera: T.OrthographicCamera, orbit: T.OrbitControls, 
         }
         edit()
     }
-    el.onpointercancel = el.onlostpointercapture = () => {
+    el.onpointercancel = el.onlostpointercapture = (e) => {
+        if (moving?.pointerId !== e.pointerId) return
         moving = null
         el.classList.remove('dragging')
         refresh()

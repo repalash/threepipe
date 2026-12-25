@@ -56,19 +56,20 @@ function prepare(data: Float32Array, width: number, height: number, id: string) 
     }
 }
 export type Environment = keyof typeof lights
-export async function loadEnvironments() {
-    const entries = await Promise.all(
-        Object.keys(lights).map(async(id) => [id, await (await getFile('assets/' + id + '.exr')).arrayBuffer()] as const),
-    )
-    return Object.fromEntries(entries)
+export async function loadEnvironment(id: Environment) {
+    return (await getFile('assets/' + id + '.exr')).arrayBuffer()
 }
-export function createLights(scene: T.Scene, renderer: T.WebGLRenderer, encoded: Record<string, ArrayBuffer>) {
+export function createLights(
+    scene: T.Scene,
+    renderer: T.WebGLRenderer,
+    encoded: Partial<Record<Environment, ArrayBuffer>>,
+) {
     const maps = new Map<Environment, T.WebGLRenderTarget>()
     const pmrem = new T.PMREMGenerator(renderer)
     function mapFor(id: Environment) {
         if (maps.has(id)) return maps.get(id)!
 
-        const image = new T.EXRLoader().setDataType(T.FloatType).parse(encoded[id])
+        const image = new T.EXRLoader().setDataType(T.FloatType).parse(encoded[id]!)
         prepare(image.data as Float32Array, image.width, image.height, id)
         const texture = new T.DataTexture(
             image.data as Float32Array<ArrayBuffer>,
