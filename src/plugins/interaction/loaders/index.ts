@@ -41,7 +41,7 @@ export const loadingScreenLoaders: LoadingScreenLoader[] = [{
 }, {
     name: 'Race track',
     styles: raceTrack,
-    html: `<svg class="loadingScreenTrack" viewBox="0 0 220 120"><path class="loadingScreenTrackRoad" d="${track}"></path><path class="loadingScreenTrackLine" d="${track}" pathLength="1"></path><path class="loadingScreenTrackStart" d="M60 92 V108"></path>` +
+    html: `<svg class="loadingScreenTrack" viewBox="2 0 220 120"><path class="loadingScreenTrackRoad" d="${track}"></path><path class="loadingScreenTrackLine" d="${track}" pathLength="1"></path><path class="loadingScreenTrackStart" d="M60 92 V108"></path>` +
         `<g class="loadingScreenTrackCar" style="offset-path: path('${track}')"><g><rect x="-9" y="-5.5" width="5" height="11" rx="1"></rect><rect x="3" y="-5.5" width="4" height="11" rx="1"></rect><rect x="-10" y="-3.5" width="20" height="7" rx="3" fill="#e5383b"></rect><circle cx="-1" r="2" fill="#fff"></circle></g></g></svg>`,
 }, {
     name: 'Handwriting',

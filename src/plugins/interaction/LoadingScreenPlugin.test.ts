@@ -106,6 +106,8 @@ describe('LoadingScreenPlugin file list', {timeout}, () => {
         // the name column has a min-content width of 0, so a long name does not widen the list or wrap the row
         expect(row).toMatch(/grid-template-columns: auto minmax\(0, auto\) auto/)
         expect(row).toMatch(/white-space: pre/)
+        // each row is centered under the loader, not only the longest one
+        expect(row).toMatch(/justify-content: center/)
         const name = rule(css, '.loadingScreenFileName')
         expect(name).toMatch(/overflow: hidden/)
         expect(name).toMatch(/text-overflow: ellipsis/)

@@ -76,8 +76,11 @@
 .loadingScreenFileEntry {
   display: grid;
   grid-template-columns: auto minmax(0, auto) auto;
-  justify-content: start;
+  justify-content: center; /* each row on the axis of the logo and the loader */
   white-space: pre;
+}
+.minimizedLoadingScreen .loadingScreenFileEntry {
+  justify-content: start;
 }
 .loadingScreenFileState {
   grid-column: 1;
