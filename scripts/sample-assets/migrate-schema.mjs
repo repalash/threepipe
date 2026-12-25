@@ -304,7 +304,7 @@ async function main() {
         process.exit(problems.length ? 1 : 0)
     }
     if (problems.length) throw new Error('not applied: fix the problems above first')
-    if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+    if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file (a staff key does not open the table API this script reads)')
 
     if (!copy) {
         const backup = args.backup ?? path.join('tmp', `catalog-migrate-${new Date().toISOString().replace(/[:.]/g, '-')}`)

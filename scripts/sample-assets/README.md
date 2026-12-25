@@ -9,10 +9,15 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 
 - The kind is the viewer that shows it on /catalog, and the renderer of its previews here (`render-catalog.mjs`
   `RENDERERS`): `model` (a 3D view: meshes, worlds, point clouds, splats, 3D tiles), `material` (on the shader ball),
-  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page) and
-  `animation` (a skeletal clip, played on a model with its rig). Any format can be in any kind: the format only picks
-  the loader. What an asset is (a world, a generator, a demo, a test) is a tag. Textures and pages have no renderer
-  yet: they keep their source's preview.
+  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page),
+  `animation` (a skeletal clip, played on a model with its rig), `link` (read or watched elsewhere), `image` (a picture
+  shown as itself: concept art, a UI concept, a reference sheet, a render; or a sequence of frames) and `file`
+  (anything else, to download: code, docs, data, zips, video, audio). Any format can be in any kind: the format only
+  picks the loader, except an image (png, jpg, webp, avif, gif, svg) and a file (its format the extension of its url):
+  `kind-files.mjs` has their rules, which the Worker and `catalog-tables.mjs` both check. What an asset is (a world, a
+  generator, a demo, a test) is a tag. Textures and pages have no renderer yet: they keep their source's preview. An
+  image has none either: its previews are resized copies of itself (`thumb-512.webp`, `thumb-1024.webp`; a sequence's
+  of its first frame); a file has none, its card shows its format (or the picture its `preview` gives).
 - The source is who made it, or the collection its maker publishes it in under its licence: `threepipe` for our own
   (models, worlds, demos, tests), `poly-haven`, `ambientcg`, `khronos`, `threejs`, `sketchfab`, `microsoft-rocketbox`,
   ... The makers are the `authors`. A new source gets its label and home page in `CATALOG_SOURCES`
@@ -56,10 +61,20 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 | `bucket` | the models already in the samples bucket (`bucket-models.mjs`: threepipe's demos, minimal examples and tests, tags `demo`, `minimal`, `test`; the copies of others' models among them with their maker's source, licence and credit) | linked where they are |
 | `poly-haven` | models picked from Poly Haven, packed to one GLB with WebP textures | samples bucket (before 2026-12-14) |
 | `poly-haven-models` | every model of Poly Haven (its API): the glTF nearest 2k packed to one GLB with WebP textures, Poly Haven's image as the thumbnail until our render. `--skip-existing` leaves out what the catalog has (`--api`), `--drop-sources` deletes each download once it is staged, `--limit N` the first N | an a/ folder each |
+| `smithsonian` | every 3D model of the Smithsonian's Open Access records (CC0 per model, checked on each), from the Open Access API (`SI_API_KEY` from api.data.gov, else `DEMO_KEY`: two requests a build) and the 3D API: the Medium GLB (2k textures, Draco) as it is, the High and Low GLBs and the full-resolution scan linked, the scene image as the thumbnail; tags `smithsonian`, `scan`, the unit, `category:animal`/`plant` for natural history. `--skip-existing`, `--drop-sources`, `--limit` | an a/ folder each |
 | `kenney`, `quaternius` | the makers' packs, listed in `kenney-kits.json` and `quaternius-packs.json` (the zips on OpenGameArt: kenney.nl refuses scripts, Quaternius's own downloads are Drive folders): one row per model, `<kit>-<model>`, tagged `kit:<source>-<kit>`; a GLB keeps its files, a glTF is packed to a GLB with WebP, an OBJ or FBX is zipped with its files; the pack's preview image as the thumbnail until our render. `--kits a,b` some packs only. A `.7z` pack needs `7z` (p7zip) | an a/ folder each |
 | `lists` | hand-picked files of any format, from `lists/*.json` (the 3D Viewer's samples: `lists/viewer-samples.json`) | an a/ folder each, or linked |
 | `poly-haven-hdris`, `poly-haven-materials` | every HDRI (kind `environment`) and material of Poly Haven | linked |
 | `ambientcg-hdris`, `ambientcg-materials` | every HDRI (kind `environment`) and material of ambientCG | linked |
+| `ambientcg-textures` | ambientCG's decals and atlases as textures (kind `texture`): the colour JPEG the default file, the maps that answer as one `maps` file (`map_urls`), the zips linked (PNG and animated ones as variants) | linked |
+| `ambientcg-zip-textures` | ambientCG's brushes and terrain heightmaps, which come only in zips: the maps of the smallest JPEG zip (a TIFF as PNG), the main one the colour, else the heightmap, else the opacity; every zip linked | an a/ folder each |
+| `pixar-128` | Pixar One Twenty Eight (CC BY 4.0, credit Pixar Animation Studios): each texture's colour, bump and normal TIFFs converted to PNG (browsers open no TIFF), the library's folders as tags | an a/ folder each |
+| `solar-system-scope` | Solar System Scope's textures (CC BY 4.0, from NASA's data): one per map, the 2k image the default and the largest (4k, 8k) a second file; the Earth's TIFF maps as PNG | an a/ folder each |
+| `nasa-blue-marble` | NASA's Blue Marble: Next Generation (`LicenseRef-NASA-Media`): each month of 2004, plain, with topography, and with topography and bathymetry, and GEBCO's elevation and depth (greyscale); the 5400 x 2700 JPEG copied, the 21600 x 10800 linked | an a/ folder each |
+| `physically-based` | Physically Based's measured materials (CC0): each a threepipe material file (`.pmat`, a PhysicalMaterial as its `toJSON` writes it) from the linear sRGB colour, metalness, roughness, IOR, transmission, dispersion and thin film; what three.js has no input for (a metal's edge tint, subsurface radius) is said in the row's changes | an a/ folder each |
+| `cgbookcase`, `texturecan` | PBR sets (CC0) as materials: the maps of the 1k zip copied to an a/ folder (cgbookcase's CDN answers only with its page as the Referer, so its files can't be linked), and a `.pmat` naming them by URL in another (`mapsMaterial`: set up as threepipe's ambientCG loader sets up a zip's maps); a normal map's convention is read from its height map (green against the height's slope: checked on ambientCG's GL and DX maps), else DirectX for cgbookcase; TextureCan has both and the OpenGL one is used. TextureCan is not run yet: its downloads come at ~30 KB/s | two a/ folders each |
+| `sharetextures` | ShareTextures' PBR sets (CC0, its API's list, early-access ones left out) as materials, as cgbookcase's: the 1K zip's maps (newer `_basecolor-1K`, older `-diffuse` names; an older set's specular map has no metal-roughness counterpart and is left out) and a `.pmat` of them; the normal convention from the height map, else OpenGL | two a/ folders each |
+| `texture-ninja` | Texture Ninja's photos (CC0) as textures: its files have no CORS headers, so a copy at most 2048 px (JPEG, quality 90) goes to a/ and the original is linked (an image view only); the photos shown with another are rows of their own | an a/ folder each |
 
 - **glTF** is read here with gltf-transform: counts, cameras, clips, and its textures as parts (each with a thumbnail).
 - **Any other format** is copied as it is. The render page counts what it loads: triangles, points, meshes, materials,
@@ -94,6 +109,11 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 - **Optional:**
   - `name`, when two files would get the same one;
   - `kind`, when it isn't a `model`; `folder`, the folder of its previews when it isn't the source (older rows);
+  - an image (`kind: "image"`): its `url` (copied as it is, never zipped, or linked with `link: true`); a sequence has
+    `frames`, its frames' URLs in order (anywhere: each can be in an a/ folder of its own), and `fps` (24 without it):
+    one row, its files the frames, `metadata.frames` `{count, fps}`, its previews made from the first frame;
+  - a file (`kind: "file"`): its `url`, copied as it is or linked (never zipped, never read: a GLB there is a download),
+    and `preview`, a picture's URL for its card (optional: without it the card shows its format);
   - `files`, the files next to it;
   - `crawl: "tileset"`, to fetch every tile of a 3D tileset;
   - `link: true`, to keep the source's URL (nothing is copied);
@@ -196,14 +216,14 @@ author; its wiki explains the material fixes, the rig and the clips.
 
 `catalog.json` keeps the older shape of a row: JSON text columns and the files in `metadata.files`.
 `catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes through
-`POST /api/v1/catalog/assets` with the admin token: an asset's row, its files, tags and parts in one D1 batch. A
+`POST /api/v1/catalog/assets` with the admin token or a staff member's key (`TP_CLOUD_KEY`, from the environment or `~/.config/threepipe-cloud/.env`: `insert` uses it when no admin token is given; the scripts that read the tables, `migrate-*`, `patch-*` and `rename-source`, need the admin token, since the table API refuses keys): an asset's row, its files, tags and parts in one D1 batch. A
 rewritten asset keeps its id and created; its files, tags and parts are replaced, and its outgoing links when the
 request has them (assets -- insert sends them). From the row it takes:
 
 - `status` from our markers (above); the tags normalised (trimmed, lower-case).
 - `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
   from the SPDX expression: AND needs every part to allow it, OR any. CC0, the Unlicense: commercial, no credit. CC BY,
-  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD, GPL, `LicenseRef-PDL-1.0`, `LicenseRef-Web3D-Savage`:
+  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD, GPL, `LicenseRef-PDL-1.0`, `LicenseRef-Web3D-Savage`, `LicenseRef-NASA-Media`:
   commercial with credit. NC and the testing-only licences (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`):
   not commercial. `LicenseRef-LegalMark-*` (a trademark notice) decides neither. Any other licence: commercial not known.
 - the files out of `metadata.files`, the default first, with `format` and `variant` (above; `fileShape` reads the
@@ -224,6 +244,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
 | `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /catalog loads with that integrity |
+| `npm run assets -- patch-material-parts` | gives the materials already in the tables their maps as parts (kind texture: role, size, a 256 px thumbnail, the map's URL), as a model's textures are: Poly Haven's 1k JPEG maps from its API, ambientCG's single-file maps; `--apply` uploads the thumbnails, writes the rows and purges the catalog's cache |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 

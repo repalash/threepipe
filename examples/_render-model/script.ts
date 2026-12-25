@@ -69,10 +69,21 @@ const rootMotion = query.get('rootMotion') ?? 'none'
 const MAX_CLIP_SECONDS = 8 // as long as an animated model's turntable at most
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
 const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1], material: [0, 0.35, 1]}
+/**
+ * A model that lies flat (its height under FLAT of its width: a rug, a plank, food on a plate, a decal) is seen from above,
+ * about 45 degrees down, instead of the model direction's 14 degrees, which shows it edge-on
+ */
+const FLAT = 0.2
+const FLAT_DIRECTION = [1, 1.8, 1.5]
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
 // Parts named in ballHide (material or node names, comma separated) are hidden (a floor, a second variant)
 // environment: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
 const exposureParam = query.get('exposure') ?? undefined
+// a model's own environment (its row's metadata.environment: a research scene's HDR, its intensity scale), around it and
+// behind it, instead of the studio's
+const ownEnvironment = query.get('env') ?? undefined
+const ownEnvironmentIntensity = parseFloat(query.get('envIntensity') ?? '1') || 1
+const ownEnvironmentBackground = query.get('envBackground') !== '0'
 /** The preview exposure of an HDRI from its log-average luminance (Reinhard's key, 0.18: the median of Poly Haven's HDRIs, which look right at exposure 1) */
 function autoExposure(texture: any) {
     const data = texture?.image?.data
@@ -339,6 +350,13 @@ async function render() {
         if (tonemap) tonemap.tonemapBackground = true
         previewExposure = exposureParam === 'auto' ? autoExposure(env) : parseFloat(exposureParam ?? '1') || 1
         if (tonemap) tonemap.exposure = previewExposure
+    } else if (ownEnvironment) {
+        const env = await viewer.setEnvironmentMap(ownEnvironment, {setBackground: ownEnvironmentBackground})
+        if (!env) throw new Error('the model\'s environment did not load')
+        // the intensity scales the light (a renderer's light units: PBRT's scale 6 for transparent-machines); the
+        // background is the image as it was captured (scaled too, a sky turns white)
+        viewer.scene.environmentIntensity = ownEnvironmentIntensity
+        if (ownEnvironmentBackground && tonemap) tonemap.tonemapBackground = true
     } else await viewer.setEnvironmentMap(ENVIRONMENT)
     const rendererName = () => {
         const gl = viewer.renderManager.webglRenderer.getContext()
@@ -428,8 +446,10 @@ async function render() {
         viewer.scene.updateMatrixWorld(true)
         if (kind === 'material' && ball) await frameBall(viewer, model, BALL_MARGIN)
         else {
-            const center = viewer.scene.getBounds(true).getCenter(new Vector3())
-            camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
+            const bounds = viewer.scene.getBounds(true)
+            const center = bounds.getCenter(new Vector3()), extent = bounds.getSize(new Vector3())
+            const flat = kind === 'model' && extent.y < FLAT * Math.max(extent.x, extent.z)
+            camera.position.fromArray(flat ? FLAT_DIRECTION : DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
             camera.target.copy(center)
             camera.setDirty()
             await viewer.fitToView(undefined, FIT, 0.1)

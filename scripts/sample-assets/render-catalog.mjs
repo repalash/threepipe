@@ -263,6 +263,13 @@ class SoftwareRenderer extends Error { constructor(renderer) { super(`software r
 let softwareRenderer = false
 const sizes = args['video-sizes'].split(',').map(Number)
 const frames = path.join(os.tmpdir(), `render-catalog-frames-${RUN}`)
+// this run's frame folders (and the alpha videos' scaled copies, <frames>-<size>) go when it ends, whatever ends it: a
+// failed last render or a stopped run left them in the temp folder (80 of them, 3.8 GB, filled a disk)
+const removeFrames = () => {
+    for (const f of fs.readdirSync(os.tmpdir())) if (f === path.basename(frames) || f.startsWith(path.basename(frames) + '-')) fs.rmSync(path.join(os.tmpdir(), f), {recursive: true, force: true})
+}
+process.on('exit', removeFrames)
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130))
 let done = 0
 const size = parseInt(args.size)
 // One tab for all models: closing a page restarts the server, so it stays open and goes to the next model.
@@ -305,7 +312,8 @@ const RESTART_EVERY = 100
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
  * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
  * (the model its preview_on link names), from a fixed view. No renderer for a texture or a page yet:
- * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
+ * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them. Nor for an image
+ * (its previews are resized copies of itself, build-catalog.mjs) or a file (its card shows its format), never rendered.
  */
 const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation'}
 const renderKind = row => RENDERERS[row.kind]
@@ -352,8 +360,11 @@ for (const row of catalog.rows) {
             // asset link on the catalog), its walks in place
             const {root_motion: rootMotion} = JSON.parse(row.metadata ?? '{}')
             const avatar = kind === 'animation' ? await previewModel(row) : undefined
+            // a model's own environment (metadata.environment {file, intensity, background}: a file next to the model)
+            const {environment} = JSON.parse(row.metadata ?? '{}')
+            const envQuery = kind === 'model' && /^[\w.-]+\.(hdr|exr)$/i.test(environment?.file ?? '') ? `&env=${encodeURIComponent(new URL(environment.file, model).href)}&envIntensity=${environment.intensity ?? 1}&envBackground=${environment.background === false ? 0 : 1}` : ''
             const animationQuery = avatar ? `&avatar=${encodeURIComponent(avatar.url)}${avatar.format ? `&avatarFormat=${encodeURIComponent(avatar.format)}` : ''}&rootMotion=${rootMotion ?? 'none'}` : ''
-            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}${animationQuery}`, {timeout: 120_000})
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}${envQuery}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}${animationQuery}`, {timeout: 120_000})
             const result = await renderResult(parseInt(args.timeout))
             if (result.error) throw new Error(result.error)
             if (/SwiftShader/i.test(result.renderer ?? '') && !args['allow-software'] && !args.chromium) throw new SoftwareRenderer(result.renderer)
