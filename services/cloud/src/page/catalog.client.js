@@ -49,8 +49,8 @@ const FILE_VIEWS = {
     audio: ['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'flac', 'weba'],
 }
 const fileView = f => Object.keys(FILE_VIEWS).find(v => FILE_VIEWS[v].includes(f)) || 'download'
-// a text file is shown up to this many characters (the rest: Download), and read only up to this size
-const TEXT_SHOWN = 200000, TEXT_MAX = 5e6
+// a text file is shown up to this many characters (the rest: Download): its first TEXT_READ bytes are read, whatever its size
+const TEXT_SHOWN = 200000, TEXT_READ = 1e6
 // a file downloads through the page (its own name) up to this size; a larger one opens at its link
 const DOWNLOAD_MAX = 200e6
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
@@ -260,7 +260,7 @@ const VIEWERS = {
     file: {
         one: 'File', many: 'Files', open: 'Show it here', auto: true,
         meta: r => [formatOf(r), size(r.size)],
-        live: (f, a) => fileView(f) !== 'download' && (fileView(f) !== 'pdf' || pdfFramed(a.url)) && !(['text', 'markdown'].includes(fileView(f)) && (a.size || 0) > TEXT_MAX),
+        live: (f, a) => fileView(f) !== 'download' && (fileView(f) !== 'pdf' || pdfFramed(a.url)),
         start: startFile,
         bar: fileBar,
         acts: (r, main) => downloadButton(main, r),
@@ -648,7 +648,7 @@ async function drawPanel() {
         + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         // a file a browser can't show here: what it is, and its download
         + (!live && r.kind === 'file' ? '<div class="over"><span class="note">' + esc(fileView(format) === 'download' ? 'A browser can\'t show a ' + (format || 'this').toUpperCase() + ' file: download it.'
-            : fileView(format) === 'pdf' ? 'Open the PDF in a new tab, or download it.' : 'Too large to show here: download it.') + '</span></div>' : '')
+            : 'Open the PDF in a new tab, or download it.') + '</span></div>' : '')
         + '</div>'
         + '<div class="stage-bar" id="stagebar" hidden></div>'
         + (V.sections?.(r, gen) || '')
@@ -1188,7 +1188,8 @@ async function startPicture(a, token, stage) {
             img.src = f.url
             try { await img.decode(); s.frames[i] = img } catch (e) { s.frames[i] = null } // a missing frame is skipped
             s.loaded++
-            if (seq === s) drawFrameInfo()
+            // the frame shown (scrubbed to before it loaded) is drawn now; else the counter only
+            if (seq === s) { if (s.i === i && s.frames[i]) showFrame(i); else drawFrameInfo() }
         }
     }
     for (let k = 0; k < 6; k++) next()
@@ -1210,8 +1211,10 @@ function drawFrameInfo() {
 /** Plays the sequence at its fps, frame by frame by the clock; a frame that is still loading is waited for */
 function playSequence(s) {
     let start = null, from = s.i
+    // one clock at a time: a Pause and Play within a frame starts a new one, and this one stops
+    const run = s.run = (s.run || 0) + 1
     const tick = t => {
-        if (seq !== s || !s.playing) return
+        if (seq !== s || !s.playing || s.run !== run) return
         if (start === null) start = t
         const want = (from + Math.floor((t - start) * s.fps / 1000)) % s.n
         if (want !== s.i) {
@@ -1248,13 +1251,23 @@ async function startFile(a, token, stage) {
     if (view === 'text' || view === 'markdown') {
         const r = await fetch(a.url)
         if (!r.ok) throw new Error('HTTP ' + r.status)
-        const text = await r.text()
+        // its first TEXT_READ bytes, whatever size the catalog says (or doesn't): the rest is never downloaded here
+        const reader = r.body.getReader(), decoder = new TextDecoder()
+        let text = '', read = 0, cut = false
+        for (;;) {
+            const {done, value} = await reader.read()
+            if (done) break
+            read += value.byteLength
+            text += decoder.decode(value, {stream: true})
+            if (read >= TEXT_READ) { cut = true; reader.cancel().catch(() => undefined); break }
+        }
+        if (!cut) text += decoder.decode()
         if (token !== stageToken) return
         node = document.createElement('pre')
         node.className = 'live text' + (view === 'markdown' ? ' wrap' : '')
         // textContent: shown as text, never parsed as HTML
-        node.textContent = text.length > TEXT_SHOWN ? text.slice(0, TEXT_SHOWN) + '\n\n… the first ' + TEXT_SHOWN.toLocaleString() + ' characters of ' + text.length.toLocaleString() + ': download it for the rest' : text
-        a.dims = text.split('\n').length.toLocaleString() + ' lines'
+        node.textContent = cut || text.length > TEXT_SHOWN ? text.slice(0, TEXT_SHOWN) + '\n\n… the first ' + Math.min(TEXT_SHOWN, text.length).toLocaleString() + ' characters: download it for the rest' : text
+        a.dims = cut ? '' : text.split('\n').length.toLocaleString() + ' lines'
     } else if (view === 'pdf') {
         // the browser's PDF viewer, in a frame of the files host (another origin; it serves a PDF as it is, anything
         // else under its sandbox): the viewer does not run in a sandboxed frame
@@ -1286,6 +1299,8 @@ async function downloadFile(url, name) {
     toast('Downloading ' + name + '…')
     const r = await fetch(url)
     if (!r.ok) throw new Error('HTTP ' + r.status)
+    // a size the catalog didn't know, over DOWNLOAD_MAX: its link instead (the caller opens it)
+    if (+(r.headers.get('content-length') || 0) > DOWNLOAD_MAX) { r.body?.cancel().catch(() => undefined); throw new Error('too large to read here') }
     // as bytes, never as what its type says: a blob of this origin is never rendered here
     const blob = new Blob([await r.arrayBuffer()], {type: 'application/octet-stream'})
     const a = document.createElement('a')

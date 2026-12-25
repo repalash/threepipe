@@ -1441,8 +1441,9 @@ async function* lists() {
             if (!source) throw new Error(`${listFile}: ${name} has no source`)
             const dir = path.join(args.src, 'lists', folder, slugOf(name))
             let file, extra = [], sourceZip, frames
-            // a glTF already in our bucket (link): read where it is, like the bucket set
-            if (a.link && /\.(glb|gltf)$/i.test(a.url)) {
+            // a glTF already in our bucket (link): read where it is, like the bucket set. Not a file's (kind file): it is a
+            // download, fetched below only to measure it, like any other linked file
+            if (a.link && a.kind !== 'file' && /\.(glb|gltf)$/i.test(a.url)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
