@@ -350,6 +350,19 @@ describe('LoadingScreenPlugin presets', {timeout}, () => {
         expect(look({background: '#1d1408'}).colors).toEqual(tp.logoPresets.Gold.colors)
     })
 
+    test('the logo starts again for a preset with the same colors, and for another mode', () => {
+        const {p} = filesHTML(), html = () => p.loadingElement.innerHTML
+        p._viewer = {...viewer, assetManager: {...viewer.assetManager, processState: files}} // changing a setting refreshes
+        p._isHidden = true // does not start
+        const seen = new Set([html()])
+        for (const change of [{preset: 'Paper'}, {preset: 'Sticker'}, {preset: 'Holographic'}, {logoMode: '3d'}]) {
+            Object.assign(p, change)
+            seen.add(html())
+        }
+        expect(tp.logoPresets.Paper.colors).toEqual(tp.logoPresets.Sticker.colors)
+        expect(seen.size).toBe(5)
+    })
+
     test('a chosen preset covers the scene, unless an opacity is set', () => {
         const opacity = (options: any) => {
             const p = new tp.LoadingScreenPlugin({logoMode: '2d', ...options})
