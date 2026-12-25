@@ -92,14 +92,15 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     @serialize() colors: string[] = []
 
     /**
-     * Show the logo in 3D, or in 2D as an svg.
+     * Show the logo in 3D, or in 2D as an svg. `auto` is 3D, unless the user asked for less motion. The svg is always first:
+     * 3D starts when the load goes on for longer than 0.4 seconds and the page is idle, so it does not make the load longer.
      */
     @uiDropdown('Logo mode', ['auto', '3d', '2d'].map(value => ({label: value, value})))
     @onChange(LoadingScreenPlugin.prototype.refresh)
     @serialize() logoMode: 'auto' | '3d' | '2d' = 'auto'
 
     get is3D() {
-        return this.logoMode === '3d' || this.logoMode === 'auto' && !globalThis.matchMedia?.('(pointer: coarse)').matches
+        return this.logoMode === '3d' || this.logoMode === 'auto' && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     }
 
     private _look?: LogoPreset
