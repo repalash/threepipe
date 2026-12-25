@@ -295,6 +295,12 @@ describe('weathering (weather.ts)', () => {
         for (const marker of [WEATHER_SHADER.colorAfter, WEATHER_SHADER.roughnessAfter]) expect(shader.fragmentShader).toContain(marker)
         ext.shaderExtender!(shader, undefined as any, undefined as any)
         expect(shader.vertexShader).toMatch(/#include <project_vertex>\s*\nvWeather = weather;/)
+        // a BatchedMesh's piece matrix first, then an InstancedMesh's, as three's project_vertex (batchingMatrix is
+        // declared by batching_vertex, which comes before project_vertex in main)
+        const v = shader.vertexShader
+        expect(v.indexOf('weatherWorld = batchingMatrix * weatherWorld')).toBeGreaterThan(v.indexOf('#include <project_vertex>'))
+        expect(v.indexOf('weatherWorld = batchingMatrix * weatherWorld')).toBeLessThan(v.indexOf('weatherWorld = instanceMatrix * weatherWorld'))
+        expect(v.indexOf('#include <batching_vertex>')).toBeLessThan(v.indexOf('#include <project_vertex>'))
         expect(shader.fragmentShader.indexOf('float weatherRough')).toBeGreaterThan(shader.fragmentShader.indexOf('#include <color_fragment>'))
         expect(shader.fragmentShader.indexOf('roughnessFactor = clamp(roughnessFactor + weatherRough')).toBeGreaterThan(shader.fragmentShader.indexOf('#include <roughnessmap_fragment>'))
         expect(ext.parsVertexSnippet).toContain('attribute vec2 weather;')
