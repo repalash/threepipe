@@ -12,6 +12,7 @@ import {RtsCamera} from './view/camera.js'
 import {WarFog} from './view/fog.js'
 import {Fx} from './view/fx.js'
 import {NatureView} from './view/nature.js'
+import {MeadowView} from './view/meadow.js'
 import {TerrainView} from './view/terrain.js'
 import {UnitsView} from './view/units.js'
 
@@ -30,6 +31,8 @@ export interface Settings {
     music: number
     effects: number
     lodDistance: number
+    /** buildings drawn as one BatchedMesh per material and chunk (fewer draw calls; experimental) */
+    batching?: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60}
 
@@ -47,6 +50,8 @@ export class Game {
     private _acc = 0
     terrain!: TerrainView
     nature!: NatureView
+    /** the tall grass and flowering bushes on the meadows */
+    meadow!: MeadowView
     units!: UnitsView
     buildings!: BuildingsView
     fx!: Fx
@@ -92,10 +97,12 @@ export class Game {
         v.scene.addObject(this.terrain.mesh, {addToRoot: true})
         v.scene.addObject(this.terrain.water, {addToRoot: true})
         this.nature = new NatureView(v, w, this.fog)
+        this.meadow = new MeadowView(v, w, this.fog)
         v.scene.addObject(this.nature.root, {addToRoot: true})
         this.units = new UnitsView(v, w, this.fog, () => this.me)
         v.scene.addObject(this.units.root, {addToRoot: true})
         this.buildings = new BuildingsView(v, w, this._generators, this.fog)
+        this.buildings.batching = !!this.settings.batching
         v.scene.addObject(this.buildings.root, {addToRoot: true})
         this.fx = new Fx(this.fog)
         v.scene.addObject(this.fx.root, {addToRoot: true})
@@ -142,7 +149,8 @@ export class Game {
         for (const b of w.buildings.values()) this.buildings.touch(b)
         this.applySettings()
         v.addEventListener('preFrame', this._frame)
-        await Promise.all([this.nature.load(), this.units.load()])
+        await Promise.all([this.nature.load(), this.units.load(), this.meadow.load(this.nature.root)])
+        for (const b of w.buildings.values()) this.meadow.clear(b.tx, b.tz, b.w, b.h)
         this.ready = true
     }
 
@@ -161,6 +169,7 @@ export class Game {
     dispose() {
         this._disposed = true
         this.buildings.dispose()
+        this.meadow.dispose()
         this.viewer.removeEventListener('preFrame', this._frame)
         for (const o of [this.terrain.mesh, this.terrain.water, this.nature.root, this.units.root, this.buildings.root, this.fx.root, this.sun, this.fill]) {
             o.removeFromParent()
@@ -213,6 +222,7 @@ export class Game {
         const visible = (x: number, z: number) => this.reveal || this.demo || !!me.visible[Math.floor(z / TILE) * w.map.w + Math.floor(x / TILE)]
         this.units.update(dt, alpha, w.time + this._acc, visible)
         this.nature.update(dt, w.time)
+        this.meadow.update(w.time + this._acc)
         this.buildings.focus.set(this.camera.x, 0, this.camera.z)
         this.buildings.camera.copy(this.viewer.scene.mainCamera.position)
         this.buildings.lodDistance = this.settings.lodDistance
@@ -379,6 +389,7 @@ export class Game {
                 const b = w.buildings.get(e.id)
                 if (b) {
                     this.buildings.touch(b)
+                    this.meadow.clear(b.tx, b.tz, b.w, b.h)
                     this.terrain.refreshHeights(b.tx - 3, b.tz - 3, b.tx + b.w + 3, b.tz + b.h + 3)
                     if (b.type !== 'wall' && b.type !== 'farm' && this.buildings.sees(b)) this.terrain.wear(b.tx, b.tz, b.w, b.h, 0.55)
                     if (e.owner === me) this.audio?.play('place', b.x, b.z)
@@ -474,6 +485,9 @@ export class Game {
                 if ((w.options.victory ?? 'conquest') === 'lantern') this.notice(e.owner === me ? 'Your Lantern Spire is lit! Keep it standing.' : `${p.name}'s Lantern Spire is lit: destroy it before it burns long enough!`, e.owner === me ? 'good' : 'alert', b?.x, b?.z)
                 break
             }
+            case 'resigned':
+                if (e.owner !== me) this.notice(`${w.players[e.owner].name} yields: their people lay down their tools and arms`, 'good')
+                break
             case 'defeated': {
                 const p = w.players[e.owner]
                 this.notice(e.owner === me ? 'Your settlement has fallen.' : `${p.name} has been defeated`, e.owner === me ? 'alert' : 'good')

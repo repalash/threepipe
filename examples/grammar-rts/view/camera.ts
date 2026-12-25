@@ -36,10 +36,18 @@ export class RtsCamera {
         }, {passive: false})
     }
 
+    /**
+     * The pitch near (at the least distance) and far (at the most), and how it goes between (t^curve). At the default
+     * distance (58 m) it is 0.74 rad (42° down): the walls and windows under the eaves show (at 55° they hid)
+     */
+    pitchNear = 0.55
+    pitchFar = 1.14
+    pitchCurve = 1
+
     /** The pitch (radians down from the horizon): lower when close, steeper far out */
     get pitch() {
         const t = (this.distance - this.minDistance) / (this.maxDistance - this.minDistance)
-        return 0.72 + 0.42 * Math.sqrt(Math.max(0, t))
+        return this.pitchNear + (this.pitchFar - this.pitchNear) * Math.pow(Math.max(0, t), this.pitchCurve)
     }
 
     /** The camera's forward and right on the ground */

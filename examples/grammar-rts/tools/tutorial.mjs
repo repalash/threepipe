@@ -29,6 +29,11 @@ await page.waitForSelector('[data-go="tutorialGame"]', {timeout: 120000})
 log('title first button', await ev(() => document.querySelector('#gc-menu .col button')?.textContent))
 await page.click('[data-go="tutorialGame"]')
 await page.waitForFunction(() => window.__game?.ready && window.__game.guide, null, {timeout: 600000, polling: 500})
+// hints shown while the guide runs (there should be none: they wait for its end)
+await ev(() => {
+    window.__hintsDuringGuide = 0
+    new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('hint') && window.__game.guide) window.__hintsDuringGuide++ }).observe(document.getElementById('gc-notices'), {childList: true})
+})
 await wait(1000)
 
 const step = () => ev(() => window.__game.guide?.step ?? null)
@@ -42,7 +47,13 @@ const hallId = () => ev(() => [...__game.world.buildings.values()].find(b => b.o
 const look = async (x, z, d = 46) => { await ev(([a, b, c]) => __game.camera(a, b, c), [x, z, d]); await settle(); await settle() }
 const lookHall = async () => { const h = await ev(() => { const b = [...__game.world.buildings.values()].find(o => o.owner === 0 && o.type === 'hall'); return [b.x, b.z] }); await look(h[0], h[1] + 8) }
 const folkIds = () => ev(() => [...__game.world.units.values()].filter(u => u.owner === 0 && u.type === 'folk' && u.inside === undefined).map(u => u.id))
-const clickFolk = async (k = 0) => { const ids = await folkIds(); const p = await at(ids[k % ids.length]); await page.mouse.click(p[0], p[1]); await wait(250) }
+// (the camera to the Folk first: it may be at work off the screen)
+const clickFolk = async (k = 0) => {
+    const ids = await folkIds(), id = ids[k % ids.length]
+    const f = await ev(i => { const u = __game.world.units.get(i); return [u.x, u.z] }, id)
+    await look(f[0], f[1]); await wait(300)
+    const p = await at(id); await page.mouse.click(p[0], p[1]); await wait(250)
+}
 const rightOn = async id => { const p = await at(id); await page.mouse.click(p[0], p[1], {button: 'right'}); await wait(300) }
 const nodeOf = types => ev(t => { const n = __game.guide.node(t); return n && [n.x, 1, n.z, n.id] }, types)
 const placeAt = async type => {
@@ -179,6 +190,10 @@ await report('horn')
 await page.click('#gc-tutorial .next'); await wait(300)
 expect(await ev(() => __game.guide === null && !document.getElementById('gc-tutorial')), 'the guide is gone after Finish')
 expect(await ev(() => JSON.parse(localStorage.getItem('gablecrown.guide') ?? '{}').seen === true), 'seen kept in storage')
+expect(await ev(() => window.__hintsDuringGuide) === 0, 'no hints while the guide ran')
+const queued = await ev(() => __game.hints.queued)
+log('  hints queued during the guide', queued)
+if (queued.length) expect(await page.waitForFunction(() => document.querySelectorAll('#gc-notices .notice.hint').length > 0, null, {timeout: 30000}).then(() => true, () => false), 'the queued hints show after the guide')
 log('finished; hints shown', await ev(() => [...document.querySelectorAll('#gc-notices .notice.hint')].map(n => n.textContent.slice(0, 40))), 'hints seen', await ev(() => __game.hints.seen))
 // the controls card
 await page.keyboard.press('?'); await wait(200)

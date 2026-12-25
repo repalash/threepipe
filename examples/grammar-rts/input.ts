@@ -117,10 +117,23 @@ export class Input {
             const [sx, sy] = this._screenOf(n.x, heightAt(w.map, n.x, n.z) + 0.8, n.z)
             if ((sx - cx) ** 2 + (sy - cy) ** 2 < 20 * 20) return n
         }
+        // a resource by its body on the screen (a click on an outcrop's top or a tree's crown falls on the ground behind it):
+        // the nearest within 18 px of its middle, near the camera
+        let node: Entity | undefined, nd = 18 * 18
+        const cam = g.camera
+        for (const n of w.nodes.values()) {
+            if (n.type === 'deer' || n.amount <= 0 || Math.abs(n.x - cam.x) > cam.distance * 1.4 || Math.abs(n.z - cam.z) > cam.distance * 1.4) continue
+            if (!me.explored[n.tz * w.map.w + n.tx] && !g.reveal) continue
+            const [sx, sy] = this._screenOf(n.x, heightAt(w.map, n.x, n.z) + (n.type === 'tree' ? 2.4 : n.type === 'berry' ? 0.7 : 0.9), n.z)
+            const d = (sx - cx) ** 2 + (sy - cy) ** 2
+            if (d < nd) { nd = d; node = n }
+        }
         const p = this.groundAt(cx, cy)
-        if (!p) return undefined
+        if (!p) return node
         const tx = Math.floor(p.x / TILE), tz = Math.floor(p.z / TILE)
-        const e = w.entityAtTile(tx, tz)
+        const onTile = w.entityAtTile(tx, tz)
+        if (node && onTile?.kind !== 'building') return node
+        const e = onTile
         if (e && e.kind === 'building' && e.owner !== g.me && !me.explored[tz * w.map.w + tx] && !g.reveal) return undefined
         // a tall building: its roof over a tile behind it (look up the column)
         if (!e) {

@@ -37,6 +37,7 @@ export class Hud {
     private _lastDraw = 0
     onMenu: () => void = () => {}
     onControls: () => void = () => {}
+    private _lastNotice = -1
     onSpeed: (s: number) => void = () => {}
 
     constructor(private _game: Game, private _input: Input) {
@@ -146,6 +147,8 @@ export class Hud {
     // ── Notices
 
     private _showNotice(n: Notice) {
+        // (Backspace goes to the newest first again)
+        if (n.x !== undefined) this._lastNotice = -1
         const el = document.createElement('div')
         el.className = 'notice ' + n.kind
         el.textContent = n.text
@@ -253,7 +256,7 @@ export class Hud {
             if (b.type === 'hall') {
                 const sheltering = [...w.buildings.values()].some(o => o.owner === me && o.garrison.length)
                 acts.push({key: 'n', icon: 'alert', label: sheltering ? 'All clear: everyone back to work (N)' : 'Sound the horn: Folk near shelter go in (N)',
-                    blurb: 'Sheltering Folk heal, and the hall and towers shoot an arrow more for every three inside.', enabled: true, run: () => w.command({c: 'horn', p: me, on: !sheltering})})
+                    blurb: 'Sheltering Folk heal, and the hall and towers shoot an arrow more for every four inside (four more at most).', enabled: true, run: () => w.command({c: 'horn', p: me, on: !sheltering})})
             } else if (b.garrison.length) acts.push({key: 'n', icon: 'back', label: 'Send them out (N)', enabled: true, run: () => w.command({c: 'ungarrison', p: me, building: b.id})})
             if (b.type === 'farm' && b.food <= 0) acts.push({key: 'r', icon: 'reseed', label: 'Reseed (40 wood)', cost: {wood: 40}, enabled: w.canAfford(me, {wood: 40}), run: () => w.command({c: 'reseed', p: me, building: b.id})})
             if (b.type === 'market') {
@@ -291,15 +294,25 @@ export class Hud {
 
     private _renderActions() {
         const p = this._game.world.players[this._game.me]
-        this._actionsEl.innerHTML = this._actions.map((a, i) => `<button class="act ${a.enabled ? '' : 'off'} ${a.active ? 'on' : ''}" data-i="${i}">
+        const html = this._actions.map((a, i) => `<button class="act ${a.enabled ? '' : 'off'} ${a.active ? 'on' : ''}" data-i="${i}">
             <span class="ico">${icon(a.icon)}</span>${a.count ? `<span class="n">${a.count}</span>` : ''}${a.key && a.key.length === 1 ? `<span class="k">${a.key.toUpperCase()}</span>` : ''}</button>`).join('')
+        // the same buttons as drawn: kept (the actions behind them are looked up at the click). Drawing them again
+        // whenever the resources change replaced a button between its press and release, and the click was lost
+        if (html === this._actionsHtml) return
+        this._actionsHtml = html
+        this._actionsEl.innerHTML = html
         for (const b of this._actionsEl.querySelectorAll<HTMLButtonElement>('.act')) {
-            const a = this._actions[Number(b.dataset.i)]
-            b.onclick = () => { if (a.enabled) { a.run(); this._game.audio?.play('click'); this._lastSig = '' } else this._game.audio?.play('error') }
-            b.onpointerenter = () => this._showTip(b, a, p.res)
+            const i = Number(b.dataset.i)
+            b.onclick = () => {
+                const a = this._actions[i]
+                if (!a) return
+                if (a.enabled) { a.run(); this._game.audio?.play('click'); this._lastSig = '' } else this._game.audio?.play('error')
+            }
+            b.onpointerenter = () => { const a = this._actions[i]; if (a) this._showTip(b, a, p.res) }
             b.onpointerleave = () => { this._tip.style.display = 'none' }
         }
     }
+    private _actionsHtml = ''
 
     /** The page of the actions (the guide marks the build buttons) */
     get page() { return this._page }
@@ -326,6 +339,15 @@ export class Hud {
         if (k === 'escape' && !this._input.placing && !this._input.attackMove) { if (this._input.selection.size) { this._input.select([]); return true } this.onMenu(); return true }
         if (k === 'p' && !e.ctrlKey) { this.speedKey('p'); return true }
         if (k === '.' ) { this._nextIdle(); return true }
+        // to the last notice with a place (an attack, a building lost, outlaws), older ones on each press
+        if (k === 'backspace') {
+            const placed = g.notices.filter(n => n.x !== undefined && g.world.time - n.t < 120)
+            if (!placed.length) { g.audio?.play('error'); return true }
+            this._lastNotice = (this._lastNotice + 1) % placed.length
+            const n = placed[placed.length - 1 - this._lastNotice]
+            g.camera.lookAt(n.x!, n.z!)
+            return true
+        }
         if (k === 'f1') { this.onMenu(); return true }
         if (k === 'home' || (k === 'h' && this._input.selection.size === 0)) {
             const hall = [...g.world.buildings.values()].find(b => b.owner === g.me && b.type === 'hall')

@@ -102,9 +102,13 @@ export function generateMap(opts: MapOptions): GameMap {
     const starts: {tx: number, tz: number}[] = []
     const turn = rng.next() * Math.PI * 2
     const radius = w * (opts.players > 2 ? 0.33 : 0.31)
-    for (let i = 0; i < opts.players; i++) {
-        const a = turn + i / opts.players * Math.PI * 2
-        starts.push({tx: Math.round(cx + Math.cos(a) * radius), tz: Math.round(cz + Math.sin(a) * radius)})
+    starts.push({tx: Math.round(cx + Math.cos(turn) * radius), tz: Math.round(cz + Math.sin(turn) * radius)})
+    // the others: the first's tile turned about the middle, as the resources are (rounding each on its own put the
+    // second start a tile off its mirror: its resources and ground were not quite the first's)
+    for (let i = 1; i < opts.players; i++) {
+        const t = i / opts.players * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
+        const fx = starts[0].tx + 0.5 - cx, fz = starts[0].tz + 0.5 - cz
+        starts.push({tx: Math.floor(cx + fx * c - fz * sn), tz: Math.floor(cz + fx * sn + fz * c)})
     }
 
     // ── Heights: rolling ground (fbm); the kind adds hills, a river or ponds

@@ -16,8 +16,9 @@ await page.goto(base + 'examples/grammar-rts/?start=1&seed=7&size=96&quality=low
 await page.waitForFunction(() => window.__game?.ready, null, {timeout: 600000, polling: 500})
 const ev = (f, a) => page.evaluate(f, a)
 const log = (...a) => console.log(...a)
-// (software GL draws a frame in up to a second or two and the input acts on frames: wait for what should happen)
-const poll = (f, a) => page.waitForFunction(f, a, {timeout: 20000, polling: 200}).then(() => true, () => false)
+// (software GL draws a frame in up to a second or two, the first build of a grammar can hold the page for many, and the
+// input acts on frames: wait for what should happen)
+const poll = (f, a) => page.waitForFunction(f, a, {timeout: 60000, polling: 200}).then(() => true, e => { console.log('  (poll: ' + String(e.message).split('\n')[0].slice(0, 160) + ')'); return false })
 let failed = 0
 const check = (ok, what) => { log(ok ? '  ok' : '  FAIL', what); if (!ok) failed++ }
 // 1. a box round the Folk
@@ -111,12 +112,18 @@ const ids = await ev(() => {
     return {mine, foe: foe.id}
 })
 await page.waitForTimeout(1500)
+// (paused while the box is drawn: they spread apart as they settle, and a slow frame lets them walk out of it)
+await ev(() => __game.pause(true))
+await ev(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
 const pts = await ev(m => m.map(id => __game.screenOf(id)), ids.mine)
-await page.mouse.move(Math.min(...pts.map(p => p[0])) - 25, Math.min(...pts.map(p => p[1])) - 25)
+await page.mouse.move(Math.min(...pts.map(p => p[0])) - 40, Math.min(...pts.map(p => p[1])) - 40)
 await page.mouse.down()
-await page.mouse.move(Math.max(...pts.map(p => p[0])) + 25, Math.max(...pts.map(p => p[1])) + 25, {steps: 4})
+await page.mouse.move(Math.max(...pts.map(p => p[0])) + 40, Math.max(...pts.map(p => p[1])) + 40, {steps: 4})
 await page.mouse.up()
-check(await poll(() => [...__game.input.selection].filter(id => __game.world.entities.get(id)?.type === 'pikeward').length === 6), 'a box round six Pikewards selects them')
+const boxed = await poll(() => [...__game.input.selection].filter(id => __game.world.entities.get(id)?.type === 'pikeward').length === 6)
+if (!boxed) log('  selection', await ev(() => [...__game.input.selection].map(id => __game.world.entities.get(id)?.type)))
+check(boxed, 'a box round six Pikewards selects them')
+await ev(() => __game.pause(false))
 const foeAt = await ev(id => __game.screenOf(id), ids.foe)
 await page.mouse.click(foeAt[0], foeAt[1], {button: 'right'})
 check(await poll(f => [...__game.world.units.values()].some(u => u.owner === 0 && u.order?.kind === 'attack' && u.order.target === f), ids.foe), 'a right-click on the enemy: attacking')

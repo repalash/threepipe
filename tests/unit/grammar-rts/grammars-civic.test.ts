@@ -258,6 +258,14 @@ describe('the Homestead', () => {
         expect(yard(2)).toBeGreaterThan(yard(0))
     })
 
+    test('a cross gable (the Meadow river port\'s "cross" roof) on some Kiln Age houses with a storey and a half, none in the Hearth Age', () => {
+        const cross = (m: ShapeModel) => has(m, 'cross-gable')
+        expect(share('rts-house', {Age: 0, Level: 2, Wealth: 1}, cross)).toBe(0)
+        const kiln = share('rts-house', {Age: 1, Level: 2, Wealth: 1}, cross)
+        expect(kiln).toBeGreaterThan(0)
+        expect(kiln).toBeLessThan(0.6)
+    })
+
     test('Wear: none of its damage when new; holes or rubble when battered; soot and more when badly damaged', () => {
         expect(share('rts-house', {Wear: 0}, m => damage(m).length === 0)).toBe(1)
         expect(share('rts-house', {Wear: 0.5}, m => has(m, 'wear-hole') || has(m, 'wear-rubble'))).toBeGreaterThan(0.6)

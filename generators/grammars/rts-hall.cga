@@ -186,7 +186,7 @@ OverlayBay(w, l, f) --> OverlayBayOf(w, l, f, split.i)
 OverlayBayOf(w, l, f, i) --> when(l == 1 && f == 0 && Age >= 2 && i % 2 == 1): BannerHang
                            | when(rand() < 0.3 + 0.15 * Age + 0.25 * Wealth): Split(Y) { min(1.0, scope.y * 0.33): NIL | ~1: OverlayWinRow(w) | min(0.55, scope.y * 0.2): NIL }
                            | else: NIL
-OverlayWinRow(w) --> Split(X) { ~1: NIL | min(0.9 + 0.25 * (Age >= 2), scope.x - 0.6): OverlayWin(w) | ~1: NIL }
+OverlayWinRow(w) --> Split(X) { ~1: NIL | min(1.0 + 0.2 * (Age >= 2), scope.x - 0.6): OverlayWin(w) | ~1: NIL }
 OverlayWin(w) --> Split(Y) { ~1: OverlayPane(w) | 0.2: OverlayLintel(w) }
 OverlayPane(w) --> Size(scope.x, scope.y, 0.16) CasedWin(w)
 OverlayLintel(w) --> Translate(-0.1, 0, 0) Size(scope.x + 0.2, scope.y, 0.1) Lintel(w)
@@ -210,8 +210,8 @@ SolidOf(w, b) --> when(b && w == 2): Label("wear-scorch") Mat("Scorched") I("Wal
 // A window of a frame: lights over dark glass (leaded from the Guild Age, bigger), shutters beside it (painted in
 // the owner's colour in the Guild Age; the Crown Age has none), shut with wear
 WindowBay  --> Split(Y) { min(0.9, scope.y * 0.33): NIL | ~1: WinRow | min(0.5, scope.y * 0.2): NIL }
-WinRow     --> Split(Y) { ~1: NIL | min(1.0 + 0.3 * (Age >= 2), scope.y * 0.9): WinRow2 | ~1: NIL }
-WinRow2    --> Split(X) { ~1: NIL | min(1.4 + 0.25 * (Age >= 2), scope.x - 0.1): WinShutters(min(0.9 + 0.25 * (Age >= 2), scope.x - 0.6)) | ~1: NIL }
+WinRow     --> Split(Y) { ~1: NIL | min(1.15 + 0.3 * (Age >= 2), scope.y * 0.9): WinRow2 | ~1: NIL }
+WinRow2    --> Split(X) { ~1: NIL | min(1.55 + 0.25 * (Age >= 2), scope.x - 0.1): WinShutters(min(1.05 + 0.25 * (Age >= 2), scope.x - 0.6)) | ~1: NIL }
 WinShutters(ww) --> when(Age <= 2 && rand() > Wear * 0.6): Split(X) { ~1: Shutter | ww: Window | ~1: Shutter }
                   | else: Split(X) { ~1: NIL | ww: Window | ~1: NIL }
 Window     --> FrameWin
@@ -273,7 +273,8 @@ PorchRoof  --> Roof(Gable, 40, ridge=Z, overhang=0.2) { Slope: CoverPick(0) | Ga
 
 // ── The roof: a gable (a hip in the south from the Kiln Age), tall and low-eaved in the Hearth Age; its height by
 // age and culture (steeper in the north, lower in the south)
-HallRoof   --> HallRoofOf((5.0 - 0.2 * Age + 0.6 * (Age == 3)) * (1 + 0.15 * (Culture == 1) - 0.15 * (Culture == 2)), 0.7 - 0.25 * (Age >= 1))
+// (the eave: deep on the Hearth Age's thatch, shallow from the Kiln Age so the windows show from the strategy camera)
+HallRoof   --> HallRoofOf((5.0 - 0.2 * Age + 0.6 * (Age == 3)) * (1 + 0.15 * (Culture == 1) - 0.15 * (Culture == 2)), 0.7 - 0.35 * (Age >= 1))
 HallRoofOf(h, o) --> Split(Y) { 0.005: RoofDeck(h, o) | ~1: RidgeLayer(h, o) }
 RoofDeck(h, o) --> when(Culture == 2 && Age >= 1): Label("roof-hip") Roof(Hip, height=h, overhang=o) { Slope: CoverPick(0) }
                  | else: Label("roof-gable") Roof(Gable, height=h * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o) { Slope: CoverPick(1) | GableEnd: HallGable }

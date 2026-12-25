@@ -75,6 +75,8 @@ export interface Order {
     target?: number
     /** a move that fights what it meets */
     attackMove?: boolean
+    /** a group's pace (m/s): an attack-move keeps the group together at its slowest's speed */
+    pace?: number
 }
 
 export type Anim = 'idle' | 'walk' | 'attack' | 'gather' | 'build' | 'carry' | 'die'
@@ -228,6 +230,7 @@ export type GameEvent =
     | {e: 'housing', owner: number}
     | {e: 'lit', id: number, owner: number}
     | {e: 'defeated', owner: number}
+    | {e: 'resigned', owner: number}
     | {e: 'victory', owner: number, team: number, how: Victory | 'conquest'}
     | {e: 'trade', owner: number, res: Res, buy: boolean}
     | {e: 'level', id: number}
@@ -254,6 +257,8 @@ export type Command =
     | {c: 'garrison', p: number, ids: number[], target: number}
     | {c: 'ungarrison', p: number, building: number}
     | {c: 'horn', p: number, on: boolean}
+    /** a player yields the match (out at once; the computer does when it is hopelessly behind) */
+    | {c: 'resign', p: number}
 
 /** The result of a placement check: whether it fits, and why not */
 export interface PlaceCheck {ok: boolean, reason?: string, tiles?: [number, number, number, number]}
@@ -598,7 +603,8 @@ export class World {
     }
 
     speedOf(u: Unit): number {
-        const s = UNITS[u.type].speed
+        let s = UNITS[u.type].speed
+        if (u.order?.kind === 'move' && u.order.pace) s = Math.min(s, u.order.pace)
         return u.carryN > 0 && u.type === 'folk' ? s * 0.9 : s
     }
 
@@ -771,6 +777,7 @@ export class World {
             break
         }
         case 'horn': this._horn(c.p, c.on); break
+        case 'resign': { const pl = this.players[c.p]; if (pl?.alive && !pl.neutral) { this.events.push({e: 'resigned', owner: c.p}); this._defeat(pl); this._checkDefeat() } break }
         }
     }
 
@@ -825,12 +832,14 @@ export class World {
         const rank = (u: Unit) => ({infantry: 0, cavalry: 1, villager: 2, ranged: 3, siege: 4})[UNITS[u.type].cls]
         const sorted = [...units].sort((a, b) => rank(a) - rank(b) || a.id - b.id)
         const cols = Math.max(1, Math.ceil(Math.sqrt(units.length * 1.6)))
+        // an attack-move goes together: rams and riders arrive with the rest (a plain move: each at its own speed)
+        const pace = attackMove && units.length > 1 ? Math.min(...units.map(u => UNITS[u.type].speed)) : undefined
         const space = 1.7
         sorted.forEach((u, i) => {
             const row = Math.floor(i / cols), col = i % cols
             const across = (col - (Math.min(cols, sorted.length - row * cols) - 1) / 2) * space, back = -row * space
             const ox = units.length === 1 ? 0 : -dz * across + dx * back, oz = units.length === 1 ? 0 : dx * across + dz * back
-            this._give(u, {kind: 'move', x: x + ox, z: z + oz, attackMove}, queue)
+            this._give(u, {kind: 'move', x: x + ox, z: z + oz, attackMove, ...pace ? {pace} : {}}, queue)
         })
     }
 
@@ -1000,7 +1009,7 @@ export class World {
                 if (target) {
                     b.cooldown = atk.rate
                     // and an arrow more for every three sheltering inside (up to five)
-                    const arrows = atk.arrows + (b.type === 'tower' && this.has(b.owner, 'hoardings') ? 1 : 0) + (b.type === 'hall' && this.has(b.owner, 'lanternwatch') ? 1 : 0) + Math.min(5, Math.floor(b.garrison.length / 3))
+                    const arrows = atk.arrows + (b.type === 'tower' && this.has(b.owner, 'hoardings') ? 1 : 0) + (b.type === 'hall' && this.has(b.owner, 'lanternwatch') ? 1 : 0) + Math.min(4, Math.floor(b.garrison.length / 4))
                     let dmg = atk.attack + (this.has(b.owner, 'bodkin1') ? 1 : 0) + (this.has(b.owner, 'bodkin2') ? 1 : 0)
                     if (b.type === 'tower' && this.has(b.owner, 'arrowslits')) dmg += 2
                     for (let k = 0; k < arrows; k++) this._launch(b.owner, b.id, b.x, b.z, b.y + (b.type === 'tower' ? 9 : 6), target, 'arrow', dmg, 'pierce', {}, 0, 22)

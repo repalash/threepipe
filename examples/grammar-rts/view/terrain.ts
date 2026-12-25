@@ -1,5 +1,5 @@
 import {
-    BufferAttribute, BufferGeometry, Color, DataTexture, Mesh, type MaterialExtension, PhysicalMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat,
+    BufferAttribute, BufferGeometry, Color, DataTexture, type ITexture, Mesh, type MaterialExtension, PhysicalMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat,
     SRGBColorSpace, type Texture, type ThreeViewer, UnsignedByteType,
 } from 'threepipe'
 import {TILE} from '../sim/defs.js'
@@ -14,10 +14,16 @@ import type {WarFog} from './fog.js'
 // low ground. The ground follows the map's heights when a building flattens its lot.
 
 const URLS = {
-    lush: 'https://files.threepipe.org/a/edf418c52807a289/Grass01.pmat',
-    grass: 'https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat',
     dirt: 'https://files.threepipe.org/a/46cd4267c287a763/dirt_floor.pmat',
     rock: 'https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat',
+}
+/**
+ * The grass: clover lawn (lush) and meadow (drier), from Palash's "Meadow" studies (the river port's clover.png, the
+ * cottage's meadow.png; MIT), as images
+ */
+const GRASS = {
+    lush: new URL('../textures/clover.jpg', import.meta.url).href,
+    grass: new URL('../textures/meadow.jpg', import.meta.url).href,
 }
 
 const VERTEX_PARS = /* glsl */`
@@ -63,8 +69,8 @@ const FRAGMENT = /* glsl */`
     float macro = terrainNoise(tp / 47.0 + 3.1);
     float meso = terrainNoise(tp / 11.0) * 0.65 + terrainNoise(tp / 5.3 + 9.0) * 0.35;
     float micro = terrainNoise(tp / 2.4 + 1.7);
-    vec3 lush = terrainTwice(terrainLush, tp, 1.7) * vec3(0.84, 0.92, 0.7);
-    vec3 dry = terrainTwice(terrainGrass, tp, 2.1) * 1.2;
+    vec3 lush = terrainTwice(terrainLush, tp, 1.7) * vec3(0.94, 0.98, 0.86);
+    vec3 dry = terrainTwice(terrainGrass, tp, 2.1) * 1.02;
     float dryness = smoothstep(0.55, 0.85, meso) * 0.55 + smoothstep(0.6, 0.9, macro) * 0.25;
     vec3 g = mix(lush, dry, dryness);
     g *= mix(vec3(0.97, 1.02, 0.94), vec3(1.05, 1.0, 0.9), macro) * (0.9 + 0.2 * micro);
@@ -161,7 +167,20 @@ export class TerrainView {
         this.mesh.castShadow = true
         this.mesh.userData.userSelectable = false
 
-        // the textures from the catalog (the ground shows colours until they load)
+        // the grass images (the ground shows colours until they load)
+        for (const [key, url] of Object.entries(GRASS)) {
+            _viewer.load<ITexture>(url).then(t => {
+                if (!t) return
+                t.wrapS = t.wrapT = RepeatWrapping
+                t.colorSpace = SRGBColorSpace
+                t.anisotropy = 4
+                t.needsUpdate = true
+                t.userData.disposeOnIdle = false
+                ;(uniforms as any)['terrain' + key[0].toUpperCase() + key.slice(1)].value = t
+                _viewer.setDirty()
+            }).catch(e => console.warn('terrain: could not load', url, e))
+        }
+        // the textures from the catalog
         for (const [key, url] of Object.entries(URLS)) {
             _viewer.import(url).then((m: any) => {
                 const t = m?.map as Texture | undefined

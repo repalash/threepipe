@@ -46,6 +46,7 @@ async function init() {
     if (q.get('shadows')) settings.shadows = q.get('shadows') !== '0'
     if (q.get('ssao')) settings.ssao = q.get('ssao') !== '0'
     if (q.get('lod')) settings.lodDistance = Number(q.get('lod'))
+    if (q.get('batch')) settings.batching = q.get('batch') !== '0'
     const audio = new Audio()
     const unlock = () => audio.unlock()
     window.addEventListener('pointerdown', unlock)
@@ -118,8 +119,10 @@ async function init() {
     menus.onSave = slot => !!game && writeSave(slot, game.save())
     menus.onSettings = () => game?.applySettings()
     menus.onGuide = () => startGuide()
+    menus.onResign = () => { if (game) { game.world.command({c: 'resign', p: game.me}); game.paused = false } }
 
     async function title() {
+        menus.matchBehind = q.get('demo') !== '0'
         menus.title()
         if (q.get('demo') !== '0') {
             const seed = 1 + Math.floor(Math.random() * 999)
@@ -139,7 +142,10 @@ async function init() {
             input.updateGhost()
             input.drawSelection(1)
             tutorial?.update()
-            hints?.update(1 / 60)
+            if (hints) {
+                hints.held = !!tutorial
+                hints.update()
+            }
         }
         hud?.update()
         audio.setNight(game.nightness())

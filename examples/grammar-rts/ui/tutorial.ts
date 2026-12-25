@@ -291,6 +291,10 @@ export class Hints {
     private _seen: Set<string>
     private _t = 0
     private _start: number
+    /** held while the guide runs: what happens meanwhile waits in a queue and shows after, one every few seconds */
+    held = false
+    private _queue: {id: string, text: string, x?: number, z?: number}[] = []
+    private _nextAt = 0
 
     constructor(readonly game: Game, readonly show: (text: string, x?: number, z?: number) => void) {
         this._seen = new Set(readJson<string[]>(HINTS_KEY, []))
@@ -299,8 +303,16 @@ export class Hints {
 
     get seen() { return [...this._seen] }
 
+    /** hints waiting for the guide to end */
+    get queued() { return this._queue.map(q => q.id) }
+
     private _hint(id: string, text: string, x?: number, z?: number) {
-        if (this._seen.has(id)) return
+        if (this._seen.has(id) || this._queue.some(q => q.id === id)) return
+        if (this.held) { this._queue.push({id, text, x, z}); return }
+        this._show(id, text, x, z)
+    }
+
+    private _show(id: string, text: string, x?: number, z?: number) {
         this._seen.add(id)
         writeJson(HINTS_KEY, [...this._seen])
         this.show(text, x, z)
@@ -319,11 +331,17 @@ export class Hints {
     }
 
     /** twice a second */
-    update(dt: number) {
-        this._t += dt
-        if (this._t < 0.5) return
-        this._t = 0
+    update() {
+        const now = performance.now()
+        if (now - this._t < 500) return
+        this._t = now
         const g = this.game, w = g.world, me = g.me, p = w.players[me]
+        // the guide over: what waited, one at a time
+        if (!this.held && this._queue.length && w.time >= this._nextAt) {
+            const q = this._queue.shift()!
+            this._show(q.id, q.text, q.x, q.z)
+            this._nextAt = w.time + 5
+        }
         if (w.time - this._start > 25 && !this._seen.has('idle')) {
             const idle = w.idleFolk(me)
             if (idle.length) this._hint('idle', 'A Folk is idle: press . (or the button bottom left) to find them, then right-click work for them.', idle[0].x, idle[0].z)
@@ -356,6 +374,7 @@ export class ControlsCard {
             <tr><td>Train</td><td>select a building, the letter on its button (Folk ${kbd('F')} at the hall, ${kbd('U')} advance an age) · right-click the ground: rally point</td></tr>
             <tr><td>Defend</td><td>the horn: nothing selected, its button (or ${kbd('N')} at the hall) · sound it again for the all-clear</td></tr>
             <tr><td>Groups</td><td>${kbd('Ctrl')}+${kbd('1')}..${kbd('9')} set · ${kbd('1')}..${kbd('9')} select · twice: look</td></tr>
+            <tr><td>Alerts</td><td>${kbd('Backspace')} to the last attack or loss (again: the one before) · click a notice to go there</td></tr>
             <tr><td>Game</td><td>${kbd('P')} pause · ${kbd('[')} ${kbd(']')} speed · ${kbd('Esc')} menu (save, settings, the guide)</td></tr>
             </table>`
         this.el.querySelector<HTMLButtonElement>('.x')!.onclick = () => this.toggle(false)

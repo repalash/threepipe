@@ -1,5 +1,5 @@
 import {
-    BoxGeometry, type BufferGeometry, Color, type IObject3D, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type Mesh, Object3D,
+    BatchedMesh, BoxGeometry, type BufferGeometry, Color, type IObject3D, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type Mesh, Object3D,
     PhysicalMaterial, type RuntimeGeneratorPlugin, SRGBColorSpace, type Texture, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {BUILDINGS, TEAM_COLOURS, TILE} from '../sim/defs.js'
@@ -16,6 +16,10 @@ import type {WarFog} from './fog.js'
 // one at a time with a pause between, so an age-up rolls over the town as a wave instead of freezing the game.
 // Far from the camera a chunk shows its buildings coarse: each piece of a building as a box of its own bounds and its
 // material's colour (the texture's average), all far buildings of a chunk one InstancedMesh of boxes.
+// With `batching` (Settings, `?batch=1`) the pools of a chunk that share a material (and a vertex layout) are drawn as
+// one BatchedMesh instead (one multi-draw for all its piece meshes): ~1/6 of the draw calls. It needs every material
+// extension that reads the instance's matrix to read `batchingMatrix` too (the fog here; the grammar's weathering:
+// DESIGN.md, Engine issues).
 
 const here = import.meta.url
 export const GENERATORS = new URL('../../../generators/dist/', here).href
@@ -46,11 +50,30 @@ interface View {
 interface FarPool {mesh?: InstancedMesh, parts: Map<number, [Float32Array, Float32Array]>, dirty: boolean}
 
 interface Pool {mesh?: InstancedMesh, geometry: BufferGeometry, material: Material, parts: Map<number, Float32Array>, dirty: boolean, chunk: number, shadows: boolean}
+/** The pools of a chunk with one material, shadow casting and vertex layout, as one BatchedMesh */
+interface Batch {
+    mesh?: BatchedMesh, material: Material, chunk: number, shadows: boolean, pools: Set<string>, dirty: Set<string>,
+    /** per pool: its geometry's id in the mesh and its instance slots (a slot keeps its geometry: unused ones hidden) */
+    geometry: Map<string, number>, slots: Map<string, number[]>,
+    /** what the mesh was made for, and what is used of it */
+    max: {instances: number, vertices: number, indices: number}, used: {instances: number, vertices: number, indices: number}
+}
+
+/** What a BatchedMesh needs the same in all its geometries: an index or none, the attributes' names, sizes and types */
+function layoutOf(g: BufferGeometry): string {
+    return (g.index ? 'i' : 'n') + Object.keys(g.attributes).sort().map(k => {
+        const a = g.attributes[k] as any
+        return `${k}:${a.itemSize}${a.normalized ? 'n' : ''}${a.array?.constructor?.name ?? ''}`
+    }).join(',')
+}
 
 export class BuildingsView {
     readonly root = new Object3D()
     private _views = new Map<number, View>()
     private _pools = new Map<string, Pool>()
+    private _batches = new Map<string, Batch>()
+    /** pools drawn as BatchedMeshes per material and chunk (set before the first build) */
+    batching = false
     private _queue = new Set<number>()
     private _busy = false
     private _lastBuild = 0
@@ -246,6 +269,7 @@ export class BuildingsView {
         }
         this._near.clear()
         for (const p of this._pools.values()) if (p.mesh) p.mesh.visible = near(p.chunk)
+        for (const b of this._batches.values()) if (b.mesh) b.mesh.visible = near(b.chunk)
         for (const [chunk, f] of this._far) if (f.mesh) f.mesh.visible = !near(chunk)
     }
 
@@ -436,6 +460,18 @@ export class BuildingsView {
             pool.dirty = false
             let count = 0
             for (const m of pool.parts.values()) count += m.length / 16
+            if (this.batching) {
+                // into its batch (the batch is made again below)
+                const bk = pool.material.uuid + '|' + pool.chunk + '|' + pool.shadows + '|' + layoutOf(pool.geometry)
+                let b = this._batches.get(bk)
+                if (!b) {
+                    this._batches.set(bk, b = {material: pool.material, chunk: pool.chunk, shadows: pool.shadows, pools: new Set(), dirty: new Set(), geometry: new Map(), slots: new Map(),
+                        max: {instances: 0, vertices: 0, indices: 0}, used: {instances: 0, vertices: 0, indices: 0}})
+                }
+                b.pools.add(key)
+                b.dirty.add(key)
+                continue
+            }
             if (count === 0) {
                 if (pool.mesh) { pool.mesh.removeFromParent(); pool.mesh.dispose() }
                 this._pools.delete(key)
@@ -457,6 +493,7 @@ export class BuildingsView {
             pool.mesh.computeBoundingSphere()
             this._viewer.renderManager.resetShadows()
         }
+        for (const [key, b] of this._batches) if (b.dirty.size) this._syncBatch(key, b)
         for (const [chunk, f] of this._far) {
             if (!f.dirty) continue
             f.dirty = false
@@ -489,7 +526,68 @@ export class BuildingsView {
     }
 
     /** Gives back every building's generator (a match ends) */
+    /**
+     * A batch brought up to date: the changed pools' instances set in their slots (more slots added, the spare hidden);
+     * a pool's geometry added the first time; the mesh made again, with room to grow, when it is full
+     */
+    private _syncBatch(key: string, b: Batch) {
+        const live = [...b.pools].map(k => [k, this._pools.get(k)] as const)
+        const need = (p: Pool) => { let n = 0; for (const m of p.parts.values()) n += m.length / 16; return n }
+        // what the changed pools add: new slots, new geometries
+        let added = 0, vertices = 0, indices = 0
+        for (const [k, p] of live) {
+            if (!p || !b.dirty.has(k) || !need(p)) continue
+            added += Math.max(0, need(p) - (b.slots.get(k)?.length ?? 0))
+            if (!b.geometry.has(k)) { vertices += p.geometry.attributes.position.count; indices += p.geometry.index?.count ?? 0 }
+        }
+        const fits = b.mesh && b.used.vertices + vertices <= b.max.vertices && b.used.indices + indices <= b.max.indices && b.used.instances + added <= b.max.instances
+        if (!fits) {
+            // made again from all its pools
+            if (b.mesh) { b.mesh.removeFromParent(); b.mesh.dispose() }
+            b.geometry.clear(); b.slots.clear()
+            for (const k of [...b.pools]) { const p = this._pools.get(k); if (!p || !need(p)) { b.pools.delete(k); this._pools.delete(k) } }
+            let v = 0, ix = 0, n = 0
+            for (const k of b.pools) { const p = this._pools.get(k)!; v += p.geometry.attributes.position.count; ix += p.geometry.index?.count ?? 0; n += need(p) }
+            if (!n) { b.mesh = undefined; this._batches.delete(key); return }
+            b.max = {instances: Math.ceil(n * 1.4) + 16, vertices: Math.ceil(v * 1.4) + 256, indices: Math.ceil(ix * 1.4) + 512}
+            b.used = {instances: 0, vertices: 0, indices: 0}
+            const mesh = new BatchedMesh(b.max.instances, b.max.vertices, b.max.indices, b.material)
+            // (opaque pieces: no sorting; culled per piece)
+            mesh.sortObjects = false
+            mesh.castShadow = b.shadows
+            mesh.receiveShadow = true
+            mesh.userData.userSelectable = false
+            b.mesh = mesh
+            this.root.add(mesh)
+            for (const k of b.pools) b.dirty.add(k)
+        }
+        const mesh = b.mesh!
+        for (const k of b.dirty) {
+            const p = this._pools.get(k)
+            const slots = b.slots.get(k) ?? []
+            const n = p ? need(p) : 0
+            if (n && p && !b.geometry.has(k)) {
+                b.geometry.set(k, mesh.addGeometry(p.geometry))
+                b.used.vertices += p.geometry.attributes.position.count
+                b.used.indices += p.geometry.index?.count ?? 0
+            }
+            const g = b.geometry.get(k)
+            while (g !== undefined && slots.length < n) { slots.push(mesh.addInstance(g)); b.used.instances++ }
+            b.slots.set(k, slots)
+            let i = 0
+            if (p) for (const m of p.parts.values()) for (let o = 0; o < m.length; o += 16) { mesh.setMatrixAt(slots[i], this._m.fromArray(m, o)); mesh.setVisibleAt(slots[i], true); i++ }
+            for (; i < slots.length; i++) mesh.setVisibleAt(slots[i], false)
+            if (!n) { b.pools.delete(k); this._pools.delete(k) }
+        }
+        b.dirty.clear()
+        mesh.computeBoundingBox()
+        mesh.computeBoundingSphere()
+        this._viewer.renderManager.resetShadows()
+    }
+
     dispose() {
+        for (const b of this._batches.values()) if (b.mesh) { b.mesh.removeFromParent(); b.mesh.dispose() }
+        this._batches.clear()
         for (const id of [...this._views.keys()]) this.remove(id)
         for (const p of this._previews.values()) p.then(o => (o as any)?.dispose?.())
         this._previews.clear()
@@ -511,10 +609,12 @@ export class BuildingsView {
     get stats() {
         let instances = 0, meshes = 0, shown = 0, far = 0
         for (const p of this._pools.values()) if (p.mesh) { meshes++; instances += p.mesh.count; if (p.mesh.visible) shown++ }
+        let batches = 0
+        for (const b of this._batches.values()) if (b.mesh) { batches++; meshes++; if (b.mesh.visible) shown++ }
         for (const f of this._far.values()) if (f.mesh?.visible) far++
         // the distinct piece meshes (geometry and material) over all chunks: what a pool per mesh without chunks would draw
         const distinct = new Set([...this._pools.keys()].map(k => k.slice(0, k.lastIndexOf('|')))).size
-        return {meshes, shown, distinct, farChunks: far, instances, builds: this.builds, avgBuildMs: this.builds ? Math.round(this.buildMs / this.builds) : 0, queued: this._queue.size}
+        return {meshes, shown, batches, distinct, farChunks: far, instances, builds: this.builds, avgBuildMs: this.builds ? Math.round(this.buildMs / this.builds) : 0, queued: this._queue.size}
     }
 
     /** Whether a building has been built at least once (drawn) */

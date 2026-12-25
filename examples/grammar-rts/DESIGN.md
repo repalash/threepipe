@@ -2,6 +2,51 @@
 
 ## Status
 
+**Pass 3 (balance, the camera and the walls, batching, Meadow assets)** — 2026-12-25
+
+New in pass 3:
+- **Balance**: Normal vs Normal, 112 tiles, outlaws on, 24 matches (3 folk pairings × seeds 3, 5, 7, 9, 11, 14, 17,
+  21): 22 end, in 24.5–48.9 min (median of those 35.9; of all 24, the two unfinished counted as 50: 36.6), 2 have
+  no winner at 50 (meadow-fell seeds 11 and 21: one army brought the other's hall to 200 hp and fell short). Seat 0
+  wins 12, seat 1 10. The Meadowfolk beat the Fellfolk 11 to 4 (sun-sun: 4 to 4 by seat). Was (pass 2b): 7 of 9
+  in 32–45 min, seat 0 won 5 of 7. What changed, each found by tracing waves and losses (`WAVES=1` in balance.test.ts: each wave's
+  size, what is left, the enemy hall's hp; what killed each side's units and where):
+  - waves went for the nearest building and stopped for every Folk and shed: now the hall, soldiers near first, a
+    busy unit turned to the hall when its target is a Folk far off or a building other than a hall or tower;
+  - attack-moves go at the group's slowest pace (rams and riders arrive with the rest);
+  - a ram for every five soldiers (sturdier: 260 hp, melee armour 3), more Stonecasters; towers 6 → 5 attack, and a
+    garrison adds an arrow per four (four at most) instead of per three (five);
+  - a rich AI builds second and third yards from the Guild Age (one of each never spent its food);
+  - stores by the work at 14 m instead of 22, more of them; the horn only for a real attack at the hall (the AI
+    sheltered its whole town from five raiders for two minutes);
+  - a wave that cost the enemy more than itself waits half way and goes again at 0.4 of the interval;
+  - more ore in the late split (armies were ore-starved);
+  - the second start is now its tile-exact mirror (rounding put it a tile off: its land and resources differed);
+  - the computer yields when hopelessly behind (from minute 18: its army ≤ 1/5 and its people ≤ 0.72 of the
+    strongest enemy's, for two minutes), and the pause menu has "Yield the match".
+- **Windows under the eaves**: the camera's pitch at the default distance is 42° down (was 55°; 32° close, 65° far
+  out), the hall's eave from the Kiln Age 0.35 m (was 0.45), the houses' deepest eave 0.55 m (was 0.7), the hall's
+  windows larger. Judged by shots at the default zoom.
+- **Tutorial**: hints wait while the guide runs and show after it, one every five seconds (tools/tutorial.mjs checks
+  none shows during it); with `?demo=0` the title says nothing of a match behind it. Backspace goes to the last
+  alert (the controls card says so).
+- **Batching** (`?batch=1`, Settings `batching`): the building pools of a chunk that share a material and a vertex
+  layout are one BatchedMesh, updated in place (slots per piece mesh; made again with room when full). The fog reads
+  `batchingMatrix`; threepipe's G-buffer already includes the batching chunks. Off by default: the grammar's
+  weathering needs the two-line change under Engine issues. Measured headless (SwiftShader, 1400×800, seed 7, 14 simulated minutes, 55 buildings, the default zoom): `?quality=low` 1,094 draw calls without, 470 with (409 batches, 247 drawn). The default quality's batched run did not finish building in time headless (a catalog texture failed to load: an HTTP/2 error), so it is not measured; fps in software GL says nothing of a GPU.
+- **Meadow assets** (Palash's river port and cottage studies, MIT; credited on the Credits screen): the terrain's
+  grass is the port's clover.png (lush) and the cottage's meadow.png (drier); tall grass tufts and flowering bushes
+  from port-wild.png as crossed cards over the meadows (view/meadow.ts: about 2,500 + 300 at seed 7, two draws, the
+  port's pale-fringe alpha and sway), cleared under a placed building; the port's "cross" roof as a cross gable on
+  about a third of the Kiln Age houses with a storey and a half (rts-house.cga `CrossGable`).
+  Not taken yet: the port's people (port-tailor.js jointed figures, port-life.js routes) and animals (they would
+  replace the Kenney units' rigs and clips: a pass of its own), its branching trees (treegen's trees stay), the
+  light controls (hour, rain, autumn, sun: the game's day drives the hour; rain and autumn would be a weather system),
+  the camera (port-nav.js: the game's camera is an RTS camera), the slate/thatch/brick atlases (the grammars use the
+  catalog's materials; an atlas needs a UV offset per material in the registry), the cottage grammar's details.
+- **Picking**: a resource is picked by its body on the screen (an outcrop's top, a tree's crown): at the lower pitch a
+  click on it fell on the ground behind it (found by the tutorial's run: a right-click on stone became a move).
+
 **Pass 2b (tutorial, light, terrain, fog memory, balance, feel)** — 2026-12-25
 
 Run: `npm run dev -- --host 0.0.0.0 --port 5179`, open `/examples/grammar-rts/` (the title over a live AI match; the
@@ -288,6 +333,20 @@ Hit while writing the rts grammars; not fixed in the engine (generators/src/lib/
   -workshop); a fix to the shared part has to be made four times.
 - **A chamfered bevel box is 108 triangles where 44 would do** (`segments: 1` makes each face a 4×4 grid of
   half-bevels); several grammars use plain boxes for slabs, flags and glass to save them.
+- **Materials per module**: every grammar module's registry makes its own material instances (registry.ts
+  `_materials` per ShapeRegistry), so "Timber" in rts-house and "Timber" in rts-hall are two materials; the batched
+  path batches per material and chunk, so the town's ~16 modules give ~400 batches where one shared instance per
+  registry entry (a page-wide cache keyed by the entry's JSON) would give roughly a third of that.
+- **Weathering under BatchedMesh** (for the batched draw path, `?batch=1`): weather.ts's vertex snippet reads the
+  instance's matrix only. The change, in `generators/src/lib/grammar/weather.ts` after the `USE_INSTANCING` lines:
+  ```glsl
+  #ifdef USE_BATCHING
+  weatherWorld = batchingMatrix * weatherWorld;
+  #endif
+  ```
+  (`batchingMatrix` is in scope there: three's `batching_vertex` chunk declares it at the top of `main`), and the
+  extension's cache key bumped. Without it a batched piece's grime, damp and soot go by its own height, not the
+  world's. The fog (view/fog.ts) has the same two lines.
 - Smaller: a split drops a hip's face profile (a second layer on a hip slope needs the Roof op again); the slot sizes
   of a Split see the scope after the rule's earlier ops (worth a line in the README next to the `split.i` note).
 

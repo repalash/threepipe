@@ -56,8 +56,12 @@ export class Menus {
     onSettings: (s: Settings) => void = () => {}
     /** the pause menu's Show the guide: the guide again, in this match */
     onGuide: () => void = () => {}
+    /** the pause menu's Yield */
+    onResign: () => void = () => {}
     settings: Settings
     private _choice: NewGame
+    /** whether a computer match plays behind the title (not with ?demo=0) */
+    matchBehind = true
     /** the new game's guide: on until it was seen once */
     private _guide = !guideSeen()
 
@@ -97,7 +101,7 @@ export class Menus {
             </div>
             <p class="dim small">A settlement and strategy game whose every building is a shape grammar: towns that grow, rebuild themselves age by age, and wear their battles.</p>
             <p class="dim small">A slow computer? Settings → Graphics: Low, or open the page with <code>?quality=low</code>.</p>`, 'title')
-        this.el.insertAdjacentHTML('beforeend', '<div class="title-foot">Behind: two towns of the Emberfold, played by the computer · made with threepipe</div>')
+        this.el.insertAdjacentHTML('beforeend', `<div class="title-foot">${this.matchBehind ? 'Behind: two towns of the Emberfold, played by the computer · ' : ''}made with threepipe</div>`)
     }
 
     continueAuto() {
@@ -152,6 +156,7 @@ export class Menus {
             <button data-go="settingsMenu">Settings</button>
             <button data-go="help">How to play</button>
             <button data-go="showGuide">Show the tutorial</button>
+            <button data-go="resign">Yield the match</button>
             <button data-go="quit">Quit to the title</button></div>`)
         this._back = () => this.pause()
     }
@@ -166,6 +171,12 @@ export class Menus {
     resume() {
         this.hide()
         this.onResume()
+    }
+
+    resign() {
+        if (!confirm('Yield the match? Your settlement lays down its arms.')) return
+        this.hide()
+        this.onResign()
     }
 
     quit() {
@@ -229,7 +240,7 @@ export class Menus {
             <tr><td>Build</td><td>select Folk, B (economy) or V (military), pick, click to place; R turns it; drag for walls</td></tr>
             <tr><td>Camera</td><td>WASD or arrows, the screen's edges, middle-drag or space-drag; Q / E or Alt-drag to turn; wheel to zoom</td></tr>
             <tr><td>Groups</td><td>Ctrl+1..9 to set, 1..9 to select, twice to look</td></tr>
-            <tr><td>Other</td><td>. next idle Folk · H the hall · X stop · Delete dismiss · P pause · [ ] speed · Esc menu</td></tr>
+            <tr><td>Other</td><td>. next idle Folk · H the hall · Backspace the last alert · X stop · Delete dismiss · P pause · [ ] speed · Esc menu</td></tr>
             <tr><td>Slow?</td><td>Settings → Graphics: Low (no shadows, no ambient occlusion, lower resolution), a shorter Detail distance; or open the page with <code>?quality=low</code></td></tr>
             <tr><td>Touch</td><td>drag to pan, tap to select, tap the ground or a target to command, long-press to command, pinch to zoom and turn</td></tr>
             </table></div><div class="row"><button data-go="goBack">Back</button></div>`)
@@ -242,6 +253,7 @@ export class Menus {
             <p><b>Characters, weapons and shields:</b> ${UNIT_CREDITS}. Horses, deer and siege engines: procedural.</p>
             <p><b>Trees and rocks:</b> treegen by SamG-Coder (MIT): ${trees}.</p>
             <p><b>Materials:</b> Poly Haven (CC0): rough wood, weathered planks, plasters, rock, reed and thatch, clay roof tiles, grass, dirt, cobblestone; ShareTextures and cgbookcase (CC0).</p>
+            <p><b>Meadow (river port, cottage)</b>: Palash Bansal's studies (MIT): the clover and meadow grass of the ground, the tall grass and flowering bush cards and their drawing.</p>
             <p><b>Sound:</b> synthesised in the browser (WebAudio); no recordings.</p>
             <p><b>Fonts:</b> the system's.</p>
             </div><div class="row"><button data-go="goBack">Back</button></div>`)

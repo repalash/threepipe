@@ -15,6 +15,9 @@ vec4 fogWorld = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 fogWorld = instanceMatrix * fogWorld;
 #endif
+#ifdef USE_BATCHING
+fogWorld = batchingMatrix * fogWorld;
+#endif
 vFogWorld = (modelMatrix * fogWorld).xyz;
 `
 const FRAGMENT_PARS = /* glsl */`
@@ -46,7 +49,7 @@ const SHARED = (() => {
             shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', VERTEX)
             shader.fragmentShader = after(shader.fragmentShader, '#include <opaque_fragment>', FRAGMENT)
         },
-        computeCacheKey: 'rts-war-fog-1',
+        computeCacheKey: 'rts-war-fog-2',
         isCompatible: () => true,
     } as MaterialExtension
     return {uniforms, extension, done: new WeakSet<Material>()}

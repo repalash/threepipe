@@ -19,7 +19,7 @@ interface Tuning {
 }
 const TUNING: Record<AiLevel, Tuning> = {
     easy: {villagers: [14, 20, 26, 30], firstWave: 660, interval: 300, waveSize: 5, growth: 2, ageAt: [12, 18, 24], towers: 0, reaction: 0.6},
-    normal: {villagers: [20, 30, 40, 48], firstWave: 420, interval: 150, waveSize: 7, growth: 4, ageAt: [15, 23, 31], towers: 1, reaction: 0.9},
+    normal: {villagers: [20, 30, 40, 48], firstWave: 420, interval: 130, waveSize: 7, growth: 4, ageAt: [15, 23, 31], towers: 1, reaction: 0.9},
     hard: {villagers: [20, 32, 46, 58], firstWave: 340, interval: 150, waveSize: 9, growth: 4, ageAt: [16, 25, 34], towers: 2, reaction: 1},
 }
 
@@ -27,8 +27,9 @@ const TUNING: Record<AiLevel, Tuning> = {
 const SPLIT: Record<Res, number>[] = [
     {food: 0.5, wood: 0.42, stone: 0.04, ore: 0.04},
     {food: 0.4, wood: 0.34, stone: 0.06, ore: 0.2},
-    {food: 0.34, wood: 0.32, stone: 0.06, ore: 0.28},
-    {food: 0.32, wood: 0.3, stone: 0.1, ore: 0.28},
+    // (the Guild and Crown Ages' soldiers and siege are ore: armies ore-starved late traded evenly for an hour)
+    {food: 0.33, wood: 0.3, stone: 0.05, ore: 0.32},
+    {food: 0.31, wood: 0.28, stone: 0.07, ore: 0.34},
 ]
 
 /** What it builds for each age's advance, in order */
@@ -49,6 +50,10 @@ export interface AiState {
     horn?: boolean
     hornAt?: number
     thinks: number
+    /** checks in a row it found itself hopelessly behind (it yields at four: two minutes) */
+    hopeless?: number
+    /** the enemies' losses when the wave set out (what it cost them, at its end) */
+    foeLostAtStart?: number
     /** a raid on the enemy's outlying work: its riders, when the next may go */
     raidIds: number[]
     nextRaid: number
@@ -68,6 +73,23 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     // (its own count of thinks for what it does every few: each AI thinks on its own tick, so the world's tick
     // counted in tens never lined up for the second player, who then never rebalanced, traded or reinforced)
     s.thinks = (s.thinks ?? 0) + 1
+    // hopelessly behind (from the 18th minute): yield, as a player would, rather than hold out for an hour in a hall
+    // with no army against one that has (checked every half minute; two minutes of it)
+    if (w.time > 18 * 60 && s.thinks % 30 === 0) {
+        const strength = (o: number) => {
+            let pop = 0, mil = 0
+            for (const u of w.units.values()) if (u.owner === o) { pop++; if (u.type !== 'folk' && u.type !== 'pathfinder') mil++ }
+            return {pop, mil}
+        }
+        const me = strength(p)
+        const foes = w.players.filter(o => o.alive && !o.neutral && w.enemies(p, o.id)).map(o => strength(o.id))
+        const top = foes.reduce((a, b) => b.mil + b.pop > a.mil + a.pop ? b : a, {pop: 0, mil: 0})
+        // (its army a fifth of theirs and its people under three quarters; or a third of their strength in all, its army
+        // under a third: a side that keeps a dozen soldiers against fifty is beaten too)
+        const behind = top.mil >= 15 && ((me.mil <= top.mil * 0.2 && me.pop <= top.pop * 0.72) || (me.pop + me.mil <= (top.pop + top.mil) * 0.4 && me.mil <= top.mil * 0.34))
+        s.hopeless = behind ? (s.hopeless ?? 0) + 1 : 0
+        if (s.hopeless >= 4) { w.command({c: 'resign', p}); return }
+    }
     const me = w.players[p]
     const units: Unit[] = [], folk: Unit[] = [], army: Unit[] = []
     for (const u of w.units.values()) {
@@ -176,10 +198,11 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
 
     // drop sites by the work: a Sawpit by the woodcutters, a Quarry Lodge by the miners, a Granary by the fields
     for (const [r, t] of [['wood', 'lumber'], ['stone', 'quarry'], ['ore', 'quarry']] as [Res, BuildingType][]) {
-        if (on[r].length < 3 || foundations.some(f => f.type === t) || count(t) >= (t === 'lumber' ? 4 : 3)) continue
+        if (on[r].length < 3 || foundations.some(f => f.type === t) || count(t) >= (t === 'lumber' ? 6 : 4)) continue
         const far = on[r].filter(u => {
             const d = w.nearestDrop(p, r, u.x, u.z)
-            return !d || Math.hypot(d.x - u.x, d.z - u.z) > 22
+            // (a walk of more than ~14 m each way halves a woodcutter's work: a store by them pays for itself)
+            return !d || Math.hypot(d.x - u.x, d.z - u.z) > 14
         })
         if (far.length >= 3 && w.canAfford(p, w.costOf(p, t))) {
             const cx = far.reduce((a, u) => a + u.x, 0) / far.length, cz = far.reduce((a, u) => a + u.z, 0) / far.length
@@ -248,6 +271,13 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
                 break
             }
         }
+        // floating resources from the Guild Age: more of the yards (one yard trains one at a time: a rich economy
+        // with one of each never turns its food into an army)
+        const floating = me.res.food + me.res.wood + me.res.ore > 1300 && !foundations.some(f => f.type === 'barracks' || f.type === 'range' || f.type === 'stable')
+        if (me.age >= 2 && floating && s.level !== 'easy') {
+            const more = (['barracks', 'range', 'stable'] as BuildingType[]).filter(t => count(t) < (me.age >= 3 ? 3 : 2) && w.canAfford(p, w.costOf(p, t))).sort((a, b) => count(a) - count(b))[0]
+            if (more) { const u = nearestIdleOr(folk, home, ['wood', 'food', 'stone', 'ore']); if (u) build(w, p, more, [u], home[0], home[1], 40, 2) }
+        }
         const counters = pickUnits(w, p, s)
         // what the next age needs is kept back while saving (unless the enemy is at the gate)
         const keep: Cost = saving && !underThreat ? reserveFor(w, p, plan, count) : {}
@@ -289,7 +319,9 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         // soldiers near the hall: villagers shelter (the hall shoots more with them inside)
         if (tune.reaction >= 0.9 && !s.horn) {
             const raiders = [...w.units.values()].filter(u => w.enemies(p, u.owner) && u.type !== 'folk' && Math.hypot(u.x - home[0], u.z - home[1]) < 45 && me.visible[Math.floor(u.z / TILE) * w.map.w + Math.floor(u.x / TILE)])
-            if (raiders.length >= Math.max(3, army.length * 0.8)) { w.command({c: 'horn', p, on: true}); s.horn = true; s.hornAt = w.time }
+            // (only for a real attack at the hall: every Folk inside is a minute of the town's work lost)
+            const atHall = raiders.filter(u => Math.hypot(u.x - home[0], u.z - home[1]) < 30).length
+            if (raiders.length >= Math.max(6, army.length * 1.2) && atHall >= 3) { w.command({c: 'horn', p, on: true}); s.horn = true; s.hornAt = w.time }
         }
     } else if (s.defending && w.time - me.lastAttacked > 20) {
         s.defending = false
@@ -300,7 +332,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
 
     if (s.horn) {
         const danger = [...w.units.values()].some(u => w.enemies(p, u.owner) && u.type !== 'folk' && u.inside === undefined && Math.hypot(u.x - home[0], u.z - home[1]) < 50)
-        if (!danger && w.time - me.lastAttacked > 12 || w.time - (s.hornAt ?? 0) > 70) { w.command({c: 'horn', p, on: false}); s.horn = false }
+        if (!danger && w.time - me.lastAttacked > 8 || w.time - (s.hornAt ?? 0) > 45) { w.command({c: 'horn', p, on: false}); s.horn = false }
     }
 
     // ── Raids: a few fast soldiers at the enemy's outlying work (woodcutters, miners, fields), out before the army comes
@@ -352,6 +384,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         s.target = target ?? scoutPoint(w, p, s, home)
         s.attacking = true
         s.waveStart = w.time
+        s.foeLostAtStart = foesLost(w, p)
         s.waveIds = army.filter(u => !s.raidIds.includes(u.id)).map(u => u.id)
         w.command({c: 'move', p, ids: s.waveIds, x: s.target[0], z: s.target[1], attack: true})
     }
@@ -360,19 +393,36 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         const strength = wave.length / Math.max(1, s.waveIds.length)
         // late in a match a wave holds on longer (it is the push that ends it)
         const holdOn = w.time > 1500 ? 0.18 : 0.3
-        if (strength < holdOn || (w.time - s.waveStart > 420 && strength < 0.6) || !wave.length) {
-            // retreat, regroup, the next wave bigger
-            if (wave.length) w.command({c: 'move', p, ids: wave.map(u => u.id), x: home[0], z: home[1]})
+        // (a wave at a hall half down stays while it has six, at one a quarter down while it has any: the push that ends it)
+        const foeHallNow = s.target ? [...w.buildings.values()].find(o => o.type === 'hall' && w.enemies(p, o.owner) && Math.hypot(o.x - s.target![0], o.z - s.target![1]) < 30) : undefined
+        const finishing = !!foeHallNow && wave.length > 0 && (foeHallNow.hp < foeHallNow.maxHp * 0.25 || (foeHallNow.hp < foeHallNow.maxHp * 0.5 && wave.length >= 6))
+        if (!finishing && (strength < holdOn || (w.time - s.waveStart > 420 && strength < 0.6) || !wave.length)) {
+            // a wave that cost the enemy more than itself was winning: it waits half way and goes again soon (the
+            // pressure that ends a match); one that lost: home, regroup, the next one bigger
+            const ownLost = s.waveIds.length - wave.length, foeLost = foesLost(w, p) - (s.foeLostAtStart ?? 0)
+            const winning = foeLost > ownLost * 1.2 && foeLost >= 5
+            const stage: [number, number] = winning && s.target ? [home[0] + (s.target[0] - home[0]) * 0.5, home[1] + (s.target[1] - home[1]) * 0.5] : home
+            if (wave.length) w.command({c: 'move', p, ids: wave.map(u => u.id), x: stage[0], z: stage[1]})
             s.attacking = false
-            s.nextWave = w.time + tune.interval
-            s.waveSize += tune.growth
+            s.nextWave = w.time + tune.interval * (winning ? 0.4 : 1)
+            if (!winning) s.waveSize += tune.growth
         } else {
             const lead = wave.reduce((a, u) => a.x + a.z > 0 ? a : u, wave[0])
             const there = Math.hypot(lead.x - s.target![0], lead.z - s.target![1]) < 26
             const near = knownHall(w, p, [lead.x, lead.z]) ?? knownEnemy(w, p, [lead.x, lead.z])
             for (const u of wave) {
-                const busy = u.order?.kind === 'attack'
-                if (busy) continue
+                if (u.order?.kind === 'attack') {
+                    // busy: with a Folk or a building on the way while the hall is near and no soldier is: the hall
+                    // (a wave that stops for every Folk and shed never brings the hall down)
+                    const cur = u.order.target !== undefined ? w.entities.get(u.order.target) : undefined
+                    const sideshow = !cur || (cur.kind === 'unit' && cur.type === 'folk' && Math.hypot(cur.x - u.x, cur.z - u.z) > 4) || (cur.kind === 'building' && cur.type !== 'hall' && cur.type !== 'tower')
+                    if (!sideshow) continue
+                    const foeHall = [...w.buildings.values()].find(o => o.type === 'hall' && w.enemies(p, o.owner) && Math.hypot(o.x - u.x, o.z - u.z) < 45 && me.explored[o.tz * w.map.w + o.tx])
+                    const soldier = UNITS[u.type].siegeOnly ? undefined : w.nearestEnemyUnit(p, u.x, u.z, 14)
+                    if (soldier && soldier.type !== 'folk') { if (soldier.id !== cur?.id) w.command({c: 'attack', p, ids: [u.id], target: soldier.id}); continue }
+                    if (foeHall && foeHall.id !== cur?.id) w.command({c: 'attack', p, ids: [u.id], target: foeHall.id})
+                    continue
+                }
                 const close = Math.hypot(u.x - s.target![0], u.z - s.target![1]) < 26
                 if (!close && u.order) continue
                 // at the target: enemies near first, else the buildings (siege always the buildings)
@@ -536,8 +586,9 @@ function pickUnits(w: World, p: number, s: AiState): UnitType[] {
     const mine = [...w.units.values()].filter(u => u.owner === p)
     const rams = mine.filter(u => u.type === 'gatebreaker').length, casters = mine.filter(u => u.type === 'stonecaster').length
     const soldiers = mine.filter(u => u.type !== 'folk' && UNITS[u.type].cls !== 'siege').length
-    if (age >= 2 && s.level !== 'easy' && soldiers >= 6 && rams < (s.level === 'hard' ? 5 : 3)) out.unshift('gatebreaker')
-    if (age >= 3 && s.level !== 'easy' && soldiers >= 8 && casters < (s.level === 'hard' ? 3 : 2)) out.unshift('stonecaster')
+    // rams with the waves: one for every five soldiers (the hall falls to them, not to arrows)
+    if (age >= 2 && s.level !== 'easy' && soldiers >= 5 && rams < Math.min(s.level === 'hard' ? 7 : 5, Math.ceil(soldiers / 5))) out.unshift('gatebreaker')
+    if (age >= 3 && s.level !== 'easy' && soldiers >= 8 && casters < Math.min(s.level === 'hard' ? 5 : 4, Math.ceil(soldiers / 6))) out.unshift('stonecaster')
     return out.filter(can)
 }
 
@@ -567,6 +618,13 @@ function knownEnemy(w: World, p: number, from: [number, number]): [number, numbe
         if (d < bd) { bd = d; best = [b.x, b.z] }
     }
     return best
+}
+
+/** All its enemies' units lost so far (the outlaws not counted) */
+function foesLost(w: World, p: number) {
+    let n = 0
+    for (const o of w.players) if (!o.neutral && w.enemies(p, o.id)) n += o.stats.lost
+    return n
 }
 
 /** The nearest enemy hall it has seen */
