@@ -1,0 +1,5 @@
+{
+  "note": "The card sets the render pipeline (its passes); the previews at the bottom are its targets. The video clicks each pipeline.",
+  "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
+  "video": {"orbit": false, "seconds": 9, "steps": [{"wait": 1}, {"click": "render"}, {"wait": 2.5}, {"click": "render, screen"}, {"wait": 2.5}, {"click": "depth, render, screen"}, {"wait": 3}]}
+}

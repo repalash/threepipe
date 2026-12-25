@@ -40,7 +40,8 @@
 //   {"tap": [x, y]} a click in the canvas (0..1); {"move": [x, y]} the pointer there; {"wheel": [dx, dy]}
 //   {"scroll": {"to": 1, "seconds": 4}} the page scrolled (0 top, 1 bottom), eased, over that time
 //   {"key": "KeyW"} a press; {"key": "KeyW", "hold": 1.5} held for seconds
-//   {"type": "text", "into": "selector"}; {"upload": "URL", "into": "input[type=file]"}: a file for a file input
+//   {"type": "text", "into": "selector"}, or typed at "cps" keys a second ({"type": {"eval": "…"}}: the page's text,
+//     "length" characters of it); {"upload": "URL", "into": "input[type=file]"}: a file for a file input
 //   {"drop": "URL"}: a file dropped on the canvas, as from the desktop
 //   {"wait": 2} seconds; {"wait": {"event": "name"}} a window event; {"wait": {"selector": "…"}}; {"wait": "converged"}
 //   {"camera": {"position": [x, y, z], "target": [x, y, z], "fov": 45}}
@@ -174,11 +175,19 @@ const converge = seconds => page.evaluate(async seconds => {
 /** The UI panels shown or hidden (recipe `ui`: hide and show lists on top of UI_PANELS) */
 async function setUi(visible, ui) {
     const hide = [...visible ? [] : UI_PANELS.filter(s => !(ui?.show ?? []).includes(s)), ...ui?.hide ?? []]
-    await page.evaluate(css => {
+    // the previews of render targets and UVs are drawn into the canvas (their elements are the frames and labels): the
+    // plugins are off while hidden
+    const drawn = Object.entries({'#RenderTargetPreviewPluginContainer': 'RenderTargetPreviewPlugin', '#GeometryUVPreviewPluginContainer': 'GeometryUVPreviewPlugin'})
+        .map(([sel, plugin]) => [plugin, !hide.includes(sel)])
+    await page.evaluate(([css, drawn]) => {
         let el = document.getElementById('__capture-ui')
         if (!el) { el = document.createElement('style'); el.id = '__capture-ui'; document.head.appendChild(el) }
         el.textContent = css
-    }, hide.length ? `${hide.join(', ')} { display: none !important; }` : '')
+        for (const v of window.threeViewers ?? []) for (const [type, on] of drawn) {
+            const p = v.getPlugin?.(type)
+            if (p && p.enabled !== on) { p.enabled = on; v.setDirty() }
+        }
+    }, [hide.length ? `${hide.join(', ')} { display: none !important; }` : '', drawn])
 }
 /** The selected object's origin (PickingPlugin) on the canvas, 0..1 */
 const selectedOnCanvas = () => page.evaluate(() => {
@@ -267,8 +276,14 @@ async function runStep(step, ctx) {
             await page.keyboard.up(step.key)
         }
     } else if (step.type !== undefined) {
-        if (step.into) await page.locator(step.into).first().fill(step.type)
-        else await page.keyboard.type(step.type)
+        // the text, or what a line in the page gives (a game's words: {"eval": "…"}), at `cps` characters a second
+        const text = typeof step.type === 'string' ? step.type : String(await page.evaluate(code => new Function('viewer', `return (${code})`)(window.threeViewers?.[0]), step.type.eval)).slice(0, step.length ?? 200)
+        if (step.into) await page.locator(step.into).first().fill(text)
+        else if (!step.cps) await page.keyboard.type(text)
+        else for (const ch of text) {
+            await page.keyboard.type(ch)
+            await wait(1 / step.cps)
+        }
     } else if (step.upload) await page.locator(step.into ?? 'input[type=file]').first().setInputFiles(await fileOf(step.upload))
     else if (step.drop) {
         const f = await fileOf(step.drop)
@@ -506,6 +521,8 @@ for (const entry of todo) {
             break
         } catch (e) {
             const gone = /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
+            // the last page's about:blank landing late: once more
+            if (/interrupted by another navigation/.test(String(e?.message)) && attempt < 2) continue
             if (gone && attempt < 2) {
                 console.log(`  ${entry.folder}: the browser closed, opening it again`)
                 await openBrowser()
