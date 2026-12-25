@@ -409,8 +409,10 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         return this.logoImage === defaultLogo
     }
     protected _updateLoader(text: string) {
-        const name = this.loader === 'Logo' && !this._isOwnLogo ? 'Progress bar' : this.loader
-        const loader = this.spinners.find(s => s.name === name) ?? this.spinners[name as number] ?? this.spinners[0]
+        const byName = (name: string | number) => this.spinners.find(s => s.name === name)
+        let loader = byName(this.loader) ?? this.spinners[this.loader as number] ?? this.spinners[0]
+        // the logo of the app, or none, in place of the threepipe one: also for an index in an older file
+        if (loader.name === 'Logo' && !this._isOwnLogo) loader = byName('Progress bar') ?? loader
         if (loader !== this._loader) {
             this._stop()
             this._loader = loader

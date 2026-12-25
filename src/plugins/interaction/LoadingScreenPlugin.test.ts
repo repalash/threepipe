@@ -268,8 +268,9 @@ describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
 
     test('an own logo image, or none, has the progress bar, and the colors that are set', () => {
         const {p, vars, update} = setup()
-        for (const logoImage of ['mine.png', '']) {
+        for (const [logoImage, loader] of [['mine.png', 'Logo'], ['', 'Logo'], ['mine.png', 0], ['', 'not here']]) { // 0: from an older file
             p.logoImage = logoImage
+            p.loader = loader
             p._viewer.scene.backgroundColor = new tp.Color('#101010')
             update()
             expect(p.loadingElement.innerHTML).toBe('<span class="loadingScreenBar"></span>')
