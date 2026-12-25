@@ -177,11 +177,11 @@ function pipes(group: Group, colors: Color[], params: MeshPhysicalMaterialParame
 // ---- The flat logo: sheets that bend. Each one is a grid with the drawing of the logo on it, cut out by its transparency.
 
 const sheetHead = 'uniform vec4 a; uniform vec4 b; uniform float thick, time; varying vec2 vAt; varying float vLayer;\n'
-// a: how far it is made (the angle around the hole, or the height), where that starts, how high it lies, its curl · b: roll, peel, bump
+// a: how far it is made (the angle around the hole, or the height), where that starts, how high it lies, its curl · b: the radius of the roll, peel, bump
 const sheetAt = `
 vec3 sheetAt(vec2 q) {
     vec3 p = vec3(q, 0.); vec2 r = q - vec2(0., .065); float s = a.y - a.x, d = mod(a.y - atan(r.y, r.x), 6.28319) - a.x, k = dot(q, q);
-    if (b.x > 0. && d > 0. && d < 1.5) sheetRoll(p, vec2(sin(s), -cos(s)), length(r) * sin(d), .055, 99.);
+    if (b.x > 0. && d > 0. && d < 1.5) sheetRoll(p, vec2(sin(s), -cos(s)), length(r) * sin(d), b.x, 99.);
     if (b.y > 0.) sheetRoll(p, vec2(.8, -.6), dot(q, vec2(.8, -.6)) - 1.72 + b.y * 3.5, .2 + .12 * b.y, 3.05);
     p.z += a.z - float(gl_InstanceID) * thick + b.z * exp(-d * d * 11.) + a.w * k * (k * .055 + .012 * sin(q.x * 1.9 + time * 1.7) + .008 * sin(q.y * 2.3 - time * 1.3));
     return p;
@@ -192,7 +192,7 @@ const sheetRoll = 'void sheetRoll(inout vec3 p, vec2 n, float d, float r, float 
 const sheetFront = 'if (vLayer > .5) diffuseColor.rgb *= .6; else if (!gl_FrontFacing) diffuseColor.rgb = vec3(.85); vec2 r = vAt - vec2(0., .065); float d = mod(a.y - atan(r.y, r.x), 6.28319) - a.x;'
 const sheetFill = {
     // rolled up in front of the line, and nothing after the roll
-    paper: 'if (d > 0. && (d > 1. || length(r) * sin(d) > .3)) discard;',
+    paper: 'if (d > 0. && (d > 1. || length(r) * sin(d) > b.x * 5.5)) discard;',
     // blank. The cuts of a cardboard glow where the laser is
     cardboard: 'float cut = 1. - smoothstep(.0, .3, diffuseColor.r); if (d > 0.) diffuseColor.rgb = board;',
     sticker: 'if (d > 0. && gl_FrontFacing) diffuseColor.rgb = mix(vec3(.9), diffuseColor.rgb, .08);',
@@ -273,7 +273,7 @@ function sheets(group: Group, shape: NonNullable<LogoPreset['shape']>, colors: C
                 const p = Math.min(1, Math.max(0, (progress - i * 0.155) / 0.38))
                 m.visible = done || isPaper && p > 0
                 a.set(done || p >= 1 ? 99 : p * spans[i], a.y, (i - 2) * gap * (isBoard ? rest : 1), isPaper ? rest * 0.45 * (0.35 + i * 0.28) : 0)
-                b.x = done ? 0 : 1
+                b.x = done ? 0 : 0.055 * Math.min(1, p * 8, (1 - p) * 8) // the roll grows out of the edge, and into it
             })
         }
     }
