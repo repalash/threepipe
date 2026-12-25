@@ -373,7 +373,10 @@ describe('the cottage', () => {
                     if (!kit) expect(data.materials?.[t.material?.id ?? ''], t.mesh_id).toBeDefined()
                 }
                 // its parts: the door, windows, braces at the corners, the chimney, the thatch on both slopes
-                for (const id of ['Door', 'WinFrame', 'BraceLeft', 'BraceRight', 'ChimneyStones', 'Ridge', 'Plinth', 'Fence', 'Logs', 'Barrel', 'WellStones', 'Tuft', 'Tree', 'Shrub']) {
+                // the house's parts on every lot; the yard's all from the default lot up (a smaller one drops what has no
+                // room: a tree's crown in a narrow side yard becomes a shrub)
+                const yard = w >= 14 ? ['Logs', 'Barrel', 'WellStones', 'Tree', 'Shrub'] : []
+                for (const id of ['Door', 'WinFrame', 'BraceLeft', 'BraceRight', 'ChimneyStones', 'Ridge', 'Plinth', 'Fence', 'Tuft', ...yard]) {
                     expect(ids.has(id), `${id} ${w}x${d} seed ${seed}`).toBe(true)
                 }
                 expect(model.terminals.filter(t => t.mesh_id === 'Thatch').length).toBe(2)

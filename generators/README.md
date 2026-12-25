@@ -119,6 +119,15 @@ ages the catalog has `poly-haven/clay_roof_tiles_02` (2.5 m). The tree and shrub
   `Culture` into the option (so Wealth and culture shift the odds and the house stays coherent). Each choice's
   `Label` goes on pieces no later choice labels (a shape has one label: a later one replaces it), so a model's labels
   name the house's options (the tests count them).
+  A grammar adapts to wide slider ranges by its rules, not by stretching: the cottage's and the house's footprint is a
+  part of the lot clamped between a small building and a long one (and never more than leaves room for its steps or
+  porch); the plans that need room (an L, a T, an annex, an outshut) are picked only where they fit, else the
+  rectangle; bays, windows, dormers and chimneys are counted by length; a yard piece needs its own size (a tree its
+  crown's room) or is meadow; and beyond the pieces by the house a big yard is a field of about 6 m cells (beds, pens,
+  haystacks, trees), a big meadow cells of 8 m (one scatter places at most 1,024). A cottage's wall over 3.6 m is two
+  framed tiers with a loft's beam between; on a lot deeper than wide its ridge runs back. The slider test
+  (tests/unit/grammar/grammar-modules.test.ts) derives every module at each parameter's ends, the lot's four corners
+  alone and with every other parameter at either end, on three seeds.
   Two things of the dialect (upstream's, kept): `||` inside `when(…)` breaks a rule (its variants are split on `|`): write
   `max(a, b)` (comparisons give 1 or 0); and a Split whose floating slots get no room fails (`~1` of size 0 is an
   error), so a fixed slot next to floats is at most a part of the scope (`min(h, scope.y * 0.9)`).

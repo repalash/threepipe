@@ -3,10 +3,10 @@
 // @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0); the trees and shrubs: treegen (MIT, SamG-Coder)
 // @lot 19 x 16
 // @seed 1
-// @param width 17..30 step 0.5 "Width"
-// @param depth 14.5..22 step 0.5 "Depth"
-// @param WallH 2.3..3.2 step 0.1 "Wall height (m)"
-// @param RoofH 2.4..4.5 step 0.1 "Roof height (m)"
+// @param width 8..60 step 0.5 "Width"
+// @param depth 8..48 step 0.5 "Depth"
+// @param WallH 2..5 step 0.1 "Wall height (m)"
+// @param RoofH 1.5..9 step 0.1 "Roof height (m)"
 // @param Wear 0..1 step 0.05 "Wear"
 // @param Grass 0..4 step 0.1 "Grass tufts (per m²)"
 // @param Wealth 0..1 step 0.05 "Wealth"
@@ -29,9 +29,6 @@ style Southern { Culture = 2, RoofH = 2.7, WallH = 2.8 }
 const Fence = 0.1
 const FenceH = 1.05
 const GateW = 1.6
-const Side = 3.4
-const FrontY = 3
-const BackY = 1.5
 const Plinth = 0.5
 const PlinthD = 0.28
 const FrameD = 0.16
@@ -48,7 +45,8 @@ const SideDoor = 1.86
 
 // ── The family's choices: each a Pick (the same answer everywhere in a house), a value u in ten steps that the rules
 // below turn into an option with Wealth and Culture
-PlanPick(z)      --> Pick("plan") { 10% Plan(0.05, z) | 10% Plan(0.15, z) | 10% Plan(0.25, z) | 10% Plan(0.35, z) | 10% Plan(0.45, z) | 10% Plan(0.55, z) | 10% Plan(0.65, z) | 10% Plan(0.75, z) | 10% Plan(0.85, z) | 10% Plan(0.95, z) }
+PlanPick(zz)     --> PlanSized(scope.z)
+PlanSized(z)     --> Pick("plan") { 10% Plan(0.05, z) | 10% Plan(0.15, z) | 10% Plan(0.25, z) | 10% Plan(0.35, z) | 10% Plan(0.45, z) | 10% Plan(0.55, z) | 10% Plan(0.65, z) | 10% Plan(0.75, z) | 10% Plan(0.85, z) | 10% Plan(0.95, z) }
 DoorYardPick     --> Pick("door") { 10% DoorYard(0.05) | 10% DoorYard(0.15) | 10% DoorYard(0.25) | 10% DoorYard(0.35) | 10% DoorYard(0.45) | 10% DoorYard(0.55) | 10% DoorYard(0.65) | 10% DoorYard(0.75) | 10% DoorYard(0.85) | 10% DoorYard(0.95) }
 FaceDoorPick(w, e, f) --> Pick("door") { 10% FaceDoor(0.05, w, e, f) | 10% FaceDoor(0.15, w, e, f) | 10% FaceDoor(0.25, w, e, f) | 10% FaceDoor(0.35, w, e, f) | 10% FaceDoor(0.45, w, e, f) | 10% FaceDoor(0.55, w, e, f) | 10% FaceDoor(0.65, w, e, f) | 10% FaceDoor(0.75, w, e, f) | 10% FaceDoor(0.85, w, e, f) | 10% FaceDoor(0.95, w, e, f) }
 FrontFencePick   --> Pick("door") { 10% FrontFenceFace(0.05) | 10% FrontFenceFace(0.15) | 10% FrontFenceFace(0.25) | 10% FrontFenceFace(0.35) | 10% FrontFenceFace(0.45) | 10% FrontFenceFace(0.55) | 10% FrontFenceFace(0.65) | 10% FrontFenceFace(0.75) | 10% FrontFenceFace(0.85) | 10% FrontFenceFace(0.95) }
@@ -80,8 +78,11 @@ FrontFaceWide --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) 
 // the gate: in the middle, or before a side door (its place along the front: the plan's, from the lot's width)
 // (the side door's centre, from the lot's west edge: the plan's start, SideDoor − FrameD, half a bay; the plan's start
 // from the face's width: the lot's, its fence, the side yards, the meadow either side of the plan)
-FrontFenceFace(u) --> when(u > 0.6 && u < 0.8): Split(X) { ~1: FenceRun | GateW: NIL | 2 * Fence + Side + (scope.x - 4 * Fence - 2 * Side) * (0.2 - 0.18 * Wealth) / 2 + SideDoor - FrameD + DoorBayW / 2 - GateW / 2: FenceRun }
+// (the side door's centre from the lot's west edge: the plan's start (the grounds' width G less the plan's, halved),
+// SideDoor − FrameD, half a bay; G from the face's width; the plan's width as Grounds makes it)
+FrontFenceFace(u) --> when(u > 0.6 && u < 0.8): SideGate(scope.x - 4 * Fence)
                     | else: Split(X) { ~1: FenceRun | GateW: NIL | ~1: FenceRun }
+SideGate(G) --> Split(X) { ~1: FenceRun | GateW: NIL | 2 * Fence + (G - min(min(max(G * (0.5 + 0.15 * Wealth), min(6.5, G - 0.8)), 13 + 9 * Wealth), G - 0.8)) / 2 + SideDoor - FrameD + DoorBayW / 2 - GateW / 2: FenceRun }
 BackFence  --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: BackRun }
 BackRun    --> Comp(Faces) { Back: BackFace }
 BackFace   --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) FenceRun
@@ -92,17 +93,24 @@ FenceRun   --> Mat("Fence") I("Fence")
 
 // The grounds: the side yards (their slots: a garden, a woodshed, a pen, a well, a cart, trees), the house's zone in
 // the middle (narrower for the poorer: meadow either side)
-Grounds    --> Split(X) { Side: LeftYard | ~1: Middle | Side: RightYard }
-Middle     --> Split(X) { ~1: Meadow | scope.x * (0.8 + 0.18 * Wealth): PlanZone | ~1: Meadow }
-PlanZone   --> Split(Z) { FrontY: DoorYardPick | ~1: PlanPick(scope.z) | BackY: BackYard }
+// The plan's width: a part of the grounds' (more for the richer), at least a small house's (6.5 m, as the lot allows),
+// at most a long house's (13 m, 22 for the richest); its depth so, with a front yard deep enough for a porch
+Grounds    --> GroundsOf(scope.x)
+GroundsOf(G) --> Split(X) { ~1: LeftYard | min(min(max(G * (0.5 + 0.15 * Wealth), min(6.5, G - 0.8)), 13 + 9 * Wealth), G - 0.8): Middle | ~1: RightYard }
+Middle     --> Split(Z) { ~1.3: DoorYardPick | min(min(max(scope.z * 0.6, min(5.5, scope.z - 3.4)), 11 + 7 * Wealth), scope.z - 3.4): PlanPick(scope.z) | ~0.7: BackYard }
 
 // The plan (u, the space's depth z): a rectangle; an outshut (a saltbox roof's long back slope); an L or a T (a wing
 // behind, running into the main block, its ridge across); a side annex (a lower block at the gable end)
-Plan(u, z) --> when(u < 0.3 - 0.15 * Wealth): Label("plan-rect") Block(0)
-             | when(u < 0.45 - 0.1 * Wealth): Label("plan-outshut") Block(3)
-             | when(u < 0.68): Label("plan-L") Split(Z) { min(6.5, z * 0.58): Block(0) | ~1: WingRow(0, min(6.5, z * 0.58)) }
-             | when(u < 0.84): Label("plan-T") Split(Z) { min(6.5, z * 0.58): Block(0) | ~1: WingRow(1, min(6.5, z * 0.58)) }
-             | else: Label("plan-annex") Split(X) { ~1: Block(0) | min(4.2, scope.x * 0.3): Block(2) }
+// The plans that fit the space: an L or a T needs 9 m of depth and 8 of width, an annex 9 of width, an outshut 5 of
+// depth; else the rectangle. A block deeper than 10 m keeps 10, the rest behind it yard
+Plan(u, z) --> when(max(u < 0.3 - 0.15 * Wealth, z < 5)): Label("plan-rect") Blocked(0)
+             | when(max(u < 0.45 - 0.1 * Wealth, min(z < 9, scope.x >= 9))): Label("plan-outshut") Blocked(3)
+             | when(u < 0.68 && z >= 9 && scope.x >= 8): Label("plan-L") Split(Z) { min(8, z * 0.55): Block(0) | ~1: WingRow(0, min(8, z * 0.55)) }
+             | when(u < 0.84 && z >= 9 && scope.x >= 8): Label("plan-T") Split(Z) { min(8, z * 0.55): Block(0) | ~1: WingRow(1, min(8, z * 0.55)) }
+             | when(scope.x >= 9): Label("plan-annex") Split(X) { ~1: Block(0) | min(4.2, scope.x * 0.3): Block(2) }
+             | else: Label("plan-rect") Blocked(0)
+Blocked(k) --> when(scope.z > 11): Split(Z) { 10: Block(k) | ~1: YardPatch }
+             | else: Block(k)
 WingRow(t, d) --> when(t == 0): Split(X) { min(4.6, scope.x * 0.42): Wing(d) | ~1: YardPatch }
                 | else: Split(X) { ~1: YardPatch | min(4.6, scope.x * 0.42): Wing(d) | ~1: YardPatch }
 // a wing reaches into the main block (d its depth) to its ridge line: its gable roof's front end is buried in the main
@@ -111,9 +119,9 @@ Wing(d)    --> Translate(0, 0, -d / 2) Size(scope.x, 0, scope.z + d / 2) Block(1
 YardPatch  --> 50% Meadow | 50% Barrels
 
 // The door's yard: the path from the gate to the door (a side door's is near the plan's right end, x the plan's)
-DoorYard(u) --> when(u < 0.6): Split(X) { ~1: Meadow | DoorBayW: Path | ~1: Meadow }
-              | when(u < 0.8): Split(X) { SideDoor - FrameD: Meadow | DoorBayW: Path | ~1: Meadow }
-              | else: Meadow
+DoorYard(u) --> when(u < 0.6): Split(X) { ~1: Field | DoorBayW: Path | ~1: Field }
+              | when(u < 0.8): Split(X) { SideDoor - FrameD: Meadow | DoorBayW: Path | ~1: Field }
+              | else: Field
 Path       --> Extrude(0.05) Mat("Cobbles") I("Ground")
 
 // ── A block (k: 0 the main block, 1 a wing, 2 an annex, 3 the main block of an outshut): its storeys
@@ -234,8 +242,9 @@ SolidWin(w) --> Split(Y) { ~1: SolidWin_1(w) | 0.18: Timber }
 SolidWin_1(w) --> Split(X) { ~1: Solid(w) | min(0.75, scope.x - 0.3): SolidOpening | ~1: Solid(w) }
 SolidOpening --> Split(Z) { 0.03: Glass | 0.12: SolidOpening_1 | ~1: NIL }
 SolidOpening_1 --> Mat("Timber") I("WinFrame")
-// (at most 0.9 of the height: a float slot of size 0 is an error, as upstream's split has it)
-WinRow(ww, wh) --> Split(Y) { ~1: NIL | min(wh, scope.y * 0.9): WinRow_1(ww, wh) | ~1: NIL }
+// (its height: the size chosen, taller in a tall storey (38% of the bay); at most 0.9 of it: a float slot of size 0 is
+// an error, as upstream's split has it)
+WinRow(ww, wh) --> Split(Y) { ~1: NIL | min(max(wh, scope.y * 0.38), scope.y * 0.9): WinRow_1(ww, wh) | ~1: NIL }
 WinRow_1(ww, wh) --> Split(X) { ~1: NIL | min(ww + 0.5, scope.x - 0.1): ShutterPick(min(ww, scope.x - 0.6)) | ~1: NIL }
 // s: 0 no shutters, 1 open beside it, 2 open or (with wear) shut
 Opening(ww, s) --> when(max(s == 1, s == 2 && rand() > Wear * 0.7)): Split(X) { ~1: Shutter | ww: Window | ~1: Shutter }
@@ -265,7 +274,8 @@ Jamb         --> Mat("Timber") I("Trim")
 
 // ── The roof: its type and cover from the family's choices, the eave's depth; the ridge's roll or board, broken by
 // the chimneys; dormers on a storey and a half
-RoofBase(k, d) --> when(d == 1): Split(Y) { 0.005: RoofDeck(k) | 0.005: DormerLayer(k) | ~1: RidgeLayer(k) }
+// (dormers under a roof high enough for them)
+RoofBase(k, d) --> when(d == 1 && RoofH >= 2.6): Split(Y) { 0.005: RoofDeck(k) | 0.005: DormerLayer(k) | ~1: RidgeLayer(k) }
                  | else: Split(Y) { 0.005: RoofDeck(k) | ~1: RidgeLayer(k) }
 RoofDeck(k)  --> RoofPick(k)
 // gable, hip or half-hip by culture (the south hips its roofs), the outshut's saltbox; a wing and an annex: gables (a
@@ -321,7 +331,7 @@ RollOf(m)  --> when(m == 0): Label("cover-turf") Mat("Turf") I("Ridge")
 Chimneys(u) --> when(scope.x < 1.4): Split(X) { ~1: Ridge | scope.x * 0.6: SmokeHole | ~1: Ridge }
               | when(u < 0.4 - 0.3 * Wealth): Split(X) { ~1: Ridge | 0.9: SmokeHole | ~1: Ridge }
               | when(u < 0.65 && scope.x > 3.2): Split(X) { ~1: Ridge | 1.0: Chimney(1) | 1.6: Ridge }
-              | when(max(u < 0.82 + 0.1 * Wealth, scope.x < 6)): Split(X) { ~1: Ridge | 1.0: Chimney(2) | ~1: Ridge }
+              | when(max(u < 0.82 + 0.1 * Wealth, scope.x < 9)): Split(X) { ~1: Ridge | 1.0: Chimney(2) | ~1: Ridge }
               | else: Split(X) { 1.6: Ridge | 1.0: Chimney(3) | ~1: Ridge | 1.0: Chimney(3) | 1.6: Ridge }
 SmokeHole  --> Label("chimney-hole") Split(Z) { ~1: NIL | 0.7: SmokeBox | ~1: NIL }
 SmokeBox   --> Translate(0, -0.15, 0) Extrude(0.55) Split(Y) { ~1: SmokeBox_1 | 0.01: SmokeRoof }
@@ -350,8 +360,24 @@ DormerBand --> Mat("Timber") I("Trim")
 DormerRoof --> Roof(Gable, 42, ridge=Z, overhang=0.18) { Slope: CoverPick | GableEnd: DormerSide }
 
 // ── The yard: slots down each side, each a feature or the meadow; barrels behind the house
-LeftYard   --> Split(Z) { ~1: SlotA | ~1: SlotB | ~1: SlotC }
-RightYard  --> Split(Z) { ~1: SlotD | ~1: SlotE | ~1: SlotF }
+// a side yard: a strip of slots by the house (6 m), a field beyond it; the slots repeat down a deep yard (about 5 m
+// each, at least three), each slot's piece only where it fits
+LeftYard   --> when(scope.x < 1.6): Meadow
+             | when(scope.x > 8): Split(X) { ~1: Field | 6: LeftSlots }
+             | else: LeftSlots
+RightYard  --> when(scope.x < 1.6): Meadow
+             | when(scope.x > 8): Split(X) { 6: RightSlots | ~1: Field }
+             | else: RightSlots
+LeftSlots  --> Repeat(Z, scope.z / max(3, rint(scope.z / 5))) { LeftSlot }
+RightSlots --> Repeat(Z, scope.z / max(3, rint(scope.z / 5))) { RightSlot }
+LeftSlot   --> LeftSlotOf(split.i - 3 * floor(split.i / 3))
+RightSlot  --> RightSlotOf(split.i - 3 * floor(split.i / 3))
+LeftSlotOf(k)  --> when(k == 0): SlotA
+                 | when(k == 1): SlotB
+                 | else: SlotC
+RightSlotOf(k) --> when(k == 0): SlotD
+                 | when(k == 1): SlotE
+                 | else: SlotF
 SlotA      --> 40% Garden | 25% Shrubs | 35% Meadow
 SlotB      --> 30% Woodshed | 25% WoodPile | 25% Haystack | 20% Meadow
 SlotC      --> 35% Pen | 30% Tree | 15% Haystack | 20% Meadow
@@ -359,10 +385,23 @@ SlotD      --> Pick("well") { 55% Well | 45% SlotD2 }
 SlotD2     --> 35% Cart | 35% Garden | 30% Meadow
 SlotE      --> 30% Cart | 30% Tree | 20% Barrels | 20% Meadow
 SlotF      --> 40% Tree | 30% Pen | 30% Shrubs
-BackYard   --> Split(X) { ~1: Meadow | min(2.4, scope.x * 0.3): Barrels | ~1: Meadow }
+BackYard   --> when(scope.z < 1.2): Meadow
+             | when(scope.z < 4): BarrelStrip
+             | else: Split(Z) { 1.8: BarrelStrip | ~1: Field }
+BarrelStrip --> Split(X) { ~1: Meadow | min(2.4, scope.x * 0.3): Barrels | ~1: Meadow }
+
+// A field: cells of about 6 m (as many as fit), each a garden, a pen, a haystack, a tree, a shrub, a woodpile, a cart
+// or meadow
+Field      --> Repeat(X, scope.x / max(1, rint(scope.x / 6))) { FieldCol }
+FieldCol   --> Repeat(Z, scope.z / max(1, rint(scope.z / 6))) { FieldCell }
+FieldCell  --> 32% Meadow | 14% Garden | 12% Pen | 10% Haystack | 14% Tree | 10% Shrubs | 4% WoodPile | 4% Cart
 
 // The meadow: grass and tufts of it (`Grass` a square metre); earth under work places
-Meadow     --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: Tufts }
+// (a big meadow in cells of about 8 m, each its own scatter: one scatter places at most 1,024)
+Meadow     --> when(scope.x * scope.z > 150): Repeat(X, scope.x / max(1, rint(scope.x / 8))) { MeadowCol }
+             | else: MeadowCell
+MeadowCol  --> Repeat(Z, scope.z / max(1, rint(scope.z / 8))) { MeadowCell }
+MeadowCell --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: Tufts }
 GrassSlab  --> Mat("Grass") I("Ground")
 EarthSlab  --> Mat("Earth") I("Ground")
 Tufts      --> Scatter(Top, floor(scope.x * scope.z * Grass)) { Tuft }
@@ -371,10 +410,12 @@ TuftSize   --> 35% Size(0.3, 0.3, 0.3) Translate(-0.15, 0, -0.15) Mat("Tuft") I(
              | 35% Size(0.22, 0.2, 0.22) Translate(-0.11, 0, -0.11) Mat("Tuft") I("Tuft")
              | 30% Size(0.4, 0.38, 0.4) Translate(-0.2, 0, -0.2) Mat("TuftDry") I("Tuft")
 // a feature on earth (or grass) with its meadow round it: centred in its slot, at most the slot's size
-OnEarth(fw, fd, kind) --> Extrude(0.04) Split(Y) { 0.03: EarthSlab | ~1: OnEarth_2(fw, fd, kind) }
+OnEarth(fw, fd, kind) --> when(max(scope.x < fw + 0.3, scope.z < fd + 0.3)): Meadow
+                        | else: Extrude(0.04) Split(Y) { 0.03: EarthSlab | ~1: OnEarth_2(fw, fd, kind) }
 OnEarth_1(fw, fd, kind) --> Split(Z) { ~1: NIL | min(fd, scope.z - 0.2): Feature(kind) | ~1: NIL }
 OnEarth_2(fw, fd, kind) --> Split(X) { ~1: NIL | min(fw, scope.x - 0.2): OnEarth_1(fw, fd, kind) | ~1: NIL }
-OnGrass(fw, fd, kind) --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: OnGrass_2(fw, fd, kind) }
+OnGrass(fw, fd, kind) --> when(max(scope.x < fw + 0.3, scope.z < fd + 0.3)): Meadow
+                        | else: Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: OnGrass_2(fw, fd, kind) }
 OnGrass_1(fw, fd, kind) --> Split(Z) { ~1: NIL | min(fd, scope.z - 0.2): Feature(kind) | ~1: NIL }
 OnGrass_2(fw, fd, kind) --> Split(X) { ~1: NIL | min(fw, scope.x - 0.2): OnGrass_1(fw, fd, kind) | ~1: NIL }
 Garden     --> OnGrass(2.6, 3.6, 0)
@@ -384,8 +425,10 @@ Haystack   --> OnGrass(2.0, 2.0, 3)
 Pen        --> OnEarth(2.8, 3.4, 4)
 Cart       --> OnGrass(1.5, 2.6, 5)
 Well       --> OnGrass(1.5, 1.5, 6)
-Tree       --> OnGrass(0.01, 0.01, 7)
-Shrubs     --> OnGrass(0.01, 0.01, 8)
+Tree       --> when(min(scope.x, scope.z) < 3): Shrubs
+             | else: OnGrass(0.01, 0.01, 7)
+Shrubs     --> when(min(scope.x, scope.z) < 1.6): Meadow
+             | else: OnGrass(0.01, 0.01, 8)
 Barrels    --> OnEarth(1.5, 0.7, 9)
 Feature(kind) --> when(kind == 0): Label("yard-garden") GardenBeds
                 | when(kind == 1): Label("yard-woodshed") ShedBox

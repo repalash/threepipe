@@ -137,3 +137,59 @@ describe('pieces clipped to a face\'s outline', () => {
         expect(Array.from(b.positions)).toEqual(Array.from(a.positions))
     })
 })
+
+describe('the cottage and the house adapt to their lots', () => {
+    const cottage = parseGrammarText(readGrammar('cottage').text)
+    const deriveOf = (g: typeof grammar, seed: number, attrs: Record<string, number>) => {
+        const interp = grammarInterpreter(g)
+        for (const a of g.attrs) interp.setAttr(a.name, attrs[a.name] ?? a.value)
+        interp.seed = seed
+        return interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [attrs.width ?? g.lot![0], 0, attrs.depth ?? g.lot![1]]), 'Lot')
+    }
+    // the building's own pieces (not the yard's: those are inside by their splits)
+    const BUILDING = new Set(['Plinth', 'Infill', 'Timber', 'WallStones', 'LogWall', 'Thatch', 'Shingles', 'Turf', 'Ridge', 'ChimneyStones'])
+
+    test.each([['cottage', 6, 6], ['cottage', 6, 36], ['cottage', 48, 6], ['house', 8, 8], ['house', 8, 48], ['house', 60, 8]] as const)(
+        '%s on %d × %d m: the building stays inside the lot (its eaves inside the fence)', (name, width, depth) => {
+            const g = name === 'cottage' ? cottage : grammar
+            for (let seed = 0; seed < 6; seed++) {
+                for (const t of deriveOf(g, seed, {width, depth}).terminals) {
+                    if (!BUILDING.has(t.mesh_id)) continue
+                    // the scope's corners (its rotation applied) inside the lot, give or take the fence's depth
+                    const [qx, qy, qz, qw] = t.scope.rotation
+                    for (const c of [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]]) {
+                        const v = [c[0] * t.scope.size[0], c[1] * t.scope.size[1], c[2] * t.scope.size[2]]
+                        // q · v (a unit quaternion)
+                        const ix = qw * v[0] + qy * v[2] - qz * v[1], iy = qw * v[1] + qz * v[0] - qx * v[2], iz = qw * v[2] + qx * v[1] - qy * v[0], iw = -qx * v[0] - qy * v[1] - qz * v[2]
+                        const x = t.scope.position[0] + ix * qw + iw * -qx + iy * -qz - iz * -qy
+                        const z = t.scope.position[2] + iz * qw + iw * -qz + ix * -qy - iy * -qx
+                        expect(x, `${t.mesh_id} seed ${seed}`).toBeGreaterThan(-0.15)
+                        expect(x, `${t.mesh_id} seed ${seed}`).toBeLessThan(width + 0.15)
+                        expect(z, `${t.mesh_id} seed ${seed}`).toBeGreaterThan(-0.15)
+                        expect(z, `${t.mesh_id} seed ${seed}`).toBeLessThan(depth + 0.15)
+                    }
+                }
+            }
+        })
+
+    test('a small lot gets the simple plan; a big one every plan, and a yard that fills it', () => {
+        for (let seed = 0; seed < 20; seed++) expect(labelsOf(deriveOf(grammar, seed, {width: 8, depth: 8})).has('plan-rect'), `seed ${seed}`).toBe(true)
+        const plans = new Set<string>()
+        for (let seed = 0; seed < 40; seed++) for (const l of labelsOf(deriveOf(grammar, seed, {width: 40, depth: 32}))) if (l.startsWith('plan-')) plans.add(l)
+        expect([...plans].sort()).toEqual(['plan-L', 'plan-T', 'plan-annex', 'plan-outshut', 'plan-rect'])
+        // the yard's pieces grow with the lot: trees, gardens, pens, haystacks (fields of cells)
+        const yard = (g: typeof grammar, attrs: Record<string, number>) => deriveOf(g, 1, attrs).terminals.filter(t => ['Tree', 'Shrub', 'Haystack', 'Soil'].includes(t.mesh_id)).length
+        expect(yard(grammar, {width: 60, depth: 48})).toBeGreaterThan(4 * yard(grammar, {width: 19, depth: 16}))
+        expect(yard(cottage, {width: 48, depth: 36})).toBeGreaterThan(4 * Math.max(1, yard(cottage, {width: 14, depth: 12})))
+    })
+
+    test('a cottage\'s tall wall is two tiers with a loft beam; a deep narrow cottage turns its ridge back', () => {
+        const beams = (attrs: Record<string, number>) => deriveOf(cottage, 7, attrs).terminals.filter(t => t.mesh_id === 'Timber' && t.scope.size[0] > 2).length
+        // a sill and a plate on each of the four walls; a tall one adds the loft's beam on each
+        expect(beams({WallH: 6}) - beams({WallH: 2.6})).toBe(4)
+        // the ridge's roll along Z on a lot deeper than wide
+        const ridge = deriveOf(cottage, 7, {width: 6, depth: 36}).terminals.filter(t => t.mesh_id === 'Ridge')
+        expect(ridge.length).toBeGreaterThan(0)
+        for (const r of ridge) expect(r.scope.size[2]).toBeGreaterThan(r.scope.size[0])
+    })
+})

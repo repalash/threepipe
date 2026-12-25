@@ -213,6 +213,21 @@
         "Glass": {
             "color": "#1e2428",
             "roughness": 0.12
+        },
+        "Crop": {
+            "color": "#5a8a32",
+            "roughness": 0.8
+        },
+        "Hay": {
+            "catalog": "poly-haven/reed_roof_03",
+            "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat",
+            "scale": 2.5,
+            "rotate": 90,
+            "tint": "#f8e0a0",
+            "color": "#c0a060",
+            "weather": {
+                "vary": 0.3
+            }
         }
     },
     "pieces": {
@@ -373,6 +388,17 @@
             "url": "https://files.threepipe.org/a/70ee005c8a1fec2d/american-elderberry-lod1.glb",
             "fit": "fit",
             "key": "treegen/american-elderberry"
+        },
+        "Soil": {
+            "gen": "bevel",
+            "radius": 0.03,
+            "segments": 2
+        },
+        "Haystack": {
+            "gen": "post",
+            "segments": 20,
+            "taper": 0.75,
+            "bulge": 0.3
         }
     }
 }

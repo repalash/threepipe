@@ -259,33 +259,49 @@ const count = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id =
 const SEEDS = [0, 1, 2, 3, 4]
 
 describe('every slider\'s range derives', () => {
-    // each module at each parameter's min and max (the others at their defaults), and the lot at both mins and both
-    // maxes, on two seeds: no error (a range that a grammar cannot fill is the range's mistake)
+    // each module at each parameter's min and max (the others at their defaults); the lot's four corners (min width
+    // with max depth, …), alone and with each other parameter at its min and its max, and with all of them at their
+    // mins and at their maxes; on three seeds: no error (a range that a grammar cannot fill is the range's mistake),
+    // and each derivation in reasonable time (measured at the largest: under 50 ms)
     test.each(NAMES)('%s', name => {
         const {text, registry} = readGrammar(name)
         const {generator} = grammarModule(text, registry, {name})
         const grammar = parseGrammarText(text)
         const params = generator.params
         const defaults = Object.fromEntries(Object.entries(params).map(([k, p]) => [k, p.default as number]))
+        const others = Object.keys(params).filter(k => k !== 'width' && k !== 'depth')
+        const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => ({
+            width: a ? params.width.max! : params.width.min!, depth: b ? params.depth.max! : params.depth.min!,
+        }))
         const runs: Record<string, number>[] = [
             ...Object.entries(params).flatMap(([k, p]) => [{...defaults, [k]: p.min!}, {...defaults, [k]: p.max!}]),
-            {...defaults, width: params.width.min!, depth: params.depth.min!}, {...defaults, width: params.width.max!, depth: params.depth.max!},
+            ...corners.flatMap(c => [
+                {...defaults, ...c},
+                ...others.flatMap(k => [{...defaults, ...c, [k]: params[k].min!}, {...defaults, ...c, [k]: params[k].max!}]),
+                {...defaults, ...Object.fromEntries(others.map(k => [k, params[k].min!])), ...c},
+                {...defaults, ...Object.fromEntries(others.map(k => [k, params[k].max!])), ...c},
+            ]),
         ]
         const failed: string[] = []
+        let slowest = 0
         for (const ps of runs) {
-            for (const seed of [generator.seed, generator.seed + 1]) {
+            for (const seed of [generator.seed, generator.seed + 1, generator.seed + 2]) {
                 const interp = grammarInterpreter(grammar)
                 for (const a of grammar.attrs) interp.setAttr(a.name, ps[a.name])
                 interp.seed = seed
+                const t = performance.now()
                 try {
                     interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [ps.width, 0, ps.depth]), grammar.root ?? 'Lot')
                 } catch (e) {
                     failed.push(`${JSON.stringify(ps)} seed ${seed}: ${(e as Error).message}`)
                 }
+                slowest = Math.max(slowest, performance.now() - t)
             }
         }
         expect(failed).toEqual([])
-    })
+        // (a generous bound, for a slow machine: a blow-up, not a measurement)
+        expect(slowest).toBeLessThan(2000)
+    }, 120_000)
 })
 
 describe('our grammars', () => {
