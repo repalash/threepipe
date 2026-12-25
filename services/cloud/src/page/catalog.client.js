@@ -1272,8 +1272,15 @@ function playSequence(s) {
         if (start === null) start = t
         const want = (from + Math.floor((t - start) * s.fps / 1000)) % s.n
         if (want !== s.i) {
-            if (!s.frames.has(want) && !s.failed.has(want)) { start = null; from = s.i; pumpFrames(s) } // not decoded yet: wait here
-            else showFrame(want)
+            if (s.frames.has(want) || s.failed.has(want)) showFrame(want)
+            else {
+                // the clock is ahead of what is decoded (it can be past the window: a high fps, slow callbacks): the
+                // furthest frame decoded on the way, frames dropped as a video does, else wait here; the clock goes on
+                // from there, and the window with it
+                const dist = (want - s.i + s.n) % s.n
+                for (let d = dist - 1; d >= 1; d--) if (s.frames.has((s.i + d) % s.n)) { showFrame((s.i + d) % s.n); break }
+                start = null; from = s.i; pumpFrames(s)
+            }
         }
         requestAnimationFrame(tick)
     }
