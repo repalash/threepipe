@@ -93,7 +93,9 @@ const VIEWPORT = [800, 450], SCALE = parseFloat(args.scale), STILL_WIDTH = VIEWP
 const THUMBS = [512, 1024]
 const fps = parseInt(args.fps), substeps = Math.max(1, parseInt(args.substeps))
 const sizes = args['video-sizes'].split(',').map(Number)
-const {chromium} = createRequire(import.meta.url)(path.resolve(args.pw, 'node_modules/playwright'))
+// Playwright of the browser server's version, loaded only to render (a --no-render run needs no browser)
+let playwright
+const chromiumOf = () => (playwright ??= createRequire(import.meta.url)(path.resolve(args.pw, 'node_modules/playwright'))).chromium
 const CLOCK = fs.readFileSync(path.join(import.meta.dirname, 'capture-clock.js'), 'utf8')
 
 // the UI panels the still and video leave out by default: the plugins' panels, the example's info tab, the stats
@@ -107,7 +109,7 @@ async function connect() {
     for (let attempt = 0; attempt < 15; attempt++) {
         try {
             const {wsEndpointPath} = JSON.parse(execFileSync('curl', ['-s', '-m', '5', '-H', 'Host: 127.0.0.1:3145', `http://${base}/json`], {encoding: 'utf8'}))
-            return await chromium.connect(`ws://${base}${wsEndpointPath}`, {headers: {Host: '127.0.0.1:3145'}, timeout: 10_000})
+            return await chromiumOf().connect(`ws://${base}${wsEndpointPath}`, {headers: {Host: '127.0.0.1:3145'}, timeout: 10_000})
         } catch (e) {
             last = e
             await new Promise(resolve => setTimeout(resolve, 2000))
@@ -121,8 +123,8 @@ let pageErrors = []
 async function openBrowser() {
     if (browser) await browser.close().catch(() => {})
     browser = args.browser !== 'launch' ? await connect() :
-        process.platform === 'darwin' ? await chromium.launch({channel: 'chromium', args: ['--use-angle=metal']}) :
-            await chromium.launch({executablePath: args.chromium, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']})
+        process.platform === 'darwin' ? await chromiumOf().launch({channel: 'chromium', args: ['--use-angle=metal']}) :
+            await chromiumOf().launch({executablePath: args.chromium, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']})
     context = await browser.newContext({viewport: {width: VIEWPORT[0], height: VIEWPORT[1]}, deviceScaleFactor: SCALE})
     await context.addInitScript({content: CLOCK})
     page = await context.newPage()
@@ -159,7 +161,7 @@ const orbitTo = (base, angle) => {
     return setCamera({position: [tx + x * c + z * s, py, tz - x * s + z * c], target: base.target})
 }
 /** Waits (real time, at most `seconds`) for the progressive render to converge, as the e2e's screenshots do */
-const converge = seconds => page.evaluate(async most => {
+const converge = seconds => seconds <= 0 ? Promise.resolve() : page.evaluate(async most => {
     const v = window.threeViewers?.[0]
     const progressive = v?.getPlugin?.('ProgressivePlugin')
     const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -315,7 +317,8 @@ async function runStep(step, ctx) {
 
 /** The still: the page (UI as the recipe says) once the progressive render has converged; its files written */
 async function takeStill(dir, recipe, step) {
-    await converge(typeof step?.still === 'object' && step.still.converge ? step.still.converge : parseFloat(args.converge))
+    // {"still": {"converge": 0}}: at once (a loading screen, a prompt), not after the progressive render
+    await converge(typeof step?.still === 'object' && step.still.converge !== undefined ? step.still.converge : parseFloat(args.converge))
     let png = await page.screenshot({type: 'png', caret: 'hide', timeout: 120_000})
     // a larger viewport (an editor's layout) is scaled to the still's size: 1600 px wide
     if ((await sharp(png).metadata()).width > STILL_WIDTH) png = await sharp(png).resize({width: STILL_WIDTH, kernel: 'lanczos3'}).png().toBuffer()
