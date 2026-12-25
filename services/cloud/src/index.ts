@@ -15,6 +15,7 @@ import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
 import {catalogPageRoutes} from './catalogPage'
+import {catalogSeoRoutes} from './catalogSeo'
 import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
@@ -71,6 +72,7 @@ projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
 catalogPageRoutes(app)
+catalogSeoRoutes(app)
 catalogRoutes(app)
 inviteRoutes(app)
 findingRoutes(app)

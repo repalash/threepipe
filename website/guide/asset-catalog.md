@@ -39,7 +39,7 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `texture` | the image | jpg, png, webp, ... |
   | `page` | something you open and use on the web, in a frame, with a link to open it (a game, a demo, an app, a tool, a gallery; tags say which). A site that refuses a frame (`metadata.frame: false`) shows its still and video | html, md |
   | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
-  | `link` | something you read or watch elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`) and a link to it | any (a URL) |
+  | `link` | something you read, watch or download elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo, docs, a tool, a dataset, an asset pack): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`, `type` one of those) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
   `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, `microsoft-rocketbox`, ... (`summary` lists
