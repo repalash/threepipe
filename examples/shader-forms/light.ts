@@ -58,7 +58,7 @@ function prepare(data: Float32Array, width: number, height: number, id: string) 
 export type Environment = keyof typeof lights
 export async function loadEnvironments() {
     const entries = await Promise.all(
-        Object.keys(lights).map(async (id) => [id, await (await getFile('assets/' + id + '.exr')).arrayBuffer()] as const),
+        Object.keys(lights).map(async(id) => [id, await (await getFile('assets/' + id + '.exr')).arrayBuffer()] as const),
     )
     return Object.fromEntries(entries)
 }
