@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
-# deletes, staff removal, findings (s/report/), revoking, the drive (items, folders, signed URLs, links, quota), app sign-in
+# deletes, staff removal, findings (s/report/), the files page's lists, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in
 # (connect), the sample asset catalog and its page, the cache headers and the rate limits. Starts `teeny dev` (port 8787),
 # then again with the rate limits enforced, and stops it at the end.
 # Usage: npm test
@@ -181,6 +181,57 @@ R=$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/findings"); R2=$(curl -s -
 SKL=$(curl -s -X POST $A/api/v1/access-links -H "Authorization: Bearer $TS" -H 'content-type: application/json' -d '{"name":"findings"}' | j "['url']"); SK=$(printf %s "${SKL#*#}" | curl -s --data-binary @- "$A/api/v1/access/key")
 [ "$(code -H "Authorization: Bearer $SK" "$A/api/v1/findings")" = "200" ] && ok "a staff access key lists the findings" || bad "findings with a key"
 [ "$(code "$A/findings")" = "200" ] && [ "$(code "$A/findings/page.js")" = "200" ] && ok "the findings page" || bad "findings page"
+# the files page (src/fileList.ts): the upload folders with what is in them, for staff
+AF="Authorization: Bearer $TS"
+printf '<!doctype html><title>Demo</title>' > $TMP/index.html
+curl -s -o /dev/null -X POST -H "$AF" -F "index.html=@$TMP/index.html" -F "app.js=@$TMP/a.txt" -F "preview.png=@$TMP/a.txt" -F "gone.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-files/"
+curl -s -o /dev/null -X DELETE -H "$AF" "$A/api/v1/uploads/s/$U-files/gone.txt"
+R=$(curl -s -H "$AF" "$A/api/v1/folders"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin)['folders'];f={x['path']:x for x in d};x=f['s/$U-files'];assert x['owner'] and x['created'] and f['s/$U-share']['owner']=='$U' and not any(p.startswith(('a/','d/')) for p in f)" && ok "staff list the upload folders" || bad "files folders: ${R:0:300}"
+R=$(curl -s -H "$AF" "$A/api/v1/folders?limit=1"); N=$(echo "$R" | j "['next']"); R2=$(curl -s -H "$AF" "$A/api/v1/folders?limit=1&after=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$N")"); python3 -c "import json,sys;a=json.loads(sys.argv[1]);b=json.loads(sys.argv[2]);assert len(a['folders'])==1 and len(b['folders'])==1 and a['folders'][0]['path']!=b['folders'][0]['path'] and a['folders'][0]['created']>=b['folders'][0]['created']" "$R" "$R2" && ok "the folders in pages, newest first" || bad "folders pages: ${R:0:200} ${R2:0:200}"
+[ "$(code -H "$AF" "$A/api/v1/folders?after=nonsense")" = "400" ] && ok "folders: a bad after is 400" || bad "folders bad after"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-files"); echo "$R" | python3 -c "import json,sys;s=json.load(sys.stdin)['summary'];assert s['files']==3 and s['entry']=='index.html' and s['thumb']=='preview.png' and s['kinds']==['page']" && ok "what is in a folder, without its deleted file" || bad "files summary: $R"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-files"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);assert [x['path'] for x in d['files']]==['app.js','index.html','preview.png'] and d['next'] is None and d['files'][1]['url'].endswith('/s/$U-files/index.html')" && ok "the files of a folder" || bad "files list: $R"
+# who made an upload (src/uploads.ts madeBy): the access link through which it came, the agent's own headers; files host never sends them
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $SK" -H 'x-upload-agent: Test Agent' -H 'x-upload-session: https://example.com/chat/1' -H 'x-upload-note: the demo %E2%9C%93' -F "index.html=@$TMP/index.html" "$A/api/v1/uploads/s/$U-by/"
+curl -s -o /dev/null -X PUT -H "Authorization: Bearer $SK" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-by/notes.txt"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-by"); echo "$R" | python3 -c "import json,sys;b=json.load(sys.stdin)['summary']['by'];assert len(b)==2 and b[1]=={'link':b[1]['link'],'link_name':'findings','agent':'Test Agent','session':'https://example.com/chat/1'} and b[0]['link_name']=='findings' and 'agent' not in b[0]" && ok "a folder says who made its files" || bad "made by summary: $R"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-by"); echo "$R" | python3 -c "import json,sys;f={x['path']:x for x in json.load(sys.stdin)['files']};assert f['index.html']['by']['note']=='the demo \u2713' and 'note' not in f['notes.txt']['by']" && ok "each file's note" || bad "made by list: $R"
+R=$(curl -s -D - -o /dev/null "$A/_files/s/$U-by/index.html"); echo "$R" | head -1 | grep -q " 200" && ! echo "$R" | grep -qiE "test agent|example.com/chat|findings" && ok "the files host does not send who made it" || bad "files host headers: $R"
+# 250 files: more than one R2 list call gives with the metadata (100 locally), all in one answer
+F=(); for i in $(seq 1 250); do F+=(-F "f$i.txt=@$TMP/a.txt"); done
+curl -s -o /dev/null -X POST -H "$AF" "${F[@]}" "$A/api/v1/uploads/s/$U-many/"
+N1=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-many" | j "['summary']['files']"); N2=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-many" | python3 -c "import json,sys;d=json.load(sys.stdin);print(len({x['path'] for x in d['files']}),d['next'])")
+[ "$N1 $N2" = "250 250 None" ] && ok "a folder of 250 files: all counted and listed" || bad "files of a large folder: $N1 $N2"
+# the a/ files come in pages by id; the local database keeps earlier runs' files, so the check reads to the last page
+echo "$U" > $TMP/asset.txt
+for n in files twin; do curl -s -o /dev/null -X PUT -H "$AF" -H "x-content-sha256: $(sha256sum $TMP/asset.txt | cut -d' ' -f1)" --data-binary @$TMP/asset.txt "$A/api/v1/uploads/a/$U-$n.txt"; done
+# and a folder over a page (1000 files): its summary is of all of them, here the page that sorts last
+R=$(python3 - "$A" "$TS" "$U" <<'PY'
+import hashlib, json, sys, urllib.request
+api, token, run = sys.argv[1:]
+def post(path, body, **headers):
+    return json.load(urllib.request.urlopen(urllib.request.Request(api + path, body, {'Authorization': 'Bearer ' + token, **headers})))
+big = [(f'data/{i:04}.glb', f'{run} {i}'.encode()) for i in range(1100)] + [('viewer/index.html', run.encode())]
+folder = post('/api/v1/uploads/a/', json.dumps({'files': [{'path': n, 'sha256': hashlib.sha256(b).hexdigest(), 'size': len(b)} for n, b in big]}).encode())['path'].rstrip('/')
+for i in range(0, len(big), 400):
+    parts = b''.join(b'--X\r\ncontent-disposition: form-data; name="%s"; filename="f"\r\n\r\n%s\r\n' % (n.encode(), b) for n, b in big[i:i + 400])
+    post(f'/api/v1/uploads/{folder}/', parts + b'--X--\r\n', **{'content-type': 'multipart/form-data; boundary=X'})
+summaries = {}
+ids, entries, after, pages = [], [], '', 0
+while after is not None and pages < 100:
+    r = urllib.request.Request(f'{api}/api/v1/folders?prefix=a&after={after}', headers={'Authorization': 'Bearer ' + token})
+    d = json.load(urllib.request.urlopen(r)); pages += 1
+    ids += [f['path'] for f in d['folders']]; entries += [n for f in d['folders'] for n in f.get('names') or [f['summary']['entry']]]; after = d['next']
+    summaries.update({f['path']: f['summary'] for f in d['folders']})
+print('large', summaries[folder]['files'], summaries[folder]['entry'])
+print('once' if len(set(ids)) == len(ids) and after is None else 'repeated', *entries)
+PY
+)
+echo "$R" | grep -q "^once .*$U-files.txt $U-twin.txt" && ok "staff list the assets, each once over the pages, with both names of the same bytes" || bad "files assets: ${R:0:300}"
+echo "$R" | grep -q "^large 1101 viewer/index.html$" && ok "an a/ folder over a page of the list: the summary of all its files" || bad "large a/ folder: ${R:0:100}"
+[ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/folders") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/summary/s/$U-files") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/list/s/$U-files") $(code "$A/api/v1/folders")" = "403 403 403 401" ] && ok "files: members 403, anonymous 401" || bad "files access"
+[ "$(code -H "$AF" "$A/api/v1/folders/list/s") $(code -H "$AF" "$A/api/v1/folders/list/b/threepipe") $(code -H "$AF" "$A/api/v1/folders/list/d/$U") $(code -H "$AF" "$A/api/v1/folders?prefix=d")" = "400 400 400 400" ] && ok "files: a whole prefix or the drives cannot be listed" || bad "files refusals"
+[ "$(code "$A/files") $(code "$A/files/page.js") $(code "$A/files/page.css")" = "200 200 200" ] && ok "the files page" || bad "files page"
 [ "$(code -X PUT -H "Authorization: Bearer $TOK" -H "x-content-sha256: $SHA" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U.txt")" = "410" ] && ok "a removed a/ cannot be uploaded again -> 410" || bad "a/ over a removal"
 # staff buckets (write-once, content-addressed for e2e)
 BSHA=$(sha256sum $TMP/a.txt | cut -d' ' -f1)
@@ -661,6 +712,83 @@ link_json none; C1=$(cat_post "$TMP/link.json"); link_json isbn; C2=$(cat_post "
   || bad "catalog links: $C0 $C1 $C2 $C3 $(cat "$TMP/cat.out")"
 [ "$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=link" | j "['items'][0]['name'], len(d['items'])")" = "book 1" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/book")" = "200" ] \
   && ok "links: listed by kind=link; deleted" || bad "catalog links: list or delete"
+# images and files (scripts/sample-assets/kind-files.mjs): an image is a picture in a browser image format, several files
+# its other sizes or, with metadata.frames {count, fps}, a sequence's frames in order (more than 100 of them); a file is any
+# format, the extension of its url, and the Worker marks how a browser shows it (metadata.view)
+SI="$S-if"
+imgfile_json() { python3 - "$SI" "$1" > "$TMP/if.json" <<'PY'
+import json, sys
+s, case = sys.argv[1], sys.argv[2]
+F = 'https://files.threepipe.org/a/e2e'
+au = [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}]
+def asset(kind, name, label, files, metadata=None, tags=(), lic='MIT'):
+    return {'kind': kind, 'source': s, 'name': name, 'label': label, 'license': lic, 'authors': au, 'url': files[0]['url'], 'size': sum(f.get('size', 0) for f in files),
+            'tags': ['e2e', *tags], 'status': 'ok', 'commercial': 1, 'attribution': 0 if lic == 'CC0-1.0' else 1, 'metadata': metadata or {},
+            'files': [{**f, 'is_default': i == 0} for i, f in enumerate(files)]}
+frames = [{'format': 'png', 'url': f'{F}/crash/frame_{i:04d}.png', 'size': 1000 + i, 'label': f'frame {i}'} for i in range(1, 113)]
+assets = {
+    'concept': asset('image', 'concept', 'Desert concept', [{'format': 'png', 'url': f'{F}/concept.png', 'size': 3000, 'width': 1774, 'height': 887},
+                                                             {'format': 'webp', 'resolution': '1024', 'url': f'{F}/concept-1024.webp', 'size': 900}], {'width': 1774, 'height': 887}, ['concept-art']),
+    'hud': asset('image', 'hud', 'HUD sketch', [{'format': 'svg', 'url': f'{F}/hud.svg', 'size': 400}], tags=['ui-concept'], lic='CC0-1.0'),
+    'crash': asset('image', 'crash', 'Crash render', frames, {'frames': {'count': 112, 'fps': 24}}, ['render-frame']),
+    'readme': asset('file', 'readme', 'README', [{'format': 'md', 'url': f'{F}/README.md', 'size': 865}], tags=['documentation']),
+    'bundle': asset('file', 'bundle', 'Desert bundle', [{'format': 'zip', 'url': f'{F}/Desert_Highway_v3.zip', 'size': 75451415}], tags=['archive']),
+    'clip': asset('file', 'clip', 'Crash clip', [{'format': 'mp4', 'url': f'{F}/crash.mp4', 'size': 5216248}], tags=['video']),
+    'sound': asset('file', 'sound', 'Crash sound', [{'format': 'mp3', 'url': f'{F}/crash.mp3', 'size': 95204}], tags=['audio']),
+}
+out = list(assets.values())
+if case != 'ok':
+    a = json.loads(json.dumps(assets['concept' if case.startswith('image') else 'crash' if case.startswith('seq') else 'bundle']))
+    if case == 'image-zip': a['files'][0]['format'] = 'zip'; a['files'][0]['url'] = f'{F}/concept.zip'; a['url'] = a['files'][0]['url']
+    if case == 'image-hdr': a['files'][1] = {'format': 'hdr', 'url': f'{F}/concept.hdr', 'is_default': False}
+    if case == 'seq-count': a['metadata']['frames']['count'] = 100
+    if case == 'seq-fps': a['metadata']['frames'] = {'count': 112}
+    if case == 'seq-none': del a['metadata']['frames']  # 112 files without frames: over the 100 of an asset
+    if case == 'seq-order': a['files'][0]['is_default'] = False; a['files'][5]['is_default'] = True; a['url'] = a['files'][5]['url']
+    if case == 'file-format': a['files'][0]['format'] = 'glb'
+    if case == 'file-view': a['metadata']['view'] = 'text'  # a view stored before FILE_VIEWS changed: replaced, not refused
+    if case == 'files-cap':  # five sequences of 1,000 frames: 5,000 files in one write, over its 4,000
+        seq = lambda n: asset('image', f'long{n}', f'Long {n}', [{'format': 'png', 'url': f'{F}/long{n}/f{i:04d}.png'} for i in range(1000)], {'frames': {'count': 1000, 'fps': 24}})
+        out = [seq(n) for n in range(5)]
+        print(json.dumps({'assets': out})); sys.exit()
+    out = [a]
+print(json.dumps({'assets': out}))
+PY
+}
+imgfile_json ok
+[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":7' "$TMP/cat.out" && ok "images and files are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
+for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format files-cap; do
+    imgfile_json $c; C=$(cat_post "$TMP/if.json")
+    [ "$C" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "images and files: $c was written: $C $(cat "$TMP/cat.out")"
+done
+imgfile_json image-zip; cat_post "$TMP/if.json" > /dev/null; grep -q 'format zip: an image is png, jpg' "$TMP/cat.out" && imgfile_json seq-count && cat_post "$TMP/if.json" > /dev/null && grep -q 'metadata.frames.count: the number of frames, its files (112)' "$TMP/cat.out" \
+  && imgfile_json file-format && cat_post "$TMP/if.json" > /dev/null && grep -q "format glb: a file's format is the extension of its url (zip)" "$TMP/cat.out" \
+  && imgfile_json files-cap && cat_post "$TMP/if.json" > /dev/null && grep -q 'assets: 5000 files in one write, at most 4000: split it into several writes' "$TMP/cat.out" \
+  && ok "a wrong image or file is refused, saying what to send (a zip or an hdr as an image; a sequence's count, fps, frames without metadata.frames, its first frame not the default; a file's format not its extension; over 4,000 files in one write)" || bad "images and files: messages: $(cat "$TMP/cat.out")"
+# a file's metadata.view sent (a copy written before FILE_VIEWS changed) is replaced by its format's, not refused
+imgfile_json file-view; [ "$(cat_post "$TMP/if.json")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$SI/bundle" | j "['metadata']['view']")" = "download" ] \
+  && ok "a file's stale metadata.view is replaced by its format's (a zip: download)" || bad "file view replaced: $(cat "$TMP/cat.out")"
+# the panel's data: a sequence's frames in order, its first the default (and its stable link); a file's view
+check "/api/v1/catalog/assets/$SI/crash" "d['kind']=='image' and d['metadata']['frames']=={'count':112,'fps':24} and len(d['files'])==112 and [f['label'] for f in d['files'][:3]]==['frame 1','frame 2','frame 3'] and d['files'][-1]['url'].endswith('frame_0112.png') and d['files'][0]['is_default'] and not any(f['is_default'] for f in d['files'][1:])" "an image sequence: its 112 frames in order, the first the default"
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$A/api/v1/assets/$SI/crash")" = "https://files.threepipe.org/a/e2e/crash/frame_0001.png" ] && ok "a sequence's stable link: its first frame" || bad "sequence stable link: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets/$SI/crash")"
+check "/api/v1/catalog/assets/$SI/concept" "d['metadata']=={'width':1774,'height':887} and [f['format'] for f in d['files']]==['png','webp'] and d['files'][0]['width']==1774" "an image: its size and its other sizes"
+R=$(for n in readme bundle clip sound; do curl -s "$A/api/v1/catalog/assets/$SI/$n" | j "['metadata']['view']"; done | tr '\n' ' ')
+[ "$R" = "markdown download video audio " ] && ok "a file: metadata.view from its format (md markdown, zip download, mp4 video, mp3 audio)" || bad "file views: $R"
+# the filters: kind, search, licence, the card's format and size
+check "/api/v1/catalog/assets?source=$SI&kind=image" "[i['name'] for i in d['items']]==['concept','crash','hud']" "list: kind=image"
+check "/api/v1/catalog/assets?source=$SI&kind=file&order=-size" "[i['name'] for i in d['items']]==['bundle','clip','sound','readme'] and d['items'][0]['files_main'][0]['format']=='zip' and d['items'][0]['size']==75451415" "list: kind=file, by size, a card with its format and size"
+check "/api/v1/catalog/assets?source=$SI&q=crash" "sorted(i['name'] for i in d['items'])==['clip','crash','sound']" "list: q finds images and files by their label"
+check "/api/v1/catalog/assets?source=$SI&tag=render-frame" "[i['name'] for i in d['items']]==['crash']" "list: an image by its tag"
+check "/api/v1/catalog/assets?source=$SI&commercial=1&attribution=0" "[i['name'] for i in d['items']]==['hud']" "list: an image by its licence (CC0)"
+check "/api/v1/catalog/tags?source=$SI&kind=file&order=tag" "[t['tag'] for t in d['items']]==['archive','audio','documentation','e2e','video']" "tags: of the files"
+check "/api/v1/catalog/summary" "d['kinds'].get('image',0)>=3 and d['kinds'].get('file',0)>=4" "summary: images and files counted"
+# what search engines read of an image and a file (src/catalogSeo.ts)
+P1=$(curl -s "$A/catalog?a=$(enc "$SI/concept")"); P2=$(curl -s "$A/catalog?a=$(enc "$SI/bundle")"); P3=$(curl -s "$A/catalog?a=$(enc "$SI/clip")")
+echo "$P1" | grep -q '<title>Desert concept · Image by e2e author · threepipe catalog</title>' && echo "$P1" | grep -q '"@type":"ImageObject"' && echo "$P1" | grep -q '"encodingFormat":"image/png"' \
+  && echo "$P1" | grep -q '<meta property="og:image" content="https://files.threepipe.org/a/e2e/concept.png">' && ! echo "$P1" | grep -q 'live 3D view' \
+  && echo "$P2" | grep -q '"@type":"DataDownload"' && echo "$P2" | grep -q '"encodingFormat":"application/zip"' && echo "$P3" | grep -q '"@type":"VideoObject"' \
+  && ok "catalog SEO: an image is an ImageObject (its own picture the link preview), a zip a DataDownload, an mp4 a VideoObject" || bad "catalog SEO of images and files: $(echo "$P1" | grep -oE '"@type":"[A-Za-z]*"' | head -2)"
+for n in concept hud crash readme bundle clip sound; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
 # each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
 grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
   && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \
@@ -784,7 +912,7 @@ echo "$PA" | grep -q '<title>Small · 3D model by e2e author · threepipe catalo
   && echo "$PD" | grep -q '"@type":"DataCatalog"' && echo "$PD" | grep -q "<link rel=\"canonical\" href=\"$A/catalog\">" \
   && echo "$PD" | grep -q '<meta property="og:image" content="https://files.threepipe.org/p/catalog/og.jpg">' && echo "$PD" | grep -q '<meta property="og:video" content="https://files.threepipe.org/p/catalog/og.mp4">' \
   && [ "$(curl -s "$A/catalog?a=$(enc "$S/nothing-here")" | grep -c '"@type":"DataCatalog"')" = "1" ] \
-  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
+  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/robots.txt" | grep -q "^Disallow: /files$" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
   && curl -s "$A/sitemaps/catalog-0.xml" | grep -q "<loc>$A/catalog?a=$S%2Fsmall</loc>" && [ "$(code "$A/sitemaps/catalog-5000.xml")" = "404" ] \
   && ok "catalog SEO: an asset's title, Open Graph and JSON-LD; the catalog's; robots.txt and the sitemap" || bad "catalog SEO: $(echo "$PA" | grep -oE '<title>[^<]*' | head -1)"
 # an asset whose doc isn't text (metadata is free JSON) still has its page; a compound licence gives no one licence URL

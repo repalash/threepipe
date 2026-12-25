@@ -312,7 +312,8 @@ const RESTART_EVERY = 100
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
  * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
  * (the model its preview_on link names), from a fixed view. No renderer for a texture or a page yet:
- * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
+ * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them. Nor for an image
+ * (its previews are resized copies of itself, build-catalog.mjs) or a file (its card shows its format), never rendered.
  */
 const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation'}
 const renderKind = row => RENDERERS[row.kind]

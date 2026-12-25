@@ -50,6 +50,20 @@ describe('texture generators', () => {
         expect(wrap).toBeLessThanOrEqual(inner * 2 + n * 6)
     })
 
+    test('hexagons: continue across their left and right edges, shades too', async() => {
+        const mod = await load('texture-hexagons')
+        // strong shades: a hexagon cut by the edge would show two of them
+        const t = textureOf(run(mod, {...defaults(mod, 128), variation: 0.5}))
+        const {data, width: n} = t.image
+        const at = (x: number, y: number) => (y * n + x) * 4
+        let wrap = 0, inner = 0
+        for (let y = 0; y < n; y++) for (let c = 0; c < 3; c++) {
+            wrap += Math.abs(data[at(n - 1, y) + c] - data[at(0, y) + c])
+            inner += Math.abs(data[at(n / 2 - 1, y) + c] - data[at(n / 2, y) + c])
+        }
+        expect(wrap).toBeLessThanOrEqual(inner * 2 + n * 3)
+    })
+
     test('the seed changes a noise texture; the parameters change it', async() => {
         const mod = await load('texture-noise')
         const params = defaults(mod)
