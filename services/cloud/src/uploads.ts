@@ -28,19 +28,30 @@ export function contentTypeFor(path: string, given?: string | null): string {
     return MIME[ext] || (type && !type.startsWith('application/octet-stream') && !type.startsWith('application/x-www-form-urlencoded') ? type : 'application/octet-stream')
 }
 
+const decoded = (v?: string) => {
+    if (!v) return v
+    try { return decodeURIComponent(v) } catch { return v } // a % that is not an escape: the value as sent
+}
+/** `v` cut to at most `bytes` bytes of UTF-8, at a character's end */
+const cut = (v: string, bytes: number) => {
+    const b = new TextEncoder().encode(v)
+    return b.length <= bytes ? v : new TextDecoder().decode(b.slice(0, bytes)).replace(/\uFFFD+$/, '')
+}
+
 /**
  * Who made an upload, on its R2 object with the owner: the access link it came through (id and name) and what the
  * uploader says of itself in the optional headers x-upload-agent (e.g. "Claude Code, Opus 5.5"), x-upload-session (the
  * chat or transcript, a link or an id) and x-upload-note. Staff see it on /files; the files host never sends it.
- * Each value is cut to fit R2's 2 KB of custom metadata.
+ * A value may be percent-encoded (a header holds Latin-1 only; npm run cloud:upload encodes them all), and is cut to fit
+ * R2's 2 KB of custom metadata.
  */
 export function madeBy(c: Context<CloudEnv>, user: CloudUser): Record<string, string> {
     const out: Record<string, string> = {}
     if (user.link) out.link = user.link
-    if (user.linkName) out.link_name = user.linkName.slice(0, 120)
+    if (user.linkName) out.link_name = cut(user.linkName, 160)
     for (const k of ['agent', 'session', 'note'] as const) {
-        const v = c.req.header('x-upload-' + k)?.trim()
-        if (v) out[k] = v.slice(0, k === 'agent' ? 120 : 400)
+        const v = decoded(c.req.header('x-upload-' + k))?.trim()
+        if (v) out[k] = cut(v, k === 'agent' ? 160 : 600)
     }
     return out
 }

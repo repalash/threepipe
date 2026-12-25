@@ -54,13 +54,13 @@ const api = (env.TP_CLOUD_API || 'https://cloud.threepipe.org').replace(/\/+$/, 
 const key = env.TP_CLOUD_KEY
 // who made the upload, kept with each file and shown to staff on /files (services/cloud/src/uploads.ts madeBy):
 // TP_UPLOAD_AGENT, TP_UPLOAD_SESSION (a link to the chat or transcript), TP_UPLOAD_NOTE; in Claude Code the agent and
-// the session link by default
+// the session link by default. Percent-encoded: a header value is Latin-1 only, a note may be any text
 const bridge = process.env.CLAUDE_CODE_BRIDGE_SESSION_ID
 const by = Object.fromEntries(Object.entries({
     'x-upload-agent': process.env.TP_UPLOAD_AGENT || process.env.AI_AGENT,
     'x-upload-session': process.env.TP_UPLOAD_SESSION || (bridge ? 'https://claude.ai/code/' + bridge : undefined),
     'x-upload-note': process.env.TP_UPLOAD_NOTE,
-}).filter(([, v]) => v))
+}).filter(([, v]) => v).map(([k, v]) => [k, encodeURIComponent(v)]))
 
 let files // [{local, remote, content?}]
 let drive // drive:/<folder>: {folder, name}, and the item's id once made
