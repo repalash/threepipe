@@ -1,7 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {authorsProblem, CATALOG_KINDS, fileView, FRAMES_MAX, generatorProblem, httpUrl, kindFilesProblem, metadataUrlProblem, normTag, pickFile, spdxLicense, tagProblem} from '../src/catalogRules.ts'
-import {CATALOG_KINDS as SCRIPT_KINDS, assetProblems} from '../../../scripts/sample-assets/catalog-tables.mjs'
+import {CATALOG_KINDS as SCRIPT_KINDS, assetProblems, toAsset, writeBatches} from '../../../scripts/sample-assets/catalog-tables.mjs'
+import fs from 'node:fs'
+import {FILE_VIEWS as SHARED_VIEWS, IMAGE_FORMATS as SHARED_IMAGES} from '../../../scripts/sample-assets/kind-files.mjs'
 
 test('normTag: trimmed, one space, lower case, NFC', () => {
     assert.equal(normTag('  Pedestrian   crossing '), 'pedestrian crossing')
@@ -138,9 +140,9 @@ test('kindFilesProblem and fileView: a file is any format, the extension of its 
     assert.equal(kindFilesProblem('file', [{format: 'bin', url: 'https://example.com/download', is_default: true}], {}), '') // no extension: any format
     assert.match(kindFilesProblem('file', file('bundle.zip', 'glb'), {}), /format glb: a file's format is the extension of its url \(zip\)/)
     assert.match(kindFilesProblem('file', [{format: 'zip', map_urls: {a: 'https://x/a.zip'}, is_default: true}], {}), /a download with its url/)
-    // metadata.view comes from the format: a sent one must be that one
+    // metadata.view comes from the format: one sent is not checked (a write replaces it), so a stale one doesn't refuse a row
     assert.equal(kindFilesProblem('file', file('crash.mp4'), {view: 'video'}), '')
-    assert.match(kindFilesProblem('file', file('bundle.zip'), {view: 'text'}), /metadata.view: download for zip/)
+    assert.equal(kindFilesProblem('file', file('bundle.zip'), {view: 'text'}), '')
     assert.deepEqual(['md', 'py', 'html', 'svg', 'json', 'pdf', 'mp4', 'webm', 'mp3', 'wav', 'zip', 'blend', 'psd', undefined].map(fileView),
         ['markdown', 'text', 'text', 'text', 'text', 'pdf', 'video', 'video', 'audio', 'audio', 'download', 'download', 'download', 'download'])
 })
@@ -155,4 +157,31 @@ test('assetProblems (the catalog scripts): an image sequence of 112 frames, a fi
     const zip = [{format: 'zip', url: 'https://files.threepipe.org/a/x/b.zip', is_default: true}]
     assert.deepEqual(assetProblems({...base, kind: 'file', url: zip[0].url, files: zip}), [])
     assert.ok(assetProblems({...base, kind: 'image', url: zip[0].url, files: zip}).some(x => /format zip: an image/.test(x)))
+})
+
+test('toAsset (the catalog scripts): a file\'s stored metadata.view is replaced by its format\'s', () => {
+    const row = {kind: 'file', source: 'e2e', name: 'b', label: 'B', url: 'https://files.threepipe.org/a/x/b.zip', license: 'MIT', tags: '[]',
+        metadata: JSON.stringify({view: 'text', files: [{default: true, format: 'zip', url: 'https://files.threepipe.org/a/x/b.zip'}]})}
+    const {asset, problems} = toAsset(row)
+    assert.deepEqual(problems, [])
+    assert.equal(asset.metadata.view, 'download')
+})
+
+test('the /catalog page\'s copies of IMAGE_FORMATS and FILE_VIEWS are kind-files.mjs\'s (it is a plain script: it keeps its own)', () => {
+    const page = fs.readFileSync(new URL('../src/page/catalog.client.js', import.meta.url), 'utf8')
+    const images = /^const IMAGE_FORMATS = new Set\((\[[^\]]*\])\)$/m.exec(page)
+    const views = /^const FILE_VIEWS = (\{[\s\S]*?\n\})$/m.exec(page)
+    assert.ok(images && views, 'the page declares IMAGE_FORMATS and FILE_VIEWS as before')
+    // the literals only: arrays and an object of arrays of strings
+    const value = text => new Function('return (' + text + ')')()
+    assert.deepEqual([...value(images[1])].sort(), [...SHARED_IMAGES].sort())
+    assert.deepEqual(value(views[1]), SHARED_VIEWS)
+})
+
+test('writeBatches (the catalog scripts): a request of at most 4,000 files, as the Worker takes', () => {
+    const seq = n => ({source: 'e2e', name: 'long' + n, files: Array.from({length: 1000}, () => ({})), tags: [], parts: []})
+    const batches = writeBatches([0, 1, 2, 3, 4, 5, 6].map(seq))
+    assert.deepEqual(batches.map(b => b.reduce((t, a) => t + a.files.length, 0)), [3000, 3000, 1000]) // 800 statements: 3 a request
+    const small = Array.from({length: 100}, (_, n) => ({source: 'e2e', name: 's' + n, files: Array.from({length: 45}, () => ({})), tags: [], parts: []}))
+    assert.ok(writeBatches(small).every(b => b.reduce((t, a) => t + a.files.length, 0) <= 4000))
 })

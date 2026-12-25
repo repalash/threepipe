@@ -54,7 +54,8 @@ const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v)
  * What is wrong with the files of an asset of the kind `image` or `file`, or '' (any other kind: ''). `files` in the order
  * sent ({format, url, map_urls?, is_default, ...}), `metadata` the asset's. An image: each file a url in an
  * image format; metadata.frames {count, fps} makes them a sequence, count its number of files. A file: each one a url,
- * its format the url's extension (when it has one); metadata.view, when sent, the one its default file's format gives.
+ * its format the url's extension (when it has one). A file's metadata.view is not checked: a write replaces it with the one
+ * its default file's format gives (fileView), so a row exported before FILE_VIEWS changed is written again as it is.
  */
 export function kindFilesProblem(kind, files, metadata) {
     const m = isObject(metadata) ? metadata : {}
@@ -81,8 +82,6 @@ export function kindFilesProblem(kind, files, metadata) {
             const ext = urlExtension(f.url)
             if (ext && !sameFormat(f.format, ext)) return `files[${i}]: format ${f.format}: a file's format is the extension of its url (${ext})`
         }
-        const def = files.find(f => f.is_default) ?? files[0]
-        if (m.view !== undefined && m.view !== fileView(def?.format)) return `metadata.view: ${fileView(def?.format)} for ${def?.format} (it comes from the default file's format: leave it out)`
         return ''
     }
     return ''
