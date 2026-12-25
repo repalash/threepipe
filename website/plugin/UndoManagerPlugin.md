@@ -118,17 +118,23 @@ An `undo` or `redo` may take time and return a promise, like a step that loads a
 
 - `undoManager.pending`: how many steps are still running or waiting. A step that is done when it returns never counts. The change listeners get the `'pending'` action each time it changes (skip it in a listener that treats every event as a change of the history, like a dirty flag).
 - `await undoManager.settled()`: waits until they are all done, for code that reads the state right after `undo()` or `redo()`.
+- `undoManager.execute(command)`: records a step and runs it now, as its first `redo`, in the same queue: a slow change itself (not only its undo and redo) waits for the steps before it and counts in `pending`. `performAction` and `record` run the change outside the queue, and record it once it is done.
 - `undoManager.addChangeListener(e => ...)`: told of each `record`, `undo`, `redo`, `replace`, `reset`, `limit`, `enabled`, `pending` and `remove` (the type is `JSUndoManagerChangeEvent`).
 
-While a step is still running after `busyToastDelay` ms (300), the plugin shows a toast in the viewer's container: "Undoing…" or "Redoing…", with how many more wait after it ("Undoing… (1 more waiting)"). It closes when they are done. The toast goes through `viewer.dialog.toast` with `source: 'UndoManagerPlugin'`, so an app that wraps `toast` can change or hide it (see [Dialogs and toasts](../guide/viewer-api#dialogs-and-toasts)).
+While a step is still running after `busyToastDelay` ms (300), the plugin shows a toast in the viewer's container: "Undoing…", "Redoing…", or "Working…" for a step that `execute()` runs, with how many more wait after it ("Undoing… (1 more waiting)"). It closes when they are done. The toast goes through `viewer.dialog.toast` with `source: 'UndoManagerPlugin'`, so an app that wraps `toast` can change or hide it (see [Dialogs and toasts](../guide/viewer-api#dialogs-and-toasts)).
 
 ```typescript
 undoPlugin.busyToast = false // no toast
 undoPlugin.busyToastDelay = 1000 // only for steps that take more than 1 s
 
+const um = undoPlugin.undoManager!
+um.execute({ // a change that takes time, like loading a file: it runs now, or after the steps still running
+    redo: async() => { await loadModel(); },
+    undo: async() => { removeModel(); },
+})
 undoPlugin.undo()
 undoPlugin.undo() // runs after the first one
-await undoPlugin.undoManager?.settled() // both are done
+await um.settled() // all of them are done
 ```
 
 The [Undo Manager Plugin example](https://threepipe.org/examples/#undo-manager-plugin/) shows the stack, `pending`, `settled()`, the toast and every event while slow and fast steps are undone and redone.

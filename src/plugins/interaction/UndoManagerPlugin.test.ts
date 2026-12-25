@@ -204,6 +204,28 @@ describe('UndoManagerPlugin busy toast', () => {
         plugin.onRemove(viewer)
     })
 
+    it('says "Working…" for a slow step that execute() runs, and keeps "Undoing…" when a sync step is recorded meanwhile', async() => {
+        const {um, open, plugin, viewer} = added()
+        let finish!: () => void
+        um.execute({undo: () => undefined, redo: () => new Promise<void>(r => { finish = r })})
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        expect(open).toEqual(['Working…'])
+        finish()
+        await um.settled()
+        expect(open).toEqual([])
+        const step = slowStep(um)
+        plugin.undo()
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        expect(open).toEqual(['Undoing…'])
+        um.record({undo: () => undefined, redo: () => undefined}) // a sync step: it does not run in the queue
+        await Promise.resolve()
+        expect(open).toEqual(['Undoing…'])
+        step.finish()
+        await um.settled()
+        expect(open).toEqual([])
+        plugin.onRemove(viewer)
+    })
+
     it('busyToast = false shows none; onRemove closes an open one', async() => {
         const {um, toast, open, plugin, viewer} = added()
         plugin.busyToast = false

@@ -1,6 +1,7 @@
 import {
     _testFinish,
     _testStart,
+    Color,
     htmlDialogWrapper,
     IDialogToast,
     JSUndoManagerChangeEvent,
@@ -17,15 +18,18 @@ const viewer = new ThreeViewer({
     plugins: [LoadingScreenPlugin, UndoManagerPlugin],
 })
 
-/** A step of the example: the background color it sets, and what its undo or redo is doing now */
+type Kind = 'change' | 'undo' | 'redo'
+
+/** A step of the example: the background color it sets, and what it is doing now */
 interface Step {
     id: number
     uid: string
-    from: string
+    from: string // the color before it: read when the change runs, after the steps before it
     to: string
     slow: number // seconds; 0 for a fast step
-    status: '' | 'undo' | 'redo' | 'waiting undo' | 'waiting redo'
+    status: '' | Kind | `waiting ${Kind}`
     since: number
+    done: boolean // the change has run once
     justRan: boolean
 }
 
@@ -60,7 +64,7 @@ async function init() {
     const steps = new Map<string, Step>()
     const stepOf = (command?: JSUndoManagerCommand) => command && steps.get((command as {uid?: string}).uid ?? '')
     const background = () => '#' + (viewer.scene.backgroundColor?.getHexString() ?? 'ffffff')
-    const setBackground = (color: string) => viewer.scene.setBackgroundColor(color)
+    const setBackground = (color: string | Color) => viewer.scene.setBackgroundColor(color)
     const params = {slow: 1.5}
 
     // a step that ran in this tick: the undo or redo event that comes right after it is not one that waits
@@ -70,47 +74,67 @@ async function init() {
     }
     const newStep = (slow: number): Step => {
         const id = nextId++
-        const step: Step = {id, uid: 'example-step-' + id, from: background(), to: colors[nextColor++ % colors.length], slow, status: '', since: 0, justRan: false}
+        const step: Step = {id, uid: 'example-step-' + id, from: '', to: colors[nextColor++ % colors.length], slow, status: '', since: 0, done: false, justRan: false}
         steps.set(step.uid, step)
         return step
     }
+    // the change runs as the step's first redo: the next ones are its redos
+    const kindOf = (step: Step, kind: 'undo' | 'redo'): Kind => {
+        if (kind === 'undo') return 'undo'
+        if (step.done) return 'redo'
+        step.done = true
+        step.from = background()
+        return 'change'
+    }
 
-    // A slow step: its undo and redo take `slow` seconds, then set the color, like a step that loads a file or waits
-    // for a frame. They return a promise, so the manager runs them one after the other.
-    const runSlow = async(step: Step, kind: 'undo' | 'redo', color: string) => {
+    // A slow step: the change, its undo and its redo each take `slow` seconds, fading the background to its color, like
+    // a step that loads a file or waits for frames. They return a promise, so the manager runs them one after the other.
+    const runSlow = async(step: Step, which: 'undo' | 'redo') => {
+        const kind = kindOf(step, which)
+        const color = kind === 'undo' ? step.from : step.to
         ran(step)
         step.status = kind
         step.since = performance.now()
-        log(`#${step.id} ${kind} starts`, 'step')
+        log(`#${step.id} ${kind} starts: ${background()} → ${color} in ${step.slow} s`, 'step')
         update()
-        await new Promise(resolve => setTimeout(resolve, step.slow * 1000))
+        const from = viewer.scene.backgroundColor?.clone() ?? new Color('#ffffff')
+        const to = new Color(color)
+        await new Promise<void>(resolve => {
+            const frame = () => {
+                const t = Math.min(1, (performance.now() - step.since) / (step.slow * 1000))
+                setBackground(from.clone().lerp(to, t))
+                if (t < 1) requestAnimationFrame(frame)
+                else resolve()
+            }
+            requestAnimationFrame(frame)
+        })
         setBackground(color)
         step.status = ''
         log(`#${step.id} ${kind} ends after ${((performance.now() - step.since) / 1000).toFixed(2)} s, background ${color}`, 'step')
         update()
     }
-    const slowChange = async() => {
+    // undoManager.execute() records the step and runs it as its first redo, in the queue: after the steps still
+    // running, and counted in pending while it runs
+    const slowChange = () => {
         const step = newStep(params.slow)
-        log(`slow change #${step.id}: ${step.from} → ${step.to}`, 'user')
-        // performAction runs the action now and records its undo and redo
-        await plugin.performAction(undefined, () => {
-            setBackground(step.to)
-            return {undo: () => runSlow(step, 'undo', step.from), redo: () => runSlow(step, 'redo', step.to)}
-        }, [], step.uid)
+        log(`slow change #${step.id} (to ${step.to}, ${step.slow} s)`, 'user')
+        manager.execute({uid: step.uid, undo: () => runSlow(step, 'undo'), redo: () => runSlow(step, 'redo')} as JSUndoManagerCommand)
     }
-    // A fast step: its undo and redo are done when they return (no promise), so they never count as pending
+    // A fast step: its change, undo and redo are done when they return (no promise), so it counts as pending only
+    // while it waits behind a slow one
     const fastChange = () => {
         const step = newStep(0)
-        log(`fast change #${step.id}: ${step.from} → ${step.to}`, 'user')
-        setBackground(step.to)
-        const once = (kind: 'undo' | 'redo', color: string) => () => {
+        log(`fast change #${step.id} (to ${step.to})`, 'user')
+        const once = (which: 'undo' | 'redo') => () => {
+            const kind = kindOf(step, which)
+            const color = kind === 'undo' ? step.from : step.to
             ran(step)
             step.status = ''
             setBackground(color)
             log(`#${step.id} ${kind} runs, done at once, background ${color}`, 'step')
             update()
         }
-        manager.record({uid: step.uid, undo: once('undo', step.from), redo: once('redo', step.to)} as JSUndoManagerCommand)
+        manager.execute({uid: step.uid, undo: once('undo'), redo: once('redo')} as JSUndoManagerCommand)
     }
 
     // ---- what the manager says ----
@@ -138,8 +162,11 @@ async function init() {
             if (manager.pending) watchSettled()
         } else {
             log(`event ${e.action}${step ? ' #' + step.id : ''} (pointer ${manager.sp}, size ${manager.stack.length})`, 'event')
-            // an undo or redo of a step that is not running yet waits behind the one running
-            if ((e.action === 'undo' || e.action === 'redo') && step && !step.status && !step.justRan) step.status = `waiting ${e.action}`
+            // a change, undo or redo of a step that is not running yet waits behind the one running
+            if (step && !step.status && !step.justRan) {
+                if (e.action === 'record') step.status = 'waiting change'
+                else if (e.action === 'undo' || e.action === 'redo') step.status = `waiting ${e.action}`
+            }
         }
         update()
     })
@@ -151,7 +178,7 @@ async function init() {
     const stack = document.getElementById('undo-stack')!
     const card = createExampleCard(viewer, {
         description: [
-            'Make two slow changes, then Undo twice: the second undo waits for the first, and after 0.3 s a toast says "Undoing… (1 more waiting)". A slow step\'s undo and redo take a while, like a step that loads a file.',
+            'A slow change fades the background to a new color in 1.5 s, like a step that loads a file; so do its undo and redo. Make two slow changes, then Undo twice: each step waits for the one before it, and after 0.3 s a toast says what runs ("Working…", "Undoing… (1 more waiting)").',
             'The panel on the right shows the undo stack and every event of the manager. A fast change is undone at once, with no toast.',
         ],
         actions: [
@@ -217,9 +244,9 @@ async function init() {
                 li.classList.toggle('undone', i > manager.sp)
                 const badge = document.createElement('span')
                 badge.className = 'badge'
-                if (step?.status === 'undo' || step?.status === 'redo') {
+                if (step?.status === 'change' || step?.status === 'undo' || step?.status === 'redo') {
                     badge.classList.add('running')
-                    badge.textContent = `${step.status} ${((performance.now() - step.since) / 1000).toFixed(1)} s`
+                    badge.textContent = `${step.status} ${((performance.now() - step.since) / 1000).toFixed(1)} / ${step.slow} s`
                 } else if (step?.status) {
                     badge.classList.add('waiting')
                     badge.textContent = step.status
@@ -233,7 +260,7 @@ async function init() {
     }
     // the time of the running steps
     setInterval(() => {
-        if ([...steps.values()].some(s => s.status === 'undo' || s.status === 'redo')) update()
+        if ([...steps.values()].some(s => s.status === 'change' || s.status === 'undo' || s.status === 'redo')) update()
     }, 100)
 
     setBackground('#ffffff')
