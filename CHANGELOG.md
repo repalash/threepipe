@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `IMaterial.dispose(force?)` is now forwarded by all core material classes and `FSShadowMaterial`, so `userData.disposeOnIdle = false` is honored when disposing with `force: false` (e.g. shadow map bake materials no longer recompile every frame).
+
 ### Added
 
 - [`HotspotUVPlugin`](https://threepipe.org/plugin/HotspotUVPlugin.html): automatic UV mapping for hotspot textures (an atlas of rectangles, each a panel with finished edges on all four sides). Every flat island of a mesh is mapped to the rectangle of the layout that matches its aspect ratio and world size best, so blockout geometry gets edge detail on every face without unwrapping, baking or unique textures. The layout (rectangles from the top left of the image, `worldSize`, `padding`, `rotate`) is saved on the material in `userData.hotspotLayout` (`setLayout`); `apply(object)`, Apply to selected and Apply to all map the triangles of the materials that have one, in place, with undo, measured with the mesh's world transform. Settings: island angle, orientation (`world`: up on walls is the world up, or `fit`), random rotation, seed, aspect tolerance. `hotspotUV(geometry, layout, options)` is the mapping as a function that returns a new geometry (also in Node.js): vertices on island borders are split, the other attributes, groups and triangle order are kept and tangents are computed again. Method of the HotSpot tool of DreamUV (CC0). Ready made layouts (`hotspotLayoutPresets`: `basic`, `large-panels`, `fine`, `trims-and-panels`, the Layout dropdown) with Download guide image (a PNG of the rectangles with lines between them, to paint over or to give to an image model) and Download layout (JSON); `generateHotspotLayout` makes new ones (power-of-two aspect ratios, trim rows at the top, strip rows at the bottom, seeded) and `hotspotGuideSVG` draws any layout. Example `hotspot-uv-plugin`, with the layouts, their downloads and a view of which rectangle each face got

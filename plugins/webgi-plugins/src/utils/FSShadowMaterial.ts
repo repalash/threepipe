@@ -47,6 +47,11 @@ gl_FragColor = packDepthToRGBA(mix(last, shadow, opacity));
         return super.customProgramCacheKey()
     }
 
+    dispose(force = true): void {
+        if (!force && (this.userData as any)?.disposeOnIdle === false) return
+        super.dispose()
+    }
+
     toJSON(): any {
         throw new Error('Method not supported for this material.')
     }
