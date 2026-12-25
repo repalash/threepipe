@@ -112,7 +112,7 @@ Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any 
 
 ## What is uploaded (staff)
 
-People browse the files host on ${api}/files. \`GET ${api}/api/v1/folders\` lists every \`s\`, \`p\` and \`b\` folder, the newest first (\`?prefix=a\`: the \`a\` files and folders, in pages: \`&after=<next>\`), \`GET ${api}/api/v1/folders/summary/<prefix>/<folder>\` says what is in one (files, size, kinds, the file to open, a picture), \`GET ${api}/api/v1/folders/list/<prefix>/<folder>\` lists its files.
+People browse the files host on ${api}/files. \`GET ${api}/api/v1/folders\` lists the \`s\`, \`p\` and \`b\` folders, the newest first, in pages (\`?after=<next>\`) (\`?prefix=a\`: the \`a\` files and folders, in pages: \`&after=<next>\`), \`GET ${api}/api/v1/folders/summary/<prefix>/<folder>\` says what is in one (files, size, kinds, the file to open, a picture), \`GET ${api}/api/v1/folders/list/<prefix>/<folder>\` lists its files.
 
 ## Drive
 

@@ -129,7 +129,7 @@ export function catalogSeoRoutes(app: Hono<CloudEnv>) {
     app.get('/robots.txt', c => {
         const origin = new URL(c.req.url).origin
         return c.text(['User-agent: *', 'Allow: /catalog', 'Disallow: /api/', 'Disallow: /drive', 'Disallow: /account', 'Disallow: /reports',
-            'Disallow: /findings', 'Disallow: /invite', 'Disallow: /connect', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n'), 200, CACHED)
+            'Disallow: /findings', 'Disallow: /files', 'Disallow: /invite', 'Disallow: /connect', '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n'), 200, CACHED)
     })
     // the index: one file per 10,000 assets (one read: the count)
     app.get('/sitemap.xml', async c => {
