@@ -18,8 +18,9 @@ import {FileKind, FolderSummary, kindOf, ListedFile, summarize} from './folderSu
  * (Not /api/v1/files: that is teenybase's own route for the files of a table's rows.)
  */
 
-/** R2 list calls (1000 files each at most) of one summary: a build of all the examples has thousands of files. */
-const SUMMARY_LISTS_MAX = 10
+/** Files read for one summary (a build of all the examples has thousands), and for a page of a list. */
+const SUMMARY_FILES_MAX = 10_000
+const PAGE_FILES = 1000
 
 interface FolderFile extends ListedFile {url: string, kind: FileKind}
 
@@ -41,16 +42,25 @@ function folderParam(c: Context<CloudEnv>): string {
 const live = (objects: R2Object[], prefix: string): ListedFile[] => objects.filter(o => !o.customMetadata?.deleted)
     .map(o => ({path: o.key.slice(prefix.length), size: o.size, uploaded: o.uploaded.toISOString()}))
 
-async function folderSummary(bucket: R2Bucket, folder: string): Promise<FolderSummary | null> {
-    const prefix = folder + '/', files: ListedFile[] = []
-    let cursor: string | undefined
-    for (let i = 0; i < SUMMARY_LISTS_MAX; i++) {
-        const page = await bucket.list({prefix, cursor, include: ['customMetadata']})
-        files.push(...live(page.objects, prefix))
-        cursor = page.truncated ? page.cursor : undefined
-        if (!cursor) break
+/**
+ * The objects of a prefix, `max` or a few more, and the cursor of the next ones. One R2 list call gives 1000 at most, and
+ * fewer with the custom metadata (100 in local dev): it is asked again until there are enough.
+ */
+async function listObjects(bucket: R2Bucket, options: {prefix: string, cursor?: string, startAfter?: string}, max: number) {
+    const objects: R2Object[] = []
+    let next: typeof options | undefined = options
+    while (next && objects.length < max) {
+        const page: R2Objects = await bucket.list({...next, include: ['customMetadata']})
+        for (const o of page.objects) objects.push(o)
+        next = page.truncated ? {prefix: options.prefix, cursor: page.cursor} : undefined
     }
-    return summarize(files, !!cursor) ?? null
+    return {objects, cursor: next?.cursor}
+}
+
+async function folderSummary(bucket: R2Bucket, folder: string): Promise<FolderSummary | null> {
+    const prefix = folder + '/'
+    const {objects, cursor} = await listObjects(bucket, {prefix}, SUMMARY_FILES_MAX)
+    return summarize(live(objects, prefix), !!cursor) ?? null
 }
 
 /**
@@ -59,19 +69,19 @@ async function folderSummary(bucket: R2Bucket, folder: string): Promise<FolderSu
  */
 async function assetFolders(bucket: R2Bucket, after: string) {
     // '0' is the character after '/': the next key that is not in the folder `after`
-    const page = await bucket.list({prefix: 'a/', ...after ? {startAfter: `a/${after}0`} : {}, include: ['customMetadata']})
+    const {objects, cursor} = await listObjects(bucket, {prefix: 'a/', ...after ? {startAfter: `a/${after}0`} : {}}, PAGE_FILES)
     const groups = new Map<string, R2Object[]>()
-    for (const o of page.objects) {
+    for (const o of objects) {
         const id = o.key.split('/')[1]
         if (!groups.has(id)) groups.set(id, [])
         groups.get(id)!.push(o)
     }
     const ids = [...groups.keys()]
-    const cut = page.truncated && ids.length > 1
+    const cut = !!cursor && ids.length > 1
     if (cut) ids.pop()
     return {
-        folders: ids.map(id => ({path: `a/${id}`, summary: summarize(live(groups.get(id)!, `a/${id}/`), page.truncated && !cut)})).filter(f => f.summary),
-        next: page.truncated ? ids[ids.length - 1] : null,
+        folders: ids.map(id => ({path: `a/${id}`, summary: summarize(live(groups.get(id)!, `a/${id}/`), !!cursor && !cut)})).filter(f => f.summary),
+        next: cursor ? ids[ids.length - 1] : null,
     }
 }
 
@@ -101,8 +111,8 @@ export function fileListRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/folders/list/:path{.+}', async c => {
         await requireStaff(c)
         const path = folderParam(c), prefix = path + '/'
-        const page = await c.env.CLOUD_BUCKET.list({prefix, cursor: c.req.query('cursor') || undefined, include: ['customMetadata']})
-        const files: FolderFile[] = live(page.objects, prefix).map(f => ({...f, url: fileUrl(c, prefix + f.path), kind: kindOf(f.path)}))
-        return c.json({path, files, next: page.truncated ? page.cursor : null}, 200, headers)
+        const {objects, cursor} = await listObjects(c.env.CLOUD_BUCKET, {prefix, cursor: c.req.query('cursor') || undefined}, PAGE_FILES)
+        const files: FolderFile[] = live(objects, prefix).map(f => ({...f, url: fileUrl(c, prefix + f.path), kind: kindOf(f.path)}))
+        return c.json({path, files, next: cursor ?? null}, 200, headers)
     })
 }

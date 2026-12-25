@@ -19,7 +19,7 @@ const KINDS = {page: ['Web pages', 'globe'], model: ['3D models', 'cube'], image
 
 /* `linked`: folders opened by a link to this page that are in neither list (an asset not read yet).
    `folders`: {path, owner, created, summary}; summary undefined: not read yet, null: nothing left in it, false: could not be read */
-const S = {folders: null, linked: [], assets: [], assetsNext: '', assetsBusy: false, err: '', where: 'all', kind: '', q: '', sort: 'new', view: 'grid', rows: ROWS, open: '', files: null, filesNext: null, filesErr: '', live: false}
+const S = {folders: null, linked: [], assets: [], assetsNext: '', assetsBusy: false, err: '', where: 'all', kind: '', q: '', sort: 'new', view: 'grid', rows: ROWS, open: '', files: null, filesNext: null, filesErr: '', live: false, shown: {}}
 
 const {el, esc, icon, bytes, stamp, short} = UI
 const api = (path, init) => UI.api('/api/v1/folders' + path, init, () => signOut())
@@ -191,18 +191,32 @@ function drawPanel() {
             + (EDITOR_FILES.test(s.entry) ? '<a class="btn" href="' + esc(EDITOR + encodeURIComponent(new URL(url, location.href).href)) + '" target="_blank" rel="noopener noreferrer">' + icon('cube') + 'Open in the editor</a>' : '')
             + '<button data-copy="' + esc(new URL(url, location.href).href) + '">' + icon('copy') + 'Copy link</button></div>'
             + kv('Opens', s.entry) + kv('Files', count(s) + ', ' + bytes(s.size)) + kv('Updated', stamp(s.updated)) + kv('First upload', stamp(f.created)) + kv('Owner', f.owner && '@' + f.owner)
-            + (f.path === 's/report' ? '<div class="note">The write-ups in it, with a search of their text: <a href="/findings">Findings</a>.</div>' : '') + '</div></div>' + fileRows()
+            + (f.path === 's/report' ? '<div class="note">The write-ups in it, with a search of their text: <a href="/findings">Findings</a>.</div>' : '') + '</div></div><div id="pfiles"></div>'
     }
     el('panel').innerHTML = h
+    drawFiles()
 }
-function fileRows() {
+/* the files alone: the part above them stays, so a page or a video that runs there goes on */
+function drawFiles() {
+    const box = el('pfiles')
+    if (!box) return
+    const shut = new Set([...box.querySelectorAll('details:not([open])')].map(x => x.dataset.sec))
+    box.innerHTML = fileRows(shut)
+}
+function fileRows(shut) {
     if (S.filesErr) return '<div class="sec"><div class="sb pad err">Could not read the files: ' + esc(S.filesErr) + '</div></div>'
     if (!S.files) return '<div class="sec"><div class="sb pad muted">Reading the files…</div></div>'
-    const shots = S.files.filter(x => SHOWN_IMAGES.test(x.path) && x.size <= PANEL_IMAGE_BYTES), rest = S.files.filter(x => !shots.includes(x))
-    const more = n => n > PANEL_ROWS ? '<span class="note">and ' + (n - PANEL_ROWS) + ' more</span>' : ''
-    const sec = (title, n, body) => n ? '<details class="sec" open><summary>' + title + ' <span class="n">' + n + '</span></summary><div class="sb">' + body + more(n) + '</div></details>' : ''
-    return sec('Images', shots.length, '<div class="shots">' + shots.slice(0, PANEL_ROWS).map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '"><img loading="lazy" decoding="async" alt="' + esc(x.path) + '" src="' + esc(x.url) + '"></a>').join('') + '</div>')
-        + sec('Files', rest.length, rest.slice(0, PANEL_ROWS).map(x => '<div class="frow">' + icon((KINDS[x.kind] || KINDS.other)[1]) + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '">' + esc(x.path) + '</a><span class="n">' + esc(bytes(x.size)) + '</span></div>').join(''))
+    const isShot = x => SHOWN_IMAGES.test(x.path) && x.size <= PANEL_IMAGE_BYTES
+    const shot = x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '"><img loading="lazy" decoding="async" alt="' + esc(x.path) + '" src="' + esc(x.url) + '"></a>'
+    const line = x => '<div class="frow">' + icon((KINDS[x.kind] || KINDS.other)[1]) + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '">' + esc(x.path) + '</a><span class="n">' + esc(bytes(x.size)) + '</span></div>'
+    /* a section shows PANEL_ROWS of its files, and as many more with each click */
+    const sec = (id, title, list, body) => {
+        const shown = S.shown[id] || PANEL_ROWS, left = list.length - shown
+        return list.length ? '<details class="sec" data-sec="' + id + '"' + (shut.has(id) ? '' : ' open') + '><summary>' + title + ' <span class="n">' + list.length + '</span></summary><div class="sb">' + body(list.slice(0, shown))
+            + (left > 0 ? '<button data-more-rows="' + id + '">Show ' + Math.min(PANEL_ROWS, left) + ' more of ' + left + '</button>' : '') + '</div></details>' : ''
+    }
+    return sec('shots', 'Images', S.files.filter(isShot), l => '<div class="shots">' + l.map(shot).join('') + '</div>')
+        + sec('files', 'Files', S.files.filter(x => !isShot(x)), l => l.map(line).join(''))
         + (S.filesNext ? '<div class="more"><button data-more-files>Read more files</button></div>' : '')
 }
 async function loadFiles(path, cursor) {
@@ -214,13 +228,13 @@ async function loadFiles(path, cursor) {
     if (S.open !== path) return
     if (j) { S.files = (cursor ? S.files : []).concat(j.files); S.filesNext = j.next }
     S.filesErr = err
-    drawPanel()
+    drawFiles()
 }
 function openFromHash() {
     let p = ''
     try { p = pathOf(decodeURIComponent(location.hash.slice(1))) } catch (e) { /* a malformed %-escape: nothing open */ }
     if (p && !find(p)) { if (S.folders) S.linked.push({path: p, summary: undefined}); else p = '' }
-    if (p !== S.open) Object.assign(S, {open: p, files: null, filesNext: null, filesErr: '', live: false})
+    if (p !== S.open) Object.assign(S, {open: p, files: null, filesNext: null, filesErr: '', live: false, shown: {}})
     drawPanel(); render()
     const f = p && find(p)
     if (f) loadFiles(p)
@@ -233,7 +247,7 @@ let qTimer = 0
 const reset = o => { Object.assign(S, {rows: ROWS}, o); render() }
 document.addEventListener('click', e => {
     if (e.target.closest('dialog') || e.target.closest('a[href]')) return
-    const t = e.target.closest('[data-open],[data-close],[data-reload],[data-more],[data-more-assets],[data-more-files],[data-copy],[data-live],[data-where],[data-view]')
+    const t = e.target.closest('[data-open],[data-close],[data-reload],[data-more],[data-more-assets],[data-more-files],[data-more-rows],[data-copy],[data-live],[data-where],[data-view]')
     if (!t) return
     const d = t.dataset
     if ('open' in d) location.hash = '#' + encodeURIComponent(d.open)
@@ -242,6 +256,7 @@ document.addEventListener('click', e => {
     else if ('more' in d) { S.rows += ROWS; render() }
     else if ('moreAssets' in d) loadAssets()
     else if ('moreFiles' in d) { t.disabled = true; loadFiles(S.open, S.filesNext) }
+    else if ('moreRows' in d) { S.shown[d.moreRows] = (S.shown[d.moreRows] || PANEL_ROWS) + PANEL_ROWS; drawFiles() }
     else if ('live' in d) { S.live = true; drawPanel() }
     else if ('view' in d) reset({view: d.view === 'list' ? 'list' : 'grid'})
     else if ('where' in d) { reset({where: WHERE[d.where] ? d.where : 'all'}); if (S.where === 'a' && !S.assets.length) loadAssets() }

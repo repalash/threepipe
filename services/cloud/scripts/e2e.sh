@@ -189,6 +189,11 @@ curl -s -o /dev/null -X DELETE -H "$AF" "$A/api/v1/uploads/s/$U-files/gone.txt"
 R=$(curl -s -H "$AF" "$A/api/v1/folders"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin)['folders'];f={x['path']:x for x in d};x=f['s/$U-files'];assert x['owner'] and x['created'] and f['s/$U-share']['owner']=='$U' and not any(p.startswith(('a/','d/')) for p in f)" && ok "staff list the upload folders" || bad "files folders: ${R:0:300}"
 R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-files"); echo "$R" | python3 -c "import json,sys;s=json.load(sys.stdin)['summary'];assert s['files']==3 and s['entry']=='index.html' and s['thumb']=='preview.png' and s['kinds']==['page']" && ok "what is in a folder, without its deleted file" || bad "files summary: $R"
 R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-files"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);assert [x['path'] for x in d['files']]==['app.js','index.html','preview.png'] and d['next'] is None and d['files'][1]['url'].endswith('/s/$U-files/index.html')" && ok "the files of a folder" || bad "files list: $R"
+# 250 files: more than one R2 list call gives with the metadata (100 locally), all in one answer
+F=(); for i in $(seq 1 250); do F+=(-F "f$i.txt=@$TMP/a.txt"); done
+curl -s -o /dev/null -X POST -H "$AF" "${F[@]}" "$A/api/v1/uploads/s/$U-many/"
+N1=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-many" | j "['summary']['files']"); N2=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-many" | python3 -c "import json,sys;d=json.load(sys.stdin);print(len({x['path'] for x in d['files']}),d['next'])")
+[ "$N1 $N2" = "250 250 None" ] && ok "a folder of 250 files: all counted and listed" || bad "files of a large folder: $N1 $N2"
 # the a/ files come in pages by id; the local database keeps earlier runs' files, so the check reads to the last page
 echo "$U" > $TMP/asset.txt
 curl -s -o /dev/null -X PUT -H "$AF" -H "x-content-sha256: $(sha256sum $TMP/asset.txt | cut -d' ' -f1)" --data-binary @$TMP/asset.txt "$A/api/v1/uploads/a/$U-files.txt"
