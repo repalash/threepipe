@@ -756,7 +756,19 @@ async function meshoptDecoder() {
  */
 async function startModel(a, token) {
     const T = tp
-    await viewer.setEnvironmentMap(STUDIO)
+    // a model with its own environment (metadata.environment {file, intensity, background}: a research scene's HDR, a
+    // file next to the model in its folder) is lit by it and shown in front of it; the others in the studio
+    const env = a.m?.environment
+    if (env && /^[\w.-]+\.(hdr|exr)$/i.test(env.file || '') && /^https:\/\//.test(a.url)) {
+        const background = env.background !== false
+        await viewer.setEnvironmentMap(new URL(env.file, a.url).href, {setBackground: background})
+        // another asset opened while the HDR loaded: \`viewer\` is its viewer now, leave its light alone
+        if (token !== stageToken) return
+        // the intensity scales the light; the background is the image as captured (scaled too, a sky turns white)
+        viewer.scene.environmentIntensity = +env.intensity > 0 ? +env.intensity : 1
+        const tonemap = background && viewer.getPlugin(T.TonemapPlugin)
+        if (tonemap) tonemap.tonemapBackground = true
+    } else await viewer.setEnvironmentMap(STUDIO)
     if (token !== stageToken) return
     if (a.gen && T.RuntimeGeneratorPlugin) {
         // only the files pinned in the catalog run: each one hashed before the module is imported
