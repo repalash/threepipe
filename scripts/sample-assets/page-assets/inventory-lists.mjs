@@ -614,6 +614,14 @@ write('page-assets-originals.json', {about: `Third-party originals of copies the
 // the pages' uses links: in the lists their rows are built from (merged with the relations they have)
 const pageRelations = {}
 for (const [page, keys] of uses) pageRelations[page] = [...keys].sort().map(k => ['uses', k])
+// other generated lists' uses links of the pages (`page_relations`: the game asset archive's projects), merged
+for (const f of fs.readdirSync(LISTS).filter(f => f.endsWith('.json') && !f.startsWith('page-assets-'))) {
+    const extra = JSON.parse(fs.readFileSync(path.join(LISTS, f), 'utf8')).page_relations
+    for (const [page, rel] of Object.entries(extra ?? {})) {
+        const have = new Set((pageRelations[page] ?? []).map(([r, k]) => `${r}|${k}`))
+        pageRelations[page] = [...pageRelations[page] ?? [], ...rel.filter(([r, k]) => !have.has(`${r}|${k}`))]
+    }
+}
 // as the list's `relations` by name (build-catalog adds them to the entry's own): this script owns that field, so a rerun
 // replaces what it wrote and the entries' hand-written relations stay
 for (const file of ['web-pages.json', 'own-pages.json', 'procedural-scenes.json']) {
