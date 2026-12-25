@@ -18,8 +18,9 @@ const ONE = {s: 'share', p: 'page', b: 'build', a: 'asset'}
 const KINDS = {page: ['Web pages', 'globe'], model: ['3D models', 'cube'], image: ['Images', 'image'], video: ['Videos', 'play'], doc: ['Write-ups', 'file'], other: ['Other files', 'file']}
 
 /* `linked`: folders opened by a link to this page that are in neither list (an asset not read yet).
+   `rank`: each folder's place in the list (resort).
    `folders`: {path, owner, created, summary}; summary undefined: not read yet, null: nothing left in it, false: could not be read */
-const S = {folders: null, linked: [], assets: [], assetsNext: '', assetsBusy: false, err: '', where: 'all', kind: '', q: '', sort: 'new', view: 'grid', rows: ROWS, open: '', files: null, filesNext: null, filesErr: '', live: false, shown: {}}
+const S = {folders: null, rank: new Map(), linked: [], assets: [], assetsNext: '', assetsBusy: false, err: '', where: 'all', kind: '', q: '', sort: 'new', view: 'grid', rows: ROWS, open: '', files: null, filesNext: null, filesErr: '', live: false, shown: {}}
 
 const {el, esc, icon, bytes, stamp, short} = UI
 const api = (path, init) => UI.api('/api/v1/folders' + path, init, () => signOut())
@@ -34,21 +35,25 @@ const whereOf = f => f.path[0]
 /* 's/x' → 'x', 'b/threepipe/pr-5' → 'threepipe / pr-5', a single a/ file by its name */
 function titleOf(f) {
     const segs = f.path.split('/').slice(1)
-    if (whereOf(f) === 'a' && f.summary) return f.summary.entry
+    if (whereOf(f) === 'a' && f.summary) return (f.names || [f.summary.entry]).join(', ')
     return segs.join(' / ')
 }
 const dateOf = f => f.summary && f.summary.updated || (UI.when(f.created) || new Date(0)).toISOString()
 
 /* ---------- reading ---------- */
 function show(id) { for (const x of ['login', 'app']) el(x).hidden = x !== id }
+const LINK_KEY = 'tp-cloud-files-link'
 function signOut() {
+    // the open folder is in the hash, which the sign-in does not bring back: kept in this tab for load()
+    try { if (location.hash) sessionStorage.setItem(LINK_KEY, location.hash) } catch (e) { /* no storage: the gallery opens */ }
     show('login')
     UI.login(el('login'), {title: 'Sign in to see the files', text: 'What is on the files host: shares, pages, builds and assets. For threepipe staff.', redirect: '/files'})
 }
 let gen = 0
 async function load() {
     const g = ++gen // a later Reload supersedes this one
-    Object.assign(S, {folders: null, err: '', assets: [], assetsNext: ''})
+    Object.assign(S, {folders: null, linked: [], err: '', assets: [], assetsNext: ''})
+    broken.clear()
     render()
     let folders, err
     try { folders = ((await api('')).folders || []).filter(f => pathOf(f.path)) } catch (e) {
@@ -57,6 +62,12 @@ async function load() {
     }
     if (g !== gen) return
     if (err === undefined) S.folders = folders; else S.err = err
+    resort()
+    try {
+        const link = sessionStorage.getItem(LINK_KEY)
+        sessionStorage.removeItem(LINK_KEY)
+        if (link && !location.hash) history.replaceState(null, '', link)
+    } catch (e) { /* no storage */ }
     show('app'); UI.side('files', '', false)
     if (S.where === 'a' && !S.err) loadAssets()
     render(); openFromHash()
@@ -74,15 +85,22 @@ async function readSummaries(g) {
         if (Date.now() - last > 400) { last = Date.now(); render() }
     }
     await Promise.all(Array.from({length: CONCURRENCY}, async() => { while (i < todo.length && g === gen) await one(todo[i++]) }))
-    if (g === gen) render()
+    // in order by what was read, once: a card that moves on each redraw is missed by a click
+    if (g === gen) { resort(); render() }
 }
 async function loadAssets() {
     if (S.assetsBusy || S.assetsNext === null) return
     const g = gen
     S.assetsBusy = true; render()
     try {
-        const j = await api('?prefix=a&after=' + encodeURIComponent(S.assetsNext))
-        if (g === gen) { S.assets.push(...j.folders.filter(f => pathOf(f.path))); S.assetsNext = j.next }
+        // a page can be all deleted files: on to the next one, or the button would seem to do nothing
+        for (let found = 0, i = 0; !found && i < 20 && g === gen && S.assetsNext !== null; i++) {
+            const j = await api('?prefix=a&after=' + encodeURIComponent(S.assetsNext))
+            if (g !== gen) break
+            found = j.folders.length
+            S.assets.push(...j.folders.filter(f => pathOf(f.path))); S.assetsNext = j.next
+        }
+        resort()
     } catch (e) { if (e.message !== 'signed out') UI.toast('Could not read the assets: ' + e.message, true) }
     S.assetsBusy = false
     render()
@@ -94,15 +112,19 @@ const words = q => q.toLowerCase().split(/\s+/).filter(Boolean)
 const source = () => S.where === 'a' ? S.assets : (S.folders || []).filter(f => S.where === 'all' || whereOf(f) === S.where)
 function visible() {
     const ws = words(S.q)
-    const list = source().filter(f => f.summary !== null && (!S.kind || f.summary && f.summary.kinds.includes(S.kind))
-        && ws.every(w => (f.path + ' ' + (f.owner || '') + ' ' + (f.summary ? f.summary.entry : '')).toLowerCase().includes(w)))
+    return source().filter(f => f.summary !== null && (!S.kind || f.summary && f.summary.kinds.includes(S.kind))
+        && ws.every(w => (f.path + ' ' + (f.owner || '') + ' ' + (f.summary ? f.summary.entry : '') + ' ' + (f.names || []).join(' ')).toLowerCase().includes(w)))
+        .sort((a, b) => S.rank.get(a.path) - S.rank.get(b.path))
+}
+/* the order of the list: when it is read, when the sort is changed, and when what is in the folders has been read */
+function resort() {
     const by = {
         new: (a, b) => dateOf(b).localeCompare(dateOf(a)),
         old: (a, b) => dateOf(a).localeCompare(dateOf(b)),
         name: (a, b) => titleOf(a).localeCompare(titleOf(b), undefined, {numeric: true}),
         size: (a, b) => (b.summary ? b.summary.size : 0) - (a.summary ? a.summary.size : 0),
     }
-    return list.sort(by[S.sort] || by.new)
+    S.rank = new Map((S.folders || []).concat(S.assets).sort(by[S.sort] || by.new).map((f, i) => [f.path, i]))
 }
 const kindIcon = f => icon(f.summary ? KINDS[f.summary.entry_kind][1] : 'folder')
 /* pictures that did not load (not an image, deleted meanwhile): the kind's icon shows in their place */
@@ -120,20 +142,24 @@ const row = f => '<tr class="' + (S.open === f.path ? 'on' : '') + '" data-open=
     + '<td class="hide-sm hide-panel">' + esc(f.summary ? f.summary.kinds.map(k => KINDS[k][0]).join(', ') : '') + '</td>'
     + '<td class="hide-sm hide-panel">' + esc(f.owner ? '@' + f.owner : '') + '</td><td class="hide-sm">' + esc(sub(f)) + '</td><td>' + esc(short(dateOf(f))) + '</td></tr>'
 
-const seg = (name, options, on) => '<span class="seg">' + options.map(([v, label]) => '<button data-' + name + '="' + v + '" class="' + (v === on ? 'on' : '') + '">' + label + '</button>').join('') + '</span>'
+const seg = (name, options) => '<span class="seg">' + options.map(([v, label]) => '<button data-' + name + '="' + v + '">' + label + '</button>').join('') + '</span>'
 function render() {
+    // the controls are made once: a redraw while the folders are read would close an open menu and lose a click or the focus
     if (!el('list')) {
         el('main').innerHTML = '<div class="toolbar"><h1>Files</h1><span class="grow"></span>'
             + '<input data-q type="search" placeholder="Search names and owners" autocomplete="off" class="w200" value="' + esc(S.q) + '">'
             + '<span class="sel"><select data-sort aria-label="Sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="name">Name</option><option value="size">Size</option></select></span>'
-            + '<span id="fview"></span><button class="icon" data-reload title="Read the list again" aria-label="Reload">' + icon('refresh') + '</button></div>'
-            + '<div class="toolbar tabs" id="ftabs"></div><div class="scroll" id="list"></div>'
+            + seg('view', [['grid', 'Gallery'], ['list', 'List']]) + '<button class="icon" data-reload title="Read the list again" aria-label="Reload">' + icon('refresh') + '</button></div>'
+            + '<div class="toolbar tabs">' + seg('where', Object.entries(WHERE))
+            + '<span class="sel"><select data-kind aria-label="Kind"><option value="">Every kind</option>' + Object.entries(KINDS).map(([k, [label]]) => '<option value="' + k + '">' + label + '</option>').join('') + '</select></span>'
+            + '<span class="grow"></span><span class="status" id="fstatus" role="status"></span></div><div class="scroll" id="list"></div>'
     }
-    el('fview').innerHTML = seg('view', [['grid', 'Gallery'], ['list', 'List']], S.view)
+    for (const b of el('main').querySelectorAll('[data-view],[data-where]')) {
+        const on = 'view' in b.dataset ? b.dataset.view === S.view : b.dataset.where === S.where
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on)
+    }
     const all = source(), unread = all.filter(f => f.summary === undefined).length
-    el('ftabs').innerHTML = seg('where', Object.entries(WHERE), S.where)
-        + '<span class="sel"><select data-kind aria-label="Kind"><option value="">Every kind</option>' + Object.entries(KINDS).map(([k, [label]]) => '<option value="' + k + '"' + (S.kind === k ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></span>'
-        + '<span class="grow"></span><span class="status" role="status">' + (unread ? 'reading what is in them: ' + (all.length - unread) + ' / ' + all.length : '') + '</span>'
+    el('fstatus').textContent = unread ? 'reading what is in them: ' + (all.length - unread) + ' / ' + all.length : ''
     let h
     if (S.err) h = '<div class="empty"><span class="err">' + esc(S.err === 'the list of files is for staff' ? 'The list of files is for threepipe staff.' : 'Could not read the files: ' + S.err) + '</span></div>'
     else if (!S.folders || S.where === 'a' && S.assetsBusy && !S.assets.length) h = '<div class="empty"><span>Reading the list…</span></div>'
@@ -184,7 +210,7 @@ function drawPanel() {
     const s = f.summary
     let h = '<div class="ph"><h2>' + esc(titleOf(f)) + '<span class="sub">' + esc(f.path) + '</span></h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
     if (s === undefined) h += '<div class="sec"><div class="sb pad muted">Reading the folder…</div></div>'
-    else if (!s) h += '<div class="sec"><div class="sb pad muted">' + (s === null ? 'Every file in it was deleted.' : 'The folder could not be read: reload the list to try again.') + '</div></div>'
+    else if (!s) h += '<div class="sec"><div class="sb pad muted">' + (s === null ? 'There are no files here: they were deleted, or never uploaded.' : 'The folder could not be read: reload the list to try again.') + '</div></div>'
     else {
         const url = openUrl(f)
         h += '<div class="sec"><div class="sb pad">' + stage(f) + '<div class="acts-row"><a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + icon('open') + 'Open</a>'
@@ -204,7 +230,10 @@ function drawFiles() {
     box.innerHTML = fileRows(shut)
 }
 function fileRows(shut) {
-    if (S.filesErr) return '<div class="sec"><div class="sb pad err">Could not read the files: ' + esc(S.filesErr) + '</div></div>'
+    // a failed read keeps what is listed, with the button to try again
+    const err = S.filesErr ? '<div class="sec"><div class="sb pad"><span class="err">Could not read ' + (S.files ? 'more of ' : '') + 'the files: ' + esc(S.filesErr) + '</span></div></div>' : ''
+    const more = label => '<div class="more"><button data-more-files>' + label + '</button></div>'
+    if (!S.files && err) return err + more('Try again')
     if (!S.files) return '<div class="sec"><div class="sb pad muted">Reading the files…</div></div>'
     const isShot = x => SHOWN_IMAGES.test(x.path) && x.size <= PANEL_IMAGE_BYTES
     const shot = x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '"><img loading="lazy" decoding="async" alt="' + esc(x.path) + '" src="' + esc(x.url) + '"></a>'
@@ -217,20 +246,23 @@ function fileRows(shut) {
     }
     return sec('shots', 'Images', S.files.filter(isShot), l => '<div class="shots">' + l.map(shot).join('') + '</div>')
         + sec('files', 'Files', S.files.filter(x => !isShot(x)), l => l.map(line).join(''))
-        + (S.filesNext ? '<div class="more"><button data-more-files>Read more files</button></div>' : '')
+        + err + (S.filesNext || err ? more(err ? 'Try again' : 'Read more files') : '')
 }
+let opening = 0
 async function loadFiles(path, cursor) {
+    const o = opening // the answer to an earlier opening of a folder is not for this one, the same folder or not
     let j, err = ''
     try { j = await api('/list/' + enc(path) + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')) } catch (e) {
         if (e.message === 'signed out') return
         err = String(e.message || e)
     }
-    if (S.open !== path) return
+    if (o !== opening) return
     if (j) { S.files = (cursor ? S.files : []).concat(j.files); S.filesNext = j.next }
     S.filesErr = err
     drawFiles()
 }
 function openFromHash() {
+    opening++
     let p = ''
     try { p = pathOf(decodeURIComponent(location.hash.slice(1))) } catch (e) { /* a malformed %-escape: nothing open */ }
     if (p && !find(p)) { if (S.folders) S.linked.push({path: p, summary: undefined}); else p = '' }
@@ -271,7 +303,7 @@ document.addEventListener('input', e => {
     qTimer = setTimeout(() => reset({q: String(e.target.value || '').slice(0, 200)}), 150)
 })
 document.addEventListener('change', e => {
-    if (e.target.matches('[data-sort]')) reset({sort: e.target.value})
+    if (e.target.matches('[data-sort]')) { S.sort = e.target.value; resort(); reset({}) }
     else if (e.target.matches('[data-kind]')) reset({kind: KINDS[e.target.value] ? e.target.value : ''})
 })
 // `error` does not bubble: caught on the way down

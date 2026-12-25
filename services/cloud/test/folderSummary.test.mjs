@@ -31,6 +31,20 @@ test('the entry: page, model, video, write-up, image; README.md before other wri
     assert.equal(summarize([f('data.bin')]).entry_kind, 'other')
 })
 
+test('a licence page is not what a model\'s folder opens, a demo page is', () => {
+    assert.equal(summarize([f('LICENSE.html'), f('lamp.glb')]).entry, 'lamp.glb')
+    assert.equal(summarize([f('demo.html'), f('lamp.glb')]).entry, 'demo.html')
+    assert.equal(summarize([f('license.html')]).entry, 'license.html')
+})
+
+test('a model with separate textures is not pictured by one of them', () => {
+    const files = [f('scene.gltf'), f('scene.bin'), f('normal.png'), f('textures/a.png')]
+    assert.equal(summarize(files).thumb, undefined)
+    assert.equal(summarize([...files, f('scene.png')]).thumb, 'scene.png')
+    assert.equal(summarize([...files, f('renders/preview.png')]).thumb, 'renders/preview.png')
+    assert.equal(summarize([f('lamp.glb'), f('render.png')]).thumb, 'render.png', 'a .glb has its textures inside')
+})
+
 test('kinds: `other` only when there is nothing else', () => {
     assert.deepEqual(summarize([f('lamp.gltf'), f('lamp.bin')]).kinds, ['model'])
     assert.deepEqual(summarize([f('lamp.bin')]).kinds, ['other'])
@@ -41,6 +55,8 @@ test('the thumbnail: a preview by name, then the topmost image; never one too bi
     assert.equal(summarize([f('x/a.png'), f('z.png')]).thumb, 'z.png')
     assert.equal(summarize([f('index.html'), f('assets/og.png'), f('assets/b.png')]).thumb, 'assets/og.png')
     assert.equal(summarize([f('index.html'), f('render.png')]).thumb, 'render.png')
+    assert.equal(summarize([f('index.html'), f('media/Screenshot 2026-12-25 at 10.00.png')]).thumb, 'media/Screenshot 2026-12-25 at 10.00.png')
+    assert.equal(summarize([f('a.png', 3e6), f('b.png', 2e5)]).thumb, 'b.png', 'the lighter of two alike')
     assert.equal(summarize([f('fog.png'), f('a.png')]).thumb, 'a.png', '`og` is a whole word')
     assert.equal(summarize([f('big.png', THUMB_BYTES_MAX + 1), f('sky.exr')]).thumb, undefined)
 })

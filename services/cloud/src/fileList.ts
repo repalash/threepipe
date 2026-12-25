@@ -11,7 +11,7 @@ import {FileKind, FolderSummary, kindOf, ListedFile, summarize} from './folderSu
  *
  *   GET /api/v1/folders                        → {folders: [{path, owner, created}]}: every s/, p/ and b/ folder, the last
  *                                                claimed first. From `scopes` (one D1 query): nothing of their files
- *   GET /api/v1/folders?prefix=a&after=        → {folders: [{path, summary}], next}: the a/ files and folders, by id. Single
+ *   GET /api/v1/folders?prefix=a&after=        → {folders: [{path, summary, names?}], next}: the a/ files and folders, by id. Single
  *                                                a/ files have no row, so these come from R2, about 1000 files a request
  *   GET /api/v1/folders/summary/<folder>       → {path, summary}: what is in one folder (summary null: all was deleted)
  *   GET /api/v1/folders/list/<folder>?cursor=  → {path, files: [{path, url, size, uploaded, kind}], next}
@@ -65,7 +65,8 @@ async function folderSummary(bucket: R2Bucket, folder: string): Promise<FolderSu
 
 /**
  * A page of the a/ files and folders after the id `after`, with their summaries. R2 lists by key, so a folder's files
- * come together; the last one of a page may go on in the next, so it is left for that one (unless it fills the page).
+ * come together; the last one of a page may go on in the next, so it is left for that one. A folder that fills the page is
+ * read on its own, further. Files with the same bytes share their id (its hash): `names` has them all.
  */
 async function assetFolders(bucket: R2Bucket, after: string) {
     // '0' is the character after '/': the next key that is not in the folder `after`
@@ -79,8 +80,13 @@ async function assetFolders(bucket: R2Bucket, after: string) {
     const ids = [...groups.keys()]
     const cut = !!cursor && ids.length > 1
     if (cut) ids.pop()
+    const folders = await Promise.all(ids.map(async id => {
+        const files = live(groups.get(id)!, `a/${id}/`)
+        const summary = cursor && !cut ? await folderSummary(bucket, `a/${id}`) : summarize(files)
+        return {path: `a/${id}`, summary, ...id.length === 8 && files.length > 1 ? {names: files.map(f => f.path)} : {}}
+    }))
     return {
-        folders: ids.map(id => ({path: `a/${id}`, summary: summarize(live(groups.get(id)!, `a/${id}/`), !!cursor && !cut)})).filter(f => f.summary),
+        folders: folders.filter(f => f.summary),
         next: cursor ? ids[ids.length - 1] : null,
     }
 }

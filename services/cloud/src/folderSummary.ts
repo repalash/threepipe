@@ -42,7 +42,13 @@ export interface FolderSummary {
 const THUMB = /\.(?:png|jpe?g|webp|avif|gif)$/i
 export const THUMB_BYTES_MAX = 4 * 1024 * 1024
 /** A file name that says it is a picture of the thing. */
-const THUMB_NAME = /(?:^|[-_.])(?:preview|poster|thumb|thumbnail|cover|screenshot|hero|og)(?=[-_.\d])/i
+const THUMB_NAME = /(?:^|[-_. ])(?:preview|poster|thumb|thumbnail|cover|screenshot|hero|og)(?=[-_. \d])/i
+/** Of two images that fit as well, one up to this size is taken before a bigger one. */
+const THUMB_BYTES_SMALL = 1024 * 1024
+/** Models whose textures are files of their own: the images in their folder are textures, unless their name says otherwise. */
+const TEXTURED = /\.(?:gltf|obj|fbx|dae|usda|usdc|usd)$/i
+/** A page about the upload, not the upload. */
+const ABOUT = /^(?:licen[cs]e|credits?|notice|readme|attribution)\b.*\.html?$/i
 
 const depth = (path: string) => path.split('/').length
 const dirOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
@@ -72,18 +78,20 @@ export function summarize(files: ListedFile[], more = false): FolderSummary | un
     }
     if (kinds.size > 1) kinds.delete('other')
 
-    // what to open: the topmost page (index.html before others), then a model, a video, a write-up, an image
+    // what to open: the topmost page (index.html before others), then a model, a video, a write-up (a licence page too), an image
     const order: FileKind[] = ['page', 'model', 'video', 'doc', 'image', 'other']
     const loose = files.filter(f => !inSite(f.path) || kindOf(f.path) === 'page')
     const entry = best(loose, f => [
-        order.indexOf(kindOf(f.path)), depth(f.path), /^(?:index\.html?|readme\.md)$/i.test(baseOf(f.path)) ? 0 : 1,
+        order.indexOf(ABOUT.test(baseOf(f.path)) ? 'doc' : kindOf(f.path)), depth(f.path), /^(?:index\.html?|readme\.md)$/i.test(baseOf(f.path)) ? 0 : 1,
     ])!
 
     // the card's picture: one named as a preview, else an image outside a site or next to its index.html (deeper ones
-    // are the site's own textures and icons)
+    // are the site's own textures and icons), nor a model's textures (its picture has its name: lamp.gltf, lamp.png)
+    const model = TEXTURED.test(entry.path) ? baseOf(entry.path).replace(/\.[^.]+$/, '') + '.' : ''
     const thumb = best(files.filter(f => THUMB.test(f.path) && f.size <= THUMB_BYTES_MAX
-        && (THUMB_NAME.test(baseOf(f.path)) || !inSite(f.path) || sites.includes(dirOf(f.path)))),
-    f => [THUMB_NAME.test(baseOf(f.path)) ? 0 : 1, depth(f.path)])
+        && (THUMB_NAME.test(baseOf(f.path)) || !inSite(f.path) || sites.includes(dirOf(f.path)))
+        && (!model || THUMB_NAME.test(baseOf(f.path)) || baseOf(f.path).startsWith(model))),
+    f => [THUMB_NAME.test(baseOf(f.path)) ? 0 : 1, depth(f.path), f.size <= THUMB_BYTES_SMALL ? 0 : 1])
 
     return {files: files.length, size, updated, kinds: KINDS.map(k => k[0]).concat('other').filter(k => kinds.has(k)),
         entry: entry.path, entry_kind: kindOf(entry.path), ...thumb ? {thumb: thumb.path} : {}, ...more ? {more} : {}}

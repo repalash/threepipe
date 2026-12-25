@@ -196,19 +196,31 @@ N1=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-many" | j "['summary']['fi
 [ "$N1 $N2" = "250 250 None" ] && ok "a folder of 250 files: all counted and listed" || bad "files of a large folder: $N1 $N2"
 # the a/ files come in pages by id; the local database keeps earlier runs' files, so the check reads to the last page
 echo "$U" > $TMP/asset.txt
-curl -s -o /dev/null -X PUT -H "$AF" -H "x-content-sha256: $(sha256sum $TMP/asset.txt | cut -d' ' -f1)" --data-binary @$TMP/asset.txt "$A/api/v1/uploads/a/$U-files.txt"
-R=$(python3 - "$A" "$TS" <<'PY'
-import json, sys, urllib.request
-api, token = sys.argv[1:]
+for n in files twin; do curl -s -o /dev/null -X PUT -H "$AF" -H "x-content-sha256: $(sha256sum $TMP/asset.txt | cut -d' ' -f1)" --data-binary @$TMP/asset.txt "$A/api/v1/uploads/a/$U-$n.txt"; done
+# and a folder over a page (1000 files): its summary is of all of them, here the page that sorts last
+R=$(python3 - "$A" "$TS" "$U" <<'PY'
+import hashlib, json, sys, urllib.request
+api, token, run = sys.argv[1:]
+def post(path, body, **headers):
+    return json.load(urllib.request.urlopen(urllib.request.Request(api + path, body, {'Authorization': 'Bearer ' + token, **headers})))
+big = [(f'data/{i:04}.glb', f'{run} {i}'.encode()) for i in range(1100)] + [('viewer/index.html', run.encode())]
+folder = post('/api/v1/uploads/a/', json.dumps({'files': [{'path': n, 'sha256': hashlib.sha256(b).hexdigest(), 'size': len(b)} for n, b in big]}).encode())['path'].rstrip('/')
+for i in range(0, len(big), 400):
+    parts = b''.join(b'--X\r\ncontent-disposition: form-data; name="%s"; filename="f"\r\n\r\n%s\r\n' % (n.encode(), b) for n, b in big[i:i + 400])
+    post(f'/api/v1/uploads/{folder}/', parts + b'--X--\r\n', **{'content-type': 'multipart/form-data; boundary=X'})
+summaries = {}
 ids, entries, after, pages = [], [], '', 0
 while after is not None and pages < 100:
     r = urllib.request.Request(f'{api}/api/v1/folders?prefix=a&after={after}', headers={'Authorization': 'Bearer ' + token})
     d = json.load(urllib.request.urlopen(r)); pages += 1
-    ids += [f['path'] for f in d['folders']]; entries += [f['summary']['entry'] for f in d['folders']]; after = d['next']
+    ids += [f['path'] for f in d['folders']]; entries += [n for f in d['folders'] for n in f.get('names') or [f['summary']['entry']]]; after = d['next']
+    summaries.update({f['path']: f['summary'] for f in d['folders']})
+print('large', summaries[folder]['files'], summaries[folder]['entry'])
 print('once' if len(set(ids)) == len(ids) and after is None else 'repeated', *entries)
 PY
 )
-echo "$R" | grep -q "^once .*$U-files.txt" && ok "staff list the assets, each once over the pages" || bad "files assets: ${R:0:300}"
+echo "$R" | grep -q "^once .*$U-files.txt $U-twin.txt" && ok "staff list the assets, each once over the pages, with both names of the same bytes" || bad "files assets: ${R:0:300}"
+echo "$R" | grep -q "^large 1101 viewer/index.html$" && ok "an a/ folder over a page of the list: the summary of all its files" || bad "large a/ folder: ${R:0:100}"
 [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/folders") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/summary/s/$U-files") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/list/s/$U-files") $(code "$A/api/v1/folders")" = "403 403 403 401" ] && ok "files: members 403, anonymous 401" || bad "files access"
 [ "$(code -H "$AF" "$A/api/v1/folders/list/s") $(code -H "$AF" "$A/api/v1/folders/list/b/threepipe") $(code -H "$AF" "$A/api/v1/folders/list/d/$U") $(code -H "$AF" "$A/api/v1/folders?prefix=d")" = "400 400 400 400" ] && ok "files: a whole prefix or the drives cannot be listed" || bad "files refusals"
 [ "$(code "$A/files") $(code "$A/files/page.js") $(code "$A/files/page.css")" = "200 200 200" ] && ok "the files page" || bad "files page"
