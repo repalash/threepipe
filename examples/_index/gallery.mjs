@@ -81,7 +81,7 @@ function addPreview(card, link, slug) {
         return
     }
     if (source.startsWith('shots/')) {
-        image.src = 'https://files.threepipe.org/a/b5b9fa1633fcf0fe/' + source.slice(6)
+        image.src = 'https://files.threepipe.org/a/0a1a6ff82d6c2a98/' + source.slice(6)
         return
     }
     if (!previews.has(source)) previews.set(source, catalogPreview(source).catch(() => null))

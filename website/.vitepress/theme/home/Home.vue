@@ -291,7 +291,7 @@ async function copy(event) {
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/b5b9fa1633fcf0fe/catalog.webp" alt="The ThreePipe Cloud asset catalog"></div>
+            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp" alt="The ThreePipe Cloud asset catalog"></div>
             <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
             <p>Find models, environments and materials with licenses and credits.</p>
           </a>

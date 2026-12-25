@@ -66,8 +66,8 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   aligned across frames so the reflection meets the object. The five sheets total
   1.2 MB and load near the shelf when motion is enabled. Keep the single-frame
   previews for reduced motion, initial display and network failures.
-- The [Tweakpane Editor](https://files.threepipe.org/a/b5b9fa1633fcf0fe/tweakpane.webp)
-  shows the repaired coupe in the studio. The [Catalog](https://files.threepipe.org/a/b5b9fa1633fcf0fe/catalog.webp)
+- The [Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)
+  shows the new coupe in the studio. The [Catalog](https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp)
   shows the public browse view. The same Cloud folder contains canvas captures of
   `ssgi-plugin`, `ssao-plugin` and `r3f-router-transitions-demo` for the Examples gallery.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)

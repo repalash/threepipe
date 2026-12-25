@@ -14,11 +14,11 @@ Choose an editor for the task. Both read the viewer and plugin `uiConfig`, so th
 
 ## Tweakpane Editor
 
-For adjusting a material or debugging a plugin, start with a model you can change. Open the silver coupe and try rotating the studio environment. Watch the reflections travel across the door and hood.
+Open the coupe and drag to see it from the side. In **Viewer**, change **Environment Rotation**. Watch the strip of light move from the hood to the door while the car stays still.
 
-[![Silver coupe and render controls in the Tweakpane Editor](https://files.threepipe.org/a/b5b9fa1633fcf0fe/tweakpane.webp)](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/6bb39cd659e3062c/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr)
+[![Silver coupe and render controls in the Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr)
 
-[Open the coupe](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/6bb39cd659e3062c/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr) · [Add Tweakpane to your viewer](https://threepipe.org/examples/#tweakpane-editor/)
+[Open the coupe](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr) · [Add Tweakpane to your viewer](https://threepipe.org/examples/#tweakpane-editor/)
 
 ## ThreePipe Editor
 
