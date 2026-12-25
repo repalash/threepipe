@@ -21,7 +21,11 @@ export interface HitIntersects{
 export interface ObjectPickerEventMap{
     hoverObjectChanged: {object: IObject3D | null, material: IMaterial | null, value: SelectionObject, intersects?: HitIntersects},
     selectedObjectChanged: {object: IObject3D | null, objects: SelectionObjectArr, material: IMaterial | null, value: SelectionObject, lastValue: SelectionObject, lastValues: SelectionObjectArr, intersects?: HitIntersects},
-    hitObject: {time: number, intersects: HitIntersects} // selectedObject should be renamed to hitObject
+    /**
+     * A ray hit, before it is applied: `kind` is `'select'` for a click (or {@link ObjectPicker.selectHit}) and `'hover'`
+     * for a pointer move with hover on (or {@link ObjectPicker.hoverHit}). A listener that acts on clicks checks it.
+     */
+    hitObject: {time: number, intersects: HitIntersects, kind: 'select' | 'hover'} // selectedObject should be renamed to hitObject
     selectionModeChanged: {detail: {key: 'selectionMode', value: SelectionModeType, oldValue: SelectionModeType}}
     pickingModeChanged: {detail: {key: 'pickingMode', value: PickingModeType, oldValue: PickingModeType}}
     multiSelectChanged: {detail: {key: 'multiSelectEnabled', value: boolean, oldValue: boolean}}
@@ -275,7 +279,7 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
      */
     hoverHit(hit: HitIntersects | null) {
         if (!this.hoverEnabled) return
-        const {obj, intersects} = this._hitObject(hit)
+        const {obj, intersects} = this._hitObject(hit, 'hover')
         this.setHoverObject(obj, true, intersects || undefined)
     }
 
@@ -342,9 +346,9 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
      * (with a hit made by {@link selectableFor}), so all of them behave the same.
      */
     selectHit(hit: HitIntersects | null, event?: {shiftKey?: boolean, ctrlKey?: boolean, metaKey?: boolean}) {
-        const {obj, intersects} = this._hitObject(hit)
+        const {obj, intersects, consumed} = this._hitObject(hit, 'select')
 
-        if (intersects?.consumed) return
+        if (consumed) return
 
         if (this.multiSelectEnabled && (event?.shiftKey || event?.ctrlKey || event?.metaKey) && obj && this.selectionMode === 'object') {
             // Multi-select toggle: add if not selected, remove if selected. Last clicked is primary (index 0).
@@ -363,13 +367,10 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
         }
     }
 
-    private _hitObject(intersects: HitIntersects | null = this.checkIntersection()) {
-        if (intersects) this.dispatchEvent({type: 'hitObject', time: this.time, intersects})
-        else this.dispatchEvent({
-            type: 'hitObject',
-            time: this.time,
-            intersects: {selectedObject: null, intersect: null, intersects: [], mouse: this.mouse.clone()},
-        })
+    private _hitObject(intersects: HitIntersects | null, kind: 'select' | 'hover') {
+        // a miss is sent as an empty hit; a listener can consume it too (a click on nothing that keeps the selection)
+        const sent = intersects ?? {selectedObject: null, intersect: null, intersects: [], mouse: this.mouse.clone()}
+        this.dispatchEvent({type: 'hitObject', time: this.time, intersects: sent, kind})
 
         let obj: SelectionObject = intersects?.selectedObject || null
 
@@ -402,7 +403,7 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
                 break
             }
         }
-        return {obj, intersects}
+        return {obj, intersects, consumed: !!sent.consumed}
     }
 
     /**
