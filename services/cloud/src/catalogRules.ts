@@ -3,6 +3,10 @@ import parseSpdx from 'spdx-expression-parse'
 // also type-check the pages' scripts, which are text here), typed where it is used below
 // @ts-expect-error TS7016: no declaration file for a .mjs outside this project
 import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
+// the files of the image and file kinds (formats, how a browser shows a file, their checks), shared with the catalog
+// scripts the same way
+// @ts-expect-error TS7016: no declaration file for a .mjs outside this project
+import * as kindFiles from '../../../scripts/sample-assets/kind-files.mjs'
 
 /**
  * The catalog's vocabulary and the rules of a written asset, in one place (src/catalog.ts uses them; the unit tests import
@@ -24,8 +28,15 @@ import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
  *                cover, its `metadata.resource` and a link to it
  *   animation    a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag, and one
  *                `preview_on` link names the model its preview uses (any model with the clip's bone names plays it)
+ *   image        a picture shown as itself (concept art, a UI concept, a reference sheet, a render): its files in a browser
+ *                image format (IMAGE_FORMATS), other sizes of it, or with metadata.frames {count, fps} a sequence, its files
+ *                the frames in order
+ *   file         anything else, to download (code, docs, data, a zip, a video, audio): its format the extension of its url,
+ *                metadata.view how a browser shows it (text, markdown, pdf, video, audio, or download: set here from the
+ *                format, FILE_VIEWS)
+ * The image's and file's rules are in scripts/sample-assets/kind-files.mjs (kindFilesProblem), shared with the scripts.
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**
@@ -207,6 +218,19 @@ export const GENERATOR_FOLDERS = [
     // one shared chunk, the trees with the growth parameters (the variants of species × age × seed)
     'dfa9199311ef76d2',
 ]
+
+/** The formats of an image (png, jpg, webp, avif, gif, svg: a browser shows them in an <img>, which runs no script) */
+export const IMAGE_FORMATS: readonly string[] = kindFiles.IMAGE_FORMATS
+/** The files of an image sequence at most (other assets: 100) */
+export const FRAMES_MAX: number = kindFiles.FRAMES_MAX
+/** How a browser shows a file of the `file` kind, by its format ({text: [...], markdown, pdf, video, audio}) */
+export const FILE_VIEWS: Record<string, readonly string[]> = kindFiles.FILE_VIEWS
+/** A file's metadata.view: text, markdown, pdf, video, audio, or download (a browser can't show it) */
+export const fileView: (format: string | undefined) => string = kindFiles.fileView
+/** What is wrong with the files of an image or a file (formats, a sequence's frames, metadata.view), or '' (other kinds: '') */
+export const kindFilesProblem: (kind: unknown, files: {format: string, url?: unknown, [k: string]: unknown}[], metadata: unknown) => string = kindFiles.kindFilesProblem
+/** The MIME type of an image's or a file's format, when known */
+export const MIME_TYPES: Record<string, string> = kindFiles.MIME_TYPES
 
 /** What a link is (its `metadata.resource.type`); the same word is its tag */
 export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool', 'dataset', 'asset-pack'] as const

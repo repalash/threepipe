@@ -3,7 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, hex, jsonBody, keyUrl} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
-import {contentTypeFor, putStreamed} from './uploads'
+import {contentTypeFor, madeBy, putStreamed} from './uploads'
 import {uploadSource} from './parts'
 import {MISSING_PATHS_MAX} from './limits'
 
@@ -67,7 +67,7 @@ export function bucketRoutes(app: Hono<CloudEnv>) {
         if (src.start && !await bucket.head(path)) return c.json(await src.start())
         const {stored, sha256, mismatch} = src.start ? {stored: null, sha256: '', mismatch: false} : await putStreamed(bucket, path, await src.body(), src.size, {
             httpMetadata: {contentType, ...name === 'e2e' ? {cacheControl: 'public, max-age=31536000, immutable'} : {}},
-            customMetadata: {owner: user.id, sha256: expected},
+            customMetadata: {owner: user.id, sha256: expected, ...madeBy(c, user)},
             sha256: expected,
             onlyIf: new Headers({'if-none-match': '*'}),
         })

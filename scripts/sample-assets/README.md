@@ -9,10 +9,15 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 
 - The kind is the viewer that shows it on /catalog, and the renderer of its previews here (`render-catalog.mjs`
   `RENDERERS`): `model` (a 3D view: meshes, worlds, point clouds, splats, 3D tiles), `material` (on the shader ball),
-  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page) and
-  `animation` (a skeletal clip, played on a model with its rig). Any format can be in any kind: the format only picks
-  the loader. What an asset is (a world, a generator, a demo, a test) is a tag. Textures and pages have no renderer
-  yet: they keep their source's preview.
+  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page),
+  `animation` (a skeletal clip, played on a model with its rig), `link` (read or watched elsewhere), `image` (a picture
+  shown as itself: concept art, a UI concept, a reference sheet, a render; or a sequence of frames) and `file`
+  (anything else, to download: code, docs, data, zips, video, audio). Any format can be in any kind: the format only
+  picks the loader, except an image (png, jpg, webp, avif, gif, svg) and a file (its format the extension of its url):
+  `kind-files.mjs` has their rules, which the Worker and `catalog-tables.mjs` both check. What an asset is (a world, a
+  generator, a demo, a test) is a tag. Textures and pages have no renderer yet: they keep their source's preview. An
+  image has none either: its previews are resized copies of itself (`thumb-512.webp`, `thumb-1024.webp`; a sequence's
+  of its first frame); a file has none, its card shows its format (or the picture its `preview` gives).
 - The source is who made it, or the collection its maker publishes it in under its licence: `threepipe` for our own
   (models, worlds, demos, tests), `poly-haven`, `ambientcg`, `khronos`, `threejs`, `sketchfab`, `microsoft-rocketbox`,
   ... The makers are the `authors`. A new source gets its label and home page in `CATALOG_SOURCES`
@@ -104,6 +109,11 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 - **Optional:**
   - `name`, when two files would get the same one;
   - `kind`, when it isn't a `model`; `folder`, the folder of its previews when it isn't the source (older rows);
+  - an image (`kind: "image"`): its `url` (copied as it is, never zipped, or linked with `link: true`); a sequence has
+    `frames`, its frames' URLs in order (anywhere: each can be in an a/ folder of its own), and `fps` (24 without it):
+    one row, its files the frames, `metadata.frames` `{count, fps}`, its previews made from the first frame;
+  - a file (`kind: "file"`): its `url`, copied as it is or linked (never zipped, never read: a GLB there is a download),
+    and `preview`, a picture's URL for its card (optional: without it the card shows its format);
   - `files`, the files next to it;
   - `crawl: "tileset"`, to fetch every tile of a 3D tileset;
   - `link: true`, to keep the source's URL (nothing is copied);

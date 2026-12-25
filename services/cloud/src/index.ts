@@ -21,6 +21,7 @@ import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
 import {inviteRoutes} from './invites'
 import {findingRoutes} from './findings'
+import {fileListRoutes} from './fileList'
 
 /**
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
@@ -76,5 +77,6 @@ catalogSeoRoutes(app)
 catalogRoutes(app)
 inviteRoutes(app)
 findingRoutes(app)
+fileListRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>
