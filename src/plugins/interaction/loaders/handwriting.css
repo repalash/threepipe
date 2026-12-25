@@ -17,8 +17,9 @@
     fill-opacity: calc(var(--at) * 3 - 2);
     stroke: currentColor;
     stroke-width: 1;
-    stroke-dasharray: 160;
-    stroke-dashoffset: calc((1 - var(--at)) * 160);
+    /* longer than the outline of a letter, with a gap that no outline reaches: the next dash would show too early */
+    stroke-dasharray: 280 2000;
+    stroke-dashoffset: calc((1 - var(--at)) * 280);
 }
 .loadingScreenHandwriting .loadingScreenHandwritingGuide {
     fill: currentColor;
