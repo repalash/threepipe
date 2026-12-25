@@ -141,8 +141,17 @@ const extraCall = (...files) => files.some(f => f && (fileExt(f) === 'zip' || EX
    card's line (meta), which formats open live here (live), whether the live view is the 3D viewer (threepipe), how it
    starts in the stage (start; open: the button, auto: whether it starts by itself), its controls under the stage (bar)
    and reset, its buttons and panel sections (acts, sections), and the code that uses the asset (code, codeTitle). */
-const ORBIT = '<span class="muted">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
+const ORBIT = '<span class="muted orbit">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
 const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
+// Read the active setting (e.g. a saved scene), not a default taken from its thumbnail.
+function exposureControl(a) {
+    const tonemap = viewer.getPlugin(tp.TonemapPlugin)
+    if (!tonemap) return ''
+    a.exposure = tonemap.exposure
+    const ev = Math.log2(tonemap.exposure || 1).toFixed(1)
+    return '<label class="exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + ev + '" data-exposure aria-label="Exposure in stops">'
+        + '<output>' + ev + ' EV</output></label>'
+}
 const VIEWERS = {
     // a 3D view of anything with geometry: meshes, whole worlds, point clouds; a generator's parameters when it has one
     model: {
@@ -150,7 +159,7 @@ const VIEWERS = {
         meta: r => [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)],
         live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
         start: startModel,
-        bar: () => ORBIT + RESET(),
+        bar: a => ORBIT + exposureControl(a) + RESET(),
         reset: () => modelHome ? modelHome() : frameLikeStill(tp, 'model'),
         acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
         // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
@@ -181,7 +190,7 @@ const VIEWERS = {
             return pool.find(f => /^1k$/i.test(f.resolution || '')) || (pool.includes(main) ? main : pool.sort((x, y) => pixels(x.resolution) - pixels(y.resolution))[0])
         },
         start: startEnvironment,
-        bar: a => ORBIT + '<label class="muted exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' + RESET(),
+        bar: a => ORBIT + exposureControl(a) + RESET(),
         reset: () => frameLikeStill(tp, 'environment'),
         code: (r, main) => loadCall('await viewer.setEnvironmentMap', main),
     },
@@ -262,12 +271,19 @@ function query() {
 }
 
 /* ---------- toolbar ---------- */
+el('show-filters').addEventListener('click', e => {
+    const button = e.currentTarget
+    button.setAttribute('aria-expanded', button.getAttribute('aria-expanded') === 'false' ? 'true' : 'false')
+})
 function drawToolbar() {
+    el('show-filters').classList.toggle('on', !!(S.license || S.source || S.order))
     const k = S.summary?.kinds || {}
     // Textures always: what is inside the models is in it (the parts), whether or not there are texture assets yet
     el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key] || key === 'texture').map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
+    const tabs = el('kinds'), selected = tabs.querySelector('.on')
+    if (selected) tabs.scrollLeft = selected.offsetLeft - tabs.clientWidth / 2 + selected.offsetWidth / 2
     const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
     el('source').innerHTML = '<option value="">All sources</option>' + sources.map(([s, n]) =>
         '<option value="' + esc(s) + '"' + (S.source === s ? ' selected' : '') + '>' + esc(sourceLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
@@ -374,14 +390,10 @@ const ROWS = [
     {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
-const HERO = ' free 3D models, procedural models and worlds, environments, materials and textures, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
 let homeToken = 0
 async function drawHome() {
     const token = ++homeToken
-    const total = S.summary ? S.summary.total.toLocaleString() : 'Thousands of'
     el('content').innerHTML = '<div class="home">'
-        + '<div class="hero"><h1>Catalog</h1><p>' + esc(total + HERO) + '</p>'
-        + '<div class="acts"><code>await viewer.load(url)</code><a class="btn ghost" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener">' + icon('open') + 'Catalog API</a></div></div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
             + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span></div>'.repeat(8) + '</div></section>').join('')
@@ -499,9 +511,37 @@ const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' 
 let open = '' // the asset in the panel
 /** The page's own title (the server's, before an asset is opened) */
 const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
+// The inspector covers the grid without unmounting it. Dock it to compare the preview
+// with the list on desktop. The same canvas stays mounted when changing layout.
+const panel = el('panel')
+let docked = false, returnTo = null
+function panelLayout() {
+    const inspect = !docked || phone.matches
+    panel.classList.toggle('inspect', inspect)
+    el('side').inert = inspect && !!S.a
+    document.querySelector('main').inert = inspect && !!S.a
+    const toggle = panel.querySelector('[data-dock]')
+    if (toggle) toggle.textContent = inspect ? 'Dock' : 'Expand'
+}
+phone.addEventListener('change', panelLayout)
+function focusPanel() {
+    panel.scrollTop = 0
+    if (panel.classList.contains('inspect')) panel.querySelector('[data-close]').focus({preventScroll: true})
+}
 async function drawPanel() {
-    if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; document.title = CATALOG_TITLE; return }
     if (open === S.a) return
+    if (!open || el('content').contains(document.activeElement)) returnTo = document.activeElement
+    panelLayout()
+    if (!S.a) {
+        closeStage()
+        panel.replaceChildren()
+        open = ''
+        document.title = CATALOG_TITLE
+        document.querySelectorAll('.sample.on').forEach(c => c.classList.remove('on'))
+        if (returnTo?.isConnected) returnTo.focus({preventScroll: true})
+        returnTo = null
+        return
+    }
     open = S.a
     document.querySelectorAll('.sample.on').forEach(c => c.classList.toggle('on', c.dataset.a === S.a))
     document.querySelectorAll('.sample[data-a="' + CSS.escape(S.a) + '"]').forEach(c => c.classList.add('on'))
@@ -509,10 +549,15 @@ async function drawPanel() {
     // the asset this call shows: a later call (another asset, or the panel closed) changes `open`, and this one stops
     const id = S.a
     el('panel').innerHTML = '<div class="ph"><h2>…</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="stage"></div>'
+    focusPanel()
     let r
     try { r = await api('assets/' + assetPath(id)) } catch (e) { r = null }
     if (open !== id) return
-    if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
+    if (!r) {
+        panel.innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'
+        focusPanel()
+        return
+    }
     const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || [], V = viewerOf(r.kind)
     // the tab's title, as the server writes it for a link to this asset (src/catalogSeo.ts)
     document.title = r.label + ' · threepipe catalog'
@@ -541,6 +586,7 @@ async function drawPanel() {
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[fileExt(codeFile)]
     const code = V.code(r, codeFile)
     const details = [
+        main.format && ['Format', main.format.toUpperCase()], main.size && ['File size', size(main.size)],
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
         m.width && m.height && ['Size', m.width + ' × ' + m.height + ' px'],
@@ -566,21 +612,25 @@ async function drawPanel() {
     ].filter(Boolean)
     const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
-    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
-        + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
+    panel.innerHTML = '<div class="asset-view">'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
         + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : '')
         + '<div class="progress" id="progress"></div>'
         + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         + '</div>'
-        + '<div class="stage-bar" id="stagebar" hidden></div>'
-        + (V.sections?.(r, gen) || '')
+        + (document.fullscreenEnabled ? '<button class="enlarge" data-full aria-label="Toggle fullscreen" title="Toggle fullscreen"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4"/></svg></button>' : '')
+        + '<div class="stage-bar" id="stagebar" hidden></div></div>'
+        + '<div class="asset-info"><div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
+        + '<button class="ghost" data-dock title="Switch between the full inspector and the side panel"></button>'
+        + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
         + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
         + '<button data-copy="' + esc(pageLink) + '" title="A link to this page">' + icon('link') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
+        + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
+        + (V.sections?.(r, gen) || '')
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
         + (r.license ? '<div><span class="lic">' + (spdx ? '<a href="' + esc(spdx) + '" target="_blank" rel="noopener">' + esc(r.license) + '</a>' : esc(r.license)) + '</span>'
@@ -601,9 +651,11 @@ async function drawPanel() {
             // a map set has no file of its own: a row for each map (color, normal, ...)
             : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
-        + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + linksSection(r)
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
+        + '</div>'
+    panelLayout()
+    focusPanel()
     // small files open live at once; large ones (a world of 60 MB) and pages on a click
     const auto = live && (V.auto ?? (shown.size || 0) < (phone.matches ? 12e6 : 30e6))
     stageFor = a
@@ -612,6 +664,21 @@ async function drawPanel() {
     if (r.kind === 'animation' && live) (a.models = modelsForRig(a)).then(list => { if (stageFor === a && !anim && list[0]) showCode(animationCode(r, main, list[0])) }).catch(() => undefined)
     if (a.videos.length && !auto) { el('stagebar').hidden = false; el('stagebar').innerHTML = previewBar(a, 'still') }
     if (auto) startStage()
+    if (r.kind === 'model') relatedModels(a)
+}
+
+// Let a direct link browse nearby assets, even before the underlying gallery has loaded.
+async function relatedModels(a) {
+    const world = a.r.tags?.includes('world')
+    try {
+        const {items} = await api('assets', {kind: 'model', ...(world ? {tag: 'world'} : {source: a.r.source}), limit: 5})
+        if (stageFor !== a) return
+        const links = items.filter(x => assetId(x) !== open && x.thumb_url).slice(0, 3).map(x =>
+            '<a data-a="' + esc(assetId(x)) + '" href="?a=' + encodeURIComponent(assetId(x)) + '" title="' + esc(x.label) + '">'
+            + '<img src="' + esc(x.thumb_url) + '" alt="' + esc(x.label) + '" loading="lazy"></a>')
+        if (links.length) el('usecode').closest('.sec').insertAdjacentHTML('afterend', '<div class="sec"><div class="sh">'
+            + (world ? 'More worlds' : 'More models') + '</div><div class="sb related">' + links.join('') + '</div></div>')
+    } catch (e) { /* suggestions are optional */ }
 }
 
 /** The panel's code and its copy button, changed after the panel is drawn (an animation's model, once known) */
@@ -1219,6 +1286,16 @@ function go(changes, push) {
     drawPanel()
 }
 document.addEventListener('click', e => {
+    if (e.target.closest('[data-dock]')) {
+        docked = !docked
+        panelLayout()
+        return
+    }
+    if (e.target.closest('[data-full]')) {
+        const change = document.fullscreenElement ? document.exitFullscreen() : panel.querySelector('.asset-view').requestFullscreen()
+        change.catch(() => toast('Fullscreen unavailable', true))
+        return
+    }
     const g = e.target.closest('[data-gnewseed],[data-greset],[data-gglb]')
     if (g && genState) {
         const s = genState
@@ -1248,7 +1325,7 @@ document.addEventListener('click', e => {
     } else if (t.hasAttribute('data-close')) go({a: ''}, true)
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
-    else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: phone.matches ? '' : S.a}, true)
+    else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: panel.classList.contains('inspect') ? '' : S.a}, true)
     else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], ...ROWS[+t.dataset.see].see}, true)
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: []}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
@@ -1267,7 +1344,14 @@ document.addEventListener('click', e => {
             if (stageFor) drawStageBar(stageFor)
         }, err => toast(String(err.message || err), true))
     }
-    else if (t.hasAttribute('data-reset') && viewer && stageFor) stageFor.V.reset?.()
+    else if (t.hasAttribute('data-reset') && viewer && stageFor) {
+        if (stageFor.exposure !== undefined) {
+            const tonemap = viewer.getPlugin(tp.TonemapPlugin)
+            if (tonemap) tonemap.exposure = stageFor.exposure
+            drawStageBar(stageFor)
+        }
+        stageFor.V.reset?.()
+    }
     else if (t.hasAttribute('data-animplay') && viewer && anim) {
         viewer.getPlugin(tp.GLTFAnimationPlugin)?.playPauseAnimation()
         if (stageFor) drawStageBar(stageFor)
@@ -1293,11 +1377,12 @@ document.addEventListener('input', e => {
     if (e.target.matches?.('[data-exposure]') && viewer && tp) {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)
+        e.target.nextElementSibling.value = Number(e.target.value).toFixed(1) + ' EV'
     }
     if (e.target.matches?.('[data-tiling]')) setTiling(Number(e.target.value))
     if (e.target.matches?.('[data-relief]') && mat) { mat.material.displacementScale = Number(e.target.value); mat.material.setDirty?.() }
 })
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.a && !document.querySelector('dialog[open]')) go({a: ''}, true) })
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.a && !document.fullscreenElement && !document.querySelector('dialog[open]')) go({a: ''}, true) })
 let typing
 el('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => go({q: el('q').value.trim()}, false), 250) })
 for (const k of ['source', 'license', 'order']) el(k).addEventListener('change', () => go({[k]: el(k).value}, true))
@@ -1354,5 +1439,4 @@ draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()
     document.querySelectorAll('[data-source]').forEach(x => { x.textContent = sourceLabel(x.dataset.source) })
-    if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + HERO }
 }).catch(() => undefined)

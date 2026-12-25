@@ -1,22 +1,49 @@
 /* The catalog page (/catalog/page.css, src/catalogPage.ts), on top of /ui.css: the search and kind tabs, the front page
-   (intro, featured, a row per kind), the grid of cards, and the asset panel with its live 3D stage. Tokens from ui.css. */
+   (featured, a row per kind), the grid of cards, and the asset panel with its live 3D stage. Tokens from ui.css. */
+
+/* Keep the account-wide light/dark preference. These overrides are local to /catalog. */
+:root {
+    --bg: light-dark(#fff, #141416);
+    --canvas: light-dark(#f3f3f5, #0b0b0d);
+    --muted: light-dark(#63646e, #b4b4be);
+    --field: light-dark(#f4f4f6, #222226);
+    --field-hover: light-dark(#ebebee, #303036);
+    --hover: light-dark(#f1f1f3, #242428);
+    --line: light-dark(#e8e8eb, #2a2a30);
+    --accent: light-dark(#9e4b00, #ffb74b);
+    --accent-hover: light-dark(#793900, #ffcc80);
+    --accent-fg: light-dark(#fff, #241605);
+    --selected: light-dark(#fff1e1, #362a1a);
+    --radius: 7px;
+}
+body { font-size: 13px; letter-spacing: -.01em }
+.frame { height: 100dvh }
+.sm-toolbar, #side, .side-filters, .side-foot { border: 0 }
+.sm-toolbar { padding-inline: 24px; flex-wrap: nowrap }
+.sm-toolbar input, .kinds button { font-size: 13px; height: 30px }
+.nav a.on { color: var(--accent) }
+.nav a { font-size: 13px; height: 30px }
 
 /* ---------- toolbar ---------- */
 .search { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 160px }
 .search .i { position: absolute; left: 8px; color: var(--muted); pointer-events: none }
 .search input { width: 100%; padding-left: 28px }
-.kinds { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none }
+.kinds { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none }
 .kinds::-webkit-scrollbar { display: none }
+.catalog-api { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12px }
+.catalog-api .i { width: 14px; height: 14px }
+#show-filters.on, #show-filters[aria-expanded=true] { color: var(--accent); background: var(--selected) }
+#show-filters[aria-expanded=false] ~ .filters { display: none }
 .filters { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap }
 .filters .sel select { max-width: 180px }
-.kinds button { border: 0; box-shadow: none; background: none; height: 28px; padding: 0 10px; border-radius: var(--radius); color: var(--muted); white-space: nowrap; font-weight: 500 }
+.kinds button { border: 0; box-shadow: none; background: none; padding: 0 10px; border-radius: var(--radius); color: var(--muted); white-space: nowrap; font-weight: 500 }
 .kinds button:hover { background: var(--hover); color: var(--fg) }
-.kinds button.on { background: var(--selected); color: var(--fg) }
+.kinds button.on { background: var(--selected); color: var(--accent) }
 .kinds button .n { margin-left: 6px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums }
 .kinds button.on .n { color: var(--muted) }
 
 /* ---------- the filters in the side bar (a wider screen); a phone keeps the toolbar's selects ---------- */
-.side-filters { padding: 4px 8px 12px; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 8px }
+.side-filters { padding: 4px 8px 12px; display: flex; flex-direction: column; margin-top: 8px }
 .side-filters .nav-h { display: flex; align-items: baseline }
 .side-filters .fclear { margin-left: auto; font-weight: 500; cursor: pointer }
 .fsec > summary { list-style: none; cursor: pointer; padding: 8px 8px 4px; font-size: 12px; font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 6px }
@@ -24,13 +51,13 @@
 .fsec > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform .12s }
 .fsec[open] > summary::before { transform: rotate(45deg) }
 .fopts { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px }
-.fopt { display: flex; align-items: center; gap: 8px; border: 0; box-shadow: none; background: none; height: 26px; padding: 0 8px; border-radius: var(--radius); color: var(--muted); text-align: left; font-weight: 400; min-width: 0 }
+.fopt { font-size: 13px; display: flex; align-items: center; gap: 8px; border: 0; box-shadow: none; background: none; height: 30px; padding: 0 8px; border-radius: var(--radius); color: var(--muted); text-align: left; font-weight: 400; min-width: 0 }
 .fopt span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none }
 .fopt:hover { background: var(--hover); color: var(--fg) }
-.fopt.on { background: var(--selected); color: var(--fg); font-weight: 500 }
+.fopt.on { background: var(--selected); color: var(--accent); font-weight: 500 }
 .fopt .n { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 11px }
 .fmore { border: 0; box-shadow: none; background: none; height: 24px; padding: 0 8px; color: var(--accent); text-align: left; font-size: 11.5px }
-@media (min-width: 761px) { .sm-toolbar .filters { display: none } }
+@media (min-width: 761px) { #show-filters, .sm-toolbar .filters { display: none } }
 @media (max-width: 760px) { .side-filters { display: none } }
 
 /* ---------- the textures inside models (the Textures tab) ---------- */
@@ -38,12 +65,7 @@
 .sample.part .img img { object-fit: cover }
 
 /* ---------- front page ---------- */
-.home { padding: 24px 0 48px }
-.hero { padding: 8px 24px 24px; max-width: 760px }
-.hero h1 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 8px }
-.hero p { font-size: 13px; line-height: 20px; color: var(--muted); margin: 0 0 12px }
-.hero .acts { display: flex; gap: 8px; flex-wrap: wrap }
-.hero code { font: 12px/1 var(--mono); padding: 6px 8px; border-radius: var(--radius); background: var(--field); color: var(--fg); display: inline-flex; align-items: center }
+.home { padding: 8px 0 48px }
 
 .featured { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 24px; height: min(56vh, 520px); min-height: 360px }
 .featured .sample { min-height: 0 }
@@ -82,7 +104,7 @@
 .sample .img .none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 11px }
 .sample .img .badge { position: absolute; left: 8px; top: 8px; font-size: 10.5px; font-weight: 500; padding: 2px 6px; border-radius: 4px;
     background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--fg); backdrop-filter: blur(6px) }
-.sample .t { font-size: 12.5px; font-weight: 500; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px }
+.sample .t { font-size: 14px; font-weight: 550; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px }
 .sample .s { font-size: 11px; line-height: 14px; color: var(--muted); display: flex; gap: 8px; padding: 0 2px; min-width: 0 }
 .sample .s .meta { flex: none }
 .sample .s .lic { margin-left: auto; font-family: var(--mono); font-size: 10.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -101,6 +123,27 @@
 .about { font-size: 12px; line-height: 1.5; color: var(--fg) }
 
 /* ---------- the asset panel ---------- */
+.asset-view { position: relative; background: var(--canvas); min-width: 0 }
+.enlarge { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px;
+    background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(12px); box-shadow: none }
+.asset-info .ph { padding: 14px 12px 12px 18px; border: 0 }
+.asset-info .ph h2 { font-size: 21px; letter-spacing: -.04em }
+.asset-info .ph .sub { font-size: 13px; letter-spacing: normal; margin-top: 4px }
+.asset-info .sec { border: 0 }
+.asset-info .sh { font-size: 14px; height: auto; padding-block: 10px }
+.asset-info .sb, .asset-info .kv { font-size: 13px; overflow-wrap: anywhere }
+.asset-info .kv { grid-template-columns: 1fr 1.3fr; font-variant-numeric: tabular-nums }
+.asset-info .kv span { text-align: right }
+.asset-info .code pre { font-size: 12px }
+.asset-info .acts-bar { padding-top: 4px }
+.asset-info .acts-bar .primary { width: 100%; height: 36px; font-size: 14px }
+.asset-info .acts-bar > :not(.primary) { flex-grow: 1 }
+.asset-info .acts-bar > *, .asset-info .ph button, .stage-bar button, .stage .over button { font-size: 12px; height: 30px }
+.asset-info button.icon { width: 30px; height: 30px }
+.asset-info .related { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px }
+.related a { border-radius: 8px; overflow: hidden; background: var(--canvas) }
+.related img { width: 100%; aspect-ratio: 1.25; display: block; object-fit: contain; transition: transform .2s }
+.related a:is(:hover, :focus-visible) img { transform: scale(1.08) }
 .stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden }
 .stage > img, .stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 .stage.k-environment > img, .stage.k-material > img { object-fit: cover }
@@ -112,9 +155,9 @@
     background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 80%, transparent)) }
 .stage .over .note { font-size: 11px; color: var(--muted); margin-left: auto; text-align: right }
 .stage .progress { position: absolute; left: 0; top: 0; height: 2px; background: var(--accent); width: 0; transition: width .2s }
-.stage-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); min-height: 44px; flex-wrap: wrap }
+.stage-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; min-height: 44px; flex-wrap: wrap }
 .stage-bar .grow { flex: 1 }
-.stage-bar input[type=range] { width: 120px; padding: 0; height: auto; background: none; accent-color: var(--accent) }
+.stage-bar input[type=range] { width: clamp(80px, 11vw, 150px); padding: 0; height: auto; background: none; accent-color: var(--accent) }
 /* a generator's parameters: one row each, label | control | value */
 .gen .sb { display: grid; gap: 4px }
 .gp { display: grid; grid-template-columns: 112px 1fr 56px; gap: 8px; align-items: center; min-height: 28px }
@@ -128,7 +171,10 @@
 .gp-group { color: var(--muted); font-size: 12px; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 4px }
 .gp input[type=color] { width: 100%; height: 24px; padding: 0; border: 0; background: none }
 .stage-bar .muted { font-size: 11px }
-.stage-bar .exposure { display: inline-flex; align-items: center; gap: 8px }
+.stage-bar .exposure { display: inline-flex; align-items: center; gap: 8px; max-width: 100% }
+.stage-bar output { color: var(--accent); font: 12px var(--mono); min-width: 7ch; text-align: right }
+.stage-bar .seg { flex-wrap: wrap; height: auto }
+.stage-bar .grow:has(+ .exposure) { display: none }
 .acts-bar { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap }
 .acts-bar .btn, .acts-bar button { gap: 6px }
 .file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; font-size: 11.5px; min-height: 28px }
@@ -175,15 +221,17 @@
     .featured .sample .img { aspect-ratio: 3 / 2; flex: none }
 }
 @media (max-width: 760px) {
-    .sm-toolbar { gap: 6px; padding: 8px 12px }
-    .search { flex: 0 0 100% }
+    .sm-toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px }
+    .search { flex: 1; min-width: 0 }
+    #show-filters { height: 30px; font-size: 12px }
+    .catalog-api { order: 1; padding: 0 6px }
+    .kinds, .filters { order: 2 }
     .kinds { flex: 0 0 100% }
     .filters { flex: 0 0 100%; margin: 0; flex-wrap: nowrap; gap: 6px }
     .filters .sel { flex: 1 1 0; min-width: 0 }
     .filters .sel select { width: 100%; max-width: none }
-    .hero, .row-h, .strip, .featured, .grid, .results-h { padding-left: 12px; padding-right: 12px }
+    .row-h, .strip, .featured, .grid, .results-h { padding-left: 12px; padding-right: 12px }
     .strip { scroll-padding: 0 12px }
-    .hero h1 { font-size: 18px; line-height: 24px }
     .featured { grid-template-columns: 1fr; gap: 12px }
     .featured .sample:first-child { grid-column: auto }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px }
@@ -191,4 +239,37 @@
     .strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42vw; grid-auto-rows: auto; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none }
     .strip .sample { scroll-snap-align: start }
     .stage, .stage.k-environment, .stage.k-page { aspect-ratio: 1 }
+}
+
+/* A single preview fills the available space. Keep the gallery underneath so back and close
+   retain the same scroll position. On narrow screens the metadata follows the stage. */
+#panel.wide.inspect:not(:empty) { position: fixed; inset: 0; width: auto; border: 0; z-index: 7 }
+.asset-view:fullscreen { display: flex; flex-direction: column }
+.asset-view:fullscreen .stage { flex: 1; min-height: 0; aspect-ratio: auto }
+.asset-view:fullscreen .stage-bar { justify-content: center }
+@media (min-width: 761px) {
+    #panel.inspect:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(332px, 27vw, 432px); overflow: hidden }
+    #panel.inspect > .ph, #panel.inspect > .empty { grid-column: 1 / -1; align-self: start }
+    #panel.inspect > .stage { display: none }
+    .inspect .asset-view { display: flex; flex-direction: column; min-height: 0 }
+    .inspect .asset-view .stage { flex: 1; min-height: 0; aspect-ratio: auto }
+    .inspect .asset-info { min-height: 0; overflow: auto; padding: 8px 6px 24px }
+    .inspect .asset-info h2 { font-size: 26px }
+    .inspect .stage-bar { justify-content: center; padding-bottom: 16px }
+    .inspect .stage-bar .grow { display: none }
+    .inspect .stage-bar .exposure { margin: 0 12px }
+}
+@media (max-width: 1000px) {
+    .stage-bar .orbit { display: none }
+}
+@media (max-width: 760px) {
+    [data-dock] { display: none }
+    .asset-view:not(:fullscreen) .stage { aspect-ratio: auto; height: clamp(260px, 48dvh, 110vw) }
+    #panel .stage-bar { padding: 8px 12px; justify-content: center }
+    .asset-info .ph { position: sticky; top: 0 }
+    .asset-info .ph h2 { font-size: 20px }
+}
+@media (prefers-reduced-motion: reduce) {
+    .related img, .sample .img img, .stage .progress { transition: none }
+    .skeleton .img { animation: none }
 }

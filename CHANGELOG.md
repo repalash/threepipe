@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Examples](https://threepipe.org/examples/): browse by category, bookmark scenes and edit the studio lamp and coupe examples in the playground
+- The getting started guide and SSGI documentation have interactive previews. The guide, API reference and Cloud catalog use more compact navigation.
+
 - [ThreePipe homepage](https://threepipe.org/): explore six models, compare lighting with a draggable split, measure frame rates with and without WebGI, edit the lamp material and open the asset catalog or Cloud Drive
 - `ILoader.noRootPath`: a loader whose results are made rather than read from the file (RuntimeGeneratorPlugin's) has the importer keep no `rootPath` for them, so they are saved with their own data, not as a reference to that URL
 - `IRenderTarget.dispose(untrack?)`: the parameter is in the types and documented. `dispose(true)` also untracks the target, the same as `renderManager.disposeTarget(target)`; `dispose()` keeps it tracked, as three.js calls it on each resize

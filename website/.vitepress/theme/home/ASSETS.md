@@ -1,6 +1,6 @@
 # Homepage assets
 
-All models and their previews are original work for this page. Files live in `website/public/home/`.
+All models and their previews are original work for this page. Files are hosted in an [immutable ThreePipe Cloud folder](https://files.threepipe.org/a/db7d18dc4fac0e5a/). The folder ID is derived from its contents. If the set changes, upload a new folder with `npm run cloud:upload -- <folder> a/ --folder` and update the references to `db7d18dc4fac0e5a` in the site, examples and API stylesheet.
 GLBs use metres, Y up, with the default views defined in `viewer.js`. Keep the lamp's
 paint material named `Enamel` so the live material controls can find it.
 

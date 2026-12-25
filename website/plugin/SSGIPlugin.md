@@ -7,17 +7,19 @@ next:
   text: 'AnisotropyPlugin'
   link: './AnisotropyPlugin'
 
-aside: false
 ---
 
-# SSGIPlugin (Screen Space Global Illumination Plugin)
+<script setup>
+import DocScene from '../.vitepress/theme/components/DocScene.vue'
+</script>
 
-[Example](https://threepipe.org/examples/#ssgi-plugin/) &mdash;
-[API Reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
+# SSGIPlugin
 
-<iframe src="https://threepipe.org/examples/ssgi-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe SSGI Plugin Example"></iframe>
+Drag the divider to see how screen-space global illumination adds bounced light and soft shadows. Drag the courtyard to change the camera angle.
 
-Screen Space Global Illumination (SSGI) Plugin adds realistic indirect lighting to the scene by simulating light bounces and diffuse reflections using screen-space ray-tracing, creating natural ambient lighting that responds to scene geometry and colors.
+<DocScene asset="courtyard" />
+
+[Open the Sponza example](https://threepipe.org/examples/#ssgi-plugin/) · [API reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
 
 The SSGIPlugin implements an advanced screen-space ray-tracing algorithm that traces rays from surface points through the depth buffer to gather indirect illumination from visible surfaces. This creates physically-plausible global illumination effects including color bleeding, soft shadows, and ambient occlusion without the computational cost of traditional ray-tracing or light probes.
 

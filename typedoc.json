@@ -20,6 +20,16 @@
         "src/index.ts"
     ],
     "name": "ThreePipe",
+    "customCss": "scripts/typedoc/api.css",
+    "customJs": "scripts/typedoc/api.js",
+    "navigationLinks": {
+        "Docs": "/guide/getting-started.html",
+        "Examples": "/examples/",
+        "API": "/docs/",
+        "Catalog": "https://cloud.threepipe.org/catalog",
+        "Cloud": "https://cloud.threepipe.org/drive",
+        "Editor": "https://editor.threepipe.org"
+    },
     "excludeExternals": true,
     "readme": "none",
     "sourceLinkExternal": true,

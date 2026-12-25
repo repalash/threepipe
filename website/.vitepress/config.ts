@@ -2,23 +2,24 @@ import {defineConfig} from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "Threepipe",
+  title: "ThreePipe",
+  appearance: {initialValue: 'dark'},
   description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
   },
   themeConfig: {
-    logo: {src: '/logo-filled.png', height: '80px', style: {height: '40px', marginRight: '4px'}},
-    outline: 'deep',
+    logo: 'https://files.threepipe.org/a/db7d18dc4fac0e5a/threepipe.svg',
+    outline: {level: 'deep', label: 'Outline'},
 
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Examples', link: 'https://threepipe.org/examples' },
-      { text: '3D Editor', link: 'https://editor.threepipe.org/' },
-      { text: 'Asset Catalog', link: 'https://cloud.threepipe.org/catalog' },
-      { text: 'Cloud', link: 'https://cloud.threepipe.org' },
-      { text: 'API Reference', link: 'https://threepipe.org/docs' }
+      { text: 'Docs', link: '/guide/getting-started', activeMatch: '^/(guide|plugin|package|notes)/' },
+      { text: 'Examples', link: 'https://threepipe.org/examples/' },
+      { text: 'API', link: 'https://threepipe.org/docs/' },
+      { text: 'Catalog', link: 'https://cloud.threepipe.org/catalog' },
+      { text: 'Cloud', link: 'https://cloud.threepipe.org/drive' },
+      { text: 'Editor', link: 'https://editor.threepipe.org/' }
     ],
 
     sidebar: [

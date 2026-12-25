@@ -8,11 +8,54 @@ next:
     link: './editors'
 ---
 
-# Getting Started
+<script setup>
+import DocScene from '../.vitepress/theme/components/DocScene.vue'
+</script>
 
-Getting started with Threepipe is easy. You can use it in your HTML/JS, React, Vue.js, Svelte, or any other web framework. The best way to use it is as an ES module in your project. Simply install the package `threepipe` from npm, or include it in html from any CDN like [unpkg](https://unpkg.com/threepipe) or [jsdelivr](https://cdn.jsdelivr.net/npm/threepipe@latest).
+# Getting started
 
-[![NPM Package](https://img.shields.io/npm/v/threepipe.svg)](https://www.npmjs.com/package/threepipe)
+Load a model, light the scene and see your first render in the browser.
+
+## Create a project
+
+::: code-group
+
+```sh [npm]
+npm create threepipe@latest
+```
+
+```sh [pnpm]
+pnpm create threepipe
+```
+
+```sh [yarn]
+yarn create threepipe
+```
+
+:::
+
+## Your first viewer
+
+<DocScene asset="lamp">
+
+```ts
+import { ThreeViewer } from 'threepipe'
+
+const viewer = new ThreeViewer({
+  canvas: document.querySelector('canvas')!
+})
+
+const path = 'https://files.threepipe.org/'
+  + 'a/db7d18dc4fac0e5a/'
+await viewer.setEnvironmentMap(
+  path + 'studio.hdr'
+)
+await viewer.load(path + 'lamp.glb')
+```
+
+</DocScene>
+
+[Open in playground](https://threepipe.org/examples/#studio-lamp/) · [Browse sample assets](./asset-catalog.md) · [Viewer API](./viewer-api.md)
 
 ## What you need
 

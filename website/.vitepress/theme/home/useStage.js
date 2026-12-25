@@ -1,5 +1,5 @@
 import {onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
-import {withBase} from 'vitepress'
+import {studio} from './assets.js'
 
 // Don't download the editor demo until it's near the viewport. Keep the
 // static previews usable on devices without WebGL or with a blocked CDN.
@@ -14,7 +14,7 @@ export function useStage(canvas, asset, editor = false) {
         const id = ++revision
         status.value = 'loading'
         try {
-            await app.value.load(withBase('/home/' + asset.value + '.glb'))
+            await app.value.load(studio + asset.value + '.glb')
             if (!disposed && id === revision) status.value = 'ready'
         } catch (error) {
             if (disposed || id !== revision) return

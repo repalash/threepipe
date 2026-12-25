@@ -1,6 +1,6 @@
 <script setup>
 import {computed, ref, watch} from 'vue'
-import {withBase} from 'vitepress'
+import {studio} from './assets.js'
 import {useStage} from './useStage.js'
 import Benchmark from './Benchmark.vue'
 import Tools from './Tools.vue'
@@ -28,7 +28,7 @@ const menu = ref(false)
 const copied = ref(false)
 const command = 'npm create threepipe@latest'
 const canExpand = ref(false)
-const preview = computed(() => withBase('/home/' + selected.value + '.webp'))
+const preview = computed(() => studio + selected.value + '.webp')
 
 watch(app, () => {canExpand.value = document.fullscreenEnabled})
 watch(time, value => app.value?.setTime(value))
@@ -61,10 +61,11 @@ async function copy(event) {
   <div class="homepage" @keydown.esc="menu = false">
     <div class="wrap">
       <header>
-        <a class="brand" href="/"><img src="/home/threepipe.svg" alt="">ThreePipe</a>
+        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
           <a href="/guide/introduction.html">Docs</a>
           <a href="https://threepipe.org/examples/">Examples</a>
+          <a href="https://threepipe.org/docs/">API</a>
           <a href="https://cloud.threepipe.org/catalog">Catalog</a>
           <a href="https://cloud.threepipe.org/drive">Cloud</a>
           <a href="https://editor.threepipe.org/">Editor<i class="out" aria-hidden="true"></i></a>
@@ -101,7 +102,7 @@ async function copy(event) {
                 </label>
                 <button role="switch" :aria-checked="compare && enabled" :disabled="running || !ready || !enabled" @click="compare = !compare">Compare <span/></button>
               </template>
-              <span v-else role="status">3D unavailable · <a :href="withBase('/home/' + selected + '.glb')" download>Download GLB</a></span>
+              <span v-else role="status">3D unavailable · <a :href="studio + selected + '.glb'" download>Download GLB</a></span>
               <button v-if="canExpand && !running" aria-label="Toggle fullscreen" @click="expand">
                 <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
               </button>
@@ -128,8 +129,8 @@ async function copy(event) {
           <div class="models">
             <button v-for="id in Object.keys(assets).slice(1)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
               <span class="sample">
-                <img :src="withBase('/home/' + id + '.webp')" alt="">
-                <img class="reflection" :src="withBase('/home/' + id + '.webp')" alt="">
+                <img :src="studio + id + '.webp'" alt="">
+                <img class="reflection" :src="studio + id + '.webp'" alt="">
               </span>{{ assets[id] }}
             </button>
           </div>
@@ -143,7 +144,7 @@ async function copy(event) {
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <img loading="lazy" src="/home/catalog.webp" alt="The ThreePipe Cloud asset catalog">
+            <img loading="lazy" :src="studio + 'catalog.webp'" alt="The ThreePipe Cloud asset catalog">
             <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
             <p>Find models, environments and materials with licenses and credits.</p>
           </a>
@@ -158,7 +159,7 @@ async function copy(event) {
         </section>
       </main>
       <footer>
-        <a class="brand" href="/"><img src="/home/threepipe.svg" alt="">ThreePipe</a>
+        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
         <a href="https://threepipe.org/docs/">API Reference</a>
         <a href="/guide/core-plugins.html">Plugins</a>
         <a href="https://3dviewer.xyz/">3D Viewer<i class="out" aria-hidden="true"></i></a>

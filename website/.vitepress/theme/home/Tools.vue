@@ -1,6 +1,6 @@
 <script setup>
-import {ref, computed, onMounted, watch} from 'vue'
-import {withBase} from 'vitepress'
+import {ref, computed, watch} from 'vue'
+import {studio} from './assets.js'
 import {useStage} from './useStage.js'
 
 const props = defineProps({selected: String, name: String})
@@ -13,10 +13,8 @@ const tab = ref(0)
 const canvas = ref(null)
 const color = ref('#c51c0b')
 const roughness = ref(0.2)
-const origin = ref('https://threepipe.org')
-onMounted(() => {origin.value = location.origin})
-const file = computed(() => withBase('/home/' + props.selected + '.glb'))
-const editor = computed(() => 'https://editor.threepipe.org/?m=' + encodeURIComponent(origin.value + withBase('/home/lamp.glb')))
+const file = computed(() => studio + props.selected + '.glb')
+const editor = computed(() => 'https://editor.threepipe.org/?m=' + encodeURIComponent(studio + 'lamp.glb'))
 const {app, status} = useStage(canvas, ref('lamp'), true)
 watch([color, roughness, status], () => app.value?.setMaterial(color.value, roughness.value))
 </script>
@@ -36,7 +34,7 @@ watch([color, roughness, status], () => app.value?.setMaterial(color.value, roug
     <div v-show="tab === 0" class="workbench">
       <div class="model">
         <canvas ref="canvas" :class="{ready: status === 'ready'}" aria-label="Rotate the lamp"></canvas>
-        <img v-if="status !== 'ready'" src="/home/lamp.webp" alt="Mushroom lamp">
+        <img v-if="status !== 'ready'" :src="studio + 'lamp.webp'" alt="Mushroom lamp">
       </div>
       <div v-if="status === 'ready'" class="material">
         <label>Color <input v-model="color" type="color"></label>
@@ -44,7 +42,7 @@ watch([color, roughness, status], () => app.value?.setMaterial(color.value, roug
       </div>
     </div>
     <div v-if="tab === 1" class="detail">
-      <img :src="withBase('/home/' + selected + '.webp')" alt="">
+      <img :src="studio + selected + '.webp'" alt="">
       <div>
         <h2>{{ name }}</h2>
         <p>Download this model and upload it to your drive to share a link.</p>
@@ -52,7 +50,7 @@ watch([color, roughness, status], () => app.value?.setMaterial(color.value, roug
       </div>
     </div>
     <div v-if="tab === 2" class="detail">
-      <img src="/home/copper.webp" alt="">
+      <img :src="studio + 'copper.webp'" alt="">
       <div>
         <h2>Plugins</h2>
         <a href="/package/webgi-plugins.html">WebGI lighting<i class="out" aria-hidden="true"></i></a>

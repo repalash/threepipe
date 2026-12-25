@@ -189,6 +189,17 @@ export async function createViewer(canvas, {editor = false} = {}) {
             previous = undefined
             viewer.setDirty()
         },
+        setGI(intensity, rays) {
+            gi.pass.intensity = intensity
+            gi.pass.rayCount = rays
+            viewer.setDirty()
+        },
+        setLamp(lit) {
+            const diffuser = model?.getObjectByName('Opal')?.material
+            if (!diffuser) return
+            diffuser.emissiveIntensity = lit ? 4.2 : 0
+            diffuser.setDirty()
+        },
         setMaterial(color, roughness) {
             model?.traverse(({material}) => {
                 if (material?.name !== 'Enamel') return
