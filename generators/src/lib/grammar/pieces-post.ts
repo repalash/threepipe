@@ -2,7 +2,7 @@
 // up). A pure function of a box size, its parameters and a seed; the box is centred on the origin.
 
 import type {MeshData} from './mesh.js'
-import {PieceBuilder, type V3} from './pieces-mesh.js'
+import {PieceBuilder, type PieceShape, turnMesh, type V3} from './pieces-mesh.js'
 
 /** The parameters of `post` */
 export interface PostParams {
@@ -15,6 +15,8 @@ export interface PostParams {
     fluteDepth: number
     /** how much wider the middle is than the ends (a fraction: a barrel's 0.12); the middle fills the box */
     bulge: number
+    /** the axis it stands along: Y (a post), X or Z (a wheel, a log) */
+    axis: 'y' | 'x' | 'z'
 }
 
 /**
@@ -24,8 +26,12 @@ export interface PostParams {
  * set so the ring's widest points reach the box's sides; with a `bulge`, its middle's (a barrel).
  * UVs in metres: `u` up the post (its grain), `v` around.
  */
-export function post(size: V3, p: PostParams, _seed: number): MeshData {
-    const b = new PieceBuilder()
+export function post(sizeIn: V3, p: PostParams, seed: number, shape?: PieceShape): MeshData {
+    // along X or Z: made along Y in the box turned to it, then turned back (a rotation: the winding holds)
+    if (p.axis === 'x') return turnMesh(post([sizeIn[1], sizeIn[0], sizeIn[2]], {...p, axis: 'y'}, seed), 'x')
+    if (p.axis === 'z') return turnMesh(post([sizeIn[0], sizeIn[2], sizeIn[1]], {...p, axis: 'y'}, seed), 'z')
+    const b = new PieceBuilder(shape)
+    const size = sizeIn
     const [sx, sy, sz] = size
     const flutes = Math.max(0, Math.round(p.flutes))
     let n = flutes > 0 ? flutes * Math.max(6, Math.ceil(p.segments / flutes)) : Math.max(3, Math.round(p.segments))

@@ -27,7 +27,7 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
+const NAMES = ['cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'house', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -117,7 +117,7 @@ const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData a
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples and our four', () => {
+    test('are the four examples and our five', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
@@ -154,6 +154,7 @@ describe('the grammar modules', () => {
         const credits: Record<string, RegExp> = {
             'ruins': /^threepipe \(MIT\)$/, 'facade-street': /^threepipe \(MIT\)$/,
             'cottage': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
+            'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
             'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
         }
         expect(info.extras?.credit).toMatch(credits[name] ?? /MIT, TheJanusStream/)

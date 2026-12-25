@@ -409,8 +409,8 @@ describe('the cottage', () => {
         // weathered: its extension registered once, with its data; a plain material too; one without weather has none
         const ext = (m: any) => (m.materialExtensions ?? []).filter((e: any) => e.extraUniforms?.weatherGrime)
         expect(ext(timber).length).toBe(1)
-        expect(ext(timber)[0].extraUniforms.weatherEdges.value).toBe(0.55)
-        expect(ext(byId('ChimneyStones')[0].material)[0].extraUniforms.weatherSoot.value).toEqual([0.85, 0.55])
+        expect(ext(timber)[0].extraUniforms.weatherEdges.value).toBe(0.7)
+        expect(ext(byId('ChimneyStones')[0].material)[0].extraUniforms.weatherSoot.value).toEqual([0.95, 0.5])
         expect(ext(byId('Tuft')[0].material).length).toBe(0)
         expect(ext(byId('Glass')[0].material).length).toBe(0)
         const thatch = (byId('Thatch')[0].material as import('threepipe').PhysicalMaterial)

@@ -2,7 +2,7 @@
 // of a box size, their parameters and a seed; the box is centred on the origin, Y up.
 
 import type {MeshData} from './mesh.js'
-import {between, PieceBuilder, pieceRandom, type V3} from './pieces-mesh.js'
+import {between, PieceBuilder, pieceRandom, type V3, type PieceShape} from './pieces-mesh.js'
 
 /** The parameters of `logs` (metres) */
 export interface LogsParams {
@@ -22,8 +22,8 @@ export interface LogsParams {
  * Each log inside the stack a little thinner, and each shorter, at random (relative to the least: one reaches each end). The bark round
  * the log has `u` along it (its grain); the cut ends are planar.
  */
-export function logs(size: V3, p: LogsParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function logs(size: V3, p: LogsParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     // in the piece's frame: across (a), up (y), along (l)
     const along = p.axis === 'x' ? 0 : 2, across = p.axis === 'x' ? 2 : 0
@@ -102,8 +102,8 @@ export interface TuftParams {
  * that leans out and bends over, double-sided (each side its own normal), turned at random about Y. The tuft is laid
  * out in its own units, then mapped onto the box: its tips reach the box's top and sides.
  */
-export function tuft(size: V3, p: TuftParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function tuft(size: V3, p: TuftParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     const n = Math.max(1, Math.round(p.blades))
     const lean = Math.min(Math.max(p.lean, 0), 1)

@@ -2,7 +2,7 @@
 // size, its parameters and a seed; the box is centred on the origin, X along the wall, Y up, Z out of the face.
 
 import type {MeshData} from './mesh.js'
-import {between, PieceBuilder, pieceRandom, type V3} from './pieces-mesh.js'
+import {between, PieceBuilder, pieceRandom, type V3, type PieceShape} from './pieces-mesh.js'
 
 /** The parameters of `stones` (metres) */
 export interface StonesParams {
@@ -28,8 +28,8 @@ export interface StonesParams {
  * them, and the mortar: a block behind the stones whose face is set back by `mortar`. The stones at the box's sides
  * reach them; the random set-back is relative to the least (a stone is on the face).
  */
-export function stones(size: V3, p: StonesParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function stones(size: V3, p: StonesParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     const [sx, sy, sz] = size
     const x0 = -sx / 2, y0 = -sy / 2, zb = -sz / 2, zf = sz / 2

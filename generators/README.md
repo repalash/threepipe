@@ -53,6 +53,7 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 | Grammars | |
 | --- | --- |
 | `model-grammar-cottage` | a first-age cottage in its yard: a timber frame on a stone plinth, a plank door, shuttered windows, a thatched roof, a sooty stone chimney; a fence, a woodpile, barrels, a well, grass, a tree and a shrub; of generated pieces and catalog materials, weathered; Wear, Grass |
+| `model-grammar-house` | a family of first-age houses: the seed picks the plan (rectangle, outshut, L, T, side annex), the storeys (1, 1½ with dormers, 2, jettied), the roof (gable, hip, half-hip, saltbox; thatch, old thatch, shingles, turf), the walls (timber frame with lime, ochre, rose or blue plaster or brick, stone, logs; braces, studs, crosses), the door, porch and chimneys, the windows and the yard; Wealth, Culture (Lowland, Northern, Southern presets) |
 | `model-grammar-ruins` | a ruined temple compound: broken walls, a colonnade, a well or an apse, rubble; Fresh or Ancient |
 | `model-grammar-facade-street` | a row of town houses, each its own width, floors, colour and roof; Old town or Modern |
 | `model-grammar-facade-street-kit` | the same street with Kenney's windows and doors (CC0, from the catalog) |
@@ -113,6 +114,14 @@ ages the catalog has `poly-haven/clay_roof_tiles_02` (2.5 m). The tree and shrub
   `npm run build:generators` writes `dist/model-grammar-<name>.js` for each (a few lines: `grammarModule(text,
   registry, {name})`) after tsc, and `dist/grammars.json`; a grammar that does not parse fails the build. The
   examples' materials are colours (their Bevy textures are not ported).
+  A family of buildings (house.cga) makes each choice once a house: `Pick("key") { 10% Choice(0.05) | … | 10%
+  Choice(0.95) }` gives every part that asks the key the same bucket u, and the rule's guards turn u, `Wealth` and
+  `Culture` into the option (so Wealth and culture shift the odds and the house stays coherent). Each choice's
+  `Label` goes on pieces no later choice labels (a shape has one label: a later one replaces it), so a model's labels
+  name the house's options (the tests count them).
+  Two things of the dialect (upstream's, kept): `||` inside `when(…)` breaks a rule (its variants are split on `|`): write
+  `max(a, b)` (comparisons give 1 or 0); and a Split whose floating slots get no room fails (`~1` of size 0 is an
+  error), so a fixed slot next to floats is at most a part of the scope (`min(h, scope.y * 0.9)`).
   A rule's arguments are evaluated where the rule is called, before its shapes exist: in `Repeat(X, 2) { Bay(split.i) }`
   every tile gets its parent's `split.i`. Read a tile's index in the tile's own rule and pass it on from there
   (`Bay --> Split(X) { 0.2: Post | ~1: Body(split.i, split.n) }`), as the cottage does.
@@ -139,9 +148,9 @@ ages the catalog has `poly-haven/clay_roof_tiles_02` (2.5 m). The tree and shrub
   | `planks` | boards side by side, each a bevelled box, set back, shortened and leaned a little at random; a backing board behind the gaps | `axis` 'y' (or 'x'), `width` 0.16, `gap` 0.006, `bevel` 0.005, `segments` 2, `jitterDepth` 0.006, `jitterLength` 0.015, `jitterTilt` 0.004, `backing` 0.3 (of the depth) |
   | `stones` | courses of stones of random lengths, staggered, bevelled, set back at random; a mortar block behind the joints | `course` 0.28, `lengthMin` 0.3, `lengthMax` 0.6, `gap` 0.012, `bevel` 0.025, `segments` 2, `jitter` 0.015, `mortar` 0.02 |
   | `tiles` | rows of overlapping tiles up a slope (X the eave, Y up the slope), every other row shifted half a tile, each lying on the row below; a deck behind | `width` 0.22, `length` 0.32, `overlap` 0.45, `thickness` 0.018, `gap` 0.004, `bevel` 0.003, `segments` 1, `jitter` 0.006 |
-  | `thatch` | layers up a slope, each a round-bevelled strip the eave's width lying on the layer below, its lower edge wavering (smooth noise); a deck behind | `layer` 0.4, `length` 0.9, `thickness` 0.12, `ragged` 0.12 (at most a tenth of `wave`), `wave` 1, `bevel` 0.06, `segments` 3 |
+  | `thatch` | one mass with a slight layering: layers up a slope, each a round-bevelled strip the eave's width standing off the layer below by a little, its lower edge wavering (smooth noise), the eave's layer thicker with a round nose, the texture running on across the layers; a deck behind | `layer` 0.4, `length` 0.9, `thickness` 0.16, `ragged` 0.12 (at most a tenth of `wave`), `lift` 0.3 (of the thickness), `eave` 1.5, `wave` 1, `bevel` 0.07, `segments` 3 |
   | `frame` | a timber frame on a wall: sill, plate, posts by `spacing`, rails, braces in the end bays (or every bay, crossed, none), each timber set back at random | `post` 0.16, `beam` 0.15, `spacing` 1.2, `rails` 1, `braces` 'ends' ('none', 'all', 'cross'), `brace` 0.12, `bevel` 0.012, `segments` 2, `sill` 1, `plate` 1, `posts` 1, `lean` 'out' ('left', 'right'), `jitter` 0.004 |
-  | `post` | a round post or column along Y filling the box (an ellipse in a box that is not square), tapered, with flutes, or bulging (a barrel) | `segments` 12, `taper` 0, `flutes` 0, `fluteDepth` 0.12, `bulge` 0 |
+  | `post` | a round post or column along Y filling the box (an ellipse in a box that is not square), tapered, with flutes, or bulging (a barrel); along X or Z (a wheel) | `segments` 12, `taper` 0, `flutes` 0, `fluteDepth` 0.12, `bulge` 0, `axis` 'y' |
   | `logs` | a woodpile: round logs along Z (or X) in settled rows, each a little thinner and shorter at random | `radius` 0.08, `axis` 'z', `jitter` 0.15, `jitterLength` 0.05, `segments` 9 |
   | `tuft` | a grass tuft: tapered blades leaning out and bending, double-sided | `blades` 14, `width` 0.08, `lean` 0.5 |
 
@@ -152,18 +161,26 @@ ages the catalog has `poly-haven/clay_roof_tiles_02` (2.5 m). The tree and shrub
   sides under 5 cm are not rounded); the seed is a hash of the mesh id and the terminal's position (to 1 cm, so it
   stays while other parts change), its bucket that seed modulo `variants`: a few variants per size, neighbours
   differ and equal parts share a mesh. A module keeps the meshes across builds (up to 4,000, then starts again).
-  Faces nothing can see are left out (a tile's back on the deck, a row's top under the next). The tiles and thatch
-  fill their face's rectangle: use them on rectangular slopes (a gable's; a hip's triangles would show the corners).
+  Faces nothing can see are left out (a tile's back on the deck, a row's top under the next). On a face that is not
+  a rectangle (a hip's triangles and trapezoids, a half-hip's hexagon: the terminal's face profile), a piece is
+  clipped to the outline: each height of its rectangle is mapped onto the outline's width there (normals exact,
+  UVs taken after the map, so a texture is not squeezed), and tiles count their columns by the width of their row.
+  Thatch and tiles follow a hip's outline well; planks and stones on a triangle are squeezed to its apex, not cut.
+  A `bevel` piece's texture is offset by its seed (equal panels do not show the same patch).
 - **Weathering** (`src/lib/grammar/weather.ts`): a material of the registry (plain or from the catalog) may have
-  `weather: {grime, grimeHeight, grimeColor, damp, dampHeight, soot, sootFrom, sootColor, edges, ground, noise}`
+  `weather: {grime, grimeHeight, grimeColor, damp, dampHeight, soot, sootFrom, sootColor, edges, vary, varyScale,
+  ground, noise}`
   (strengths 0 to 1, heights in metres): darker and rougher near the ground fading by `grimeHeight`, a damp band below
   `dampHeight` with a wavering edge, soot on the tops of pieces from `sootFrom` of their height, worn edges lighter on
-  the bevels. The module registers it on the material as a threepipe material extension (its uniforms that
+  the bevels, and `vary`: a large-scale variation of the colour (noise every `varyScale` metres, 3 by default: a
+  second, macro scale that breaks a texture's visible repeats on walls and roofs). The module registers it on the material as a threepipe material extension (its uniforms that
   material's). It reads the fragment's world height (above `ground`, default 0: the lot) and two numbers per vertex of a
   generated piece, the attribute `weather`: the vertex's place in a bevel band (0 on a flat face, 1 at the bevel's
   middle) and its height in the piece (0 to 1). So it holds under instancing (one mesh at many heights), needs no
   texture of its own (a grime or AO map would be per mesh and end the sharing), and costs a few instructions and a
-  value noise a fragment. Bevy's meshes and kit pieces get zeros: grime and damp only.
+  value noise a fragment. Bevy's meshes and kit pieces get zeros: grime and damp only. A unit test compiles it
+  (tests/unit/grammar/weather-compile.test.ts: three's physical material extended as threepipe does, built in
+  headless Chromium's software GL, a mesh and an InstancedMesh).
 - **Catalog materials**: `{catalog: '<source>/<name>', url: '<its .pmat, or a model whose first material it is, on
   files.threepipe.org>', scale?, rotate?, tint?, color?, weather?}`. `scale` is the catalog row's
   `metadata.dimensions` (a Poly Haven set's real-world size, mm) in metres. A module loads each file once per viewer

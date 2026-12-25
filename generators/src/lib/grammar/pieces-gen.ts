@@ -14,7 +14,8 @@
 // (a rounding would be a large stretch there).
 
 import type {MeshData} from './mesh.js'
-import {fitBox, hash32, PieceBuilder, type V3} from './pieces-mesh.js'
+import {between, fitBox, hash32, PieceBuilder, pieceRandom, pieceShape, profileOutline, type PieceShape, type V3} from './pieces-mesh.js'
+import type {FaceProfile} from './model.js'
 import {post, type PostParams} from './pieces-post.js'
 import {thatch, type ThatchParams, tiles, type TilesParams} from './pieces-roof.js'
 import {stones, type StonesParams} from './pieces-stone.js'
@@ -30,9 +31,13 @@ export interface BevelParams {
 }
 
 /** A bevelled box filling the scope (the base piece: slabs, beams, sills, lintels, steps) */
-export function bevelBox(size: V3, p: BevelParams, _seed: number): MeshData {
-    const b = new PieceBuilder()
-    b.addBox([-size[0] / 2, -size[1] / 2, -size[2] / 2], [size[0] / 2, size[1] / 2, size[2] / 2], {radius: p.radius, segments: p.segments, grain: size[1] > size[0] ? 1 : 0})
+export function bevelBox(size: V3, p: BevelParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
+    // a texture offset by the seed: panels, beams and slabs of one material do not all show the same patch
+    const rand = pieceRandom(seed)
+    b.addBox([-size[0] / 2, -size[1] / 2, -size[2] / 2], [size[0] / 2, size[1] / 2, size[2] / 2], {
+        radius: p.radius, segments: p.segments, grain: size[1] > size[0] ? 1 : 0, uvOffset: [between(rand, 0, 5), between(rand, 0, 5)],
+    })
     return b.finish()
 }
 
@@ -61,8 +66,8 @@ export const PIECE_GENERATORS = {
         gap: num(0.004, 0, 0.5), bevel: num(0.003, 0, 1), segments: int(1, 1, 8), jitter: num(0.006, 0, 1),
     }},
     thatch: {build: thatch, depth: 0.38, params: {
-        layer: num(0.4, 0.02, 5), length: num(0.9, 0.02, 10), thickness: num(0.12, 0.005, 2), ragged: num(0.12, 0, 2),
-        wave: num(1, 0.05, 20), bevel: num(0.06, 0, 1), segments: int(3, 1, 8),
+        layer: num(0.4, 0.02, 5), length: num(0.9, 0.02, 10), thickness: num(0.16, 0.005, 2), ragged: num(0.12, 0, 2),
+        lift: num(0.3, 0, 1), eave: num(1.5, 1, 3), wave: num(1, 0.05, 20), bevel: num(0.07, 0, 1), segments: int(3, 1, 8),
     }},
     frame: {build: frame, depth: 0.18, params: {
         post: num(0.16, 0.01, 5), beam: num(0.15, 0.01, 5), spacing: num(1.2, 0.05, 50), rails: int(1, 0, 16),
@@ -70,7 +75,7 @@ export const PIECE_GENERATORS = {
         segments: int(2, 1, 8), sill: int(1, 0, 1), plate: int(1, 0, 1), posts: int(1, 0, 1), lean: choice('out', ['out', 'left', 'right']),
         jitter: num(0.004, 0, 1),
     }},
-    post: {build: post, depth: 0.2, params: {segments: int(12, 3, 128), taper: num(0, 0, 0.95), flutes: int(0, 0, 64), fluteDepth: num(0.12, 0, 0.5), bulge: num(0, 0, 0.5)}},
+    post: {build: post, depth: 0.2, params: {segments: int(12, 3, 128), taper: num(0, 0, 0.95), flutes: int(0, 0, 64), fluteDepth: num(0.12, 0, 0.5), bulge: num(0, 0, 0.5), axis: choice('y', ['y', 'x', 'z'])}},
     logs: {build: logs, depth: 0.5, params: {radius: num(0.08, 0.01, 2), axis: choice('z', ['z', 'x']), jitter: num(0.15, 0, 0.5), jitterLength: num(0.05, 0, 2), segments: int(9, 5, 64)}},
     tuft: {build: tuft, depth: 0.3, params: {blades: int(14, 1, 200), width: num(0.08, 0.005, 1), lean: num(0.5, 0, 1)}},
 } satisfies Record<string, {build: (size: V3, p: any, seed: number) => MeshData, depth: number, params: Record<string, ParamSpec>}>
@@ -153,10 +158,10 @@ export function resolveGenPiece(spec: GenPieceSpec): {gen: PieceGeneratorName, p
  * A generator's mesh for a box of `size` (each side > 0, metres; centred on the origin): what `PIECE_GENERATORS`'s
  * function makes, with the parameters resolved
  */
-export function generatePiece(spec: GenPieceSpec, size: readonly number[], seed: number): MeshData {
+export function generatePiece(spec: GenPieceSpec, size: readonly number[], seed: number, profile?: FaceProfile): MeshData {
     const {gen, params} = resolveGenPiece(spec)
-    const build = PIECE_GENERATORS[gen].build as unknown as (size: V3, p: Record<string, number | string>, seed: number) => MeshData
-    return fitBox(build([size[0], size[1], size[2]], params, seed >>> 0), size)
+    const build = PIECE_GENERATORS[gen].build as unknown as (size: V3, p: Record<string, number | string>, seed: number, shape?: PieceShape) => MeshData
+    return fitBox(build([size[0], size[1], size[2]], params, seed >>> 0, pieceShape(profile, size)), size)
 }
 
 /** A side rounded to 1 cm (from 5 cm up; smaller sides as they are, to 0.1 mm), its sign dropped */
@@ -181,19 +186,22 @@ const FLAT = 1e-6
 
 /**
  * The mesh of a terminal of a generated piece: the cached one of its (generator, parameters, rounded size, seed
- * bucket), made when it is first asked for. `meshId` and the scope's position give the seed (pieces-gen.ts's header).
+ * bucket, and its face's outline when that is not a rectangle: the piece is clipped to it, pieces-mesh.ts
+ * `pieceShape`), made when it is first asked for. `meshId` and the scope's position give the seed (the header).
  */
-export function genPiecePlacement(spec: GenPieceSpec, meshId: string, scope: Scope, cache: GenPieceCache): GenPiecePlacement {
+export function genPiecePlacement(spec: GenPieceSpec, meshId: string, scope: Scope, cache: GenPieceCache, profile?: FaceProfile): GenPiecePlacement {
     const {gen, params, depth, variants} = resolveGenPiece(spec)
     const sides = [0, 1, 2].map(k => Math.abs(scope.size[k]) < FLAT ? 0 : roundedSide(scope.size[k]))
     const box = sides.map(s => s === 0 ? depth : s)
     const pos = scope.position.map(v => Math.round(v * 100))
     const bucket = hash32(meshId, pos[0], pos[1], pos[2]) % variants
     const canonical = JSON.stringify(Object.keys(params).sort().map(k => [k, params[k]]))
-    const key = `${gen}:${canonical}|${box.map(v => v.toFixed(4)).join(',')}|${bucket}`
+    // a face's outline (a roof's triangle, trapezoid or hexagon) makes another mesh; a rectangle none
+    const outline = profileOutline(profile)
+    const key = `${gen}:${canonical}|${box.map(v => v.toFixed(4)).join(',')}|${bucket}${outline ? '|' + JSON.stringify(outline) : ''}`
     let mesh = cache.get(key)
     if (!mesh) {
-        mesh = generatePiece(spec, box, hash32(gen, canonical, bucket))
+        mesh = generatePiece(spec, box, hash32(gen, canonical, bucket), profile)
         // a face's axis: the piece outward, [0, depth]
         for (let k = 0; k < 3; k++) {
             if (sides[k] !== 0) continue

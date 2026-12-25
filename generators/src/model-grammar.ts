@@ -226,7 +226,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
         },
         pieceMesh: t => {
             const spec = data.pieces?.[t.mesh_id]
-            return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache) : undefined
+            return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
         },
     })
     object.position.set(-width / 2, 0, -depth / 2)

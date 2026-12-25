@@ -15,6 +15,7 @@
 
 import {generateTangentsForMesh} from './mikktspace.js'
 import type {MeshData} from './mesh.js'
+import type {FaceProfile} from './model.js'
 
 /**
  * A generated piece's mesh: mesh.ts's MeshData and, per vertex, `weather` (2 values): how far into a bevel the vertex is
@@ -152,6 +153,65 @@ const FACES: {axis: number, sign: 1 | -1, u: number, v: number}[] = [
     {axis: 2, sign: 1, u: 0, v: 1}, {axis: 2, sign: -1, u: 1, v: 0},
 ]
 
+/**
+ * The outline of a face a piece is made for (a terminal's face profile: a roof's triangle, trapezoid or hexagon), as
+ * the piece's generators use it: `warp` maps the piece's rectangle (its box's X across [−w/2, w/2]) onto the outline
+ * at each height, `widthAt` the outline's width at a height (tiles count their columns by it). Undefined for a
+ * rectangle.
+ */
+export interface PieceShape {
+    warp: Deform
+    widthAt: (y: number) => number
+}
+
+/** A face profile's outline as points in [0, 1]² (X the eave's left to right, Y up), or undefined for a rectangle */
+export function profileOutline(profile: FaceProfile | undefined): [number, number][] | undefined {
+    if (!profile || typeof profile === 'string' || 'Taper' in profile) return undefined
+    if ('Triangle' in profile) return [[0, 0], [1, 0], [profile.Triangle.peak_offset, 1]]
+    if ('Trapezoid' in profile) {
+        const {top_width: t, offset_x: o} = profile.Trapezoid
+        return [[0, 0], [1, 0], [o + t, 1], [o, 1]]
+    }
+    return profile.Polygon.map(([x, y]) => [x, y])
+}
+
+/**
+ * The shape of a piece of `size` made for a face of `profile` (PieceShape), or undefined for a rectangle: the outline's
+ * left and right at a height are where a level line crosses it (its leftmost and rightmost crossings)
+ */
+export function pieceShape(profile: FaceProfile | undefined, size: readonly number[]): PieceShape | undefined {
+    const outline = profileOutline(profile)
+    if (!outline || outline.length < 3) return undefined
+    const [sx, sy] = size
+    const edges = (yIn: number): [number, number] => {
+        // the height as a fraction of the face, kept inside it
+        const t = Math.min(Math.max((yIn + sy / 2) / sy, 0), 1)
+        let lo = Infinity, hi = -Infinity
+        for (let i = 0; i < outline.length; i++) {
+            const a = outline[i], b = outline[(i + 1) % outline.length]
+            const y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1])
+            if (t < y0 - 1e-12 || t > y1 + 1e-12) continue
+            const xs = Math.abs(b[1] - a[1]) < 1e-12 ? [a[0], b[0]] : [a[0] + (b[0] - a[0]) * (t - a[1]) / (b[1] - a[1])]
+            for (const x of xs) {
+                lo = Math.min(lo, x)
+                hi = Math.max(hi, x)
+            }
+        }
+        if (!(hi >= lo)) return [-sx / 2, sx / 2]
+        return [-sx / 2 + lo * sx, -sx / 2 + hi * sx]
+    }
+    return {
+        warp: smoothDeform(p => {
+            const [l, r] = edges(p[1])
+            return [l + (p[0] + sx / 2) / sx * (r - l), p[1], p[2]]
+        }),
+        widthAt: y => {
+            const [l, r] = edges(y)
+            return r - l
+        },
+    }
+}
+
 /** A mesh being built: vertices (position, normal, UV) and triangles */
 export class PieceBuilder {
     readonly positions: V3[] = []
@@ -161,7 +221,15 @@ export class PieceBuilder {
     readonly edges: number[] = []
     readonly indices: number[] = []
 
-    vertex(p: V3, n: V3, uv: V2, edge = 0): number {
+    /** `shape`: the outline of the face the piece is made for (its warp applied to every vertex); none for a rectangle */
+    constructor(readonly shape?: PieceShape) {}
+
+    /** A vertex; `warped`: its position (and normal) already on the face's outline (addBox warps before its UVs) */
+    vertex(p: V3, n: V3, uv: V2, edge = 0, warped = false): number {
+        if (this.shape && !warped) {
+            n = this.shape.warp.normal(p, n)
+            p = this.shape.warp.point(p)
+        }
         this.positions.push(p)
         this.normals.push(normalize(n))
         this.uvs.push(uv)
@@ -233,11 +301,16 @@ export class PieceBuilder {
                     q = applyMatrix(options.matrix, q)
                     m = rotate(options.matrix, m)
                 }
+                // onto the face's outline, before the UVs (a texture follows the outline, not squeezed into it)
+                if (this.shape) {
+                    m = this.shape.warp.normal(q, m)
+                    q = this.shape.warp.point(q)
+                }
                 return {p: q, n: normalize(m), edge}
             }))
             const nu = rowsU.length, nv = rowsV.length
             if (!flatShade) {
-                const ids = moved.map(row => row.map(({p, n: nn, edge}) => this.vertex(p, nn, planarUv(p, face.axis, grain, offset), edge)))
+                const ids = moved.map(row => row.map(({p, n: nn, edge}) => this.vertex(p, nn, planarUv(p, face.axis, grain, offset), edge, true)))
                 for (let i = 0; i + 1 < nu; i++) {
                     for (let j = 0; j + 1 < nv; j++) {
                         // the flat middle of a face is one quad; the bevel's quads around it
@@ -249,8 +322,8 @@ export class PieceBuilder {
             for (let i = 0; i + 1 < nu; i++) {
                 for (let j = 0; j + 1 < nv; j++) {
                     const quad = [moved[i][j], moved[i + 1][j], moved[i + 1][j + 1], moved[i][j + 1]]
-                    this.flatTriangle(quad[0].p, quad[1].p, quad[2].p, face.axis, grain, offset, [quad[0].edge, quad[1].edge, quad[2].edge])
-                    this.flatTriangle(quad[0].p, quad[2].p, quad[3].p, face.axis, grain, offset, [quad[0].edge, quad[2].edge, quad[3].edge])
+                    this.flatTriangle(quad[0].p, quad[1].p, quad[2].p, face.axis, grain, offset, [quad[0].edge, quad[1].edge, quad[2].edge], true)
+                    this.flatTriangle(quad[0].p, quad[2].p, quad[3].p, face.axis, grain, offset, [quad[0].edge, quad[2].edge, quad[3].edge], true)
                 }
             }
         }
@@ -263,12 +336,17 @@ export class PieceBuilder {
     }
 
     /** A triangle with its own vertices and its plane's normal (no triangle when it has no area) */
-    flatTriangle(a: V3, b: V3, c: V3, axis: number, grain: number, offset: V2 = [0, 0], edges: V3 = [0, 0, 0]): void {
+    flatTriangle(a: V3, b: V3, c: V3, axis: number, grain: number, offset: V2 = [0, 0], edges: V3 = [0, 0, 0], warped = false): void {
+        if (this.shape && !warped) {
+            a = this.shape.warp.point(a)
+            b = this.shape.warp.point(b)
+            c = this.shape.warp.point(c)
+        }
         const n = cross(sub(b, a), sub(c, a))
         if (Math.hypot(n[0], n[1], n[2]) <= 1e-14) return
-        const i = this.vertex(a, n, planarUv(a, axis, grain, offset), edges[0])
-        const j = this.vertex(b, n, planarUv(b, axis, grain, offset), edges[1])
-        const k = this.vertex(c, n, planarUv(c, axis, grain, offset), edges[2])
+        const i = this.vertex(a, n, planarUv(a, axis, grain, offset), edges[0], true)
+        const j = this.vertex(b, n, planarUv(b, axis, grain, offset), edges[1], true)
+        const k = this.vertex(c, n, planarUv(c, axis, grain, offset), edges[2], true)
         this.triangle(i, j, k)
     }
 
@@ -389,6 +467,34 @@ export function fitBox(mesh: MeshData, size: readonly number[], tolerance = 0.05
         n[i] = x / l
         n[i + 1] = y / l
         n[i + 2] = z / l
+    }
+    return mesh
+}
+
+/**
+ * A mesh made along Y turned to stand along X ((x, y, z) → (y, −x, z)) or Z ((x, y, z) → (x, −z, y)): positions,
+ * normals and tangents turned (a rotation: the winding and the bitangents' sign hold), the height in the piece taken
+ * again from the turned positions
+ */
+export function turnMesh<M extends MeshData>(mesh: M, axis: 'x' | 'z'): M {
+    const turn = (a: Float32Array, stride: number) => {
+        for (let i = 0; i < a.length; i += stride) {
+            const [x, y, z] = [a[i], a[i + 1], a[i + 2]]
+            if (axis === 'x') [a[i], a[i + 1], a[i + 2]] = [y, -x, z]
+            else [a[i], a[i + 1], a[i + 2]] = [x, -z, y]
+        }
+    }
+    turn(mesh.positions, 3)
+    turn(mesh.normals, 3)
+    turn(mesh.tangents, 4)
+    const weather = (mesh as Partial<PieceMeshData>).weather
+    if (weather) {
+        let lo = Infinity, hi = -Infinity
+        for (let i = 1; i < mesh.positions.length; i += 3) {
+            lo = Math.min(lo, mesh.positions[i])
+            hi = Math.max(hi, mesh.positions[i])
+        }
+        for (let i = 0; i < weather.length / 2; i++) weather[i * 2 + 1] = hi > lo ? (mesh.positions[i * 3 + 1] - lo) / (hi - lo) : 0
     }
     return mesh
 }

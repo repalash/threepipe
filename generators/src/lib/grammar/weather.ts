@@ -28,6 +28,9 @@ export interface GrammarWeatherData {
     sootColor?: string
     /** worn edges: lighter and rougher on the bevels of generated pieces */
     edges?: number
+    /** a large-scale variation of the colour (a second, macro scale over the textures' repeats), its size (default 3 m) */
+    vary?: number
+    varyScale?: number
     /** the ground's world height (default 0) */
     ground?: number
     /** the noise's size, metres (default 0.7) */
@@ -37,7 +40,7 @@ export interface GrammarWeatherData {
 /** The keys of GrammarWeatherData and their ranges */
 export const WEATHER_KEYS: Record<keyof GrammarWeatherData, 'strength' | 'metres' | 'colour' | 'fraction' | 'height'> = {
     grime: 'strength', grimeHeight: 'metres', grimeColor: 'colour', damp: 'strength', dampHeight: 'metres', soot: 'strength',
-    sootFrom: 'fraction', sootColor: 'colour', edges: 'strength', ground: 'height', noise: 'metres',
+    sootFrom: 'fraction', sootColor: 'colour', edges: 'strength', vary: 'strength', varyScale: 'metres', ground: 'height', noise: 'metres',
 }
 
 /** The parts of threepipe's namespace the extension needs (a colour's sRGB to linear) */
@@ -70,6 +73,7 @@ uniform vec2 weatherDamp;       // strength, height
 uniform vec2 weatherSoot;       // strength, from (a fraction of the piece's height)
 uniform vec3 weatherSootColor;
 uniform float weatherEdges;
+uniform vec2 weatherVary;       // strength, size
 float weatherHash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -91,8 +95,12 @@ float weatherGrimeF = weatherGrime.x * (1.0 - smoothstep(0.0, weatherGrime.y * (
 float weatherDampF = weatherDamp.x * (1.0 - smoothstep(-0.03, 0.03, weatherH - weatherDamp.y * (0.8 + 0.4 * weatherN)));
 float weatherSootF = weatherSoot.x * smoothstep(weatherSoot.y, 1.0, vWeather.y + 0.2 * (weatherN - 0.5));
 float weatherEdgeF = weatherEdges * smoothstep(0.15, 0.85, vWeather.x) * (0.5 + weatherN);
+// the macro variation: two octaves of noise across the surfaces, metres apart (breaks a texture's visible repeats)
+vec2 weatherQ = vec2(vWeatherWorld.x - 0.7 * vWeatherWorld.z, 0.6 * vWeatherWorld.y + vWeatherWorld.z) / max(weatherVary.y, 1e-3);
+float weatherV = 0.7 * weatherNoise(weatherQ) + 0.3 * weatherNoise(weatherQ * 2.3 + 3.0);
+diffuseColor.rgb *= 1.0 + weatherVary.x * 1.3 * (weatherV - 0.5);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * weatherGrimeColor, weatherGrimeF);
-diffuseColor.rgb *= 1.0 - 0.4 * weatherDampF;
+diffuseColor.rgb *= 1.0 - 0.55 * weatherDampF;
 diffuseColor.rgb = mix(diffuseColor.rgb, weatherSootColor, weatherSootF);
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.6) * 1.35 + 0.03, clamp(weatherEdgeF, 0.0, 1.0));
 float weatherRough = 0.2 * weatherGrimeF - 0.45 * weatherDampF + 0.1 * weatherSootF + 0.15 * weatherEdgeF;
@@ -129,11 +137,12 @@ export function weatherExtension(THREE: WeatherNamespace, data: GrammarWeatherDa
     // the uniforms' values as arrays (three.js takes an array for a vec2, vec3, vec4)
     const uniforms = {
         weatherGrime: {value: [data.grime ?? 0, data.grimeHeight ?? 1.2, data.ground ?? 0, data.noise ?? 0.7]},
-        weatherGrimeColor: {value: colour(data.grimeColor ?? '#5a4a3a')},
+        weatherGrimeColor: {value: colour(data.grimeColor ?? '#43362a')},
         weatherDamp: {value: [data.damp ?? 0, data.dampHeight ?? 0.4]},
         weatherSoot: {value: [data.soot ?? 0, data.sootFrom ?? 0.6]},
         weatherSootColor: {value: colour(data.sootColor ?? '#1b1814')},
         weatherEdges: {value: data.edges ?? 0},
+        weatherVary: {value: [data.vary ?? 0, data.varyScale ?? 3]},
     }
     return {
         extraUniforms: uniforms,

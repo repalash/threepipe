@@ -3,7 +3,7 @@
 // and a seed; the box is centred on the origin, X along the wall, Y up, Z out of the face (pieces-mesh.ts).
 
 import type {MeshData} from './mesh.js'
-import {affine, between, frontShift, PieceBuilder, pieceRandom, type V3} from './pieces-mesh.js'
+import {affine, between, frontShift, PieceBuilder, pieceRandom, type V3, type PieceShape} from './pieces-mesh.js'
 
 /** The parameters of `planks` (metres) */
 export interface PlanksParams {
@@ -31,8 +31,8 @@ export interface PlanksParams {
  * the back; the jitter of each plank (sitting back, shorter ends, a lean) is random by the seed and made relative to
  * the least of the planks, so some plank still reaches each side of the box. A backing board behind closes the gaps.
  */
-export function planks(size: V3, p: PlanksParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function planks(size: V3, p: PlanksParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     const along = p.axis === 'x' ? 0 : 1, across = 1 - along
     const lo: V3 = [-size[0] / 2, -size[1] / 2, -size[2] / 2], hi: V3 = [size[0] / 2, size[1] / 2, size[2] / 2]
@@ -115,8 +115,8 @@ export interface FrameParams {
  * A brace is a box sheared into the bay, its ends cut level with the sill and the rail. Each timber sits back from
  * the face by a random amount (relative to the least: a timber is on the face).
  */
-export function frame(size: V3, p: FrameParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function frame(size: V3, p: FrameParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     const [sx, sy, sz] = size
     const x0 = -sx / 2, x1 = sx / 2, y0 = -sy / 2, y1 = sy / 2, zb = -sz / 2, zf = sz / 2

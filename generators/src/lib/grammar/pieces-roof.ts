@@ -6,7 +6,7 @@
 // row. Behind the rows, a deck fills the rest of the depth (the roof's body, closing the gaps).
 
 import type {MeshData} from './mesh.js'
-import {affine, between, composeDeforms, PieceBuilder, pieceRandom, smoothDeform, type V3} from './pieces-mesh.js'
+import {affine, between, composeDeforms, PieceBuilder, pieceRandom, smoothDeform, type V3, type PieceShape} from './pieces-mesh.js'
 
 /** The rows of a covering on a slope of length `sy`: each row's bottom, and the rows' length */
 function rowsOf(sy: number, length: number, exposed: number): {bottoms: number[], length: number} {
@@ -44,17 +44,18 @@ export interface TilesParams {
  * shifted half a tile, its end tiles halves), each a thin bevelled slab lying on the row below. Each tile may sit
  * back and be shorter at its lower end, at random, relative to the least.
  */
-export function tiles(size: V3, p: TilesParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function tiles(size: V3, p: TilesParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     const [sx, sy, sz] = size
     const zb = -sz / 2, zf = sz / 2
     const t = Math.min(p.thickness, sz / 3), lift = t
     const {bottoms, length} = rowsOf(sy, p.length, p.length * (1 - Math.min(Math.max(p.overlap, 0), 0.9)))
-    const cols = Math.max(1, Math.round(sx / p.width))
-    const w = sx / cols
     const parts: {min: V3, max: V3, y0: number, back: number, short: number, row: number}[] = []
     bottoms.forEach((y0, r) => {
+        // the row's columns by its width on the face (a hip's triangle narrows: fewer tiles up it, each a tile's width)
+        const cols = Math.max(1, Math.round((shape ? shape.widthAt(y0 + length / 2) : sx) / p.width))
+        const w = sx / cols
         const shift = r % 2 ? w / 2 : 0
         for (let k = -1; k <= cols; k++) {
             let xa = -sx / 2 + k * w + shift, xe = xa + w
@@ -93,6 +94,10 @@ export interface ThatchParams {
     thickness: number
     /** how much a layer's lower edge may waver up (up to): the ragged edge */
     ragged: number
+    /** how far a layer's lower end stands off the one below (a fraction of its thickness: small, a slight layering) */
+    lift: number
+    /** the eave's layer, thicker by this factor (its round nose) */
+    eave: number
     /** the waver's wavelength along the eave */
     wave: number
     bevel: number
@@ -110,17 +115,21 @@ function waver(rand: () => number, wave: number): (x: number) => number {
 }
 
 /**
- * Thatch: layers up the slope (`layer` apart, evened to end at the ridge), each one strip the full width of the eave
- * with round-bevelled edges, lying on the layer below; its lower edge wavers up by up to `ragged` (smooth noise along
- * the eave, a deform of the strip's lower part, its normals exact), so the layers read as bundled straw, not tiles.
- * The lowest layer's waver is relative to its least (it reaches the eave). Behind the layers, a deck.
+ * Thatch: one mass with a soft, slight layering. Layers up the slope (`layer` apart, evened to end at the ridge), each
+ * one strip the full width of the eave with round-bevelled edges, its lower end standing off the layer below by only
+ * `lift` of its thickness; its lower edge wavers up by up to `ragged` (smooth noise along the eave, a deform of the
+ * strip's lower part, its normals exact). The eave's layer is `eave` times thicker, its nose round. The texture runs on
+ * across the layers (no offset between them: a mass, not bands). The lowest layer's waver is relative to its least (it
+ * reaches the eave). Behind the layers, a deck. On a triangle or trapezoid face the strips follow its outline.
  */
-export function thatch(size: V3, p: ThatchParams, seed: number): MeshData {
-    const b = new PieceBuilder()
+export function thatch(size: V3, p: ThatchParams, seed: number, shape?: PieceShape): MeshData {
+    const b = new PieceBuilder(shape)
     const rand = pieceRandom(seed)
     const [sx, sy, sz] = size
     const zb = -sz / 2, zf = sz / 2
-    const t = Math.min(p.thickness, sz / 3), lift = t * 0.8
+    const t = Math.min(p.thickness, sz / 3), lift = t * Math.min(Math.max(p.lift, 0), 1)
+    // the eave's layer: thicker, as far as the depth allows
+    const t0 = Math.max(t, Math.min(t * Math.max(p.eave, 1), sz - lift - sz * 0.02))
     const {bottoms, length} = rowsOf(sy, p.length, p.layer)
     const wave = Math.max(p.wave, 0.02)
     // the flat middle along the eave in parts of a sixth of the shortest wavelength: the mesh follows the waver's
@@ -140,8 +149,9 @@ export function thatch(size: V3, p: ThatchParams, seed: number): MeshData {
         const rise = (x: number) => Math.min(p.ragged, len * 0.4, wave * 0.1) * Math.max(0, w(x) - least) / (1 - least || 1)
         // the lower edge moves up by rise(x), fading to nothing at the layer's top: y′ = y + rise(x) · (top − y) / len
         const wavy = smoothDeform(q => [q[0], q[1] + rise(q[0]) * (top - q[1]) / len, q[2]])
-        b.addBox([-sx / 2, y0, zf - lift - t], [sx / 2, top, zf - lift], {
-            radius: p.bevel, segments: p.segments, grain: 1, uvOffset: [between(rand, 0, 4), between(rand, 0, 4)], divisions,
+        const thick = r === 0 ? t0 : t
+        b.addBox([-sx / 2, y0, zf - lift - thick], [sx / 2, top, zf - lift], {
+            radius: r === 0 ? Math.max(p.bevel, thick * 0.45) : p.bevel, segments: p.segments, grain: 1, divisions,
             deform: composeDeforms(wavy, lifted(y0, len, lift)), skip: r === bottoms.length - 1 ? ['-z'] : ['-z', '+y'],
         })
     })
