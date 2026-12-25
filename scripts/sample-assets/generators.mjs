@@ -20,6 +20,12 @@ export function importsOf(code) {
 }
 
 /**
+ * The files fetched by URL in this run: a build shares its chunks (one for 2,037 treegen modules), and an a/ folder's
+ * bytes never change, so each is fetched once
+ */
+const fetched = new Map()
+
+/**
  * The generator of an asset, pinned: `{url, sha256, chunks: [{url, sha256}], load_as, seed?}`. `base` ends with '/',
  * the module is `<base><prefix><name>.js`; its bytes are read from `dir` (a local copy of `base`, before an upload) or
  * fetched from `base`, and so are the chunks it imports, recursively.
@@ -27,9 +33,12 @@ export function importsOf(code) {
 export async function generatorOf({base, prefix = '', dir}, name, seed) {
     const read = async rel => {
         if (dir) return fs.readFileSync(path.join(dir, rel))
-        const res = await fetch(new URL(rel, base))
-        if (!res.ok) throw new Error(`${new URL(rel, base)}: ${res.status}`)
-        return Buffer.from(await res.arrayBuffer())
+        const url = new URL(rel, base).href
+        if (!fetched.has(url)) fetched.set(url, fetch(url).then(async res => {
+            if (!res.ok) throw new Error(`${url}: ${res.status}`)
+            return Buffer.from(await res.arrayBuffer())
+        }).catch(e => { fetched.delete(url); throw e }))
+        return fetched.get(url)
     }
     const file = `${prefix}${name}.js`
     const bytes = await read(file)

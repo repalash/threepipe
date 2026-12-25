@@ -1,0 +1,3493 @@
+{
+ "about": "The assets of abeto-messenger (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "abeto",
+   "name": "messenger-alien-bones",
+   "label": "NPC: alien",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/alien/alien-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/alien/alien-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (alien-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 98841,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/alien/alien-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 98841,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "alien-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/alien/alien-idle.drc",
+     "size": 84079,
+     "label": "alien-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "alien",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/alien/alien.drc",
+     "size": 14054,
+     "label": "alien.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-boss-bones",
+   "label": "NPC: boss",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/boss/boss-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/boss/boss-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (boss-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 44731,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/boss/boss-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 44731,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "boss-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/boss/boss-idle.drc",
+     "size": 21098,
+     "label": "boss-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "boss",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/boss/boss.drc",
+     "size": 22889,
+     "label": "boss.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-caveman-bones",
+   "label": "NPC: caveman",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/caveman/caveman-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/caveman/caveman-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (caveman-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 66756,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/caveman/caveman-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 66756,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "caveman-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/caveman/caveman-idle.drc",
+     "size": 45752,
+     "label": "caveman-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "caveman",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/caveman/caveman.drc",
+     "size": 20306,
+     "label": "caveman.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-chef-bones",
+   "label": "NPC: chef",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/chef/chef-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/chef/chef-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (chef-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 89378,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/chef/chef-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 89378,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "chef-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/chef/chef-idle.drc",
+     "size": 65790,
+     "label": "chef-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "chef",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/chef/chef.drc",
+     "size": 22889,
+     "label": "chef.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-diver-bones",
+   "label": "NPC: diver",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/diver/diver-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/diver/diver-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (diver-idle, diver-talk-idle, diver-talk) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 116151,
+     "files": 5
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/diver/diver-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 116151,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "diver-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/diver/diver-idle.drc",
+     "size": 32399,
+     "label": "diver-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "diver-talk-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/diver/diver-talk-idle.drc",
+     "size": 37230,
+     "label": "diver-talk-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "diver-talk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/diver/diver-talk.drc",
+     "size": 27737,
+     "label": "diver-talk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "diver",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/diver/diver.drc",
+     "size": 18152,
+     "label": "diver.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-factory-worker-a-bones",
+   "label": "NPC: factory worker a",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-a/factory-worker-a-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/factory-worker-a/factory-worker-a-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (factory-worker-a-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 67842,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-a/factory-worker-a-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 67842,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "factory-worker-a-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-a/factory-worker-a-idle.drc",
+     "size": 46537,
+     "label": "factory-worker-a-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "factory-worker-a",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-a/factory-worker-a.drc",
+     "size": 20608,
+     "label": "factory-worker-a.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-curve-1",
+   "label": "NPC: factory worker b",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-b/curve-1.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/factory-worker-b/curve-1.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (curve-1, factory-worker-b-talk, factory-worker-b-walk) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 42029,
+     "files": 5
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-b/curve-1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 42029,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "factory-worker-b-bones",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-b/factory-worker-b-bones.drc",
+     "size": 684,
+     "label": "factory-worker-b-bones.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "factory-worker-b-talk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-b/factory-worker-b-talk.drc",
+     "size": 9303,
+     "label": "factory-worker-b-talk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "factory-worker-b-walk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-b/factory-worker-b-walk.drc",
+     "size": 10773,
+     "label": "factory-worker-b-walk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "factory-worker-b",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-b/factory-worker-b.drc",
+     "size": 20292,
+     "label": "factory-worker-b.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-factory-worker-c-bones",
+   "label": "NPC: factory worker c",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-c/factory-worker-c-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/factory-worker-c/factory-worker-c-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (factory-worker-c-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 54979,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-c/factory-worker-c-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 54979,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "factory-worker-c-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-c/factory-worker-c-idle.drc",
+     "size": 33781,
+     "label": "factory-worker-c-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "factory-worker-c",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/factory-worker-c/factory-worker-c.drc",
+     "size": 20514,
+     "label": "factory-worker-c.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-female-scientist-bones",
+   "label": "NPC: female scientist",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/female-scientist/female-scientist-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/female-scientist/female-scientist-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (female-scientist-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 52489,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/female-scientist/female-scientist-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 52489,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "female-scientist-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/female-scientist/female-scientist-idle.drc",
+     "size": 29897,
+     "label": "female-scientist-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "female-scientist",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/female-scientist/female-scientist.drc",
+     "size": 21898,
+     "label": "female-scientist.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-fox-bones",
+   "label": "NPC: fox",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/fox/fox-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/fox/fox-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (fox-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 25163,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/fox/fox-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 25163,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "fox-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/fox/fox-idle.drc",
+     "size": 15796,
+     "label": "fox-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "fox",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/fox/fox.drc",
+     "size": 8865,
+     "label": "fox.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-male-scientist-bones",
+   "label": "NPC: male scientist",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/male-scientist/male-scientist-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/male-scientist/male-scientist-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (male-scientist-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 73311,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/male-scientist/male-scientist-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 73311,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "male-scientist-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/male-scientist/male-scientist-idle.drc",
+     "size": 48854,
+     "label": "male-scientist-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "male-scientist",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/male-scientist/male-scientist.drc",
+     "size": 23766,
+     "label": "male-scientist.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-mountainman-bones",
+   "label": "NPC: mountainman",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/mountainman/mountainman-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/mountainman/mountainman-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (mountainman-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 37977,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/mountainman/mountainman-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 37977,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "mountainman-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/mountainman/mountainman-idle.drc",
+     "size": 19283,
+     "label": "mountainman-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "mountainman",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/mountainman/mountainman.drc",
+     "size": 18054,
+     "label": "mountainman.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-musician-bones",
+   "label": "NPC: musician",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/musician/musician-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/musician/musician-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (musician-idle, musician-talk) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 56147,
+     "files": 4
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/musician/musician-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 56147,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "musician-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/musician/musician-idle.drc",
+     "size": 19380,
+     "label": "musician-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "musician-talk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/musician/musician-talk.drc",
+     "size": 12714,
+     "label": "musician-talk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "musician",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/musician/musician.drc",
+     "size": 23409,
+     "label": "musician.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-office-worker-alt",
+   "label": "NPC: office worker",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-alt.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/office-worker/office-worker-alt.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (office-worker-alt, office-worker-idle-talk, office-worker-idle, office-worker-talk, office-worker-walk-alt, office-worker-walk) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 170151,
+     "files": 8
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-alt.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 170151,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "office-worker-bones",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-bones.drc",
+     "size": 631,
+     "label": "office-worker-bones.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "office-worker-idle-talk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-idle-talk.drc",
+     "size": 23838,
+     "label": "office-worker-idle-talk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "office-worker-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-idle.drc",
+     "size": 74972,
+     "label": "office-worker-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "office-worker-talk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-talk.drc",
+     "size": 14376,
+     "label": "office-worker-talk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "office-worker-walk-alt",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-walk-alt.drc",
+     "size": 8047,
+     "label": "office-worker-walk-alt.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "office-worker-walk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker-walk.drc",
+     "size": 7811,
+     "label": "office-worker-walk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "office-worker",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/office-worker/office-worker.drc",
+     "size": 21287,
+     "label": "office-worker.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-oldwoman-bones",
+   "label": "NPC: oldwoman",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/oldwoman/oldwoman-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/oldwoman/oldwoman-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (oldwoman-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 30404,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/oldwoman/oldwoman-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 30404,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "oldwoman-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/oldwoman/oldwoman-idle.drc",
+     "size": 13350,
+     "label": "oldwoman-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "oldwoman",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/oldwoman/oldwoman.drc",
+     "size": 16404,
+     "label": "oldwoman.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-owl-bones",
+   "label": "NPC: owl",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/owl/owl-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/owl/owl-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (owl-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 12404,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/owl/owl-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 12404,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "owl-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/owl/owl-idle.drc",
+     "size": 6736,
+     "label": "owl-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "owl",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/owl/owl.drc",
+     "size": 5237,
+     "label": "owl.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-scout-bones",
+   "label": "NPC: scout",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/scout/scout-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/scout/scout-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (scout-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 67789,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/scout/scout-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 67789,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "scout-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/scout/scout-idle.drc",
+     "size": 45076,
+     "label": "scout-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "scout",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/scout/scout.drc",
+     "size": 22025,
+     "label": "scout.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-threekid-bones",
+   "label": "NPC: threekid",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/threekid/threekid-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/threekid/threekid-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (threekid-idle) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 37676,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/threekid/threekid-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 37676,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "threekid-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/threekid/threekid-idle.drc",
+     "size": 16287,
+     "label": "threekid-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "threekid",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/threekid/threekid.drc",
+     "size": 20750,
+     "label": "threekid.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-young-lady-bones",
+   "label": "NPC: young lady",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/young-lady/young-lady-bones.drc",
+   "tags": [
+    "character",
+    "npc",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/young-lady/young-lady-bones.drc",
+     "notes": "Raw Draco meshes: body, bones and animation clips (young-lady-idle, young-lady-talk-idle, young-lady-talk) as separate .drc files (Abeto's own skinning format, not glTF). Shared face textures (eye-highq, mouth-highq .ktx2) are listed on the player avatar entry.",
+     "size": 78185,
+     "files": 5
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/young-lady/young-lady-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 78185,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "young-lady-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/young-lady/young-lady-idle.drc",
+     "size": 29894,
+     "label": "young-lady-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "young-lady-talk-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/young-lady/young-lady-talk-idle.drc",
+     "size": 15817,
+     "label": "young-lady-talk-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "young-lady-talk",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/young-lady/young-lady-talk.drc",
+     "size": 15091,
+     "label": "young-lady-talk.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "young-lady",
+     "url": "https://messenger.abeto.co/assets/geometries/npcs/present/young-lady/young-lady.drc",
+     "size": 16746,
+     "label": "young-lady.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-tall-man-curve",
+   "label": "NPC path curve (tall man)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/npcs/present/tall-man-curve.drc",
+   "tags": [
+    "curve",
+    "path",
+    "npc"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/npcs/present/tall-man-curve.drc",
+     "notes": "Path curve geometry for a walking NPC.",
+     "size": 1296
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/npcs/present/tall-man-curve.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1296
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-clothes",
+   "label": "Delivery item: clothes",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/deliveries/clothes.drc",
+   "tags": [
+    "prop",
+    "item",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/deliveries/clothes.drc",
+     "notes": "Raw Draco mesh.",
+     "size": 2076
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/deliveries/clothes.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 2076
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-letterwet",
+   "label": "Delivery item: letterwet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/deliveries/letterwet.drc",
+   "tags": [
+    "prop",
+    "item",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/deliveries/letterwet.drc",
+     "notes": "Raw Draco mesh.",
+     "size": 814
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/deliveries/letterwet.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 814
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-note",
+   "label": "Delivery item: note",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/deliveries/note.drc",
+   "tags": [
+    "prop",
+    "item",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/deliveries/note.drc",
+     "notes": "Raw Draco mesh.",
+     "size": 808
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/deliveries/note.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 808
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-offering",
+   "label": "Delivery item: offering",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/deliveries/offering.drc",
+   "tags": [
+    "prop",
+    "item",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/deliveries/offering.drc",
+     "notes": "Raw Draco mesh.",
+     "size": 1166
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/deliveries/offering.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1166
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-postcard",
+   "label": "Delivery item: postcard",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/deliveries/postcard.drc",
+   "tags": [
+    "prop",
+    "item",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/deliveries/postcard.drc",
+     "notes": "Raw Draco mesh.",
+     "size": 762
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/deliveries/postcard.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 762
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-samplebox",
+   "label": "Delivery item: samplebox",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/deliveries/samplebox.drc",
+   "tags": [
+    "prop",
+    "item",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/deliveries/samplebox.drc",
+     "notes": "Raw Draco mesh.",
+     "size": 793
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/deliveries/samplebox.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 793
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-1",
+   "label": "Birds (animated flock)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/birds/1.drc",
+   "tags": [
+    "animal",
+    "bird",
+    "animated",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/birds/1.drc",
+     "notes": "Two bird meshes and two flight-path curves (.drc).",
+     "size": 5394,
+     "files": 4
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/birds/1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 5394,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "2",
+     "url": "https://messenger.abeto.co/assets/geometries/birds/2.drc",
+     "size": 897,
+     "label": "2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "curve-1",
+     "url": "https://messenger.abeto.co/assets/geometries/birds/curve-1.drc",
+     "size": 1736,
+     "label": "curve-1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "curve-2",
+     "url": "https://messenger.abeto.co/assets/geometries/birds/curve-2.drc",
+     "size": 1288,
+     "label": "curve-2.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-avatar-bones",
+   "label": "Player avatar (base body + 7 animations)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-bones.drc",
+   "tags": [
+    "character",
+    "player",
+    "animated",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/avatar/avatar-bones.drc",
+     "notes": "Bones, base body and idle/run/sprint/air/afk1-3 clips as raw Draco files; eye/mouth KTX2 face textures (also used by the NPCs). Accessories listed separately.",
+     "size": 248037,
+     "files": 12
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-bones.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 248037,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "avatar-idle",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-idle.drc",
+     "size": 22235,
+     "label": "avatar-idle.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "avatar-run",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-run.drc",
+     "size": 5959,
+     "label": "avatar-run.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "avatar-sprint",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-sprint.drc",
+     "size": 5977,
+     "label": "avatar-sprint.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "avatar-air",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-air.drc",
+     "size": 10590,
+     "label": "avatar-air.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "avatar-afk1",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-afk1.drc",
+     "size": 94396,
+     "label": "avatar-afk1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "avatar-afk2",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-afk2.drc",
+     "size": 40383,
+     "label": "avatar-afk2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "avatar-afk3",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/avatar-afk3.drc",
+     "size": 33768,
+     "label": "avatar-afk3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "base",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/base.drc",
+     "size": 7576,
+     "label": "base.drc"
+    },
+    {
+     "format": "ktx2",
+     "url": "https://messenger.abeto.co/assets/images/mainchar-eye-highq.ktx2",
+     "size": 3792,
+     "label": "mainchar-eye-highq.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "eye-highq",
+     "url": "https://messenger.abeto.co/assets/images/eye-highq.ktx2",
+     "size": 4611,
+     "label": "eye-highq.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "mouth-highq",
+     "url": "https://messenger.abeto.co/assets/images/mouth-highq.ktx2",
+     "size": 18160,
+     "label": "mouth-highq.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-hair1",
+   "label": "Avatar accessories: hair (7 variants)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair1.drc",
+   "tags": [
+    "character",
+    "accessory",
+    "clothing",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/avatar/accessories/hair1.drc",
+     "notes": "7 interchangeable hair meshes for the customisable player (ACCESSORIES table in the bundle), raw Draco.",
+     "size": 22339,
+     "files": 7
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 22339,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "hair2",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair2.drc",
+     "size": 2175,
+     "label": "hair2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hair3",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair3.drc",
+     "size": 4373,
+     "label": "hair3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hair4",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair4.drc",
+     "size": 4007,
+     "label": "hair4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hair5",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair5.drc",
+     "size": 2220,
+     "label": "hair5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hair6",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair6.drc",
+     "size": 2896,
+     "label": "hair6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hair7",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/hair7.drc",
+     "size": 4375,
+     "label": "hair7.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-top1",
+   "label": "Avatar accessories: top (9 variants)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top1.drc",
+   "tags": [
+    "character",
+    "accessory",
+    "clothing",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/avatar/accessories/top1.drc",
+     "notes": "9 interchangeable top meshes for the customisable player (ACCESSORIES table in the bundle), raw Draco.",
+     "size": 56940,
+     "files": 9
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 56940,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "top2",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top2.drc",
+     "size": 6928,
+     "label": "top2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top3",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top3.drc",
+     "size": 5060,
+     "label": "top3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top4",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top4.drc",
+     "size": 8356,
+     "label": "top4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top5",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top5.drc",
+     "size": 6643,
+     "label": "top5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top6",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top6.drc",
+     "size": 5891,
+     "label": "top6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top7",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top7.drc",
+     "size": 6257,
+     "label": "top7.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top8",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top8.drc",
+     "size": 6420,
+     "label": "top8.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "top9",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/top9.drc",
+     "size": 5314,
+     "label": "top9.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-bottom1",
+   "label": "Avatar accessories: bottom (7 variants)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom1.drc",
+   "tags": [
+    "character",
+    "accessory",
+    "clothing",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/avatar/accessories/bottom1.drc",
+     "notes": "7 interchangeable bottom meshes for the customisable player (ACCESSORIES table in the bundle), raw Draco.",
+     "size": 34043,
+     "files": 7
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 34043,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "bottom2",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom2.drc",
+     "size": 3762,
+     "label": "bottom2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "bottom3",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom3.drc",
+     "size": 4003,
+     "label": "bottom3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "bottom4",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom4.drc",
+     "size": 5814,
+     "label": "bottom4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "bottom5",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom5.drc",
+     "size": 5484,
+     "label": "bottom5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "bottom6",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom6.drc",
+     "size": 4835,
+     "label": "bottom6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "bottom7",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/bottom7.drc",
+     "size": 4896,
+     "label": "bottom7.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-shoes1",
+   "label": "Avatar accessories: shoes (7 variants)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes1.drc",
+   "tags": [
+    "character",
+    "accessory",
+    "clothing",
+    "draco",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/avatar/accessories/shoes1.drc",
+     "notes": "7 interchangeable shoes meshes for the customisable player (ACCESSORIES table in the bundle), raw Draco.",
+     "size": 21384,
+     "files": 7
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 21384,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "shoes2",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes2.drc",
+     "size": 3139,
+     "label": "shoes2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "shoes3",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes3.drc",
+     "size": 3191,
+     "label": "shoes3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "shoes4",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes4.drc",
+     "size": 3064,
+     "label": "shoes4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "shoes5",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes5.drc",
+     "size": 1683,
+     "label": "shoes5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "shoes6",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes6.drc",
+     "size": 3240,
+     "label": "shoes6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "shoes7",
+     "url": "https://messenger.abeto.co/assets/geometries/avatar/accessories/shoes7.drc",
+     "size": 3877,
+     "label": "shoes7.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-full_0",
+   "label": "Planet 'present' terrain (10 chunks x 4 LODs)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/full_0.drc",
+   "tags": [
+    "terrain",
+    "planet",
+    "lod",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/full_0.drc",
+     "notes": "Spherical planet split in 10 batched chunks, each with full + 3 LOD .drc files. Low-memory variants under planets/present/low/ not probed.",
+     "size": 8331802,
+     "files": 40
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_0.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 8331802,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "full-lod-1-0",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_0.drc",
+     "size": 302516,
+     "label": "full-lod-1_0.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-0",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_0.drc",
+     "size": 264695,
+     "label": "full-lod-2_0.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-0",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_0.drc",
+     "size": 197538,
+     "label": "full-lod-3_0.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-1",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_1.drc",
+     "size": 316026,
+     "label": "full_1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-1",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_1.drc",
+     "size": 288935,
+     "label": "full-lod-1_1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-1",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_1.drc",
+     "size": 246144,
+     "label": "full-lod-2_1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-1",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_1.drc",
+     "size": 186836,
+     "label": "full-lod-3_1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_2.drc",
+     "size": 284887,
+     "label": "full_2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_2.drc",
+     "size": 264042,
+     "label": "full-lod-1_2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_2.drc",
+     "size": 230494,
+     "label": "full-lod-2_2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_2.drc",
+     "size": 176647,
+     "label": "full-lod-3_2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-3",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_3.drc",
+     "size": 293546,
+     "label": "full_3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-3",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_3.drc",
+     "size": 269737,
+     "label": "full-lod-1_3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-3",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_3.drc",
+     "size": 231512,
+     "label": "full-lod-2_3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-3",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_3.drc",
+     "size": 184307,
+     "label": "full-lod-3_3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-4",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_4.drc",
+     "size": 246834,
+     "label": "full_4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-4",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_4.drc",
+     "size": 230415,
+     "label": "full-lod-1_4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-4",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_4.drc",
+     "size": 199847,
+     "label": "full-lod-2_4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-4",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_4.drc",
+     "size": 156842,
+     "label": "full-lod-3_4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-5",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_5.drc",
+     "size": 288290,
+     "label": "full_5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-5",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_5.drc",
+     "size": 259920,
+     "label": "full-lod-1_5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-5",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_5.drc",
+     "size": 220062,
+     "label": "full-lod-2_5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-5",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_5.drc",
+     "size": 168528,
+     "label": "full-lod-3_5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-6",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_6.drc",
+     "size": 266219,
+     "label": "full_6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-6",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_6.drc",
+     "size": 237215,
+     "label": "full-lod-1_6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-6",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_6.drc",
+     "size": 204298,
+     "label": "full-lod-2_6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-6",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_6.drc",
+     "size": 159269,
+     "label": "full-lod-3_6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-7",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_7.drc",
+     "size": 219561,
+     "label": "full_7.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-7",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_7.drc",
+     "size": 209882,
+     "label": "full-lod-1_7.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-7",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_7.drc",
+     "size": 192811,
+     "label": "full-lod-2_7.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-7",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_7.drc",
+     "size": 151398,
+     "label": "full-lod-3_7.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-8",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_8.drc",
+     "size": 247213,
+     "label": "full_8.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-8",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_8.drc",
+     "size": 234505,
+     "label": "full-lod-1_8.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-8",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_8.drc",
+     "size": 198957,
+     "label": "full-lod-2_8.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-8",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_8.drc",
+     "size": 154661,
+     "label": "full-lod-3_8.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-9",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full_9.drc",
+     "size": 7162,
+     "label": "full_9.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-1-9",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-1_9.drc",
+     "size": 6391,
+     "label": "full-lod-1_9.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-2-9",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-2_9.drc",
+     "size": 5343,
+     "label": "full-lod-2_9.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "full-lod-3-9",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/full-lod-3_9.drc",
+     "size": 4292,
+     "label": "full-lod-3_9.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-grass",
+   "label": "Planet grass",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/grass.drc",
+   "tags": [
+    "vegetation",
+    "grass",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/grass.drc",
+     "notes": "",
+     "size": 61448,
+     "files": 2
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/grass.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 61448,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://messenger.abeto.co/assets/images/grass-blades-highq.ktx2",
+     "size": 51306,
+     "label": "grass-blades-highq.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-tree-leaves_0",
+   "label": "Tree leaves (5 batches)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/tree-leaves_0.drc",
+   "tags": [
+    "vegetation",
+    "tree",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/tree-leaves_0.drc",
+     "notes": "",
+     "size": 1127963,
+     "files": 7
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/tree-leaves_0.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1127963,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "tree-leaves-1",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/tree-leaves_1.drc",
+     "size": 261479,
+     "label": "tree-leaves_1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "tree-leaves-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/tree-leaves_2.drc",
+     "size": 256835,
+     "label": "tree-leaves_2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "tree-leaves-3",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/tree-leaves_3.drc",
+     "size": 236040,
+     "label": "tree-leaves_3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "tree-leaves-4",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/tree-leaves_4.drc",
+     "size": 49107,
+     "label": "tree-leaves_4.drc"
+    },
+    {
+     "format": "ktx2",
+     "url": "https://messenger.abeto.co/assets/images/tree-leaves.ktx2",
+     "size": 8633,
+     "label": "tree-leaves.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "tree-leaves-detail",
+     "url": "https://messenger.abeto.co/assets/images/tree-leaves-detail.ktx2",
+     "size": 3251,
+     "label": "tree-leaves-detail.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-butterflies",
+   "label": "Butterflies",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/butterflies.drc",
+   "tags": [
+    "animal",
+    "insect",
+    "instanced",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/butterflies.drc",
+     "notes": "Instance placement mesh + butterfly sprite textures.",
+     "size": 4037,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/butterflies.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 4037,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://messenger.abeto.co/assets/images/butterfly-highq.ktx2",
+     "size": 1278,
+     "label": "butterfly-highq.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "butterfly-front-highq",
+     "url": "https://messenger.abeto.co/assets/images/butterfly-front-highq.ktx2",
+     "size": 1202,
+     "label": "butterfly-front-highq.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-water",
+   "label": "Planet water",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/water.drc",
+   "tags": [
+    "water",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/water.drc",
+     "notes": "",
+     "size": 4767
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/water.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 4767
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-cables-1",
+   "label": "Cables",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/cables-1.drc",
+   "tags": [
+    "prop",
+    "cable",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/cables-1.drc",
+     "notes": "",
+     "size": 4896,
+     "files": 2
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/cables-1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 4896,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "cables-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/cables-2.drc",
+     "size": 1678,
+     "label": "cables-2.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-hitmesh_0",
+   "label": "Planet collision mesh (5 parts)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/hitmesh_0.drc",
+   "tags": [
+    "collision",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/hitmesh_0.drc",
+     "notes": "",
+     "size": 719299,
+     "files": 5
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/hitmesh_0.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 719299,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "hitmesh-1",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/hitmesh_1.drc",
+     "size": 273163,
+     "label": "hitmesh_1.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hitmesh-2",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/hitmesh_2.drc",
+     "size": 102580,
+     "label": "hitmesh_2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hitmesh-3",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/hitmesh_3.drc",
+     "size": 114845,
+     "label": "hitmesh_3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "hitmesh-4",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/hitmesh_4.drc",
+     "size": 281,
+     "label": "hitmesh_4.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-waterfall_vfx",
+   "label": "Waterfall VFX meshes",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/waterfall_vfx.drc",
+   "tags": [
+    "vfx",
+    "water",
+    "waterfall",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/waterfall_vfx.drc",
+     "notes": "",
+     "size": 44309,
+     "files": 3
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/waterfall_vfx.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 44309,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "waterfallsplash-vfx",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/waterfallsplash_vfx.drc",
+     "size": 27019,
+     "label": "waterfallsplash_vfx.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "waterfall-inlet-vfx",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/waterfall_inlet_vfx.drc",
+     "size": 4331,
+     "label": "waterfall_inlet_vfx.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-beachfoam_vfx",
+   "label": "Beach foam VFX mesh",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/beachfoam_vfx.drc",
+   "tags": [
+    "vfx",
+    "water",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/beachfoam_vfx.drc",
+     "notes": "",
+     "size": 6898
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/beachfoam_vfx.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 6898
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-smoke-1",
+   "label": "Smoke VFX mesh",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/smoke-1.drc",
+   "tags": [
+    "vfx",
+    "smoke",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/smoke-1.drc",
+     "notes": "",
+     "size": 5896
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/smoke-1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 5896
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-emojis-1",
+   "label": "Emojis (10)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/emojis/1.drc",
+   "tags": [
+    "emoji",
+    "ui-3d",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/emojis/1.drc",
+     "notes": "3D emoji meshes players can send.",
+     "size": 23061,
+     "files": 10
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/emojis/1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 23061,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "2",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/2.drc",
+     "size": 2416,
+     "label": "2.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "3",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/3.drc",
+     "size": 2316,
+     "label": "3.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "4",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/4.drc",
+     "size": 1818,
+     "label": "4.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "5",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/5.drc",
+     "size": 3734,
+     "label": "5.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "6",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/6.drc",
+     "size": 2751,
+     "label": "6.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "7",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/7.drc",
+     "size": 2348,
+     "label": "7.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "8",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/8.drc",
+     "size": 2352,
+     "label": "8.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "9",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/9.drc",
+     "size": 3075,
+     "label": "9.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "10",
+     "url": "https://messenger.abeto.co/assets/geometries/emojis/10.drc",
+     "size": 1348,
+     "label": "10.drc"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger-button",
+   "label": "Intro scene (mini planet, title, galaxies)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/button.drc",
+   "tags": [
+    "planet",
+    "intro",
+    "scene",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://messenger.abeto.co/",
+       "says": "No licence or credits in the page or bundles; console prints \"by https://abeto.co\""
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "abeto/messenger",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/planets/present/intro/button.drc",
+     "notes": "Seen at runtime on the start screen.",
+     "size": 451468,
+     "files": 9
+    }
+   },
+   "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/button.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 451468,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "clouds",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/clouds.drc",
+     "size": 3678,
+     "label": "clouds.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "galaxies",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/galaxies.drc",
+     "size": 1008,
+     "label": "galaxies.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "planet",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/planet.drc",
+     "size": 336980,
+     "label": "planet.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "title-vertical",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/title_vertical.drc",
+     "size": 8441,
+     "label": "title_vertical.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "trees",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/trees.drc",
+     "size": 47443,
+     "label": "trees.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "water",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/present/intro/water.drc",
+     "size": 44733,
+     "label": "water.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "points",
+     "url": "https://messenger.abeto.co/assets/geometries/planets/intro/points.drc",
+     "size": 4151,
+     "label": "points.drc"
+    },
+    {
+     "format": "ktx2",
+     "url": "https://messenger.abeto.co/assets/images/galaxy.ktx2",
+     "size": 4678,
+     "label": "galaxy.ktx2"
+    }
+   ]
+  }
+ ]
+}

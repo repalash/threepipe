@@ -1,0 +1,221 @@
+{
+ "about": "The assets of pmndrs-racing-game (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "pmndrs",
+   "name": "racing-game-track-draco",
+   "label": "Race track (level)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Paul Henschel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/drcmda"
+    },
+    {
+     "name": "pmndrs contributors",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/pmndrs"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/models/track-draco.glb",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "draco",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/pmndrs/racing-game/blob/main/README.md",
+       "says": "This project is 100% open source and community built, CC0 assets only"
+      },
+      {
+       "url": "https://github.com/pmndrs/racing-game/blob/main/LICENSE.md",
+       "says": "The MIT License. Copyright 2021 pmdrs, contributors"
+      }
+     ],
+     "note": "README says the project uses CC0 assets only; repo licence (MIT) covers the code. No per-file credit; the models seem made for the project."
+    },
+    "page": "pmndrs/racing-game",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/track-draco.glb",
+     "notes": "Draco-compressed (KHR_draco_mesh_compression). Loaded in src/models/track/Track.tsx. Blender source assets/track.blend (11824860 B) in the repo. Collision heightfield public/textures/heightmap_1024.png (341533 B) is a utility texture, not counted. Licence: README line 9 'CC0 assets only' (repo code MIT, LICENSE.md). No per-file credit.",
+     "size": 621068,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/models/track-draco.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/assets/track.blend",
+     "size": 11824860,
+     "label": "track.blend"
+    },
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/textures/heightmap_1024.png",
+     "size": 341533,
+     "label": "heightmap_1024.png"
+    }
+   ]
+  },
+  {
+   "source": "pmndrs",
+   "name": "racing-game-chassis-draco",
+   "label": "Car chassis",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Paul Henschel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/drcmda"
+    },
+    {
+     "name": "pmndrs contributors",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/pmndrs"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/models/chassis-draco.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "draco",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/pmndrs/racing-game/blob/main/README.md",
+       "says": "This project is 100% open source and community built, CC0 assets only"
+      },
+      {
+       "url": "https://github.com/pmndrs/racing-game/blob/main/LICENSE.md",
+       "says": "The MIT License. Copyright 2021 pmdrs, contributors"
+      }
+     ],
+     "note": "README says the project uses CC0 assets only; repo licence (MIT) covers the code. No per-file credit; the models seem made for the project."
+    },
+    "page": "pmndrs/racing-game",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/chassis-draco.glb",
+     "notes": "Draco-compressed. src/models/vehicle/Chassis.tsx. Source assets/chassis.blend (1575352 B). README 'CC0 assets only'.",
+     "size": 42740,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/models/chassis-draco.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/assets/chassis.blend",
+     "size": 1575352,
+     "label": "chassis.blend"
+    }
+   ]
+  },
+  {
+   "source": "pmndrs",
+   "name": "racing-game-wheel-draco",
+   "label": "Car wheel",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Paul Henschel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/drcmda"
+    },
+    {
+     "name": "pmndrs contributors",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/pmndrs"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/models/wheel-draco.glb",
+   "tags": [
+    "vehicle",
+    "wheel",
+    "draco"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/pmndrs/racing-game/blob/main/README.md",
+       "says": "This project is 100% open source and community built, CC0 assets only"
+      },
+      {
+       "url": "https://github.com/pmndrs/racing-game/blob/main/LICENSE.md",
+       "says": "The MIT License. Copyright 2021 pmdrs, contributors"
+      }
+     ],
+     "note": "README says the project uses CC0 assets only; repo licence (MIT) covers the code. No per-file credit; the models seem made for the project."
+    },
+    "page": "pmndrs/racing-game",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/wheel-draco.glb",
+     "notes": "Draco-compressed. src/models/vehicle/Wheel.tsx. Source assets/wheel.blend (1262528 B). README 'CC0 assets only'.",
+     "size": 4840,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/public/models/wheel-draco.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/pmndrs/racing-game/main/assets/wheel.blend",
+     "size": 1262528,
+     "label": "wheel.blend"
+    }
+   ]
+  }
+ ]
+}

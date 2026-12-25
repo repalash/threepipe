@@ -1,0 +1,1250 @@
+{
+ "about": "The assets of abeto-igloo-inc (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "abeto",
+   "name": "igloo-igloo",
+   "label": "Igloo",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/igloo.drc",
+   "tags": [
+    "building",
+    "ice",
+    "hero",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/igloo.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Main igloo: raw Draco mesh + cage/outline/patch meshes, colour and exploded-colour KTX2 maps, triangle tiling pattern.",
+     "size": 1672372,
+     "files": 7
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/igloo.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1672372,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "igloo-cage",
+     "url": "https://www.igloo.inc/assets/geometries/igloo/igloo_cage.drc",
+     "size": 5732,
+     "label": "igloo_cage.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "igloo-outline",
+     "url": "https://www.igloo.inc/assets/geometries/igloo/igloo_outline.drc",
+     "size": 20334,
+     "label": "igloo_outline.drc"
+    },
+    {
+     "format": "drc",
+     "variant": "patch",
+     "url": "https://www.igloo.inc/assets/geometries/igloo/patch.drc",
+     "size": 240,
+     "label": "patch.drc"
+    },
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/igloo/igloo_color.ktx2",
+     "size": 533374,
+     "label": "igloo_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "igloo-exploded-color",
+     "url": "https://www.igloo.inc/assets/images/igloo/igloo_exploded_color.ktx2",
+     "size": 842242,
+     "label": "igloo_exploded_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "triangles-tiling",
+     "url": "https://www.igloo.inc/assets/images/igloo/triangles_tiling.ktx2",
+     "size": 47616,
+     "label": "triangles_tiling.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-ground",
+   "label": "Igloo ground (snow field)",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/ground.drc",
+   "tags": [
+    "terrain",
+    "snow",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/ground.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Ground mesh with baked colour (with/without igloo) and glow maps.",
+     "size": 1486711,
+     "files": 4
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/ground.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1486711,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/igloo/ground_color.ktx2",
+     "size": 625325,
+     "label": "ground_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "ground-glow",
+     "url": "https://www.igloo.inc/assets/images/igloo/ground_glow.ktx2",
+     "size": 213732,
+     "label": "ground_glow.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "ground-sansigloo-color",
+     "url": "https://www.igloo.inc/assets/images/igloo/ground_sansigloo_color.ktx2",
+     "size": 628793,
+     "label": "ground_sansigloo_color.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-mountain",
+   "label": "Mountain",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/mountain.drc",
+   "tags": [
+    "terrain",
+    "mountain",
+    "snow",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/mountain.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader.",
+     "size": 603834,
+     "files": 2
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/mountain.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 603834,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/igloo/mountain_color.ktx2",
+     "size": 591988,
+     "label": "mountain_color.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-floor",
+   "label": "Floor (cubes room)",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/floor.drc",
+   "tags": [
+    "floor",
+    "interior",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/floor.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader.",
+     "size": 670390,
+     "files": 2
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/floor.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 670390,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/floor_color.ktx2",
+     "size": 629652,
+     "label": "floor_color.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-shattered_ring",
+   "label": "Shattered ring",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/shattered_ring.drc",
+   "tags": [
+    "abstract",
+    "sculpture",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/shattered_ring.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader.",
+     "size": 276442,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/shattered_ring.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 276442,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/shattered_ring_color.ktx2",
+     "size": 218729,
+     "label": "shattered_ring_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "shattered-ring-ao",
+     "url": "https://www.igloo.inc/assets/images/shattered_ring_ao.ktx2",
+     "size": 17010,
+     "label": "shattered_ring_ao.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-shattered_ring2",
+   "label": "Shattered ring 2",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/shattered_ring2.drc",
+   "tags": [
+    "abstract",
+    "sculpture",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/shattered_ring2.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader.",
+     "size": 290302,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/shattered_ring2.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 290302,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/shattered_ring2_color.ktx2",
+     "size": 228809,
+     "label": "shattered_ring2_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "shattered-ring2-ao",
+     "url": "https://www.igloo.inc/assets/images/shattered_ring2_ao.ktx2",
+     "size": 17943,
+     "label": "shattered_ring2_ao.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-shattered_ring_smoke",
+   "label": "Shattered ring smoke",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/shattered_ring_smoke.drc",
+   "tags": [
+    "vfx",
+    "smoke",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/shattered_ring_smoke.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. VFX mesh.",
+     "size": 10263
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/shattered_ring_smoke.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 10263
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-ceilingsmoke",
+   "label": "Ceiling smoke",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/ceilingsmoke.drc",
+   "tags": [
+    "vfx",
+    "smoke",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/ceilingsmoke.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. VFX mesh.",
+     "size": 13717
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/ceilingsmoke.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 13717
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-smoke_trail",
+   "label": "Smoke trail",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/smoke_trail.drc",
+   "tags": [
+    "vfx",
+    "smoke",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/smoke_trail.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. VFX mesh.",
+     "size": 4126
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/smoke_trail.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 4126
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-intro_particles",
+   "label": "Intro particles",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/intro_particles.drc",
+   "tags": [
+    "vfx",
+    "particles",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/intro_particles.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Point/particle mesh.",
+     "size": 2069
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/intro_particles.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 2069
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-blurrytext",
+   "label": "Blurry text meshes",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/blurrytext.drc",
+   "tags": [
+    "text",
+    "vfx",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/blurrytext.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Text strip meshes and their atlas.",
+     "size": 14539,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/blurrytext.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 14539,
+   "alt_files": [
+    {
+     "format": "drc",
+     "variant": "blurrytext-cylinder",
+     "url": "https://www.igloo.inc/assets/geometries/blurrytext_cylinder.drc",
+     "size": 5571,
+     "label": "blurrytext_cylinder.drc"
+    },
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/cubes/blurrytext_atlas.ktx2",
+     "size": 7781,
+     "label": "blurrytext_atlas.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-background_shapes",
+   "label": "Background shapes",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/cubes/background_shapes.drc",
+   "tags": [
+    "abstract",
+    "background",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/cubes/background_shapes.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader.",
+     "size": 39605,
+     "files": 2
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/cubes/background_shapes.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 39605,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/shapes_blurred.ktx2",
+     "size": 38936,
+     "label": "shapes_blurred.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-cube1",
+   "label": "Ice cube (Overpass)",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/cubes/cube1.drc",
+   "tags": [
+    "ice",
+    "cube",
+    "glass",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/cubes/cube1.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Portfolio cube 'PORTFOLIO_CO_02 Overpass' (obj cube1).",
+     "size": 1341885,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/cubes/cube1.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1341885,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/cubes/cube1_normal.ktx2",
+     "size": 1077177,
+     "label": "cube1_normal.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "cube1-roughness",
+     "url": "https://www.igloo.inc/assets/images/cubes/cube1_roughness.ktx2",
+     "size": 236683,
+     "label": "cube1_roughness.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-cube3",
+   "label": "Ice cube (Pudgy Penguins)",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/cubes/cube3.drc",
+   "tags": [
+    "ice",
+    "cube",
+    "glass",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/cubes/cube3.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Portfolio cube 'PORTFOLIO_CO_01 Pudgy Penguins' (obj cube3).",
+     "size": 1415009,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/cubes/cube3.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 1415009,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/cubes/cube3_normal.ktx2",
+     "size": 1134430,
+     "label": "cube3_normal.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "cube3-roughness",
+     "url": "https://www.igloo.inc/assets/images/cubes/cube3_roughness.ktx2",
+     "size": 240240,
+     "label": "cube3_roughness.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-pudgy",
+   "label": "Pudgy Penguins logo",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/pudgy.drc",
+   "tags": [
+    "logo",
+    "brand",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/pudgy.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Brand mark of Pudgy Penguins (an Igloo Inc. company): third-party trademark/IP inside the cube.",
+     "size": 342537,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/pudgy.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 342537,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/pudgy_dark_color.ktx2",
+     "size": 128889,
+     "label": "pudgy_dark_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "pudgy-color",
+     "url": "https://www.igloo.inc/assets/images/cubes/pudgy_color.ktx2",
+     "size": 183042,
+     "label": "pudgy_color.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-overpass_logo",
+   "label": "Overpass logo",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/geometries/overpass_logo.drc",
+   "tags": [
+    "logo",
+    "brand",
+    "draco",
+    "awwwards"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site; nothing grants reuse."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/geometries/overpass_logo.drc",
+     "notes": "Raw Draco geometry (.drc, not glTF) + KTX2 (Basis) textures, loaded by the site's own loader. Brand mark of Overpass (an Igloo Inc. portfolio company): trademark/IP.",
+     "size": 429812,
+     "files": 3
+    }
+   },
+   "url": "https://www.igloo.inc/assets/geometries/overpass_logo.drc",
+   "link": true,
+   "fetch": false,
+   "format": "drc",
+   "size": 429812,
+   "alt_files": [
+    {
+     "format": "ktx2",
+     "url": "https://www.igloo.inc/assets/images/overpass_logo_dark_color.ktx2",
+     "size": 182030,
+     "label": "overpass_logo_dark_color.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "overpass-logo-color",
+     "url": "https://www.igloo.inc/assets/images/cubes/overpass_logo_color.ktx2",
+     "size": 233248,
+     "label": "overpass_logo_color.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-cubes_env",
+   "label": "Cubes room environment map",
+   "kind": "environment",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://www.igloo.inc/assets/images/cubes_env.exr",
+   "tags": [
+    "env-map",
+    "exr",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.igloo.inc/",
+       "says": "No licence or credits on the site; console prints \"by https://abeto.co\""
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/abeto/igloo-inc",
+       "says": "page row licence LicenseRef-proprietary (proprietary showcase)"
+      }
+     ],
+     "note": "Proprietary showcase site."
+    },
+    "page": "abeto/igloo-inc",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/images/cubes_env.exr",
+     "notes": "EXR environment for the ice-cube portfolio scene.",
+     "size": 259130
+    }
+   },
+   "url": "https://www.igloo.inc/assets/images/cubes_env.exr",
+   "link": true,
+   "fetch": false,
+   "format": "exr",
+   "size": 259130
+  }
+ ]
+}

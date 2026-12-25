@@ -1,0 +1,3044 @@
+{
+ "about": "The assets of dgreenheck-simcity-clone (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "dgreenheck",
+   "name": "simcity-armored-truck",
+   "label": "Armored truck",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/armored-truck.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/armored-truck.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 120637,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/armored-truck.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 120637,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-block-4floor-corner",
+   "label": "Building block 4floor corner",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-block-4floor-corner.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-block-4floor-corner.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 391137,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-block-4floor-corner.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 391137,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-block-4floor-short",
+   "label": "Building block 4floor short",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-block-4floor-short.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-block-4floor-short.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 365993,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-block-4floor-short.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 365993,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-block-5floor",
+   "label": "Building block 5floor",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-block-5floor.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-block-5floor.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 628197,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-block-5floor.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 628197,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-burger-joint",
+   "label": "Building burger joint",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-burger-joint.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-burger-joint.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 169713,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-burger-joint.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 169713,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-cafe",
+   "label": "Building cafe",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-cafe.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-cafe.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 294977,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-cafe.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 294977,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-casino",
+   "label": "Building casino",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-casino.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-casino.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 350637,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-casino.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 350637,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-cinema",
+   "label": "Building cinema",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-cinema.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-cinema.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 186681,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-cinema.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 186681,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-house-block-big",
+   "label": "Building house block big",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-house-block-big.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-house-block-big.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 189797,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-house-block-big.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 189797,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-house-family-large",
+   "label": "Building house family large",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-house-family-large.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-house-family-large.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 220397,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-house-family-large.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 220397,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-house-family-small",
+   "label": "Building house family small",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-house-family-small.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-house-family-small.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 199181,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-house-family-small.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 199181,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-office-balcony",
+   "label": "Building office balcony",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-balcony.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-office-balcony.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 1040521,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-balcony.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1040521,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-office-big",
+   "label": "Building office big",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-big.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-office-big.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 604005,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-big.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 604005,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-office-pyramid",
+   "label": "Building office pyramid",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-pyramid.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-office-pyramid.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 468917,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-pyramid.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 468917,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-office-tall",
+   "label": "Building office tall",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-tall.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-office-tall.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 864389,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office-tall.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 864389,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-office",
+   "label": "Building office",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-office.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 302373,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-office.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 302373,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-restaurant",
+   "label": "Building restaurant",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-restaurant.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-restaurant.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 324157,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-restaurant.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 324157,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-building-skyscraper",
+   "label": "Building skyscraper",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-skyscraper.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/building-skyscraper.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 1394661,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/building-skyscraper.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1394661,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-ambulance-pickup",
+   "label": "Car ambulance pickup",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-ambulance-pickup.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-ambulance-pickup.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 130469,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-ambulance-pickup.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 130469,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-baywatch",
+   "label": "Car baywatch",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-baywatch.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-baywatch.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 122989,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-baywatch.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 122989,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-hippie-van",
+   "label": "Car hippie van",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-hippie-van.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-hippie-van.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 128541,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-hippie-van.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 128541,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-passenger-race",
+   "label": "Car passenger race",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-passenger-race.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-passenger-race.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 99473,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-passenger-race.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 99473,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-passenger",
+   "label": "Car passenger",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-passenger.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-passenger.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 99433,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-passenger.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 99433,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-police",
+   "label": "Car police",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-police.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-police.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 120477,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-police.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 120477,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-taxi",
+   "label": "Car taxi",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-taxi.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-taxi.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 105249,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-taxi.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 105249,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-tow-truck",
+   "label": "Car tow truck",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-tow-truck.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-tow-truck.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 158521,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-tow-truck.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 158521,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-truck-dump",
+   "label": "Car truck dump",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-truck-dump.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-truck-dump.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 204449,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-truck-dump.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 204449,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-car-veteran",
+   "label": "Car veteran",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-veteran.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/car-veteran.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 126425,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/car-veteran.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 126425,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-construction-small",
+   "label": "Construction small",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/construction-small.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/construction-small.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 316241,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/construction-small.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 316241,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-data-center",
+   "label": "Data center",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/data-center.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/data-center.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 410561,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/data-center.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 410561,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-industry-factory-old",
+   "label": "Industry factory old",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-factory-old.glb",
+   "tags": [
+    "power",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/industry-factory-old.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type power). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 256769,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-factory-old.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 256769,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-industry-factory",
+   "label": "Industry factory",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-factory.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/industry-factory.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 439977,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-factory.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 439977,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-industry-refinery",
+   "label": "Industry refinery",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-refinery.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/industry-refinery.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 308481,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-refinery.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 308481,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-industry-warehouse",
+   "label": "Industry warehouse",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-warehouse.glb",
+   "tags": [
+    "building",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/industry-warehouse.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type zone). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 208637,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/industry-warehouse.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 208637,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-power_line_pole_modified",
+   "label": "Power line pole modified",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/power_line_pole_modified.glb",
+   "tags": [
+    "power",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/power_line_pole_modified.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type power). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 175493,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/power_line_pole_modified.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 175493,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-tile-plain_grass",
+   "label": "Tile plain grass",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-plain_grass.glb",
+   "tags": [
+    "terrain",
+    "tile",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/tile-plain_grass.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type terrain). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 39777,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-plain_grass.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 39777,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-tile-road-curve",
+   "label": "Tile road curve",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-curve.glb",
+   "tags": [
+    "road",
+    "tile",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/tile-road-curve.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type road). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 50197,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-curve.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 50197,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-tile-road-end",
+   "label": "Tile road end",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-end.glb",
+   "tags": [
+    "road",
+    "tile",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/tile-road-end.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type road). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 43889,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-end.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 43889,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-tile-road-intersection-t",
+   "label": "Tile road intersection t",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-intersection-t.glb",
+   "tags": [
+    "road",
+    "tile",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/tile-road-intersection-t.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type road). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 65101,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-intersection-t.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 65101,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-tile-road-intersection",
+   "label": "Tile road intersection",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-intersection.glb",
+   "tags": [
+    "road",
+    "tile",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/tile-road-intersection.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type road). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 75481,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-intersection.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 75481,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-tile-road-straight",
+   "label": "Tile road straight",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-straight.glb",
+   "tags": [
+    "road",
+    "tile",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/tile-road-straight.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type road). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 43125,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/tile-road-straight.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 43125,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-truck",
+   "label": "Truck",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "FBX2glTF",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://github.com/facebookincubator/FBX2glTF"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/truck.glb",
+   "tags": [
+    "vehicle",
+    "city",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/truck.glb",
+     "notes": "Loaded by src/scripts/assets/models.js (type vehicle). The game replaces materials with MeshLambertMaterial(map=textures/base.png palette, specularMap=specular.png), both in files (shared by all models). Pack origin unknown.",
+     "size": 114077,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/models/truck.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 114077,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/base.png",
+     "size": 32062,
+     "label": "base.png"
+    },
+    {
+     "format": "png",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/dgreenheck/simcity-threejs-clone/main/src/public/textures/specular.png",
+     "size": 4599,
+     "label": "specular.png"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-models",
+   "label": "Low-poly city pack (unused models)",
+   "kind": "link",
+   "license": "LicenseRef-unclear",
+   "authors": [],
+   "source_url": "https://github.com/dgreenheck/simcity-threejs-clone/tree/main/src/public/models",
+   "tags": [
+    "pack",
+    "city",
+    "buildings",
+    "vehicles",
+    "nature",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "MIT",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/README.md",
+       "says": "This code is covered by the MIT License. TLDR; you can do whatever you want with it!"
+      },
+      {
+       "url": "https://github.com/dgreenheck/simcity-threejs-clone/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2023 Daniel Greenheck"
+      }
+     ],
+     "note": "The README scopes MIT to \"this code\". The 259 GLBs (FBX2glTF v0.9.7, one shared palette texture base.png) look like a third-party low-poly city asset pack, but no credit names it. Searches for the file names found no source."
+    },
+    "page": "dgreenheck/simcity-clone",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/public/models/",
+     "notes": "217 more GLBs in the same folder that the game does not load (pack-folder entry: 259 GLBs total, over the ~150 limit; the 42 loaded ones have their own entries). Includes china-themed buildings, boats, trains, trees, fences, terrain tiles, rides. Same unidentified pack.",
+     "size": 20520224,
+     "files": 217
+    },
+    "resource": {
+     "type": "repo"
+    }
+   },
+   "link": true,
+   "url": "https://github.com/dgreenheck/simcity-threejs-clone/tree/main/src/public/models"
+  }
+ ]
+}

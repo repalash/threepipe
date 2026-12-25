@@ -1,0 +1,331 @@
+{
+ "about": "The assets of andersonmancini-webgi-tutorial-originals (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "andersonmancini",
+   "name": "webgi-tutorial-ring_webgi",
+   "label": "Diamond ring (gold/silver, 6 stones)",
+   "kind": "model",
+   "license": "CC-BY-NC-ND-4.0",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    },
+    {
+     "name": "WebGi (Pixotronics) editor",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://webgi.xyz"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/ektogamat/webgi-jewelry/main/assets/ring_webgi.glb",
+   "tags": [
+    "jewellery",
+    "ring",
+    "diamond",
+    "webgi",
+    "draco"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-NC-ND-4.0",
+      "LicenseRef-webgi-sdk",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/ektogamat/webgi-jewelry/blob/main/LICENSE.md",
+       "says": "Attribution-NonCommercial-NoDerivatives 4.0 International"
+      },
+      {
+       "url": "https://github.com/ektogamat/webgi-jewelry/blob/main/Readme.md",
+       "says": "For license and terms of use, see the [SDK License](https://webgi.xyz/docs/license)."
+      }
+     ],
+     "note": "GitHub shows NOASSERTION; LICENSE.md in the repo is CC BY-NC-ND 4.0, the README points to the WebGi SDK licence (for the engine). Neither names the ring model's maker; it may be a third-party model."
+    },
+    "page": "andersonmancini/webgi-tutorial-originals",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/ring_webgi.glb",
+     "notes": "WebGi-exported scene GLB (WEBGI_viewer, WEBGI_materials_diamond, draco; glTF-Transform). Loaded first on https://webgi-jewelry.vercel.app/assets/ring_webgi.glb (seen in a runtime capture). Nodes diamonds..diamonds005, gold, silver. Needs WebGi/threepipe diamond material to look right.",
+     "size": 972836
+    }
+   },
+   "url": "https://raw.githubusercontent.com/ektogamat/webgi-jewelry/main/assets/ring_webgi.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 972836
+  },
+  {
+   "source": "andersonmancini",
+   "name": "webgi-tutorial-ring2_webgi",
+   "label": "Cushion-cut diamond ring (ring 2)",
+   "kind": "model",
+   "license": "CC-BY-NC-ND-4.0",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    },
+    {
+     "name": "WebGi (Pixotronics) editor",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://webgi.xyz"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/ektogamat/webgi-jewelry/main/assets/ring2_webgi.glb",
+   "tags": [
+    "jewellery",
+    "ring",
+    "diamond",
+    "webgi",
+    "draco"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-NC-ND-4.0",
+      "LicenseRef-webgi-sdk",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/ektogamat/webgi-jewelry/blob/main/LICENSE.md",
+       "says": "Attribution-NonCommercial-NoDerivatives 4.0 International"
+      },
+      {
+       "url": "https://github.com/ektogamat/webgi-jewelry/blob/main/Readme.md",
+       "says": "For license and terms of use, see the [SDK License](https://webgi.xyz/docs/license)."
+      }
+     ],
+     "note": "GitHub shows NOASSERTION; LICENSE.md in the repo is CC BY-NC-ND 4.0, the README points to the WebGi SDK licence (for the engine). Neither names the ring model's maker; it may be a third-party model."
+    },
+    "page": "andersonmancini/webgi-tutorial-originals",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/ring2_webgi.glb",
+     "notes": "WebGi-exported GLB, loaded when the user switches ring (src/index.ts addFromPath('./assets/ring2_webgi.glb')). Nodes diamond_side_cuchion_001.., dia001... Has material variations (Gold, ...).",
+     "size": 1124708
+    }
+   },
+   "url": "https://raw.githubusercontent.com/ektogamat/webgi-jewelry/main/assets/ring2_webgi.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1124708
+  },
+  {
+   "source": "andersonmancini",
+   "name": "webgi-tutorial-ring2_webgi3",
+   "label": "Cushion-cut diamond ring (ring 2, variant 3)",
+   "kind": "model",
+   "license": "CC-BY-NC-ND-4.0",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    },
+    {
+     "name": "WebGi (Pixotronics) editor",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://webgi.xyz"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/ektogamat/webgi-jewelry/main/assets/ring2_webgi3.glb",
+   "tags": [
+    "jewellery",
+    "ring",
+    "diamond",
+    "webgi",
+    "draco",
+    "unused"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-NC-ND-4.0",
+      "LicenseRef-webgi-sdk",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/ektogamat/webgi-jewelry/blob/main/LICENSE.md",
+       "says": "Attribution-NonCommercial-NoDerivatives 4.0 International"
+      },
+      {
+       "url": "https://github.com/ektogamat/webgi-jewelry/blob/main/Readme.md",
+       "says": "For license and terms of use, see the [SDK License](https://webgi.xyz/docs/license)."
+      }
+     ],
+     "note": "GitHub shows NOASSERTION; LICENSE.md in the repo is CC BY-NC-ND 4.0, the README points to the WebGi SDK licence (for the engine). Neither names the ring model's maker; it may be a third-party model."
+    },
+    "page": "andersonmancini/webgi-tutorial-originals",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/ring2_webgi3.glb",
+     "notes": "In the repo but not referenced by src/index.ts (alternate export of ring2_webgi.glb, 892 B smaller). Probably merge with ring2 as an alternate file, or leave out.",
+     "size": 1123816
+    }
+   },
+   "url": "https://raw.githubusercontent.com/ektogamat/webgi-jewelry/main/assets/ring2_webgi3.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1123816
+  },
+  {
+   "source": "andersonmancini",
+   "name": "webgi-tutorial-drill3",
+   "label": "Cordless drill (webgi scene of Poly Haven Drill_01)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Poly Haven (Drill_01)",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://polyhaven.com/a/Drill_01"
+    },
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    },
+    {
+     "name": "WebGi (Pixotronics) editor",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://webgi.xyz"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/ektogamat/drill-webgi-tutorial/master/assets/drill3.glb",
+   "tags": [
+    "tool",
+    "drill",
+    "product",
+    "webgi",
+    "draco",
+    "textured"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/Drill_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/ektogamat/drill-webgi-tutorial/blob/master/Readme.md",
+       "says": "(no licence section; repo has no LICENSE file)"
+      },
+      {
+       "url": "https://polyhaven.com/a/Drill_01",
+       "says": "Poly Haven assets are CC0 (node name in the GLB is Drill_01)"
+      }
+     ],
+     "note": "The mesh node is named Drill_01 and the scene is a WebGi re-export (draco, 4 textures, a light): very likely Poly Haven's Drill_01 (CC0). The repo itself states no licence. Confirm by comparing geometry/textures with poly-haven/Drill_01."
+    },
+    "page": "andersonmancini/webgi-tutorial-originals",
+    "origin": {
+     "url": "https://polyhaven.com/a/Drill_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/drill3.glb",
+     "notes": "Loaded by https://drill-webgi-tutorial.vercel.app/ (src/index.ts addFromPath('./assets/drill3.glb'), seen in runtime capture). WebGi extensions (WEBGI_viewer, bumpmap, lightmap, light extras). If confirmed as Drill_01 it is CC0 and can be copied as a derived_from row.",
+     "size": 2134340
+    }
+   },
+   "url": "https://raw.githubusercontent.com/ektogamat/drill-webgi-tutorial/master/assets/drill3.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2134340
+  },
+  {
+   "source": "andersonmancini",
+   "name": "webgi-tutorial-ring_final",
+   "label": "Diamond ring (drill tutorial alternate)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    },
+    {
+     "name": "WebGi (Pixotronics) editor",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://webgi.xyz"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/ektogamat/drill-webgi-tutorial/master/assets/ring_final.glb",
+   "tags": [
+    "jewellery",
+    "ring",
+    "diamond",
+    "webgi",
+    "draco"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-Sketchfab-Standard",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/ektogamat/drill-webgi-tutorial/blob/master/Readme.md",
+       "says": "(no licence section; repo has no LICENSE file)"
+      }
+     ],
+     "note": "No licence in the repo. Node names Object_4/6/8/36 look like a Sketchfab glTF export, so it may be a Sketchfab model; source not identified."
+    },
+    "page": "andersonmancini/webgi-tutorial-originals",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/ring_final.glb",
+     "notes": "Used only by src/index_diamond.ts (alternate entry, not the deployed index). WebGi-exported with WEBGI_materials_diamond.",
+     "size": 113804
+    }
+   },
+   "url": "https://raw.githubusercontent.com/ektogamat/drill-webgi-tutorial/master/assets/ring_final.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 113804
+  }
+ ]
+}

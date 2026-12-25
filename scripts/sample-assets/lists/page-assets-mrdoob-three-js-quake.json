@@ -1,0 +1,592 @@
+{
+ "about": "The assets of mrdoob-three-js-quake (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "mrdoob",
+   "name": "quake-pak0",
+   "label": "Quake shareware game data (pak0.pak, Episode 1)",
+   "kind": "model",
+   "license": "LicenseRef-Quake-Shareware",
+   "authors": [
+    {
+     "name": "id Software",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/id-Software/Quake"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/pak0.pak",
+   "tags": [
+    "game-data",
+    "quake",
+    "levels",
+    "pak",
+    "shareware"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "relations": [
+    [
+     "derived_from",
+     "id-software/quake"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-Shareware",
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/README.md",
+       "says": "Shareware `pak0.pak` included (Episode 1). For the full game, replace with your own pak0.pak ... License Code: GPL v2"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/id-Software/Quake/master/readme.txt",
+       "says": "All of the Quake data files remain copyrighted and licensed under the original terms, so you cannot redistribute data from the original game ... there are restrictions on the redistribution of the demo data."
+      }
+     ],
+     "note": "GPL-2.0 covers the code only. The shareware licence text itself is not in the repo."
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "url": "https://github.com/id-Software/Quake",
+     "maker": "id Software",
+     "license": "LicenseRef-Quake-Shareware"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "pak0.pak",
+     "notes": "Loaded at start by main.js (COM_FetchPak('pak0.pak')); deployed https://mrdoob.github.io/three-quake/pak0.pak (18,689,235 B). An archive of all E1 levels, models, skins, sounds; not a single model. Not openable by glTF tools.",
+     "size": 18689235
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/pak0.pak",
+   "link": true,
+   "fetch": false,
+   "format": "pak",
+   "size": 18689235
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-baldm6",
+   "label": "Quake map baldm6: Scrap Metal",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Benoit \"Bal\" Stordeur",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/baldm6.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/baldm6.txt",
+       "says": "You may distribute this BSP in any electronic format (BBS, Internet, CD, etc) but u may NOT by any means use it to gain money. ... All textures in this level remain property of their respective owners."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Benoit \"Bal\" Stordeur, the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Benoit \"Bal\" Stordeur",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/baldm6.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/baldm6.bsp. Readme baldm6.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 717179,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/baldm6.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 717179,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/baldm6.txt",
+     "size": 3343,
+     "label": "baldm6.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-edc",
+   "label": "Quake map edc: Eternal Dismemberment Complex",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Kevin Shanahan (Tyrann)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/edc.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/edc.txt",
+       "says": "You MAY distribute this BSP, provided you include this file, with no modifications. ... it must not be sold, without permission from the author."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Kevin Shanahan (Tyrann), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Kevin Shanahan (Tyrann)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/edc.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/edc.bsp. Readme edc.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 630272,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/edc.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 630272,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/edc.txt",
+     "size": 2044,
+     "label": "edc.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-efdm9",
+   "label": "Quake map efdm9: Tangerine Dream",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Mr Fribbles (Van Ricketts)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/efdm9.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/efdm9.txt",
+       "says": "No copyright/permissions section found in the readme (only credits: textures from q2, Peej, Gibfactory, markswad.wad)."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Mr Fribbles (Van Ricketts), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Mr Fribbles (Van Ricketts)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/efdm9.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/efdm9.bsp. Readme efdm9.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 899658,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/efdm9.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 899658,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/efdm9.txt",
+     "size": 6330,
+     "label": "efdm9.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-naked5",
+   "label": "Quake map naked5: Kinky Afro",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Martin Mastomaki (Gandhi)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/naked5.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/naked5.txt",
+       "says": "This BSP may be distributed ONLY over the Internet and/or BBS systems. You are NOT authorized to put this BSP on any CD or distribute it in any way without my permission."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Martin Mastomaki (Gandhi), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Martin Mastomaki (Gandhi)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/naked5.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/naked5.bsp. Readme naked5.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 685842,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/naked5.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 685842,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/naked5.txt",
+     "size": 2454,
+     "label": "naked5.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-rapture1",
+   "label": "Quake map rapture1: imminent boom",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "danimal (Dan Proietti)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/rapture1.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/rapture1.txt",
+       "says": "this is to be freely distributed...if you payed money for it then you more than likely got dicked over."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: danimal (Dan Proietti), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "danimal (Dan Proietti)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/rapture1.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/rapture1.bsp. Readme rapture1.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 428554,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/rapture1.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 428554,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/rapture1.txt",
+     "size": 1370,
+     "label": "rapture1.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-spinev2",
+   "label": "Quake map spinev2: spinev2 (Qonference 98 tournament map)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Dennis Kaltwasser (headshot)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/spinev2.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/spinev2.txt",
+       "says": "You MAY distribute this BSP, provided you include this file, with no modifications. ... it must not be sold, without permission from the author."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Dennis Kaltwasser (headshot), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Dennis Kaltwasser (headshot)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/spinev2.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/spinev2.bsp. Readme spinev2.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 474248,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/spinev2.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 474248,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/spinev2.txt",
+     "size": 2176,
+     "label": "spinev2.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-ultrav",
+   "label": "Quake map ultrav: UltraViolence",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Adriano Lorenzini (Escher)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/ultrav.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/ultrav.txt",
+       "says": "You MAY distribute this BSP, provided you include this file, with no modifications. ... it must not be sold, without permission from the author."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Adriano Lorenzini (Escher), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Adriano Lorenzini (Escher)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/ultrav.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/ultrav.bsp. Readme ultrav.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 614352,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/ultrav.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 614352,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/ultrav.txt",
+     "size": 2572,
+     "label": "ultrav.txt"
+    },
+    {
+     "format": "txt",
+     "variant": "ultrav-it",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/ultrav_it.txt",
+     "size": 1912,
+     "label": "ultrav_it.txt"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "quake-zed",
+   "label": "Quake map zed: [ Z E D ]",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Dmitry Svetlichny (vondur)",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/zed.bsp",
+   "tags": [
+    "quake",
+    "level",
+    "deathmatch",
+    "bsp",
+    "community-map"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-Quake-community-map-readme-terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/zed.txt",
+       "says": "This BSP may be distributed ONLY via the Internet and/or BBS ..."
+      }
+     ],
+     "note": "Per-map readme terms (redistribution allowed with the txt, no sale, some Internet/BBS only, no derivative levels). The BSPs embed Quake/third-party textures that \"remain property of their respective owners\".. original: Dmitry Svetlichny (vondur), the maker's page, not one asset: no original row"
+    },
+    "page": "mrdoob/three-js-quake",
+    "origin": {
+     "maker": "Dmitry Svetlichny (vondur)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "maps/zed.bsp",
+     "notes": "1990s community deathmatch map shipped in the repo maps/ (not in pak0.pak); loaded by name (host_cmd.js 'maps/' + name + '.bsp'), deployed https://mrdoob.github.io/three-quake/maps/zed.bsp. Readme zed.txt must accompany it per its terms. Original release URL not recorded in the repo.",
+     "size": 730277,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/zed.bsp",
+   "link": true,
+   "fetch": false,
+   "format": "bsp",
+   "size": 730277,
+   "alt_files": [
+    {
+     "format": "txt",
+     "url": "https://raw.githubusercontent.com/mrdoob/three-quake/main/maps/zed.txt",
+     "size": 4929,
+     "label": "zed.txt"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "about": "The assets of norio-k-enji-station-tokyo (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "norio",
+   "name": "tokyo-avatarsample_l",
+   "label": "AvatarSample_L (VRoid sample avatar)",
+   "kind": "model",
+   "license": "LicenseRef-VRM-Public-License-1.0",
+   "authors": [
+    {
+     "name": "pixiv VRoid Project",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://vroid.com"
+    },
+    {
+     "name": "VRoid Studio 2.14.0",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/norio/tokyo-platform/main/public/AvatarSample_L.vrm",
+   "tags": [
+    "avatar",
+    "vrm",
+    "character",
+    "anime",
+    "rigged"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-VRM-Public-License-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/norio/tokyo-platform/main/CREDITS.md",
+       "says": "`AvatarSample_L.vrm` by pixiv VRoid Project. See the model's embedded usage terms and VRM Public License 1.0"
+      },
+      {
+       "url": "https://norio.github.io/tokyo-platform/AvatarSample_L.vrm",
+       "says": "embedded VRMC_vrm meta: licenseUrl https://vrm.dev/licenses/1.0/, avatarPermission everyone, commercialUsage corporation, creditNotation unnecessary, allowRedistribution true, modification allowModificationRedistribution"
+      }
+     ],
+     "note": "original: pixiv VRoid Project, the maker's page, not one asset: no original row"
+    },
+    "page": "norio/k-enji-station-tokyo",
+    "origin": {
+     "maker": "pixiv VRoid Project",
+     "license": "LicenseRef-VRM-Public-License-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/AvatarSample_L.vrm",
+     "notes": "VRM 1.0 (glTF) avatar, 18.3 MB, loaded on desktop as the default player avatar; deployed https://norio.github.io/tokyo-platform/AvatarSample_L.vrm. Embedded meta forbids excessively violent/sexual, political/religious and antisocial use. Original VRoid Hub/VRoid sample URL not given in the repo (not guessed). Not in the catalog.",
+     "size": 18296512
+    }
+   },
+   "url": "https://raw.githubusercontent.com/norio/tokyo-platform/main/public/AvatarSample_L.vrm"
+  }
+ ]
+}

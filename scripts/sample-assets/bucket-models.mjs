@@ -13,7 +13,7 @@ export const BUCKET_FOLDER_TAGS = {demos: 'demo', minimal: 'minimal', tests: 'te
 // Provenance: tmp/cloud-catalog-review (2026-12-14), from the files' own data (node names, Sketchfab download extras,
 // byte-identical copies) and their sources' credits. A source is where the maker publishes the asset under its licence
 // (khronos, threejs, sketchfab), as for the other sources; the makers are the authors. Entries without a source are
-// threepipe's own: temple-lines, lights-only-env and the bump map test CC-BY-4.0; the makers of
+// threepipe's own: temple-lines, lights-only-env and the bump map test MIT (Palash's works, 2026-12-25; CC-BY-4.0 before); the makers of
 // webgi-classic-watch, car-scene and engine-ssr-compressed are not traced, and they stay listed with no licence, as the
 // doubtful licences (DamagedHelmet, Sponza, SpecGlossVsMetalRough, kira) stay as their sources state them, listed, not
 // hidden; only the byte copies are hidden.
@@ -38,13 +38,13 @@ export const BUCKET_MODELS = [
     {file: 'demos/sponza-ssgi-ssr.glb', source: 'khronos', license: 'LicenseRef-CRYENGINE-Agreement', source_url: `${KHRONOS}/Sponza`, variant_of: 'khronos/Sponza',
         authors: [{name: 'Crytek', role: 'author', kind: 'organisation', credit: '2016'}, {name: 'Frank Meinl', role: 'original', kind: 'person'},
             {name: 'Marko Dabrovic', role: 'original', kind: 'person'}, {name: 'threepipe', role: 'co-author', kind: 'organisation', credit: 'lights, SSGI and SSR scene'}]},
-    {file: 'demos/temple-lines.glb.zip', license: 'CC-BY-4.0', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}]},
+    {file: 'demos/temple-lines.glb.zip', license: 'MIT', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}], metadata: {license_check: {state: 'checked', candidates: ['MIT'], evidence: [], note: "owner's decision 2026-12-25: MIT for all his works; was CC-BY-4.0"}}},
     {file: 'demos/webgi/car-scene.glb'},
     {file: 'demos/webgi/classic-watch.glb'},
     {file: 'demos/webgi/engine-ssr-compressed.glb'},
     // its own file says it: Sketchfab's download extras (gltfAsset: license, author, source)
     {file: 'demos/webgi/gi-city-2.glb', source: 'sketchfab'},
-    {file: 'demos/webgi/lights-only-env.glb', license: 'CC-BY-4.0', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}]},
+    {file: 'demos/webgi/lights-only-env.glb', license: 'MIT', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}], metadata: {license_check: {state: 'checked', candidates: ['MIT'], evidence: [], note: "owner's decision 2026-12-25: MIT for all his works; was CC-BY-4.0"}}},
     {file: 'demos/webgi/robot-2.glb', ...HANSALEX, variant_of: 'sketchfab/webgi-robot'},
     {file: 'demos/webgi/robot.glb', ...HANSALEX},
     // byte-identical to Khronos' DamagedHelmet glTF (khronos/DamagedHelmet has it as a file)
@@ -59,7 +59,7 @@ export const BUCKET_MODELS = [
     {file: 'tests/SpecGlossVsMetalRough.glb', source: 'khronos', name: 'SpecGlossVsMetalRough-tests', license: 'CC-BY-4.0', source_url: 'https://github.com/KhronosGroup/glTF-Sample-Models/tree/master/2.0/SpecGlossVsMetalRough',
         authors: [{name: 'Microsoft', role: 'author', kind: 'organisation', credit: '2017'}],
         hidden: 'an older version of khronos/SpecGlossVsMetalRough (glTF-Sample-Models), kept for threepipe\'s tests', variant_of: 'khronos/SpecGlossVsMetalRough'},
-    {file: 'tests/bumpmap_normalize_migrate.glb', license: 'CC-BY-4.0', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}]},
+    {file: 'tests/bumpmap_normalize_migrate.glb', license: 'MIT', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}], metadata: {license_check: {state: 'checked', candidates: ['MIT'], evidence: [], note: "owner's decision 2026-12-25: MIT for all his works; was CC-BY-4.0"}}},
 ]
 
 /** The name of a bucket model from its path: `demos/webgi/robot-2.glb` → webgi-robot-2, `minimal/DamagedHelmet/glTF/…` → DamagedHelmet */

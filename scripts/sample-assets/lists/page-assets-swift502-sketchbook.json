@@ -1,0 +1,302 @@
+{
+ "about": "The assets of swift502-sketchbook (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "swift502",
+   "name": "sketchbook-assets-world",
+   "label": "Sketchbook world (level)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Jan Bláha (swift502)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/swift502"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/world.glb",
+   "tags": [
+    "level",
+    "scene",
+    "world",
+    "low-poly",
+    "colliders"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/swift502/Sketchbook/blob/master/LICENSE",
+       "says": "MIT License Copyright (c) 2020 swift502"
+      }
+     ],
+     "note": "Only the repo licence covers the models; no separate asset licence or third-party credit (README Credits lists code contributors only). Models committed by swift502 (Jan Bláha) with Blender sources in src/blend."
+    },
+    "page": "swift502/sketchbook",
+    "inventory": {
+     "verdict": "copy",
+     "path": "build/assets/world.glb",
+     "notes": "Scene with collider/spawn/path metadata in object user data (read by Sketchbook World.ts); ships with the page as its playable level. Deployed page (jblaha.art/sketchbook/latest redirects to /sketchbook/0.4/) loads https://jblaha.art/sketchbook/0.4/build/assets/world.glb (26419208 B, a slightly older build than master).",
+     "size": 26389488,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/world.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/src/blend/world.blend",
+     "size": 41903364,
+     "label": "world.blend"
+    }
+   ]
+  },
+  {
+   "source": "swift502",
+   "name": "sketchbook-car",
+   "label": "Sketchbook car",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Jan Bláha (swift502)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/swift502"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/car.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "low-poly",
+    "rigged"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/swift502/Sketchbook/blob/master/LICENSE",
+       "says": "MIT License Copyright (c) 2020 swift502"
+      }
+     ],
+     "note": "Only the repo licence covers the models; no separate asset licence or third-party credit (README Credits lists code contributors only). Models committed by swift502 (Jan Bláha) with Blender sources in src/blend."
+    },
+    "page": "swift502/sketchbook",
+    "inventory": {
+     "verdict": "copy",
+     "path": "build/assets/car.glb",
+     "notes": "Driveable car with wheel/seat/door empties for Sketchbook vehicle setup. Deployed page (jblaha.art/sketchbook/latest redirects to /sketchbook/0.4/) loads https://jblaha.art/sketchbook/0.4/build/assets/car.glb (617956 B, a slightly older build than master).",
+     "size": 619264,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/car.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/src/blend/car.blend",
+     "size": 2116804,
+     "label": "car.blend"
+    }
+   ]
+  },
+  {
+   "source": "swift502",
+   "name": "sketchbook-boxman",
+   "label": "Boxman character",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Jan Bláha (swift502)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/swift502"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/boxman.glb",
+   "tags": [
+    "character",
+    "humanoid",
+    "animated",
+    "rigged",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/swift502/Sketchbook/blob/master/LICENSE",
+       "says": "MIT License Copyright (c) 2020 swift502"
+      }
+     ],
+     "note": "Only the repo licence covers the models; no separate asset licence or third-party credit (README Credits lists code contributors only). Models committed by swift502 (Jan Bláha) with Blender sources in src/blend."
+    },
+    "page": "swift502/sketchbook",
+    "inventory": {
+     "verdict": "copy",
+     "path": "build/assets/boxman.glb",
+     "notes": "Player character with animation clips (idle, walk, run, jump, drive, etc). Deployed page (jblaha.art/sketchbook/latest redirects to /sketchbook/0.4/) loads https://jblaha.art/sketchbook/0.4/build/assets/boxman.glb (757840 B, a slightly older build than master).",
+     "size": 757340,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/boxman.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/src/blend/boxman.blend",
+     "size": 3536872,
+     "label": "boxman.blend"
+    }
+   ]
+  },
+  {
+   "source": "swift502",
+   "name": "sketchbook-heli",
+   "label": "Sketchbook helicopter",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Jan Bláha (swift502)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/swift502"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/heli.glb",
+   "tags": [
+    "vehicle",
+    "helicopter",
+    "aircraft",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/swift502/Sketchbook/blob/master/LICENSE",
+       "says": "MIT License Copyright (c) 2020 swift502"
+      }
+     ],
+     "note": "Only the repo licence covers the models; no separate asset licence or third-party credit (README Credits lists code contributors only). Models committed by swift502 (Jan Bláha) with Blender sources in src/blend."
+    },
+    "page": "swift502/sketchbook",
+    "inventory": {
+     "verdict": "copy",
+     "path": "build/assets/heli.glb",
+     "notes": "Flyable helicopter with rotor/seat empties. Deployed page (jblaha.art/sketchbook/latest redirects to /sketchbook/0.4/) loads https://jblaha.art/sketchbook/0.4/build/assets/heli.glb (477132 B, a slightly older build than master).",
+     "size": 477304,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/heli.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/src/blend/heli.blend",
+     "size": 1640492,
+     "label": "heli.blend"
+    }
+   ]
+  },
+  {
+   "source": "swift502",
+   "name": "sketchbook-airplane",
+   "label": "Sketchbook airplane",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Jan Bláha (swift502)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/swift502"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/airplane.glb",
+   "tags": [
+    "vehicle",
+    "airplane",
+    "aircraft",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/swift502/Sketchbook/blob/master/LICENSE",
+       "says": "MIT License Copyright (c) 2020 swift502"
+      }
+     ],
+     "note": "Only the repo licence covers the models; no separate asset licence or third-party credit (README Credits lists code contributors only). Models committed by swift502 (Jan Bláha) with Blender sources in src/blend."
+    },
+    "page": "swift502/sketchbook",
+    "inventory": {
+     "verdict": "copy",
+     "path": "build/assets/airplane.glb",
+     "notes": "Flyable airplane with propeller/seat empties. Deployed page (jblaha.art/sketchbook/latest redirects to /sketchbook/0.4/) loads https://jblaha.art/sketchbook/0.4/build/assets/airplane.glb (459996 B, a slightly older build than master).",
+     "size": 457620,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/build/assets/airplane.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/swift502/Sketchbook/master/src/blend/airplane.blend",
+     "size": 1622988,
+     "label": "airplane.blend"
+    }
+   ]
+  }
+ ]
+}

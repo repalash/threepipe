@@ -305,6 +305,8 @@ function* bucket() {
             source, folder, name, label: name.replaceAll('-', ' '), tags: tag ? [tag] : [],
             license: b.license, authors: b.authors, source_url: b.source_url, license_note: b.license_note, markers: b.hidden ? {hidden: b.hidden} : undefined,
             links: [], file: `${SAMPLES}/${b.file}`, linked: true, read: b.file.endsWith('.zip') ? unzipped(`${SAMPLES}/${b.file}`, name) : undefined, changes: null,
+            // what the entry says of itself (metadata.license_check): the row's metadata
+            ...b.metadata ? {extra: b.metadata} : {},
         }
     }
 }
@@ -1426,7 +1428,11 @@ const markersOf = a => {
 async function* lists() {
     for (const listFile of fs.readdirSync(LISTS).filter(f => f.endsWith('.json') && (!args.list || f === args.list || f === args.list + '.json')).sort()) {
         const list = JSON.parse(fs.readFileSync(path.join(LISTS, listFile), 'utf8'))
-        for (const a of list.assets) {
+        for (const entry of list.assets) {
+            // the list's own relations of an entry, by its name (`relations`: {name: [[relation, key]]}: written by a script,
+            // as page-assets' uses links of the pages), after the entry's
+            const listed = entry.name && !entry.manifest ? list.relations?.[entry.name] ?? [] : []
+            const a = listed.length ? {...entry, relations: [...entry.relations ?? [], ...listed]} : entry
             if (a.manifest) { // a catalog-shaped manifest published by another session or tool: its rows, as they are
                 yield* manifestRows(a, list)
                 continue
@@ -1441,13 +1447,67 @@ async function* lists() {
             if (!source) throw new Error(`${listFile}: ${name} has no source`)
             const dir = path.join(args.src, 'lists', folder, slugOf(name))
             let file, extra = [], sourceZip, frames
+            // a link (a book, a paper, a repo): a URL, nothing to read or measure; what it is in its metadata (resource,
+            // description), its cover from `thumb` when the entry gives one (else the render's still of its page)
+            if (a.kind === 'link') {
+                yield {
+                    kind: 'link', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                    license: a.license ?? null, authors: a.authors ?? [], source_url: a.source_url ?? a.url, links: a.links ?? [], changes: a.changes ?? null,
+                    ...a.relations?.length ? {relations: a.relations} : {}, url: a.url, markers: markersOf(a),
+                    files: [{default: true, format: 'html', url: a.url}],
+                    extra: {...a.metadata ?? {}, ...a.license_note ? {license_note: a.license_note} : {}},
+                    ...a.thumb ? {remoteImages: [{url: a.thumb, label: 'cover'}]} : {},
+                }
+                continue
+            }
+            // a linked file the build doesn't fetch (`fetch: false`): one we may not hold or can't read (a game's packed,
+            // encrypted or custom-format file), or one too large to fetch for its counts. Its format and size are the entry's;
+            // the render page counts what it can load
+            if (a.link && a.fetch === false) {
+                yield {
+                    kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                    license: a.license ?? null, authors: a.authors, source_url: a.source_url ?? a.url, links: a.links ?? [], changes: a.changes ?? null,
+                    ...a.relations?.length ? {relations: a.relations} : {}, url: a.url, markers: markersOf(a), unread: true, size: a.size ?? null,
+                    files: [{default: true, format: a.format ?? extensionOf(a.url), url: a.url, ...a.size ? {size: a.size} : {}}, ...a.alt_files ?? []],
+                    extra: {...a.metadata ?? {}, ...a.license_note ? {license_note: a.license_note} : {}},
+                    ...a.thumb ? {remoteImages: [{url: a.thumb, label: 'cover'}]} : {},
+                }
+                continue
+            }
+            // a material of single map images (`maps`: {color, normal, roughness, metalness, ao, height, opacity, emissive}:
+            // URLs): a threepipe material file of them (mapsMaterial), hosted in an a/ folder. The maps are copied to an a/
+            // folder of their own, or (`link`) named where the source has them (nothing of theirs is copied)
+            if (a.maps) {
+                const keys = Object.entries(a.maps).filter(([, url]) => url)
+                let urls = Object.fromEntries(keys)
+                if (!a.link) {
+                    // one download per map image (an ORM image is the ao, roughness and metalness maps)
+                    const files = new Map()
+                    for (const [, url] of keys) if (!files.has(url)) files.set(url, await download(url, inside(dir, path.basename(new URL(url).pathname))))
+                    const staged = stageFolder(args.out, [...files.values()].map(f => ({path: path.basename(f), from: f})))
+                    urls = Object.fromEntries(keys.map(([k, url]) => [k, staged.url(path.basename(files.get(url)))]))
+                }
+                const pmat = path.join(dir, `${slugOf(name)}.pmat`)
+                fs.mkdirSync(dir, {recursive: true})
+                fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(a.label ?? name, urls, {normalDX: !!a.normal_dx})))
+                yield {
+                    kind: 'material', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                    license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.maps.color ?? keys[0][1],
+                    links: a.links ?? [], changes: [a.changes, a.link ? 'a threepipe material naming the source\'s maps where it has them' :
+                        `the maps as they are, and a threepipe material of them (normal map ${a.normal_dx ? 'DirectX: normalScale (1, -1)' : 'OpenGL'})`].filter(Boolean).join('; '),
+                    ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file: pmat, extra: [], markers: markersOf(a),
+                    files: [{format: extensionOf(keys[0][1]), variant: 'maps', map_urls: urls, label: a.link ? 'the maps, where the source has them' : 'the maps (single files)'}, ...a.alt_files ?? []],
+                }
+                continue
+            }
             // a glTF already in our bucket (link): read where it is, like the bucket set. Not a file's (kind file): it is a
-            // download, fetched below only to measure it, like any other linked file
-            if (a.link && a.kind !== 'file' && /\.(glb|gltf)$/i.test(a.url)) {
+            // download, fetched below only to measure it, like any other linked file. Its path, not a query (an editor
+            // page's ?m=scene.glb)
+            if (a.link && a.url && a.kind !== 'page' && a.kind !== 'file' && /\.(glb|gltf)$/i.test(new URL(a.url).pathname)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
-                    links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, markers: markersOf(a),
+                    links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }
@@ -1486,12 +1546,14 @@ async function* lists() {
                 kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                 license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url ?? a.zip,
                 // copy: 'entry': the entry alone is the asset's file (one texture of a pack's zip), not the source's whole zip
-                links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
+                links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
+                // a GLB whose images are files next to it (`files`): copied with them, as a glTF's
+                ...(a.files?.length && /\.glb$/i.test(file) ? {several: true} : {}),
                 // a texture and an image are their own picture: their thumbnails are made from it (sourceThumbnail; a
-                // sequence's from its first frame)
-                ...(a.kind === 'texture' || a.kind === 'image' ? {images: [{file, label: a.kind === 'image' ? 'the image' : 'the texture'}], sourceThumb: true} : {}),
+                // sequence's from its first frame); a texture in a format sharp doesn't read (KTX) keeps none
+                ...(a.kind === 'image' || a.kind === 'texture' && /\.(jpe?g|png|webp|avif|gif|tiff?)$/i.test(file) ? {images: [{file, label: a.kind === 'image' ? 'the image' : 'the texture'}], sourceThumb: true} : {}),
                 // a file has no render: its card shows its format, or the picture `preview` gives (a zip's cover)
                 ...(a.kind === 'file' && a.preview ? {images: [{file: await download(a.preview, path.join(dir, 'preview', path.basename(new URL(a.preview).pathname))), label: 'its preview'}], sourceThumb: true} : {}),
                 frames,
@@ -1529,17 +1591,23 @@ async function* manifestRows(a, list) {
         const authors = toAuthors(common.authors, {original: metadata.port_of})
         // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's RuntimeGeneratorPlugin
         // pinned: its URL and the sha256 of it and of the chunks it imports, read where the list's base has them
-        const generator = a.generators ? await generatorOf(a.generators, p.name, recipe?.seed) : undefined
+        // a variant (another recipe of a generator) names the module it runs: `module`, the generator row's name
+        const generator = a.generators ? await generatorOf(a.generators, p.module ?? p.name, recipe?.seed) : undefined
         if (generator) files.push(generatorFile(generator))
         // facets (facets.mjs): the manifest's own (style, setting, material...) and the size class from the bounds
         const size = p.bounds?.min && p.bounds?.max ? sizeFacet(p.bounds.max.map((v, i) => v - p.bounds.min[i])) : undefined
         const unknown = unknownFacets(p.tags ?? [])
         if (unknown.length) throw new Error(`${p.name}: tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
+        const relations = [...p.relations ?? [], ...list.relations?.[p.name] ?? []]
         yield {
             ...common, authors, fromManifest: true, kind: kindOf(p.kind), source, folder: folderOf(p.set_name), name: p.name, label: p.label ?? p.name,
+            // links to other assets: [relation, key] (a variant: ['variant_of', '<source>/<generator row>']), and the list's own
+            // for a row of the manifest (`relations`: {name: [[relation, key]]})
+            ...relations.length ? {relations} : {},
             tags: [...new Set([...p.tags ?? [], ...worldTag(p.kind), ...size ? [size] : [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
-            extra: Object.fromEntries(Object.entries({...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
+            // the list entry's metadata (license_check) on every row of the manifest
+            extra: Object.fromEntries(Object.entries({...a.metadata, ...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
                 anchors: p.anchors && Object.keys(p.anchors).length ? p.anchors : undefined, moving: p.moving?.length ? p.moving : undefined,
                 lodDistances: p.lodDistances}).filter(([, v]) => v !== undefined)),
         }
@@ -1547,10 +1615,12 @@ async function* manifestRows(a, list) {
     const c = manifest.catalog // the gallery: a page that uses every item
     if (c) {
         const {recipe, ...metadata} = c.metadata ?? {}
+        const relations = list.relations?.[c.name] ?? []
         yield {
             ...common, fromManifest: true, kind: 'page', source, folder: folderOf(c.set_name), name: c.name, label: c.label ?? c.name,
+            ...relations.length ? {relations} : {},
             tags: [...new Set([...(c.tags ?? []).filter(t => t !== 'page'), 'gallery', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: extensionOf(c.url) ?? 'html', url: c.url}],
-            extra: {...metadata, recipe, page_url: c.url},
+            extra: {...a.metadata, ...metadata, recipe, page_url: c.url},
             uses: items.map(p => `${source}/${p.name}`),
         }
     }
@@ -1599,7 +1669,8 @@ async function sourceThumbnail(image, previews) {
 function addOther(m, fields) {
     // a sequence's frames are linked where they are, or copied to an a/ folder of its own
     if (m.frames && !m.link && m.hosting !== 'a') throw new Error(`${m.name}: a sequence's frames are linked (link: true) or in an a/ folder`)
-    const format = formatOf(m.file)
+    // a page whose URL names no file (https://site/game/): the document it serves, html
+    const format = formatOf(m.file) || (m.kind === 'page' ? 'html' : '')
     const root = path.basename(m.file)
     const srcDir = path.dirname(m.file)
     const all = [root, ...m.extra]
@@ -1672,6 +1743,8 @@ function addOther(m, fields) {
         ...m.license_note ? {license_note: m.license_note} : {},
         // an image sequence: how many frames and the frames a second it plays at (its files are the frames, in order)
         ...m.frames ? {frames: {count: all.length, fps: m.frames.fps}} : {},
+        // what a list entry says of itself (its metadata)
+        ...m.metadata,
         ...m.markers,
     }
     // the other frames of a sequence, in order: linked where they are, or files of its folder
@@ -2088,6 +2161,7 @@ for (const [group, list] of Object.entries(groups)) {
         delete fields.folder // where its files are in the buckets, in their URLs
         delete fields.hosting
         delete fields.relations
+        delete fields.unread // a linked file not fetched (lists): read below from m
         try {
             if (m.fromManifest) {
                 rows.push(manifestRow(m, fields))
@@ -2095,13 +2169,18 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // an environment or material of a source's API: linked where it is (its url and files). One from a list has a
             // file fetched here: it is hosted like any other file of a list (below), with its kind
-            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture') && file === undefined) {
-                rows.push(linkedRow(m, {...fields, files: m.files, extra}))
+            // a list's linked file the build doesn't fetch (unread) too; their markers (wip, broken) are their status
+            if ((m.kind === 'environment' || m.kind === 'material' || m.kind === 'texture' || m.kind === 'link' || m.unread) && file === undefined) {
+                const row = linkedRow(m, {...fields, files: m.files, extra: Array.isArray(extra) ? extra : {...extra, ...markers}})
+                // counted on the render page (a model, from what it loads)
+                if (m.unread) row.measure = m.kind === 'model'
+                rows.push(row)
                 continue
             }
             // a linked zip is classified by the file in it (read), and published at its own url (file). A file (kind file) is
-            // never read, whatever its format: a GLB there is a download
-            if (m.kind === 'file' || !/\.(glb|gltf)$/i.test(read ?? file)) {
+            // never read, whatever its format: a GLB there is a download; a page is never read as a model, whatever its URL
+            // ends with (an editor's ?m=scene.glb)
+            if (m.kind === 'page' || m.kind === 'file' || !/\.(glb|gltf)$/i.test(read ?? file)) {
                 const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers, frames}, fields)
                 if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
                 // an image's size in pixels (a sequence's: its first frame's), in metadata and on its default file
@@ -2115,7 +2194,15 @@ for (const [group, list] of Object.entries(groups)) {
                 rows.push(row)
                 continue
             }
-            const doc = await io.read(read ?? file)
+            // a glTF with an extension gltf-transform doesn't know yet (KHR_meshopt_compression, ratified after its release):
+            // copied as it is, like any other format, and counted on the render page
+            const doc = await io.read(read ?? file).catch(e => { if (/Missing required extension/.test(e.message) && !linked) return e; throw e })
+            if (doc instanceof Error) {
+                const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
+                row.changes = [row.changes, `not read here (${doc.message.replace(/\.$/, '')} in gltf-transform): copied as it is`].filter(Boolean).join('; ')
+                rows.push(row)
+                continue
+            }
             // a file saved from the viewer has its settings and camera, and maybe the credit of where it came from (Sketchfab)
             const raw = linked ? await rawJson(read ?? file) : undefined
             const firstScene = raw?.scenes?.[0]
@@ -2188,7 +2275,9 @@ for (const [group, list] of Object.entries(groups)) {
             if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
-            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
+            // what a list entry says of itself (its metadata: license_check, origin) as for any other format (addOther)
+            const own = m.metadata && typeof m.metadata === 'object' && !Array.isArray(m.metadata) ? m.metadata : {}
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...own, ...status, ...m.license_note ? {license_note: m.license_note} : {},
                 // the source's own facts of a model (an object: Poly Haven's dimensions); a list's `extra` is its files' paths
                 ...extra && !Array.isArray(extra) ? extra : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,

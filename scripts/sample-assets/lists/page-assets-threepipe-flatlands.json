@@ -1,0 +1,56 @@
+{
+ "about": "The assets of threepipe-flatlands (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threejs",
+   "name": "parrot",
+   "label": "Parrot",
+   "kind": "model",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "Mirada",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://mirada.com"
+    }
+   ],
+   "source_url": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Parrot.glb",
+   "tags": [
+    "animated"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dataarts/3-dreams-of-black/blob/master/README.md",
+       "says": "has been opened up with the Apache License 2.0"
+      },
+      {
+       "url": "https://github.com/dataarts/3-dreams-of-black/tree/master/deploy/asset_viewer/files/models/animals",
+       "says": "parrot.js (the ROME original of three.js' Parrot)"
+      }
+     ],
+     "note": "three.js examples model (from the ROME project, like threejs/Horse whose row uses the same Apache-2.0 reasoning); not in the catalog (only threejs/Horse is)."
+    },
+    "project": "flatlands",
+    "origin": {
+     "url": "https://github.com/mrdoob/three.js/blob/r160/examples/models/gltf/Parrot.glb",
+     "maker": "Mirada (ROME, 3 Dreams of Black)",
+     "license": "Apache-2.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "mrdoob/three.js@r160/examples/models/gltf/Parrot.glb",
+     "notes": "Loaded from jsDelivr by the Flatlands world(s) flock (https://flatlands.app.teenyapp.com, public project API /api/p/<user>/<slug>, main.js). Size from HEAD of the raw.githubusercontent copy. three.js examples model (from the ROME project, like threejs/Horse whose row uses the same Apache-2.0 reasoning); not in the catalog (only threejs/Horse is).",
+     "size": 97024
+    }
+   },
+   "url": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Parrot.glb"
+  }
+ ]
+}

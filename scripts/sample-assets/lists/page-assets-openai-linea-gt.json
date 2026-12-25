@@ -1,0 +1,3339 @@
+{
+ "about": "The assets of openai-linea-gt (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "openai",
+   "name": "linea-gt-academy",
+   "label": "Trackside: academy",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/5d1b7cc18bac7025d2d39acf636ab9f1108a0406d1725a8680eee2511765e030.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/academy.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 50060
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/5d1b7cc18bac7025d2d39acf636ab9f1108a0406d1725a8680eee2511765e030.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 50060
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-adler",
+   "label": "Car: Adler",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/adler.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 908832,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 908832,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-aokari",
+   "label": "Circuit: Aokari",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/0e405cd693554ecf7e7d56c3cc5099e36ea5ae2d1af67b706ed4923bdfe4a1cc.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/aokari.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 5391780
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/0e405cd693554ecf7e7d56c3cc5099e36ea5ae2d1af67b706ed4923bdfe4a1cc.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 5391780
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-aperture",
+   "label": "Trackside: aperture",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/aperture.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 22090
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 22090
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-aster",
+   "label": "Car: Aster",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/aster.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 1318073,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 1318073,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-autumn",
+   "label": "Trackside: autumn",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/e5ac244201c7798d1140c8c7de4561c2488022b490e3cea4612433c33ce81104.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/autumn.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 588
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/e5ac244201c7798d1140c8c7de4561c2488022b490e3cea4612433c33ce81104.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 588
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-adler",
+   "label": "Car cockpit interior: Adler",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/067c4390df7e5c21ca7881795c8ef1ee5e97f656835326c9f248fa2c26be7b9d.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-adler.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 681365
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/067c4390df7e5c21ca7881795c8ef1ee5e97f656835326c9f248fa2c26be7b9d.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 681365
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-aster",
+   "label": "Car cockpit interior: Aster",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/fea6f8dde32fc0e6b3bfbd7013e47fa7c321152be138030152a1aa1d382415c1.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-aster.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 664170
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/fea6f8dde32fc0e6b3bfbd7013e47fa7c321152be138030152a1aa1d382415c1.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 664170
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-harlan",
+   "label": "Car cockpit interior: Harlan",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/72ff27aa9bf350320d5231ce840f4cf809a97a3a30a512e537c18e6d657ef50b.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-harlan.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 622463
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/72ff27aa9bf350320d5231ce840f4cf809a97a3a30a512e537c18e6d657ef50b.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 622463
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-kaito",
+   "label": "Car cockpit interior: Kaito",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/3968d4702fc01ddef0d1300850ee7d405b6923c1b40ed8ffcee0078e6ea159b3.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-kaito.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 612658
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/3968d4702fc01ddef0d1300850ee7d405b6923c1b40ed8ffcee0078e6ea159b3.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 612658
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-mistral",
+   "label": "Car cockpit interior: Mistral",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/a0dfda7c8742c0561f2d52164883fe59f0d740338893f4c8734bced006b4a67f.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-mistral.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 633703
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/a0dfda7c8742c0561f2d52164883fe59f0d740338893f4c8734bced006b4a67f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 633703
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-orsini",
+   "label": "Car cockpit interior: Orsini",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d95fc8595c1bfd9a20fdd26ac5e2df3d9d68c657afb3c7f3422a7d624a629962.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-orsini.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 621681
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d95fc8595c1bfd9a20fdd26ac5e2df3d9d68c657afb3c7f3422a7d624a629962.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 621681
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-tenma",
+   "label": "Car cockpit interior: Tenma",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/7a8e82085f6c07d5994c33d8ac79c19d15c3c5e29265ea85fadefca2c3e0fc2a.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-tenma.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 653042
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/7a8e82085f6c07d5994c33d8ac79c19d15c3c5e29265ea85fadefca2c3e0fc2a.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 653042
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-cabin-vale",
+   "label": "Car cockpit interior: Vale",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d99e7a4cd5029875deca3e73189679488edcf029c29af0a9f0f0cb33544be1ff.bin",
+   "tags": [
+    "car",
+    "interior",
+    "cockpit"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/cabin-vale.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 642164
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d99e7a4cd5029875deca3e73189679488edcf029c29af0a9f0f0cb33544be1ff.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 642164
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-clair",
+   "label": "Circuit: Clair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/1981e32f64982ac99d11f2fcbc3328d808a57a81b945544b26f4846da4352df7.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/clair.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 5656758
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/1981e32f64982ac99d11f2fcbc3328d808a57a81b945544b26f4846da4352df7.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 5656758
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-crew",
+   "label": "Trackside: crew",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/f4432626f41ef2ea058d3e43ee9adf78dc21611ee78a50720c77521f955a6962.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/crew.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 125019
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/f4432626f41ef2ea058d3e43ee9adf78dc21611ee78a50720c77521f955a6962.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 125019
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-ejecta",
+   "label": "Trackside: ejecta",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/ejecta.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 661
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 661
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-entrants",
+   "label": "Trackside: entrants",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/entrants.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 158604
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 158604
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-esplanade",
+   "label": "Trackside: esplanade",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/4f2f4acd396dc897f37c41ef388b35637a4c4e40e2d80d839b5a2324cffd67a0.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/esplanade.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 152295
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/4f2f4acd396dc897f37c41ef388b35637a4c4e40e2d80d839b5a2324cffd67a0.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 152295
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-frostvik",
+   "label": "Circuit: Frostvik",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/4cb228dbb3dfb720a95db739af108f0a9c66a7c31ee05cfdb427544d204fe931.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/frostvik.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 9120497
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/4cb228dbb3dfb720a95db739af108f0a9c66a7c31ee05cfdb427544d204fe931.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 9120497
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-gateway",
+   "label": "Trackside: gateway",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/gateway.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 348696
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 348696
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-harbour",
+   "label": "Trackside: harbour",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/dae28314318abfcc25c65e37bf92182791a60ecb1c8427bac00f9f12379d66f6.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/harbour.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 695188
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/dae28314318abfcc25c65e37bf92182791a60ecb1c8427bac00f9f12379d66f6.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 695188
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-harlan",
+   "label": "Car: Harlan",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/harlan.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 1135223,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 1135223,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-instruments",
+   "label": "Trackside: instruments",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/cfd9b008016de43c965b6554da7bb612a86f13e1a8d02b33a736c175468b3011.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/instruments.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 277050
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/cfd9b008016de43c965b6554da7bb612a86f13e1a8d02b33a736c175468b3011.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 277050
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-ironwork",
+   "label": "Trackside: ironwork",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/ironwork.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 14649
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 14649
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-kaito",
+   "label": "Car: Kaito",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/kaito.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 954775,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 954775,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-lightworks",
+   "label": "Trackside: lightworks",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/c9ecbcd6a199cd63684e72d2eed45d4aa2bc8d5d12378d5d02ef9d21b1180aee.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/lightworks.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 323808
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/c9ecbcd6a199cd63684e72d2eed45d4aa2bc8d5d12378d5d02ef9d21b1180aee.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 323808
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-loggia",
+   "label": "Trackside: loggia",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/72b59bb35d10ff30bc0a0feb946cb1def025e3b81976e976f19cb51e48628ac3.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/loggia.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 14930
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/72b59bb35d10ff30bc0a0feb946cb1def025e3b81976e976f19cb51e48628ac3.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 14930
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-mesa",
+   "label": "Circuit: Mesa",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/2ca5126c4d7f8c80919a31468dcf076beeee1c2c698b86afeff3a08491af1963.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/mesa.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 9261097
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/2ca5126c4d7f8c80919a31468dcf076beeee1c2c698b86afeff3a08491af1963.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 9261097
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-minato",
+   "label": "Circuit: Minato",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/046c3e07640909b0f2adef18cfb2f05dc0a3e2e6fe530efa06d00be69acfc0e2.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/minato.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 2071158
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/046c3e07640909b0f2adef18cfb2f05dc0a3e2e6fe530efa06d00be69acfc0e2.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 2071158
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-mistral",
+   "label": "Car: Mistral",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/mistral.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 1037607,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/64640c33d5c87ffdd005fc27fde4e52bfc9fbbfbe3eb04b8e987a0c6a6ab3bde.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 1037607,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-nord",
+   "label": "Circuit: Nord",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/b9ba3eb469d44718920a69c47e515a7817ad79f75a9964a834a9b6133f31fe5e.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/nord.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 8178184
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/b9ba3eb469d44718920a69c47e515a7817ad79f75a9964a834a9b6133f31fe5e.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 8178184
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-orsini",
+   "label": "Car: Orsini",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/orsini.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 857685,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 857685,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-aokari",
+   "label": "Pit building: Aokari",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/27de2aae9078bb1edd5ba95349f3378098f8be82e2b7e9224e786fa3d13740db.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-aokari.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 421092
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/27de2aae9078bb1edd5ba95349f3378098f8be82e2b7e9224e786fa3d13740db.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 421092
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-clair",
+   "label": "Pit building: Clair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/503909ca21240dc8ada67c63c06b9cc7262479d0fc12d5492f72726e7a2d0338.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-clair.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 422304
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/503909ca21240dc8ada67c63c06b9cc7262479d0fc12d5492f72726e7a2d0338.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 422304
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-frostvik",
+   "label": "Pit building: Frostvik",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/ee0601d0a55aca45127dc6a28fd69ea098e15d05fea66e4c4e9c15322d9b4d9c.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-frostvik.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 393735
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/ee0601d0a55aca45127dc6a28fd69ea098e15d05fea66e4c4e9c15322d9b4d9c.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 393735
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-mesa",
+   "label": "Pit building: Mesa",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/6823e48a653026d436a1f9898c94244f5b7ef0eee6fb2fe3dee559e8d76dd041.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-mesa.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 406308
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/6823e48a653026d436a1f9898c94244f5b7ef0eee6fb2fe3dee559e8d76dd041.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 406308
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-minato",
+   "label": "Pit building: Minato",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/c390feff31c0664b43308b19a5b2c30f222dd26b4a6ecbd3c4942ee73376981e.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-minato.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 444506
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/c390feff31c0664b43308b19a5b2c30f222dd26b4a6ecbd3c4942ee73376981e.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 444506
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-nord",
+   "label": "Pit building: Nord",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/315213f3292fd381310b7f599cdff7fa8111d18aea1c0bf06bc99dd78a7523ce.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-nord.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 446339
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/315213f3292fd381310b7f599cdff7fa8111d18aea1c0bf06bc99dd78a7523ce.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 446339
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-porto",
+   "label": "Pit building: Porto",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/6f7347ffe1b69cc1f024dcea72fe08550a073864c89263c8d61e40eabb4d0fd0.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-porto.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 477176
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/6f7347ffe1b69cc1f024dcea72fe08550a073864c89263c8d61e40eabb4d0fd0.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 477176
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-pit-suncoast",
+   "label": "Pit building: Suncoast",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d45065116dc6be7cad7b7cb57ae666bbef0381bb22d189722a952d7a7850625c.bin",
+   "tags": [
+    "race-track",
+    "building"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/pit-suncoast.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 311915
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d45065116dc6be7cad7b7cb57ae666bbef0381bb22d189722a952d7a7850625c.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 311915
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-porto",
+   "label": "Circuit: Porto",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/09c6646053843b27f014ba55aa091d292badcb7634309d1329758a94d1f8f5ba.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/porto.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 6089894
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/09c6646053843b27f014ba55aa091d292badcb7634309d1329758a94d1f8f5ba.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 6089894
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-shower",
+   "label": "Trackside: shower",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/e6a893eae1dc2fbdd593388bdf2f9403b2e81533efeda337bf397d6e55ad71f6.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/shower.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 298
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/e6a893eae1dc2fbdd593388bdf2f9403b2e81533efeda337bf397d6e55ad71f6.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 298
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-skylight",
+   "label": "Trackside: skylight",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/skylight.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 313354
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 313354
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-stewards",
+   "label": "Trackside: stewards",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/stewards.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 688865
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 688865
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-suncoast",
+   "label": "Circuit: Suncoast",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/bfb3e3b776fbc955200c4a56d801db19872a9aa9a214ab6c2fd20a9b47f8464f.bin",
+   "tags": [
+    "race-track",
+    "environment",
+    "level"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/suncoast.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 4284511
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/bfb3e3b776fbc955200c4a56d801db19872a9aa9a214ab6c2fd20a9b47f8464f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 4284511
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-sweep",
+   "label": "Trackside: sweep",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/5d1b7cc18bac7025d2d39acf636ab9f1108a0406d1725a8680eee2511765e030.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/sweep.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 6673
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/5d1b7cc18bac7025d2d39acf636ab9f1108a0406d1725a8680eee2511765e030.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 6673
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-tenma",
+   "label": "Car: Tenma",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/tenma.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 1358316,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 1358316,
+   "alt_files": []
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-timehouse",
+   "label": "Trackside: timehouse",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/timehouse.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 56055
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/d38b31444de8715fb702320e2def29e755a2ce902c0c1cada11f90fc013a2b3f.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 56055
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-tribune",
+   "label": "Trackside: tribune",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/tribune.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 57288
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/00c03a49569282e6b4115b163bf0199df043b4f0c36c95225a83c496a05860f1.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 57288
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-understory",
+   "label": "Trackside: understory",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/b379d55f85c0e65858348c47cc8d5d1171949395b0ae6e126bdb4e25b569e1da.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/understory.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 154227
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/b379d55f85c0e65858348c47cc8d5d1171949395b0ae6e126bdb4e25b569e1da.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 154227
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-vale",
+   "label": "Car: Vale",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "tags": [
+    "car",
+    "race-car",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/vale.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 1096142,
+     "files": 2
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/cdf0b069f89800779598082dcddaf5b4c88a4e8e030bd6a516086e8b89ca5490.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 1096142,
+   "alt_files": [
+    {
+     "format": "lgt",
+     "variant": "2089a1046edd0e548dff825ec4eb89f2df3e9480",
+     "url": "https://linea-gt.skirano.chatgpt.site/data/2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin",
+     "size": 149614,
+     "label": "2089a1046edd0e548dff825ec4eb89f2df3e9480f4e5f47029427b806a3c0b3c.bin"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt-workshop",
+   "label": "Trackside: workshop",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pietro Schirano",
+     "role": "author",
+     "kind": "person",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/data/5c914b8b350e866014681c408e9438317b76c1e85d2efe1a3bb825390c7bac51.bin",
+   "tags": [
+    "race-track",
+    "scenery"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/linea-gt",
+       "says": "\"use blender for all the assets\" / \"Use Blender to create the cars, cockpit interiors, and trackside scenery\"; no licence stated"
+      }
+     ],
+     "note": "No licence on the site/showcase. github.com/hsimilli/linea-gt is an unrelated look-alike (different car names, no licence)."
+    },
+    "page": "openai/linea-gt",
+    "inventory": {
+     "verdict": "link",
+     "path": "data/workshop.lgt",
+     "notes": "Custom binary mesh format \".lgt\" (not glTF), zstd-compressed, packed into content-hashed /data/<sha256>.bin packs (loader catalog in load-ebab1b6ee2714fe2b3ff.js; size = uncompressed member size, offsets in pack given). Would need the game decoder to convert. Materials/textures (webp/avif and \"t\"/\"s\"/\"z\" .bin entries) not inventoried separately.",
+     "size": 100704
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://linea-gt.skirano.chatgpt.site/data/5c914b8b350e866014681c408e9438317b76c1e85d2efe1a3bb825390c7bac51.bin",
+   "link": true,
+   "fetch": false,
+   "format": "lgt",
+   "size": 100704
+  }
+ ]
+}

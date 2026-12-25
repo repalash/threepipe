@@ -1,0 +1,4312 @@
+{
+ "about": "The assets of openai-backroom-center-corrupted (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "openai",
+   "name": "backroom-computer_tower_lod0",
+   "label": "Computer tower",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/computer_tower_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/computer_tower_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 128268,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/computer_tower_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 128268,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "computer-tower-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/computer_tower_lod1.glb",
+     "size": 23328,
+     "label": "computer_tower_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-crt_terminal_lod0",
+   "label": "Crt terminal",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/crt_terminal_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/crt_terminal_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 166844,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/crt_terminal_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 166844,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "crt-terminal-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/crt_terminal_lod1.glb",
+     "size": 31560,
+     "label": "crt_terminal_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-desk_workstation_lod0",
+   "label": "Desk workstation",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/desk_workstation_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/desk_workstation_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 105108,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/desk_workstation_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 105108,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "desk-workstation-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/desk_workstation_lod1.glb",
+     "size": 26300,
+     "label": "desk_workstation_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_cable_tray_lod0",
+   "label": "Ceiling/wall cable tray",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_cable_tray_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_cable_tray_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 118392,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_cable_tray_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 118392,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-cable-tray-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_cable_tray_lod1.glb",
+     "size": 44740,
+     "label": "infra_cable_tray_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_ceiling_damage_lod0",
+   "label": "Ceiling/wall ceiling damage",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_ceiling_damage_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_ceiling_damage_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 29044,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_ceiling_damage_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 29044,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-ceiling-damage-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_ceiling_damage_lod1.glb",
+     "size": 12576,
+     "label": "infra_ceiling_damage_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_fixture_dead_lod0",
+   "label": "Ceiling/wall fixture dead",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_dead_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_fixture_dead_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 46080,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_dead_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 46080,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-fixture-dead-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_dead_lod1.glb",
+     "size": 20464,
+     "label": "infra_fixture_dead_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_fixture_emergency_lod0",
+   "label": "Ceiling/wall fixture emergency",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_emergency_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_fixture_emergency_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 30788,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_emergency_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 30788,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-fixture-emergency-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_emergency_lod1.glb",
+     "size": 9216,
+     "label": "infra_fixture_emergency_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_fixture_panel_lod0",
+   "label": "Ceiling/wall fixture panel",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_panel_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_fixture_panel_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 55372,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_panel_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 55372,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-fixture-panel-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_panel_lod1.glb",
+     "size": 20316,
+     "label": "infra_fixture_panel_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_fixture_strip_lod0",
+   "label": "Ceiling/wall fixture strip",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_strip_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_fixture_strip_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 34144,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_strip_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 34144,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-fixture-strip-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_strip_lod1.glb",
+     "size": 9184,
+     "label": "infra_fixture_strip_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_fixture_twin_lod0",
+   "label": "Ceiling/wall fixture twin",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_twin_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_fixture_twin_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 102724,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_twin_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 102724,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-fixture-twin-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_fixture_twin_lod1.glb",
+     "size": 41140,
+     "label": "infra_fixture_twin_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_floor_access_lod0",
+   "label": "Ceiling/wall floor access",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_floor_access_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_floor_access_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 40568,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_floor_access_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 40568,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-floor-access-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_floor_access_lod1.glb",
+     "size": 12688,
+     "label": "infra_floor_access_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_loose_cable_lod0",
+   "label": "Ceiling/wall loose cable",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_loose_cable_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_loose_cable_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 21688,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_loose_cable_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 21688,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-loose-cable-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_loose_cable_lod1.glb",
+     "size": 7696,
+     "label": "infra_loose_cable_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_wall_panel_lod0",
+   "label": "Ceiling/wall wall panel",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_panel_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_wall_panel_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 47988,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_panel_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 47988,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-wall-panel-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_panel_lod1.glb",
+     "size": 12860,
+     "label": "infra_wall_panel_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_wall_repair_lod0",
+   "label": "Ceiling/wall wall repair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_repair_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_wall_repair_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 20996,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_repair_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 20996,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-wall-repair-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_repair_lod1.glb",
+     "size": 4956,
+     "label": "infra_wall_repair_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_wall_vent_lod0",
+   "label": "Ceiling/wall wall vent",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_vent_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_wall_vent_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 65192,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_vent_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 65192,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-wall-vent-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_vent_lod1.glb",
+     "size": 25924,
+     "label": "infra_wall_vent_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-keyboard_lod0",
+   "label": "Keyboard",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/keyboard_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/keyboard_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 223280,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/keyboard_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 223280,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "keyboard-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/keyboard_lod1.glb",
+     "size": 33628,
+     "label": "keyboard_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-mouse_lod0",
+   "label": "Mouse",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/mouse_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/mouse_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 41604,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/mouse_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 41604,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "mouse-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/mouse_lod1.glb",
+     "size": 13128,
+     "label": "mouse_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_box_lod0",
+   "label": "Box",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_box_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 56524,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 56524,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-box-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_lod1.glb",
+     "size": 25624,
+     "label": "prop_box_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_box_tape_lod0",
+   "label": "Box tape",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_tape_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_box_tape_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 47248,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_tape_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 47248,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-box-tape-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_box_tape_lod1.glb",
+     "size": 20836,
+     "label": "prop_box_tape_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_cabinet_lod0",
+   "label": "Cabinet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cabinet_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_cabinet_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 126216,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cabinet_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 126216,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-cabinet-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cabinet_lod1.glb",
+     "size": 44528,
+     "label": "prop_cabinet_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_cable_reel_lod0",
+   "label": "Cable reel",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cable_reel_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_cable_reel_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 107380,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cable_reel_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 107380,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-cable-reel-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_cable_reel_lod1.glb",
+     "size": 26700,
+     "label": "prop_cable_reel_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_chair_lod0",
+   "label": "Chair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_chair_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_chair_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 49428,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_chair_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 49428,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-chair-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_chair_lod1.glb",
+     "size": 11316,
+     "label": "prop_chair_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_component_bin_lod0",
+   "label": "Component bin",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_component_bin_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_component_bin_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 34744,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_component_bin_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 34744,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-component-bin-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_component_bin_lod1.glb",
+     "size": 11504,
+     "label": "prop_component_bin_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_crate_lod0",
+   "label": "Crate",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_crate_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_crate_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 88968,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_crate_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 88968,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-crate-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_crate_lod1.glb",
+     "size": 29924,
+     "label": "prop_crate_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_extinguisher_lod0",
+   "label": "Extinguisher",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_extinguisher_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_extinguisher_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 61720,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_extinguisher_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 61720,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-extinguisher-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_extinguisher_lod1.glb",
+     "size": 21420,
+     "label": "prop_extinguisher_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_filing_cabinet_lod0",
+   "label": "Filing cabinet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_filing_cabinet_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_filing_cabinet_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 98860,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_filing_cabinet_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 98860,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-filing-cabinet-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_filing_cabinet_lod1.glb",
+     "size": 39576,
+     "label": "prop_filing_cabinet_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_flight_case_lod0",
+   "label": "Flight case",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_flight_case_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_flight_case_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 89024,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_flight_case_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 89024,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-flight-case-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_flight_case_lod1.glb",
+     "size": 39312,
+     "label": "prop_flight_case_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_folding_chair_lod0",
+   "label": "Folding chair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_folding_chair_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_folding_chair_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 48240,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_folding_chair_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 48240,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-folding-chair-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_folding_chair_lod1.glb",
+     "size": 10388,
+     "label": "prop_folding_chair_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_ladder_lod0",
+   "label": "Ladder",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ladder_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_ladder_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 86720,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ladder_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 86720,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-ladder-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ladder_lod1.glb",
+     "size": 39980,
+     "label": "prop_ladder_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_linked_seat_lod0",
+   "label": "Linked seat",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_linked_seat_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_linked_seat_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 107352,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_linked_seat_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 107352,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-linked-seat-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_linked_seat_lod1.glb",
+     "size": 25268,
+     "label": "prop_linked_seat_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_locker_lod0",
+   "label": "Locker",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_locker_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_locker_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 68224,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_locker_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 68224,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-locker-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_locker_lod1.glb",
+     "size": 27452,
+     "label": "prop_locker_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_loose_server_lod0",
+   "label": "Loose server",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_loose_server_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_loose_server_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 68276,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_loose_server_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 68276,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-loose-server-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_loose_server_lod1.glb",
+     "size": 30328,
+     "label": "prop_loose_server_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_noc_console_lod0",
+   "label": "Noc console",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_noc_console_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_noc_console_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 256676,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_noc_console_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 256676,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-noc-console-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_noc_console_lod1.glb",
+     "size": 48668,
+     "label": "prop_noc_console_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_pallet_lod0",
+   "label": "Pallet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_pallet_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_pallet_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 64684,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_pallet_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 64684,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-pallet-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_pallet_lod1.glb",
+     "size": 29304,
+     "label": "prop_pallet_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_paper_stack_lod0",
+   "label": "Paper stack",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_paper_stack_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_paper_stack_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 46108,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_paper_stack_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 46108,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-paper-stack-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_paper_stack_lod1.glb",
+     "size": 12652,
+     "label": "prop_paper_stack_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_phone_lod0",
+   "label": "Phone",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_phone_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_phone_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 103184,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_phone_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 103184,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-phone-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_phone_lod1.glb",
+     "size": 12340,
+     "label": "prop_phone_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_rack_door_lod0",
+   "label": "Rack door",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_rack_door_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_rack_door_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 91560,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_rack_door_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 91560,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-rack-door-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_rack_door_lod1.glb",
+     "size": 31032,
+     "label": "prop_rack_door_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_shelf_lod0",
+   "label": "Shelf",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_shelf_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_shelf_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 58516,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_shelf_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 58516,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-shelf-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_shelf_lod1.glb",
+     "size": 20956,
+     "label": "prop_shelf_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_table_lod0",
+   "label": "Table",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_table_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_table_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 93064,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_table_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 93064,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-table-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_table_lod1.glb",
+     "size": 28264,
+     "label": "prop_table_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_task_chair_lod0",
+   "label": "Task chair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_task_chair_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_task_chair_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 138324,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_task_chair_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 138324,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-task-chair-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_task_chair_lod1.glb",
+     "size": 46356,
+     "label": "prop_task_chair_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_tool_cart_lod0",
+   "label": "Tool cart",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_tool_cart_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 107044,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 107044,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-tool-cart-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_lod1.glb",
+     "size": 43976,
+     "label": "prop_tool_cart_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_tool_cart_tape_lod0",
+   "label": "Tool cart tape",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_tape_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_tool_cart_tape_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 113336,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_tape_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 113336,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-tool-cart-tape-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tool_cart_tape_lod1.glb",
+     "size": 47468,
+     "label": "prop_tool_cart_tape_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_tote_lod0",
+   "label": "Tote",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tote_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_tote_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 75084,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tote_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 75084,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-tote-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_tote_lod1.glb",
+     "size": 32096,
+     "label": "prop_tote_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_ups_block_lod0",
+   "label": "Ups block",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ups_block_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_ups_block_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 105112,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ups_block_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 105112,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-ups-block-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_ups_block_lod1.glb",
+     "size": 43552,
+     "label": "prop_ups_block_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_waste_bin_lod0",
+   "label": "Waste bin",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_waste_bin_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_waste_bin_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 85264,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_waste_bin_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 85264,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-waste-bin-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_waste_bin_lod1.glb",
+     "size": 13844,
+     "label": "prop_waste_bin_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_whiteboard_lod0",
+   "label": "Whiteboard",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_whiteboard_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_whiteboard_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 79024,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_whiteboard_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 79024,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-whiteboard-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_whiteboard_lod1.glb",
+     "size": 10500,
+     "label": "prop_whiteboard_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_workbench_lod0",
+   "label": "Workbench",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_workbench_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_workbench_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 67112,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_workbench_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 67112,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-workbench-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_workbench_lod1.glb",
+     "size": 24308,
+     "label": "prop_workbench_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-prop_wrapped_rack_lod0",
+   "label": "Wrapped rack",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_wrapped_rack_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "office",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/prop_wrapped_rack_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 54544,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_wrapped_rack_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 54544,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "prop-wrapped-rack-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/prop_wrapped_rack_lod1.glb",
+     "size": 18776,
+     "label": "prop_wrapped_rack_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_crac_lod0",
+   "label": "Server rack: crac",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_crac_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_crac_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 153184,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_crac_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 153184,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-crac-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_crac_lod1.glb",
+     "size": 61164,
+     "label": "rack_crac_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_disk_array_lod0",
+   "label": "Server rack: disk array",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_disk_array_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_disk_array_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 602940,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_disk_array_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 602940,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-disk-array-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_disk_array_lod1.glb",
+     "size": 140256,
+     "label": "rack_disk_array_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_half_height_lod0",
+   "label": "Server rack: half height",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_half_height_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_half_height_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 136368,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_half_height_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 136368,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-half-height-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_half_height_lod1.glb",
+     "size": 49124,
+     "label": "rack_half_height_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_legacy_mainframe_lod0",
+   "label": "Server rack: legacy mainframe",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_legacy_mainframe_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_legacy_mainframe_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 145704,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_legacy_mainframe_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 145704,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-legacy-mainframe-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_legacy_mainframe_lod1.glb",
+     "size": 54776,
+     "label": "rack_legacy_mainframe_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_open_telecom_lod0",
+   "label": "Server rack: open telecom",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_open_telecom_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_open_telecom_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 760648,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_open_telecom_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 760648,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-open-telecom-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_open_telecom_lod1.glb",
+     "size": 233792,
+     "label": "rack_open_telecom_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_patch_frame_lod0",
+   "label": "Server rack: patch frame",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_patch_frame_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_patch_frame_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 588204,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_patch_frame_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 588204,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-patch-frame-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_patch_frame_lod1.glb",
+     "size": 157496,
+     "label": "rack_patch_frame_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_perforated_42u_lod0",
+   "label": "Server rack: perforated 42u",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_perforated_42u_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_perforated_42u_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 547132,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_perforated_42u_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 547132,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-perforated-42u-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_perforated_42u_lod1.glb",
+     "size": 140712,
+     "label": "rack_perforated_42u_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_stripped_lod0",
+   "label": "Server rack: stripped",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_stripped_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_stripped_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 147656,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_stripped_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 147656,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-stripped-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_stripped_lod1.glb",
+     "size": 55468,
+     "label": "rack_stripped_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_tape_library_lod0",
+   "label": "Server rack: tape library",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_tape_library_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_tape_library_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 553032,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_tape_library_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 553032,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-tape-library-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_tape_library_lod1.glb",
+     "size": 132020,
+     "label": "rack_tape_library_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-rack_ups_cabinet_lod0",
+   "label": "Server rack: ups cabinet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_ups_cabinet_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "rack",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/rack_ups_cabinet_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters.",
+     "size": 297080,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_ups_cabinet_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 297080,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "rack-ups-cabinet-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/rack_ups_cabinet_lod1.glb",
+     "size": 85548,
+     "label": "rack_ups_cabinet_lod1.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-infra_wall_plaque_lod0",
+   "label": "Ceiling/wall wall plaque",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_plaque_lod0.glb",
+   "tags": [
+    "low-poly",
+    "data-center",
+    "infra",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/backroom-center-corrupted",
+       "says": "built with Codex (GPT-5.6); no licence or source link given"
+      }
+     ],
+     "note": "No licence on the site or the OpenAI showcase page; no public repo found."
+    },
+    "page": "openai/backroom-center-corrupted",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/infra_wall_plaque_lod0.glb",
+     "notes": "Two LODs (lod0, lod1) as separate GLBs (Khronos glTF Blender I/O v5.1.20; extras like prop_kind/collider_shape); PBR roughness maps embedded. Loaded with ?v=<hash> cache busters. Not loaded in the 30 s run (listed in the bundle).",
+     "size": 45836,
+     "files": 2
+    }
+   },
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_plaque_lod0.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 45836,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "infra-wall-plaque-lod1",
+     "url": "https://backroom-center-corrupted.openai.chatgpt.site/models/infra_wall_plaque_lod1.glb",
+     "size": 8864,
+     "label": "infra_wall_plaque_lod1.glb"
+    }
+   ]
+  }
+ ]
+}

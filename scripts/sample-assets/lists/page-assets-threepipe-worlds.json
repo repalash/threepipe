@@ -1,0 +1,3781 @@
+{
+ "about": "The assets of threepipe-worlds (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "moss_01",
+   "label": "Moss 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/moss_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/moss_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/moss_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/moss_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/moss_01.glb",
+     "notes": "In the v1 manifest (generated 2026-10-13T20:59:26.845Z): 204 tris (source 204), 1 material(s), 3 texture(s); scenes ['forest']; note: moss decals. Decimated/WebP derivative of the catalog's poly-haven/moss_01: import with derived_from poly-haven/moss_01, or skip and link uses to poly-haven/moss_01.",
+     "size": 73752
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/moss_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "v1-fire_hydrant",
+   "label": "Fire Hydrant (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Gonçalo Felício",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Gon%C3%A7alo%20Fel%C3%ADcio"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/fire_hydrant.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "industrial"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/fire_hydrant"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/fire_hydrant",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/fire_hydrant",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/fire_hydrant.glb",
+     "notes": "In the v1 manifest (generated 2026-10-13T20:59:26.845Z): 17372 tris (source 86316), 2 material(s), 6 texture(s); scenes ['city']; note: clutter. Decimated/WebP derivative of the catalog's poly-haven/fire_hydrant: import with derived_from poly-haven/fire_hydrant, or skip and link uses to poly-haven/fire_hydrant.",
+     "size": 413248
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/fire_hydrant.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "barrel_01",
+   "label": "Barrel_01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jorge Camacho",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jorge%20Camacho"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/Barrel_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "containers",
+    "industrial"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/Barrel_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/Barrel_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/Barrel_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/Barrel_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/Barrel_01: import with derived_from poly-haven/Barrel_01, or skip and link uses to poly-haven/Barrel_01.",
+     "size": 402476
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/Barrel_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "rockingchair_01",
+   "label": "Rockingchair 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jorge Camacho",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jorge%20Camacho"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/Rockingchair_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "furniture"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/Rockingchair_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/Rockingchair_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/Rockingchair_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/Rockingchair_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/Rockingchair_01: import with derived_from poly-haven/Rockingchair_01, or skip and link uses to poly-haven/Rockingchair_01.",
+     "size": 500088
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/Rockingchair_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "barrel_03",
+   "label": "Barrel 03 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Serhii Khromov",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Serhii%20Khromov"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/barrel_03.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "containers",
+    "industrial"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/barrel_03"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/barrel_03",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/barrel_03",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/barrel_03.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/barrel_03: import with derived_from poly-haven/barrel_03, or skip and link uses to poly-haven/barrel_03.",
+     "size": 269716
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/barrel_03.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "can_rusted",
+   "label": "Can Rusted (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rahul Chaudhary",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rahul%20Chaudhary"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/can_rusted.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "containers"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/can_rusted"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/can_rusted",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/can_rusted",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/can_rusted.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/can_rusted: import with derived_from poly-haven/can_rusted, or skip and link uses to poly-haven/can_rusted.",
+     "size": 452876
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/can_rusted.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "dandelion_01",
+   "label": "Dandelion 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/dandelion_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/dandelion_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/dandelion_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/dandelion_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/dandelion_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/dandelion_01: import with derived_from poly-haven/dandelion_01, or skip and link uses to poly-haven/dandelion_01.",
+     "size": 1280700
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dandelion_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "dead_tree_trunk",
+   "label": "Dead Tree Trunk (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/dead_tree_trunk.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/dead_tree_trunk"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/dead_tree_trunk",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/dead_tree_trunk",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/dead_tree_trunk.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/dead_tree_trunk: import with derived_from poly-haven/dead_tree_trunk, or skip and link uses to poly-haven/dead_tree_trunk.",
+     "size": 794436
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dead_tree_trunk.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "dry_branches_medium_01",
+   "label": "Dry Branches Medium 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/dry_branches_medium_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants",
+    "props"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/dry_branches_medium_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/dry_branches_medium_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/dry_branches_medium_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/dry_branches_medium_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/dry_branches_medium_01: import with derived_from poly-haven/dry_branches_medium_01, or skip and link uses to poly-haven/dry_branches_medium_01.",
+     "size": 879244
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dry_branches_medium_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "metal_jerrycan",
+   "label": "Metal Jerrycan (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Sean Buckley",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Sean%20Buckley"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/metal_jerrycan.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "containers",
+    "props"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/metal_jerrycan"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/metal_jerrycan",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/metal_jerrycan",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/metal_jerrycan.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/metal_jerrycan: import with derived_from poly-haven/metal_jerrycan, or skip and link uses to poly-haven/metal_jerrycan.",
+     "size": 808272
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/metal_jerrycan.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "namaqualand_boulder_05",
+   "label": "Namaqualand Boulder 05 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jenelle van Heerden",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden"
+    },
+    {
+     "name": "Dario Barresi",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulder_05.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "rocks"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/namaqualand_boulder_05"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/namaqualand_boulder_05",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/namaqualand_boulder_05",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/namaqualand_boulder_05.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/namaqualand_boulder_05: import with derived_from poly-haven/namaqualand_boulder_05, or skip and link uses to poly-haven/namaqualand_boulder_05.",
+     "size": 992188
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulder_05.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "namaqualand_boulders_01",
+   "label": "Namaqualand Boulders 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Greg Zaal",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Greg%20Zaal"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulders_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "rocks"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/namaqualand_boulders_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/namaqualand_boulders_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/namaqualand_boulders_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/namaqualand_boulders_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/namaqualand_boulders_01: import with derived_from poly-haven/namaqualand_boulders_01, or skip and link uses to poly-haven/namaqualand_boulders_01.",
+     "size": 892860
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulders_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "namaqualand_rocks_01",
+   "label": "Namaqualand Rocks 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Greg Zaal",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Greg%20Zaal"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_rocks_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "rocks"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/namaqualand_rocks_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/namaqualand_rocks_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/namaqualand_rocks_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/namaqualand_rocks_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/namaqualand_rocks_01: import with derived_from poly-haven/namaqualand_rocks_01, or skip and link uses to poly-haven/namaqualand_rocks_01.",
+     "size": 1068632
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_rocks_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "old_tyre",
+   "label": "Old Tyre (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "MP",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/old_tyre.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "industrial",
+    "props"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/old_tyre"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/old_tyre",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/old_tyre",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/old_tyre.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/old_tyre: import with derived_from poly-haven/old_tyre, or skip and link uses to poly-haven/old_tyre.",
+     "size": 450588
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/old_tyre.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "periwinkle_plant",
+   "label": "Periwinkle Plant (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Amal Kumar",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Amal%20Kumar"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/periwinkle_plant.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/periwinkle_plant"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/periwinkle_plant",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/periwinkle_plant",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/periwinkle_plant.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/periwinkle_plant: import with derived_from poly-haven/periwinkle_plant, or skip and link uses to poly-haven/periwinkle_plant.",
+     "size": 756500
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/periwinkle_plant.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "propane_tank",
+   "label": "Propane Tank (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Slinc",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Slinc"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/propane_tank.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "industrial",
+    "props"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/propane_tank"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/propane_tank",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/propane_tank",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/propane_tank.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/propane_tank: import with derived_from poly-haven/propane_tank, or skip and link uses to poly-haven/propane_tank.",
+     "size": 408316
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/propane_tank.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "rusted_wheel_rim_01",
+   "label": "Rusted Wheel Rim 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "John Hutcheson",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=John%20Hutcheson"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/rusted_wheel_rim_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "industrial",
+    "props"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/rusted_wheel_rim_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/rusted_wheel_rim_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/rusted_wheel_rim_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/rusted_wheel_rim_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/rusted_wheel_rim_01: import with derived_from poly-haven/rusted_wheel_rim_01, or skip and link uses to poly-haven/rusted_wheel_rim_01.",
+     "size": 577192
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rusted_wheel_rim_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "searsia_lucida",
+   "label": "Searsia Lucida (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/searsia_lucida.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants",
+    "trees"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/searsia_lucida"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/searsia_lucida",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/searsia_lucida",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/searsia_lucida.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/searsia_lucida: import with derived_from poly-haven/searsia_lucida, or skip and link uses to poly-haven/searsia_lucida.",
+     "size": 5262784
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/searsia_lucida.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "stone_01",
+   "label": "Stone 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/stone_01.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "rocks"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/stone_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/stone_01",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/stone_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/stone_01.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/stone_01: import with derived_from poly-haven/stone_01, or skip and link uses to poly-haven/stone_01.",
+     "size": 714564
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/stone_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "trashbag",
+   "label": "Trashbag (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Benny Weimer",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Benny%20Weimer"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/trashbag.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "props"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/trashbag"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/trashbag",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/trashbag",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/trashbag.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/trashbag: import with derived_from poly-haven/trashbag, or skip and link uses to poly-haven/trashbag.",
+     "size": 313020
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/trashbag.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "tree_stump_02",
+   "label": "Tree Stump 02 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/tree_stump_02.glb",
+   "tags": [
+    "scan",
+    "poly-haven",
+    "decimated",
+    "nature",
+    "plants",
+    "trees"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/tree_stump_02"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://files.threepipe.org/p/ssgi-worlds/v1/manifest.json",
+       "says": "licenses.polyhaven: CC0-1.0 — https://polyhaven.com/license"
+      },
+      {
+       "url": "https://polyhaven.com/a/tree_stump_02",
+       "says": "Poly Haven asset (CC0)"
+      }
+     ],
+     "note": "derivative of a CC0 Poly Haven model"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/tree_stump_02",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/tree_stump_02.glb",
+     "notes": "Not in the v1 manifest (newer upload, found by HEAD of names used in the demo/worlds2 bundles); size from HEAD. Decimated/WebP derivative of the catalog's poly-haven/tree_stump_02: import with derived_from poly-haven/tree_stump_02, or skip and link uses to poly-haven/tree_stump_02.",
+     "size": 1052776
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/tree_stump_02.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_archviz",
+   "label": "Architectural Visualization apartment (Blender demo)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Marek Moravec",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_archviz.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "blender/demo-files"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Architectural Visualization demo by Marek Moravec (Blender demo files), CC0."
+      },
+      {
+       "url": "https://www.blender.org/download/demo-files/",
+       "says": "origin page"
+      }
+     ],
+     "note": ""
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.blender.org/download/demo-files/",
+     "maker": "Marek Moravec",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_archviz.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 74 meshes, 15 images). Size from HEAD.",
+     "size": 15550028
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_archviz.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_bistro",
+   "label": "Amazon Lumberyard Bistro (exterior)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Amazon Lumberyard",
+     "role": "original",
+     "kind": "organisation"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_bistro.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "nvidia-orca/amazon-lumberyard-bistro"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Amazon Lumberyard Bistro, Open Research Content Archive (ORCA), CC BY 4.0."
+      },
+      {
+       "url": "https://developer.nvidia.com/orca/amazon-lumberyard-bistro",
+       "says": "origin page"
+      }
+     ],
+     "note": "node names Bistro_Research_Exterior__lod0_*"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://developer.nvidia.com/orca/amazon-lumberyard-bistro",
+     "maker": "Amazon Lumberyard",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_bistro.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 115 meshes, 170 images). Size from HEAD. node names Bistro_Research_Exterior__lod0_*",
+     "size": 23774044
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_bistro.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_classroom",
+   "label": "Classroom (Blender demo)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Christophe Seux",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_classroom.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "blender/demo-files"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Classroom by Christophe Seux (Blender demo files), CC0."
+      },
+      {
+       "url": "https://www.blender.org/download/demo-files/",
+       "says": "origin page"
+      }
+     ],
+     "note": "Not the catalog's gltf-research-scenes/classroom (that is a different scene, CC-BY-3.0); gltf-research-scenes/classroom2 (CC0) may be the same Blender classroom: compare before linking."
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.blender.org/download/demo-files/",
+     "maker": "Christophe Seux",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_classroom.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 65 meshes, 30 images). Size from HEAD. Not the catalog's gltf-research-scenes/classroom (that is a different scene, CC-BY-3.0); gltf-research-scenes/classroom2 (CC0) may be the same Blender classroom: compare before linking.",
+     "size": 11719888
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_classroom.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_cyberpunk",
+   "label": "Cyberpunk City",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "mortalityrexotable",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_cyberpunk.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/cyberpunk-city"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras: license CC-BY-4.0; Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624",
+       "says": "origin page"
+      }
+     ],
+     "note": "older conversion (not referenced by the current bundles); cyberpunk2 is the one 'World: neon city' loads"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624",
+     "maker": "mortalityrexotable",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_cyberpunk.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 60 meshes, 11 images). Size from HEAD. older conversion (not referenced by the current bundles); cyberpunk2 is the one 'World: neon city' loads",
+     "size": 27348348
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_cyberpunk.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_cyberpunk2",
+   "label": "Cyberpunk City (neon city, v2 conversion)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "mortalityrexotable",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_cyberpunk2.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/cyberpunk-city"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras: license CC-BY-4.0; Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624",
+       "says": "origin page"
+      }
+     ],
+     "note": "loaded by 'World: neon city (Cyberpunk City)'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624",
+     "maker": "mortalityrexotable",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_cyberpunk2.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 60 meshes, 12 images). Size from HEAD. loaded by 'World: neon city (Cyberpunk City)'",
+     "size": 27611328
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_cyberpunk2.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_timessquare",
+   "label": "Times Square (from Cyberpunk City)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "mortalityrexotable",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_timessquare.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/cyberpunk-city"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Times Square: \"Cyberpunk City\" by mortalityrexotable (Sketchfab), CC BY 4.0 as listed. Billboards show trademarks of their owners."
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624",
+       "says": "origin page"
+      }
+     ],
+     "note": "same Sketchfab source as scene_cyberpunk; billboards show trademarks"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624",
+     "maker": "mortalityrexotable",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_timessquare.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 63 meshes, 11 images). Size from HEAD. same Sketchfab source as scene_cyberpunk; billboards show trademarks",
+     "size": 41322740
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_timessquare.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_fireplace",
+   "label": "Fireplace Room (McGuire archive)",
+   "kind": "model",
+   "license": "CC-BY-3.0",
+   "authors": [
+    {
+     "name": "Wig42",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_fireplace.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "mcguire/computer-graphics-archive"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Fireplace Room by Wig42, McGuire Computer Graphics Archive, CC BY 3.0."
+      },
+      {
+       "url": "https://casual-effects.com/data/",
+       "says": "origin page"
+      }
+     ],
+     "note": "McGuire archive page not reachable from here (iframe/403): licence from the bundle credit only"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://casual-effects.com/data/",
+     "maker": "Wig42",
+     "license": "CC-BY-3.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_fireplace.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 1 meshes, 4 images). Size from HEAD. McGuire archive page not reachable from here (iframe/403): licence from the bundle credit only",
+     "size": 4421312
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_fireplace.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_forestroad",
+   "label": "Dirt Road Through Forest",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "99.Miles",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_forestroad.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/update-dirt-road-through-forest"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45",
+       "says": "origin page"
+      }
+     ],
+     "note": ""
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45",
+     "maker": "99.Miles",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_forestroad.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 27 meshes, 69 images). Size from HEAD.",
+     "size": 22861920
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_forestroad.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_freemanalley_4k",
+   "label": "Freeman Alley scan (4k textures)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "matousekfoto",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_freemanalley_4k.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/freeman-alley-dataset"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/freeman-alley-dataset-79e616eab10644f88cb772ddf71bfe0a",
+       "says": "origin page"
+      }
+     ],
+     "note": "loaded by 'World: New York block (Freeman Alley scan)'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/freeman-alley-dataset-79e616eab10644f88cb772ddf71bfe0a",
+     "maker": "matousekfoto",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_freemanalley_4k.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 13 meshes, 3 images). Size from HEAD. loaded by 'World: New York block (Freeman Alley scan)'",
+     "size": 32846216
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_freemanalley_4k.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_freemanalley",
+   "label": "Freeman Alley scan",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "matousekfoto",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_freemanalley.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/freeman-alley-dataset"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/freeman-alley-dataset-79e616eab10644f88cb772ddf71bfe0a",
+       "says": "origin page"
+      }
+     ],
+     "note": "older/other-resolution conversion, not referenced by the current bundles"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/freeman-alley-dataset-79e616eab10644f88cb772ddf71bfe0a",
+     "maker": "matousekfoto",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_freemanalley.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 13 meshes, 3 images). Size from HEAD. older/other-resolution conversion, not referenced by the current bundles",
+     "size": 18601548
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_freemanalley.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_italian_flat",
+   "label": "Italian Flat (Blender demo)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Flavio Della Tommasa (malapixel.com)",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_italian_flat.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "blender/demo-files"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0",
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Italian Flat by Flavio Della Tommasa, malapixel.com (Blender demo files), CC BY."
+      },
+      {
+       "url": "https://www.blender.org/download/demo-files/",
+       "says": "origin page"
+      }
+     ],
+     "note": "credit says 'CC BY' without a version: CC-BY-3.0 or CC-BY-4.0, check the Blender demo files page"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.blender.org/download/demo-files/",
+     "maker": "Flavio Della Tommasa (malapixel.com)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/scene_italian_flat.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 85 meshes, 61 images). Size from HEAD. credit says 'CC BY' without a version: CC-BY-3.0 or CC-BY-4.0, check the Blender demo files page",
+     "size": 24234772
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_italian_flat.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_lonemonk",
+   "label": "Lone Monk cloister (Blender demo)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Carlo Bergonzini / Monorender",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_lonemonk.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "blender/demo-files"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0",
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Lone Monk by Carlo Bergonzini / Monorender (Blender demo files), CC BY."
+      },
+      {
+       "url": "https://www.blender.org/download/demo-files/",
+       "says": "origin page"
+      }
+     ],
+     "note": "older conversion, not referenced by the current bundles; 'CC BY' version unstated"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.blender.org/download/demo-files/",
+     "maker": "Carlo Bergonzini / Monorender",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/scene_lonemonk.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 39 meshes, 43 images). Size from HEAD. older conversion, not referenced by the current bundles; 'CC BY' version unstated",
+     "size": 20561672
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_lonemonk.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_lonemonk2",
+   "label": "Lone Monk cloister v2 (Blender demo)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Carlo Bergonzini / Monorender",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_lonemonk2.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "blender/demo-files"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0",
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Lone Monk by Carlo Bergonzini / Monorender (Blender demo files), CC BY."
+      },
+      {
+       "url": "https://www.blender.org/download/demo-files/",
+       "says": "origin page"
+      }
+     ],
+     "note": "loaded by 'World: cloister (Blender demo)'; 'CC BY' version unstated"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.blender.org/download/demo-files/",
+     "maker": "Carlo Bergonzini / Monorender",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/scene_lonemonk2.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 46 meshes, 43 images). Size from HEAD. loaded by 'World: cloister (Blender demo)'; 'CC BY' version unstated",
+     "size": 22467292
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_lonemonk2.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_pavilion",
+   "label": "Barcelona Pavilion (Blender demo)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "eMirage",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_pavilion.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "blender/demo-files"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0",
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Barcelona Pavilion by eMirage (Blender demo files), CC BY."
+      },
+      {
+       "url": "https://www.blender.org/download/demo-files/",
+       "says": "origin page"
+      }
+     ],
+     "note": "'CC BY' version unstated"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.blender.org/download/demo-files/",
+     "maker": "eMirage",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/scene_pavilion.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 19 meshes, 8 images). Size from HEAD. 'CC BY' version unstated",
+     "size": 2089864
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_pavilion.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_sanmiguel",
+   "label": "San Miguel 2.0 hacienda courtyard",
+   "kind": "model",
+   "license": "CC-BY-3.0",
+   "authors": [
+    {
+     "name": "Guillermo M. Leal Llaguno",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_sanmiguel.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "mcguire/computer-graphics-archive"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "San Miguel 2.0 by Guillermo M. Leal Llaguno, McGuire Computer Graphics Archive, CC BY 3.0."
+      },
+      {
+       "url": "https://casual-effects.com/data/",
+       "says": "origin page"
+      }
+     ],
+     "note": "licence from the bundle credit (archive page not reachable from here)"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://casual-effects.com/data/",
+     "maker": "Guillermo M. Leal Llaguno",
+     "license": "CC-BY-3.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_sanmiguel.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 241 meshes, 266 images). Size from HEAD. licence from the bundle credit (archive page not reachable from here)",
+     "size": 34993796
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_sanmiguel.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_sponza",
+   "label": "Intel Sponza 2022 (main)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Frank Meinl",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "Intel Graphics Research",
+     "role": "original",
+     "kind": "organisation"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_sponza.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "intel/sponza"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Sponza 2022 and its curtains add-on by Frank Meinl and the Intel Graphics Research team, Intel Graphics Research Samples, CC BY 4.0."
+      },
+      {
+       "url": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
+       "says": "origin page"
+      }
+     ],
+     "note": "loaded by 'World: palace atrium (Sponza 2022)'; node names (1st_floor, arch_stones_01) match the Intel 2022 Sponza, not the Crytek/Khronos Sponza (khronos/Sponza is a different asset)"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
+     "maker": "Frank Meinl, Intel Graphics Research",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_sponza.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 94 meshes, 72 images). Size from HEAD. loaded by 'World: palace atrium (Sponza 2022)'; node names (1st_floor, arch_stones_01) match the Intel 2022 Sponza, not the Crytek/Khronos Sponza (khronos/Sponza is a different asset)",
+     "size": 22917196
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_sponza.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_sponza_curtains",
+   "label": "Intel Sponza 2022 curtains add-on",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Frank Meinl",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "Intel Graphics Research",
+     "role": "original",
+     "kind": "organisation"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_sponza_curtains.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "intel/sponza"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Sponza 2022 and its curtains add-on ... CC BY 4.0."
+      },
+      {
+       "url": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
+       "says": "origin page"
+      }
+     ],
+     "note": "loaded with scene_sponza"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
+     "maker": "Frank Meinl, Intel Graphics Research",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_sponza_curtains.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 14 meshes, 8 images). Size from HEAD. loaded with scene_sponza",
+     "size": 10516012
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_sponza_curtains.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_suntemple",
+   "label": "Sun Temple (ORCA)",
+   "kind": "model",
+   "license": "CC-BY-NC-SA-4.0",
+   "authors": [
+    {
+     "name": "Epic Games",
+     "role": "original",
+     "kind": "organisation"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_suntemple.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized",
+    "non-commercial"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "nvidia-orca/ue4-sun-temple"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-NC-SA-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Sun Temple by Epic Games, NVIDIA ORCA, CC BY-NC-SA 4.0."
+      },
+      {
+       "url": "https://developer.nvidia.com/ue4-sun-temple",
+       "says": "origin page"
+      }
+     ],
+     "note": "NON-COMMERCIAL ShareAlike"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://developer.nvidia.com/ue4-sun-temple",
+     "maker": "Epic Games",
+     "license": "CC-BY-NC-SA-4.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/scene_suntemple.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 91 meshes, 100 images). Size from HEAD. NON-COMMERCIAL ShareAlike",
+     "size": 30115220
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_suntemple.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_zeroday",
+   "label": "Zero-Day (Beeple, ORCA)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Beeple",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_zeroday.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "nvidia-orca/beeple-zero-day"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "Zero-Day by Beeple, NVIDIA ORCA, CC BY 4.0."
+      },
+      {
+       "url": "https://developer.nvidia.com/orca/beeple-zero-day",
+       "says": "origin page"
+      }
+     ],
+     "note": ""
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://developer.nvidia.com/orca/beeple-zero-day",
+     "maker": "Beeple",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_zeroday.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 152 meshes, 117 images). Size from HEAD.",
+     "size": 26493852
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_zeroday.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_church",
+   "label": "Old church interior",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Aurélien Martel",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_church.glb",
+   "tags": [
+    "scene",
+    "interior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/old-church-modeling-interior-scene"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/old-church-modeling-interior-scene-eb6cf543aa7d45e3acee49887ae3135c",
+       "says": "origin page"
+      }
+     ],
+     "note": "not referenced by the current bundles (found by guessing scene_church)"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/old-church-modeling-interior-scene-eb6cf543aa7d45e3acee49887ae3135c",
+     "maker": "Aurélien Martel",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/scene_church.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 39 meshes, 28 images). Size from HEAD. not referenced by the current bundles (found by guessing scene_church)",
+     "size": 15404700
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_church.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "scene_jungle_pyramid",
+   "label": "Jungle pyramid",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_jungle_pyramid.glb",
+   "tags": [
+    "scene",
+    "exterior",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0",
+      "CC-BY-NC-SA-4.0",
+      "CC0-1.0",
+      "unknown"
+     ],
+     "evidence": [],
+     "note": "ORIGIN UNKNOWN: no asset.extras, one node 'Pyramid_v1a.001', not referenced by the current bundles (found by guessing the name from the asset-sources report). Sketchfab has several jungle pyramids (CC-BY and CC-BY-NC-SA); do not guess: find the conversion script (threepipe-webgi scripts/worlds-assets, private) or ask Palash."
+    },
+    "page": "threepipe/worlds",
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/scene_jungle_pyramid.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 1 meshes, 55 images). Size from HEAD. ORIGIN UNKNOWN: no asset.extras, one node 'Pyramid_v1a.001', not referenced by the current bundles (found by guessing the name from the asset-sources report). Sketchfab has several jungle pyramids (CC-BY and CC-BY-NC-SA); do not guess: find the conversion script (threepipe-webgi scripts/worlds-assets, private) or ask Palash.",
+     "size": 20874140
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/scene_jungle_pyramid.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "sf_beach_boat",
+   "label": "Salmon Beach boat, New Brunswick (scan)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Air Digital Photogrammetry",
+     "role": "original",
+     "kind": "organisation"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_beach_boat.glb",
+   "tags": [
+    "scan",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/happy-hours-salmon-beach-boat-new-brunswick"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/happy-hours-salmon-beach-boat-new-brunswick-4e05e17f154f40158e2dd2b32bba75df",
+       "says": "origin page"
+      }
+     ],
+     "note": "used by 'World: beach cove'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/happy-hours-salmon-beach-boat-new-brunswick-4e05e17f154f40158e2dd2b32bba75df",
+     "maker": "Air Digital Photogrammetry",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/sf_beach_boat.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 21 meshes, 1 images). Size from HEAD. used by 'World: beach cove'",
+     "size": 4423468
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_beach_boat.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "sf_driftwood_log",
+   "label": "Large pine driftwood (scan)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Crew Froebel",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_driftwood_log.glb",
+   "tags": [
+    "scan",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/large-pine-driftwood-pacific-northwest"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/large-pine-driftwood-pacific-northwest-95d1087e513e4fb992a27b7b8a05ca9e",
+       "says": "origin page"
+      }
+     ],
+     "note": "used by 'World: beach cove'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/large-pine-driftwood-pacific-northwest-95d1087e513e4fb992a27b7b8a05ca9e",
+     "maker": "Crew Froebel",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/sf_driftwood_log.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 11 meshes, 2 images). Size from HEAD. used by 'World: beach cove'",
+     "size": 3541700
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_driftwood_log.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "sf_nyc_brownstones",
+   "label": "Low poly New York City homes",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "99.Miles",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_nyc_brownstones.glb",
+   "tags": [
+    "building",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/low-poly-classical-new-york-city-homes"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/low-poly-classical-new-york-city-homes-449d873dcca0409bb73b6b801ff36bed",
+       "says": "origin page"
+      }
+     ],
+     "note": "used by 'World: New York block'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/low-poly-classical-new-york-city-homes-449d873dcca0409bb73b6b801ff36bed",
+     "maker": "99.Miles",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/sf_nyc_brownstones.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 5 meshes, 10 images). Size from HEAD. used by 'World: New York block'",
+     "size": 2067376
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_nyc_brownstones.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "sf_nyc_street_row",
+   "label": "Brooklyn street row buildings",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "B0rn2D13",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_nyc_street_row.glb",
+   "tags": [
+    "building",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/brooklyn-street-row-buildings-low-poly"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/brooklyn-street-row-buildings-low-poly-370ca970f4cd4c638f95fe17617d0bc1",
+       "says": "origin page"
+      }
+     ],
+     "note": "used by 'World: New York block'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/brooklyn-street-row-buildings-low-poly-370ca970f4cd4c638f95fe17617d0bc1",
+     "maker": "B0rn2D13",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/sf_nyc_street_row.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 10 meshes, 2 images). Size from HEAD. used by 'World: New York block'",
+     "size": 1011212
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_nyc_street_row.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "sf_nyc_water_tower",
+   "label": "Water tower",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Lora_o",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_nyc_water_tower.glb",
+   "tags": [
+    "building",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/water-tower"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/water-tower-1c2f86dc8f794c85a91706d401d104db",
+       "says": "origin page"
+      }
+     ],
+     "note": "used by 'World: New York block'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/water-tower-1c2f86dc8f794c85a91706d401d104db",
+     "maker": "Lora_o",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/sf_nyc_water_tower.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 1 meshes, 2 images). Size from HEAD. used by 'World: New York block'",
+     "size": 273084
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/sf_nyc_water_tower.glb",
+   "link": true
+  },
+  {
+   "source": "sketchfab",
+   "name": "greek-temple-scan",
+   "label": "Greek temple scan",
+   "kind": "link",
+   "link": true,
+   "url": "https://sketchfab.com/3d-models/greek-temple-scan-153f834227ba47f48fe7b85ed9899082",
+   "license": "LicenseRef-Sketchfab-Free-Standard",
+   "authors": [
+    {
+     "name": "golukumar (mortalityrexotable)",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://sketchfab.com/3d-models/greek-temple-scan-153f834227ba47f48fe7b85ed9899082",
+   "tags": [
+    "scan",
+    "converted",
+    "webp",
+    "quantized",
+    "not-redistributable"
+   ],
+   "wip": "restricted: not for redistribution",
+   "thumb": "https://media.sketchfab.com/models/153f834227ba47f48fe7b85ed9899082/thumbnails/8dc03acd44ed4bd69b0533f3ac592774/446ce9103b90425984416cd3a44b7bed.jpeg",
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "LicenseRef-Sketchfab-Free-Standard"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras: license 'SKETCHFAB Standard'; Sketchfab API: license 'Free Standard' (free-st)"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/greek-temple-scan-153f834227ba47f48fe7b85ed9899082",
+       "says": "origin page"
+      }
+     ],
+     "note": "NOT CC: Sketchfab Free Standard does not allow redistributing the model as an asset, yet the file is public here; the bundle credit omits the licence. Used by 'World: Doric temple (scan)'.. restricted (owner's decision 2026-12-25): threepipe hosts a processed copy for its game at https://files.threepipe.org/p/ssgi-worlds/v1/greek_temple_scan.glb, not for redistribution and not offered here; this row links the original"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/greek-temple-scan-153f834227ba47f48fe7b85ed9899082",
+     "maker": "golukumar (mortalityrexotable)",
+     "license": "LicenseRef-Sketchfab-Free-Standard"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "p/ssgi-worlds/v1/greek_temple_scan.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 3 meshes, 1 images). Size from HEAD. NOT CC: Sketchfab Free Standard does not allow redistributing the model as an asset, yet the file is public here; the bundle credit omits the licence. Used by 'World: Doric temple (scan)'.",
+     "size": 7865404
+    },
+    "resource": {
+     "type": "asset-pack"
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "name": "london_district",
+   "label": "London City district",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "golukumar (mortalityrexotable)",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/london_district.glb",
+   "tags": [
+    "building",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/london-city"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "GLB asset.extras + Sketchfab API: CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/london-city-e57d7a04837d44fdb60f78b3f5a0066d",
+       "says": "origin page"
+      }
+     ],
+     "note": "used by 'World: city district at sunset'"
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/london-city-e57d7a04837d44fdb60f78b3f5a0066d",
+     "maker": "golukumar (mortalityrexotable)",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/london_district.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 8 meshes, 11 images). Size from HEAD. used by 'World: city district at sunset'",
+     "size": 1345120
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/london_district.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "car_cls53",
+   "label": "Mercedes-Benz CLS53 AMG 2022",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "ceron_alex",
+     "role": "original",
+     "kind": "person"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/car_cls53.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/mercedes-benz-cls53-amg-2022"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "bundle CREDITS: \"Mercedes-Benz CLS53 AMG 2022\" by ceron_alex (Sketchfab), CC BY 4.0. Trademarks belong to their owners.; Sketchfab API (uid a1fec16b...): CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/mercedes-benz-cls53-amg-2022-a1fec16bcc9d4d3c89ac0da2bb048a8b",
+       "says": "origin page"
+      }
+     ],
+     "note": "uid found by a Sketchfab search for the credited title+author (no asset.extras in the GLB); trademarks. Used by 'Vehicle interface stage'."
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/mercedes-benz-cls53-amg-2022-a1fec16bcc9d4d3c89ac0da2bb048a8b",
+     "maker": "ceron_alex",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/car_cls53.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 7 meshes, 3 images). Size from HEAD. uid found by a Sketchfab search for the credited title+author (no asset.extras in the GLB); trademarks. Used by 'Vehicle interface stage'.",
+     "size": 22359372
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/car_cls53.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "car_bmw_xm",
+   "label": "BMW XM 2023",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Unn Tech",
+     "role": "original",
+     "kind": "organisation"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/car_bmw_xm.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "converted",
+    "webp",
+    "quantized"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/bmw-xm-2023"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "https://files.threepipe.org/p/ssgi-worlds/worlds2/index.html (bundle index-ZRr-V0fE.js; same in demo/ index-DMjRlAkk.js)",
+       "says": "bundle CREDITS: \"BMW XM - 2023\" by Unn Tech (Sketchfab), CC BY 4.0.; Sketchfab search (uid 0365cea6..., user unntech): CC Attribution"
+      },
+      {
+       "url": "https://sketchfab.com/3d-models/0365cea69e924f698484d7d705df6b76",
+       "says": "origin page"
+      }
+     ],
+     "note": "uid from a Sketchfab search for the credited title+author (not stated in the file); trademarks. ?car=car_bmw_xm on 'Vehicle interface stage'."
+    },
+    "page": "threepipe/worlds",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/0365cea69e924f698484d7d705df6b76",
+     "maker": "Unn Tech",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "p/ssgi-worlds/v1/car_bmw_xm.glb",
+     "notes": "Converted/decimated by scripts/worlds-assets (per the asset-sources report; GLB generator glTF-Transform v4.5.1, 7 meshes, 2 images). Size from HEAD. uid from a Sketchfab search for the credited title+author (not stated in the file); trademarks. ?car=car_bmw_xm on 'Vehicle interface stage'.",
+     "size": 6366100
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/car_bmw_xm.glb",
+   "link": true
+  }
+ ]
+}

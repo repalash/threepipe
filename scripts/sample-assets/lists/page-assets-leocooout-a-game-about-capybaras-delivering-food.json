@@ -1,0 +1,3797 @@
+{
+ "about": "The assets of leocooout-a-game-about-capybaras-delivering-food (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "leocooout",
+   "name": "capybaras-capybara_non_scooter",
+   "label": "Capybara (walking)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "character",
+    "capybara",
+    "animal",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io). Tripo3D output terms were not checked (tripo3d.ai refused automated fetches)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/capybara_non_scooter/capybara_non_scooter.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/capybara_non_scooter/capybara_non_scooter.glb in pack 2 (/p/65bd9c2553.bin) at offset 904474, 584016 bytes. The logical path returns the SPA HTML. Node names in the bundle (tripo_part_1..14) show the scooter capybara was made/rigged with Tripo3D.",
+     "size": 584016
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 584016
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-capybara_scooter_glb",
+   "label": "Capybara on delivery scooter",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "character",
+    "capybara",
+    "animal",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io). Tripo3D output terms were not checked (tripo3d.ai refused automated fetches)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/capybara_scooter/capybara_scooter_glb.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/capybara_scooter/capybara_scooter_glb.glb in pack 2 (/p/65bd9c2553.bin) at offset 1488490, 1122672 bytes. The logical path returns the SPA HTML. Node names in the bundle (tripo_part_1..14) show the scooter capybara was made/rigged with Tripo3D.",
+     "size": 1122672
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1122672
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-cart_model",
+   "label": "Shopping cart",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/cart/cart_model.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/cart/cart_model.glb in pack 2 (/p/65bd9c2553.bin) at offset 2611162, 299080 bytes. The logical path returns the SPA HTML.",
+     "size": 299080
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 299080
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-garage_main",
+   "label": "Garage",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/garage/garage_main.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/garage/garage_main.glb in pack 2 (/p/65bd9c2553.bin) at offset 2910242, 310800 bytes. The logical path returns the SPA HTML.",
+     "size": 310800
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 310800
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-apple",
+   "label": "Halloween apple",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/apple.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/apple.glb in pack 2 (/p/65bd9c2553.bin) at offset 3221042, 56988 bytes. The logical path returns the SPA HTML.",
+     "size": 56988
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 56988
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-bone",
+   "label": "Halloween bone",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/bone.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/bone.glb in pack 2 (/p/65bd9c2553.bin) at offset 3278030, 27508 bytes. The logical path returns the SPA HTML.",
+     "size": 27508
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 27508
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-brain",
+   "label": "Halloween brain",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/brain.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/brain.glb in pack 2 (/p/65bd9c2553.bin) at offset 3305538, 53552 bytes. The logical path returns the SPA HTML.",
+     "size": 53552
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 53552
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-candycorn",
+   "label": "Halloween candy corn",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/candycorn.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/candycorn.glb in pack 2 (/p/65bd9c2553.bin) at offset 3359090, 39572 bytes. The logical path returns the SPA HTML.",
+     "size": 39572
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 39572
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-potion",
+   "label": "Halloween potion",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/potion.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/potion.glb in pack 2 (/p/65bd9c2553.bin) at offset 3398662, 44160 bytes. The logical path returns the SPA HTML.",
+     "size": 44160
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 44160
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-pumpkin",
+   "label": "Halloween pumpkin",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/pumpkin.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/pumpkin.glb in pack 2 (/p/65bd9c2553.bin) at offset 3442822, 63652 bytes. The logical path returns the SPA HTML.",
+     "size": 63652
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 63652
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-slime",
+   "label": "Halloween slime",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/slime.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/slime.glb in pack 2 (/p/65bd9c2553.bin) at offset 3506474, 41360 bytes. The logical path returns the SPA HTML.",
+     "size": 41360
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 41360
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-worms",
+   "label": "Halloween worms",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "halloween",
+    "food",
+    "game-prop"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/halloween/worms.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/halloween/worms.glb in pack 2 (/p/65bd9c2553.bin) at offset 3547834, 56680 bytes. The logical path returns the SPA HTML.",
+     "size": 56680
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 56680
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_bridge",
+   "label": "Bridge",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/model_bridge.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/model_bridge.glb in pack 2 (/p/65bd9c2553.bin) at offset 3604514, 870276 bytes. The logical path returns the SPA HTML.",
+     "size": 870276
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 870276
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_capy_the_redeemer",
+   "label": "Capy the Redeemer statue",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/model_capy_the_redeemer.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/model_capy_the_redeemer.glb in pack 2 (/p/65bd9c2553.bin) at offset 4474790, 191468 bytes. The logical path returns the SPA HTML.",
+     "size": 191468
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 191468
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_capywood_sign",
+   "label": "Capywood sign",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/model_capywood_sign.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/model_capywood_sign.glb in pack 2 (/p/65bd9c2553.bin) at offset 4666258, 239692 bytes. The logical path returns the SPA HTML.",
+     "size": 239692
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 239692
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_warning_sign",
+   "label": "Warning sign",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/model_warning_sign.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/model_warning_sign.glb in pack 2 (/p/65bd9c2553.bin) at offset 4905950, 327032 bytes. The logical path returns the SPA HTML.",
+     "size": 327032
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 327032
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_apple",
+   "label": "Store item: apple",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_apple.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_apple.glb in pack 2 (/p/65bd9c2553.bin) at offset 5232982, 61708 bytes. The logical path returns the SPA HTML.",
+     "size": 61708
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 61708
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_bbt",
+   "label": "Store item: bubble milk tea",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_bbt.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_bbt.glb in pack 2 (/p/65bd9c2553.bin) at offset 5294690, 137580 bytes. The logical path returns the SPA HTML.",
+     "size": 137580
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 137580
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_bread",
+   "label": "Store item: bread",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_bread.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_bread.glb in pack 2 (/p/65bd9c2553.bin) at offset 5432270, 43744 bytes. The logical path returns the SPA HTML.",
+     "size": 43744
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 43744
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_lemon",
+   "label": "Store item: lemon",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_lemon.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_lemon.glb in pack 2 (/p/65bd9c2553.bin) at offset 5476014, 37468 bytes. The logical path returns the SPA HTML.",
+     "size": 37468
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 37468
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_meat",
+   "label": "Store item: meat",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_meat.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_meat.glb in pack 2 (/p/65bd9c2553.bin) at offset 5513482, 76180 bytes. The logical path returns the SPA HTML.",
+     "size": 76180
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 76180
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_milk",
+   "label": "Store item: milk",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_milk.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_milk.glb in pack 2 (/p/65bd9c2553.bin) at offset 5589662, 150888 bytes. The logical path returns the SPA HTML.",
+     "size": 150888
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 150888
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_noodle",
+   "label": "Store item: noodle",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_noodle.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_noodle.glb in pack 2 (/p/65bd9c2553.bin) at offset 5740550, 147580 bytes. The logical path returns the SPA HTML.",
+     "size": 147580
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 147580
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_pineapple",
+   "label": "Store item: pineapple",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_pineapple.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_pineapple.glb in pack 2 (/p/65bd9c2553.bin) at offset 5888130, 83388 bytes. The logical path returns the SPA HTML.",
+     "size": 83388
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 83388
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_strawberry",
+   "label": "Store item: strawberry",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_strawberry.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_strawberry.glb in pack 2 (/p/65bd9c2553.bin) at offset 5971518, 111620 bytes. The logical path returns the SPA HTML.",
+     "size": 111620
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 111620
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-model_watermelon",
+   "label": "Store item: watermelon",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "food",
+    "game-prop",
+    "store"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_fruits/model_watermelon.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_fruits/model_watermelon.glb in pack 2 (/p/65bd9c2553.bin) at offset 6083138, 78740 bytes. The logical path returns the SPA HTML.",
+     "size": 78740
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 78740
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-banana_peel",
+   "label": "Banana peel",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_hazards/banana_peel.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_hazards/banana_peel.glb in pack 2 (/p/65bd9c2553.bin) at offset 6161878, 76220 bytes. The logical path returns the SPA HTML.",
+     "size": 76220
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 76220
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-shelf_glb",
+   "label": "Store shelf",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/44b623acfc.bin",
+   "tags": [
+    "low-poly",
+    "game-prop",
+    "vibe-jam"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/store_shelf/shelf_glb.glb",
+     "notes": "Packed: no direct file URL. The site serves its assets only inside XOR-obfuscated packs (key in the bundle: \"capy-2026-not-a-secret-just-opaque\"); manifest /p/m.bin lists /models/store_shelf/shelf_glb.glb in pack 3 (/p/44b623acfc.bin) at offset 0, 280312 bytes. The logical path returns the SPA HTML.",
+     "size": 280312
+    },
+    "packing": "served packed or sealed by its site (the inventory notes say how); linked as it is, never unpacked or decrypted"
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/44b623acfc.bin",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 280312
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_1_back",
+   "label": "Commercial building 1 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_1_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_1_back.png, /textures/commercial/commercial_1_front.png, /textures/commercial/commercial_1_left.png, /textures/commercial/commercial_1_right.png, /textures/commercial/commercial_1_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 577542,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 577542,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_2_back",
+   "label": "Commercial building 2 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_2_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_2_back.png, /textures/commercial/commercial_2_front.png, /textures/commercial/commercial_2_left.png, /textures/commercial/commercial_2_right.png, /textures/commercial/commercial_2_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 545071,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 545071,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_3_back",
+   "label": "Commercial building 3 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_3_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_3_back.png, /textures/commercial/commercial_3_front.png, /textures/commercial/commercial_3_left.png, /textures/commercial/commercial_3_right.png, /textures/commercial/commercial_3_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 469062,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 469062,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_4_back",
+   "label": "Commercial building 4 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_4_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_4_back.png, /textures/commercial/commercial_4_front.png, /textures/commercial/commercial_4_left_right.png, /textures/commercial/commercial_4_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 451355,
+     "files": 4
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 451355,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_5_back",
+   "label": "Commercial building 5 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_5_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_5_back.png, /textures/commercial/commercial_5_front.png, /textures/commercial/commercial_5_left.png, /textures/commercial/commercial_5_right.png, /textures/commercial/commercial_5_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 701554,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 701554,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_6_back",
+   "label": "Commercial building 6 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_6_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_6_back.png, /textures/commercial/commercial_6_front.png, /textures/commercial/commercial_6_left.png, /textures/commercial/commercial_6_right.png, /textures/commercial/commercial_6_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 603171,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 603171,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_7_back",
+   "label": "Commercial building 7 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_7_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_7_back.png, /textures/commercial/commercial_7_front.png, /textures/commercial/commercial_7_left.png, /textures/commercial/commercial_7_right.png, /textures/commercial/commercial_7_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 739039,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 739039,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-commercial_8_back",
+   "label": "Commercial building 8 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/commercial/commercial_8_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin']; logical paths: /textures/commercial/commercial_8_back.png, /textures/commercial/commercial_8_front.png, /textures/commercial/commercial_8_left.png, /textures/commercial/commercial_8_right.png, /textures/commercial/commercial_8_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 670107,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 670107,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-92cd3470-81b3-4231-ae94-57c9dd363da6_03",
+   "label": "House facade tiles facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_03.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/56714a0677.bin', '/p/949c325c59.bin']; logical paths: /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_03.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_06.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_09.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_13.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_16.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_23.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_27.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_29.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_31.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_34.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_39.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_40.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_42.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_44.png, /textures/houses/92cd3470-81b3-4231-ae94-57c9dd363da6_46.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 203053,
+     "files": 15
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/56714a0677.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 203053,
+   "alt_files": [
+    {
+     "format": "png",
+     "variant": "949c325c59",
+     "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+     "size": 13278,
+     "label": "949c325c59.bin"
+    }
+   ]
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_1_back",
+   "label": "House 1 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_1_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_1_back.png, /textures/houses/house_1_front.png, /textures/houses/house_1_left.png, /textures/houses/house_1_right.png, /textures/houses/house_1_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 986893,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 986893,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_2_back",
+   "label": "House 2 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_2_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_2_back.png, /textures/houses/house_2_front.png, /textures/houses/house_2_left.png, /textures/houses/house_2_right.png, /textures/houses/house__2_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 1181315,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 1181315,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_3_back",
+   "label": "House 3 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_3_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_3_back.png, /textures/houses/house_3_front.png, /textures/houses/house_3_left.png, /textures/houses/house_3_right.png, /textures/houses/house_3_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 983843,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 983843,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_4_back",
+   "label": "House 4 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_4_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_4_back.png, /textures/houses/house_4_front.png, /textures/houses/house_4_left.png, /textures/houses/house_4_right.png, /textures/houses/house_4_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 86090,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 86090,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_5_back",
+   "label": "House 5 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_5_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_5_back.png, /textures/houses/house_5_front.png, /textures/houses/house_5_left.png, /textures/houses/house_5_right.png, /textures/houses/house_5_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 70779,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 70779,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_6_back",
+   "label": "House 6 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_6_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_6_back.png, /textures/houses/house_6_front.png, /textures/houses/house_6_left.png, /textures/houses/house_6_right.png, /textures/houses/house_6_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 87938,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 87938,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_7_back",
+   "label": "House 7 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_7_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_7_back.png, /textures/houses/house_7_front.png, /textures/houses/house_7_left_right.png, /textures/houses/house_7_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 79156,
+     "files": 4
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 79156,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-house_8_back",
+   "label": "House 8 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/houses/house_8_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/houses/house_8_back.png, /textures/houses/house_8_front.png, /textures/houses/house_8_left_right.png, /textures/houses/house_8_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 70348,
+     "files": 4
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 70348,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-mansion-house_1_back",
+   "label": "Mansion 1 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/mansion/house_1_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/mansion/house_1_back.png, /textures/mansion/house_1_front.png, /textures/mansion/house_1_left.png, /textures/mansion/house_1_right.png, /textures/mansion/house_1_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 62008,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 62008,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-mansion-house_2_back",
+   "label": "Mansion 2 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/mansion/house_2_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/mansion/house_2_back.png, /textures/mansion/house_2_front.png, /textures/mansion/house_2_left.png, /textures/mansion/house_2_right.png, /textures/mansion/house_2_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 55819,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 55819,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-mansion-house_3_back",
+   "label": "Mansion 3 facade textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "facade",
+    "building",
+    "pixel-art",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/mansion/house_3_back.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/mansion/house_3_back.png, /textures/mansion/house_3_front.png, /textures/mansion/house_3_left.png, /textures/mansion/house_3_right.png, /textures/mansion/house_3_top.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 74910,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 74910,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-store_back",
+   "label": "Store exterior textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "building",
+    "store",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/store/store_back.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/store/store_back.jpg, /textures/store/store_front.jpg, /textures/store/store_left.jpg, /textures/store/store_right.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 994172,
+     "files": 4
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 994172,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-store_interior_back",
+   "label": "Store interior textures",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "building",
+    "store",
+    "box-mapped"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/store/store_interior_back.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/store/store_interior_back.jpg, /textures/store/store_interior_ceiling.jpg, /textures/store/store_interior_floor.jpg, /textures/store/store_interior_left.jpg, /textures/store/store_interior_right.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 259870,
+     "files": 5
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 259870,
+   "alt_files": []
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-asphalt_road",
+   "label": "Asphalt road texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/asphalt_road.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/asphalt_road.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 7495
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 7495
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-path_1",
+   "label": "Path 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/path_1.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/path_1.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 50001
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 50001
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-road_line_white",
+   "label": "Road line white texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/road_line_white.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/road_line_white.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 12363
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 12363
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-road_line_yellow",
+   "label": "Road line yellow texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/road_line_yellow.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/road_line_yellow.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 8597
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 8597
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-sand",
+   "label": "Sand texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/sand.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/sand.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 12215
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 12215
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-slab_sidewalk",
+   "label": "Slab sidewalk texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/slab_sidewalk.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/slab_sidewalk.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 26392
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 26392
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-slab_sidewalk_beach",
+   "label": "Slab sidewalk beach texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/slab_sidewalk_beach.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/slab_sidewalk_beach.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 5600
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 5600
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-texture_fence_pole",
+   "label": "Texture fence pole texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/texture_fence_pole.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/texture_fence_pole.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 1601
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 1601
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-texture_fence_rail",
+   "label": "Texture fence rail texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/texture_fence_rail.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/texture_fence_rail.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 2969
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 2969
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-texture_guardrail_beam",
+   "label": "Texture guardrail beam texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/texture_guardrail_beam.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/texture_guardrail_beam.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 9687
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 9687
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-texture_guardrail_pole",
+   "label": "Texture guardrail pole texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/texture_guardrail_pole.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/texture_guardrail_pole.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 1789
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 1789
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-texture_light_pole",
+   "label": "Texture light pole texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "surfaces",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/surfaces/texture_light_pole.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/surfaces/texture_light_pole.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 1055
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 1055
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_dirt_1",
+   "label": "Countryside dirt 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_dirt_1.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/terrain/countryside_dirt_1.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 115706
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 115706
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_dirt_2",
+   "label": "Countryside dirt 2 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_dirt_2.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/949c325c59.bin']; logical paths: /textures/terrain/countryside_dirt_2.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 82772
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/949c325c59.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 82772
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_farm_1",
+   "label": "Countryside farm 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_farm_1.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/countryside_farm_1.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 143097
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 143097
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_farm_2",
+   "label": "Countryside farm 2 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_farm_2.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/countryside_farm_2.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 175865
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 175865
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_farm_3",
+   "label": "Countryside farm 3 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_farm_3.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/countryside_farm_3.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 156655
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 156655
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_farm_4",
+   "label": "Countryside farm 4 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_farm_4.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/countryside_farm_4.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 128283
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 128283
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_grass_1",
+   "label": "Countryside grass 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_grass_1.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/countryside_grass_1.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 108714
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 108714
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-countryside_grass_3",
+   "label": "Countryside grass 3 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/countryside_grass_3.png",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/countryside_grass_3.png. One diffuse map per face/surface (no PBR maps).",
+     "size": 101801
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 101801
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-dirt_1",
+   "label": "Dirt 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/dirt_1.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/dirt_1.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 32668
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 32668
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-grass_1",
+   "label": "Grass 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/grass_1.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/grass_1.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 8962
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 8962
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-grass_1_dirt_connect",
+   "label": "Grass 1 dirt connect texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/grass_1_dirt_connect.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/grass_1_dirt_connect.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 24715
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 24715
+  },
+  {
+   "source": "leocooout",
+   "name": "capybaras-stone_1",
+   "label": "Stone 1 texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "tags": [
+    "terrain",
+    "tileable"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://capybara-vibejam26.leocoout.dev/assets/main-CSpZwCDB.js",
+       "says": "\"This game was made using Claude Code for coding, Suno for music, ElevenLabs for SFX and Tripo3D for 3D rigging\""
+      }
+     ],
+     "note": "No licence stated anywhere on the site or in the bundle; no public source repo (github.com/leocoout has only a profile repo and leocoout.github.io)."
+    },
+    "page": "leocooout/a-game-about-capybaras-delivering-food",
+    "inventory": {
+     "verdict": "link",
+     "path": "textures/terrain/stone_1.jpg",
+     "notes": "Packed in obfuscated pack(s) ['/p/65bd9c2553.bin']; logical paths: /textures/terrain/stone_1.jpg. One diffuse map per face/surface (no PBR maps).",
+     "size": 23714
+    }
+   },
+   "url": "https://capybara-vibejam26.leocoout.dev/p/65bd9c2553.bin",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 23714
+  }
+ ]
+}

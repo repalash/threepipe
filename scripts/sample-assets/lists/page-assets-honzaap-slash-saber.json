@@ -1,0 +1,2633 @@
+{
+ "about": "The assets of honzaap-slash-saber (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_default",
+   "label": "Katana: default",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_default.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_default.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 2900572,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_default.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-default",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_default.glb",
+     "size": 90280,
+     "label": "guard_default.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-default",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_default.glb",
+     "size": 361540,
+     "label": "hilt_default.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/default.blend",
+     "size": 2399272,
+     "label": "default.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_beast",
+   "label": "Katana: beast",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_beast.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_beast.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. There is no guard_beast.glb (the menu combines parts freely).",
+     "size": 2242612,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_beast.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "hilt-beast",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_beast.glb",
+     "size": 132928,
+     "label": "hilt_beast.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/beast.blend",
+     "size": 2068984,
+     "label": "beast.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_flame",
+   "label": "Katana: flame",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_flame.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_flame.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 3196992,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_flame.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-flame",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_flame.glb",
+     "size": 45156,
+     "label": "guard_flame.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-flame",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_flame.glb",
+     "size": 174468,
+     "label": "hilt_flame.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/flame.blend",
+     "size": 2812788,
+     "label": "flame.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_insect",
+   "label": "Katana: insect",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_insect.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_insect.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 2860764,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_insect.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-insect",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_insect.glb",
+     "size": 37000,
+     "label": "guard_insect.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-insect",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_insect.glb",
+     "size": 222204,
+     "label": "hilt_insect.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/insect.blend",
+     "size": 2542976,
+     "label": "insect.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_love",
+   "label": "Katana: love",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_love.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_love.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 3217396,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_love.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-love",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_love.glb",
+     "size": 54648,
+     "label": "guard_love.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-love",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_love.glb",
+     "size": 145496,
+     "label": "hilt_love.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/love.blend",
+     "size": 2814792,
+     "label": "love.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_mist",
+   "label": "Katana: mist",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_mist.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_mist.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 3064740,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_mist.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-mist",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_mist.glb",
+     "size": 31340,
+     "label": "guard_mist.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-mist",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_mist.glb",
+     "size": 240456,
+     "label": "hilt_mist.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/mist.blend",
+     "size": 2712184,
+     "label": "mist.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_serpent",
+   "label": "Katana: serpent",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_serpent.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_serpent.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 2948748,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_serpent.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-serpent",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_serpent.glb",
+     "size": 75048,
+     "label": "guard_serpent.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-serpent",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_serpent.glb",
+     "size": 49676,
+     "label": "hilt_serpent.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/serpent.blend",
+     "size": 2805916,
+     "label": "serpent.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_thunder",
+   "label": "Katana: thunder",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_thunder.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_thunder.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 3244664,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_thunder.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-thunder",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_thunder.glb",
+     "size": 63696,
+     "label": "guard_thunder.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-thunder",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_thunder.glb",
+     "size": 241436,
+     "label": "hilt_thunder.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/thunder.blend",
+     "size": 2651592,
+     "label": "thunder.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_water",
+   "label": "Katana: water",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_water.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_water.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 2890012,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_water.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-water",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_water.glb",
+     "size": 50104,
+     "label": "guard_water.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-water",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_water.glb",
+     "size": 230612,
+     "label": "hilt_water.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/water.blend",
+     "size": 2535984,
+     "label": "water.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_wind",
+   "label": "Katana: wind",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_wind.glb",
+   "tags": [
+    "weapon",
+    "sword",
+    "katana",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/swords/blade_wind.glb",
+     "notes": "Sword = 3 parts (blade, guard, hilt GLBs) mixed and matched in the sword menu (Sword.ts); .blend source in dev_assets/. ",
+     "size": 3727768,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/blade_wind.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "guard-wind",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/guard_wind.glb",
+     "size": 106460,
+     "label": "guard_wind.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "hilt-wind",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/swords/hilt_wind.glb",
+     "size": 277580,
+     "label": "hilt_wind.glb"
+    },
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/dev_assets/katanas/wind.blend",
+     "size": 3159468,
+     "label": "wind.blend"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_1_floor",
+   "label": "Dojo set 1: floor",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_floor.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_1_floor.glb",
+     "notes": "Modular corridor piece of environment set 1 (constants.ts / EnvironmentManager.ts).",
+     "size": 8104
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_floor.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_1_lamp",
+   "label": "Dojo set 1: lamp",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_lamp.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_1_lamp.glb",
+     "notes": "Modular corridor piece of environment set 1 (constants.ts / EnvironmentManager.ts).",
+     "size": 6632
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_lamp.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_1_roof",
+   "label": "Dojo set 1: roof",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_roof.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_1_roof.glb",
+     "notes": "Modular corridor piece of environment set 1 (constants.ts / EnvironmentManager.ts).",
+     "size": 9772
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_roof.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_1_wall_l",
+   "label": "Dojo set 1: wall L",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_wall_L.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_1_wall_L.glb",
+     "notes": "Modular corridor piece of environment set 1 (constants.ts / EnvironmentManager.ts).",
+     "size": 222272
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_wall_L.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_1_wall_r",
+   "label": "Dojo set 1: wall R",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_wall_R.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_1_wall_R.glb",
+     "notes": "Modular corridor piece of environment set 1 (constants.ts / EnvironmentManager.ts).",
+     "size": 26752
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_wall_R.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_1_wall_u",
+   "label": "Dojo set 1: wall U",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_wall_U.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_1_wall_U.glb",
+     "notes": "Modular corridor piece of environment set 1 (constants.ts / EnvironmentManager.ts).",
+     "size": 11944
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_1_wall_U.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_2_floor",
+   "label": "Dojo set 2: floor",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_floor.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_2_floor.glb",
+     "notes": "Modular corridor piece of environment set 2 (constants.ts / EnvironmentManager.ts).",
+     "size": 11960
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_floor.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_2_lamp",
+   "label": "Dojo set 2: lamp",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_lamp.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_2_lamp.glb",
+     "notes": "Modular corridor piece of environment set 2 (constants.ts / EnvironmentManager.ts).",
+     "size": 9252
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_lamp.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_2_roof",
+   "label": "Dojo set 2: roof",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_roof.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_2_roof.glb",
+     "notes": "Modular corridor piece of environment set 2 (constants.ts / EnvironmentManager.ts).",
+     "size": 10548
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_roof.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_2_wall_l",
+   "label": "Dojo set 2: wall L",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_wall_L.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_2_wall_L.glb",
+     "notes": "Modular corridor piece of environment set 2 (constants.ts / EnvironmentManager.ts).",
+     "size": 43268
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_wall_L.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_2_wall_r",
+   "label": "Dojo set 2: wall R",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_wall_R.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_2_wall_R.glb",
+     "notes": "Modular corridor piece of environment set 2 (constants.ts / EnvironmentManager.ts).",
+     "size": 101680
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_2_wall_R.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_3_floor",
+   "label": "Dojo set 3: floor",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_floor.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_3_floor.glb",
+     "notes": "Modular corridor piece of environment set 3 (constants.ts / EnvironmentManager.ts).",
+     "size": 111912
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_floor.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_3_roof",
+   "label": "Dojo set 3: roof",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_roof.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_3_roof.glb",
+     "notes": "Modular corridor piece of environment set 3 (constants.ts / EnvironmentManager.ts).",
+     "size": 7252
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_roof.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_3_wall_l",
+   "label": "Dojo set 3: wall L",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_wall_L.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_3_wall_L.glb",
+     "notes": "Modular corridor piece of environment set 3 (constants.ts / EnvironmentManager.ts).",
+     "size": 23300
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_wall_L.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_3_wall_r",
+   "label": "Dojo set 3: wall R",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_wall_R.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_3_wall_R.glb",
+     "notes": "Modular corridor piece of environment set 3 (constants.ts / EnvironmentManager.ts).",
+     "size": 22548
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_wall_R.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-set_3_wall_u",
+   "label": "Dojo set 3: wall U",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_wall_U.glb",
+   "tags": [
+    "environment",
+    "modular",
+    "japanese",
+    "interior"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/environments/set_3_wall_U.glb",
+     "notes": "Modular corridor piece of environment set 3 (constants.ts / EnvironmentManager.ts).",
+     "size": 11700
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/environments/set_3_wall_U.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_left_3",
+   "label": "Obstacle: bamboo left 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_left_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_left_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 33592
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_left_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_mid_1",
+   "label": "Obstacle: bamboo mid 1",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_1.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_mid_1.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 31708
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_1.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_mid_3",
+   "label": "Obstacle: bamboo mid 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_mid_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 35776
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_mid_5",
+   "label": "Obstacle: bamboo mid 5",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_5.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_mid_5.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 41728
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_5.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_mid_7",
+   "label": "Obstacle: bamboo mid 7",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_7.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_mid_7.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 47188
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_mid_7.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedb_left_3",
+   "label": "Obstacle: bamboo protectedB left 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedB_left_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedB_left_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 42492
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedB_left_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedb_right_3",
+   "label": "Obstacle: bamboo protectedB right 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedB_right_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedB_right_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 42564
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedB_right_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedl_mid_3",
+   "label": "Obstacle: bamboo protectedL mid 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedL_mid_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedL_mid_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 44636
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedL_mid_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedl_mid_5",
+   "label": "Obstacle: bamboo protectedL mid 5",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedL_mid_5.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedL_mid_5.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 53064
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedL_mid_5.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedr_mid_3",
+   "label": "Obstacle: bamboo protectedR mid 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedR_mid_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedR_mid_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 44632
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedR_mid_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedr_mid_5",
+   "label": "Obstacle: bamboo protectedR mid 5",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedR_mid_5.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedR_mid_5.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 53064
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedR_mid_5.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedt_left_3",
+   "label": "Obstacle: bamboo protectedT left 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedT_left_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedT_left_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 42556
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedT_left_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_protectedt_right_3",
+   "label": "Obstacle: bamboo protectedT right 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedT_right_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_protectedT_right_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 42496
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_protectedT_right_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-bamboo_right_3",
+   "label": "Obstacle: bamboo right 3",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_right_3.glb",
+   "tags": [
+    "obstacle",
+    "bamboo",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/bamboo_right_3.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip.",
+     "size": 33364
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/bamboo_right_3.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-makiwara_mid_7",
+   "label": "Obstacle: makiwara mid 7",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/makiwara_mid_7.glb",
+   "tags": [
+    "obstacle",
+    "makiwara",
+    "animated",
+    "sliceable"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/obstacles/makiwara_mid_7.glb",
+     "notes": "Sliceable obstacle with stand and an animation clip. Commented out in constants.ts (unused).",
+     "size": 99908
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/obstacles/makiwara_mid_7.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-room_transition",
+   "label": "Room transition doors 1",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/room_transition.glb",
+   "tags": [
+    "environment",
+    "doors",
+    "animated",
+    "japanese"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/room_transition.glb",
+     "notes": "Sliding doors between rooms, 12 animation clips (AnimDoors1-12), unlit.",
+     "size": 212024
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/room_transition.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-room_transition_2",
+   "label": "Room transition doors 2",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://jan-panek.cz"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/room_transition_2.glb",
+   "tags": [
+    "environment",
+    "doors",
+    "animated",
+    "japanese"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo licence CC BY 4.0 covers the assets; README adds an informal \"star the repo\" request for the .blend files."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/room_transition_2.glb",
+     "notes": "Sliding doors between rooms, 12 animation clips (AnimDoors1-12), unlit.",
+     "size": 210124
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/room_transition_2.glb"
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber-blade_envmap",
+   "label": "Blade env map",
+   "kind": "environment",
+   "license": "CC-BY-4.0",
+   "authors": [],
+   "source_url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/blade_envmap.jpeg",
+   "tags": [
+    "envmap",
+    "reflection"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/LICENSE",
+       "says": "Attribution 4.0 International (the repo licence, GitHub: CC-BY-4.0)"
+      },
+      {
+       "url": "https://github.com/honzaap/SlashSaber/blob/main/README.MD",
+       "says": "Blender files for some 3D assets are available in the dev_assets folder and are free to use under the condition that you star this repository"
+      }
+     ],
+     "note": "Repo CC BY 4.0; image origin not stated (code comment: \"Do not ask me under any circumstances why is this image the envmap for the blade\")."
+    },
+    "page": "honzaap/slash-saber",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/3d_assets/blade_envmap.jpeg",
+     "notes": "53 KB jpeg used as the blade reflection env map (constants.ts ENVMAP_ASSET). Origin unknown.",
+     "size": 53233
+    }
+   },
+   "url": "https://raw.githubusercontent.com/honzaap/SlashSaber/main/public/3d_assets/blade_envmap.jpeg"
+  }
+ ]
+}

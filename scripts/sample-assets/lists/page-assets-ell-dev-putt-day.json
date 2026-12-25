@@ -1,0 +1,398 @@
+{
+ "about": "The assets of ell-dev-putt-day (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "ell-dev",
+   "name": "putt-day-gate-base",
+   "label": "gate-base (minigolf piece, not in Kenney kit)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/models/minigolf/gate-base.glb",
+   "tags": [
+    "minigolf",
+    "low-poly",
+    "course-piece"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "File name not in the catalog's Kenney Minigolf Kit rows (126); may be ell.dev's own piece in Kenney style (e.g. a floor base for structure-gate), or a newer Kenney kit file."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/models/minigolf/gate-base.glb",
+     "notes": "Referenced in the hazard/course-piece table of the bundle (floorGlb / receiver piece).",
+     "size": 11251,
+     "files": 2
+    }
+   },
+   "url": "https://putt.day/models/minigolf/gate-base.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 11251,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://putt.day/models/minigolf/Textures/colormap.png",
+     "size": 9163,
+     "label": "colormap.png"
+    }
+   ]
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day-receiver-corner",
+   "label": "receiver-corner (minigolf piece, not in Kenney kit)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/models/minigolf/receiver-corner.glb",
+   "tags": [
+    "minigolf",
+    "low-poly",
+    "course-piece"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "File name not in the catalog's Kenney Minigolf Kit rows (126); may be ell.dev's own piece in Kenney style (e.g. a floor base for structure-gate), or a newer Kenney kit file."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/models/minigolf/receiver-corner.glb",
+     "notes": "Referenced in the hazard/course-piece table of the bundle (floorGlb / receiver piece).",
+     "size": 38667,
+     "files": 2
+    }
+   },
+   "url": "https://putt.day/models/minigolf/receiver-corner.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 38667,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://putt.day/models/minigolf/Textures/colormap.png",
+     "size": 9163,
+     "label": "colormap.png"
+    }
+   ]
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day-day",
+   "label": "Sky panorama: day",
+   "kind": "environment",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/sky/day.webp",
+   "tags": [
+    "sky",
+    "panorama",
+    "equirect",
+    "background"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/assets/theme-BxxhUw0H.js",
+       "says": "theme 'day': skybox: '/sky/day.webp'"
+      },
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "The footer credits only the models to Kenney; the skies are not credited."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/sky/day.webp",
+     "notes": "2048x1024 equirect WebP skybox (theme background).",
+     "size": 76756
+    }
+   },
+   "url": "https://putt.day/sky/day.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 76756
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day-sunset",
+   "label": "Sky panorama: sunset",
+   "kind": "environment",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/sky/sunset.webp",
+   "tags": [
+    "sky",
+    "panorama",
+    "equirect",
+    "background"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/assets/theme-BxxhUw0H.js",
+       "says": "theme 'sunset': skybox: '/sky/sunset.webp'"
+      },
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "The footer credits only the models to Kenney; the skies are not credited."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/sky/sunset.webp",
+     "notes": "2048x1024 equirect WebP skybox (theme background).",
+     "size": 77902
+    }
+   },
+   "url": "https://putt.day/sky/sunset.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 77902
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day-night",
+   "label": "Sky panorama: night",
+   "kind": "environment",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/sky/night.webp",
+   "tags": [
+    "sky",
+    "panorama",
+    "equirect",
+    "background"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/assets/theme-BxxhUw0H.js",
+       "says": "theme 'night': skybox: '/sky/night.webp'"
+      },
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "The footer credits only the models to Kenney; the skies are not credited."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/sky/night.webp",
+     "notes": "2048x1024 equirect WebP skybox (theme background).",
+     "size": 64276
+    }
+   },
+   "url": "https://putt.day/sky/night.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 64276
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day-dawn",
+   "label": "Sky panorama: dawn",
+   "kind": "environment",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/sky/dawn.webp",
+   "tags": [
+    "sky",
+    "panorama",
+    "equirect",
+    "background"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/assets/theme-BxxhUw0H.js",
+       "says": "theme 'dawn': skybox: '/sky/dawn.webp'"
+      },
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "The footer credits only the models to Kenney; the skies are not credited."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/sky/dawn.webp",
+     "notes": "2048x1024 equirect WebP skybox (theme background).",
+     "size": 36690
+    }
+   },
+   "url": "https://putt.day/sky/dawn.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 36690
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day-breezy",
+   "label": "Sky panorama: breezy",
+   "kind": "environment",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/sky/breezy.webp",
+   "tags": [
+    "sky",
+    "panorama",
+    "equirect",
+    "background"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://putt.day/assets/theme-BxxhUw0H.js",
+       "says": "theme 'breezy': skybox: '/sky/breezy.webp'"
+      },
+      {
+       "url": "https://putt.day/",
+       "says": "Footer: \"Made by ell.dev, models by Kenney (CC0).\""
+      }
+     ],
+     "note": "The footer credits only the models to Kenney; the skies are not credited."
+    },
+    "page": "ell-dev/putt-day",
+    "inventory": {
+     "verdict": "link",
+     "path": "/sky/breezy.webp",
+     "notes": "2048x1024 equirect WebP skybox (theme background).",
+     "size": 79204
+    }
+   },
+   "url": "https://putt.day/sky/breezy.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 79204
+  }
+ ]
+}

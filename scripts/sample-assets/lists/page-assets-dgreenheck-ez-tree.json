@@ -1,0 +1,700 @@
+{
+ "about": "The assets of dgreenheck-ez-tree (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-ash",
+   "label": "Ash leaf texture",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/ash.png",
+   "tags": [
+    "leaf",
+    "foliage",
+    "alpha",
+    "tree"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/textures/leaves/ash.png",
+     "notes": "Git LFS. Alpha leaf card texture used by the tree generator.",
+     "size": 181423
+    }
+   },
+   "url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/ash.png"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-aspen",
+   "label": "Aspen leaf texture",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/aspen.png",
+   "tags": [
+    "leaf",
+    "foliage",
+    "alpha",
+    "tree"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/textures/leaves/aspen.png",
+     "notes": "Git LFS. Alpha leaf card texture used by the tree generator.",
+     "size": 142116
+    }
+   },
+   "url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/aspen.png"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-oak",
+   "label": "Oak leaf texture",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/oak.png",
+   "tags": [
+    "leaf",
+    "foliage",
+    "alpha",
+    "tree"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/textures/leaves/oak.png",
+     "notes": "Git LFS. Alpha leaf card texture used by the tree generator.",
+     "size": 238115
+    }
+   },
+   "url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/oak.png"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-pine",
+   "label": "Pine leaf texture",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/pine.png",
+   "tags": [
+    "leaf",
+    "foliage",
+    "alpha",
+    "tree"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/textures/leaves/pine.png",
+     "notes": "Git LFS. Alpha leaf card texture used by the tree generator.",
+     "size": 303684
+    }
+   },
+   "url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/leaves/pine.png"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-grass",
+   "label": "Ground grass texture",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/ground/grass.jpg",
+   "tags": [
+    "ground",
+    "grass"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "textures/LICENSE.md credits only bark/ (ambientCG) and leaves/ (project licence); ground/ and the models are not mentioned"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence covers these."
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/textures/ground/grass.jpg",
+     "notes": "Git LFS. Not credited in textures/LICENSE.md; origin unknown (repo MIT applies). Flag for a check.",
+     "size": 322486
+    }
+   },
+   "url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/ground/grass.jpg"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-dirt",
+   "label": "Ground dirt",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/ground/dirt_color.jpg",
+   "tags": [
+    "ground",
+    "dirt",
+    "pbr"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "textures/LICENSE.md credits only bark/ (ambientCG) and leaves/ (project licence); ground/ and the models are not mentioned"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence covers these."
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/textures/ground/dirt_color.jpg",
+     "notes": "Git LFS. Colour + normal. Not credited in textures/LICENSE.md; origin unknown (repo MIT applies). Flag for a check.",
+     "size": 354861,
+     "files": 2
+    }
+   },
+   "url": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/ground/dirt_color.jpg",
+   "maps": {
+    "color": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/ground/dirt_color.jpg",
+    "normal": "https://media.githubusercontent.com/media/dgreenheck/ez-tree/main/src/app/public/textures/ground/dirt_normal.jpg"
+   }
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-flower_blue",
+   "label": "Flower (blue)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/flower_blue.glb",
+   "tags": [
+    "flower",
+    "plant",
+    "nature"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "textures/LICENSE.md credits only bark/ (ambientCG) and leaves/ (project licence); ground/ and the models are not mentioned"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence covers these."
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/models/flower_blue.glb",
+     "notes": "Blender 4.2 export; embedded textures png/png2/png3/leef. Scattered on the ground (grass.js). Origin not credited.",
+     "size": 154308
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/flower_blue.glb"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-flower_white",
+   "label": "Flower (white)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/flower_white.glb",
+   "tags": [
+    "flower",
+    "plant",
+    "nature"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "textures/LICENSE.md credits only bark/ (ambientCG) and leaves/ (project licence); ground/ and the models are not mentioned"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence covers these."
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/models/flower_white.glb",
+     "notes": "Blender 4.2 export; embedded textures png/png2/png3/leef. Scattered on the ground (grass.js). Origin not credited.",
+     "size": 153248
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/flower_white.glb"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-flower_yellow",
+   "label": "Flower (yellow)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/flower_yellow.glb",
+   "tags": [
+    "flower",
+    "plant",
+    "nature"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "textures/LICENSE.md credits only bark/ (ambientCG) and leaves/ (project licence); ground/ and the models are not mentioned"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence covers these."
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/app/public/models/flower_yellow.glb",
+     "notes": "Blender 4.2 export; embedded textures png/png2/png3/leef. Scattered on the ground (grass.js). Origin not credited.",
+     "size": 158712
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/flower_yellow.glb"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-models-grass",
+   "label": "Grass clump",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/grass.glb",
+   "tags": [
+    "grass",
+    "plant",
+    "nature",
+    "instanced"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": "Embedded image is named \"tall-grass-png-44173_bw\", which looks like a PNG taken from a free-PNG website (third-party, licence unknown). Repo MIT may not cover it.. evidence: the repo's own licence statement (the research's evidence for this asset was lost)"
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/app/public/models/grass.glb",
+     "notes": "Instanced grass (grass.js); assets/grass.blend source in files. Texture origin unclear.",
+     "size": 1376104,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/grass.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1376104,
+   "alt_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/assets/grass.blend",
+     "size": 1312868,
+     "label": "grass.blend"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-rock1",
+   "label": "Rock 1",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/rock1.glb",
+   "tags": [
+    "rock",
+    "nature",
+    "pbr"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": "Embedded textures are named Stones_1001_{BaseColor,Normal,Roughness} (looks like a third-party texture set; source not credited). Mesh origin not stated either.. evidence: the repo's own licence statement (the research's evidence for this asset was lost)"
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/app/public/models/rock1.glb",
+     "notes": "Draco + WebP; rocks.js. Origin unclear.",
+     "size": 299680
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/rock1.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 299680
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-rock2",
+   "label": "Rock 2",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/rock2.glb",
+   "tags": [
+    "rock",
+    "nature",
+    "pbr"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": "Embedded textures are named Stones_1001_{BaseColor,Normal,Roughness} (looks like a third-party texture set; source not credited). Mesh origin not stated either.. evidence: the repo's own licence statement (the research's evidence for this asset was lost)"
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/app/public/models/rock2.glb",
+     "notes": "Draco + WebP; rocks.js. Origin unclear.",
+     "size": 297924
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/rock2.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 297924
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree-rock3",
+   "label": "Rock 3",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/rock3.glb",
+   "tags": [
+    "rock",
+    "nature",
+    "pbr"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/src/app/public/textures/LICENSE.md",
+       "says": "The leaf textures in `leaves/` are bundled with the EZ-Tree demo app and are licensed under the project's own license (see repository LICENSE)."
+      },
+      {
+       "url": "https://github.com/dgreenheck/ez-tree/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2024 Daniel Greenheck"
+      }
+     ],
+     "note": "Embedded textures are named Stones_1001_{BaseColor,Normal,Roughness} (looks like a third-party texture set; source not credited). Mesh origin not stated either.. evidence: the repo's own licence statement (the research's evidence for this asset was lost)"
+    },
+    "page": "dgreenheck/ez-tree",
+    "inventory": {
+     "verdict": "link",
+     "path": "src/app/public/models/rock3.glb",
+     "notes": "Draco + WebP; rocks.js. Origin unclear.",
+     "size": 298952
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/ez-tree/main/src/app/public/models/rock3.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 298952
+  }
+ ]
+}

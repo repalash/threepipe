@@ -1,0 +1,737 @@
+{
+ "about": "The assets of mrdoob-starter-kit-racing (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-decoration-empty",
+   "label": "Kenney Starter Kit Racing: decoration-empty",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-empty.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "decoration",
+    "prop",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-empty.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/decoration-empty.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/decoration-empty.glb.",
+     "size": 65983,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-empty.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-empty.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-decoration-forest",
+   "label": "Kenney Starter Kit Racing: decoration-forest",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-forest.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "decoration",
+    "nature",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-forest.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/decoration-forest.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/decoration-forest.glb.",
+     "size": 200003,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-forest.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-forest.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-decoration-tents",
+   "label": "Kenney Starter Kit Racing: decoration-tents",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-tents.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "decoration",
+    "prop",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-tents.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/decoration-tents.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/decoration-tents.glb.",
+     "size": 178223,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/decoration-tents.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/decoration-tents.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-track-bump",
+   "label": "Kenney Starter Kit Racing: track-bump",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-bump.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "track",
+    "modular",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-bump.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/track-bump.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/track-bump.glb.",
+     "size": 28107,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-bump.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-bump.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-track-corner",
+   "label": "Kenney Starter Kit Racing: track-corner",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-corner.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "track",
+    "modular",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-corner.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/track-corner.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/track-corner.glb.",
+     "size": 113699,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-corner.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-corner.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-track-finish",
+   "label": "Kenney Starter Kit Racing: track-finish",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-finish.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "track",
+    "modular",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-finish.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/track-finish.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/track-finish.glb.",
+     "size": 34763,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-finish.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-finish.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-track-straight",
+   "label": "Kenney Starter Kit Racing: track-straight",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-straight.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "track",
+    "modular",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-straight.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/track-straight.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/track-straight.glb.",
+     "size": 21299,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-straight.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-straight.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-track-tents",
+   "label": "Kenney Starter Kit Racing: track-tents",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-tents.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "track",
+    "modular",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-tents.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/track-tents.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/track-tents.glb.",
+     "size": 178207,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/track-tents.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/track-tents.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-vehicle-truck-green",
+   "label": "Kenney Starter Kit Racing: vehicle-truck-green",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-green.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "vehicle",
+    "car",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-green.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/vehicle-truck-green.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/vehicle-truck-green.glb.",
+     "size": 114447,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-green.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-green.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-vehicle-truck-purple",
+   "label": "Kenney Starter Kit Racing: vehicle-truck-purple",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-purple.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "vehicle",
+    "car",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-purple.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/vehicle-truck-purple.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/vehicle-truck-purple.glb.",
+     "size": 88771,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-purple.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-purple.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-vehicle-truck-red",
+   "label": "Kenney Starter Kit Racing: vehicle-truck-red",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-red.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "vehicle",
+    "car",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-red.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/vehicle-truck-red.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/vehicle-truck-red.glb.",
+     "size": 102655,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-red.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-red.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  },
+  {
+   "source": "kenney",
+   "name": "starter-kit-racing-vehicle-truck-yellow",
+   "label": "Kenney Starter Kit Racing: vehicle-truck-yellow",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-yellow.glb",
+   "tags": [
+    "kenney",
+    "low-poly",
+    "racing",
+    "vehicle",
+    "car",
+    "kit:kenney-starter-kit-racing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/mrdoob/Starter-Kit-Racing/master/README.md",
+       "says": "Game assets by [Kenney](https://kenney.nl/) (CC0)"
+      },
+      {
+       "url": "https://github.com/KenneyNL/Starter-Kit-Racing",
+       "says": "README: \"3D Models & sounds (CC0 licensed)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "mrdoob/starter-kit-racing",
+    "origin": {
+     "url": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-yellow.glb",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "models/vehicle-truck-yellow.glb",
+     "notes": "Byte-identical size to KenneyNL/Starter-Kit-Racing (Godot starter kit, MIT repo, models CC0 per its README); not one of the catalog's 50 Kenney kits (checked racing-kit, toy-car-kit, car-kit rows: no match). GLB references external Textures/colormap.png (10219 B, shared by all 12 models; added to each entry's files and size). Deployed at https://mrdoob.github.io/Starter-Kit-Racing/models/vehicle-truck-yellow.glb.",
+     "size": 103699,
+     "files": 2
+    },
+    "same_as_original": "https://github.com/KenneyNL/Starter-Kit-Racing/blob/main/models/vehicle-truck-yellow.glb"
+   },
+   "url": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-Racing/main/models/vehicle-truck-yellow.glb",
+   "files": [
+    "Textures/colormap.png"
+   ]
+  }
+ ]
+}

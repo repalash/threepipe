@@ -1,0 +1,299 @@
+{
+ "about": "The assets of threejs-three-js-editor (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threejs",
+   "name": "editor-arkanoid",
+   "label": "Arkanoid (editor example app)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    },
+    {
+     "name": "three.js contributors (Mugen87, pjhjohn, ...)",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/mrdoob/three.js"
+    },
+    {
+     "name": "three.js editor",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/arkanoid.app.json",
+   "tags": [
+    "game",
+    "breakout",
+    "scripted",
+    "three.js-editor",
+    "app-json",
+    "primitives"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+       "says": "The MIT License. Copyright © 2010-2026 three.js authors"
+      }
+     ],
+     "note": "Part of the three.js repo (MIT); no separate licence for the editor examples."
+    },
+    "page": "threejs/three-js-editor",
+    "inventory": {
+     "verdict": "copy",
+     "path": "editor/examples/arkanoid.app.json",
+     "notes": "three.js editor project file (metadata.type 'App': project settings, camera, scene as Object3D.toJSON, per-object scripts). Offered in the editor under File > Examples (Menubar.File.js). Scene made of primitives; no external files. Not a glTF: loads with ObjectLoader / the editor's APP.Player, needs the scripts to play.",
+     "size": 9336
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/arkanoid.app.json"
+  },
+  {
+   "source": "threejs",
+   "name": "editor-camera",
+   "label": "Camera (editor example app)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    },
+    {
+     "name": "three.js contributors (Mugen87, pjhjohn, ...)",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/mrdoob/three.js"
+    },
+    {
+     "name": "three.js editor",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/camera.app.json",
+   "tags": [
+    "camera",
+    "animation",
+    "scripted",
+    "three.js-editor",
+    "app-json",
+    "primitives"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+       "says": "The MIT License. Copyright © 2010-2026 three.js authors"
+      }
+     ],
+     "note": "Part of the three.js repo (MIT); no separate licence for the editor examples."
+    },
+    "page": "threejs/three-js-editor",
+    "inventory": {
+     "verdict": "copy",
+     "path": "editor/examples/camera.app.json",
+     "notes": "three.js editor project file (metadata.type 'App': project settings, camera, scene as Object3D.toJSON, per-object scripts). Offered in the editor under File > Examples (Menubar.File.js). Scene made of primitives; no external files. Not a glTF: loads with ObjectLoader / the editor's APP.Player, needs the scripts to play.",
+     "size": 6143
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/camera.app.json"
+  },
+  {
+   "source": "threejs",
+   "name": "editor-particles",
+   "label": "Particles (editor example app)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    },
+    {
+     "name": "three.js contributors (Mugen87, pjhjohn, ...)",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/mrdoob/three.js"
+    },
+    {
+     "name": "three.js editor",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/particles.app.json",
+   "tags": [
+    "particles",
+    "scripted",
+    "three.js-editor",
+    "app-json",
+    "primitives"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+       "says": "The MIT License. Copyright © 2010-2026 three.js authors"
+      }
+     ],
+     "note": "Part of the three.js repo (MIT); no separate licence for the editor examples."
+    },
+    "page": "threejs/three-js-editor",
+    "inventory": {
+     "verdict": "copy",
+     "path": "editor/examples/particles.app.json",
+     "notes": "three.js editor project file (metadata.type 'App': project settings, camera, scene as Object3D.toJSON, per-object scripts). Offered in the editor under File > Examples (Menubar.File.js). Scene made of primitives; no external files. Not a glTF: loads with ObjectLoader / the editor's APP.Player, needs the scripts to play.",
+     "size": 3879
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/particles.app.json"
+  },
+  {
+   "source": "threejs",
+   "name": "editor-pong",
+   "label": "Pong (editor example app)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    },
+    {
+     "name": "three.js contributors (Mugen87, pjhjohn, ...)",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/mrdoob/three.js"
+    },
+    {
+     "name": "three.js editor",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/pong.app.json",
+   "tags": [
+    "game",
+    "pong",
+    "scripted",
+    "three.js-editor",
+    "app-json",
+    "primitives"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+       "says": "The MIT License. Copyright © 2010-2026 three.js authors"
+      }
+     ],
+     "note": "Part of the three.js repo (MIT); no separate licence for the editor examples."
+    },
+    "page": "threejs/three-js-editor",
+    "inventory": {
+     "verdict": "copy",
+     "path": "editor/examples/pong.app.json",
+     "notes": "three.js editor project file (metadata.type 'App': project settings, camera, scene as Object3D.toJSON, per-object scripts). Offered in the editor under File > Examples (Menubar.File.js). Scene made of primitives; no external files. Not a glTF: loads with ObjectLoader / the editor's APP.Player, needs the scripts to play.",
+     "size": 5689
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/pong.app.json"
+  },
+  {
+   "source": "threejs",
+   "name": "editor-shaders",
+   "label": "Shaders (editor example app)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    },
+    {
+     "name": "three.js contributors (Mugen87, pjhjohn, ...)",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://github.com/mrdoob/three.js"
+    },
+    {
+     "name": "three.js editor",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/shaders.app.json",
+   "tags": [
+    "shader",
+    "material",
+    "scripted",
+    "three.js-editor",
+    "app-json",
+    "primitives"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+       "says": "The MIT License. Copyright © 2010-2026 three.js authors"
+      }
+     ],
+     "note": "Part of the three.js repo (MIT); no separate licence for the editor examples."
+    },
+    "page": "threejs/three-js-editor",
+    "inventory": {
+     "verdict": "copy",
+     "path": "editor/examples/shaders.app.json",
+     "notes": "three.js editor project file (metadata.type 'App': project settings, camera, scene as Object3D.toJSON, per-object scripts). Offered in the editor under File > Examples (Menubar.File.js). Scene made of primitives; no external files. Not a glTF: loads with ObjectLoader / the editor's APP.Player, needs the scripts to play.",
+     "size": 2263
+    }
+   },
+   "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/editor/examples/shaders.app.json"
+  }
+ ]
+}

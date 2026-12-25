@@ -1,0 +1,5652 @@
+{
+ "about": "The assets of kodub-polytrack (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "kodub",
+   "name": "polytrack-blocks",
+   "label": "Track blocks",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/blocks.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/blocks.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v5.0.21); Draco-compressed, materials BlockSurface. Version 0.6.3 build path.",
+     "size": 33524
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/blocks.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 33524
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-car",
+   "label": "Race car",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/car.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "vehicle"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/car.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v5.0.21); Draco-compressed, materials Main, AirIntake, Metal, BrakeLight, Tire. Version 0.6.3 build path.",
+     "size": 119008
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/car.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 119008
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-pillar",
+   "label": "Pillars",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/pillar.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/pillar.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v4.3.47); Draco-compressed, materials Pillar, PillarEdge. Version 0.6.3 build path.",
+     "size": 23492
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/pillar.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 23492
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-planes",
+   "label": "Plane track pieces (checkpoint/finish)",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/planes.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/planes.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v5.0.21); Draco-compressed, materials Road, RoadBarrier, Checkpoint, FinishWhite, FinishBlack. Version 0.6.3 build path.",
+     "size": 79124
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/planes.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 79124
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-road",
+   "label": "Road pieces",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/road.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/road.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v5.0.21); Draco-compressed, materials Road, RoadEdgeRed, RoadBarrier, RoadEdgeWhite, FinishWhite. Version 0.6.3 build path.",
+     "size": 481772
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/road.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 481772
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-road_wide",
+   "label": "Wide road pieces",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/road_wide.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/road_wide.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v4.5.48); Draco-compressed, materials Road, RoadEdgeRed, RoadBarrier, RoadEdgeWhite, Checkpoint. Version 0.6.3 build path.",
+     "size": 135828
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/road_wide.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 135828
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-signs",
+   "label": "Signs",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/signs.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/signs.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v4.3.47); Draco-compressed, materials WallTrack, WallTrackBottom, SignRed, SignBlack, WallTrackSides. Version 0.6.3 build path.",
+     "size": 15940
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/signs.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 15940
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-wall_track",
+   "label": "Wall track pieces",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/models/wall_track.glb",
+   "tags": [
+    "low-poly",
+    "racing",
+    "track-kit",
+    "modular"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "All rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/models/wall_track.glb",
+     "notes": "Blender export (Khronos glTF Blender I/O v4.5.48); Draco-compressed, materials WallTrack, WallTrackBottom, WallTrackSides, Road. Version 0.6.3 build path.",
+     "size": 64924
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/models/wall_track.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 64924
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer1",
+   "label": "Track: Summer 1",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer1.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer1.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer1.png",
+     "size": 1756
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer1.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 1756
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer2",
+   "label": "Track: Summer 2",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer2.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer2.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer2.png",
+     "size": 2482
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer2.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 2482
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer3",
+   "label": "Track: Summer 3",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer3.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer3.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer3.png",
+     "size": 3199
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer3.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 3199
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer4",
+   "label": "Track: Summer 4",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer4.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer4.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer4.png",
+     "size": 6478
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer4.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 6478
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer5",
+   "label": "Track: Summer 5",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer5.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer5.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer5.png",
+     "size": 6083
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer5.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 6083
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer6",
+   "label": "Track: Summer 6",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer6.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer6.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer6.png",
+     "size": 3077
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer6.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 3077
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-summer7",
+   "label": "Track: Summer 7",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer7.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/summer7.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/summer7.png",
+     "size": 4385
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/summer7.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 4385
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winter1",
+   "label": "Track: Winter 1",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter1.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/winter1.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/winter1.png",
+     "size": 1844
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter1.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 1844
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winter2",
+   "label": "Track: Winter 2",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter2.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/winter2.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/winter2.png",
+     "size": 5559
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter2.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 5559
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winter3",
+   "label": "Track: Winter 3",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter3.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/winter3.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/winter3.png",
+     "size": 4699
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter3.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 4699
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winter4",
+   "label": "Track: Winter 4",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter4.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/winter4.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/winter4.png",
+     "size": 2646
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter4.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 2646
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winter5",
+   "label": "Track: Winter 5",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter5.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/winter5.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/winter5.png",
+     "size": 4816
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/winter5.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 4816
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-desert1",
+   "label": "Track: Desert 1",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert1.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/desert1.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/desert1.png",
+     "size": 3926
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert1.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 3926
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-desert2",
+   "label": "Track: Desert 2",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert2.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/desert2.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/desert2.png",
+     "size": 4493
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert2.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 4493
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-desert3",
+   "label": "Track: Desert 3",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert3.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/desert3.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/desert3.png",
+     "size": 4577
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert3.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 4577
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-desert4",
+   "label": "Track: Desert 4",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert4.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/desert4.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/desert4.png",
+     "size": 4566
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert4.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 4566
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-desert5",
+   "label": "Track: Desert 5",
+   "kind": "model",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert5.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "official"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      }
+     ],
+     "note": "Official track, all rights reserved by Kodub."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/official/desert5.track",
+     "notes": "PolyTrack .track level file (game-specific encoding, needs the PolyTrack block models). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/official/thumbnails/desert5.png",
+     "size": 5283
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/official/desert5.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 5283
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-la_infinita",
+   "label": "Track: La Infinita",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/la_infinita.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'La Infinita', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/la_infinita.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/la_infinita.png",
+     "size": 156068
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/la_infinita.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 156068
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-oyasumi",
+   "label": "Track: Oyasumi",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Karpin",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Dice",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/oyasumi.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Oyasumi', author 'Karpin, Dice' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/oyasumi.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/oyasumi.png",
+     "size": 130500
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/oyasumi.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 130500
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-zenith",
+   "label": "Track: Zenith",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HummusHere",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/zenith.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Zenith', author 'HummusHere' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/zenith.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/zenith.png",
+     "size": 197590
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/zenith.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 197590
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-wintertide",
+   "label": "Track: 𝔚𝔦𝔫𝔱𝔢𝔯𝔱𝔦𝔡𝔢",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Vanyayuyay + Kaiser-Burn",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/wintertide.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '𝔚𝔦𝔫𝔱𝔢𝔯𝔱𝔦𝔡𝔢', author 'Vanyayuyay + Kaiser-Burn' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/wintertide.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/wintertide.png",
+     "size": 85627
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/wintertide.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 85627
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-the_crossfades",
+   "label": "Track: The CrossFades",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "CXKat",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/the_crossfades.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'The CrossFades', author 'CXKat' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/the_crossfades.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/the_crossfades.png",
+     "size": 117282
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/the_crossfades.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 117282
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-out_of_bounds",
+   "label": "Track: Out of Bounds",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Kiki",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/out_of_bounds.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Out of Bounds', author 'Kiki' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/out_of_bounds.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/out_of_bounds.png",
+     "size": 127660
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/out_of_bounds.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 127660
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-solaris",
+   "label": "Track: Solaris",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HummusHere & cheesebob",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/solaris.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Solaris', author 'HummusHere & cheesebob' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/solaris.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/solaris.png",
+     "size": 43706
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/solaris.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 43706
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-evanescent_bliss",
+   "label": "Track: ݁˖.˚ Evanescent Bliss. ݁₊˚ .",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Raylee & HummusHere",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/evanescent_bliss.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '݁˖.˚ Evanescent Bliss. ݁₊˚ .', author 'Raylee & HummusHere' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/evanescent_bliss.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/evanescent_bliss.png",
+     "size": 43226
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/evanescent_bliss.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 43226
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-atlantis",
+   "label": "Track: 𐌀𐌕𐌋𐌀𐌍𐌕𐌉𐌔",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Apex & Xander",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/atlantis.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '𐌀𐌕𐌋𐌀𐌍𐌕𐌉𐌔', author 'Apex & Xander' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/atlantis.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/atlantis.png",
+     "size": 108586
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/atlantis.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 108586
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-tucks_factory",
+   "label": "Track: Tucks Factory",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Tuck and Mask",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/tucks_factory.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Tucks Factory', author 'Tuck and Mask' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/tucks_factory.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/tucks_factory.png",
+     "size": 26842
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/tucks_factory.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 26842
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-apostle",
+   "label": "Track: Apostle",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/apostle.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Apostle', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/apostle.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/apostle.png",
+     "size": 105470
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/apostle.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 105470
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-stardust",
+   "label": "Track: Stardust",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "CXKat",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/stardust.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Stardust', author 'CXKat' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/stardust.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/stardust.png",
+     "size": 105294
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/stardust.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 105294
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-overclocked",
+   "label": "Track: Overclocked",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "CXKat",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/overclocked.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Overclocked', author 'CXKat' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/overclocked.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/overclocked.png",
+     "size": 135578
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/overclocked.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 135578
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-amberbound",
+   "label": "Track: Amberbound",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Hero <3",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/amberbound.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Amberbound', author 'Hero <3' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/amberbound.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/amberbound.png",
+     "size": 33992
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/amberbound.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 33992
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-the_eldritch_estate",
+   "label": "Track: The Eldritch Estate",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HummusHere",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/the_eldritch_estate.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'The Eldritch Estate', author 'HummusHere' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/the_eldritch_estate.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/the_eldritch_estate.png",
+     "size": 165642
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/the_eldritch_estate.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 165642
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-star_bound",
+   "label": "Track: Star Bound",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "skrdh & CXKat",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/star_bound.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Star Bound', author 'skrdh & CXKat' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/star_bound.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/star_bound.png",
+     "size": 63904
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/star_bound.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 63904
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-natsu",
+   "label": "Track: Natsu",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ben",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "10quo07",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "BLAK3",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/natsu.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Natsu', author 'ben, 10quo07, BLAK3' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/natsu.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/natsu.png",
+     "size": 78497
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/natsu.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 78497
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-lenore",
+   "label": "Track: Lenore",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Td.blox",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/lenore.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Lenore', author 'Td.blox' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/lenore.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/lenore.png",
+     "size": 84379
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/lenore.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 84379
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-sandy_lanes_ii",
+   "label": "Track: sandy lanes II",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "2xi and qwertyuiop",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sandy_lanes_ii.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'sandy lanes II', author '2xi and qwertyuiop' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/sandy_lanes_ii.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/sandy_lanes_ii.png",
+     "size": 81350
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sandy_lanes_ii.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 81350
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-planet_97",
+   "label": "Track: Planet 97",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/planet_97.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Planet 97', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/planet_97.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/planet_97.png",
+     "size": 38294
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/planet_97.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 38294
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-marvelous_marble",
+   "label": "Track: Marvelous Marble",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/marvelous_marble.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Marvelous Marble', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/marvelous_marble.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/marvelous_marble.png",
+     "size": 73033
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/marvelous_marble.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 73033
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-arx_lucida",
+   "label": "Track: Arx Lucida",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Flatbread",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/arx_lucida.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Arx Lucida', author 'Flatbread' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/arx_lucida.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/arx_lucida.png",
+     "size": 120733
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/arx_lucida.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 120733
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-koselig",
+   "label": "Track: Koselig",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Flatbread & BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/koselig.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Koselig', author 'Flatbread & BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/koselig.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/koselig.png",
+     "size": 71854
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/koselig.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 71854
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-sky_bound",
+   "label": "Track: Sky Bound",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "CXKat",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sky_bound.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Sky Bound', author 'CXKat' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/sky_bound.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/sky_bound.png",
+     "size": 70378
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sky_bound.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 70378
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-shardmir",
+   "label": "Track: ShardMir",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Jurre",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/shardmir.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'ShardMir', author 'Jurre' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/shardmir.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/shardmir.png",
+     "size": 94259
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/shardmir.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 94259
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-steinwallburg",
+   "label": "Track: 𝔖𝔱𝔢𝔦𝔫𝔴𝔞𝔩𝔩𝔟𝔲𝔯𝔤",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "TD_blox",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/steinwallburg.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '𝔖𝔱𝔢𝔦𝔫𝔴𝔞𝔩𝔩𝔟𝔲𝔯𝔤', author 'TD_blox' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/steinwallburg.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/steinwallburg.png",
+     "size": 67928
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/steinwallburg.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 67928
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-paradise_palace",
+   "label": "Track: 𝕻𝖆𝖗𝖆𝖉𝖎𝖘𝖊 𝕻𝖆𝖑𝖆𝖈𝖊",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "TD_blox",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/paradise_palace.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '𝕻𝖆𝖗𝖆𝖉𝖎𝖘𝖊 𝕻𝖆𝖑𝖆𝖈𝖊', author 'TD_blox' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/paradise_palace.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/paradise_palace.png",
+     "size": 36054
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/paradise_palace.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 36054
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-sunken_glyphs",
+   "label": "Track: Sunken Glyphs",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "2xi",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sunken_glyphs.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Sunken Glyphs', author '2xi' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/sunken_glyphs.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/sunken_glyphs.png",
+     "size": 48932
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sunken_glyphs.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 48932
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-grimspyre",
+   "label": "Track: Grimspyre",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "2xi and imracer",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/grimspyre.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Grimspyre', author '2xi and imracer' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/grimspyre.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/grimspyre.png",
+     "size": 66310
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/grimspyre.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 66310
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-magenta_mines",
+   "label": "Track: Magenta Mines",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "CheeseWaffleBoy & BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/magenta_mines.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Magenta Mines', author 'CheeseWaffleBoy & BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/magenta_mines.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/magenta_mines.png",
+     "size": 27468
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/magenta_mines.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 27468
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-cruising_altitude",
+   "label": "Track: Cruising Altitude",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Shovelfish",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/cruising_altitude.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Cruising Altitude', author 'Shovelfish' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/cruising_altitude.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/cruising_altitude.png",
+     "size": 78212
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/cruising_altitude.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 78212
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-termite_terror",
+   "label": "Track: Termite Terror",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Herny🇦🇺",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/termite_terror.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Termite Terror', author 'Herny🇦🇺' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/termite_terror.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/termite_terror.png",
+     "size": 12947
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/termite_terror.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 12947
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-4_seasons",
+   "label": "Track: 4 seasons",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "TD_blox & Xav",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/4_seasons.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '4 seasons', author 'TD_blox & Xav' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/4_seasons.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/4_seasons.png",
+     "size": 49743
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/4_seasons.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 49743
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-lost_at_sea",
+   "label": "Track: Lost at sea",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Henrik",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/lost_at_sea.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Lost at sea', author 'Henrik' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/lost_at_sea.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/lost_at_sea.png",
+     "size": 46522
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/lost_at_sea.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 46522
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-frosted_fjords",
+   "label": "Track: Frosted Fjords 寒い",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "CXKat",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/frosted_fjords.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Frosted Fjords 寒い', author 'CXKat' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/frosted_fjords.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/frosted_fjords.png",
+     "size": 25348
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/frosted_fjords.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 25348
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-levitation",
+   "label": "Track: 〜✧〜Ḽevitation〜✧〜",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Porg",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/levitation.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '〜✧〜Ḽevitation〜✧〜', author 'Porg' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/levitation.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/levitation.png",
+     "size": 136685
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/levitation.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 136685
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-frozen_ramparts",
+   "label": "Track: Frozen Ramparts",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "2xi & CSniper",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/frozen_ramparts.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Frozen Ramparts', author '2xi & CSniper' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/frozen_ramparts.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/frozen_ramparts.png",
+     "size": 32036
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/frozen_ramparts.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 32036
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-tangled_cliffs",
+   "label": "Track: Tangled Cliffs",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "PHILR",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Karpin_",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/tangled_cliffs.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Tangled Cliffs', author 'PHILR, Karpin_' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/tangled_cliffs.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/tangled_cliffs.png",
+     "size": 55830
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/tangled_cliffs.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 55830
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-sludge_pipe_circuit",
+   "label": "Track: Sludge Pipe Circuit",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HummusHere imracer",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sludge_pipe_circuit.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Sludge Pipe Circuit', author 'HummusHere imracer' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/sludge_pipe_circuit.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/sludge_pipe_circuit.png",
+     "size": 47613
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sludge_pipe_circuit.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 47613
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-zealot",
+   "label": "Track: Zealot",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/zealot.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Zealot', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/zealot.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/zealot.png",
+     "size": 118150
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/zealot.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 118150
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-shrouded_oasis",
+   "label": "Track: Shrouded Oasis",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Hiksi & BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/shrouded_oasis.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Shrouded Oasis', author 'Hiksi & BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/shrouded_oasis.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/shrouded_oasis.png",
+     "size": 34611
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/shrouded_oasis.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 34611
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-cogware",
+   "label": "Track: ⚙︎Cogware⚙︎",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "AZiggy",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/cogware.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '⚙︎Cogware⚙︎', author 'AZiggy' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/cogware.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/cogware.png",
+     "size": 79569
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/cogware.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 79569
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-land_of_the_rising_sun",
+   "label": "Track: Land of the Rising Sun",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "2xi",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "imracer",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "KoiPoi",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/land_of_the_rising_sun.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Land of the Rising Sun', author '2xi, imracer, KoiPoi' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/land_of_the_rising_sun.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/land_of_the_rising_sun.png",
+     "size": 98765
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/land_of_the_rising_sun.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 98765
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-midas_metropolis",
+   "label": "Track: Midas Metropolis",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/midas_metropolis.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Midas Metropolis', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/midas_metropolis.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/midas_metropolis.png",
+     "size": 50680
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/midas_metropolis.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 50680
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-frozen_in_time",
+   "label": "Track: Frozen In Time",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/frozen_in_time.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Frozen In Time', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/frozen_in_time.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/frozen_in_time.png",
+     "size": 42774
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/frozen_in_time.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 42774
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winterfell",
+   "label": "Track: Winterfell",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Forty Shovelfish",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/winterfell.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Winterfell', author 'Forty Shovelfish' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/winterfell.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/winterfell.png",
+     "size": 208238
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/winterfell.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 208238
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-launch_control",
+   "label": "Track: Launch Control",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "BonnieBeans",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/launch_control.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Launch Control', author 'BonnieBeans' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/launch_control.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/launch_control.png",
+     "size": 27128
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/launch_control.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 27128
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-fractured_shores",
+   "label": "Track: Fractured Shores",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "2xi & imracer",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/fractured_shores.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Fractured Shores', author '2xi & imracer' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/fractured_shores.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/fractured_shores.png",
+     "size": 20623
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/fractured_shores.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 20623
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-starry_tropisx",
+   "label": "Track: Starry Tropisx",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Leaf",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Forty",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "WB",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/starry_tropisx.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Starry Tropisx', author 'Leaf, Forty, WB' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/starry_tropisx.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/starry_tropisx.png",
+     "size": 78896
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/starry_tropisx.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 78896
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-flying_dreams",
+   "label": "Track: Flying Dreams",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Forty",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Shovelfish",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Hero",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/flying_dreams.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Flying Dreams', author 'Forty, Shovelfish, Hero' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/flying_dreams.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/flying_dreams.png",
+     "size": 115251
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/flying_dreams.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 115251
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-ghost_city",
+   "label": "Track: Ghost City",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Nexus",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/ghost_city.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Ghost City', author 'Nexus' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/ghost_city.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/ghost_city.png",
+     "size": 28251
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/ghost_city.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 28251
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-mos_espa",
+   "label": "Track: MOS ESPA",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Tacopanda",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Arkangel",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/mos_espa.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'MOS ESPA', author 'Tacopanda, Arkangel' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/mos_espa.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/mos_espa.png",
+     "size": 62002
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/mos_espa.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 62002
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-joenail_jones",
+   "label": "Track: Joenail Jones",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Tacopanda",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/joenail_jones.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Joenail Jones', author 'Tacopanda' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/joenail_jones.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/joenail_jones.png",
+     "size": 5420
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/joenail_jones.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 5420
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-anubis",
+   "label": "Track: Anubis",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "paldeanp",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/anubis.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Anubis', author 'paldeanp' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/anubis.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/anubis.png",
+     "size": 40445
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/anubis.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 40445
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-natsujo",
+   "label": "Track: Natsujō",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "🇧🇦 ѕєαѕση",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/natsujo.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Natsujō', author '🇧🇦 ѕєαѕση' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/natsujo.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/natsujo.png",
+     "size": 27663
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/natsujo.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 27663
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-arabica",
+   "label": "Track: Arabica",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Forty",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/arabica.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Arabica', author 'Forty' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/arabica.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/arabica.png",
+     "size": 27777
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/arabica.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 27777
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-hyperions_sanctuary",
+   "label": "Track: Hyperion's Sanctuary",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "AZiggy & ChickenHotel813",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/hyperions_sanctuary.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Hyperion's Sanctuary', author 'AZiggy & ChickenHotel813' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/hyperions_sanctuary.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/hyperions_sanctuary.png",
+     "size": 38579
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/hyperions_sanctuary.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 38579
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-winter_hollow",
+   "label": "Track: Winter Hollow",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lotus",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/winter_hollow.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Winter Hollow', author 'Lotus' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/winter_hollow.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/winter_hollow.png",
+     "size": 13732
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/winter_hollow.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 13732
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-clay_temples",
+   "label": "Track: Clay temples",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HeroHunter",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/clay_temples.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Clay temples', author 'HeroHunter' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/clay_temples.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/clay_temples.png",
+     "size": 19582
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/clay_temples.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 19582
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-las_calles",
+   "label": "Track: Las Calles",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Shovelfish",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Tacopanda",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Forty",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/las_calles.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Las Calles', author 'Shovelfish, Tacopanda, Forty' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/las_calles.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/las_calles.png",
+     "size": 11448
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/las_calles.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 11448
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-desert_stallion",
+   "label": "Track: DESERT STALLION",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "ARKANGEL",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/desert_stallion.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'DESERT STALLION', author 'ARKANGEL' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/desert_stallion.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/desert_stallion.png",
+     "size": 21121
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/desert_stallion.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 21121
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-last_remnant",
+   "label": "Track: Last Remnant",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "cwcinc",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/last_remnant.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Last Remnant', author 'cwcinc' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/last_remnant.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/last_remnant.png",
+     "size": 8215
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/last_remnant.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 8215
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-lu_muvimento",
+   "label": "Track: lu muvimento",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Noia",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/lu_muvimento.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'lu muvimento', author 'Noia' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/lu_muvimento.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/lu_muvimento.png",
+     "size": 34389
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/lu_muvimento.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 34389
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-90_reset",
+   "label": "Track: 90*RESET",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Haru-PT",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/90_reset.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name '90*RESET', author 'Haru-PT' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/90_reset.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/90_reset.png",
+     "size": 7515
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/90_reset.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 7515
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-opal_palace_ii",
+   "label": "Track: Opal Palace - Repolished",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Tini",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/opal_palace_ii.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Opal Palace - Repolished', author 'Tini' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/opal_palace_ii.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/opal_palace_ii.png",
+     "size": 9566
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/opal_palace_ii.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 9566
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-re_akina",
+   "label": "Track: Re : Akina",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Marcus",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/re_akina.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Re : Akina', author 'Marcus' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/re_akina.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/re_akina.png",
+     "size": 35523
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/re_akina.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 35523
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-sandline_ultimatum",
+   "label": "Track: Sandline Ultimatum",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Haru-PT",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sandline_ultimatum.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Sandline Ultimatum', author 'Haru-PT' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/sandline_ultimatum.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/sandline_ultimatum.png",
+     "size": 7374
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/sandline_ultimatum.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 7374
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-malformations",
+   "label": "Track: Malformations",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HeroHunter",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Lotus",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/malformations.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "desert",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Malformations', author 'HeroHunter, Lotus' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/malformations.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/malformations.png",
+     "size": 12356
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/malformations.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 12356
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-snow_park",
+   "label": "Track: Snow Park",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Vlady87",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/snow_park.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "winter",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'Snow Park', author 'Vlady87' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/snow_park.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/snow_park.png",
+     "size": 20474
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/snow_park.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 20474
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack-concrete_jungle",
+   "label": "Track: concrete jungle",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "HeroHunter",
+     "role": "author",
+     "kind": "person"
+    },
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/concrete_jungle.track",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "summer",
+    "community"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.kodub.com/",
+       "says": "footer: Copyright © 2026 kodub.com All Rights Reserved (the site footer; the /apps/polytrack page itself loads it in a frame)"
+      },
+      {
+       "url": "https://app-polytrack.kodub.com/0.6.3/main.bundle.js",
+       "says": "trackMetadata: name 'concrete jungle', author 'HeroHunter' (community track shipped with the game)"
+      }
+     ],
+     "note": "Community-made track bundled by Kodub; rights of the track author vs Kodub not stated."
+    },
+    "page": "kodub/polytrack",
+    "inventory": {
+     "verdict": "link",
+     "path": "/0.6.3/tracks/community/concrete_jungle.track",
+     "notes": "PolyTrack .track level file (game-specific encoding). Thumbnail: https://app-polytrack.kodub.com/0.6.3/tracks/community/thumbnails/concrete_jungle.png",
+     "size": 14938
+    }
+   },
+   "url": "https://app-polytrack.kodub.com/0.6.3/tracks/community/concrete_jungle.track",
+   "link": true,
+   "fetch": false,
+   "format": "track",
+   "size": 14938
+  }
+ ]
+}

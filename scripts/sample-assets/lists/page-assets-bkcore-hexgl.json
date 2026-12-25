@@ -1,0 +1,718 @@
+{
+ "about": "The assets of bkcore-hexgl (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "bkcore",
+   "name": "hexgl-feisar",
+   "label": "Feisar ship",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/ships/feisar/feisar.js",
+   "tags": [
+    "vehicle",
+    "spaceship",
+    "racing",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/ships/feisar/feisar.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. Player anti-gravity racer (diffuse/normal/specular).",
+     "size": 1083773,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/ships/feisar/feisar.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/diffuse.jpg",
+     "size": 294683,
+     "label": "diffuse.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "normal",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/normal.jpg",
+     "size": 314506,
+     "label": "normal.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/specular.jpg",
+     "size": 335448,
+     "label": "specular.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-booster",
+   "label": "Ship booster",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/booster/booster.js",
+   "tags": [
+    "vfx",
+    "spaceship",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/booster/booster.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. Engine flame mesh attached to the ship + its glow sprite.",
+     "size": 451087,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/booster/booster.js",
+   "other_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/booster/booster.png",
+     "size": 428605,
+     "label": "booster.png"
+    },
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/ships/feisar/booster/boostersprite.jpg",
+     "size": 16055,
+     "label": "boostersprite.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-track",
+   "label": "Cityscape track",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/track.js",
+   "tags": [
+    "level",
+    "track",
+    "racing",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/tracks/cityscape/track.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. The race track. collision.png / height.png in the same folder are gameplay analyser maps (not included).",
+     "size": 2225921,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/track.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/diffuse.jpg",
+     "size": 394118,
+     "label": "diffuse.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "normal",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/normal.jpg",
+     "size": 648304,
+     "label": "normal.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/specular.jpg",
+     "size": 444304,
+     "label": "specular.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-scrapers1",
+   "label": "Cityscape skyscrapers 1",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/scrapers1.js",
+   "tags": [
+    "building",
+    "city",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/tracks/cityscape/scrapers1.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. Background towers; also use the dawnclouds cube map as reflection.",
+     "size": 525728,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/scrapers1.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers1/diffuse.jpg",
+     "size": 87923,
+     "label": "diffuse.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "normal",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers1/normal.jpg",
+     "size": 112111,
+     "label": "normal.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers1/specular.jpg",
+     "size": 315830,
+     "label": "specular.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-scrapers2",
+   "label": "Cityscape skyscrapers 2",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/scrapers2.js",
+   "tags": [
+    "building",
+    "city",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/tracks/cityscape/scrapers2.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. ",
+     "size": 397542,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/scrapers2.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers2/diffuse.jpg",
+     "size": 120659,
+     "label": "diffuse.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "normal",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers2/normal.jpg",
+     "size": 59219,
+     "label": "normal.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/scrapers2/specular.jpg",
+     "size": 207975,
+     "label": "specular.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-start",
+   "label": "Start gate",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/start.js",
+   "tags": [
+    "track",
+    "racing",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/tracks/cityscape/start.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. ",
+     "size": 278820,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/start.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/start/diffuse.jpg",
+     "size": 75560,
+     "label": "diffuse.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "normal",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/start/normal.jpg",
+     "size": 111293,
+     "label": "normal.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/start/specular.jpg",
+     "size": 80452,
+     "label": "specular.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-startbanner",
+   "label": "Start banner",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/startbanner.js",
+   "tags": [
+    "track",
+    "sign",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/tracks/cityscape/startbanner.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. ",
+     "size": 33952,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/startbanner.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/tracks/cityscape/start/start.jpg",
+     "size": 32273,
+     "label": "start.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-base-base",
+   "label": "Bonus pad base",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/bonus/base/base.js",
+   "tags": [
+    "track",
+    "pickup",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/bonus/base/base.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. ",
+     "size": 275211,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/bonus/base/base.js",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/bonus/base/diffuse.jpg",
+     "size": 102448,
+     "label": "diffuse.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "normal",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/bonus/base/normal.jpg",
+     "size": 48284,
+     "label": "normal.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "specular",
+     "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/bonus/base/specular.jpg",
+     "size": 112338,
+     "label": "specular.jpg"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-speed",
+   "label": "Speed bonus pads",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/bonus/speed.js",
+   "tags": [
+    "track",
+    "pickup",
+    "sci-fi"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "CC-BY-NC-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Relicensed to MIT in 2015 (commit \"Update license to MIT\"); the model JSON files and textures carry no own header, so MIT applies. Old CC BY-NC 3.0 headers remain only in .js code files."
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "geometries/tracks/cityscape/bonus/speed.js",
+     "notes": "three.js legacy JSON model (formatVersion 3.1, OBJConverter); needs a converter to glTF for the catalog. Repo ships two texture sets: textures/ (low quality) and textures.full/ (high, used on desktop mid/high quality); files list the full ones, the low ones are at the same path under textures/. Untextured (MeshBasicMaterial colour).",
+     "size": 15257
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/geometries/tracks/cityscape/bonus/speed.js"
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl-dawnclouds",
+   "label": "Dawn clouds skybox",
+   "kind": "environment",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "http://bkcore.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/skybox/dawnclouds/px.jpg",
+   "tags": [
+    "skybox",
+    "cubemap",
+    "sky",
+    "clouds"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/README.md",
+       "says": "Unless specified in the file, HexGL's code and resources are now licensed under the *MIT License*."
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/LICENSE",
+       "says": "The MIT License (MIT) Copyright (c) 2015 Thibaut Despoulain"
+      },
+      {
+       "url": "https://github.com/BKcore/HexGL/blob/master/bkcore/hexgl/tracks/Cityscape.js",
+       "says": "@license This work is licensed under the Creative Commons Attribution-NonCommercial 3.0 Unported License (old header left in the JS code files)"
+      }
+     ],
+     "note": "Repo-wide MIT statement; the skybox origin is not credited anywhere (could be a third-party skybox).. evidence: the repo's own licence statement (the research's evidence for this asset was lost)"
+    },
+    "page": "bkcore/hexgl",
+    "inventory": {
+     "verdict": "copy",
+     "path": "textures.full/skybox/dawnclouds/px.jpg",
+     "notes": "6-face cube map (px,nx,py,ny,pz,nz .jpg) used as sky and reflection env. Origin not credited; flag for a check.",
+     "size": 301080,
+     "files": 6
+    }
+   },
+   "url": "https://raw.githubusercontent.com/BKcore/HexGL/master/textures.full/skybox/dawnclouds/px.jpg",
+   "wip": "a cube map of six images: the viewer shows one of them",
+   "files": [
+    "nx.jpg",
+    "py.jpg",
+    "ny.jpg",
+    "pz.jpg",
+    "nz.jpg"
+   ]
+  }
+ ]
+}

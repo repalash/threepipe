@@ -1,0 +1,94 @@
+{
+ "about": "The assets of threepipe-device-mockup (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "device-mockup-tabletop_macbook_iphone",
+   "label": "Tabletop MacBook Pro and iPhone 15 Pro Max (device mockup scene)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "polyman Studio",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://sketchfab.com/Polyman_3D"
+    },
+    {
+     "name": "timblewee",
+     "role": "original",
+     "kind": "person",
+     "url": "https://sketchfab.com/timblewee"
+    },
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe-device-mockup-codrops/master/public/models/tabletop_macbook_iphone.glb",
+   "tags": [
+    "device",
+    "mockup",
+    "laptop",
+    "phone",
+    "scene",
+    "draco"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/apple-iphone-15-pro-max-black"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0",
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe-device-mockup-codrops/blob/master/src/main.ts",
+       "says": "Includes Models from Sketchfab by timblewee and polyman Studio and HDR from polyhaven/threejs.org"
+      },
+      {
+       "url": "https://api.sketchfab.com/v3/models/df17520841214c1792fb8a44c6783ee7",
+       "says": "Apple iPhone 15 Pro Max Black, polyman Studio, CC Attribution"
+      },
+      {
+       "url": "https://api.sketchfab.com/v3/models/efab224280fd4c3993c808107f7c0b38",
+       "says": "Macbook Pro 13 inch 2020, timblewee, CC Attribution"
+      },
+      {
+       "url": "https://github.com/repalash/threepipe-device-mockup-codrops/blob/master/LICENSE",
+       "says": "MIT License, Copyright (c) 2024 repalash"
+      }
+     ],
+     "note": "both models CC BY 4.0 (credit needed); the scene assembly (table, ground material, viewer config) is repalash's, MIT. Apple trademarks."
+    },
+    "project": "threepipe-device-mockup-codrops",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/apple-iphone-15-pro-max-black-df17520841214c1792fb8a44c6783ee7",
+     "maker": "polyman Studio",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/tabletop_macbook_iphone.glb",
+     "notes": "One GLB (not LFS), glTF-Transform v3.2.1, KHR_draco_mesh_compression, 36 embedded images, embedded threepipe viewer config (WEBGI_viewer) with the env map as a URL to threejs.org venice_sunset_1k.hdr. Both Sketchfab models in one scene: needs both credits. Site: codrops tutorial https://tympanus.net/codrops/?p=79929, codepen https://codepen.io/repalash/full/ExBXvby. Repo pushed 2024-08-07.",
+     "size": 12374696
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe-device-mockup-codrops/master/public/models/tabletop_macbook_iphone.glb"
+  }
+ ]
+}

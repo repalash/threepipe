@@ -1,0 +1,102 @@
+{
+ "about": "The assets of slowchaz-eyrie (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "slowchaz",
+   "name": "eyrie-ember-scout-runtime",
+   "label": "Ember Scout (Meshy character)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@slowchaz",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/slowchaz"
+    },
+    {
+     "name": "Meshy",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.meshy.ai"
+    }
+   ],
+   "source_url": "https://playeyrie.com/characters/meshy-ember-scout/ember-scout-runtime.glb",
+   "tags": [
+    "character",
+    "rigged",
+    "animated",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://playeyrie.com/assets/index-CPN4ezOR.js",
+       "says": "path \"/characters/meshy-ember-scout/\", errors like \"Missing Meshy clip\""
+      },
+      {
+       "url": "https://www.meshy.ai/terms-of-use",
+       "says": "free plan outputs available \"under the Creative Commons Attribution 4.0 International License\"; paid plan customers \"own their Customer Output\""
+      }
+     ],
+     "note": "Generated with Meshy; which plan the author used is unknown, so CC-BY-4.0 (free plan) or author-owned (paid). The site states no licence."
+    },
+    "page": "slowchaz/eyrie",
+    "inventory": {
+     "verdict": "link",
+     "path": "characters/meshy-ember-scout/ember-scout-runtime.glb",
+     "notes": "Rigged, animated character GLB (glTF-Transform v4.3.0, clips incl. \"idle\", procedural gait) with 4 skin variants as separate base-color textures listed in variants.json (default sandsworn-dusk). The rest of the world is procedural.",
+     "size": 11096180,
+     "files": 6
+    }
+   },
+   "url": "https://playeyrie.com/characters/meshy-ember-scout/ember-scout-runtime.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 11096180,
+   "alt_files": [
+    {
+     "format": "jpg",
+     "url": "https://playeyrie.com/characters/meshy-ember-scout/variants/sandsworn-dawn.jpg",
+     "size": 2076638,
+     "label": "sandsworn-dawn.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "sandsworn-dusk",
+     "url": "https://playeyrie.com/characters/meshy-ember-scout/variants/sandsworn-dusk.jpg",
+     "size": 2056673,
+     "label": "sandsworn-dusk.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "sandsworn-sentinel",
+     "url": "https://playeyrie.com/characters/meshy-ember-scout/variants/sandsworn-sentinel.jpg",
+     "size": 1989581,
+     "label": "sandsworn-sentinel.jpg"
+    },
+    {
+     "format": "png",
+     "url": "https://playeyrie.com/characters/meshy-ember-scout/variants/sandsworn-ember.png",
+     "size": 3229735,
+     "label": "sandsworn-ember.png"
+    },
+    {
+     "format": "json",
+     "url": "https://playeyrie.com/characters/meshy-ember-scout/variants.json",
+     "size": 657,
+     "label": "variants.json"
+    }
+   ]
+  }
+ ]
+}

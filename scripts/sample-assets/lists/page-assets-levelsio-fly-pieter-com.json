@@ -1,0 +1,105 @@
+{
+ "about": "The assets of levelsio-fly-pieter-com (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "levelsio",
+   "name": "fly-fly_mars",
+   "label": "Mars planet texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pieter Levels (@levelsio)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/levelsio"
+    }
+   ],
+   "source_url": "https://fly.pieter.com/assets/fly_mars.jpg",
+   "tags": [
+    "planet",
+    "equirectangular",
+    "space"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://fly.pieter.com/",
+       "says": "loaded with THREE.TextureLoader onto a sphere; no credit or licence on the page"
+      }
+     ],
+     "note": "Origin not credited. Compared against the catalog copies of Solar System Scope 2k_mars/2k_jupiter (CC-BY-4.0): NOT the same image (mean abs diff ~25-40/255 at 512x256, also mirrored), so no existing_key."
+    },
+    "page": "levelsio/fly-pieter-com",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/fly_mars.jpg",
+     "notes": "Equirect planet map 2048x1024, mapped on a sphere (texture.repeat.x=-1). Everything else in the game (planes, balloons, terrain, buildings) is procedural THREE geometry inline in the 494 KB HTML.",
+     "size": 671850
+    }
+   },
+   "url": "https://fly.pieter.com/assets/fly_mars.jpg",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 671850
+  },
+  {
+   "source": "levelsio",
+   "name": "fly-fly_jupiter",
+   "label": "Jupiter planet texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Pieter Levels (@levelsio)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/levelsio"
+    }
+   ],
+   "source_url": "https://fly.pieter.com/assets/fly_jupiter.jpg",
+   "tags": [
+    "planet",
+    "equirectangular",
+    "space"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://fly.pieter.com/",
+       "says": "loaded with THREE.TextureLoader onto a sphere; no credit or licence on the page"
+      }
+     ],
+     "note": "Origin not credited. Compared against the catalog copies of Solar System Scope 2k_mars/2k_jupiter (CC-BY-4.0): NOT the same image (mean abs diff ~25-40/255 at 512x256, also mirrored), so no existing_key."
+    },
+    "page": "levelsio/fly-pieter-com",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/fly_jupiter.jpg",
+     "notes": "Equirect planet map 4096x2048, mapped on a sphere (texture.repeat.x=-1). Everything else in the game (planes, balloons, terrain, buildings) is procedural THREE geometry inline in the 494 KB HTML.",
+     "size": 926013
+    }
+   },
+   "url": "https://fly.pieter.com/assets/fly_jupiter.jpg",
+   "link": true,
+   "fetch": false,
+   "format": "jpg",
+   "size": 926013
+  }
+ ]
+}

@@ -1,0 +1,1128 @@
+{
+ "about": "The assets of threepipe-peaks (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "peaks-jeep",
+   "label": "Peaks jeep",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "vehicle",
+    "procedural",
+    "game",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; built from three.js primitives in code. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Built in code at runtime (threepipe-webgi cd67aea (private repo) examples/peaks/vehicle/jeep.ts (JEEP_DESIGN)): no file exists. A catalog row needs an export (GLB) or a generator module (tpgen) first."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/vehicle/jeep.ts",
+      "function": "buildCar(viewer, JEEP_DESIGN) (body: jeepBody, wheels: wheelGeometry)",
+      "params": {
+       "chassis": {
+        "x": 0.0000050954645679709976,
+        "y": 0.6523249017185334,
+        "angle": -0.000032205249979955383
+       },
+       "bones": 21,
+       "settleSeconds": 3,
+       "design": {
+        "id": "jeep",
+        "name": "Jeep",
+        "blurb": "The all-rounder",
+        "paint": "#b8321c",
+        "rim": null,
+        "width": 1.38,
+        "track": 0.8,
+        "tyreWidth": 0.3,
+        "body": "jeepBody",
+        "config": "Jeep",
+        "wheels": [
+         {
+          "anchor": [
+           -1.15,
+           -0.3
+          ],
+          "radius": 0.42
+         },
+         {
+          "anchor": [
+           1.15,
+           -0.3
+          ],
+          "radius": 0.42
+         }
+        ]
+       }
+      }
+     },
+     "notes": [
+      "A skinned mesh per material on the car's 21-bone rig (0 body, 1-2 wheels, 3 torso, 4 head, 5-12 suspension arms/shocks/rods/coils, 13-20 the driver's limbs), bound with identity inverse bind matrices; the bones are posed as the game's update() poses them from the physics sim settled 3 s on flat ground, so the wheels can turn about their bone's z.",
+      "The driver (helmet, shades, limbs placed by the game's two-bone IK) is part of the model, as in the game.",
+      "Forward is +x, up +y, the car's width along z (the game is a side-scroller in the xy plane); the chassis is over x = 0 and the tyres stand on y = 0.",
+      "Vertex-coloured PhysicalMaterials (the game's shared palette: one material per kind, the colours in COLOR_0) export as they are; envMapIntensity 1.6 of the paint and metal materials is not in glTF.",
+      "Not in the file: the motion vectors of the skinned parts (render/skinvel.ts, a velocity-buffer shader patch), the lamps' lights and glow (render/lights.ts), exhaust smoke and dust."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/46f3900f30cb05be/peaks-jeep.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/vehicle/jeep.ts buildCar(viewer, JEEP_DESIGN) (body: jeepBody, wheels: wheelGeometry) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-monster-truck",
+   "label": "Peaks monster truck",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "vehicle",
+    "procedural",
+    "game",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; built from three.js primitives in code. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Built in code at runtime (threepipe-webgi cd67aea (private repo) examples/peaks/vehicle/designs.ts monsterBody): no file exists. A catalog row needs an export (GLB) or a generator module (tpgen) first."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/vehicle/designs.ts",
+      "function": "buildCar(viewer, MONSTER_DESIGN) (body: monsterBody)",
+      "params": {
+       "chassis": {
+        "x": 0.0011069686262043937,
+        "y": 1.0905952753264916,
+        "angle": -0.0010373311831991259
+       },
+       "bones": 21,
+       "settleSeconds": 3,
+       "design": {
+        "id": "monster",
+        "name": "Monster truck",
+        "blurb": "Huge wheels, 4x4, heavy in the air",
+        "paint": "#2f6fd6",
+        "rim": null,
+        "width": 1.6,
+        "track": 0.95,
+        "tyreWidth": 0.55,
+        "body": "monsterBody",
+        "config": "Monster truck",
+        "wheels": [
+         {
+          "anchor": [
+           -1.3,
+           -0.5
+          ],
+          "radius": 0.72
+         },
+         {
+          "anchor": [
+           1.3,
+           -0.5
+          ],
+          "radius": 0.72
+         }
+        ]
+       }
+      }
+     },
+     "notes": [
+      "A skinned mesh per material on the car's 21-bone rig (0 body, 1-2 wheels, 3 torso, 4 head, 5-12 suspension arms/shocks/rods/coils, 13-20 the driver's limbs), bound with identity inverse bind matrices; the bones are posed as the game's update() poses them from the physics sim settled 3 s on flat ground, so the wheels can turn about their bone's z.",
+      "The driver (helmet, shades, limbs placed by the game's two-bone IK) is part of the model, as in the game.",
+      "Forward is +x, up +y, the car's width along z (the game is a side-scroller in the xy plane); the chassis is over x = 0 and the tyres stand on y = 0.",
+      "Vertex-coloured PhysicalMaterials (the game's shared palette: one material per kind, the colours in COLOR_0) export as they are; envMapIntensity 1.6 of the paint and metal materials is not in glTF.",
+      "Not in the file: the motion vectors of the skinned parts (render/skinvel.ts, a velocity-buffer shader patch), the lamps' lights and glow (render/lights.ts), exhaust smoke and dust."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/8232b0c8e6157fdd/peaks-monster-truck.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/vehicle/designs.ts buildCar(viewer, MONSTER_DESIGN) (body: monsterBody) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-dune-buggy",
+   "label": "Peaks dune buggy",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "vehicle",
+    "procedural",
+    "game",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; built from three.js primitives in code. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Built in code at runtime (threepipe-webgi cd67aea (private repo) examples/peaks/vehicle/designs.ts (BUGGY)): no file exists. A catalog row needs an export (GLB) or a generator module (tpgen) first."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/vehicle/designs.ts",
+      "function": "buildCar(viewer, BUGGY_DESIGN) (body: buggyBody)",
+      "params": {
+       "chassis": {
+        "x": 0.006181716448352085,
+        "y": 0.5147705463182101,
+        "angle": -0.011178933528662529
+       },
+       "bones": 21,
+       "settleSeconds": 3,
+       "design": {
+        "id": "buggy",
+        "name": "Dune buggy",
+        "blurb": "Light and fast, flips in a blink",
+        "paint": "#f0b419",
+        "rim": null,
+        "width": 1.2,
+        "track": 0.82,
+        "tyreWidth": 0.34,
+        "body": "buggyBody",
+        "config": "Dune buggy",
+        "wheels": [
+         {
+          "anchor": [
+           -1,
+           -0.26
+          ],
+          "radius": 0.4
+         },
+         {
+          "anchor": [
+           1.05,
+           -0.28
+          ],
+          "radius": 0.36
+         }
+        ]
+       }
+      }
+     },
+     "notes": [
+      "A skinned mesh per material on the car's 21-bone rig (0 body, 1-2 wheels, 3 torso, 4 head, 5-12 suspension arms/shocks/rods/coils, 13-20 the driver's limbs), bound with identity inverse bind matrices; the bones are posed as the game's update() poses them from the physics sim settled 3 s on flat ground, so the wheels can turn about their bone's z.",
+      "The driver (helmet, shades, limbs placed by the game's two-bone IK) is part of the model, as in the game.",
+      "Forward is +x, up +y, the car's width along z (the game is a side-scroller in the xy plane); the chassis is over x = 0 and the tyres stand on y = 0.",
+      "Vertex-coloured PhysicalMaterials (the game's shared palette: one material per kind, the colours in COLOR_0) export as they are; envMapIntensity 1.6 of the paint and metal materials is not in glTF.",
+      "Not in the file: the motion vectors of the skinned parts (render/skinvel.ts, a velocity-buffer shader patch), the lamps' lights and glow (render/lights.ts), exhaust smoke and dust."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/362e552af91bfffb/peaks-dune-buggy.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/vehicle/designs.ts buildCar(viewer, BUGGY_DESIGN) (body: buggyBody) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-tractor",
+   "label": "Peaks tractor",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "vehicle",
+    "procedural",
+    "game",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; built from three.js primitives in code. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Built in code at runtime (threepipe-webgi cd67aea (private repo) examples/peaks/vehicle/designs.ts (TRACTOR)): no file exists. A catalog row needs an export (GLB) or a generator module (tpgen) first."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/vehicle/designs.ts",
+      "function": "buildCar(viewer, TRACTOR_DESIGN) (body: tractorBody)",
+      "params": {
+       "chassis": {
+        "x": 0.021623779573611862,
+        "y": 0.7719619732445662,
+        "angle": -0.1047386968685487
+       },
+       "bones": 21,
+       "settleSeconds": 3,
+       "design": {
+        "id": "tractor",
+        "name": "Tractor",
+        "blurb": "Climbs anything, slowly; sips diesel",
+        "paint": "#3a8a2e",
+        "rim": "#f2c21b",
+        "width": 0.8,
+        "track": 0.72,
+        "tyreWidth": 0.44,
+        "body": "tractorBody",
+        "config": "Tractor",
+        "wheels": [
+         {
+          "anchor": [
+           -0.85,
+           -0.18
+          ],
+          "radius": 0.72
+         },
+         {
+          "anchor": [
+           1.25,
+           -0.34
+          ],
+          "radius": 0.38
+         }
+        ]
+       }
+      }
+     },
+     "notes": [
+      "A skinned mesh per material on the car's 21-bone rig (0 body, 1-2 wheels, 3 torso, 4 head, 5-12 suspension arms/shocks/rods/coils, 13-20 the driver's limbs), bound with identity inverse bind matrices; the bones are posed as the game's update() poses them from the physics sim settled 3 s on flat ground, so the wheels can turn about their bone's z.",
+      "The driver (helmet, shades, limbs placed by the game's two-bone IK) is part of the model, as in the game.",
+      "Forward is +x, up +y, the car's width along z (the game is a side-scroller in the xy plane); the chassis is over x = 0 and the tyres stand on y = 0.",
+      "Vertex-coloured PhysicalMaterials (the game's shared palette: one material per kind, the colours in COLOR_0) export as they are; envMapIntensity 1.6 of the paint and metal materials is not in glTF.",
+      "Not in the file: the motion vectors of the skinned parts (render/skinvel.ts, a velocity-buffer shader patch), the lamps' lights and glow (render/lights.ts), exhaust smoke and dust."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/308bb12761130734/peaks-tractor.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/vehicle/designs.ts buildCar(viewer, TRACTOR_DESIGN) (body: tractorBody) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-barn-and-silo",
+   "label": "Peaks barn and silo",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "building",
+    "farm",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../ssgi-demo/worlds/tiles/farm/props barn(), silo() (farm landmark 'Barn and silo')); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/biomes/farm.ts (landmark \"Barn and silo\"); examples/ssgi-demo/worlds/tiles/farm/props.ts",
+      "function": "farm landmark make(viewer): barn(m, set) + silo(m, set, beams) on the farm materials (tiles/farm/materials.ts)",
+      "params": {
+       "biome": "farm",
+       "landmark": "Barn and silo",
+       "placementScale": 1.1,
+       "report": {
+        "triangles": 13936,
+        "uniqueTriangles": 10156,
+        "meshes": 36,
+        "instancedMeshes": 2,
+        "materials": 8,
+        "textured": [],
+        "texturedColoured": [],
+        "baked": [
+         "Barn red",
+         "White trim",
+         "Roof sheets",
+         "Barn glass",
+         "Barn interior",
+         "Farm timber",
+         "Farm steel",
+         "Silo staves"
+        ],
+        "bakeFallback": [],
+        "excluded": {},
+        "environment": "sky",
+        "lights": [],
+        "droppedLights": [],
+        "bounds": {
+         "min": [
+          -4.220623033844261,
+          -0.07499999552965164,
+          -7.300000190734863
+         ],
+         "max": [
+          9.900000095367432,
+          12.399999618530273,
+          7.300000190734863
+         ]
+        },
+        "bakeMs": 3917
+       }
+      }
+     },
+     "notes": [
+      "Exported with the worlds' GLB exporter (ssgi-demo worlds/kit/exportScene.ts exportSceneGLB, viewerConfig off): the procedural surface shaders (kit/surface.ts on Poly Haven scans, triplanar in world space) are baked into COLOR_0 at the vertices on standard materials, so the finer patterns (boards, rust streaks, corrugation, grain) are lost; roughness and metalness are the materials' flat values.",
+      "Repeated beams stay GPU-instanced (EXT_mesh_gpu_instancing, a required extension; the baked colour of an instanced mesh is its first instance's).",
+      "Built at scale 1 (metres); the game places it scaled by the landmark's placementScale (in info)."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/e59f792f6419b040/peaks-barn-and-silo.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/biomes/farm.ts (landmark \"Barn and silo\"); examples/ssgi-demo/worlds/tiles/farm/props.ts farm landmark make(viewer): barn(m, set) + silo(m, set, beams) on the farm materials (tiles/farm/materials.ts) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-mine-headframe",
+   "label": "Peaks mine headframe",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "building",
+    "industrial",
+    "mine",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../ssgi-demo/worlds/tiles/mine/props headframe() (mine landmark 'Headframe')); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/biomes/mine.ts (landmark \"Headframe\"); examples/ssgi-demo/worlds/tiles/mine/props.ts",
+      "function": "mine landmark make(viewer): headframe(m, beams, set, origin, 10.5, hoist) with a spoil heap and an ore heap (heapGeometry)",
+      "params": {
+       "biome": "mine",
+       "landmark": "Headframe",
+       "placementScale": 1.1,
+       "report": {
+        "triangles": 9672,
+        "uniqueTriangles": 7296,
+        "meshes": 20,
+        "instancedMeshes": 14,
+        "materials": 8,
+        "textured": [],
+        "texturedColoured": [],
+        "baked": [
+         "Mine posts",
+         "Mine beams",
+         "Mine steel",
+         "Mine planks",
+         "Mine red",
+         "Hoist cable",
+         "Spoil",
+         "Ore"
+        ],
+        "bakeFallback": [],
+        "excluded": {},
+        "environment": "sky",
+        "lights": [],
+        "droppedLights": [],
+        "bounds": {
+         "min": [
+          -5.83233642578125,
+          -2.200000047683716,
+          -8.465295791625977
+         ],
+         "max": [
+          11.709480285644531,
+          12.28499984741211,
+          3.7954232692718506
+         ]
+        },
+        "bakeMs": 3883
+       }
+      }
+     },
+     "notes": [
+      "Exported with the worlds' GLB exporter (ssgi-demo worlds/kit/exportScene.ts exportSceneGLB, viewerConfig off): the procedural surface shaders (kit/surface.ts on Poly Haven scans, triplanar in world space) are baked into COLOR_0 at the vertices on standard materials, so the finer patterns (boards, rust streaks, corrugation, grain) are lost; roughness and metalness are the materials' flat values.",
+      "Repeated beams stay GPU-instanced (EXT_mesh_gpu_instancing, a required extension; the baked colour of an instanced mesh is its first instance's).",
+      "Built at scale 1 (metres); the game places it scaled by the landmark's placementScale (in info)."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/5306c689d061597e/peaks-mine-headframe.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/biomes/mine.ts (landmark \"Headframe\"); examples/ssgi-demo/worlds/tiles/mine/props.ts mine landmark make(viewer): headframe(m, beams, set, origin, 10.5, hoist) with a spoil heap and an ore heap (heapGeometry) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-oil-storage-tank",
+   "label": "Peaks oil storage tank",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "industrial",
+    "oilfield",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../ssgi-demo/worlds/tiles/oilfield/props storageTank() (oilfield landmark 'Tank')); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/biomes/oilfield.ts (landmark \"Tank\"); examples/ssgi-demo/worlds/tiles/oilfield/props.ts",
+      "function": "oilfield landmark make(viewer): storageTank(oilMaterials, 4.5, 6) with its stair and rails",
+      "params": {
+       "biome": "oilfield",
+       "landmark": "Tank",
+       "placementScale": 1.2,
+       "report": {
+        "triangles": 10904,
+        "uniqueTriangles": 5396,
+        "meshes": 14,
+        "instancedMeshes": 3,
+        "materials": 4,
+        "textured": [],
+        "texturedColoured": [],
+        "baked": [
+         "Tank paint",
+         "Concrete",
+         "Rusted steel",
+         "Pipe green"
+        ],
+        "bakeFallback": [],
+        "excluded": {},
+        "environment": "sky",
+        "lights": [],
+        "droppedLights": [],
+        "bounds": {
+         "min": [
+          -5.371809959411621,
+          -0.10000000596046447,
+          -4.849999904632568
+         ],
+         "max": [
+          5.371959686279297,
+          7.072000026702881,
+          5.500000023841858
+         ]
+        },
+        "bakeMs": 2493
+       }
+      }
+     },
+     "notes": [
+      "Exported with the worlds' GLB exporter (ssgi-demo worlds/kit/exportScene.ts exportSceneGLB, viewerConfig off): the procedural surface shaders (kit/surface.ts on Poly Haven scans, triplanar in world space) are baked into COLOR_0 at the vertices on standard materials, so the finer patterns (boards, rust streaks, corrugation, grain) are lost; roughness and metalness are the materials' flat values.",
+      "Repeated beams stay GPU-instanced (EXT_mesh_gpu_instancing, a required extension; the baked colour of an instanced mesh is its first instance's).",
+      "Built at scale 1 (metres); the game places it scaled by the landmark's placementScale (in info)."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/8a7b8e611f3f3d70/peaks-oil-storage-tank.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/biomes/oilfield.ts (landmark \"Tank\"); examples/ssgi-demo/worlds/tiles/oilfield/props.ts oilfield landmark make(viewer): storageTank(oilMaterials, 4.5, 6) with its stair and rails at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-stylised-trees",
+   "label": "Peaks stylised trees (round, pine, birch, cactus, acacia, cypress, dead snag)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "tree",
+    "stylised",
+    "set",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../peaks render/trees.ts stylTree() near-track trees); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/render/trees.ts",
+      "function": "stylTree(kind, colours) of the biomes' scatter (treeGeometry, treeMaterial)",
+      "params": {
+       "trees": [
+        {
+         "biome": "countryside",
+         "asset": "oak",
+         "kind": "round",
+         "scale": 10,
+         "scaleRange": [
+          8,
+          12
+         ]
+        },
+        {
+         "biome": "countryside",
+         "asset": "pine",
+         "kind": "pine",
+         "scale": 11,
+         "scaleRange": [
+          9,
+          13
+         ]
+        },
+        {
+         "biome": "autumn",
+         "asset": "birch",
+         "kind": "birch",
+         "scale": 12,
+         "scaleRange": [
+          10,
+          14
+         ]
+        },
+        {
+         "biome": "desert",
+         "asset": "saguaro",
+         "kind": "cactus",
+         "scale": 5.2,
+         "scaleRange": [
+          4.2,
+          6.2
+         ]
+        },
+        {
+         "biome": "savanna",
+         "asset": "acacia",
+         "kind": "acacia",
+         "scale": 7.5,
+         "scaleRange": [
+          6,
+          9
+         ]
+        },
+        {
+         "biome": "bayou",
+         "asset": "cypress",
+         "kind": "cypress",
+         "scale": 12,
+         "scaleRange": [
+          10,
+          14
+         ]
+        },
+        {
+         "biome": "volcano",
+         "asset": "snag",
+         "kind": "dead",
+         "scale": 5.5,
+         "scaleRange": [
+          4,
+          7
+         ]
+        }
+       ]
+      }
+     },
+     "notes": [
+      "Seven nodes side by side, one per kind: round (countryside oak), pine (countryside pine), birch (autumn), cactus (desert saguaro), acacia (savanna), cypress (bayou), dead snag (volcano), each with its biome's colours and seed. Poplar, the eighth kind of treeGeometry, is used by no biome (scatter or backdrop) and is not in the set.",
+      "The builder makes a tree 1 m tall; each node is scaled to the middle of its scatter's scale range (in info), the size the game shows by the road.",
+      "Vertex-coloured PhysicalMaterials (the game's shared palette: one material per kind, the colours in COLOR_0) export as they are (one \"Stylised tree\" material).",
+      "In the game the trees are GPU-instanced per chunk; here each is one plain mesh."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/d07246cdb6ec296a/peaks-stylised-trees.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/render/trees.ts stylTree(kind, colours) of the biomes' scatter (treeGeometry, treeMaterial) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-plank-bridge",
+   "label": "Peaks plank bridge",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "bridge",
+    "wood",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../peaks render/bridge.ts + physics/bridge.ts); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/render/bridge.ts, examples/peaks/physics/bridge.ts",
+      "function": "new BridgeView(viewer).update(sim) over a Bridge(world, 0, 0, 12, 0, BRIDGE) of the sim, settled 3 s",
+      "params": {
+       "span": 12,
+       "planks": 12,
+       "posts": 4,
+       "options": {
+        "plank": 1,
+        "thickness": 0.16,
+        "mass": 18,
+        "sag": 0.025,
+        "friction": 0.9
+       },
+       "settleSeconds": 3
+      }
+     },
+     "notes": [
+      "A 12 m bridge (the middle of the endless track's 9-15 m ravines), its planks hanging where the physics left them after 3 s.",
+      "The game draws the planks and posts as two instanced meshes with per-instance colour (wood variation); here each plank and post is a node of its own with that colour multiplied into COLOR_0 (the same look), so a plank can be moved.",
+      "Vertex-coloured PhysicalMaterials (the game's shared palette: one material per kind, the colours in COLOR_0) export as they are.",
+      "Not in the file: the stream and boulders the game puts in the ravine under it (render/stream.ts)."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/db15bdf237369c05/peaks-plank-bridge.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/render/bridge.ts, examples/peaks/physics/bridge.ts new BridgeView(viewer).update(sim) over a Bridge(world, 0, 0, 12, 0, BRIDGE) of the sim, settled 3 s at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-fences-hay-rocks-rails",
+   "label": "Peaks fences, hay bales, rock stacks, mine rails",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "prop",
+    "set",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../peaks biomes/detail.ts fence(), hayBales(), rockStacks(), mineRails()); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/biomes/countryside.ts (fence, hayBales), examples/peaks/biomes/common.ts (rockStacks, mineRails)",
+      "function": "the farm and mine biomes' chunk props run as render/ground.ts runs them (rand = rng(i * 911 + 3)), on flat ground",
+      "params": {
+       "farmChunk": 1,
+       "mineChunk": 4,
+       "chunk": 40
+      }
+     },
+     "notes": [
+      "The research pass named biomes/detail.ts for these: fence() and hayBales() are in biomes/countryside.ts, rockStacks() and mineRails() in biomes/common.ts (detail.ts is groundDetail: pebbles, face stones, roots).",
+      "Four rows along z, each one chunk (40 m) of the game: Fence and Hay bales from the first farm chunk with both, Mine rails (with an ore cart) and Rock stacks from the first mine chunk with both (chunk numbers in info).",
+      "On flat ground (the game follows the terrain under each post, sleeper and bale).",
+      "Kept as the builders make them: the palette's matte and metal materials, the rocks with a material each. The game then merges a chunk's props into one mesh on one two-sided vertex-coloured \"Props\" material (roughness 0.8, render/ground.ts mergeProps), so in the game the rails are not metallic."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/47d7ad8e7cc4bf19/peaks-fences-hay-rocks-rails.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/biomes/countryside.ts (fence, hayBales), examples/peaks/biomes/common.ts (rockStacks, mineRails) the farm and mine biomes' chunk props run as render/ground.ts runs them (rand = rng(i * 911 + 3)), on flat ground at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks-coin-and-fuel-can",
+   "label": "Peaks coin and fuel can",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "pickup",
+    "game",
+    "procedural",
+    "exported"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      }
+     ],
+     "note": "own work; the props library rows of the same tiles are CC-BY-4.0 in the catalog, Palash's rule says MIT: pick one. owner's decision 2026-12-25: MIT for all his works"
+    },
+    "page": "threepipe/peaks",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Code-built (threepipe-webgi cd67aea (private repo) examples/peaks/../peaks render/items3d.ts (coinGeometry, fuelCan)); no file. Not in the catalog (searched source=threepipe for barn, silo, headframe, tank, snag). Needs an export or a generator."
+    },
+    "export": {
+     "source": {
+      "repo": "repalash/threepipe-webgi",
+      "private": true,
+      "commit": "1aa8f002833cbeb467bae4501c0ee87342e8d989",
+      "dirty": false,
+      "file": "examples/peaks/render/items3d.ts",
+      "function": "new ItemsView(viewer, items, profile) (coinGeometry, fuelCan: module-private, built by the constructor)",
+      "params": {
+       "coinValues": [
+        5,
+        25,
+        100,
+        500
+       ],
+       "coinSizes": [
+        0.3,
+        0.34,
+        0.38,
+        0.48
+       ],
+       "canScale": 1.15
+      }
+     },
+     "notes": [
+      "Four coins (values 5, 25, 100, 500: the size and gold shade of each, as ItemsView sets them) facing +z on their rims, and the red jerry can at the game's scale 1.15.",
+      "The game draws them as instanced meshes with instance colours (coins) and spins the coins; here each is a node of its own with the colour multiplied into COLOR_0 on a vertex-coloured copy of the \"Coins\" material.",
+      "Coins: a metallic clear-coated PhysicalMaterial (clearcoat exports as KHR_materials_clearcoat); envMapIntensity 2.2 is not in glTF. Not in the file: the pick-up sparkles, the checkpoint flags and the finish gate."
+     ]
+    }
+   },
+   "url": "https://files.threepipe.org/a/f0269e860b12b258/peaks-coin-and-fuel-can.glb",
+   "link": true,
+   "changes": "exported to GLB from the game's code (examples/peaks/render/items3d.ts new ItemsView(viewer, items, profile) (coinGeometry, fuelCan: module-private, built by the constructor) at 1aa8f002833cbeb467bae4501c0ee87342e8d989)"
+  }
+ ]
+}

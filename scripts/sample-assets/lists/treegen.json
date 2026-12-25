@@ -1,0 +1,22 @@
+{
+ "about": "TreeGen Studio's presets (ProcThreeTree by SamG-Coder, MIT; threejs-tree-gen 2.22.0): trees, shrubs, flowers, grasses, crops, ferns, rocks and scenery, one row per preset with its GLB levels (generators/treegen/bake.mjs, manifest in an a/ folder) and its generator module (generators/treegen, build in an a/ folder) for RuntimeGeneratorPlugin. Source treegen; files and previews in the folder treegen.",
+ "tag": "procedural",
+ "assets": [
+  {
+   "manifest": "https://files.threepipe.org/a/6d88ffe97a1ffcf3/manifest.json",
+   "license": "MIT",
+   "authors": [
+    {"name": "SamG-Coder", "role": "author", "kind": "person", "url": "https://github.com/SamG-Coder"}
+   ],
+   "source_url": "https://github.com/SamG-Coder/ProcThreeTree",
+   "generators": {
+    "base": "https://files.threepipe.org/a/dfa9199311ef76d2/",
+    "prefix": "model-"
+   }
+  }
+ ],
+ "source": "treegen",
+ "folders": {
+  "treegen": "treegen"
+ }
+}

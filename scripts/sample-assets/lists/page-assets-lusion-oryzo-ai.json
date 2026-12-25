@@ -1,0 +1,1240 @@
+{
+ "about": "The assets of lusion-oryzo-ai (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "lusion",
+   "name": "oryzo-oryzo-1-26b-a0b",
+   "label": "Oryzo-1 cork coaster checkpoint oryzo-1-26b-a0b",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-26b-a0b.obj",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "obj",
+    "parody"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/README.md",
+       "says": "Open weight 3D coaster model in OBJ format ... ## License MIT"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 Lusion Ltd"
+      }
+     ],
+     "note": null
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "copy",
+     "path": "checkpoints/oryzo-1-26b-a0b.obj",
+     "notes": "One of six OBJ \"checkpoints\" (detail levels of the same cork coaster) released in the repo; the oryzo.ai site renders its own .buf meshes, not these OBJs.",
+     "size": 26525
+    }
+   },
+   "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-26b-a0b.obj"
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-oryzo-1-40b-a0b",
+   "label": "Oryzo-1 cork coaster checkpoint oryzo-1-40b-a0b",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-40b-a0b.obj",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "obj",
+    "parody"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/README.md",
+       "says": "Open weight 3D coaster model in OBJ format ... ## License MIT"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 Lusion Ltd"
+      }
+     ],
+     "note": null
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "copy",
+     "path": "checkpoints/oryzo-1-40b-a0b.obj",
+     "notes": "One of six OBJ \"checkpoints\" (detail levels of the same cork coaster) released in the repo; the oryzo.ai site renders its own .buf meshes, not these OBJs.",
+     "size": 40871
+    }
+   },
+   "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-40b-a0b.obj"
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-oryzo-1-108b-a0b",
+   "label": "Oryzo-1 cork coaster checkpoint oryzo-1-108b-a0b",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-108b-a0b.obj",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "obj",
+    "parody"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/README.md",
+       "says": "Open weight 3D coaster model in OBJ format ... ## License MIT"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 Lusion Ltd"
+      }
+     ],
+     "note": null
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "copy",
+     "path": "checkpoints/oryzo-1-108b-a0b.obj",
+     "notes": "One of six OBJ \"checkpoints\" (detail levels of the same cork coaster) released in the repo; the oryzo.ai site renders its own .buf meshes, not these OBJs.",
+     "size": 109914
+    }
+   },
+   "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-108b-a0b.obj"
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-oryzo-1-145b-a0b",
+   "label": "Oryzo-1 cork coaster checkpoint oryzo-1-145b-a0b",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-145b-a0b.obj",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "obj",
+    "parody"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/README.md",
+       "says": "Open weight 3D coaster model in OBJ format ... ## License MIT"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 Lusion Ltd"
+      }
+     ],
+     "note": null
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "copy",
+     "path": "checkpoints/oryzo-1-145b-a0b.obj",
+     "notes": "One of six OBJ \"checkpoints\" (detail levels of the same cork coaster) released in the repo; the oryzo.ai site renders its own .buf meshes, not these OBJs.",
+     "size": 147475
+    }
+   },
+   "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-145b-a0b.obj"
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-oryzo-1-168b-instruct-a0b",
+   "label": "Oryzo-1 cork coaster checkpoint oryzo-1-168b-instruct-a0b",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-168b-instruct-a0b.obj",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "obj",
+    "parody"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/README.md",
+       "says": "Open weight 3D coaster model in OBJ format ... ## License MIT"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 Lusion Ltd"
+      }
+     ],
+     "note": null
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "copy",
+     "path": "checkpoints/oryzo-1-168b-instruct-a0b.obj",
+     "notes": "One of six OBJ \"checkpoints\" (detail levels of the same cork coaster) released in the repo; the oryzo.ai site renders its own .buf meshes, not these OBJs.",
+     "size": 171242
+    }
+   },
+   "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-168b-instruct-a0b.obj"
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-oryzo-1-344b-a0b",
+   "label": "Oryzo-1 cork coaster checkpoint oryzo-1-344b-a0b",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-344b-a0b.obj",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "obj",
+    "parody"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/README.md",
+       "says": "Open weight 3D coaster model in OBJ format ... ## License MIT"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 Lusion Ltd"
+      }
+     ],
+     "note": null
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "copy",
+     "path": "checkpoints/oryzo-1-344b-a0b.obj",
+     "notes": "One of six OBJ \"checkpoints\" (detail levels of the same cork coaster) released in the repo; the oryzo.ai site renders its own .buf meshes, not these OBJs.",
+     "size": 351694
+    }
+   },
+   "url": "https://raw.githubusercontent.com/lusionltd/ORYZO-1/main/checkpoints/oryzo-1-344b-a0b.obj"
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-coaster",
+   "label": "Coaster (site mesh)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/coaster.buf",
+   "tags": [
+    "coaster",
+    "cork",
+    "product",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/coaster.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 720218,
+     "files": 7
+    }
+   },
+   "url": "https://oryzo.ai/models/coaster.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 720218,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/coaster/DIFF.webp",
+     "size": 273122,
+     "label": "DIFF.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "height",
+     "url": "https://oryzo.ai/textures/coaster/HEIGHT.webp",
+     "size": 276120,
+     "label": "HEIGHT.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "stack",
+     "url": "https://oryzo.ai/textures/coaster/STACK.webp",
+     "size": 91044,
+     "label": "STACK.webp"
+    },
+    {
+     "format": "buf",
+     "variant": "coaster-anim",
+     "url": "https://oryzo.ai/models/featuresAnimations/COASTER_ANIM.buf",
+     "size": 7652,
+     "label": "COASTER_ANIM.buf"
+    },
+    {
+     "format": "buf",
+     "variant": "coaster-flip-anim",
+     "url": "https://oryzo.ai/models/COASTER_FLIP_ANIM.buf",
+     "size": 2364,
+     "label": "COASTER_FLIP_ANIM.buf"
+    },
+    {
+     "format": "buf",
+     "variant": "coaster-hero-animation",
+     "url": "https://oryzo.ai/models/coaster_hero_animation.buf",
+     "size": 2964,
+     "label": "coaster_hero_animation.buf"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-hand",
+   "label": "Hand",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/hand.buf",
+   "tags": [
+    "hand",
+    "character",
+    "animated",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/hand.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 637770,
+     "files": 5
+    }
+   },
+   "url": "https://oryzo.ai/models/hand.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 637770,
+   "alt_files": [
+    {
+     "format": "buf",
+     "variant": "hand-animation",
+     "url": "https://oryzo.ai/models/hand_animation.buf",
+     "size": 41512,
+     "label": "hand_animation.buf"
+    },
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/hero/AI_HAND.webp",
+     "size": 208588,
+     "label": "AI_HAND.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "env-hand",
+     "url": "https://oryzo.ai/textures/hero/env_hand.webp",
+     "size": 5480,
+     "label": "env_hand.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "env-hand-spec-20",
+     "url": "https://oryzo.ai/textures/hero/env_hand_spec_20.webp",
+     "size": 1156,
+     "label": "env_hand_spec_20.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-condom_front",
+   "label": "Coaster wearable (wrapper front/back)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/wearable/condom_front.buf",
+   "tags": [
+    "coaster",
+    "wearable",
+    "parody",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/wearable/condom_front.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 1369334,
+     "files": 12
+    }
+   },
+   "url": "https://oryzo.ai/models/wearable/condom_front.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 1369334,
+   "alt_files": [
+    {
+     "format": "buf",
+     "variant": "condom-back",
+     "url": "https://oryzo.ai/models/wearable/condom_back.buf",
+     "size": 316821,
+     "label": "condom_back.buf"
+    },
+    {
+     "format": "buf",
+     "variant": "coaster-first",
+     "url": "https://oryzo.ai/models/wearable/coaster_first.buf",
+     "size": 1692,
+     "label": "coaster_first.buf"
+    },
+    {
+     "format": "avif",
+     "url": "https://oryzo.ai/textures/wearable/condom/front/base.avif",
+     "size": 23559,
+     "label": "base.avif"
+    },
+    {
+     "format": "avif",
+     "variant": "harmonics-0",
+     "url": "https://oryzo.ai/textures/wearable/condom/front/harmonics_0.avif",
+     "size": 30462,
+     "label": "harmonics_0.avif"
+    },
+    {
+     "format": "avif",
+     "variant": "harmonics-1",
+     "url": "https://oryzo.ai/textures/wearable/condom/front/harmonics_1.avif",
+     "size": 32266,
+     "label": "harmonics_1.avif"
+    },
+    {
+     "format": "avif",
+     "variant": "base",
+     "url": "https://oryzo.ai/textures/wearable/condom/back/base.avif",
+     "size": 47660,
+     "label": "base.avif"
+    },
+    {
+     "format": "avif",
+     "variant": "back-harmonics-0",
+     "url": "https://oryzo.ai/textures/wearable/condom/back/harmonics_0.avif",
+     "size": 35089,
+     "label": "harmonics_0.avif"
+    },
+    {
+     "format": "avif",
+     "variant": "back-harmonics-1",
+     "url": "https://oryzo.ai/textures/wearable/condom/back/harmonics_1.avif",
+     "size": 35439,
+     "label": "harmonics_1.avif"
+    },
+    {
+     "format": "png",
+     "url": "https://oryzo.ai/textures/wearable/condom/normal.png",
+     "size": 1481,
+     "label": "normal.png"
+    },
+    {
+     "format": "png",
+     "variant": "pattern",
+     "url": "https://oryzo.ai/textures/wearable/condom/pattern.png",
+     "size": 1347,
+     "label": "pattern.png"
+    },
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/wearable/condom/condom_anim.webp",
+     "size": 422518,
+     "label": "condom_anim.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-desk",
+   "label": "Desk",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/table/DESK.buf",
+   "tags": [
+    "furniture",
+    "desk",
+    "wood",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/table/DESK.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 1441056,
+     "files": 4
+    }
+   },
+   "url": "https://oryzo.ai/models/table/DESK.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 1441056,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/table/DESK.webp",
+     "size": 747376,
+     "label": "DESK.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "desk-hd",
+     "url": "https://oryzo.ai/textures/table/DESK_HD.webp",
+     "size": 669878,
+     "label": "DESK_HD.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "env-table",
+     "url": "https://oryzo.ai/textures/table/env_table.webp",
+     "size": 9430,
+     "label": "env_table.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-wall",
+   "label": "Wall",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/table/WALL.buf",
+   "tags": [
+    "interior",
+    "wall",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/table/WALL.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 10254,
+     "files": 2
+    }
+   },
+   "url": "https://oryzo.ai/models/table/WALL.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 10254,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/table/WALL.webp",
+     "size": 9480,
+     "label": "WALL.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-pinboard",
+   "label": "Pinboard",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/table/PINBOARD.buf",
+   "tags": [
+    "interior",
+    "cork",
+    "pinboard",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/table/PINBOARD.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 604576,
+     "files": 2
+    }
+   },
+   "url": "https://oryzo.ai/models/table/PINBOARD.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 604576,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/table/PINBOARD.webp",
+     "size": 69048,
+     "label": "PINBOARD.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-water_bear",
+   "label": "Water bear (tardigrade)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/table/water_bear.buf",
+   "tags": [
+    "creature",
+    "tardigrade",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/table/water_bear.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 516091,
+     "files": 3
+    }
+   },
+   "url": "https://oryzo.ai/models/table/water_bear.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 516091,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/table/WATERBEAR.webp",
+     "size": 62240,
+     "label": "WATERBEAR.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "waterbear-2",
+     "url": "https://oryzo.ai/textures/table/WATERBEAR_2.webp",
+     "size": 33652,
+     "label": "WATERBEAR_2.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-tray_covers",
+   "label": "Tray covers",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/table/TRAY_COVERS.buf",
+   "tags": [
+    "prop",
+    "tray",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/table/TRAY_COVERS.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 4226
+    }
+   },
+   "url": "https://oryzo.ai/models/table/TRAY_COVERS.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 4226
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-cup",
+   "label": "Coffee cup (cup, lid, label)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/table/COFFEE/CUP.buf",
+   "tags": [
+    "coffee",
+    "cup",
+    "prop",
+    "animated",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/table/COFFEE/CUP.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 1207825,
+     "files": 11
+    }
+   },
+   "url": "https://oryzo.ai/models/table/COFFEE/CUP.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 1207825,
+   "alt_files": [
+    {
+     "format": "buf",
+     "variant": "cover",
+     "url": "https://oryzo.ai/models/table/COFFEE/COVER.buf",
+     "size": 451332,
+     "label": "COVER.buf"
+    },
+    {
+     "format": "buf",
+     "variant": "label",
+     "url": "https://oryzo.ai/models/table/COFFEE/LABEL.buf",
+     "size": 415120,
+     "label": "LABEL.buf"
+    },
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/coffee/BASE_COLOR.webp",
+     "size": 43306,
+     "label": "BASE_COLOR.webp"
+    },
+    {
+     "format": "png",
+     "url": "https://oryzo.ai/textures/coffee/BASE_HARMONICS_0_MOBILE.png",
+     "size": 42423,
+     "label": "BASE_HARMONICS_0_MOBILE.png"
+    },
+    {
+     "format": "webp",
+     "variant": "label",
+     "url": "https://oryzo.ai/textures/coffee/LABEL.webp",
+     "size": 89264,
+     "label": "LABEL.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "cover-specular",
+     "url": "https://oryzo.ai/textures/coffee/cover-specular.webp",
+     "size": 12036,
+     "label": "cover-specular.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "base",
+     "url": "https://oryzo.ai/textures/coffee/smoke/base.webp",
+     "size": 11236,
+     "label": "base.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "harmonics-0",
+     "url": "https://oryzo.ai/textures/coffee/smoke/harmonics_0.webp",
+     "size": 19760,
+     "label": "harmonics_0.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "harmonics-1",
+     "url": "https://oryzo.ai/textures/coffee/smoke/harmonics_1.webp",
+     "size": 20568,
+     "label": "harmonics_1.webp"
+    },
+    {
+     "format": "buf",
+     "variant": "coffee-anim",
+     "url": "https://oryzo.ai/models/featuresAnimations/COFFEE_ANIM.buf",
+     "size": 7756,
+     "label": "COFFEE_ANIM.buf"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-coffee_bean",
+   "label": "Coffee bean",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/COFFEE_BEAN.buf",
+   "tags": [
+    "coffee",
+    "bean",
+    "prop",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/COFFEE_BEAN.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 13418,
+     "files": 3
+    }
+   },
+   "url": "https://oryzo.ai/models/COFFEE_BEAN.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 13418,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/coffeeBean/DIFF.webp",
+     "size": 2774,
+     "label": "DIFF.webp"
+    },
+    {
+     "format": "webp",
+     "variant": "height",
+     "url": "https://oryzo.ai/textures/coffeeBean/HEIGHT.webp",
+     "size": 3020,
+     "label": "HEIGHT.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-bark",
+   "label": "Cork bark",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/BARK.buf",
+   "tags": [
+    "cork",
+    "bark",
+    "nature",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/BARK.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 796902,
+     "files": 2
+    }
+   },
+   "url": "https://oryzo.ai/models/BARK.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 796902,
+   "alt_files": [
+    {
+     "format": "webp",
+     "url": "https://oryzo.ai/textures/sustainability/bark.webp",
+     "size": 518732,
+     "label": "bark.webp"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-sustainability_text",
+   "label": "\"Sustainability\" 3D text",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://lusion.co"
+    }
+   ],
+   "source_url": "https://oryzo.ai/models/sustainability_text.buf",
+   "tags": [
+    "text",
+    "typography",
+    "lusion-buf"
+   ],
+   "wip": "licence unclear: check before use; custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://oryzo.ai/",
+       "says": "Site shows no asset licence; links to github.com/lusionltd/ORYZO-1 (MIT) which ships only the OBJ checkpoints"
+      }
+     ],
+     "note": "The MIT repo does not contain these site meshes; no statement covers them."
+    },
+    "page": "lusion/oryzo-ai",
+    "inventory": {
+     "verdict": "link",
+     "path": "models/sustainability_text.buf",
+     "notes": "Runtime load on https://oryzo.ai (headless Chromium, 30 s, no scrolling). Lusion's own .buf binary mesh format (not glTF; needs a converter). Textures/animation .buf grouped by folder name; grouping inferred from names.",
+     "size": 137063,
+     "files": 2
+    }
+   },
+   "url": "https://oryzo.ai/models/sustainability_text.buf",
+   "link": true,
+   "fetch": false,
+   "format": "buf",
+   "size": 137063,
+   "alt_files": [
+    {
+     "format": "buf",
+     "variant": "sustainability-text-outline",
+     "url": "https://oryzo.ai/models/sustainability_text_outline.buf",
+     "size": 82045,
+     "label": "sustainability_text_outline.buf"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,439 @@
+{
+ "about": "The assets of brunosimon-my-room-in-3d (https://files.threepipe.org/a/ebc3bde5/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "brunosimon",
+   "name": "my-room-roommodel",
+   "label": "Room (baked)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/roomModel.glb",
+   "tags": [
+    "interior",
+    "room",
+    "baked",
+    "desk-setup"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/roomModel.glb",
+     "notes": "No licence in the repo (default copyright). Room with day/neutral/night baked textures + light map (mixed in a shader). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 5381299,
+     "files": 5
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/roomModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 5381299,
+   "alt_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/bakedDay.jpg",
+     "size": 1449831,
+     "label": "bakedDay.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "bakedneutral",
+     "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/bakedNeutral.jpg",
+     "size": 1533821,
+     "label": "bakedNeutral.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "bakednight",
+     "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/bakedNight.jpg",
+     "size": 1254801,
+     "label": "bakedNight.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "lightmap",
+     "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/lightMap.jpg",
+     "size": 866346,
+     "label": "lightMap.jpg"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-topchairmodel",
+   "label": "Top chair",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/topChairModel.glb",
+   "tags": [
+    "furniture",
+    "chair",
+    "baked"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/topChairModel.glb",
+     "notes": "No licence in the repo (default copyright). Uses the room baked textures. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 32936
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/topChairModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 32936
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-loupedeckbuttonsmodel",
+   "label": "Loupedeck buttons",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/loupedeckButtonsModel.glb",
+   "tags": [
+    "electronics",
+    "baked"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/loupedeckButtonsModel.glb",
+     "notes": "No licence in the repo (default copyright).  [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 12544
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/loupedeckButtonsModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 12544
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-googlehomeledsmodel",
+   "label": "Google Home LEDs",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/googleHomeLedsModel.glb",
+   "tags": [
+    "electronics",
+    "light"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/googleHomeLedsModel.glb",
+     "notes": "No licence in the repo (default copyright).  [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 4006,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/googleHomeLedsModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 4006,
+   "alt_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/googleHomeLedMask.png",
+     "size": 910,
+     "label": "googleHomeLedMask.png"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-elgatolightmodel",
+   "label": "Elgato light",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/elgatoLightModel.glb",
+   "tags": [
+    "electronics",
+    "light"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/elgatoLightModel.glb",
+     "notes": "No licence in the repo (default copyright).  [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 1424
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/elgatoLightModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1424
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-macscreenmodel",
+   "label": "Mac screen",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/macScreenModel.glb",
+   "tags": [
+    "screen",
+    "electronics"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/macScreenModel.glb",
+     "notes": "No licence in the repo (default copyright). Screen plane; shows videoPortfolio.mp4 (video not included). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 1072
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/macScreenModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1072
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-pcscreenmodel",
+   "label": "PC screen",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/pcScreenModel.glb",
+   "tags": [
+    "screen",
+    "electronics"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/pcScreenModel.glb",
+     "notes": "No licence in the repo (default copyright). Screen plane; shows videoStream.mp4 (video not included). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 1192
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/pcScreenModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1192
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-coffeesteammodel",
+   "label": "Coffee steam",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/coffeeSteamModel.glb",
+   "tags": [
+    "vfx",
+    "steam"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/my-room-in-3d",
+       "says": "No LICENSE file; readme.md has only links and setup; GitHub licence: none"
+      }
+     ],
+     "note": "No licence anywhere: all rights reserved by default."
+    },
+    "page": "brunosimon/my-room-in-3d",
+    "inventory": {
+     "verdict": "link",
+     "path": "static/assets/coffeeSteamModel.glb",
+     "notes": "No licence in the repo (default copyright). Plane for the steam shader. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 1576
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/my-room-in-3d/main/static/assets/coffeeSteamModel.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1576
+  }
+ ]
+}
