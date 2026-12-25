@@ -12,7 +12,7 @@ next:
 
 [//]: # (todo: image)
 
-[Example](https://threepipe.org/examples/#transform-controls-plugin/) &mdash;
+[Example](https://threepipe.org/examples/#undo-manager-plugin/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/interaction/UndoManagerPlugin.ts) &mdash;
 [API Reference](https://threepipe.org/docs/classes/UndoManagerPlugin.html)
 
@@ -111,6 +111,27 @@ await undoPlugin.performAction(undefined, () => {
     }
 }, [], 'add-box')
 ```
+
+## Slow steps and the busy toast
+
+An `undo` or `redo` may take time and return a promise, like a step that loads a file or waits for a frame (the `performAction` preset always returns one). The manager runs such steps one after the other: an undo pressed while one is still running waits for it, so two quick undos never run at the same time and the result is the same as when they are pressed slowly. The pointer and the change events still move at once.
+
+- `undoManager.pending`: how many steps are still running or waiting. A step that is done when it returns never counts. The change listeners get the `'pending'` action each time it changes (skip it in a listener that treats every event as a change of the history, like a dirty flag).
+- `await undoManager.settled()`: waits until they are all done, for code that reads the state right after `undo()` or `redo()`.
+- `undoManager.addChangeListener(e => ...)`: told of each `record`, `undo`, `redo`, `replace`, `reset`, `limit`, `enabled`, `pending` and `remove` (the type is `JSUndoManagerChangeEvent`).
+
+While a step is still running after `busyToastDelay` ms (300), the plugin shows a toast in the viewer's container: "Undoing…" or "Redoing…", with how many more wait after it ("Undoing… (1 more waiting)"). It closes when they are done. The toast goes through `viewer.dialog.toast` with `source: 'UndoManagerPlugin'`, so an app that wraps `toast` can change or hide it (see [Dialogs and toasts](../guide/viewer-api#dialogs-and-toasts)).
+
+```typescript
+undoPlugin.busyToast = false // no toast
+undoPlugin.busyToastDelay = 1000 // only for steps that take more than 1 s
+
+undoPlugin.undo()
+undoPlugin.undo() // runs after the first one
+await undoPlugin.undoManager?.settled() // both are done
+```
+
+The [Undo Manager Plugin example](https://threepipe.org/examples/#undo-manager-plugin/) shows the stack, `pending`, `settled()`, the toast and every event while slow and fast steps are undone and redone.
 
 ## Using in plugins
 
