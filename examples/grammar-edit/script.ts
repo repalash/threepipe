@@ -192,7 +192,6 @@ async function init() {
     // projected length, the same from any angle
     const raycaster = new Raycaster(), pointer = new Vector2()
     const camera = viewer.scene.mainCamera
-    const controls = camera.controls as any
     /** the arrows' size on screen: their scale follows their distance from the camera */
     const ARROW = 0.11
     viewer.addEventListener('preFrame', () => {
@@ -226,19 +225,23 @@ async function init() {
         viewer.canvas.style.cursor = hover ? 'grab' : ''
         viewer.setDirty()
     }
-    viewer.canvas.addEventListener('pointerdown', e => {
+    // the arrow's pointerdown is caught on the way down (capture, on window) and stopped there, so the camera's controls
+    // never start a gesture with it: disabling them mid-gesture left them counting a pointer that had gone (on a touch
+    // screen, later one-finger drags then panned and zoomed: the target moved)
+    window.addEventListener('pointerdown', e => {
+        if (e.target !== viewer.canvas) return
         const h = handleAt(e)
         if (!h) return
+        e.stopPropagation()
         const a = toScreen(h.arrow.position), b = toScreen(h.arrow.position.clone().add(h.dir))
         const sx = b[0] - a[0], sy = b[1] - a[1], len = Math.hypot(sx, sy) || 1
         drag = {handle: h, start: [e.clientX, e.clientY], from: params[h.param], screenDir: [sx / len, sy / len], pxPerMetre: len}
-        if (controls) controls.enabled = false
         viewer.canvas.setPointerCapture(e.pointerId)
         viewer.canvas.style.cursor = 'grabbing'
         lineMaterial.opacity = 0.9
         if (state.mode === 'boxes' && boxes && detailed) { boxes.visible = true; detailed.visible = false }
         e.preventDefault()
-    })
+    }, {capture: true})
     viewer.canvas.addEventListener('pointermove', e => {
         if (!drag) { setHover(handleAt(e)); return }
         const {handle, start, from, screenDir, pxPerMetre} = drag
@@ -261,7 +264,6 @@ async function init() {
         if (!drag) return
         drag = undefined
         label.style.display = 'none'
-        if (controls) controls.enabled = true
         viewer.canvas.style.cursor = ''
         lineMaterial.opacity = 0.35
         await rebuildDetailed()
@@ -280,11 +282,22 @@ async function init() {
         <label>Grammar <select id="ge-grammar">${Object.entries(NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         <label>While dragging <select id="ge-mode"><option value="boxes">Derived boxes, live</option><option value="detailed">Detailed, a few times a second</option><option value="outline">Outline only</option></select></label>
         <div id="ge-pills"></div>
+        <button id="ge-reset">Reset view</button>
         <div id="ge-status"></div>`
     document.body.appendChild(panel)
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
     const status = $<HTMLDivElement>('ge-status'), pills = $<HTMLDivElement>('ge-pills')
     $<HTMLSelectElement>('ge-grammar').onchange = e => loadGrammar((e.target as HTMLSelectElement).value)
+    // the view turns round the house and zooms, without panning: a right-drag or a two-finger drag panned the target
+    // away from the house, and turning then circled an empty spot
+    const orbit = camera.controls as {enablePan?: boolean} | undefined
+    if (orbit) orbit.enablePan = false
+    const resetView = () => {
+        camera.position.set(17, 12, 21)
+        camera.target.set(0, 2, 0)
+        camera.setDirty()
+    }
+    $<HTMLButtonElement>('ge-reset').onclick = resetView
     $<HTMLSelectElement>('ge-mode').onchange = e => { state.mode = (e.target as HTMLSelectElement).value as LiveMode }
     const spatial = new Set(['width', 'depth', 'WallH', 'RoofH'])
     /** A pill per parameter without a handle: drag it left or right (a 200 px drag spans its range) */
@@ -308,9 +321,7 @@ async function init() {
         }
     }
 
-    camera.position.set(17, 12, 21)
-    camera.target.set(0, 2, 0)
-    camera.setDirty()
+    resetView()
     await loadGrammar('cottage')
 }
 

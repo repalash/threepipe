@@ -172,9 +172,17 @@ function scaledMaterial(tp: Threepipe, base: Material, m: GrammarCatalogMaterial
     if (m.tint) (mat as any).color?.multiply(new tp.Color().setStyle(m.tint, tp.SRGBColorSpace))
     mat.name = id
     weather(tp, mat, m.weather)
+    // shared by every build of every grammar on this viewer: when a rebuild removes the old object, the viewer
+    // disposes what it no longer sees in use, which took these and their textures off the GPU and re-uploaded them on
+    // the next frame (about 1 s of texSubImage2D for a cottage's 2k maps). threepipe keeps what says disposeOnIdle false
+    mat.userData.disposeOnIdle = false
+    for (const v of Object.values(mat)) if ((v as any)?.isTexture) (v as import('threepipe').Texture).userData.disposeOnIdle = false
     byKey.set(key, mat)
     return mat
 }
+
+/** The plain (colour) materials of the registries, per threepipe namespace, by id and spec: shared by the builds */
+const plainMaterials = new WeakMap<object, Map<string, Material | undefined>>()
 
 /** The materials weathered (each gets its extension once) */
 const weathered = new WeakSet<Material>()
@@ -210,10 +218,20 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const width = params.width, depth = params.depth
     const model = interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), root)
     const {registry, material: plain} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])), catalogMaterials)
-    // a plain material's weathering (a catalog one has it already: its clone is shared by the builds)
+    // a plain material (a colour), weathered, shared by the builds as the catalog ones are: one per threepipe and
+    // spec, kept on the GPU (a new one per build made the renderer set up its programs again: ~50 ms a rebuild)
     const material = (id: string) => {
-        const m = plain(id), spec = data.materials?.[id]
+        const spec = data.materials?.[id]
+        const key = id + ' ' + JSON.stringify(spec ?? null)
+        let byKey = plainMaterials.get(tp)
+        if (!byKey) plainMaterials.set(tp, byKey = new Map())
+        let m = byKey.get(key)
+        if (m) return m
+        m = plain(id)
+        if (!m) return m
         if (spec && !isCatalogMaterial(spec)) weather(tp, m, spec.weather)
+        m.userData.disposeOnIdle = false
+        byKey.set(key, m)
         return m
     }
     if (genCache.size > GEN_CACHE_LIMIT) genCache.clear()
