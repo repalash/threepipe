@@ -101,7 +101,7 @@ async function init() {
             const object = await viewer.load<IObject3D>(url, {fileExtension: 'tpgen', seed, params})
             if (!object) continue
             object.traverse(o => {
-                if ((o as Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true }
+                if (o.isMesh) { o.castShadow = true; o.receiveShadow = true }
             })
             object.position.x += (i % COLUMNS - (COLUMNS - 1) / 2) * 28
             object.position.z += (Math.floor(i / COLUMNS) - (ROWS - 1) / 2) * 22
