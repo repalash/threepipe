@@ -251,12 +251,12 @@ describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
         expect(other.spinners.some((s: any) => s.name === 'Mine')).toBe(false)
     })
 
-    test('the index of an old file and an unknown name show the first loader', () => {
+    test('the default, the index of an old file and an unknown name show the progress bar', () => {
         const {p, update} = setup()
-        for (const loader of [0, 'not here']) {
+        for (const loader of [p.loader, 0, 'not here']) {
             p.loader = loader
             update()
-            expect(p.loadingElement.innerHTML).toBe('<span class="loader"></span>')
+            expect(p.loadingElement.innerHTML).toBe('<span class="loadingScreenBar"></span>')
         }
     })
 

@@ -49,11 +49,11 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     }
 
     /**
-     * The name of the loader, one of {@link spinners}. (Files saved before 0.8.0 have its index.)
+     * The name of the loader, one of {@link spinners}. (Files saved before 0.8.0 have the index 0, when there was one loader: they show the first one.)
      */
     @uiDropdown('Loader', undefined, (that: LoadingScreenPlugin) => ({children: () => that.spinners.map(s => ({label: s.name, value: s.name}))}))
     @onChange(LoadingScreenPlugin.prototype.refresh)
-    @serialize() loader: string | number = 'Spinner 1'
+    @serialize() loader: string | number = 'Progress bar'
 
     @uiInput('Loading text header')
     @onChange(LoadingScreenPlugin.prototype.refresh)

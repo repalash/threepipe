@@ -1,5 +1,6 @@
 .loadingScreenBar {
     display: block;
+    position: relative;
     width: 240px;
     height: 6px;
     border-radius: 3px;
@@ -13,4 +14,19 @@
     border-radius: inherit;
     background: currentColor;
     width: calc(var(--loading-progress) * 100%);
+}
+/* A highlight that always moves, as the bar can stand still: a download of unknown size, or a file that is decoded.
+   Only transform is animated, so it also moves while the page is busy. */
+.loadingScreenBar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* between the color of the text and the background, to show on the bar and on the empty part */
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor, var(--b-background)), transparent);
+    opacity: 0.8;
+    animation: loadingScreenBar 1.6s ease-in-out infinite;
+}
+@keyframes loadingScreenBar {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
 }

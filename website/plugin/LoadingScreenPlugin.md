@@ -58,7 +58,7 @@ loadingScreen.fileKinds['model/b3dm'] = 'tiles'
 
 ## Loaders
 
-`loader` is the name of the animation over the text: `Spinner 1` (the default), `Progress bar`, `Progress ring`, `Race track` (a car drives a lap) or `Handwriting` (writes the loading text). In the UI, pick one in the Loader dropdown and press Toggle preview to see it run with a made-up load.
+`loader` is the name of the animation over the text: `Progress bar` (the default), `Spinner 1`, `Progress ring`, `Race track` (a car drives a lap) or `Handwriting` (writes the loading text). In the UI, pick one in the Loader dropdown and press Toggle preview to see it run with a made-up load.
 
 ```typescript
 loadingScreen.loader = 'Race track'

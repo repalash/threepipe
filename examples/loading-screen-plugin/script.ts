@@ -17,7 +17,7 @@ async function init() {
     loadingScreen.backgroundOpacity = 0.4 // 0-1
     loadingScreen.backgroundBlur = 28 // px
 
-    // The built-in loaders, in the Loader dropdown: Spinner 1, Progress bar, Progress ring, Race track, Handwriting
+    // The built-in loaders, in the Loader dropdown: Progress bar (the default), Spinner 1, Progress ring, Race track, Handwriting
     loadingScreen.loader = 'Race track'
 
     // Your own loader: html, and css that follows --loading-progress (0 to 1)

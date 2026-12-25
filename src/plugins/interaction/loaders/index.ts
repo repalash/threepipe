@@ -24,15 +24,15 @@ export interface LoadingScreenLoader {
 
 const track = 'M60 100 H170 C215 100 215 55 180 55 C150 55 160 20 125 20 H60 C5 20 5 100 60 100 Z'
 
-/** The loaders that every {@link LoadingScreenPlugin} starts with */
+/** The loaders that every {@link LoadingScreenPlugin} starts with. The first one is the default. */
 export const loadingScreenLoaders: LoadingScreenLoader[] = [{
-    name: 'Spinner 1',
-    styles: spinner1,
-    html: '<span class="loader"></span>',
-}, {
     name: 'Progress bar',
     styles: progressBar,
     html: '<span class="loadingScreenBar"></span>',
+}, {
+    name: 'Spinner 1',
+    styles: spinner1,
+    html: '<span class="loader"></span>',
 }, {
     name: 'Progress ring',
     styles: progressRing,
