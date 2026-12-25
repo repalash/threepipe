@@ -64,7 +64,7 @@ loadingScreen.fileKinds['model/b3dm'] = 'tiles'
 loadingScreen.loader = 'Race track'
 ```
 
-Add your own with `addLoader`: html, and css that follows `--loading-progress`, which goes from 0 to 1 and is already smoothed. The css is only on the page while the loader is selected, so it can also restyle the rest of the loading screen.
+Add your own with `addLoader`: html, and css that follows `--loading-progress`, which goes from 0 to 1 and is already smoothed. The css is only on the page while the loader is selected, so it can also restyle the rest of the loading screen. On a page with more than one viewer, scope such a rule to its own loading screen, like `#assetManagerLoadingScreen:has(.my-loader) #assetManagerLoadingScreenContent { … }`.
 
 ```typescript
 loadingScreen.addLoader({

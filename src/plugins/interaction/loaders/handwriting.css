@@ -1,5 +1,5 @@
-/* the text is the loader, so it is not shown again under it */
-#assetManagerLoadingScreenContent {
+/* The text is the loader, so it is not shown again under it. Only in its own loading screen: a page can have more viewers. */
+#assetManagerLoadingScreen:has(.loadingScreenHandwriting) #assetManagerLoadingScreenContent {
     display: none;
 }
 .loadingScreenHandwriting {
