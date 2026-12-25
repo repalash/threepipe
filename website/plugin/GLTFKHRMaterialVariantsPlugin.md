@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'PathToolPlugin'
-    link: './PathToolPlugin'
+    text: 'HotspotUVPlugin'
+    link: './HotspotUVPlugin'
 
 next:
     text: 'SimplifyModifierPlugin'
