@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
-# deletes, staff removal, findings (s/report/), revoking, the drive (items, folders, signed URLs, links, quota), app sign-in
+# deletes, staff removal, findings (s/report/), the files page's lists, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in
 # (connect), the sample asset catalog and its page, the cache headers and the rate limits. Starts `teeny dev` (port 8787),
 # then again with the rate limits enforced, and stops it at the end.
 # Usage: npm test
@@ -181,6 +181,32 @@ R=$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/findings"); R2=$(curl -s -
 SKL=$(curl -s -X POST $A/api/v1/access-links -H "Authorization: Bearer $TS" -H 'content-type: application/json' -d '{"name":"findings"}' | j "['url']"); SK=$(printf %s "${SKL#*#}" | curl -s --data-binary @- "$A/api/v1/access/key")
 [ "$(code -H "Authorization: Bearer $SK" "$A/api/v1/findings")" = "200" ] && ok "a staff access key lists the findings" || bad "findings with a key"
 [ "$(code "$A/findings")" = "200" ] && [ "$(code "$A/findings/page.js")" = "200" ] && ok "the findings page" || bad "findings page"
+# the files page (src/fileList.ts): the upload folders with what is in them, for staff
+AF="Authorization: Bearer $TS"
+printf '<!doctype html><title>Demo</title>' > $TMP/index.html
+curl -s -o /dev/null -X POST -H "$AF" -F "index.html=@$TMP/index.html" -F "app.js=@$TMP/a.txt" -F "preview.png=@$TMP/a.txt" -F "gone.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-files/"
+curl -s -o /dev/null -X DELETE -H "$AF" "$A/api/v1/uploads/s/$U-files/gone.txt"
+R=$(curl -s -H "$AF" "$A/api/v1/folders"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin)['folders'];f={x['path']:x for x in d};x=f['s/$U-files'];assert x['owner'] and x['created'] and f['s/$U-share']['owner']=='$U' and not any(p.startswith(('a/','d/')) for p in f)" && ok "staff list the upload folders" || bad "files folders: ${R:0:300}"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-files"); echo "$R" | python3 -c "import json,sys;s=json.load(sys.stdin)['summary'];assert s['files']==3 and s['entry']=='index.html' and s['thumb']=='preview.png' and s['kinds']==['page']" && ok "what is in a folder, without its deleted file" || bad "files summary: $R"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-files"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);assert [x['path'] for x in d['files']]==['app.js','index.html','preview.png'] and d['next'] is None and d['files'][1]['url'].endswith('/s/$U-files/index.html')" && ok "the files of a folder" || bad "files list: $R"
+# the a/ files come in pages by id; the local database keeps earlier runs' files, so the check reads to the last page
+echo "$U" > $TMP/asset.txt
+curl -s -o /dev/null -X PUT -H "$AF" -H "x-content-sha256: $(sha256sum $TMP/asset.txt | cut -d' ' -f1)" --data-binary @$TMP/asset.txt "$A/api/v1/uploads/a/$U-files.txt"
+R=$(python3 - "$A" "$TS" <<'PY'
+import json, sys, urllib.request
+api, token = sys.argv[1:]
+ids, entries, after, pages = [], [], '', 0
+while after is not None and pages < 100:
+    r = urllib.request.Request(f'{api}/api/v1/folders?prefix=a&after={after}', headers={'Authorization': 'Bearer ' + token})
+    d = json.load(urllib.request.urlopen(r)); pages += 1
+    ids += [f['path'] for f in d['folders']]; entries += [f['summary']['entry'] for f in d['folders']]; after = d['next']
+print('once' if len(set(ids)) == len(ids) and after is None else 'repeated', *entries)
+PY
+)
+echo "$R" | grep -q "^once .*$U-files.txt" && ok "staff list the assets, each once over the pages" || bad "files assets: ${R:0:300}"
+[ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/folders") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/summary/s/$U-files") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/list/s/$U-files") $(code "$A/api/v1/folders")" = "403 403 403 401" ] && ok "files: members 403, anonymous 401" || bad "files access"
+[ "$(code -H "$AF" "$A/api/v1/folders/list/s") $(code -H "$AF" "$A/api/v1/folders/list/b/threepipe") $(code -H "$AF" "$A/api/v1/folders/list/d/$U") $(code -H "$AF" "$A/api/v1/folders?prefix=d")" = "400 400 400 400" ] && ok "files: a whole prefix or the drives cannot be listed" || bad "files refusals"
+[ "$(code "$A/files") $(code "$A/files/page.js") $(code "$A/files/page.css")" = "200 200 200" ] && ok "the files page" || bad "files page"
 [ "$(code -X PUT -H "Authorization: Bearer $TOK" -H "x-content-sha256: $SHA" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U.txt")" = "410" ] && ok "a removed a/ cannot be uploaded again -> 410" || bad "a/ over a removal"
 # staff buckets (write-once, content-addressed for e2e)
 BSHA=$(sha256sum $TMP/a.txt | cut -d' ' -f1)

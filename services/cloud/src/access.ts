@@ -109,6 +109,10 @@ curl -sS -X PUT -H "Authorization: Bearer $TP_CLOUD_KEY" -H "x-content-sha256: $
 
 Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any other). Staff list them with \`GET ${api}/api/v1/findings\` (path, url, size, date) and read one as text with \`GET ${api}/api/v1/findings/text/<path>\`; people search them on ${api}/findings.
 
+## What is uploaded (staff)
+
+People browse the files host on ${api}/files. \`GET ${api}/api/v1/folders\` lists every \`s\`, \`p\` and \`b\` folder, the newest first (\`?prefix=a\`: the \`a\` files and folders, in pages: \`&after=<next>\`), \`GET ${api}/api/v1/folders/summary/<prefix>/<folder>\` says what is in one (files, size, kinds, the file to open, a picture), \`GET ${api}/api/v1/folders/list/<prefix>/<folder>\` lists its files.
+
 ## Drive
 
 Your own files, private unless you share them (quota). Each upload is an **item** (a file, or a folder of files that belong together) with a fixed id; folders and names are labels you can change.

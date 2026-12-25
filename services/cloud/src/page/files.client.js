@@ -1,0 +1,268 @@
+// The files page: a gallery of the upload folders on the files host (src/fileList.ts), for staff, with the session
+// cookie. The URL hash is the open folder's path.
+/* The s/, p/ and b/ folders come in one request; what is in each (a picture, the kinds, the size) is read in the background,
+   the first in the list first, so the kind filter covers what is read. The a/ files come a page at a time, with theirs.
+   NAMES ARE WRITTEN BY AGENTS AND PEOPLE: every one goes through esc(), the page binds events by data attributes, and an
+   uploaded page runs only in a sandboxed frame of the files host, once asked for. */
+'use strict'
+const CONCURRENCY = 6
+const ROWS = 60
+const EDITOR = 'https://editor.threepipe.org/?m='
+const EDITOR_FILES = /\.(?:glb|gltf)$/i
+const SHOWN_IMAGES = /\.(?:png|jpe?g|webp|avif|gif|svg)$/i
+const PANEL_IMAGE_BYTES = 4 * 1024 * 1024
+const PANEL_ROWS = 200
+
+const WHERE = {all: 'All', s: 'Shares', p: 'Pages', b: 'Builds', a: 'Assets'}
+const ONE = {s: 'share', p: 'page', b: 'build', a: 'asset'}
+const KINDS = {page: ['Web pages', 'globe'], model: ['3D models', 'cube'], image: ['Images', 'image'], video: ['Videos', 'play'], doc: ['Write-ups', 'file'], other: ['Other files', 'file']}
+
+/* `linked`: folders opened by a link to this page that are in neither list (an asset not read yet).
+   `folders`: {path, owner, created, summary}; summary undefined: not read yet, null: nothing left in it, false: could not be read */
+const S = {folders: null, linked: [], assets: [], assetsNext: '', assetsBusy: false, err: '', where: 'all', kind: '', q: '', sort: 'new', view: 'grid', rows: ROWS, open: '', files: null, filesNext: null, filesErr: '', live: false}
+
+const {el, esc, icon, bytes, stamp, short} = UI
+const api = (path, init) => UI.api('/api/v1/folders' + path, init, () => signOut())
+const enc = p => p.split('/').map(encodeURIComponent).join('/')
+const pathOf = s => { s = String(s || ''); return /^[sabp]\/./.test(s) && !s.split('/').some(p => !p || p === '.' || p === '..') ? s : '' }
+/* the files host, from the page (src/page.ts): https://files.threepipe.org, locally /_files */
+const FILES = document.querySelector('meta[name="files"]').content
+const urlOf = (f, path) => FILES + '/' + enc(f.path + '/' + path)
+/* what opens for a folder: a site by its folder, else the file */
+const openUrl = f => urlOf(f, f.summary.entry).replace(/\/index\.html$/, '/')
+const whereOf = f => f.path[0]
+/* 's/x' → 'x', 'b/threepipe/pr-5' → 'threepipe / pr-5', a single a/ file by its name */
+function titleOf(f) {
+    const segs = f.path.split('/').slice(1)
+    if (whereOf(f) === 'a' && f.summary) return f.summary.entry
+    return segs.join(' / ')
+}
+const dateOf = f => f.summary && f.summary.updated || (UI.when(f.created) || new Date(0)).toISOString()
+
+/* ---------- reading ---------- */
+function show(id) { for (const x of ['login', 'app']) el(x).hidden = x !== id }
+function signOut() {
+    show('login')
+    UI.login(el('login'), {title: 'Sign in to see the files', text: 'What is on the files host: shares, pages, builds and assets. For threepipe staff.', redirect: '/files'})
+}
+let gen = 0
+async function load() {
+    const g = ++gen // a later Reload supersedes this one
+    Object.assign(S, {folders: null, err: '', assets: [], assetsNext: ''})
+    render()
+    let folders, err
+    try { folders = ((await api('')).folders || []).filter(f => pathOf(f.path)) } catch (e) {
+        if (e.message === 'signed out') return
+        err = String(e.message || e)
+    }
+    if (g !== gen) return
+    if (err === undefined) S.folders = folders; else S.err = err
+    show('app'); UI.side('files', '', false)
+    if (S.where === 'a' && !S.err) loadAssets()
+    render(); openFromHash()
+    readSummaries(g)
+}
+async function readSummaries(g) {
+    const todo = (S.folders || []).slice()
+    let i = 0, last = 0
+    const one = async f => {
+        let summary = false
+        try { summary = (await api('/summary/' + enc(f.path))).summary } catch (e) { if (e.message === 'signed out') { gen++; return } }
+        if (g !== gen) return
+        f.summary = summary
+        if (S.open === f.path) drawPanel()
+        if (Date.now() - last > 400) { last = Date.now(); render() }
+    }
+    await Promise.all(Array.from({length: CONCURRENCY}, async() => { while (i < todo.length && g === gen) await one(todo[i++]) }))
+    if (g === gen) render()
+}
+async function loadAssets() {
+    if (S.assetsBusy || S.assetsNext === null) return
+    const g = gen
+    S.assetsBusy = true; render()
+    try {
+        const j = await api('?prefix=a&after=' + encodeURIComponent(S.assetsNext))
+        if (g === gen) { S.assets.push(...j.folders.filter(f => pathOf(f.path))); S.assetsNext = j.next }
+    } catch (e) { if (e.message !== 'signed out') UI.toast('Could not read the assets: ' + e.message, true) }
+    S.assetsBusy = false
+    render()
+    if (g !== gen && S.where === 'a') loadAssets()
+}
+
+/* ---------- the list ---------- */
+const words = q => q.toLowerCase().split(/\s+/).filter(Boolean)
+const source = () => S.where === 'a' ? S.assets : (S.folders || []).filter(f => S.where === 'all' || whereOf(f) === S.where)
+function visible() {
+    const ws = words(S.q)
+    const list = source().filter(f => f.summary !== null && (!S.kind || f.summary && f.summary.kinds.includes(S.kind))
+        && ws.every(w => (f.path + ' ' + (f.owner || '') + ' ' + (f.summary ? f.summary.entry : '')).toLowerCase().includes(w)))
+    const by = {
+        new: (a, b) => dateOf(b).localeCompare(dateOf(a)),
+        old: (a, b) => dateOf(a).localeCompare(dateOf(b)),
+        name: (a, b) => titleOf(a).localeCompare(titleOf(b), undefined, {numeric: true}),
+        size: (a, b) => (b.summary ? b.summary.size : 0) - (a.summary ? a.summary.size : 0),
+    }
+    return list.sort(by[S.sort] || by.new)
+}
+const kindIcon = f => icon(f.summary ? KINDS[f.summary.entry_kind][1] : 'folder')
+/* pictures that did not load (not an image, deleted meanwhile): the kind's icon shows in their place */
+const broken = new Set()
+const thumb = f => f.summary && f.summary.thumb && !broken.has(new URL(urlOf(f, f.summary.thumb), location.href).href) ? '<img loading="lazy" decoding="async" alt="" src="' + esc(urlOf(f, f.summary.thumb)) + '">' : ''
+const count = s => s.files + (s.more ? '+' : '') + (s.files === 1 ? ' file' : ' files')
+const sub = f => f.summary ? count(f.summary) + ' · ' + bytes(f.summary.size) : f.summary === false ? 'could not be read' : 'reading…'
+const card = f => '<div class="fcard' + (S.open === f.path ? ' on' : '') + '" data-open="' + esc(f.path) + '" role="button" tabindex="0" title="' + esc(f.path) + '">'
+    + '<div class="img">' + kindIcon(f) + thumb(f) + (S.where === 'all' ? '<span class="pill where">' + ONE[whereOf(f)] + '</span>' : '')
+    + (f.summary ? '<a class="btn go" href="' + esc(openUrl(f)) + '" target="_blank" rel="noopener noreferrer" title="Open in a new tab" aria-label="Open in a new tab">' + icon('open') + '</a>' : '') + '</div>'
+    + '<div><div class="t">' + esc(titleOf(f)) + '</div><div class="s">' + esc(sub(f)) + '</div>'
+    + '<div class="s">' + esc(short(dateOf(f)) + (f.owner ? ' · @' + f.owner : '')) + '</div></div></div>'
+const row = f => '<tr class="' + (S.open === f.path ? 'on' : '') + '" data-open="' + esc(f.path) + '" tabindex="0"><td><div class="name"><span class="ft">' + (thumb(f) || kindIcon(f)) + '</span>'
+    + '<div><div class="t">' + esc(titleOf(f)) + '</div><div class="s">' + esc(f.path) + '</div></div></div></td>'
+    + '<td class="hide-sm hide-panel">' + esc(f.summary ? f.summary.kinds.map(k => KINDS[k][0]).join(', ') : '') + '</td>'
+    + '<td class="hide-sm hide-panel">' + esc(f.owner ? '@' + f.owner : '') + '</td><td class="hide-sm">' + esc(sub(f)) + '</td><td>' + esc(short(dateOf(f))) + '</td></tr>'
+
+const seg = (name, options, on) => '<span class="seg">' + options.map(([v, label]) => '<button data-' + name + '="' + v + '" class="' + (v === on ? 'on' : '') + '">' + label + '</button>').join('') + '</span>'
+function render() {
+    if (!el('list')) {
+        el('main').innerHTML = '<div class="toolbar"><h1>Files</h1><span class="grow"></span>'
+            + '<input data-q type="search" placeholder="Search names and owners" autocomplete="off" class="w200" value="' + esc(S.q) + '">'
+            + '<span class="sel"><select data-sort aria-label="Sort"><option value="new">Newest</option><option value="old">Oldest</option><option value="name">Name</option><option value="size">Size</option></select></span>'
+            + '<span id="fview"></span><button class="icon" data-reload title="Read the list again" aria-label="Reload">' + icon('refresh') + '</button></div>'
+            + '<div class="toolbar tabs" id="ftabs"></div><div class="scroll" id="list"></div>'
+    }
+    el('fview').innerHTML = seg('view', [['grid', 'Gallery'], ['list', 'List']], S.view)
+    const all = source(), unread = all.filter(f => f.summary === undefined).length
+    el('ftabs').innerHTML = seg('where', Object.entries(WHERE), S.where)
+        + '<span class="sel"><select data-kind aria-label="Kind"><option value="">Every kind</option>' + Object.entries(KINDS).map(([k, [label]]) => '<option value="' + k + '"' + (S.kind === k ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></span>'
+        + '<span class="grow"></span><span class="status" role="status">' + (unread ? 'reading what is in them: ' + (all.length - unread) + ' / ' + all.length : '') + '</span>'
+    let h
+    if (S.err) h = '<div class="empty"><span class="err">' + esc(S.err === 'the list of files is for staff' ? 'The list of files is for threepipe staff.' : 'Could not read the files: ' + S.err) + '</span></div>'
+    else if (!S.folders || S.where === 'a' && S.assetsBusy && !S.assets.length) h = '<div class="empty"><span>Reading the list…</span></div>'
+    else {
+        const list = visible(), some = list.slice(0, S.rows)
+        h = !list.length ? '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing found</b><span>' + (unread && S.kind ? 'Still reading what is in the folders.' : 'No upload fits the search and the filters.') + '</span></div>'
+            : '<p class="intro">' + list.length + (list.length === 1 ? ' upload' : ' uploads') + (S.where === 'a' && S.assetsNext !== null ? ' of the ones read so far' : '') + '</p>'
+                + (S.view === 'grid' ? '<div class="cards">' + some.map(card).join('') + '</div>'
+                    : '<table class="list"><colgroup><col><col class="w160 hide-sm hide-panel"><col class="w110 hide-sm hide-panel"><col class="w130 hide-sm"><col class="w130"></colgroup><thead><tr><th>Name</th><th class="hide-sm hide-panel">Kinds</th><th class="hide-sm hide-panel">Owner</th><th class="hide-sm">Files</th><th>Updated</th></tr></thead><tbody>' + some.map(row).join('') + '</tbody></table>')
+                + (list.length > S.rows ? '<div class="more"><button data-more>Show ' + Math.min(ROWS, list.length - S.rows) + ' more of ' + (list.length - S.rows) + '</button></div>' : '')
+        if (S.where === 'a' && S.assetsNext !== null) h += '<div class="more"><button data-more-assets' + (S.assetsBusy ? ' disabled' : '') + '>' + (S.assetsBusy ? 'Reading…' : 'Read more assets') + '</button></div>'
+    }
+    put(el('list'), h)
+}
+/* the new HTML, only where it changed: the pictures already there stay (a redraw while the folders are read would load
+   and flash them again), and the focused card keeps its focus */
+function put(target, h) {
+    const next = document.createElement('div')
+    next.innerHTML = h
+    const old = new Map([...target.querySelectorAll('[data-open]')].map(x => [x.getAttribute('data-open'), x]))
+    const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#list [data-open]')
+    for (const x of next.querySelectorAll('[data-open]')) {
+        const o = old.get(x.getAttribute('data-open'))
+        if (o && o.tagName === x.tagName && o.outerHTML === x.outerHTML) x.replaceWith(o)
+    }
+    const top = target.scrollTop
+    target.replaceChildren(...next.childNodes)
+    target.scrollTop = top
+    if (focused && !focused.contains(document.activeElement)) {
+        const again = [...target.querySelectorAll('[data-open]')].find(x => x.getAttribute('data-open') === focused.getAttribute('data-open'))
+        if (again) again.focus({preventScroll: true})
+    }
+}
+
+/* ---------- one folder, in the panel ---------- */
+const find = p => (S.folders || []).concat(S.assets, S.linked).find(f => f.path === p)
+const kv = (k, v) => v ? '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>' : ''
+function stage(f) {
+    const s = f.summary, url = openUrl(f)
+    if (S.live) return '<div class="stage"><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock" allow="fullscreen" title="' + esc(titleOf(f)) + '" src="' + esc(url) + '"></iframe></div>'
+    if (s.entry_kind === 'video') return '<div class="stage"><video controls preload="metadata" src="' + esc(url) + '"></video></div>'
+    const button = s.entry_kind === 'page' ? '<button data-live>' + icon('play') + 'Run it here</button>' : ''
+    return s.thumb ? '<div class="stage"><img alt="" src="' + esc(urlOf(f, s.thumb)) + '"></div>' + button : button
+}
+function drawPanel() {
+    const f = S.open && find(S.open)
+    if (!f) { el('panel').innerHTML = ''; return }
+    const s = f.summary
+    let h = '<div class="ph"><h2>' + esc(titleOf(f)) + '<span class="sub">' + esc(f.path) + '</span></h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
+    if (s === undefined) h += '<div class="sec"><div class="sb pad muted">Reading the folder…</div></div>'
+    else if (!s) h += '<div class="sec"><div class="sb pad muted">' + (s === null ? 'Every file in it was deleted.' : 'The folder could not be read: reload the list to try again.') + '</div></div>'
+    else {
+        const url = openUrl(f)
+        h += '<div class="sec"><div class="sb pad">' + stage(f) + '<div class="acts-row"><a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + icon('open') + 'Open</a>'
+            + (EDITOR_FILES.test(s.entry) ? '<a class="btn" href="' + esc(EDITOR + encodeURIComponent(new URL(url, location.href).href)) + '" target="_blank" rel="noopener noreferrer">' + icon('cube') + 'Open in the editor</a>' : '')
+            + '<button data-copy="' + esc(new URL(url, location.href).href) + '">' + icon('copy') + 'Copy link</button></div>'
+            + kv('Opens', s.entry) + kv('Files', count(s) + ', ' + bytes(s.size)) + kv('Updated', stamp(s.updated)) + kv('First upload', stamp(f.created)) + kv('Owner', f.owner && '@' + f.owner)
+            + (f.path === 's/report' ? '<div class="note">The write-ups in it, with a search of their text: <a href="/findings">Findings</a>.</div>' : '') + '</div></div>' + fileRows()
+    }
+    el('panel').innerHTML = h
+}
+function fileRows() {
+    if (S.filesErr) return '<div class="sec"><div class="sb pad err">Could not read the files: ' + esc(S.filesErr) + '</div></div>'
+    if (!S.files) return '<div class="sec"><div class="sb pad muted">Reading the files…</div></div>'
+    const shots = S.files.filter(x => SHOWN_IMAGES.test(x.path) && x.size <= PANEL_IMAGE_BYTES), rest = S.files.filter(x => !shots.includes(x))
+    const more = n => n > PANEL_ROWS ? '<span class="note">and ' + (n - PANEL_ROWS) + ' more</span>' : ''
+    const sec = (title, n, body) => n ? '<details class="sec" open><summary>' + title + ' <span class="n">' + n + '</span></summary><div class="sb">' + body + more(n) + '</div></details>' : ''
+    return sec('Images', shots.length, '<div class="shots">' + shots.slice(0, PANEL_ROWS).map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '"><img loading="lazy" decoding="async" alt="' + esc(x.path) + '" src="' + esc(x.url) + '"></a>').join('') + '</div>')
+        + sec('Files', rest.length, rest.slice(0, PANEL_ROWS).map(x => '<div class="frow">' + icon((KINDS[x.kind] || KINDS.other)[1]) + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '">' + esc(x.path) + '</a><span class="n">' + esc(bytes(x.size)) + '</span></div>').join(''))
+        + (S.filesNext ? '<div class="more"><button data-more-files>Read more files</button></div>' : '')
+}
+async function loadFiles(path, cursor) {
+    let j, err = ''
+    try { j = await api('/list/' + enc(path) + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')) } catch (e) {
+        if (e.message === 'signed out') return
+        err = String(e.message || e)
+    }
+    if (S.open !== path) return
+    if (j) { S.files = (cursor ? S.files : []).concat(j.files); S.filesNext = j.next }
+    S.filesErr = err
+    drawPanel()
+}
+function openFromHash() {
+    let p = ''
+    try { p = pathOf(decodeURIComponent(location.hash.slice(1))) } catch (e) { /* a malformed %-escape: nothing open */ }
+    if (p && !find(p)) { if (S.folders) S.linked.push({path: p, summary: undefined}); else p = '' }
+    if (p !== S.open) Object.assign(S, {open: p, files: null, filesNext: null, filesErr: '', live: false})
+    drawPanel(); render()
+    const f = p && find(p)
+    if (f) loadFiles(p)
+    if (f && S.linked.includes(f) && f.summary === undefined)
+        api('/summary/' + enc(p)).then(j => { f.summary = j.summary }, () => { f.summary = false }).then(() => { if (S.open === p) drawPanel() })
+}
+
+/* ---------- events: by data attributes, never a file name in a handler ---------- */
+let qTimer = 0
+const reset = o => { Object.assign(S, {rows: ROWS}, o); render() }
+document.addEventListener('click', e => {
+    if (e.target.closest('dialog') || e.target.closest('a[href]')) return
+    const t = e.target.closest('[data-open],[data-close],[data-reload],[data-more],[data-more-assets],[data-more-files],[data-copy],[data-live],[data-where],[data-view]')
+    if (!t) return
+    const d = t.dataset
+    if ('open' in d) location.hash = '#' + encodeURIComponent(d.open)
+    else if ('close' in d) { history.replaceState(null, '', location.pathname); openFromHash() }
+    else if ('reload' in d) load()
+    else if ('more' in d) { S.rows += ROWS; render() }
+    else if ('moreAssets' in d) loadAssets()
+    else if ('moreFiles' in d) { t.disabled = true; loadFiles(S.open, S.filesNext) }
+    else if ('live' in d) { S.live = true; drawPanel() }
+    else if ('view' in d) reset({view: d.view === 'list' ? 'list' : 'grid'})
+    else if ('where' in d) { reset({where: WHERE[d.where] ? d.where : 'all'}); if (S.where === 'a' && !S.assets.length) loadAssets() }
+    else if ('copy' in d) navigator.clipboard.writeText(d.copy).then(() => UI.toast('Link copied'), () => UI.toast('Could not copy the link', true))
+})
+document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-open]')) { e.preventDefault(); location.hash = '#' + encodeURIComponent(e.target.dataset.open) }
+})
+document.addEventListener('input', e => {
+    if (!e.target.matches('[data-q]')) return
+    clearTimeout(qTimer)
+    qTimer = setTimeout(() => reset({q: String(e.target.value || '').slice(0, 200)}), 150)
+})
+document.addEventListener('change', e => {
+    if (e.target.matches('[data-sort]')) reset({sort: e.target.value})
+    else if (e.target.matches('[data-kind]')) reset({kind: KINDS[e.target.value] ? e.target.value : ''})
+})
+// `error` does not bubble: caught on the way down
+document.addEventListener('error', e => {
+    if (!e.target.matches || !e.target.matches('#list img')) return
+    broken.add(e.target.src); render()
+}, true)
+window.addEventListener('hashchange', openFromHash)
+window.addEventListener('DOMContentLoaded', load)
