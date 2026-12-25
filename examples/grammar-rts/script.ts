@@ -9,6 +9,7 @@ import type {Command, GameOptions} from './sim/world.js'
 import {Hud} from './ui/hud.js'
 import {gameOptions, Menus, type NewGame, readSave, Tutorial, writeSave} from './ui/menus.js'
 import {GENERATORS} from './view/buildings.js'
+import {readJson} from './storage.js'
 
 // Gablecrown: a settlement and strategy game whose buildings are shape grammars that rebuild themselves as the game
 // goes on (see DESIGN.md). This page: the viewer, the title over a live match of two computer players, new games,
@@ -38,7 +39,7 @@ async function init() {
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
 
-    const settings: Settings = {...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('gablecrown.settings') ?? '{}')}
+    const settings: Settings = {...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>('gablecrown.settings', {})}
     // ?quality=low|medium|high, ?shadows=0, ?ssao=0 for this visit (a slow machine, a headless check)
     if (q.get('quality')) settings.quality = q.get('quality') as Settings['quality']
     if (q.get('shadows')) settings.shadows = q.get('shadows') !== '0'

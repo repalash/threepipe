@@ -39,3 +39,28 @@ test('grammar-rts: a game starts, plays, saves and loads without errors', async(
     expect(loaded.players[0].buildings).toBeGreaterThanOrEqual(saved.players[0].buildings - 1)
     expect(errors).toEqual([])
 })
+
+// The files host serves pages sandboxed (an opaque origin: CSP `sandbox allow-scripts`): touching localStorage throws
+// there, so the game keeps its settings and saves in memory and says so. Served here the same way (with CORS, as the
+// host sends it: an opaque origin loads modules cross-origin).
+test('grammar-rts: under a sandbox CSP it starts, and saves in memory', async({page}) => {
+    const errors: string[] = []
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    page.on('pageerror', e => errors.push(e.message))
+    await page.route(u => new URL(u).host === new URL(page.url() || 'http://127.0.0.1').host || /127\.0\.0\.1|localhost/.test(new URL(u).hostname), async route => {
+        const res = await route.fetch()
+        const headers = {...res.headers(), 'access-control-allow-origin': '*'}
+        if (/\/examples\/grammar-rts\/(\?|index\.html|$)/.test(new URL(route.request().url()).pathname + new URL(route.request().url()).search.slice(0, 1))) headers['content-security-policy'] = 'sandbox allow-scripts'
+        await route.fulfill({response: res, headers})
+    })
+    await page.goto('/examples/grammar-rts/?start=1&seed=7&size=96&quality=low&ssao=0&shadows=0')
+    expect(await page.evaluate(() => { try { void window.localStorage; return 'readable' } catch { return 'sandboxed' } })).toBe('sandboxed')
+    await page.waitForFunction(() => (window as any).__game?.ready, null, {timeout: 480_000, polling: 1000})
+    await expect(page.locator('#gc-loading')).toBeHidden()
+    expect(await page.evaluate(() => (window as any).__game.save('1'))).toBe(true)
+    await page.evaluate(() => (window as any).__game.pause(true))
+    await page.keyboard.press('Escape')
+    await page.locator('#gc-menu button', {hasText: 'Save'}).click()
+    await expect(page.locator('#gc-menu')).toContainText('saves last until you close the page')
+    expect(errors.filter(e => !/localStorage/.test(e))).toEqual([])
+})

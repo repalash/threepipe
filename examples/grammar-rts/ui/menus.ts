@@ -6,9 +6,10 @@ import type {Settings} from '../game.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {UNIT_CREDITS} from '../view/units.js'
 import {icon} from './icons.js'
+import {persistent, readJson, writeJson} from '../storage.js'
 
 // The screens round a match: the title (over a live match of two computer players), a new game's choices, the pause
-// menu, saves (three slots and an autosave in localStorage), settings, how to play, credits, the end of a match with
+// menu, saves (three slots and an autosave in the page's storage: storage.ts), settings, how to play, credits, the end of a match with
 // its numbers and a chart, and the first match's guide.
 
 export interface NewGame {folk: FolkId, size: number, kind: MapKind, opponents: number, difficulty: AiLevel, victory: Victory, seed: number, tutorial: boolean, name: string, outlaws?: string}
@@ -17,20 +18,11 @@ const SAVE_KEY = 'gablecrown.save.'
 export const SLOTS = ['auto', '1', '2', '3']
 
 export function readSave(slot: string): SaveData | null {
-    try {
-        const s = localStorage.getItem(SAVE_KEY + slot)
-        return s ? JSON.parse(s) : null
-    } catch { return null }
+    return readJson<SaveData | null>(SAVE_KEY + slot, null)
 }
 
 export function writeSave(slot: string, d: SaveData): boolean {
-    try {
-        localStorage.setItem(SAVE_KEY + slot, JSON.stringify(d))
-        return true
-    } catch (e) {
-        console.warn('save failed', e)
-        return false
-    }
+    return writeJson(SAVE_KEY + slot, d)
 }
 
 const slotInfo = (slot: string) => {
@@ -69,7 +61,7 @@ export class Menus {
         this.el = document.createElement('div')
         this.el.id = 'gc-menu'
         document.body.appendChild(this.el)
-        const last = JSON.parse(localStorage.getItem('gablecrown.newgame') ?? 'null') as Partial<NewGame> | null
+        const last = readJson<Partial<NewGame> | null>('gablecrown.newgame', null)
         this._choice = {folk: 'meadow', size: 128, kind: 'vale', opponents: 1, difficulty: 'normal', victory: 'conquest', seed: Math.floor(Math.random() * 99999), tutorial: false, name: 'You', ...last ?? {}}
     }
 
@@ -137,7 +129,7 @@ export class Menus {
     }
 
     start() {
-        localStorage.setItem('gablecrown.newgame', JSON.stringify({...this._choice, seed: undefined, tutorial: undefined}))
+        writeJson('gablecrown.newgame', {...this._choice, seed: undefined, tutorial: undefined})
         this.onNew({...this._choice, tutorial: false})
         this._choice.seed = Math.floor(Math.random() * 99999)
     }
@@ -166,7 +158,7 @@ export class Menus {
     }
 
     saveMenu() {
-        this._show(`<h2>Save</h2><div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}</div>
+        this._show(`<h2>Save</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}</div>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const ok = this.onSave(b.dataset.slot!)
@@ -175,7 +167,7 @@ export class Menus {
     }
 
     loadMenu() {
-        this._show(`<h2>Load</h2><div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}</div>
+        this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}</div>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const d = readSave(b.dataset.slot!)
@@ -203,7 +195,7 @@ export class Menus {
             const k = i.dataset.s as keyof Settings
             ;(s as any)[k] = i instanceof HTMLInputElement && i.type === 'checkbox' ? i.checked : i instanceof HTMLInputElement && i.type === 'range' ? Number(i.value) : i.value
             if (k === 'quality') { s.shadows = s.quality !== 'low'; s.ssao = s.quality === 'high' }
-            localStorage.setItem('gablecrown.settings', JSON.stringify(s))
+            writeJson('gablecrown.settings', s)
             this.onSettings(s)
         }
     }
