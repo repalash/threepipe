@@ -1,5 +1,6 @@
 {
   "note": "The video turns the effect off and on again (the card's \"Thin film\" switch), the camera turning.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
   "video": {
     "seconds": 9,

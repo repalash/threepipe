@@ -1,5 +1,6 @@
 {
   "note": "The card's buttons change the model; the plugin fades from the last frame: the video clicks each.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
   "video": {
     "orbit": false,

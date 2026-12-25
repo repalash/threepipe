@@ -1,5 +1,6 @@
 {
   "note": "The still has the targets in the previews; the video draws each on the canvas in turn.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
   "video": {
     "seconds": 9,

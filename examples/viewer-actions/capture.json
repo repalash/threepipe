@@ -1,4 +1,5 @@
 {
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
   "video": {
     "orbit": false,

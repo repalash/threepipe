@@ -1,5 +1,6 @@
 {
   "note": "The video plays the annotations' tour.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
   "video": {
     "orbit": false,

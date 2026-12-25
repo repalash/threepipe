@@ -1,5 +1,9 @@
 {
   "note": "The feedback dialog of threepipe cloud, opened from its button (nothing is sent).",
-  "steps": [{"click": "Send feedback"}, {"wait": 1.5}, {"still": {"converge": 0}}],
+  "steps": [
+    {"click": "Send feedback"},
+    {"wait": 1.5},
+    {"still": {"converge": 0}}
+  ],
   "video": {"orbit": false, "seconds": 5}
 }

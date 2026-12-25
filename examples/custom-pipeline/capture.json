@@ -1,5 +1,6 @@
 {
   "note": "The card sets the render pipeline (its passes); the previews at the bottom are its targets. The video clicks each pipeline.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
   "video": {
     "orbit": false,

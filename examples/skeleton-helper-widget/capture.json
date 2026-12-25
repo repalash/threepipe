@@ -1,4 +1,7 @@
 {
   "note": "The model clicked, so its helper widget shows.",
-  "steps": [{"tap": [0.5, 0.45]}, {"wait": 1}]
+  "steps": [
+    {"tap": [0.5, 0.45]},
+    {"wait": 1}
+  ]
 }
