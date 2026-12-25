@@ -4,8 +4,8 @@ prev:
     link: './PathToolPlugin'
 
 next:
-    text: 'GLTFKHRMaterialVariantsPlugin'
-    link: './GLTFKHRMaterialVariantsPlugin'
+    text: 'DecalsPlugin'
+    link: './DecalsPlugin'
 
 ---
 
