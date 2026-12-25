@@ -825,6 +825,30 @@ echo "$PAGE" | grep -q "sha384-$SI" && ok "catalog page: the import map's integr
 ET=$(curl -s -o /dev/null -D - "$A/catalog/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/catalog" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
 [ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/catalog/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/catalog")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/catalog/page.js")" = "200" ] \
   && ok "catalog page and its script: 304 when unchanged (ETag)" || bad "catalog etag: $ET"
+# what search engines and link previews read (src/catalogSeo.ts): an asset's own title, Open Graph, canonical URL and
+# JSON-LD at /catalog?a=; the catalog's; robots.txt and the sitemap
+PA=$(curl -s "$A/catalog?a=$(enc "$S/small")"); PD=$(curl -s "$A/catalog")
+echo "$PA" | grep -q '<title>Small · 3D model by e2e author · threepipe catalog</title>' && echo "$PA" | grep -q '<meta property="og:title" content="Small · 3D model by e2e author · threepipe catalog">' \
+  && echo "$PA" | grep -q "<link rel=\"canonical\" href=\"$A/catalog?a=$S%2Fsmall\">" && echo "$PA" | grep -q '"@type":"3DModel"' && echo "$PA" | grep -q '<meta property="og:image"' \
+  && echo "$PD" | grep -q '"@type":"DataCatalog"' && echo "$PD" | grep -q "<link rel=\"canonical\" href=\"$A/catalog\">" \
+  && echo "$PD" | grep -q '<meta property="og:image" content="https://files.threepipe.org/p/catalog/og.jpg">' && echo "$PD" | grep -q '<meta property="og:video" content="https://files.threepipe.org/p/catalog/og.mp4">' \
+  && [ "$(curl -s "$A/catalog?a=$(enc "$S/nothing-here")" | grep -c '"@type":"DataCatalog"')" = "1" ] \
+  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
+  && curl -s "$A/sitemaps/catalog-0.xml" | grep -q "<loc>$A/catalog?a=$S%2Fsmall</loc>" && [ "$(code "$A/sitemaps/catalog-5000.xml")" = "404" ] \
+  && ok "catalog SEO: an asset's title, Open Graph and JSON-LD; the catalog's; robots.txt and the sitemap" || bad "catalog SEO: $(echo "$PA" | grep -oE '<title>[^<]*' | head -1)"
+# an asset whose doc isn't text (metadata is free JSON) still has its page; a compound licence gives no one licence URL
+python3 - "$S" > "$TMP/odd.json" <<'PY'
+import json, sys
+s = sys.argv[1]
+print(json.dumps({'assets': [{'kind': 'model', 'source': s, 'name': 'odd', 'label': 'Odd', 'license': 'CC-BY-4.0 AND CC-BY-NC-4.0', 'url': 'https://example.com/odd.glb',
+    'source_url': 'https://example.com/odd', 'tags': ['e2e'], 'status': 'ok', 'commercial': 0, 'attribution': 1, 'metadata': {'doc': 42},
+    'files': [{'format': 'glb', 'url': 'https://example.com/odd.glb', 'is_default': True}]}]}))
+PY
+PO=$(curl -s -w '\n%{http_code}' "$A/catalog?a=$(enc "$S/odd")")
+[ "$(cat_post "$TMP/odd.json")" = "200" ] && PO=$(curl -s -w '\n%{http_code}' "$A/catalog?a=$(enc "$S/odd")") && [ "$(echo "$PO" | tail -1)" = "200" ] \
+  && echo "$PO" | grep -q '<title>Odd · 3D model' && ! echo "$PO" | grep -q 'spdx.org/licenses' && echo "$PO" | grep -q 'CC-BY-4.0 AND CC-BY-NC-4.0' \
+  && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/odd")" = "200" ] \
+  && ok "catalog SEO: a doc that isn't text still has its page; a compound licence has no single licence URL" || bad "catalog SEO odd: $(echo "$PO" | tail -1)"
 # /samples, the page's name before 2026-12-20: a link to it (a shared asset, a cached page's scripts) lands on /catalog
 R1=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples?a=khronos%2FFox&kind=model"); R2=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples/lib/threepipe-x.mjs")
 [ "$R1" = "301 $A/catalog?a=khronos%2FFox&kind=model" ] && [ "$R2" = "301 $A/catalog/lib/threepipe-x.mjs" ] && [ "$(code -L "$A/samples")" = "200" ] && ok "/samples and /samples/... redirect (301) to /catalog, the query kept" || bad "samples redirect: $R1 / $R2"

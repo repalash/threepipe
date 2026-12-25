@@ -497,8 +497,10 @@ function draw() {
 /** A file's name in the list: its own label, its level of detail, or its format and resolution */
 const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' + f.lod + ' · ' : '') + [f.format || ext(f.url), f.variant, f.resolution, f.version].filter(Boolean).join(' ')
 let open = '' // the asset in the panel
+/** The page's own title (the server's, before an asset is opened) */
+const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
 async function drawPanel() {
-    if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; return }
+    if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; document.title = CATALOG_TITLE; return }
     if (open === S.a) return
     open = S.a
     document.querySelectorAll('.sample.on').forEach(c => c.classList.toggle('on', c.dataset.a === S.a))
@@ -512,6 +514,8 @@ async function drawPanel() {
     if (open !== id) return
     if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
     const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || [], V = viewerOf(r.kind)
+    // the tab's title, as the server writes it for a link to this asset (src/catalogSeo.ts)
+    document.title = r.label + ' · threepipe catalog'
     // its files, the default first; an asset without files is its url alone
     const files = r.files && r.files.length ? r.files : [{url: r.url, size: r.size, format: ext(r.url), is_default: true}]
     const main = files[0]
@@ -756,7 +760,19 @@ async function meshoptDecoder() {
  */
 async function startModel(a, token) {
     const T = tp
-    await viewer.setEnvironmentMap(STUDIO)
+    // a model with its own environment (metadata.environment {file, intensity, background}: a research scene's HDR, a
+    // file next to the model in its folder) is lit by it and shown in front of it; the others in the studio
+    const env = a.m?.environment
+    if (env && /^[\w.-]+\.(hdr|exr)$/i.test(env.file || '') && /^https:\/\//.test(a.url)) {
+        const background = env.background !== false
+        await viewer.setEnvironmentMap(new URL(env.file, a.url).href, {setBackground: background})
+        // another asset opened while the HDR loaded: \`viewer\` is its viewer now, leave its light alone
+        if (token !== stageToken) return
+        // the intensity scales the light; the background is the image as captured (scaled too, a sky turns white)
+        viewer.scene.environmentIntensity = +env.intensity > 0 ? +env.intensity : 1
+        const tonemap = background && viewer.getPlugin(T.TonemapPlugin)
+        if (tonemap) tonemap.tonemapBackground = true
+    } else await viewer.setEnvironmentMap(STUDIO)
     if (token !== stageToken) return
     if (a.gen && T.RuntimeGeneratorPlugin) {
         // only the files pinned in the catalog run: each one hashed before the module is imported
