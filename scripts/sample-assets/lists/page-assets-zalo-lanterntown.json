@@ -581,7 +581,7 @@
    "source": "zalo",
    "name": "assets",
    "label": "LanternTown parametric asset library (136 generators, 45 procedural materials)",
-   "kind": "model",
+   "kind": "link",
    "license": "MIT",
    "authors": [
     {
@@ -643,8 +643,12 @@
      "verdict": "link",
      "path": "assets/<class>/<id>.py, release/, materials/",
      "notes": "Not files: Python generators built with Blender (695 variants, 23.1 M tris per api/manifest stats). The site publishes only renders (out/web/<id>/hero|sheet|thumb.webp) and material previews (out/web/_mat/*), no per-asset GLB (README: the full-detail models are not on the static site). Listed so nothing is left out; importing individual props would need building them (tools/tsq) or splitting town_best.glb. Gallery = the page URL (zalo.github.io/LanternTown/ redirects to /gallery/)."
+    },
+    "resource": {
+     "type": "repo"
     }
    },
+   "link": true,
    "url": "https://github.com/zalo/LanternTown/tree/main/assets"
   }
  ]

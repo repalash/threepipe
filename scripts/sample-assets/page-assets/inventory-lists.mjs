@@ -513,6 +513,13 @@ for (let r of inventory) {
         continue
     }
 
+    // a repo's folder, not a file (LanternTown's parametric library: renders only): a link row to it
+    if (/^https:\/\/github\.com\/[^/]+\/[^/]+\/tree\//.test(r.url)) {
+        group(g).entries.push({...common, kind: 'link', link: true, url: r.url, metadata: {...metadata, resource: {type: 'repo'}}})
+        addUse(ctx.page, key, r)
+        count(g, 'row:link-repo')
+        continue
+    }
     const onOurHost = r.url.startsWith(FILES + '/')
     const files = (r.files?.length ? r.files : [{url: r.url, format, size: r.size}]).filter(f => f.url)
     const mainIndex = Math.max(0, files.findIndex(f => stripQuery(f.url) === stripQuery(r.url)))
