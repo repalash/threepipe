@@ -182,7 +182,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         const start = performance.now()
         function move(now) {
             const t = Math.min(1, (now - start) / 950)
-            camera.position.copy(eye).applyAxisAngle(up, -0.19 * (1 - t) ** 3).add(camera.target)
+            camera.position.copy(eye).applyAxisAngle(up, (weather?.yaw || 0) - 0.19 * (1 - t) ** 3).add(camera.target)
             camera.lookAt(camera.target)
             camera.setDirty()
             if (t < 1) revealFrame = requestAnimationFrame(move)
@@ -220,7 +220,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         camera.autoNearFar = false
         camera.near = Math.max(0.01, Math.min(eye.length() * 0.1, eye.length() - radius))
         camera.far = eye.length() + radius * 3
-        camera.position.copy(camera.target).add(eye)
+        camera.position.copy(eye).applyAxisAngle(up, weather?.yaw || 0).add(camera.target)
         camera.lookAt(camera.target)
         camera.setDirty()
     }
