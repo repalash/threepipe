@@ -27,6 +27,10 @@ watch(() => props.app, app => app?.monitor(ms => {
     history.value.push(ms)
     if (history.value.length > frames) history.value.shift()
 }), {immediate: true})
+watch(() => props.label, () => {
+    history.value = []
+    phase.value = ''
+})
 onBeforeUnmount(() => props.app?.monitor(null))
 
 function finish(complete = false) {
@@ -58,15 +62,17 @@ function start() {
 
 <template>
   <div class="intro">
-    <template v-if="!phase">
+    <div class="headings">
+      <div :inert="!!phase">
       <h1>3D for the web.<br><span>In real time.</span></h1>
       <p>ThreePipe is an open-source toolkit for three.js. Explore real-time lighting with <a href="/package/webgi-plugins.html">WebGI</a>.</p>
-    </template>
-    <template v-else>
+      </div>
+      <div :inert="!phase">
       <small role="status">{{ running ? 'Testing · ' + phase : 'Benchmark complete' }}</small>
-      <h1>{{ label }}</h1>
+      <div class="title">{{ label }}</div>
       <p>Same camera path, 60 frames per pass on this device.</p>
-    </template>
+      </div>
+    </div>
     <div v-if="!failed" class="chart">
       <div class="readout">
         <span>{{ unit === 'fps' ? 'Frame rate' : 'Frame time' }}</span>
@@ -101,7 +107,10 @@ function start() {
 
 <style scoped>
 .intro {max-width:28rem;z-index:1}
-h1 {font-size:clamp(32px,4.1vw,62px);line-height:1.07;font-weight:500;letter-spacing:-.055em}
+.headings {display:grid}
+.headings > div {grid-area:1/1;align-self:center}
+.headings > [inert] {visibility:hidden}
+h1,.title {font-size:clamp(32px,4.1vw,62px);line-height:1.07;font-weight:500;letter-spacing:-.055em}
 h1 span {color:#aaa5a3}
 p {color:#dedbdd;font-size:clamp(16px,1.4vw,20px);max-width:32ch;margin:1.15em 0;text-wrap:pretty}
 small {display:block;margin-bottom:1em;color:var(--gold)}
@@ -113,7 +122,7 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
 .units {margin-left:auto;gap:.95em}
 .units button {padding:.35em 0;color:#aca8a4}
 .units button[aria-pressed=true] {color:var(--gold)}
-.legend {gap:1.3em}
+.legend {gap:.85em}
 .legend span::before, small::before {content:"";display:inline-block;width:7px;height:7px;background:#bfbcc1;margin-right:7px;border-radius:50%}
 .legend span:last-child::before,small::before {background:var(--gold)}
 .hint {color:#a7a3a0;font-size:12px}
@@ -127,6 +136,6 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
   p {margin:.8em auto}
   .chart {margin:auto}
   .actions {margin-top:1em}
-  .hint {display:none}
+  .hint {display:block;visibility:hidden;height:1.45em}
 }
 </style>

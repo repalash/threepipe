@@ -8,7 +8,7 @@ const compare = props.asset === 'courtyard'
 const canvas = ref(null)
 const {app, status} = useStage(canvas, computed(() => props.asset), !compare)
 const split = ref(42)
-const intensity = ref(2.2)
+const intensity = ref(1.1)
 const rays = ref(4)
 const lit = ref(true)
 
@@ -25,7 +25,7 @@ watchEffect(() => {
 
 function reset() {
     split.value = 42
-    intensity.value = 2.2
+    intensity.value = 1.1
     rays.value = 4
 }
 </script>

@@ -1,5 +1,6 @@
 .homepage {
     --gold:#ffb642;
+    --ease:cubic-bezier(.2,.76,.3,1);
     color-scheme: dark;
     background:#0c0c0e;
     color:#f6f4f2;
@@ -56,7 +57,7 @@
 .homepage [role=switch] span {background:#54535a;border-radius:2em;padding:3px;width:36px}
 .homepage [role=switch] span::before {content:'';display:block;border-radius:50%;background:white;width:14px;height:14px}
 .homepage [aria-checked=true] span {background:var(--gold)}
-.homepage [aria-checked=true] span::before {margin-left:auto}
+.homepage [aria-checked=true] span::before {transform:translateX(16px)}
 .homepage h2 {font-size:clamp(22px,2.4vw,34px);letter-spacing:-.04em;line-height:1.3;font-weight:600;margin-bottom:.25em}
 .homepage .row {justify-content:space-between}
 .homepage .shelf,.homepage .tools,.homepage .products,.homepage .start {margin-top:clamp(36px,4vw,64px)}
@@ -86,7 +87,8 @@
 .homepage footer {padding:clamp(44px,6vw,96px) 0 38px;font-size:.92em}
 .homepage footer .brand {margin-right:auto}
 .homepage .products {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%}
-.homepage .products img {width:100%;aspect-ratio:1.85;object-fit:cover;object-position:top;border-radius:10px;margin-bottom:1.4em}
+.homepage .capture {aspect-ratio:1.85;overflow:hidden;border-radius:10px;margin-bottom:1.4em}
+.homepage .capture img {width:100%;height:100%;object-fit:cover;object-position:top}
 .homepage .products h2 {font-size:clamp(20px,1.8vw,28px)}
 .homepage .products .out {font-size:.72em}
 .homepage .compare {position:absolute;inset:5% 0 7%;pointer-events:none}
@@ -110,8 +112,25 @@
     .homepage .tuning input[type=range] {flex:1}
 }
 @media (prefers-reduced-motion:no-preference) {
-    .homepage .models img {transition:transform .35s}
-    .homepage .models button:hover img:not(.reflection) {transform:translateY(-5%)}
+    .homepage header,.homepage .intro {animation:arrive .65s var(--ease) both}
+    .homepage .intro {animation-delay:.09s}
+    .homepage .entered.tools,.homepage .entered.start,.homepage .entered.products a,
+    .homepage .entered .models button {animation:arrive .62s var(--ease) calc(var(--order,0)*65ms) backwards}
+    .homepage .entered.products a + a {--order:2}
+    .homepage .compare {animation:fade-in .3s ease}
+    .homepage .poster-enter-active,.homepage .poster-leave-active,.homepage canvas {transition:opacity .28s}
+    .homepage .poster-enter-from,.homepage .poster-leave-to {opacity:0}
+    .homepage .models img,.homepage .capture img {transition:transform .5s var(--ease),opacity .35s}
+    .homepage .models button:is(:hover,:focus-visible) img:not(.reflection) {transform:translateY(-5%)}
+    .homepage .models button:is(:hover,:focus-visible) .reflection {transform:scaleY(-.55);opacity:.26}
+    .homepage .products a:is(:hover,:focus-visible) img {transform:scale(1.035)}
+    .homepage [role=switch] span::before,.homepage .out {transition:transform .3s var(--ease)}
+    .homepage a:hover .out {transform:translate(2px,-2px)}
+    .homepage .primary {transition:transform .28s var(--ease),background-color .2s}
+    .homepage .primary:active {transform:scale(.97)}
+    .homepage .tuning svg,.homepage [role=switch] span {transition:background-color .2s}
+    @keyframes arrive {from {opacity:0;transform:translateY(14px)}}
+    @keyframes fade-in {from {opacity:0}}
 }
 @media(max-width:960px){
     .homepage .wrap {width:92%}
@@ -128,7 +147,7 @@
     .homepage nav.open {display:flex;justify-content:center;flex-wrap:wrap}
     .homepage .menu {display:block}
     .homepage .products {grid-template-columns:1fr;gap:30px}
-    .homepage .products img {margin-bottom:1em}
+    .homepage .capture {margin-bottom:1em}
     .homepage .divider svg {width:28px}
     .homepage .compare span {font-size:11px;bottom:1%}
     .homepage .tuning {padding:0;grid-template-columns:auto 1fr;font-size:11px}

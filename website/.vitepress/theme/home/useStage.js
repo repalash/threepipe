@@ -1,9 +1,9 @@
 import {onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
-import {studio} from './assets.js'
+import {modelUrl} from './assets.js'
 
 // Don't download the editor demo until it's near the viewport. Keep the
 // static previews usable on devices without WebGL or with a blocked CDN.
-export function useStage(canvas, asset, editor = false) {
+export function useStage(canvas, asset, editor = false, active = ref(true)) {
     const app = shallowRef(null)
     const status = ref('loading')
     let observer, disposed = false, visible = false, started = false
@@ -14,7 +14,7 @@ export function useStage(canvas, asset, editor = false) {
         const id = ++revision
         status.value = 'loading'
         try {
-            await app.value.load(studio + asset.value + '.glb')
+            await app.value.load(modelUrl(asset.value))
             if (!disposed && id === revision) status.value = 'ready'
         } catch (error) {
             if (disposed || id !== revision) return
@@ -24,7 +24,7 @@ export function useStage(canvas, asset, editor = false) {
     }
 
     function syncVisibility() {
-        app.value?.setActive(visible && !document.hidden)
+        app.value?.setActive(visible && active.value && !document.hidden)
     }
 
     onMounted(() => {
@@ -49,6 +49,7 @@ export function useStage(canvas, asset, editor = false) {
         })
         observer.observe(canvas.value)
     })
+    watch(active, syncVisibility)
     watch(asset, load)
     onBeforeUnmount(() => {
         disposed = true

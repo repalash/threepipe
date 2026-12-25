@@ -1,6 +1,6 @@
 <script setup>
-import {computed, ref, watch} from 'vue'
-import {studio} from './assets.js'
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {modelUrl, studio} from './assets.js'
 import {useStage} from './useStage.js'
 import Benchmark from './Benchmark.vue'
 import Tools from './Tools.vue'
@@ -16,7 +16,7 @@ const {app, status} = useStage(canvas, selected)
 const running = ref(false)
 const ready = computed(() => status.value === 'ready')
 const time = ref(0.8)
-const compare = ref(true)
+const compare = ref(false)
 const split = ref(42)
 const resolution = ref(100)
 const effects = ref({bounce: true, reflections: true, occlusion: true})
@@ -35,8 +35,25 @@ watch(time, value => app.value?.setTime(value))
 watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
 watch(resolution, value => app.value?.setResolution(value))
 
+const root = ref(null)
+let observer
+onMounted(() => {
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+    observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue
+            entry.target.classList.add('entered')
+            observer.unobserve(entry.target)
+        }
+    })
+    for (const section of root.value.querySelectorAll('.shelf, .tools, .products, .start')) observer.observe(section)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
 function choose(id) {
     selected.value = id
+    const box = stage.value.getBoundingClientRect()
+    if (box.top >= 0 && box.bottom <= innerHeight) return
     stage.value.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
 }
 
@@ -58,7 +75,7 @@ async function copy(event) {
 </script>
 
 <template>
-  <div class="homepage" @keydown.esc="menu = false">
+  <div ref="root" class="homepage" @keydown.esc="menu = false">
     <div class="wrap">
       <header>
         <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
@@ -76,11 +93,13 @@ async function copy(event) {
       </header>
       <main>
         <section class="hero">
-          <Benchmark :key="selected" v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
+          <Benchmark v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage">
             <div class="viewport" :class="selected" :style="{'--light': time}">
               <canvas ref="canvas" :class="{ready}" :aria-label="'Drag to rotate ' + assets[selected]"></canvas>
-              <img v-if="!ready" :src="preview" :alt="assets[selected]" fetchpriority="high">
+              <Transition name="poster">
+                <img v-if="!ready" :key="selected" :src="preview" :alt="assets[selected]" fetchpriority="high">
+              </Transition>
               <div v-if="comparing" class="compare" :style="{'--position': split + '%'}">
                 <span v-show="split > 19">Base</span>
                 <span v-show="split < 81">WebGI</span>
@@ -102,8 +121,8 @@ async function copy(event) {
                 </label>
                 <button role="switch" :aria-checked="compare && enabled" :disabled="running || !ready || !enabled" @click="compare = !compare">Compare <span/></button>
               </template>
-              <span v-else role="status">3D unavailable · <a :href="studio + selected + '.glb'" download>Download GLB</a></span>
-              <button v-if="canExpand && !running" aria-label="Toggle fullscreen" @click="expand">
+              <span v-else role="status">3D unavailable · <a :href="modelUrl(selected)" download>Download GLB</a></span>
+              <button v-if="canExpand" :disabled="running" aria-label="Toggle fullscreen" @click="expand">
                 <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
               </button>
             </div>
@@ -127,7 +146,7 @@ async function copy(event) {
           </div>
           <p>Select a model to explore it in the viewer.</p>
           <div class="models">
-            <button v-for="id in Object.keys(assets).slice(1)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
+            <button v-for="(id, index) in Object.keys(assets).slice(1)" :key="id" :style="{'--order': index}" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
               <span class="sample">
                 <img :src="studio + id + '.webp'" alt="">
                 <img class="reflection" :src="studio + id + '.webp'" alt="">
@@ -139,12 +158,12 @@ async function copy(event) {
         <Tools :selected="selected" :name="assets[selected]"/>
         <section class="products" aria-label="Explore ThreePipe">
           <a href="https://editor.threepipe.org/">
-            <img loading="lazy" src="/images/threepipe-editor-2.webp" alt="Times Square scene in the ThreePipe Editor">
+            <div class="capture"><img loading="lazy" src="/images/threepipe-editor-2.webp" alt="Times Square scene in the ThreePipe Editor"></div>
             <h2>3D Editor<i class="out" aria-hidden="true"></i></h2>
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <img loading="lazy" :src="studio + 'catalog.webp'" alt="The ThreePipe Cloud asset catalog">
+            <div class="capture"><img loading="lazy" :src="studio + 'catalog.webp'" alt="The ThreePipe Cloud asset catalog"></div>
             <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
             <p>Find models, environments and materials with licenses and credits.</p>
           </a>

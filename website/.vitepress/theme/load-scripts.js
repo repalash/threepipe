@@ -2,8 +2,11 @@
 // Both pages use the same UMD builds of threepipe and @threepipe/webgi-plugins, as a pair.
 // Each src is loaded once per session, so moving between the two pages does not load a second copy.
 
-const THREEPIPE_URL = 'https://cdn.jsdelivr.net/npm/threepipe@0.7.0/dist/index.js?o=threepipe.org'
-const WEBGI_PLUGINS_URL = 'https://cdn.jsdelivr.net/npm/@threepipe/webgi-plugins@0.8.0/dist/index.js?o=threepipe.org'
+// Paired UMD builds from threepipe 99e385cb6. The npm 0.8.0 build predates
+// the shared GI denoiser and uses a different intensity scale.
+const runtime = 'https://files.threepipe.org/a/3c497133749b7158/'
+const THREEPIPE_URL = runtime + 'core/index.js'
+const WEBGI_PLUGINS_URL = runtime + 'webgi/index.js'
 
 const loaded = {}
 

@@ -1,3 +1,4 @@
+import {studio as assets} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
 
 const viewpoints = {
@@ -13,35 +14,45 @@ const viewpoints = {
 export async function createViewer(canvas, {editor = false} = {}) {
     await loadThreepipeWebgi()
     const {ThreeViewer, DirectionalLight2, HemisphereLight2, PointLight2, GBufferPlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
-    const {BloomPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
-    const gi = editor ? null : new SSGIPlugin(undefined, 0.5)
+    const {BloomPlugin, VelocityBufferPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
+    const gi = editor ? null : new SSGIPlugin()
     const ssr = editor ? null : new SSReflectionPlugin()
     const viewer = new ThreeViewer({
         canvas,
         rgbm: false, // keep the alpha channel for compositing against the page
         renderScale: 'auto',
-        maxRenderScale: 1.5,
+        maxRenderScale: 2,
         cacheImportedAssets: false,
-        plugins: [new ProgressivePlugin(8), SSAAPlugin, GBufferPlugin, BloomPlugin, ...(gi ? [ssr, gi] : [])],
+        plugins: [new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, ...(gi ? [VelocityBufferPlugin, ssr, gi] : [])],
     })
     const {scene} = viewer
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
     ground.bakedShadows = false
     ground.groundReflection = true
     ground.physicalReflections = false
-    ground.material.roughness = 0.29
+    ground.material.roughness = 0.2
     ground.material.color.set(0x221913)
     ground.material.transparent = true
     ground.material.opacity = editor ? 0.36 : 0.8
-    if (gi) gi.pass.intensity = 2.2
-    // This soft floor only occupies the lower edge. Use a smaller, mipmapped
-    // target than the default 1024 square, especially on small screens.
+    if (gi) {
+        // Reproject indirect light only. Whole-frame TAA softened the silhouette
+        // and left trails behind the railings while orbiting.
+        viewer.renderManager.stableNoise = true
+        gi.pass.intensity = 1.1
+        gi.pass.rayCount = 6
+        gi.pass.stepCount = 12
+        gi.pass.denoiser.spatialIterations = 2
+        gi.pass.denoiser.maxHistory = 5
+        gi.pass.denoiser.historyOnStop = 1
+        gi.pass.denoiser.phiDepth = 0.6
+        gi.pass.denoiser.phiNormal = 128
+    }
     const nativeScale = viewer.renderManager.renderScale
     function sizeReflection() {
         const source = ground.mesh.getRenderTarget()
         const target = typeof source === 'function' ? source() : source
         const pixels = canvas.clientWidth * viewer.renderManager.renderScale
-        const size = pixels > 1200 ? 512 : pixels > 420 ? 256 : 128
+        const size = pixels > 600 ? 1024 : 512
         target?.setSize(size, size)
     }
     const camera = scene.mainCamera
@@ -93,18 +104,48 @@ export async function createViewer(canvas, {editor = false} = {}) {
         viewer.setDirty()
     }
 
+    // An opening camera move, never an idle loop. Stop as soon as the
+    // visitor takes control, starts a measurement or leaves the viewport.
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)')
+    let revealFrame
+    function stopReveal() {
+        cancelAnimationFrame(revealFrame)
+    }
+    function reveal() {
+        if (editor || !motion.matches || !viewer.enabled) return
+        const start = performance.now()
+        function move(now) {
+            const t = Math.min(1, (now - start) / 950)
+            camera.position.copy(eye).applyAxisAngle(up, -0.19 * (1 - t) ** 3).add(camera.target)
+            camera.lookAt(camera.target)
+            camera.setDirty()
+            if (t < 1) revealFrame = requestAnimationFrame(move)
+        }
+        move(start)
+    }
+    canvas.addEventListener('pointerdown', stopReveal, {passive: true})
+    motion.addEventListener('change', stopReveal)
+
     function fit() {
         if (!model || !canvas.clientHeight || !canvas.clientWidth) return
         sizeReflection()
         const aspect = canvas.clientWidth / canvas.clientHeight
         if (lastAspect === aspect) return
+        stopReveal()
         lastAspect = aspect
-        const size = new Box3().setFromObject(model).getSize(new Vector3())
+        const bounds = new Box3().setFromObject(model)
+        const size = bounds.getSize(new Vector3())
         eye.normalize()
         const width = Math.hypot(size.x, size.z)
         const height = size.y + width * Math.abs(eye.y)
         const distance = Math.max(width / aspect, height) / (2 * Math.tan(camera.fov * Math.PI / 360))
         eye.setLength(distance * (courtyard ? 1.09 : 1.05) + size.z / 2)
+        // Zoom and pan are locked. Bound the depth range to the orbit,
+        // leaving room for the ground reflection below the object.
+        const radius = size.length() * 0.55 + bounds.getCenter(new Vector3()).distanceTo(camera.target)
+        camera.autoNearFar = false
+        camera.near = Math.max(0.01, eye.length() - radius)
+        camera.far = eye.length() + radius * 3
         camera.position.copy(camera.target).add(eye)
         camera.lookAt(camera.target)
         camera.setDirty()
@@ -112,12 +153,13 @@ export async function createViewer(canvas, {editor = false} = {}) {
     viewer.renderManager.addEventListener('resize', fit)
 
     async function load(url) {
+        stopReveal()
         const id = ++revision
         const name = url.split('/').pop().replace('.glb', '')
         const room = name === 'courtyard'
         // A reflection map for the metallic catalog assets. Keep it out of the initial courtyard download.
         if (!room && !studio) {
-            studio = viewer.import(url.replace(/[^/]+$/, 'studio.hdr'))
+            studio = viewer.import(assets + 'studio.hdr')
                 .catch(error => console.warn('Could not load studio lighting', error))
         }
         const [next, environment] = await Promise.all([viewer.import(url), room ? null : studio])
@@ -141,13 +183,14 @@ export async function createViewer(canvas, {editor = false} = {}) {
         }) : []
         lastAspect = undefined
         previous = undefined
-        viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.22 : 0.08
+        viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : 0.05
         applyEffects(settings)
-        ground.yOffset = -0.002
+        ground.yOffset = -0.006
         eye.fromArray(viewpoints[name])
         setTime(time)
         fit()
         viewer.renderEnabled = true
+        reveal()
         await viewer.nextFrame()
         if (!disposed && !viewer.renderEnabled) throw new Error('Could not render ' + url)
     }
@@ -178,6 +221,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         setTime,
         setActive(active) {
             previous = undefined
+            if (!active) stopReveal()
             viewer.enabled = active
         },
         setEffects(options) {
@@ -212,6 +256,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
             listener = callback
         },
         benchmark(callback, webgi) {
+            stopReveal()
             if (callback && !savedPosition) {
                 camera.controls.stopDamping?.()
                 savedPosition = camera.position.clone()
@@ -233,6 +278,9 @@ export async function createViewer(canvas, {editor = false} = {}) {
         },
         dispose() {
             disposed = true
+            stopReveal()
+            canvas.removeEventListener('pointerdown', stopReveal)
+            motion.removeEventListener('change', stopReveal)
             viewer.renderManager.removeEventListener('resize', fit)
             listener = onFrame = undefined
             viewer.dispose()
