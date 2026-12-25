@@ -55,7 +55,7 @@ let same = args.same ? JSON.parse(fs.readFileSync(args.same, 'utf8')) : undefine
 if (!same) {
     same = {}
     const bySize = new Map(inv.assets.map(a => [a.size_bytes, a]))
-    for (const c of catalog.filter(c => bySize.has(c.size))) {
+    for (const c of catalog.filter(row => bySize.has(row.size))) {
         const r = await fetch(c.url, {headers: UA}).catch(() => undefined)
         if (!r?.ok) continue
         const sha = crypto.createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex')

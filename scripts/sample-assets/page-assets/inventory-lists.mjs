@@ -615,7 +615,7 @@ write('page-assets-originals.json', {about: `Third-party originals of copies the
 const pageRelations = {}
 for (const [page, keys] of uses) pageRelations[page] = [...keys].sort().map(k => ['uses', k])
 // other generated lists' uses links of the pages (`page_relations`: the game asset archive's projects), merged
-for (const f of fs.readdirSync(LISTS).filter(f => f.endsWith('.json') && !f.startsWith('page-assets-'))) {
+for (const f of fs.readdirSync(LISTS).filter(n => n.endsWith('.json') && !n.startsWith('page-assets-'))) {
     const extra = JSON.parse(fs.readFileSync(path.join(LISTS, f), 'utf8')).page_relations
     for (const [page, rel] of Object.entries(extra ?? {})) {
         const have = new Set((pageRelations[page] ?? []).map(([r, k]) => `${r}|${k}`))
