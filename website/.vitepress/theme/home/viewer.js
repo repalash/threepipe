@@ -13,7 +13,7 @@ const viewpoints = {
 // The same ThreePipe + WebGI build used by the live examples in the plugin docs.
 export async function createViewer(canvas, {editor = false} = {}) {
     await loadThreepipeWebgi()
-    const {ThreeViewer, DirectionalLight2, HemisphereLight2, PointLight2, GBufferPlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
+    const {ThreeViewer, DirectionalLight2, HemisphereLight2, GBufferPlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
     const {BloomPlugin, VelocityBufferPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
     const gi = editor ? null : new SSGIPlugin()
     const ssr = editor ? null : new SSReflectionPlugin()
@@ -89,20 +89,48 @@ export async function createViewer(canvas, {editor = false} = {}) {
     canvas.style.touchAction = 'pan-y'
     const sky = scene.addObject(new HemisphereLight2(0xfff8ec, 0xe0b8a2), {addToRoot: true})
     const sun = scene.addObject(new DirectionalLight2(0xffedd2), {addToRoot: true})
-    // The recessed fittings in the courtyard light the stone, planter and steps directly.
-    const bulbs = [
-        [-2.62, 0.35, -1.54, 2.5],
-        [-0.24, 0.32, -1.57, 2.4],
-        [-1.18, 0.61, -0.32, 1.2],
-        [0.49, 0.35, 2.07, 3.3],
-        [1.25, 2.2, 0.65, 3],
-        [1, 3.8, -0.75, 4.5],
-        [2.45, 0.25, 2.68, 1.7],
-    ]
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadowFar = 24
+    sun.shadow.normalBias = 0.008
+    sun.shadow.bias = -0.00012
+    ground.mesh.castShadow = false
+
+    // The GLB owns the beam directions, ranges and intensities. Keep their
+    // original values so repeated scrubbing never compounds the dimmer.
+    const spots = new Map()
+    const emitters = new Map()
+    let backdrop
+    function prepareLights() {
+        spots.clear()
+        emitters.clear()
+        backdrop = undefined
+        sun.castShadow = courtyard
+        if (!courtyard) {
+            sun.quaternion.identity()
+            sun.color.set(0xffedd2)
+            return
+        }
+        model.traverse(object => {
+            if (object.isSpotLight) {
+                spots.set(object, object.intensity)
+                object.castShadow = true
+                object.shadowNear = 0.025
+                object.shadow.normalBias = 0.004
+                object.shadow.bias = -0.00004
+                return
+            }
+            if (!object.isMesh) return
+            const {material} = object
+            // The unlit panorama closes both openings for the camera only.
+            if (material.name === 'Dusk') backdrop = material
+            if (material.name === 'Light') emitters.set(material, material.emissiveIntensity)
+            object.castShadow = object.receiveShadow = material !== backdrop && !emitters.has(material)
+        })
+    }
+
     const eye = new Vector3()
     let time = 0.8, courtyard = false, revision = 0, disposed = false
     let model, bounds, studio, onFrame, previous, frame
-    let lights = []
     let lastAspect, listener, lastFrame, frameId = 0, savedPosition
     let settings = {bounce: true, reflections: true, occlusion: true, split: 0}
 
@@ -121,13 +149,26 @@ export async function createViewer(canvas, {editor = false} = {}) {
     function setTime(value) {
         time = value
         const day = 1 - time
-        sky.intensity = courtyard ? 1.65 + day * 1.55 : 0.32
         sky.color.setRGB(1 - time * 0.35, 0.95 - time * 0.18, 1)
-        if (courtyard) sun.position.set(-6 + time * 10, 3 + day * 9, 3)
-        else sun.position.set(-5, 6, -4)
-        sun.intensity = courtyard ? 0.9 + day * 3 : 1 + day
-        lights.forEach((light, i) => { light.intensity = bulbs[i][3] * time })
-        if (!courtyard) scene.environmentIntensity = 0.47 + day * 0.55
+        if (courtyard) {
+            // DirectionalLight2 aims along its local -Z. Track the middle
+            // of the cutaway to keep the whole room inside the shadow map.
+            sun.position.set(-1.5 - 5 * time, 13 - 5 * time, 2 - 4 * time)
+            sun.lookAt(0, 2, 0)
+            sun.color.setRGB(1, 0.95 - 0.42 * time, 0.88 - 0.64 * time)
+            sun.intensity = 5.5 * day
+            sky.intensity = 1.05 + 1.9 * day
+            backdrop.color.setScalar(0.64 + 1.8 * day)
+            const dimmer = time * time * (3 - 2 * time)
+            spots.forEach((power, light) => { light.intensity = power * dimmer })
+            emitters.forEach((strength, material) => { material.emissiveIntensity = strength * dimmer })
+            viewer.renderManager.resetShadows()
+        } else {
+            sky.intensity = 0.32
+            sun.position.set(-5, 6, -4)
+            sun.intensity = 1 + day
+            scene.environmentIntensity = 0.47 + day * 0.55
+        }
         viewer.setDirty()
     }
 
@@ -209,11 +250,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         bounds.getCenter(camera.target)
         setGround(bounds.getSize(new Vector3()), room)
         if (room) camera.target.set(0, 1.82, 0)
-        lights = room ? bulbs.map(([x, y, z]) => {
-            const light = scene.addObject(new PointLight2(0xffad56, 0, 3))
-            light.position.set(x, y, z)
-            return light
-        }) : []
+        prepareLights()
         lastAspect = undefined
         previous = undefined
         viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : 0.05
@@ -315,6 +352,8 @@ export async function createViewer(canvas, {editor = false} = {}) {
             motion.removeEventListener('change', stopReveal)
             viewer.renderManager.removeEventListener('resize', fit)
             listener = onFrame = undefined
+            spots.clear()
+            emitters.clear()
             viewer.dispose()
         },
     }

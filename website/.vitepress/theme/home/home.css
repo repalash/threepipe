@@ -35,10 +35,8 @@
     background:radial-gradient(ellipse 54% 44% at 52% 53%,#a45a343d 10%,transparent 84%);
 }
 .homepage .viewport.courtyard::before {
-    background:radial-gradient(ellipse 7% 22% at 27% 74%,#ff903540,transparent 84%),
-        radial-gradient(ellipse 12% 17% at 71% 75%,#f9853848,transparent 86%),
-        radial-gradient(ellipse 55% 20% at 50% 74%,#000 36%,#994a2312 69%,transparent 97%),
-        radial-gradient(ellipse 60% 60% at 52% 50%,#9c501f40,transparent 86%);
+    background:radial-gradient(ellipse 53% 16% at 50% 75%,#000 28%,transparent 95%),
+        radial-gradient(ellipse 60% 60% at 52% 50%,#7845252b,transparent 86%);
     opacity:calc(.45 + var(--light)*.65);
 }
 .homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y}
