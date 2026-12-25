@@ -33,6 +33,26 @@ const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz'
 const MATERIAL_FORMATS = new Set(['pmat', 'bmat', 'phongmat', 'shmat', 'phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
+/**
+ * How a browser shows a file of the `file` kind, by its format (scripts/sample-assets/kind-files.mjs FILE_VIEWS, the same
+ * lists; the Worker writes it as metadata.view); any other format is a download. Text, markdown and code are shown as
+ * text (an html or svg file too: never run or rendered), a pdf in a frame from the files host, video and audio natively.
+ */
+const FILE_VIEWS = {
+    text: ['txt', 'log', 'csv', 'tsv', 'json', 'jsonl', 'xml', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'env',
+        'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'html', 'htm', 'css', 'scss', 'svg', 'py', 'sh', 'bash', 'zsh', 'ps1', 'bat',
+        'glsl', 'vert', 'frag', 'wgsl', 'hlsl', 'c', 'h', 'cpp', 'hpp', 'cc', 'cs', 'rs', 'go', 'java', 'kt', 'swift', 'rb',
+        'php', 'lua', 'sql', 'gd', 'gdshader', 'tscn', 'tres', 'osl', 'mtl', 'gltf'],
+    markdown: ['md', 'markdown'],
+    pdf: ['pdf'],
+    video: ['mp4', 'm4v', 'webm', 'ogv'],
+    audio: ['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'flac', 'weba'],
+}
+const fileView = f => Object.keys(FILE_VIEWS).find(v => FILE_VIEWS[v].includes(f)) || 'download'
+// a text file is shown up to this many characters (the rest: Download): its first TEXT_READ bytes are read, whatever its size
+const TEXT_SHOWN = 200000, TEXT_READ = 1e6
+// a file downloads through the page (its own name) up to this size; a larger one opens at its link
+const DOWNLOAD_MAX = 200e6
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
 // the studio of the catalog's material stills (material-studio: examples/_render-model/studio.ts of the catalog scripts),
 // on Jesus Sandoval's shader ball (CC0) with its parts named: the sphere (Surface) wears the material
@@ -47,6 +67,8 @@ const phone = matchMedia('(max-width: 760px)')
 const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
 /* ---------- small helpers ---------- */
+/** The files host's origin (meta files-a: its a/ prefix); locally the files are on this origin */
+const FILES_ORIGIN = (() => { try { return new URL(document.querySelector('meta[name="files-a"]')?.content || '/', location.href).origin } catch (e) { return location.origin } })()
 const lit = JSON.stringify // a string in a line of code
 /** The threepipe code that loads a generator with these parameters */
 function genCall(url, params, seed, moves) {
@@ -220,6 +242,31 @@ const VIEWERS = {
     },
     // something you read or watch that isn't shown here (a book, a paper, a tutorial, a video, a repo): its cover, what it
     // is (metadata.resource, in the details) and a link to it
+    // a picture (concept art, a UI concept, a reference sheet, a render), large and zoomable; a sequence (metadata.frames)
+    // plays and scrubs
+    image: {
+        one: 'Image', many: 'Images', open: 'View image', auto: true,
+        meta: r => [formatOf(r), size(r.size)],
+        live: f => IMAGE_FORMATS.has(f),
+        start: startPicture,
+        bar: pictureBar,
+        reset: () => pic?.fit(),
+        // a sequence's Download is its first frame (every frame is in its Files)
+        acts: (r, main) => downloadButton(main, r, r.metadata?.frames ? 'Download frame 1' : ''),
+        code: (r, main) => r.metadata?.frames ? sequenceCode(r) : 'const texture = ' + loadCall('await viewer.load', main),
+    },
+    // anything else, to download: code, docs, data, zips, video, audio. Shown here when a browser can (fileView), with
+    // its Download button and its stable link
+    file: {
+        one: 'File', many: 'Files', open: 'Show it here', auto: true,
+        meta: r => [formatOf(r), size(r.size)],
+        live: (f, a) => fileView(f) !== 'download' && (fileView(f) !== 'pdf' || pdfFramed(a.url)),
+        start: startFile,
+        bar: fileBar,
+        acts: (r, main) => downloadButton(main, r),
+        codeTitle: 'Stable link',
+        code: r => stableLink(assetId(r)),
+    },
     link: {
         one: 'Link', many: 'Links', open: 'Open', auto: false,
         meta: r => [hostOf(r.url)],
@@ -229,11 +276,30 @@ const VIEWERS = {
         code: (r, main) => '<a href=' + lit(main.url) + '>' + esc(r.label) + '</a>',
     },
 }
-const KIND_ORDER = ['model', 'material', 'environment', 'animation', 'texture', 'page', 'link']
+const KIND_ORDER = ['model', 'material', 'environment', 'animation', 'texture', 'image', 'page', 'file', 'link']
 const KINDS = [['', 'All'], ...KIND_ORDER.map(k => [k, VIEWERS[k].many])]
 /** The viewer of a kind; a kind this page doesn't know yet shows as a model (its card and the 3D view) */
 const viewerOf = kind => VIEWERS[kind] || VIEWERS.model
 const hostOf = u => { try { return new URL(u).host } catch (e) { return '' } }
+/** A card's format (its default file's, upper case): JPG, ZIP, MD */
+const formatOf = r => (r.files_main?.[0]?.format || ext(r.url) || '').toUpperCase()
+/** The stable link of an asset (it redirects to its file, wherever that is) */
+const stableLink = id => location.origin + '/api/v1/assets/' + assetPath(id)
+/** A pdf is framed only from the files host, another origin than this page's (the browser's PDF viewer needs an unsandboxed frame) */
+const pdfFramed = u => { try { const o = new URL(u).origin; return o === FILES_ORIGIN && o !== location.origin } catch (e) { return false } }
+/** A card's or a stage's tile for a file without a picture: its format, large, with an icon of how it shows */
+const formatTile = (r, cls) => {
+    const f = formatOf(r), view = fileView(f.toLowerCase())
+    return '<span class="ftile ' + (cls || '') + ' v-' + esc(view) + '">' + icon(view === 'video' ? 'play' : view === 'download' ? 'download' : 'file')
+        + '<b>' + esc(f || 'FILE') + '</b>' + (view === 'download' ? '' : '<small>' + esc(view) + '</small>') + '</span>'
+}
+/** The Download button of a file: through the page with its own name (downloadFile), or at its link when large */
+const downloadButton = (f, r, label) => f?.url ? '<a class="btn primary" href="' + esc(safeUrl(f.url)) + '" target="_blank" rel="noopener" data-download="' + esc(f.url)
+    + '" data-name="' + esc(fileName(f.url, r)) + '" data-size="' + esc(String(f.size ?? r.size ?? '')) + '">' + icon('download') + esc(label || 'Download') + (size(f.size ?? r.size) ? ' <span class="dz">' + esc(size(f.size ?? r.size)) + '</span>' : '') + '</a>' : ''
+/** A download's name: the asset's label when it is a file name of the url's extension (README.md), else the url's own, else the asset's name with its format */
+const fileName = (u, r) => {
+    if (ext(u) && String(r.label || '').toLowerCase().endsWith('.' + ext(u)) && !/[\\/:*?"<>|]/.test(r.label) && ![...r.label].some(c => c < ' ')) return r.label
+    try { const n = decodeURIComponent(new URL(u).pathname.split('/').pop() || ''); if (n) return n } catch (e) { /* the name below */ } return r.name + (ext(u) ? '.' + ext(u) : '') }
 
 /* ---------- the view, in the URL ---------- */
 // tag: the tags chosen, all of them apply
@@ -356,7 +422,10 @@ function alphaVideo(url) { // the turntable with alpha: it sits on the card in e
 function card(r, big) {
     const id = assetId(r), V = viewerOf(r.kind), sub = V.meta(r)
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
-        + '<span class="img">' + (r.thumb_url ? '<img src="' + esc(r.thumb_url) + '"' + (/thumb-512\./.test(r.thumb_url) ? ' srcset="' + esc(r.thumb_url) + ' 512w, ' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
+        + '<span class="img">' + (r.thumb_url ? '<img src="' + esc(r.thumb_url) + '"' + (/thumb-512\./.test(r.thumb_url) ? ' srcset="' + esc(r.thumb_url) + ' 512w, ' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">'
+            // no previews yet: an image is its own picture (an <img> runs no script, an SVG's neither), a file its format
+            : r.kind === 'image' && IMAGE_FORMATS.has(fileExt({url: r.url, format: r.files_main?.[0]?.format})) && safeUrl(r.url) ? '<img src="' + esc(r.url) + '" alt="" loading="lazy" decoding="async">'
+            : r.kind === 'file' ? formatTile(r) : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
         + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
@@ -563,21 +632,31 @@ async function drawPanel() {
         r.kind === 'link' && m.resource?.doi && ['DOI', m.resource.doi],
         r.kind === 'link' && m.resource?.cost && ['Cost', m.resource.cost === 'free' ? 'free' : 'paid'],
         r.kind === 'page' && m.frame === false && ['Shown here', 'its still and video: the site does not allow a frame'],
+        // an image sequence: its frames and how fast they play
+        r.kind === 'image' && m.frames?.count && ['Frames', m.frames.count + ' at ' + (m.frames.fps || 24) + ' fps (' + (m.frames.count / (m.frames.fps || 24)).toFixed(1) + ' s)'],
+        // a file: its format, and whether a browser shows it
+        r.kind === 'file' && ['Format', (format || '').toUpperCase()],
+        r.kind === 'file' && ['Shown here', live ? fileView(format) : fileView(format) === 'download' ? 'no: a browser can\'t show a ' + format + ' file, download it' : 'no: download it'],
     ].filter(Boolean)
     const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
     el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
-        + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : '')
+        + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : r.kind === 'file' ? formatTile(r, 'big') : '')
         + '<div class="progress" id="progress"></div>'
         + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
+        // a file a browser can't show here: what it is, and its download
+        + (!live && r.kind === 'file' ? '<div class="over"><span class="note">' + esc(fileView(format) === 'download' ? 'A browser can\'t show a ' + (format || 'this').toUpperCase() + ' file: download it.'
+            : 'Open the PDF in a new tab, or download it.') + '</span></div>' : '')
         + '</div>'
         + '<div class="stage-bar" id="stagebar" hidden></div>'
         + (V.sections?.(r, gen) || '')
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
         + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
+        // the stable link (it redirects to the file wherever it is): a file's is its code section
+        + (r.kind === 'image' ? '<button data-copy="' + esc(stableLink(id)) + '" title="' + esc(stableLink(id)) + '">' + icon('link') + 'Copy stable link</button>' : '')
         + '<button data-copy="' + esc(pageLink) + '" title="A link to this page">' + icon('link') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
@@ -695,7 +774,7 @@ async function startStage() {
         } else if (over) over.innerHTML = '<span class="note">Loading…</span>'
         await a.V.start(a, token, stage)
         if (token !== stageToken) return
-        stage.querySelectorAll(':scope > img:not(.live), :scope > video.pv').forEach(x => x.remove())
+        stage.querySelectorAll(':scope > img:not(.live), :scope > video.pv, :scope > .ftile:not(.keep)').forEach(x => x.remove())
         if (over) over.remove()
         if (progress) progress.remove()
         drawStageBar(a)
@@ -1013,6 +1092,222 @@ async function startImage(a, token, stage) {
     a.dims = img.naturalWidth + ' × ' + img.naturalHeight + ' px'
     stage.appendChild(img)
 }
+/* ---------- the image viewer: one picture, large and zoomable; a sequence plays and scrubs ---------- */
+/**
+ * The zoom and pan of the open picture: {node, w, h, s, x, y, fit()}: `node` (an <img>, or a sequence's <canvas>) is drawn at
+ * its natural size w × h, scaled by s and moved by x, y in its box. A wheel or a pinch zooms around the pointer, a drag
+ * pans, a double click goes between the whole picture and its pixels at 1:1.
+ */
+let pic = null
+/** A sequence playing: {frames: [Image], fps, i, playing, loaded, timer} */
+let seq = null
+function pictureView(box, node, w, h) {
+    const v = {node, w, h, s: 1, x: 0, y: 0, fitted: true}
+    const fitScale = () => Math.min(box.clientWidth / w, box.clientHeight / h) || 1
+    const apply = () => { node.style.transform = 'translate(' + v.x + 'px, ' + v.y + 'px) scale(' + v.s + ')' }
+    v.fit = () => { v.s = fitScale(); v.x = (box.clientWidth - w * v.s) / 2; v.y = (box.clientHeight - h * v.s) / 2; v.fitted = true; apply(); drawZoom() }
+    // zoom by `k` around the point (px, py) of the box
+    v.zoom = (k, px = box.clientWidth / 2, py = box.clientHeight / 2) => {
+        const s = Math.max(fitScale() / 2, Math.min(32, v.s * k))
+        v.x = px - (px - v.x) * s / v.s; v.y = py - (py - v.y) * s / v.s; v.s = s; v.fitted = false; apply(); drawZoom()
+    }
+    box.addEventListener('wheel', e => {
+        e.preventDefault()
+        const r = box.getBoundingClientRect()
+        v.zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.002)), e.clientX - r.left, e.clientY - r.top)
+    }, {passive: false})
+    const pointers = new Map()
+    let last = null
+    box.addEventListener('pointerdown', e => { box.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); last = null; box.classList.add('drag') })
+    box.addEventListener('pointermove', e => {
+        if (!pointers.has(e.pointerId)) return
+        const before = [...pointers.values()]
+        pointers.set(e.pointerId, [e.clientX, e.clientY])
+        const now = [...pointers.values()]
+        const r = box.getBoundingClientRect()
+        if (now.length === 1) { v.x += now[0][0] - before[0][0]; v.y += now[0][1] - before[0][1]; v.fitted = false; apply() } else if (now.length === 2) {
+            // a pinch: the distance between two fingers scales, around their middle
+            const d = p => Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1])
+            if (last) v.zoom(d(now) / last, (now[0][0] + now[1][0]) / 2 - r.left, (now[0][1] + now[1][1]) / 2 - r.top)
+            last = d(now)
+        }
+    })
+    const up = e => { pointers.delete(e.pointerId); last = null; if (!pointers.size) box.classList.remove('drag') }
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up)
+    box.addEventListener('dblclick', e => {
+        const r = box.getBoundingClientRect()
+        if (v.fitted) v.zoom(1 / v.s, e.clientX - r.left, e.clientY - r.top); else v.fit()
+    })
+    // the panel resized (its handle, a phone turned, full screen): the whole picture again
+    new ResizeObserver(() => { if (pic === v && v.fitted) v.fit() }).observe(box)
+    return v
+}
+/** The zoom shown in the bar (1:1 is 100%) */
+function drawZoom() { const z = el('zoomv'); if (z && pic) z.textContent = Math.round(pic.s * 100) + '%' }
+/** The picture of an image (its default file), or a sequence's frames in a canvas */
+async function startPicture(a, token, stage) {
+    const box = document.createElement('div')
+    box.className = 'pic live'
+    box.setAttribute('aria-label', a.r.label)
+    const frames = a.m.frames && a.r.files?.length > 1 ? a.r.files.filter(f => f.url) : null
+    if (!frames) {
+        const img = document.createElement('img')
+        img.alt = a.r.label; img.src = a.url; img.draggable = false
+        await img.decode()
+        if (token !== stageToken) return
+        // an SVG without a size of its own: drawn at the stage's size
+        const w = img.naturalWidth || stage.clientWidth, h = img.naturalHeight || stage.clientHeight
+        a.dims = w + ' × ' + h + ' px'
+        img.style.width = w + 'px'; img.style.height = h + 'px'
+        box.appendChild(img); stage.appendChild(box)
+        pic = pictureView(box, img, w, h)
+        pic.fit()
+        return
+    }
+    // a sequence: the first frame shown, the others loaded in order (a few at a time); it plays once they are there
+    const fps = +a.m.frames.fps > 0 ? Math.min(240, +a.m.frames.fps) : 24
+    const first = new Image()
+    first.src = frames[0].url
+    await first.decode()
+    if (token !== stageToken) return
+    const canvas = document.createElement('canvas')
+    canvas.width = first.naturalWidth; canvas.height = first.naturalHeight
+    canvas.style.width = canvas.width + 'px'; canvas.style.height = canvas.height + 'px'
+    a.dims = canvas.width + ' × ' + canvas.height + ' px'
+    box.appendChild(canvas); stage.appendChild(box)
+    pic = pictureView(box, canvas, canvas.width, canvas.height)
+    pic.fit()
+    const ctx = canvas.getContext('2d')
+    const s = seq = {frames: [first], n: frames.length, fps, i: 0, playing: true, loaded: 1, ctx, canvas}
+    showFrame(0)
+    const queue = frames.slice(1).map((f, i) => [f, i + 1])
+    const next = async() => {
+        while (queue.length && seq === s) {
+            const [f, i] = queue.shift()
+            const img = new Image()
+            img.src = f.url
+            try { await img.decode(); s.frames[i] = img } catch (e) { s.frames[i] = null } // a missing frame is skipped
+            s.loaded++
+            // the frame shown (scrubbed to before it loaded) is drawn now; else the counter only
+            if (seq === s) { if (s.i === i && s.frames[i]) showFrame(i); else drawFrameInfo() }
+        }
+    }
+    for (let k = 0; k < 6; k++) next()
+    playSequence(s)
+}
+/** Draws frame i of the open sequence (a frame not loaded yet: the last one drawn stays) */
+function showFrame(i) {
+    const s = seq; if (!s) return
+    s.i = i
+    const img = s.frames[i]
+    if (img) { s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height); s.ctx.drawImage(img, 0, 0, s.canvas.width, s.canvas.height) }
+    drawFrameInfo()
+}
+function drawFrameInfo() {
+    const s = seq; if (!s) return
+    const scrub = el('scrub'); if (scrub && document.activeElement !== scrub) scrub.value = String(s.i)
+    const info = el('framev'); if (info) info.textContent = (s.i + 1) + ' / ' + s.n + (s.loaded < s.n ? ' · loading ' + s.loaded + '/' + s.n : '')
+}
+/** Plays the sequence at its fps, frame by frame by the clock; a frame that is still loading is waited for */
+function playSequence(s) {
+    let start = null, from = s.i
+    // one clock at a time: a Pause and Play within a frame starts a new one, and this one stops
+    const run = s.run = (s.run || 0) + 1
+    const tick = t => {
+        if (seq !== s || !s.playing || s.run !== run) return
+        if (start === null) start = t
+        const want = (from + Math.floor((t - start) * s.fps / 1000)) % s.n
+        if (want !== s.i) {
+            if (s.frames[want] === undefined) { start = null; from = s.i } // not loaded yet: wait here
+            else showFrame(want)
+        }
+        requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+}
+/** The image viewer's controls: zoom, its size, a sequence's play and scrub, full screen and the full size */
+const playButton = () => '<button class="icon" id="seqplay" data-seqplay title="' + (seq.playing ? 'Pause' : 'Play') + '" aria-label="' + (seq.playing ? 'Pause' : 'Play') + '">' + icon(seq.playing ? 'pause' : 'play') + '</button>'
+function pictureBar(a) {
+    return (seq ? playButton() + '<input type="range" id="scrub" min="0" max="' + Math.max(0, seq.n - 1) + '" step="1" value="' + seq.i + '" aria-label="Frame" data-scrub>'
+            + '<span class="muted" id="framev"></span>' : '')
+        + '<span class="seg"><button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" data-zoom="fit" title="The whole picture">Fit</button>'
+        + '<button type="button" data-zoom="1" title="Its pixels at 1:1">1:1</button><button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button></span>'
+        + '<span class="muted" id="zoomv">' + (pic ? Math.round(pic.s * 100) + '%' : '') + '</span><span class="muted">' + esc(a.dims || '') + '</span><span class="grow"></span>'
+        + '<button class="ghost" data-fullscreen title="Full screen">' + icon('open') + 'Full screen</button>'
+        + '<a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Full size</a>'
+}
+/** The threepipe code of a sequence: its frames from the catalog, in order, as textures */
+function sequenceCode(r) {
+    return '// ' + (r.metadata.frames.count || r.files?.length) + ' frames at ' + (r.metadata.frames.fps || 24) + ' fps, in order\n'
+        + 'const {files} = await (await fetch(' + lit(location.origin + API + 'assets/' + assetPath(assetId(r)) + '/files') + ')).json()\n'
+        + 'const frames = await Promise.all(files.map(f => viewer.load(f.url)))'
+}
+
+/* ---------- the file viewer: what a browser shows (text, markdown, pdf, video, audio), never run ---------- */
+/** Shows a file in the stage by its view: text as text, a pdf framed from the files host, video and audio natively */
+async function startFile(a, token, stage) {
+    const view = fileView(a.format)
+    let node
+    if (view === 'text' || view === 'markdown') {
+        const r = await fetch(a.url)
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        // its first TEXT_READ bytes, whatever size the catalog says (or doesn't): the rest is never downloaded here
+        const reader = r.body.getReader(), decoder = new TextDecoder()
+        let text = '', read = 0, cut = false
+        for (;;) {
+            const {done, value} = await reader.read()
+            if (done) break
+            read += value.byteLength
+            text += decoder.decode(value, {stream: true})
+            if (read >= TEXT_READ) { cut = true; reader.cancel().catch(() => undefined); break }
+        }
+        if (!cut) text += decoder.decode()
+        if (token !== stageToken) return
+        node = document.createElement('pre')
+        node.className = 'live text' + (view === 'markdown' ? ' wrap' : '')
+        // textContent: shown as text, never parsed as HTML
+        node.textContent = cut || text.length > TEXT_SHOWN ? text.slice(0, TEXT_SHOWN) + '\n\n… the first ' + Math.min(TEXT_SHOWN, text.length).toLocaleString() + ' characters: download it for the rest' : text
+        a.dims = cut ? '' : text.split('\n').length.toLocaleString() + ' lines'
+    } else if (view === 'pdf') {
+        // the browser's PDF viewer, in a frame of the files host (another origin; it serves a PDF as it is, anything
+        // else under its sandbox): the viewer does not run in a sandboxed frame
+        node = document.createElement('iframe')
+        node.className = 'live'; node.title = a.r.label; node.src = a.url
+        node.setAttribute('referrerpolicy', 'no-referrer')
+    } else if (view === 'video' || view === 'audio') {
+        node = document.createElement(view)
+        node.className = 'live media ' + view; node.controls = true; node.preload = 'metadata'; node.src = a.url
+        if (view === 'video') node.playsInline = true
+        await new Promise((resolve, reject) => {
+            node.addEventListener('loadedmetadata', resolve, {once: true})
+            node.addEventListener('error', () => reject(new Error('the browser can\'t play it')), {once: true})
+        })
+        if (token !== stageToken) return
+        // audio has no picture: its format tile stays above its controls
+        if (view === 'audio') stage.insertAdjacentHTML('beforeend', formatTile(a.r, 'big keep'))
+        a.dims = (view === 'video' && node.videoWidth ? node.videoWidth + ' × ' + node.videoHeight + ' px · ' : '') + (isFinite(node.duration) ? node.duration.toFixed(1) + ' s' : '')
+    } else throw new Error('a browser can\'t show it')
+    stage.appendChild(node)
+}
+/** The file viewer's bar: what is shown, and the file in a new tab */
+function fileBar(a) {
+    return '<span class="muted">' + esc([(a.format || '').toUpperCase(), size(a.size), a.dims].filter(Boolean).join(' · ')) + '</span><span class="grow"></span>'
+        + '<a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Open in a new tab</a>'
+}
+/** Downloads a file with its own name: read through the page (a link to another origin can't name its download) */
+async function downloadFile(url, name) {
+    toast('Downloading ' + name + '…')
+    const r = await fetch(url)
+    if (!r.ok) throw new Error('HTTP ' + r.status)
+    // a size the catalog didn't know, over DOWNLOAD_MAX: its link instead (the caller opens it)
+    if (+(r.headers.get('content-length') || 0) > DOWNLOAD_MAX) { r.body?.cancel().catch(() => undefined); throw new Error('too large to read here') }
+    // as bytes, never as what its type says: a blob of this origin is never rendered here
+    const blob = new Blob([await r.arrayBuffer()], {type: 'application/octet-stream'})
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = name; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+
 /** The page viewer: the page in a frame (its scripts run in the page's own origin) */
 async function startPage(a, token, stage) {
     const frame = document.createElement('iframe')
@@ -1123,6 +1418,7 @@ function drawStageBar(a) {
     const bar = el('stagebar'); if (!bar || !a.V.bar) return
     bar.hidden = false
     bar.innerHTML = a.V.bar(a)
+    drawFrameInfo()
 }
 /** The material viewer's controls: the shape it is on, the light, its tiling and relief */
 function materialBar() {
@@ -1137,7 +1433,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic = null; seq = null; closeViewerOnly() }
 
 /**
  * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips
@@ -1274,7 +1570,36 @@ document.addEventListener('click', e => {
     }
 })
 let lightRequest = 0
+// the image viewer's controls (zoom, play, full screen) and a file's Download
+document.addEventListener('click', e => {
+    const t = e.target.closest('[data-zoom],[data-seqplay],[data-fullscreen],[data-download]')
+    if (!t) return
+    if (t.dataset.download) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return // the link itself, in a new tab
+        // up to DOWNLOAD_MAX through the page, with its name; larger, or when the host refuses the read: its link
+        if (+t.dataset.size > DOWNLOAD_MAX) return
+        e.preventDefault()
+        downloadFile(t.dataset.download, t.dataset.name).catch(() => window.open(t.dataset.download, '_blank', 'noopener'))
+    } else if (t.dataset.zoom && pic) {
+        const z = t.dataset.zoom
+        if (z === 'fit') pic.fit(); else if (z === '1') pic.zoom(1 / pic.s); else pic.zoom(z === 'in' ? 1.5 : 1 / 1.5)
+    } else if (t.hasAttribute('data-seqplay') && seq) {
+        seq.playing = !seq.playing
+        if (seq.playing) playSequence(seq)
+        el('seqplay').outerHTML = playButton()
+    } else if (t.hasAttribute('data-fullscreen')) {
+        const stage = el('stage')
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined)
+        else stage?.requestFullscreen?.().catch(err => toast(String(err.message || err), true))
+    }
+})
 document.addEventListener('input', e => {
+    // a sequence's scrubber: that frame, paused
+    if (e.target.matches?.('[data-scrub]') && seq) {
+        if (seq.playing) { seq.playing = false; if (el('seqplay')) el('seqplay').outerHTML = playButton() }
+        showFrame(Math.max(0, Math.min(seq.n - 1, Math.round(Number(e.target.value)))))
+        return
+    }
     const gp = e.target.closest?.('[data-gp]')
     if (gp && genState) {
         const spec = genState.info.params[gp.dataset.gp]

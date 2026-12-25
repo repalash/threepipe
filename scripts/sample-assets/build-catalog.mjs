@@ -3,7 +3,7 @@
 //
 //   npm run assets -- catalog [--src /tmp/models-src] [--out tmp/models] [--group khronos|gltf-research-scenes|bucket] [--only Name[,Name…]] [--list world-assets.json]
 //
-// An asset has a kind (the viewer that shows it: model, material, environment, texture, page) and a source (who made it:
+// An asset has a kind (the viewer that shows it: model, material, environment, texture, page, animation, link, image, file) and a source (who made it:
 // threepipe, poly-haven, khronos, ...); it is named <source>/<name>. Its files are in a folder of the buckets, the
 // source's name when it was added (threepipe's own are in models, scenes, demos, minimal, tests): `folder`, which doesn't
 // change when the source does, so the URLs don't either.
@@ -21,7 +21,8 @@
 //   poly-haven-models      every model of Poly Haven, from its API (CC0), the same way (--skip-existing, --drop-sources, --limit)
 //   kenney, quaternius     the makers' packs listed in kenney-kits.json and quaternius-packs.json, one row per model (--kits)
 //   smithsonian            every 3D model of the Smithsonian's Open Access (CC0 per model), the Medium GLB as it is
-//   lists                  hand-picked files of any format, in scripts/sample-assets/lists/*.json (the 3D Viewer's samples)
+//   lists                  hand-picked files of any format, in scripts/sample-assets/lists/*.json (the 3D Viewer's samples);
+//                          images (a picture, or a sequence's frames: `frames`, `fps`) and files (`preview`: a picture for its card) too
 //   poly-haven-hdris, poly-haven-materials, ambientcg-hdris, ambientcg-materials
 //                          every HDRI and material of Poly Haven and ambientCG (CC0), linked where they are: each row lists
 //                          every resolution and format in metadata.files (--limit N: the first N of each, for a sample run)
@@ -1430,7 +1431,8 @@ async function* lists() {
                 yield* manifestRows(a, list)
                 continue
             }
-            const rootUrl = a.url ?? a.zip
+            // an image sequence (`frames`: the frames' urls, in order) is named by its first frame when it has no name
+            const rootUrl = a.url ?? a.zip ?? a.frames?.[0]
             // a file we make from the source (`encode`) takes the source's name with its own extension
             const rootName = a.entry ?? path.basename(new URL(rootUrl).pathname).replace(/\.[^.]+$/, a.encode === 'draco' ? '.drc' : '$&')
             const name = a.name ?? rootName.replace(/(\.[A-Za-z0-9_]+)+$/, '')
@@ -1438,9 +1440,10 @@ async function* lists() {
             const source = a.source, folder = a.folder ?? a.source
             if (!source) throw new Error(`${listFile}: ${name} has no source`)
             const dir = path.join(args.src, 'lists', folder, slugOf(name))
-            let file, extra = [], sourceZip
-            // a glTF already in our bucket (link): read where it is, like the bucket set
-            if (a.link && /\.(glb|gltf)$/i.test(a.url)) {
+            let file, extra = [], sourceZip, frames
+            // a glTF already in our bucket (link): read where it is, like the bucket set. Not a file's (kind file): it is a
+            // download, fetched below only to measure it, like any other linked file
+            if (a.link && a.kind !== 'file' && /\.(glb|gltf)$/i.test(a.url)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
@@ -1461,6 +1464,16 @@ async function* lists() {
                 const unzippedDir = path.join(zipDir, 'unzipped')
                 if (!fs.existsSync(unzippedDir)) unpack(sourceZip, unzippedDir)
                 file = inside(unzippedDir, a.entry)
+            } else if (a.frames) { // an image sequence: each frame fetched, in order, to <dir>/frames/ (their own names, or numbered when two share one)
+                if (a.kind !== 'image') throw new Error(`${listFile}: ${name}: frames are an image's (kind image)`)
+                if (!Array.isArray(a.frames) || a.frames.length < 2) throw new Error(`${listFile}: ${name}: frames: two urls or more, in order`)
+                const names = a.frames.map(u => path.basename(new URL(u).pathname))
+                const unique = new Set(names.map(n => n.toLowerCase())).size === names.length
+                const local = names.map((n, i) => unique ? n : `${String(i + 1).padStart(4, '0')}-${n}`)
+                for (const [i, u] of a.frames.entries()) await download(u, inside(path.join(dir, 'frames'), local[i]))
+                file = path.join(dir, 'frames', local[0])
+                extra = local.slice(1)
+                frames = {urls: a.frames, fps: a.fps ?? 24}
             } else if (a.encode === 'draco') {
                 const stl = await download(a.url, path.join(dir, path.basename(new URL(a.url).pathname)))
                 file = await stlToDraco(stl, path.join(dir, rootName))
@@ -1476,10 +1489,14 @@ async function* lists() {
                 links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
-                // a texture is its own image: its thumbnail is made from it (sourceThumbnail)
-                ...(a.kind === 'texture' ? {images: [{file, label: 'the texture'}], sourceThumb: true} : {}),
+                // a texture and an image are their own picture: their thumbnails are made from it (sourceThumbnail; a
+                // sequence's from its first frame)
+                ...(a.kind === 'texture' || a.kind === 'image' ? {images: [{file, label: a.kind === 'image' ? 'the image' : 'the texture'}], sourceThumb: true} : {}),
+                // a file has no render: its card shows its format, or the picture `preview` gives (a zip's cover)
+                ...(a.kind === 'file' && a.preview ? {images: [{file: await download(a.preview, path.join(dir, 'preview', path.basename(new URL(a.preview).pathname))), label: 'its preview'}], sourceThumb: true} : {}),
+                frames,
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
-                link: a.link ? a.url : undefined,
+                link: a.link ? a.url ?? a.frames?.[0] : undefined,
                 // `wip`, `broken`, `hidden`: why (metadata.<status>, which sets the row's status)
                 markers: markersOf(a),
             }
@@ -1580,6 +1597,8 @@ async function sourceThumbnail(image, previews) {
 }
 
 function addOther(m, fields) {
+    // a sequence's frames are linked where they are, or copied to an a/ folder of its own
+    if (m.frames && !m.link && m.hosting !== 'a') throw new Error(`${m.name}: a sequence's frames are linked (link: true) or in an a/ folder`)
     const format = formatOf(m.file)
     const root = path.basename(m.file)
     const srcDir = path.dirname(m.file)
@@ -1599,8 +1618,10 @@ function addOther(m, fields) {
         stored = all.map(rel => ({path: rel, from: path.join(srcDir, rel)}))
         layout = true
     } else {
-        // a texture stays its image and a material its file (the viewers and viewer.load open them as they are), never zipped
-        const zip = NO_ZIP.has(format) || m.kind === 'texture' || m.kind === 'material' ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
+        // a texture and an image stay their pictures, a material and a file their files (the viewers and viewer.load open
+        // them as they are, a file is downloaded as it is), never zipped
+        const asItIs = m.kind === 'texture' || m.kind === 'material' || m.kind === 'image' || m.kind === 'file'
+        const zip = NO_ZIP.has(format) || asItIs ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
             [rel, [fs.readFileSync(path.join(srcDir, rel)), {mtime: ZIP_DATE}]])), {level: 9}))
         if (zip && (all.length > 1 || zip.byteLength <= rawSize * ZIP_RATIO)) {
             rootPath = `${root}.zip`
@@ -1608,8 +1629,9 @@ function addOther(m, fields) {
             zipped = true
         } else {
             rootPath = root
-            // a texture keeps its other maps (bump, normal) as files of its folder, each its own image
-            stored = m.kind === 'texture' ? all.map(rel => ({path: rel, from: path.join(srcDir, rel)})) : [{path: root, from: m.file}]
+            // a texture keeps its other maps (bump, normal) as files of its folder, each its own image; an image its other
+            // sizes or a sequence's frames, a file the files next to it
+            stored = m.kind === 'texture' || m.kind === 'image' || m.kind === 'file' ? all.map(rel => ({path: rel, from: path.join(srcDir, rel)})) : [{path: root, from: m.file}]
         }
     }
     let url, staged
@@ -1630,23 +1652,31 @@ function addOther(m, fields) {
     }
     const sizes = stored.map(f => f.bytes?.byteLength ?? fs.statSync(f.from).size)
     // a texture's folder also holds its other maps and sizes: its default file (and the row) is the size of its own image
-    const size = m.link ? rawSize : m.kind === 'texture' && stored.length > 1 ? fs.statSync(m.file).size : sizes.reduce((n, v) => n + v, 0)
+    // (an image's and a file's too); a sequence is all of its frames
+    const size = m.link || m.frames ? rawSize : ['texture', 'image', 'file'].includes(m.kind) && all.length > 1 ? fs.statSync(m.file).size : sizes.reduce((n, v) => n + v, 0)
     const tags = new Set(m.tags)
     if (TILES.has(format)) tags.add('tiles3d')
     if (POINTS.has(format)) tags.add('pointcloud')
     if (SPLATS.has(format)) tags.add('splat')
     // a zip says which file in it to open; `count`: how many files it is; `load_as` the extension to load it with, when the
     // url's own doesn't pick the loader (a tileset.json would load as JSON). `format` is the extension of the url.
-    const file = {default: true, format: zipped ? 'zip' : format === 'tileset' ? 'json' : format, url, size, ...format === 'tileset' ? {load_as: 'tileset'} : {},
+    // a sequence's default file is its first frame (the row is all of them)
+    const frameSize = rel => fs.statSync(path.join(srcDir, rel)).size
+    const file = {default: true, format: zipped ? 'zip' : format === 'tileset' ? 'json' : format, url, size: m.frames ? frameSize(root) : size, ...format === 'tileset' ? {load_as: 'tileset'} : {},
         ...zipped ? {zip: true, entry: m.sourceZip ? path.relative(path.join(path.dirname(m.sourceZip), 'unzipped'), m.file) : root} : {},
-        ...all.length > 1 ? {count: all.length} : {}}
+        ...all.length > 1 && !m.frames ? {count: all.length} : {}}
     const metadata = {
         // a .splat file is 32 bytes per splat (position, scale, colour, rotation)
         ...format === 'splat' ? {splats: Math.floor(fs.statSync(m.file).size / 32)} : {},
         ...m.tileset ? {tiles: m.extra.filter(rel => !rel.endsWith('.json')).length + (root.endsWith('.json') ? 0 : 1)} : {},
         ...m.license_note ? {license_note: m.license_note} : {},
+        // an image sequence: how many frames and the frames a second it plays at (its files are the frames, in order)
+        ...m.frames ? {frames: {count: all.length, fps: m.frames.fps}} : {},
         ...m.markers,
     }
+    // the other frames of a sequence, in order: linked where they are, or files of its folder
+    if (m.frames) file.label = 'frame 1'
+    const frameFiles = !m.frames ? [] : all.slice(1).map((rel, i) => ({format: formatOf(rel), url: m.link ? m.frames.urls[i + 1] : staged.url(rel), size: frameSize(rel), label: `frame ${i + 2}`}))
     // a texture's maps (m.maps: {colour, bump, normal: path in its folder}) as one file of map_urls, as ambientCG's are
     const maps = m.maps && staged ? {format, variant: 'maps', map_urls: Object.fromEntries(Object.entries(m.maps).map(([k, rel]) => [k, staged.url(rel)])),
         label: 'the maps (single files in the folder)'} : undefined
@@ -1656,9 +1686,10 @@ function addOther(m, fields) {
         size: fs.statSync(path.join(srcDir, rel)).size})) : []
     return {...fields, metadata: JSON.stringify(metadata), screenshots: '[]', tags: JSON.stringify([...tags].sort()), links: JSON.stringify(m.links ?? []),
         // after the default file and the maps: other files the source gave the row (links to its other downloads)
-        files: JSON.stringify([file, ...maps ? [maps] : [], ...otherSizes, ...m.files ?? []]), kind: m.kind ?? 'model', url, previews: m.hosting === 'a' ? `p/samples/${m.source}/${m.name}` : `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
-        // counted on the render page, except a tileset (what it loads depends on the view) and splats (counted above)
-        triangles: null, poly: null, measure: format !== 'tileset' && !SPLATS.has(format), over_limit: !m.link && Math.max(0, ...sizes) > MAX_BYTES,
+        files: JSON.stringify([file, ...frameFiles, ...maps ? [maps] : [], ...otherSizes, ...m.files ?? []]), kind: m.kind ?? 'model', url, previews: m.hosting === 'a' ? `p/samples/${m.source}/${m.name}` : `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
+        // counted on the render page, except a tileset (what it loads depends on the view), splats (counted above), and
+        // an image or a file (nothing 3D to count)
+        triangles: null, poly: null, measure: format !== 'tileset' && !SPLATS.has(format) && m.kind !== 'image' && m.kind !== 'file', over_limit: !m.link && Math.max(0, ...sizes) > MAX_BYTES,
         changes: [m.changes, zipped && !m.sourceZip ? `zipped (${(rawSize / 1e6).toFixed(1)} to ${(size / 1e6).toFixed(1)} MB${all.length > 1 ? `, ${all.length} files in one request` : ''})` : null].filter(Boolean).join('; ') || null}
 }
 
@@ -2049,7 +2080,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, frames, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -2068,10 +2099,19 @@ for (const [group, list] of Object.entries(groups)) {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }
-            // a linked zip is classified by the file in it (read), and published at its own url (file)
-            if (!/\.(glb|gltf)$/i.test(read ?? file)) {
-                const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields)
+            // a linked zip is classified by the file in it (read), and published at its own url (file). A file (kind file) is
+            // never read, whatever its format: a GLB there is a download
+            if (m.kind === 'file' || !/\.(glb|gltf)$/i.test(read ?? file)) {
+                const row = addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers, frames}, fields)
                 if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
+                // an image's size in pixels (a sequence's: its first frame's), in metadata and on its default file
+                if (m.kind === 'image') {
+                    const {width, height, pageHeight} = await sharp(file, {animated: false}).metadata()
+                    Object.assign(row, {width, height: pageHeight ?? height})
+                    const files = JSON.parse(row.files)
+                    Object.assign(files[0], {width, height: pageHeight ?? height})
+                    row.files = JSON.stringify(files)
+                }
                 rows.push(row)
                 continue
             }

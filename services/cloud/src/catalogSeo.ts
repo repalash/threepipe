@@ -2,7 +2,7 @@ import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
 import {CATALOG_TAG} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
-import {NAME, SOURCE} from './catalogRules'
+import {fileView, MIME_TYPES, NAME, SOURCE} from './catalogRules'
 
 /**
  * What search engines and link previews read of the catalog: the page's title, description, Open Graph and Twitter tags
@@ -18,13 +18,21 @@ const SITEMAP_SIZE = 10000
 interface AssetMeta {
     key: string, kind: string, source: string, name: string, label: string, license: string | null, authors: string | null,
     url: string | null, thumb_url: string | null, video_url: string | null, description: unknown, updated: string | null,
+    /** the default file's format (an image's or a file's encodingFormat) */
+    format?: string | null,
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const clip = (s: string, n: number) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s
 const https = (u: string | null | undefined) => typeof u === 'string' && /^https:\/\/[^\s"<>]+$/.test(u) ? u : undefined
 const KIND_LABEL: Record<string, string> = {model: '3D model', material: 'Material', environment: 'HDRI environment', texture: 'Texture', page: 'Web page',
-    animation: 'Animation', link: 'Link'}
+    animation: 'Animation', link: 'Link', image: 'Image', file: 'File'}
+/**
+ * The schema.org type of a file, by how a browser shows it (kind-files.mjs FILE_VIEWS): a video, an audio clip, a document,
+ * source code, else a download
+ */
+const FILE_TYPE: Record<string, string> = {video: 'VideoObject', audio: 'AudioObject', markdown: 'DigitalDocument', pdf: 'DigitalDocument', text: 'SoftwareSourceCode'}
+const DOCUMENT_FORMATS = new Set(['txt', 'log', 'csv', 'tsv', 'json', 'jsonl', 'xml', 'yaml', 'yml', 'toml'])
 /**
  * The catalog's own link preview (p/catalog/, decided 2026-12-23): a 1200 x 630 JPEG of 24 of its previews with its name
  * and what it has, and a 9 s montage of 12 turntables (made from the catalog's own stills and videos; remade in place)
@@ -37,7 +45,7 @@ const CATALOG_DESCRIPTION = 'Free 3D models, procedural models and scenes, HDRIs
 export async function catalogAssetMeta(c: Context<CloudEnv>, key: string | undefined): Promise<AssetMeta | undefined> {
     if (!key || !validKey(key)) return undefined
     const row = await c.env.PRIMARY_DB.prepare(`SELECT key, kind, source, name, label, license, authors, url, thumb_url, video_url, updated,
-            COALESCE(json_extract(metadata, '$.description'), json_extract(metadata, '$.doc')) AS description
+            COALESCE(json_extract(metadata, '$.description'), json_extract(metadata, '$.doc')) AS description, json_extract(files_main, '$[0].format') AS format
         FROM threepipe_assets WHERE key = ? AND status IN ('ok', 'wip')`).bind(key).first<AssetMeta>()
     return row ?? undefined
 }
@@ -66,20 +74,28 @@ export function catalogHead(origin: string, asset: AssetMeta | undefined): {titl
     const title = `${asset.label} · ${kind}${by} · threepipe catalog`
     // metadata.doc and description are free JSON: a string only
     const about = typeof asset.description === 'string' ? asset.description.replace(/\s+/g, ' ').trim() : ''
-    const description = clip(`${about ? about + ' ' : ''}${kind}${by}${asset.license ? `, ${asset.license}` : ''}. Free in the threepipe catalog, with a live 3D view.`, 300)
+    // an image or a file is shown as itself, not in 3D
+    const flat = asset.kind === 'image' || asset.kind === 'file'
+    const description = clip(`${about ? about + ' ' : ''}${kind}${by}${asset.license ? `, ${asset.license}` : ''}. Free in the threepipe catalog${flat ? '' : ', with a live 3D view'}.`, 300)
     const thumb = https(asset.thumb_url)
-    const image = thumb ? thumb.replace(/\/thumb-512\.webp$/, '/thumb-1024.webp') : CATALOG_IMAGE
     const video = https(asset.video_url)
     const file = https(asset.url)
+    const format = asset.format ?? ''
+    // an image without previews yet is its own link preview (one a link preview shows: not an SVG or AVIF)
+    const image = thumb ? thumb.replace(/\/thumb-512\.webp$/, '/thumb-1024.webp')
+        : asset.kind === 'image' && file && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(format) ? file : CATALOG_IMAGE
     // one SPDX id: its page; a compound expression (CC-BY-4.0 AND CC-BY-NC-4.0) has no one URL, and the first id alone would
     // drop a term: left out (the description names the whole expression)
     const spdx = asset.license && /^[A-Za-z0-9.+-]+$/.test(asset.license) && !/^LicenseRef-/.test(asset.license) ? `https://spdx.org/licenses/${encodeURIComponent(asset.license)}.html` : undefined
-    const type = asset.kind === 'model' ? '3DModel' : asset.kind === 'texture' || asset.kind === 'environment' ? 'ImageObject'
-        : asset.kind === 'animation' ? 'VideoObject' : asset.kind === 'page' ? 'WebPage' : 'CreativeWork'
+    // a file: by how a browser shows it (data in a text format is a document, not code), else a download (DataDownload)
+    const fileType = () => DOCUMENT_FORMATS.has(format) ? 'DigitalDocument' : FILE_TYPE[fileView(format)] ?? 'DataDownload'
+    const type = asset.kind === 'model' ? '3DModel' : asset.kind === 'texture' || asset.kind === 'environment' || asset.kind === 'image' ? 'ImageObject'
+        : asset.kind === 'animation' ? 'VideoObject' : asset.kind === 'page' ? 'WebPage' : asset.kind === 'file' ? fileType() : 'CreativeWork'
     const ld = {
         '@context': 'https://schema.org', '@type': type, name: asset.label, url: pageUrl, description,
         ...file ? {contentUrl: file} : {}, ...image ? {thumbnailUrl: image} : {},
         ...asset.kind === 'model' && file && /\.glb(\?|$)/i.test(file) ? {encodingFormat: 'model/gltf-binary'} : {},
+        ...flat && MIME_TYPES[format] ? {encodingFormat: MIME_TYPES[format]} : {},
         ...spdx ? {license: spdx} : {},
         ...authors.length ? {creator: authors.map(a => ({'@type': a.kind === 'organisation' ? 'Organization' : 'Person', name: a.name, ...https(a.url) ? {url: a.url} : {}}))} : {},
         ...asset.updated ? {dateModified: asset.updated.replace(' ', 'T') + 'Z'} : {},
