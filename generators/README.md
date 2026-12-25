@@ -61,6 +61,23 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 | `model-grammar-medieval-castle` | a castle of curtain walls, towers, wings around a courtyard and a keep |
 | `model-grammar-parametric-hall` | a civic hall: a colonnade, windows of one style, its Modest and Grand styles |
 | `model-grammar-simple-building` | the classic: a shop front, two floors of windows, a roof |
+| `model-grammar-rts-*` | Gablecrown's sixteen buildings ([examples/grammar-rts](../examples/grammar-rts/GRAMMARS.md)): each through four ages (timber and thatch; stone footings and tile; two storeys, glazing and banners; cut stone, slate, towers and gilding) with the game's Age, Level, Wear, Wealth, Culture and Stone; flags in the owner's colour (`Banner`), panes that light at night (`Glass`), smoke vents (`SmokeCap`) |
+| `model-grammar-rts-hall` | the Hearthhall: a longhouse with crossed horns and a fire pit in a palisade, then a stone footing, porch and bell post, a two-storey hall with a bell turret and banners, an ashlar hall with a clock tower, a copper spire and a fountain; Level (wings) |
+| `model-grammar-rts-house` | the Homestead: house.cga's family of plans, storeys, roofs and walls through the ages (thatch and turf; a stone plinth and tiles; two storeys, glazing, window boxes and painted doors; stone, slate, a walled garden and finials); Level (a bigger plan, wings, a busier yard) |
+| `model-grammar-rts-farm` | the Field: tilled ridges and a crop by Growth (bare, green, golden with a hay rick and stooks), a scarecrow; wattle, rails, then a dry-stone wall and an irrigation ditch |
+| `model-grammar-rts-granary` | the Granary: a timber granary on staddle stones, a stone granary, a stone tower windmill, a brick mill house beside a brick windmill |
+| `model-grammar-rts-market` | the Market: stalls under awnings round a square (more by Age and Level), a covered market hall on posts, then a stone arcade hall with a cupola and a market cross |
+| `model-grammar-rts-lumber` | the Sawpit: an open shed over log piles, a saw pit, a gantry crane, a stone-and-timber saw house |
+| `model-grammar-rts-quarry` | the Quarry Lodge: a hut, a stone lodge with a chimney, an upper storey, cut stone; heaps, then dressed blocks, a derrick, a jib crane on a cart track, a winch house |
+| `model-grammar-rts-smithy` | the Forge: open-fronted under a canopy, glowing hearths, chimneys, an anvil, a quench trough, spear racks; wattle, brick, two storeys, a cut-stone guild forge |
+| `model-grammar-rts-barracks` | the Muster Yard: a barrack hall behind a training yard of straw dummies and spear racks; palisade, stone footing, a stone wall and gate arch, a battlemented hall with a corner tower |
+| `model-grammar-rts-range` | the Fletchery: an open shed with bow racks facing straw targets before an earth bank; a fletcher's house, a cut-stone gallery |
+| `model-grammar-rts-stable` | the Paddock: a gable-front barn beside a fenced paddock of troughs and hay racks; a stall block, cut stone with clock and weather-vane cupolas |
+| `model-grammar-rts-workshop` | the Siegeworks: a tall-gabled shed over a half-built engine, beam stacks, a crane; a walled hall and a gantry, a cut-stone siege hall |
+| `model-grammar-rts-tower` | the Watchtower: timber on braced legs, a stone base with a timber top, a crenellated tower with a hoarding, a round tower with a slate cone |
+| `model-grammar-rts-wall` | a wall tile (2 m) with an arm to each linked side (N E S W attrs): pointed stakes, then stone with a walk and merlons, a capped pillar |
+| `model-grammar-rts-gate` | the Gate (6 × 2 m): towers either side of an open passage; palisade towers, then a stone gatehouse with a raised portcullis |
+| `model-grammar-rts-monument` | the Lantern Spire: a stepped plinth with obelisks and braziers, a buttressed tower of stages, a glass lantern under a gilded roof; Level (its stages, 31 to 37 m) |
 | `model-grammar` | any grammar: its text and its registry (materials and meshes) are parameters |
 
 The language is the CGA dialect of [symbios-shape](https://github.com/TheJanusStream/symbios-shape) (MIT,

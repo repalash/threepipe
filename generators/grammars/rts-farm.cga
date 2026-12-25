@@ -1,0 +1,166 @@
+// @label Field
+// @doc Gablecrown's field on its 12 m lot: tilled ridges of earth in rows, the crop on them by its Growth (0 bare tilled earth, 0.5 green rows, 1 a tall golden crop with a hay rick and, from Level 1, stooks), a scarecrow with a rag of the owner's colour, a headland by the gate; a fence round it. Age: 0 a wattle fence (rails in the north); 1 post and rail, a lean-to tool shed; 2 a low dry-stone wall with stone gate piers, an irrigation ditch of water across the field; 3 the wall coped, the ditch stone-lined, a stone trough. Level: tidier, straighter and denser rows (and stooks at harvest); Wear: trampled and (badly damaged) burnt patches of crop, gaps in the fence, stones fallen from the wall, the scarecrow leaning; Stone: stone walls sooner; Culture: the fence (lowland wattle, northern rails, southern stone walls from the Kiln Age) and the crop's colour
+// @credit threepipe (MIT); materials: Poly Haven and cgbookcase (CC0)
+// @lot 12 x 12
+// @seed 1
+// @param width 9..24 step 0.5 "Width"
+// @param depth 9..24 step 0.5 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+// @param Growth 0..1 step 0.05 "Crop growth (0 tilled earth, 1 ripe)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+attr Growth = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+// Sizes (metres): the fence's strip, the gate, the headland
+const Edge = 0.3
+const GateW = 2.4
+const Head = 2.2
+
+// ── The lot: one ground of grass, the fence round it (the gate at the front's right), the field and its headland
+Lot        --> Extrude(20) Split(Y) { 0.03: Ground | ~1: Above }
+Ground     --> Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Site
+Site       --> Split(Z) { Edge: FrontEdge | ~1: SiteMid | Edge: Fence(1) }
+SiteMid    --> Split(X) { Edge: Fence(2) | ~1: FieldArea | Edge: Fence(3) }
+FrontEdge  --> Split(X) { ~1: Fence(0) | min(GateW, scope.x * 0.3): Gate | min(Head - GateW + 1.2, scope.x * 0.1): Fence(0) }
+
+// The fence (s: 0 front, 1 back, 2 left, 3 right): wattle hurdles (rails in the north), post and rail from the Kiln
+// Age, a low dry-stone wall from the Guild Age (sooner where stone is near, and in the south: the Kiln Age's where
+// stone is near or in the south), coped in the Crown Age; a battered one has gaps, a battered wall stones fallen by it
+Fence(s)   --> when(rand() < (Wear - 0.4) * 0.9): FenceGapped(s)
+             | else: FenceOf(s)
+FenceGapped(s) --> when(s < 2): Split(X) { ~1: FenceOf(s) | min(1.6, scope.x * 0.3): FenceGap | ~1: FenceOf(s) }
+                 | else: Split(Z) { ~1: FenceOf(s) | min(1.6, scope.z * 0.3): FenceGap | ~1: FenceOf(s) }
+FenceGap   --> when(max(Age >= 2, Age == 1 && max(Stone > 0.6, Culture == 2))): Label("wear-gap") Extrude(0.01) Scatter(Top, 5) { RubbleBit }
+             | else: Label("wear-gap") NIL
+FenceOf(s) --> when(max(Age >= 2, Age == 1 && max(Stone > 0.6, Culture == 2))): Label("fence-wall") Extrude(1.0) Split(Y) { ~1: FieldWall | 0.1: WallTop }
+             | when(Age == 0 && Culture != 1): Label("fence-wattle") Extrude(1.0) FenceFace(s, 0)
+             | else: Label("fence-rails") Extrude(1.1) FenceFace(s, 1)
+FenceFace(s, k) --> when(s == 0): Comp(Faces) { Front: FencePiece(k) }
+                  | when(s == 1): Comp(Faces) { Back: FencePiece(k) }
+                  | when(s == 2): Comp(Faces) { Left: FencePiece(k) }
+                  | else: Comp(Faces) { Right: FencePiece(k) }
+FencePiece(k) --> when(k == 0): Mat("Fence") I("Wattle")
+                | else: Mat("Fence") I("Rails")
+FieldWall  --> Mat("FieldStone") I("FieldWall")
+WallTop    --> when(Age >= 3): Translate(-0.04, 0, -0.04) Size(scope.x + 0.08, scope.y, scope.z + 0.08) Mat("Ashlar") I("Coping")
+             | else: Mat("FieldStone") I("WallTop")
+// the gate: two posts (stone piers with a wall)
+Gate       --> when(max(Age >= 2, Age == 1 && max(Stone > 0.6, Culture == 2))): Label("gate-piers") Split(X) { 0.5: GatePier | ~1: NIL | 0.5: GatePier }
+             | else: Label("gate-posts") Split(X) { 0.22: GatePost | ~1: NIL | 0.22: GatePost }
+GatePier   --> Translate(0, 0, -0.1) Size(scope.x, 0, scope.z + 0.2) Extrude(1.35) Split(Y) { ~1: FieldWall | 0.12: GatePierCap }
+GatePierCap --> Translate(-0.04, 0, -0.04) Size(scope.x + 0.08, scope.y, scope.z + 0.08) Mat("Ashlar") I("Coping")
+GatePost   --> Split(Z) { ~1: NIL | 0.22: GatePostOf | ~1: NIL }
+GatePostOf --> Extrude(1.4) Mat("Fence") I("GatePost")
+
+// ── The field (the headland along its right side, by the gate): beds of tilled ridges with the crop on them; the
+// Guild Age on, a ditch of water across it
+FieldArea  --> Split(X) { ~1: Fields | min(Head, scope.x * 0.22): Headland }
+Fields     --> when(Age >= 2 && scope.z > 5): Split(Z) { ~1.2: Beds(1) | 1.2: Ditch | ~1: Beds(0) }
+             | else: Beds(1)
+// a bed: tilled earth, its ridges (rows) and (the front bed) the scarecrow standing in them
+Beds(s)    --> Extrude(0.05) Split(Y) { 0.04: Tilled | ~1: BedTop(s) }
+Tilled     --> Mat("Tilled") I("Ground")
+BedTop(s)  --> when(s == 1): Size(scope.x, 0, scope.z) Split(X) { ~1: Rows | 0.001: ScarecrowAt(scope.x, scope.z) }
+             | else: Size(scope.x, 0, scope.z) Rows
+// the rows: a ridge a pitch (closer for the higher levels); a Level 0 field's rows a little crooked
+Rows       --> Repeat(X, scope.x / max(1, rint(scope.x / (1.1 - 0.2 * Level)))) { Row }
+Row        --> Split(X) { ~0.22: NIL | ~0.56: RowAt | ~0.22: NIL }
+RowAt      --> Rotate(1, 0, rand(-0.012, 0.012) * (2 - Level) / 2, 0) Split(Z) { 0.15: NIL | ~1: RowBody | 0.15: NIL }
+RowBody    --> Extrude(0.14) Split(Y) { 0.12: Ridge | ~1: CropOn }
+Ridge      --> Mat("Earth") I("Furrow")
+// the crop on a ridge: none on tilled earth, shoots, green rows, golden and tall when ripe; a battered field's
+// trampled (or burnt) in patches
+CropOn     --> when(Growth < 0.08): NIL
+             | when(Wear >= 0.4 && rand() < Wear * 0.9): Split(Z) { ~1: Crop | min(2.4, scope.z * 0.35): Trampled | ~1.2: Crop }
+             | else: Crop
+Crop       --> Split(X) { ~0.1: NIL | ~0.8: CropBox(0.05 + 1.05 * Growth) | ~0.1: NIL }
+CropBox(h) --> when(Growth < 0.55): Label("crop-green") Size(scope.x, h, scope.z) Mat("CropGreen") I("CropRow")
+             | when(Growth < 0.8): Label("crop-ripening") Size(scope.x, h, scope.z) Mat("CropRipening") I("CropRow")
+             | else: Label("crop-ripe") Size(scope.x, h * 0.62, scope.z) Split(Y) { ~1: CropRipe | 0.001: Ears }
+CropRipe   --> Mat("CropGold") I("CropRow")
+// the ripe ears: tufts along the row's top
+Ears       --> Scatter(Top, floor(scope.z * (2.8 - 0.6 * Level))) { Ear }
+Ear        --> Rotate(1, 0, rand(-1, 1), 0) Translate(-0.27, -0.25, -0.27) Size(0.54, 0.62, 0.54) Mat("Ears") I("Ear")
+Trampled   --> when(Wear >= 0.75 && rand() < 0.6): Label("wear-burnt") Split(X) { ~0.1: NIL | ~0.8: Burnt | ~0.1: NIL }
+             | else: Label("wear-trampled") Split(X) { ~0.1: NIL | ~0.8: Flattened | ~0.1: NIL }
+Burnt      --> Size(scope.x, 0.06, scope.z) Mat("Burnt") I("CropRow")
+Flattened  --> when(Growth >= 0.55): Size(scope.x, 0.04 + 0.12 * Growth, scope.z) Mat("CropRipening") I("CropRow")
+             | else: Size(scope.x, 0.04 + 0.12 * Growth, scope.z) Mat("CropGreen") I("CropRow")
+
+// The ditch: earth banks (stone-lined in the Crown Age) and water between
+Ditch      --> Label("ditch") Extrude(0.16) Split(Z) { 0.25: DitchBank | ~1: DitchWater | 0.25: DitchBank }
+DitchBank  --> when(Age >= 3): Mat("Ashlar") I("DitchBank")
+             | else: Mat("Earth") I("DitchBank")
+DitchWater --> Size(scope.x, 0.06, scope.z) Mat("Water") I("Ground")
+
+// The scarecrow in the front bed's rows: a post, an arm, a sack head, a rag of the owner's colour (1 by 0.65 m) hung
+// from the arm; leaning when battered
+ScarecrowAt(w, d) --> Translate(-w * 0.42, 0, 0) Size(1.6, 0, min(0.4, d * 0.1)) Translate(0, 0, d * 0.45) Scarecrow
+Scarecrow  --> Label("scarecrow") Rotate(1, 0, 0, Wear * 0.25) Extrude(2.4) Split(Y) { 1.55: CrowLower | 0.1: CrowArm | 0.2: CrowNeck | 0.42: CrowHead | ~1: NIL }
+CrowLower  --> Split(Y) { ~1: CrowPost | 0.7: CrowRag }
+CrowPost   --> Split(X) { ~1: NIL | 0.09: CrowPostZ | ~1: NIL }
+CrowPostZ  --> Split(Z) { ~1: NIL | 0.09: CrowPole | ~1: NIL }
+CrowPole   --> Mat("Fence") I("Pole")
+CrowRag    --> Split(X) { ~1: NIL | 1.0: CrowRagZ | ~1: NIL }
+CrowRagZ   --> Split(Z) { ~1: NIL | 0.04: CrowRagCloth | ~1: NIL }
+CrowRagCloth --> Mat("Banner") I("Rag")
+CrowArm    --> Split(Z) { ~1: NIL | 0.08: CrowPole | ~1: NIL }
+CrowNeck   --> CrowPost
+CrowHead   --> Split(X) { ~1: NIL | 0.36: CrowHeadZ | ~1: NIL }
+CrowHeadZ  --> Split(Z) { ~1: NIL | 0.36: CrowHeadOf | ~1: NIL }
+CrowHeadOf --> Mat("Sack") I("Head")
+
+// ── The headland: grass by the gate, the hay rick at its back when the crop is ripe (stooks too from Level 1), the
+// Kiln Age's tool shed, the Crown Age's stone trough
+Headland   --> Split(Z) { ~1: HeadFront | ~1: HeadMid | min(3.2, scope.z * 0.3): HeadBack }
+HeadFront  --> when(Age >= 3 && scope.z > 1.4): Place(min(1.6, scope.x - 0.4), 0.7, 3)
+             | else: Tufts
+HeadMid    --> when(Growth >= 0.85 && Level >= 1): Label("stooks") Extrude(0.01) Split(Y) { 0.005: Tufts | ~1: Stooks }
+             | else: Tufts
+Stooks     --> Scatter(Top, 3 + 2 * Level) { Stook }
+Stook      --> Rotate(1, 0, rand(-1, 1), 0) Translate(-0.25, 0, -0.25) Size(0.5, 0.9, 0.5) Mat("CropGold") I("Stook")
+HeadBack   --> when(Growth >= 0.85): Place(min(2.0, scope.x - 0.3), min(2.0, scope.z - 0.3), 1)
+             | when(Age >= 1): Place(min(2.0, scope.x - 0.3), 1.6, 2)
+             | else: Tufts
+// a thing centred in its place (k: 1 the hay rick, 2 the shed, 3 the trough), none where it does not fit
+Place(fw, fd, k) --> when(max(min(fw, fd) < 0.3, max(scope.x < fw + 0.2, scope.z < fd + 0.2))): Tufts
+                   | else: Split(X) { ~1: NIL | fw: PlaceZ(fd, k) | ~1: NIL }
+PlaceZ(fd, k) --> Split(Z) { ~1: NIL | fd: Feature(k) | ~1: NIL }
+Feature(k) --> when(k == 1): Label("hayrick") Size(scope.x, 2.4, scope.z) Mat("Hay") I("Haystack")
+             | when(k == 2): Label("shed") ShedBox
+             | else: Label("trough") Extrude(0.55) Split(Y) { ~1: TroughStone | 0.02: TroughWater }
+TroughStone --> Mat("Ashlar") I("Trough")
+TroughWater --> Split(X) { 0.1: NIL | ~1: TroughWaterZ | 0.1: NIL }
+TroughWaterZ --> Split(Z) { 0.1: NIL | ~1: TroughWaterOf | 0.1: NIL }
+TroughWaterOf --> Mat("Water") I("Ground")
+// a lean-to tool shed: corner posts, a boarded back, a shed roof
+ShedBox    --> Extrude(2.0) Split(Y) { ~1: ShedBody | 0.01: ShedRoof }
+ShedBody   --> Split(Z) { 0.12: ShedPosts | ~1: NIL | 0.12: ShedBack }
+ShedPosts  --> Split(X) { 0.12: ShedPost | ~1: NIL | 0.12: ShedPost }
+ShedPost   --> Mat("Fence") I("Post")
+ShedBack   --> Mat("Planks") I("ShedBack")
+ShedRoof   --> Roof(Shed, 16, overhang=0.2) { Slope: ShedCover }
+ShedCover  --> when(Age >= 2): Mat("Tile") I("ShedTiles")
+             | else: Mat("Shingle") I("ShedShingles")
+
+// ── Grass tufts and fallen stones
+Tufts      --> Extrude(0.01) Scatter(Top, floor(scope.x * scope.z * Grass)) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 50% Size(0.3, 0.3, 0.3) Translate(-0.15, 0, -0.15) Mat("Tuft") I("Tuft")
+             | 50% Size(0.4, 0.38, 0.4) Translate(-0.2, 0, -0.2) Mat("TuftDry") I("Tuft")
+RubbleBit  --> Rotate(1, rand(-0.35, 0.35), rand(-1, 1), rand(-0.35, 0.35)) Translate(-0.2, -0.05, -0.15) Size(0.4, 0.26, 0.3) Mat("FieldStone") I("Rubble")

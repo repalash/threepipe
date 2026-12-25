@@ -1,0 +1,149 @@
+// @label Wall segment
+// @doc Gablecrown's wall on its 2 m tile: a centre post or pier and an arm towards each linked neighbour (N −Z, E +X, S +Z, W −X; none linked: a lone post or pillar). Age: 0 a palisade of pointed logs bound by a rail, a pennant on the centre post; 1 a rough stone wall with a wall-walk and merlons; 2 dressed stone, taller; 3 taller still, a capped pillar at the centre with a gilded ball and a pennant. Wear: charred and missing stakes, missing merlons, a broken top, rubble. Very cheap: a few thousand triangles, a few meshes
+// @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0)
+// @lot 2 x 2
+// @seed 1
+// @param width 1.5..4 step 0.1 "Width"
+// @param depth 1.5..4 step 0.1 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+// @param N 0..1 step 1 "Linked north (−Z)"
+// @param E 0..1 step 1 "Linked east (+X)"
+// @param S 0..1 step 1 "Linked south (+Z)"
+// @param W 0..1 step 1 "Linked west (−X)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+attr N = 0
+attr E = 1
+attr S = 0
+attr W = 1
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+const Slab = 0.03
+// the stone wall: its core, the stone facing each side, the merlons
+const Core = 0.5
+const Face = 0.2
+const MerlonW = 0.28
+const MerlonH = 0.6
+
+// ── The tile: a ground slab, the centre (a post or a pier) and the arms in a cross; rubble with wear
+Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> when(Age >= 1): Mat("Earth") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Extrude(9) Split(Y) { 0.002: Debris | ~1: Flat }
+Flat       --> Size(scope.x, 0, scope.z) Cross(0.56 + 0.44 * (Age >= 1))
+// p: the centre's side (a palisade post's 0.56 m, a pier's 1 m)
+Cross(p)   --> Split(Z) { ~1: RowN(p) | p: RowMid(p) | ~1: RowS(p) }
+RowN(p)    --> Split(X) { ~1: NIL | p: Arm(N, 0) | ~1: NIL }
+RowS(p)    --> Split(X) { ~1: NIL | p: Arm(S, 0) | ~1: NIL }
+RowMid(p)  --> Split(X) { ~1: Arm(W, 1) | p: Centre | ~1: Arm(E, 1) }
+// an arm (a: 0 along Z, 1 along X) when its side is linked
+Arm(l, a)  --> when(l < 0.5): NIL
+             | when(Age == 0): Stakes(a)
+             | else: StoneArm(a)
+
+// Rubble with wear round the foot of the wall
+Debris     --> Scatter(Top, floor(max(0, Wear - 0.35) * 9)) { DebrisBit }
+DebrisBit  --> Rotate(1, 0, rand(-1, 1), 0) DebrisOf
+DebrisOf   --> when(Age == 0): Size(0.9, 0.12, 0.14) Translate(-0.45, 0, -0.07) Mat("Charred") I("Board")
+             | else: Size(0.42, 0.26, 0.34) Translate(-0.21, 0, -0.17) Mat("WallStone") I("Rubble")
+
+// ── The palisade (Hearth): a row of pointed stakes bound by a rail; the centre a thicker post with a pennant
+// (where stone is about, on a footing of rough stones)
+Stakes(a)  --> when(Stone > 0.55): Extrude(30) Split(Y) { 0.5: Footing(a) | ~1: StakesUp(a) }
+             | else: StakesOn(a)
+StakesUp(a) --> Size(scope.x, 0, scope.z) StakesOn(a)
+Footing(a) --> when(a == 0): Split(X) { ~1: NIL | 0.5: Footing_1 | ~1: NIL }
+             | else: Split(Z) { ~1: NIL | 0.5: Footing_1 | ~1: NIL }
+Footing_1  --> Mat("WallStone") I("Block")
+StakesOn(a) --> when(a == 0): Split(X) { ~1: NIL | 0.3: StakeRow(0) | 0.08: Rail(0) | ~1: NIL }
+             | else: Split(Z) { ~1: NIL | 0.3: StakeRow(1) | 0.08: Rail(1) | ~1: NIL }
+StakeRow(a) --> when(a == 0): Repeat(Z, 0.32) { Stake }
+              | else: Repeat(X, 0.32) { Stake }
+Stake      --> when(rand() < (Wear - 0.45) * 0.9): NIL
+             | when(rand() < (Wear - 0.3) * 1.2): Mat("Charred") StakeOf(2.3)
+             | else: StakeH
+StakeH     --> 55% Mat("LogWood") StakeOf(2.35) | 45% Mat("LogWood") StakeOf(2.6)
+StakeOf(h) --> Extrude(h) Split(Y) { ~1: StakeBody | 0.42: StakeTip }
+StakeBody  --> I("Post")
+StakeTip   --> I("Point")
+Rail(a)    --> Extrude(1.9) Split(Y) { ~1: NIL | 0.12: Rail_1 | 0.22: NIL }
+Rail_1     --> Mat("Timber") I("Beam")
+Centre     --> when(Age == 0): CentrePost
+             | else: Pier
+CentrePost --> Split(X) { ~1: NIL | 0.5: CentrePostZ | ~1: NIL }
+CentrePostZ --> Split(Z) { ~1: NIL | 0.5: CentrePostV | ~1: NIL }
+CentrePostV --> Extrude(3.1 + 0.5 + 0.8) Split(Y) { 3.1: CentreBody | 0.5: CentreTip | ~1: Pennant }
+CentreBody --> Mat("LogWood") I("Pillar")
+CentreTip  --> Mat("LogWood") I("Spike")
+// a pennant: a thin pole from the top, the cloth beside it (+X)
+Pennant    --> Translate(scope.x / 2 - 0.03, -0.25, scope.z / 2 - 0.03) Size(0.7, scope.y + 0.25, 0.06) Split(X) { 0.06: PennantPole | ~1: PennantCloth }
+PennantPole --> Mat("Timber") I("Pole")
+PennantCloth --> Split(Y) { ~1: NIL | 0.45: PennantCloth_1 | 0.05: NIL }
+PennantCloth_1 --> Split(Z) { ~1: NIL | 0.03: Cloth | ~1: NIL }
+Cloth      --> Mat("Banner") I("BoxFlag")
+
+// ── The stone wall (Kiln on): a core faced with stone each side (rough, then dressed from the Guild age), a walk on
+// top, a merlon each side; taller each age. Badly worn: its top broken off, merlons missing
+
+StoneArm(a) --> when(a == 0): Split(X) { ~1: NIL | Core: ArmBody(0) | ~1: NIL }
+              | else: Split(Z) { ~1: NIL | Core: ArmBody(1) | ~1: NIL }
+ArmBody(a) --> when(rand() < (Wear - 0.6) * 2.5): Extrude((2.5 + 0.5 * Age + 0.4 * (Age == 3)) * 0.6) Split(Y) { ~1: Mass(a) | 0.12: Broken(a) }
+             | else: Extrude(2.5 + 0.5 * Age + 0.4 * (Age == 3) + 0.14 + MerlonH) Split(Y) { ~1: Mass(a) | 0.14: Walk(a) | MerlonH: Merlons(a) }
+Mass(a)    --> when(a == 0): Comp(Faces) { Left: Facing | Right: Facing }
+             | else: Comp(Faces) { Front: Facing | Back: Facing }
+Facing     --> when(Age == 1): StoneOf(0)
+             | else: StoneOf(1)
+// the stone (k: 0 rough courses, 1 dressed, 2 a slab, 3 a merlon): the south's warm, the north's and the Kiln age's grey
+StoneOf(k) --> when(rand() < (Wear - 0.5) * 1.6): Mat("Scorched") StoneAs(k)
+             | when(Culture == 2): Mat("WarmStone") StoneAs(k)
+             | when(max(Culture == 1, Age == 1)): Mat("WallStone") StoneAs(k)
+             | else: Mat("CutStone") StoneAs(k)
+StoneAs(k) --> when(k == 0): I("BigRough")
+             | when(k == 1): I("BigCut")
+             | when(k == 2): I("BoxSlab")
+             | else: I("Merlon")
+Walk(a)    --> when(a == 0): Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, scope.z) WalkSlab
+             | else: Translate(0, 0, -Face) Size(scope.x, scope.y, scope.z + 2 * Face) WalkSlab
+WalkSlab   --> StoneOf(2)
+Merlons(a) --> when(a == 0): Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, scope.z) Split(X) { MerlonW: MerlonZ | ~1: NIL | MerlonW: MerlonZ }
+             | else: Translate(0, 0, -Face) Size(scope.x, scope.y, scope.z + 2 * Face) Split(Z) { MerlonW: MerlonX | ~1: NIL | MerlonW: MerlonX }
+MerlonZ    --> Split(Z) { ~1: NIL | min(0.45, scope.z * 0.8): Merlon | ~1: NIL }
+MerlonX    --> Split(X) { ~1: NIL | min(0.45, scope.x * 0.8): Merlon | ~1: NIL }
+Merlon     --> when(rand() < Wear - 0.3): NIL
+             | else: StoneOf(3)
+Broken(a)  --> Scatter(Top, 3) { BrokenBit }
+BrokenBit  --> Rotate(1, 0, rand(-1, 1), 0) Size(0.4, 0.22, 0.3) Translate(-0.2, 0, -0.15) Mat("WallStone") I("Rubble")
+
+// The pier: a core faced each side, its walk and corner merlons; the Crown age's a capped pillar rising over the
+// walk with a gilded ball and a pennant; a banner on each face no arm covers
+Pier       --> Split(X) { Face: NIL | ~1: PierX | Face: NIL }
+PierX      --> Split(Z) { Face: NIL | ~1: PierBody | Face: NIL }
+PierBody   --> when(Age >= 3): Extrude(2.5 + 0.5 * Age + 0.4 + 1.0 + 0.3 + 1.3) Split(Y) { ~1: PierMass | 0.3: PierCap | 1.3: PierTop }
+             | else: Extrude(2.5 + 0.5 * Age + 0.14 + MerlonH + 0.8) Split(Y) { ~1: PierMass | 0.14: PierWalk | MerlonH: PierMerlons | 0.8: Pennant }
+PierMass   --> Comp(Faces) { Front: PierFace(N) | Back: PierFace(S) | Left: PierFace(W) | Right: PierFace(E) }
+PierFace(l) --> when(l < 0.5): Split(X) { ~1: Facing | 0.001: PierBanner | ~1: Facing }
+              | else: Facing
+// (the banner in front of the facing: 0.6 by 1 m, under the walk)
+PierBanner --> Translate(-0.3, scope.y - 1.35, Face) Size(0.6, 1.0, 0) Extrude(0.03) Cloth
+PierWalk   --> Translate(-Face, 0, -Face) Size(scope.x + 2 * Face, scope.y, scope.z + 2 * Face) WalkSlab
+PierMerlons --> Translate(-Face, 0, -Face) Size(scope.x + 2 * Face, scope.y, scope.z + 2 * Face) Split(X) { MerlonW: PierMerlonZ | ~1: NIL | MerlonW: PierMerlonZ }
+PierMerlonZ --> Split(Z) { MerlonW: Merlon | ~1: NIL | MerlonW: Merlon }
+PierCap    --> Translate(-Face - 0.08, 0, -Face - 0.08) Size(scope.x + 2 * Face + 0.16, scope.y, scope.z + 2 * Face + 0.16) Mat("CutStone") I("Cap")
+PierTop    --> Split(Y) { 0.42: PierBall | ~1: Pennant }
+PierBall   --> Split(X) { ~1: NIL | 0.42: PierBallZ | ~1: NIL }
+PierBallZ  --> Split(Z) { ~1: NIL | 0.42: Ball | ~1: NIL }
+Ball       --> when(Wealth > 0.3): Mat("Gold") I("Ball")
+             | else: Mat("CutStone") I("Ball")

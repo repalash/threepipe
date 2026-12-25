@@ -1,0 +1,271 @@
+{
+ "materials": {
+  "Banner": {
+   "color": "#b8322a",
+   "roughness": 0.85
+  },
+  "Copper": {
+   "catalog": "physically-based/copper",
+   "url": "https://files.threepipe.org/a/183708b7bcadf533/copper.pmat",
+   "tint": "#b8d8c0",
+   "color": "#6a9a80",
+   "weather": {
+    "vary": 0.4,
+    "varyScale": 2
+   }
+  },
+  "CutStone": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#ece4d2",
+   "color": "#b0a894",
+   "weather": {
+    "grime": 0.6,
+    "grimeHeight": 1.8,
+    "damp": 0.6,
+    "dampHeight": 0.5,
+    "vary": 0.25,
+    "edges": 0.4
+   }
+  },
+  "Door": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#8f6b48",
+   "color": "#6b4a2e",
+   "weather": {
+    "grime": 0.6,
+    "grimeHeight": 1.1,
+    "edges": 0.8
+   }
+  },
+  "Ember": {
+   "color": "#e0602a",
+   "roughness": 0.6
+  },
+  "Glass": {
+   "color": "#1e2428",
+   "roughness": 0.12
+  },
+  "Gold": {
+   "catalog": "cgbookcase/brushed-gold-01",
+   "url": "https://files.threepipe.org/a/c237020e1205b4ee/BrushedGold01.pmat",
+   "scale": 1,
+   "color": "#d4a640"
+  },
+  "Grass": {
+   "catalog": "poly-haven/sparse_grass",
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "scale": 2,
+   "color": "#6b7a45",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
+  },
+  "Iron": {
+   "catalog": "cgbookcase/brushed-iron-01",
+   "url": "https://files.threepipe.org/a/ab551feaccbdcc3e/BrushedIron01.pmat",
+   "scale": 1,
+   "tint": "#9a9a9a",
+   "color": "#4a4a4c",
+   "weather": {
+    "grime": 0.4,
+    "grimeHeight": 1
+   }
+  },
+  "Paving": {
+   "catalog": "cgbookcase/cobblestone-01",
+   "url": "https://files.threepipe.org/a/3d209ec8dea20afc/Cobblestone01.pmat",
+   "scale": 2,
+   "color": "#9a948a"
+  },
+  "Scorched": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#9a9088",
+   "color": "#4a4440",
+   "weather": {
+    "soot": 1,
+    "sootFrom": 0.15,
+    "grime": 0.8,
+    "grimeHeight": 2,
+    "vary": 0.4
+   }
+  },
+  "Shingle": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#8c7a66",
+   "color": "#5a4838",
+   "weather": {
+    "vary": 0.45,
+    "varyScale": 2,
+    "edges": 0.5
+   }
+  },
+  "Soot": {
+   "color": "#1f1b17",
+   "roughness": 0.95
+  },
+  "Tuft": {
+   "color": "#6f8a3e",
+   "roughness": 0.85
+  },
+  "TuftDry": {
+   "color": "#9a9a58",
+   "roughness": 0.9
+  },
+  "WallStone": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#cfc6b6",
+   "color": "#8d877c",
+   "weather": {
+    "grime": 0.75,
+    "grimeHeight": 1.6,
+    "damp": 0.8,
+    "dampHeight": 0.75,
+    "vary": 0.35
+   }
+  },
+  "WarmStone": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#f0d8b0",
+   "color": "#b89a70",
+   "weather": {
+    "grime": 0.6,
+    "grimeHeight": 1.6,
+    "damp": 0.6,
+    "dampHeight": 0.5,
+    "vary": 0.3
+   }
+  }
+ },
+ "pieces": {
+  "Beam": {
+   "gen": "bevel",
+   "radius": 0.015,
+   "segments": 1,
+   "variants": 1
+  },
+  "Block": {
+   "gen": "bevel",
+   "radius": 0.03,
+   "segments": 1,
+   "variants": 2
+  },
+  "Bowl": {
+   "gen": "post",
+   "segments": 12,
+   "bulge": 0.15,
+   "variants": 1
+  },
+  "Column": {
+   "gen": "post",
+   "segments": 12,
+   "flutes": 0,
+   "variants": 1
+  },
+  "Door": {
+   "gen": "planks",
+   "axis": "y",
+   "width": 0.16,
+   "gap": 0.006,
+   "segments": 1,
+   "backing": 0.4,
+   "variants": 1
+  },
+  "Ground": {
+   "gen": "bevel",
+   "radius": 0.01,
+   "segments": 1,
+   "variants": 1
+  },
+  "MetalTiles": {
+   "gen": "tiles",
+   "depth": 0.06,
+   "width": 0.35,
+   "length": 0.42,
+   "overlap": 0.4,
+   "thickness": 0.02,
+   "gap": 0.004,
+   "bevel": 0,
+   "jitter": 0.003,
+   "variants": 1
+  },
+  "Pole": {
+   "gen": "post",
+   "segments": 8,
+   "variants": 1
+  },
+  "Rubble": {
+   "gen": "bevel",
+   "radius": 0.06,
+   "segments": 1,
+   "variants": 2
+  },
+  "Shingles": {
+   "gen": "tiles",
+   "depth": 0.07,
+   "width": 0.22,
+   "length": 0.45,
+   "overlap": 0.5,
+   "thickness": 0.02,
+   "gap": 0.008,
+   "bevel": 0,
+   "jitter": 0.008,
+   "variants": 2
+  },
+  "Slab": {
+   "gen": "bevel",
+   "radius": 0.015,
+   "segments": 1,
+   "variants": 1
+  },
+  "Spike": {
+   "gen": "post",
+   "segments": 8,
+   "taper": 0.95,
+   "variants": 1
+  },
+  "Tuft": {
+   "gen": "tuft",
+   "blades": 9,
+   "lean": 0.55,
+   "variants": 2
+  },
+  "WallCut": {
+   "gen": "stones",
+   "course": 0.5,
+   "lengthMin": 0.8,
+   "lengthMax": 1.15,
+   "gap": 0.008,
+   "bevel": 0.025,
+   "segments": 1,
+   "jitter": 0.004,
+   "mortar": 0.02,
+   "variants": 2
+  },
+  "WallRough": {
+   "gen": "stones",
+   "course": 0.45,
+   "lengthMin": 0.55,
+   "lengthMax": 1,
+   "bevel": 0.05,
+   "segments": 1,
+   "jitter": 0.025,
+   "mortar": 0.035,
+   "variants": 2
+  }
+ }
+}

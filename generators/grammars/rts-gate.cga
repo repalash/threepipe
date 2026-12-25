@@ -1,0 +1,194 @@
+// @label Gate
+// @doc Gablecrown's gate on its 6 by 2 m tiles: a tower each side of a passage 2 m wide along Z through the middle, open on the ground (its leaves stand open against the towers). Age: 0 two palisade towers of pointed stakes with platforms and thatched or turf roofs, a lintel and walk over the passage, a banner hung from it; 1 a stone gatehouse: towers, a crenellated bridge over the passage, a portcullis raised under it, flags on the towers; 2 the towers a storey higher than the bridge, arrow slits; 3 taller, slate (the south tile) pyramid roofs with gilded finials, a banner on the bridge. Wear: charred and missing stakes, missing merlons, rubble
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @lot 6 x 2
+// @seed 1
+// @param width 5..12 step 0.1 "Width"
+// @param depth 1.5..4 step 0.1 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+const Slab = 0.03
+const Passage = 2
+const Leaf = 0.12
+const Face = 0.2
+const MerlonW = 0.32
+const MerlonH = 0.6
+// the clear height under the lintel (Hearth) or the bridge (Kiln on)
+const Clear = 3.2
+const ClearStone = 3.5
+
+// ── The tiles: a ground slab (the passage cobbled from the Kiln age), the towers and the middle between them; rubble
+// with wear (beside the passage only)
+Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> Split(X) { ~1: GroundSide | Passage + 2 * Leaf: GroundMid | ~1: GroundSide }
+GroundSide --> when(Age >= 1): Mat("Earth") I("Ground")
+             | else: Mat("Grass") I("Ground")
+GroundMid  --> when(Age >= 1): Mat("Cobbles") I("Ground")
+             | else: Mat("Earth") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Split(X) { ~1: Side(0) | Passage + 2 * Leaf: Middle | ~1: Side(1) }
+// a tower's side (s: 0 west, 1 east), rubble beside it with wear
+Side(s)    --> Extrude(9) Split(Y) { 0.002: DebrisZone(s) | ~1: SideFlat(s) }
+// (the debris a metre or more from the passage: a board turned at random reaches 0.9 m)
+DebrisZone(s) --> when(s == 0): Split(X) { ~1: Debris | min(1, scope.x * 0.6): NIL }
+                | else: Split(X) { min(1, scope.x * 0.6): NIL | ~1: Debris }
+SideFlat(s) --> Size(scope.x, 0, scope.z) Tower(s)
+Debris     --> Scatter(Top, floor(max(0, Wear - 0.35) * scope.x * scope.z * 1.2)) { DebrisBit }
+DebrisBit  --> Rotate(1, 0, rand(-1, 1), 0) DebrisOf
+DebrisOf   --> when(Age == 0): Size(0.9, 0.12, 0.14) Translate(-0.45, 0, -0.07) Mat("Charred") I("Board")
+             | else: Size(0.42, 0.26, 0.34) Translate(-0.21, 0, -0.17) Mat("WallStone") I("Rubble")
+Tower(s)   --> when(Age == 0): PalTower(s)
+             | else: StoneTower(s)
+
+// ── The middle: the leaves open against the towers, the passage open under the lintel (Hearth) or the bridge
+Middle     --> when(Age == 0): Extrude(Clear + 0.5) Split(Y) { Clear: MiddleLow | 0.22: Lintel | 0.28: Walkway }
+             | else: Extrude(ClearStone + 0.15 + 1.2 + 0.4 * Age + 0.14 + MerlonH) Split(Y) { ClearStone: MiddleLow | ~1: Bridge }
+MiddleLow  --> Split(X) { Leaf: LeafCol | ~1: PassageAir | Leaf: LeafCol }
+// a leaf open: along Z against the tower, its plank face toward the passage
+LeafCol    --> Split(Z) { ~0.1: NIL | min(1, scope.z * 0.6): LeafBody | ~0.3: NIL }
+LeafBody   --> Split(Y) { min(2.5, scope.y - 0.3): Leaf_1 | ~1: NIL }
+Leaf_1     --> when(rand() < (Wear - 0.6) * 2): Mat("Charred") I("Slab")
+             | else: Mat("Door") I("Slab")
+// the passage: nothing on the ground; a banner (Hearth) or the raised portcullis (Kiln on) at its top
+PassageAir --> when(Age == 0): Split(Y) { ~1: NIL | 0.6: LintelBanner }
+             | else: Split(Y) { ~1: NIL | 0.45: Portcullis }
+LintelBanner --> Split(X) { ~1: NIL | min(1.3, scope.x * 0.8): LintelBanner_1 | ~1: NIL }
+LintelBanner_1 --> Split(Z) { ~1: NIL | 0.04: Cloth | ~1: NIL }
+Cloth      --> when(rand() < (Wear - 0.6) * 2): Split(X) { ~1: Cloth_1 | ~1: NIL }
+             | else: Mat("Banner") I("BoxFlag")
+Cloth_1    --> Mat("Banner") I("BoxFlag")
+Portcullis --> Split(Z) { Face: Portcullis_1 | ~1: NIL }
+Portcullis_1 --> Split(Z) { ~1: NIL | 0.08: Portcullis_2 | ~1: NIL }
+Portcullis_2 --> Mat("Iron") I("Grid")
+Lintel     --> Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, scope.z) Mat("Timber") I("Beam")
+Walkway    --> Split(Y) { 0.08: Walkway_1 | ~1: Rails }
+Walkway_1  --> Mat("Planks") I("Slab")
+Rails      --> Split(Z) { 0.08: Rail | ~1: NIL | 0.08: Rail }
+Rail       --> Split(Y) { ~1: NIL | 0.07: Rail_1 }
+Rail_1     --> Mat("Timber") I("Beam")
+
+// ── The palisade tower (Hearth): a ring of pointed stakes, corner posts up to a platform, a railing, a roof of
+// thatch (turf in the north) on the posts; a flag on its top
+PalTower(s) --> Extrude(4.6 + 0.02) Split(Y) { 2.6: StakeRing | 0.16: Platform | ~1: PalTop(s) | 0.02: PalRoof }
+// (where stone is about, the stakes on a footing of rough stones)
+StakeRing  --> when(Stone > 0.55): Split(Y) { 0.6: RingFooting | ~1: StakeRingOf }
+             | else: StakeRingOf
+RingFooting --> Split(Z) { 0.3: Footing | ~1: RingFootingSides | 0.3: Footing }
+RingFootingSides --> Split(X) { 0.3: Footing | ~1: NIL | 0.3: Footing }
+Footing    --> Mat("WallStone") I("Block")
+StakeRingOf --> Split(Z) { 0.3: StakeRowX | ~1: StakeSides | 0.3: StakeRowX }
+StakeSides --> Split(X) { 0.3: StakeRowZ | ~1: NIL | 0.3: StakeRowZ }
+StakeRowX  --> Repeat(X, 0.3) { Stake }
+StakeRowZ  --> Repeat(Z, 0.3) { Stake }
+Stake      --> when(rand() < (Wear - 0.45) * 0.9): NIL
+             | when(rand() < (Wear - 0.3) * 1.2): Mat("Charred") StakeOf(2.6)
+             | else: StakeH
+StakeH     --> 60% Mat("LogWood") StakeOf(2.6) | 40% Mat("LogWood") StakeOf(2.45)
+StakeOf(h) --> Size(scope.x, min(h, scope.y), scope.z) Split(Y) { ~1: StakeBody | 0.42: StakeTip }
+StakeBody  --> I("Post")
+StakeTip   --> I("Point")
+Platform   --> Translate(-0.1, 0, -0.1) Size(scope.x + 0.2, scope.y, scope.z + 0.2) Mat("Planks") I("Slab")
+PalTop(s)  --> Split(Z) { 0.16: PalTopRow(0) | ~1: PalTopMid | 0.16: PalTopRow(1) }
+PalTopRow(b) --> Split(X) { 0.16: CornerPost | ~1: RailBay | 0.16: CornerPost }
+PalTopMid  --> Split(X) { 0.16: RailBayZ | ~1: NIL | 0.16: RailBayZ }
+CornerPost --> Mat("Timber") I("Timber")
+RailBay    --> Split(Y) { 0.85: NIL | 0.08: Rail_1 | ~1: NIL }
+RailBayZ   --> Split(Y) { 0.85: NIL | 0.08: Rail_1 | ~1: NIL }
+PalRoof    --> Split(Y) { 0.01: RoofOf(scope.x * 0.85, 0.12) | ~1: PalFlag(scope.x * 0.85) }
+// a flag over the roof's apex (h its rise)
+PalFlag(h) --> Translate(scope.x / 2 - 0.06, h - 0.3, scope.z / 2 - 0.06) Size(0.12, 0, 0.12) Extrude(2.4) FlagZ
+
+// ── The stone towers (Kiln on): a core faced with stone (rough, then dressed), a walk and merlons; from the Guild age
+// a storey over the bridge with arrow slits; the Crown age's a pyramid roof with a gilded finial. A flag on each
+
+StoneTower(s) --> Split(X) { Face: NIL | ~1: StoneTowerX(s) | Face: NIL }
+StoneTowerX(s) --> Split(Z) { Face: NIL | ~1: StoneTowerCore(s) | Face: NIL }
+// (badly worn: the east tower broken off at the bridge's height, rubble on it)
+StoneTowerCore(s) --> when(s == 1 && Wear > 0.75): Extrude(ClearStone + 0.15 + 1.2 + 0.4 * Age) Split(Y) { ~1: TowerMass | 0.15: Broken }
+                    | when(Age >= 3): Extrude(ClearStone + 0.15 + 1.2 + 0.4 * Age + 0.14 + MerlonH + 2.2 + 0.02) Split(Y) { ~1: TowerMass | 0.3: TowerCornice | 0.02: TowerRoof(s) }
+                    | else: Extrude(ClearStone + 0.15 + 1.2 + 0.4 * Age + 0.14 + MerlonH + 1.6 * (Age >= 2) + 0.14 + MerlonH + 2.8) Split(Y) { ~1: TowerMass | 0.14: TowerWalk | MerlonH: TowerMerlons | 2.8: TowerFlag(s) }
+TowerMass  --> Comp(Faces) { Front: TowerFace | Back: TowerFace | Left: TowerFace | Right: TowerFace }
+TowerFace  --> when(Age >= 2): Split(Y) { ~1: Facing | 0.7: SlitBand | 1.2: Facing }
+             | else: Facing
+SlitBand   --> Split(X) { ~1: Facing | 0.18: Slit | ~1: Facing }
+Slit       --> Translate(0, 0, Face - 0.02) Extrude(0.04) Mat("Soot") I("BoxSlab")
+Facing     --> when(Age == 1): StoneOf(0)
+             | else: StoneOf(1)
+StoneOf(k) --> when(rand() < (Wear - 0.5) * 1.6): Mat("Scorched") StoneAs(k)
+             | when(Culture == 2): Mat("WarmStone") StoneAs(k)
+             | when(max(Culture == 1, Age == 1)): Mat("WallStone") StoneAs(k)
+             | else: Mat("CutStone") StoneAs(k)
+StoneAs(k) --> when(k == 0): I("WallRough")
+             | when(k == 1): I("WallCut")
+             | when(k == 2): I("BoxSlab")
+             | else: I("Merlon")
+TowerWalk  --> Translate(-Face, 0, -Face) Size(scope.x + 2 * Face, scope.y, scope.z + 2 * Face) StoneOf(2)
+TowerMerlons --> Translate(-Face, 0, -Face) Size(scope.x + 2 * Face, scope.y, scope.z + 2 * Face) Split(X) { MerlonW: MerlonColEnd | ~1: MerlonColMid | MerlonW: MerlonColEnd }
+MerlonColEnd --> Split(Z) { MerlonW: Merlon | ~1: MerlonSpan | MerlonW: Merlon }
+MerlonColMid --> Split(Z) { MerlonW: MerlonSpanX | ~1: NIL | MerlonW: MerlonSpanX }
+MerlonSpan --> Split(Z) { ~1: NIL | min(MerlonW, scope.z * 0.6): Merlon | ~1: NIL }
+MerlonSpanX --> Split(X) { ~1: NIL | min(MerlonW, scope.x * 0.6): Merlon | ~1: NIL }
+Merlon     --> when(rand() < Wear - 0.3): NIL
+             | else: StoneOf(3)
+TowerCornice --> Translate(-Face - 0.1, 0, -Face - 0.1) Size(scope.x + 2 * Face + 0.2, scope.y, scope.z + 2 * Face + 0.2) StoneOf(2)
+TowerRoof(s) --> Translate(-Face - 0.1, 0, -Face - 0.1) Size(scope.x + 2 * Face + 0.2, scope.y, scope.z + 2 * Face + 0.2) Split(Y) { 0.01: RoofOf(scope.x * 0.95, 0.12) | ~1: Finial(scope.x * 0.95) }
+// the finial at the pyramid's apex (h its rise): a gilded spike, a flag pole over it
+Finial(h)  --> Translate(scope.x / 2 - 0.09, h - 0.2, scope.z / 2 - 0.09) Size(0.18, 0, 0.18) Extrude(2.6) Split(Y) { 0.7: Finial_1 | ~1: FinialFlag }
+FinialFlag --> Translate(0.06, 0, 0.06) Size(0.06, scope.y, 0.06) FlagZ
+Finial_1   --> when(Wealth > 0.25): Mat("Gold") I("Spike")
+             | else: Mat("Iron") I("Spike")
+// a flag on the tower's top: the pole in the middle, the cloth outward (away from the passage)
+TowerFlag(s) --> Split(X) { ~1: NIL | 0.12: TowerFlagZ(s) | ~1: NIL }
+TowerFlagZ(s) --> Split(Z) { ~1: NIL | 0.12: TowerFlagPole(s) | ~1: NIL }
+TowerFlagPole(s) --> Translate(0, -MerlonH - 0.14, 0) Size(scope.x, scope.y + MerlonH + 0.14, scope.z) FlagZ
+// a flag on a pole (the scope): the cloth (1.1 by 0.75 m) toward +Z from its top
+FlagZ      --> FlagZOf(scope.z)
+FlagZOf(p) --> Size(scope.x, scope.y, p + 1.1) Split(Z) { p: Pole | ~1: FlagCloth }
+Pole       --> Mat("Timber") I("Pole")
+FlagCloth  --> Split(Y) { ~1: NIL | 0.75: FlagCloth_1 | 0.1: NIL }
+FlagCloth_1 --> Split(X) { ~1: NIL | 0.04: Cloth | ~1: NIL }
+
+Broken     --> Translate(Face, 0, Face) Size(scope.x - 2 * Face, scope.y, scope.z - 2 * Face) Scatter(Top, 5) { BrokenBit }
+BrokenBit  --> Rotate(1, 0, rand(-1, 1), 0) Size(0.5, 0.3, 0.4) Translate(-0.25, 0, -0.2) Mat("Scorched") I("Rubble")
+
+// The bridge over the passage (Kiln on): a core faced with stone front and back, its soffit, a walk and merlons along
+// both edges; the Crown age's a banner on its front
+Bridge     --> Split(Z) { Face: NIL | ~1: BridgeCore | Face: NIL }
+BridgeCore --> Split(Y) { 0.15: Soffit | ~1: BridgeMass | 0.14: BridgeWalk | MerlonH: BridgeMerlons }
+Soffit     --> Translate(0, 0, -Face) Size(scope.x, scope.y, scope.z + 2 * Face) StoneOf(2)
+BridgeMass --> Comp(Faces) { Front: BridgeFront | Back: Facing }
+BridgeFront --> when(Age >= 3): Split(X) { ~1: Facing | min(1.2, scope.x * 0.6): BridgeBanner | ~1: Facing }
+              | else: Facing
+BridgeBanner --> Split(Y) { ~1: Facing | 0.001: BridgeBanner_1 }
+BridgeBanner_1 --> Translate(0, -min(1.3, scope.y * 0.9), Face) Size(scope.x, min(1.3, scope.y * 0.9), 0) Extrude(0.03) Cloth
+BridgeWalk --> Translate(0, 0, -Face) Size(scope.x, scope.y, scope.z + 2 * Face) StoneOf(2)
+BridgeMerlons --> Translate(0, 0, -Face) Size(scope.x, scope.y, scope.z + 2 * Face) Split(Z) { MerlonW: MerlonRow | ~1: NIL | MerlonW: MerlonRow }
+MerlonRow  --> Repeat(X, 0.75) { MerlonCell }
+MerlonCell --> Split(X) { ~1: Merlon | 0.32: NIL }
+
+// ── Roofs: a pyramid (h its rise, o the overhang); the cover by age and culture (thatch, turf in the north; tile;
+// slate; the south keeps tile)
+RoofOf(h, o) --> when(Age == 0 && Culture == 1): Roof(Pyramid, height=h, overhang=o) { Slope: Turf }
+               | when(Age == 0): Roof(Pyramid, height=h, overhang=o) { Slope: Thatch }
+               | when(max(Age <= 2, Culture == 2)): Roof(Pyramid, height=h, overhang=o) { Slope: Tiles }
+               | else: Roof(Pyramid, height=h, overhang=o) { Slope: Slates }
+Turf       --> Mat("Turf") I("Turf")
+Tiles      --> Mat("Tile") I("Tiles")
+Slates     --> Mat("Slate") I("SlateTiles")
+Thatch     --> when(rand() < Wear * 0.8): Mat("ThatchOld") I("Thatch")
+             | else: Mat("Thatch") I("Thatch")

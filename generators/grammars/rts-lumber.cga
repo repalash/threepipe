@@ -1,0 +1,306 @@
+// @label Sawpit
+// @doc Gablecrown's wood drop site on its 10 m lot: an open shed on posts over log piles, stacks of logs, a saw horse or a saw pit with a half-sawn log, stumps, a cart and a flag. Age: 0 round posts under thatch or turf and a saw horse; 1 stone pads, a stone kerb, tile or shingle roof and a timber-kerbed saw pit; 2 a taller shed with planked walls, a gantry crane over the pit, a pennant; 3 a stone-and-timber saw house under slate with glazed windows and banners, a paved yard. Level: more log stacks, then a lean-to log shed. Wear: missing roof strips, charred timbers, debris. Wealth: a loaded cart, more stacks; Culture: the cover and the walls (lowland timber frame, northern logs and turf, southern ochre plaster and hipped tile)
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @lot 10 x 10
+// @seed 1
+// @param width 7.5..20 step 0.5 "Width"
+// @param depth 7.5..20 step 0.5 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+// Sizes (metres)
+const Slab = 0.03
+const PostW = 0.24
+const Core = 10
+
+// ── The lot: one ground slab (grass, then earth, then paving), the works in a core of 10 m (less on a small lot), the
+// rest stacks and meadow; debris over it all with wear
+Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> when(Age >= 3): Mat("Paving") I("Ground")
+             | when(Age == 2): Mat("Earth") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Site
+Site       --> Split(X) { ~1: Margin | min(Core, scope.x - 0.4): SiteX | ~1: Margin }
+SiteX      --> Split(Z) { ~1: Margin | min(Core, scope.z - 0.4): CoreArea | ~1: Margin }
+CoreArea   --> Extrude(9) Split(Y) { 0.002: Debris | ~1: CoreFlat }
+CoreFlat   --> Size(scope.x, 0, scope.z) Works
+
+// The margins of a big lot: cells of about 3 m, each a log stack, stumps or meadow
+Margin     --> when(min(scope.x, scope.z) > 2.4): Repeat(X, 3) { MarginCol }
+             | else: Meadow
+MarginCol  --> Repeat(Z, 3) { MarginCell }
+MarginCell --> 35% Inset(0.4, 0) | 25% Inset(0.6, 1) | 40% Meadow
+Inset(m, k) --> Split(X) { m: Meadow | ~1: InsetZ(m, k) | m: Meadow }
+InsetZ(m, k) --> Split(Z) { m: NIL | ~1: InsetOf(k) | m: NIL }
+InsetOf(k) --> when(k == 0): Pile(0.9 + 0.3 * Wealth)
+             | else: Stumps
+
+// Meadow: tufts (Grass a square metre), fewer in the later ages' worked yards
+Meadow     --> when(Age >= 3): NIL
+             | else: Extrude(0.01) Tufts(Grass * (1 - 0.4 * Age))
+Tufts(g)   --> Scatter(Top, floor(min(1000, scope.x * scope.z * g))) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 55% Size(0.32, 0.3, 0.32) Translate(-0.16, 0, -0.16) Mat("Tuft") I("Tuft")
+             | 45% Size(0.42, 0.38, 0.42) Translate(-0.21, 0, -0.21) Mat("TuftDry") I("Tuft")
+
+// Debris with wear: broken boards and stones over the yard (from Wear 0.35)
+Debris     --> Scatter(Top, floor(max(0, Wear - 0.3) * scope.x * scope.z * 0.5)) { DebrisBit }
+DebrisBit  --> Rotate(1, 0, rand(-1, 1), 0) DebrisOf
+DebrisOf   --> 45% Size(1.1, 0.06, 0.2) Translate(-0.55, 0, -0.1) Mat("Charred") I("Board")
+             | 30% Size(0.8, 0.08, 0.22) Translate(-0.4, 0, -0.11) Mat("Planks") I("Board")
+             | 25% Size(0.4, 0.26, 0.34) Translate(-0.2, 0, -0.17) Mat("Stone") I("Rubble")
+
+// ── The works: the shed (or the saw house) and the log stacks at the back, the saw and the stump yard in front
+Works      --> Split(Z) { ~3.2: FrontRow | ~6.8: BackRow }
+FrontRow   --> Split(X) { ~3.6: StumpYard | ~6.4: SawYard }
+BackRow    --> Split(X) { ~6.1: ShedYard | ~3.9: LogYard }
+
+// ── The shed: 5.5 by 5.4 m, round posts (squared on stone pads from the Kiln age), plates and ties, a roof; the
+// Guild age's walls of planks on a stone kerb at the back and sides; logs and boards under it
+ShedYard   --> Split(X) { ~0.25: NIL | ~5.6: ShedYZ | ~0.25: NIL }
+ShedYZ     --> Split(Z) { ~0.7: ShedApron | ~5.5: ShedPlot | ~0.6: NIL }
+ShedApron  --> Split(X) { ~0.6: NIL | ~4: Sawdust | ~0.6: NIL }
+Sawdust    --> Extrude(0.02) Mat("Sawdust") I("Slab")
+ShedPlot   --> when(Age >= 3): Label("saw-house") SawHouse
+             | else: Label("shed") Shed
+Shed       --> Extrude(2.2 + 0.8 * (Age >= 1) + 0.4 * (Age >= 2) + 0.01) Split(Y) { ~1: ShedBody | 0.01: ShedRoof }
+ShedBody   --> Split(Y) { 0.002: ShedFloor | ~1: ShedFrame }
+ShedFrame  --> Split(Y) { ~1: ShedPosts | 0.2: ShedPlates }
+ShedPosts  --> Split(Z) { PostW: PostRow(0) | ~1: ShedSides | PostW: PostRow(1) }
+PostRow(b) --> Split(X) { PostW: ShedPost | ~1: ShedBay(b) | PostW: ShedPost | ~1: ShedBay(b) | PostW: ShedPost }
+ShedSides  --> Split(X) { PostW: ShedBay(2) | ~1: NIL | PostW: ShedBay(2) }
+// a bay between posts: open in front; at the back and sides a stone kerb (Kiln), planks on it (Guild)
+ShedBay(b) --> when(b == 0): NIL
+             | when(Age >= 2): Split(Y) { 0.5: Kerb | ~1: BayBoards(b) }
+             | when(Age == 1): Split(Y) { 0.5: Kerb | ~1: NIL }
+             | else: NIL
+Kerb       --> Mat("WallStone") I("Stones")
+BayBoards(b) --> when(b == 1): Split(Z) { ~1: NIL | 0.06: Boards(1) | ~1: NIL }
+               | else: Split(X) { ~1: NIL | 0.06: Boards(2) | ~1: NIL }
+Boards(b)  --> when(rand() < (Wear - 0.5) * 1.4): BrokenBoards
+             | when(b == 2): Mat("Planks") I("PlanksX")
+             | else: Mat("Planks") I("Planks")
+BrokenBoards --> Split(Y) { ~1: Boards_1 | ~1: NIL }
+Boards_1   --> Mat("Charred") I("Planks")
+// (on stone pads from the Kiln age, or where stone is about)
+ShedPost   --> when(Age >= 1): Split(Y) { 0.45: Pad | ~1: SquarePost }
+             | when(Stone > 0.6): Split(Y) { 0.35: Pad | ~1: RoundPost }
+             | else: RoundPost
+Pad        --> Translate(-0.07, 0, -0.07) Size(scope.x + 0.14, scope.y, scope.z + 0.14) Mat("Stone") I("Block")
+RoundPost  --> when(rand() < (Wear - 0.6) * 2): Mat("Charred") I("Post")
+             | else: Mat("Timber") I("Post")
+SquarePost --> when(rand() < (Wear - 0.6) * 2): Mat("Charred") I("Timber")
+             | else: Mat("Timber") I("Timber")
+ShedPlates --> Split(Z) { PostW: Plate(0) | ~1: Ties | PostW: Plate(1) }
+// the front plate painted in the owner's colour from the Kiln age
+Plate(f)   --> when(f == 0 && Age >= 1): Translate(-0.2, 0, -0.02) Size(scope.x + 0.4, scope.y, scope.z + 0.02) Mat("Banner") I("Beam")
+             | else: Translate(-0.2, 0, 0) Size(scope.x + 0.4, scope.y, scope.z) Mat("Timber") I("Beam")
+Ties       --> Split(X) { PostW: Tie | ~1: NIL | PostW: Tie | ~1: NIL | PostW: Tie }
+Tie        --> Mat("Timber") I("Beam")
+ShedFloor  --> Size(scope.x, 0, scope.z) Split(Z) { ~0.5: NIL | ~2.6: ShedLogs | ~0.5: NIL | ~1.0: ShedBoards | ~0.5: NIL }
+ShedLogs   --> Split(X) { ~0.3: NIL | ~2.1: PileX(1.1) | ~0.4: NIL | ~2.1: PileX(0.8 + 0.3 * Level) | ~0.3: NIL }
+PileX(h)   --> Extrude(h) Mat("Logs") I("LogsX")
+ShedBoards --> Split(X) { ~0.4: NIL | ~3.6: BoardStack | ~1.2: NIL }
+BoardStack --> Extrude(0.45 + 0.15 * Level) Mat("Sawn") I("Block")
+
+// ── Roofs (shared by the shed, the saw house and the lean-to): the cover by the age and culture (k: 0 thatch,
+// 1 turf, 2 shingles, 3 clay tile, 4 slate), r the form (0 a gable along X, 1 a hip, 2 a shed roof), h the rise, o the
+// overhang. The south hips its roofs from the Kiln age; the north pitches them steeper
+ShedRoof   --> when(Culture == 2 && Age >= 1): Covered(1, scope.z * 0.3, 0.4)
+             | when(Culture == 1): Covered(0, scope.z * 0.55, 0.4)
+             | else: Covered(0, scope.z * 0.42, 0.4)
+Covered(r, h, o) --> when(Age == 0 && Culture == 1): RoofAs(r, h, o, 1)
+                   | when(Age == 0 && Wealth < 0.8): RoofAs(r, h, o, 0)
+                   | when(Age <= 1 && Culture == 1): RoofAs(r, h, o, 2)
+                   | when(Age == 0): RoofAs(r, h, o, 2)
+                   | when(max(Age <= 2, Culture == 2)): RoofAs(r, h, o, 3)
+                   | else: RoofAs(r, h, o, 4)
+RoofAs(r, h, o, k) --> Split(Y) { 0.005: RoofForm(r, h, o, k) | ~1: RidgeOf(r, h, o, k) }
+RoofForm(r, h, o, k) --> when(r == 1): Roof(Hip, height=h, overhang=o) { Slope: CoverOf(k) }
+                       | when(r == 2): Roof(Shed, height=h, overhang=o) { Slope: SlopeOf(k) | GableEnd: GableEnd(k) | Back: GableEnd(k) }
+                       | else: Roof(Gable, height=h * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o) { Slope: SlopeOf(k) | GableEnd: GableEnd(k) }
+// a slope with wear: strips of it missing (bare rafters; holes when badly damaged)
+SlopeOf(k) --> when(Wear > 0.4): Repeat(X, 1.4) { Strip(k) }
+             | else: CoverOf(k)
+Strip(k)   --> when(rand() < (Wear - 0.4) * 1.2): Bare
+             | else: CoverOf(k)
+Bare       --> when(rand() < (Wear - 0.7) * 2): NIL
+             | else: Mat("Charred") I("Rafters")
+CoverOf(k) --> when(k == 0 && rand() < Wear * 0.8): Mat("ThatchOld") I("Thatch")
+             | when(k == 0): Mat("Thatch") I("Thatch")
+             | when(k == 1): Mat("Turf") I("Turf")
+             | when(k == 2): Mat("Shingle") I("Shingles")
+             | when(k == 3): Mat("Tile") I("Tiles")
+             | else: Mat("Slate") I("SlateTiles")
+GableEnd(k) --> when(k == 4 && Culture == 2): Mat("PlasterOchre") I("Slab")
+              | when(k == 4 && Culture == 0): Mat("Plaster") I("Slab")
+              | else: Mat("Planks") I("Planks")
+// the ridge: a roll of the thatch or turf, a board, a ridge of tiles (on a hip: along its top, if it has one)
+RidgeOf(r, h, o, k) --> when(r == 2): NIL
+                      | when(r == 1 && scope.x > scope.z + 0.6): Translate(scope.z / 2, h - 0.1 + 0.1, scope.z / 2 - 0.14) Size(scope.x - scope.z, 0.2, 0.28) RidgeMat(k)
+                      | when(r == 1): NIL
+                      | else: Translate(-o - 0.05, h - 0.12 + 0.5 * (k == 0) + 0.4 * (k == 1) + 0.1 * (k >= 2), scope.z / 2 - 0.18) Size(scope.x + 2 * o + 0.1, 0.26 + 0.1 * (k <= 1), 0.36 + 0.14 * (k <= 1)) RidgeMat(k)
+RidgeMat(k) --> when(k == 0): Mat("Thatch") I("Ridge")
+              | when(k == 1): Mat("Turf") I("Ridge")
+              | when(k == 2): Mat("Shingle") I("Beam")
+              | when(k == 3): Mat("Tile") I("Beam")
+              | else: Mat("SlateCap") I("Beam")
+
+// ── The saw house of the Crown age: a stone ground storey (cut stone, the north rough), a timber upper (a frame
+// over plaster, logs in the north, ochre plaster in the south) with glazed windows, a wide doorway, a slate roof, a
+// banner each side of the door, a flag on the ridge
+SawHouse   --> Extrude(4.4 + 0.02) Split(Y) { ~1: HouseWalls | 0.02: HouseRoof }
+HouseWalls --> Split(Y) { 0.002: ShedFloor | ~1: HouseFaces }
+HouseFaces --> Comp(Faces) { Front: HouseFront | Back: HouseLong | Left: HouseEnd | Right: HouseEnd }
+HouseFront --> Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) Split(X) { ~1: FrontPier | 2.4: Doorway | ~1: FrontPier }
+HouseLong  --> Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) Split(Y) { 1.6: StoneW | ~1: UpperW(1) }
+HouseEnd   --> Split(Y) { 1.6: StoneW | ~1: UpperW(1) }
+FrontPier  --> Split(Y) { 1.6: StoneW | ~1: PierUpper }
+// a banner hung on each pier's upper storey
+PierUpper  --> Split(X) { ~1: UpperBay | min(0.9, scope.x * 0.6): BannerBay | ~1: UpperBay }
+BannerBay  --> when(Culture == 1): Extrude(0.3) Split(Z) { 0.26: LogWall | 0.04: BannerCloth }
+             | else: Extrude(0.25) Split(Z) { 0.06: Infill | 0.14: HouseFrame | 0.05: BannerCloth }
+BannerCloth --> Split(Y) { ~1: NIL | min(1.6, scope.y * 0.8): Cloth | min(0.2, scope.y * 0.1): NIL }
+LogWall    --> Mat("LogWood") I("LogWall")
+Doorway    --> Split(Y) { 2.9: NIL | 0.2: Lintel | ~1: UpperW(0) }
+Lintel     --> Extrude(0.32) Mat("Timber") I("Beam")
+StoneW     --> when(Culture == 1): Mat("WallStone") I("RoughStones")
+             | when(Culture == 2): Mat("WarmStone") I("CutStones")
+             | else: Mat("CutStone") I("CutStones")
+// the upper storey: bays of timber, a window in the middle of each long and end wall (w 1)
+UpperW(w)  --> when(w == 1 && scope.x > 3): Split(X) { ~1: UpperBay | 1.1: UpperWin | ~1: UpperBay }
+             | else: UpperBay
+UpperBay   --> when(Culture == 1): Mat("LogWood") I("LogWall")
+             | else: Extrude(0.2) Split(Z) { 0.06: Infill | ~1: HouseFrame }
+Infill     --> when(Culture == 2): Mat("PlasterOchre") I("Slab")
+             | else: Mat("Plaster") I("Slab")
+HouseFrame --> Mat("Timber") I("Frame")
+UpperWin   --> Split(Y) { ~1: UpperBay | min(1.1, scope.y * 0.5): WinRow | 0.4: UpperBay }
+WinRow     --> Extrude(0.2) Split(Z) { 0.05: Glass | ~1: WinFrame }
+Glass      --> Mat("Glass") I("Board")
+WinFrame   --> Mat("Timber") I("WinFrame")
+HouseRoof  --> HouseRoofOf(scope.z * (0.45 + 0.15 * (Culture == 1)))
+HouseRoofOf(h) --> Split(Y) { 0.01: Covered(0, h, 0.45) | ~1: RidgeFlag(h) }
+// a flag on a pole at the ridge's east end
+RidgeFlag(h) --> Translate(scope.x - 1.7, h, scope.z / 2 - 0.15) Size(1.6, 0, 0.3) FlagSpot(2.6, 1)
+
+// ── A flag on a pole: the pole, the cloth beside its top (1.4 by 0.9 m, the owner's colour; s 0 on the pole's +X
+// side, 1 on its −X side)
+Pole       --> Mat("Timber") I("Pole")
+FlagSpot(ph, s) --> when(s == 1): Extrude(ph) Split(X) { ~1: NIL | 1.4: ClothCol | 0.14: FlagPoleCol }
+                  | else: Extrude(ph) Split(X) { 0.14: FlagPoleCol | 1.4: ClothCol | ~1: NIL }
+FlagPoleCol --> Split(Z) { ~1: NIL | 0.14: Pole | ~1: NIL }
+ClothCol   --> Split(Y) { ~1: NIL | 0.9: ClothZ | 0.2: NIL }
+ClothZ     --> Split(Z) { ~1: NIL | 0.04: Cloth | ~1: NIL }
+Cloth      --> when(rand() < (Wear - 0.6) * 2): Split(X) { ~1: Cloth_1 | ~1: NIL }
+             | else: Mat("Banner") I("Flag")
+Cloth_1    --> Mat("Banner") I("Flag")
+
+// ── The saw: a saw horse with a log (Hearth), a saw pit with a timber kerb, cross beams and a half-sawn log (Kiln), a
+// gantry crane over the pit with a log hung from it, a pennant on its beam (Guild on)
+SawYard    --> Split(X) { ~0.3: NIL | ~5.8: SawYZ | ~0.3: NIL }
+SawYZ      --> Split(Z) { ~0.4: NIL | ~2.4: SawWork | ~0.4: NIL }
+SawWork    --> Extrude(5) Split(Y) { 0.02: SawdustSlab | ~1: SawUp }
+SawdustSlab --> Mat("Sawdust") I("Slab")
+SawUp      --> Size(scope.x, 0, scope.z) SawOf
+SawOf      --> when(Age == 0): Label("saw-horse") Split(X) { ~1: NIL | ~3.8: Sawhorses | ~1.4: LeanBoards }
+             | when(Age == 1): Label("saw-pit") Split(X) { ~0.2: NIL | PostW: GantrySide | ~4.6: Pit | PostW: GantrySide | ~0.6: NIL }
+             | else: Label("gantry") Split(X) { ~0.2: NIL | PostW: GantrySide | ~4.6: Pit | PostW: GantrySide | ~0.6: NIL }
+Sawhorses  --> Split(Z) { ~1: NIL | 1.0: HorseBand | ~1: NIL }
+HorseBand  --> Extrude(1.2) Split(Y) { 0.84: Horses | 0.36: LogOnTop }
+Horses     --> Split(X) { ~0.4: NIL | 0.16: Trestle | ~2: NIL | 0.16: Trestle | ~0.4: NIL }
+Trestle    --> Split(Y) { ~1: TrestleLegs | 0.12: Beam }
+TrestleLegs --> Split(Z) { 0.12: Leg | ~1: NIL | 0.12: Leg }
+Leg        --> Mat("Timber") I("Beam")
+Beam       --> Mat("Timber") I("Beam")
+LogOnTop   --> Split(Z) { ~1: NIL | 0.34: HalfLog | ~1: NIL }
+HalfLog    --> Split(X) { ~1: Log | ~1: SawnHalf }
+Log        --> Mat("LogWood") I("LogX")
+SawnHalf   --> Split(Y) { ~1: SawnBoard | 0.04: NIL | ~1: SawnBoard }
+SawnBoard  --> Mat("Sawn") I("Board")
+LeanBoards --> Split(Z) { ~1: NIL | 0.5: BoardPile | ~1: NIL }
+BoardPile  --> Split(X) { ~0.2: NIL | ~1: BoardPile_1 | ~0.2: NIL }
+BoardPile_1 --> Extrude(0.3) Mat("Sawn") I("Block")
+// the pit (a dark hole in a timber kerb), the cross beams over it, the log on them; the gantry's posts beside it
+Pit        --> Split(Z) { ~1: NIL | 1.3: PitBand | ~1: NIL }
+PitBand    --> Extrude(5) Split(Y) { 0.12: PitRim | 0.2: PitCross | 0.36: PitLog | ~1: PitAbove }
+PitRim     --> Split(Z) { 0.14: Beam | ~1: PitInner | 0.14: Beam }
+PitInner   --> Split(X) { 0.14: Beam | ~1: PitHole | 0.14: Beam }
+PitHole    --> Size(scope.x, 0.03, scope.z) Mat("Pit") I("Slab")
+PitCross   --> Split(X) { ~1: NIL | 0.2: Cross | ~2: NIL | 0.2: Cross | ~1: NIL }
+Cross      --> Translate(0, 0, -0.25) Size(scope.x, scope.y, scope.z + 0.5) Mat("Timber") I("Beam")
+PitLog     --> Split(Z) { ~1: NIL | 0.36: PitLogX | ~1: NIL }
+PitLogX    --> Split(X) { ~0.3: NIL | ~4: HalfLog | ~0.3: NIL }
+PitAbove   --> when(Age >= 2): Split(Y) { ~1: Hang | 0.24: GantryBeam }
+             | else: NIL
+Hang       --> Split(X) { ~1: NIL | 0.05: HangZ | ~1: NIL }
+HangZ      --> Split(Z) { ~1: NIL | 0.05: HangRope | ~1: NIL }
+HangRope   --> Split(Y) { ~1: NIL | 1.6: Rope }
+Rope       --> Mat("Rope") I("Beam")
+GantryBeam --> Split(Z) { ~1: NIL | 0.24: GantryTop | ~1: NIL }
+GantryTop  --> Translate(-0.35, 0, 0) Size(scope.x + 0.7, scope.y, scope.z) Split(X) { ~1: Beam | 1.2: Pennant | ~1: Beam }
+Pennant    --> Split(Y) { ~1: Beam_1 | 0.001: Pennant_1 }
+Beam_1     --> Mat("Timber") I("Beam")
+Pennant_1  --> Translate(0, -0.95, 0.1) Size(scope.x, 0.8, 0.04) Mat("Banner") I("Flag")
+GantrySide --> when(Age >= 2): Split(Z) { ~1: NIL | 1.3: GantryLeg | ~1: NIL }
+             | else: NIL
+GantryLeg  --> Extrude(4.6 + 0.02) Split(Z) { ~1: NIL | PostW: GantryPost | ~1: NIL }
+GantryPost --> Split(Y) { 0.4: Pad | ~1: SquarePost }
+
+// ── The stump yard: a flag, stumps, a chopping block, the cart (loaded for the richer)
+StumpYard  --> Split(Z) { ~1: StumpFront | ~1.3: StumpBack }
+StumpFront --> Split(X) { ~0.3: NIL | 1.7: FlagSpotZ | ~1: Stumps }
+FlagSpotZ  --> Split(Z) { ~1: NIL | 0.3: FlagSpot(4.4 + 0.6 * Age, 0) | ~1: NIL }
+// the yard behind the stumps, one choice a sawpit: the cart (likelier for the richer), more stumps, or a woodpile
+StumpBack  --> Pick("yard") { 25% YardOf(0.125) | 25% YardOf(0.375) | 25% YardOf(0.625) | 25% YardOf(0.875) }
+YardOf(u)  --> when(u < 0.15 + 0.6 * Wealth): Label("yard-cart") Split(X) { ~0.3: NIL | ~2.6: CartSpot | ~0.4: NIL }
+             | when(u < 0.8): Label("yard-stumps") Stumps
+             | else: Label("yard-woodpile") Split(X) { ~0.3: NIL | ~2.4: YardPile | ~0.6: NIL }
+YardPile   --> Split(Z) { ~0.2: NIL | ~1: PileX(0.9) | ~0.2: NIL }
+Stumps     --> Split(X) { ~1: StumpCol | ~1: StumpCol }
+StumpCol   --> Split(Z) { ~1: StumpCell | ~1: StumpCell }
+StumpCell  --> 70% Split(X) { ~1: NIL | min(0.5, scope.x * 0.8): StumpZ | ~1: NIL } | 30% NIL
+StumpZ     --> Split(Z) { ~1: NIL | min(0.5, scope.z * 0.8): Stump | ~1: NIL }
+Stump      --> 50% Size(scope.x, 0.4, scope.z) Mat("LogWood") I("Stump")
+             | 50% Size(scope.x, 0.55, scope.z) Mat("LogWood") I("Stump")
+CartSpot   --> Split(Z) { ~1: NIL | min(1.5, scope.z * 0.9): CartBody | ~1: NIL }
+CartBody   --> Extrude(1.3) Split(Y) { 0.62: CartWheels | 0.14: CartBed | ~1: CartLoad }
+CartWheels --> Split(Z) { 0.1: Wheels | ~1: CartAxle | 0.1: Wheels }
+Wheels     --> Split(X) { ~1: NIL | 0.62: Wheel | ~1: NIL }
+Wheel      --> Mat("Timber") I("LogZ")
+CartAxle   --> Split(X) { ~1: NIL | 0.1: CartAxle_1 | ~1: NIL }
+CartAxle_1 --> Split(Y) { 0.26: NIL | 0.1: Beam | ~1: NIL }
+CartBed    --> Mat("Planks") I("Block")
+CartLoad   --> when(Wealth > 0.5): Split(Z) { 0.1: NIL | ~1: CartLogs | 0.1: NIL }
+             | else: NIL
+CartLogs   --> Mat("Logs") I("LogsX")
+
+// ── The log yard: stacks of logs along Z (more with the level), a lean-to over them at level 2
+LogYard    --> Split(X) { ~0.2: NIL | ~3.4: LogPlot | ~0.3: NIL }
+LogPlot    --> Split(Z) { ~0.4: NIL | ~5.6: LogStacks | ~0.8: NIL }
+LogStacks  --> when(Level >= 2): Label("lean-to") Extrude(2.4 + 0.01) Split(Y) { ~1: LeanTo | 0.01: LeanRoof }
+             | else: Label("log-stacks") StackRow
+StackRow   --> Split(X) { ~1.4: Pile(1.25 + 0.15 * Level) | ~0.3: NIL | ~1.4: StackTwo }
+StackTwo   --> when(max(Level >= 1, Wealth > 0.6)): Pile(1.1 + 0.15 * Level)
+             | else: Split(Z) { ~1: Pile(0.7) | ~1: NIL }
+Pile(h)    --> Extrude(h) Mat("Logs") I("Logs")
+LeanTo     --> Split(Y) { 0.002: LeanFloor | ~1: LeanPosts }
+LeanFloor  --> Size(scope.x, 0, scope.z) Split(X) { ~0.2: NIL | ~1.4: Pile(1.6) | ~0.2: NIL | ~1.4: Pile(1.6) | ~0.2: NIL }
+LeanPosts  --> Split(Z) { PostW: LeanRow | ~1: NIL | PostW: LeanRow | ~1: NIL | PostW: LeanRow }
+LeanRow    --> Split(X) { PostW: ShedPost | ~1: NIL | PostW: ShedPost }
+LeanRoof   --> Covered(2, scope.x * 0.3, 0.3)

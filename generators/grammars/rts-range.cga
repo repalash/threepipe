@@ -1,0 +1,563 @@
+// @label Fletchery
+// @doc Gablecrown's archery range on its 14 m lot: a long open shed at the back (bows on racks, a fletcher's bench) facing a field of butts: round straw targets on stands, ringed in the banner colour, before an earth bank; distance markers, a banner pole, a fence with a gate. Age: 0 a low pole shed under thatch or turf, a rail fence; 1 a stone footing and tile or shingle roof, the fence on stone, a roofed gate, marker pennants; 2 a two-storey fletcher's house at the shed's end (glazed windows, a chimney), a plank backstop behind the butts, a low stone wall with a gate arch, a lawn in a cobbled yard; 3 a cut-stone gallery (an arcade under an upper floor, slate, flags along the ridge), a stone house, a cut-stone backstop with banners, a cut-stone wall with gate piers and flags. Level: more targets, then a second row and more racks. Wear: missing roof cover, charred posts, fallen targets, broken fence, rubble. Wealth: more barrels and markers; Culture: the walls and roofs (lowland timber frame and plaster, northern logs, turf and shingles, steep; southern ochre plaster, hipped tile)
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures, cgbookcase and physically-based (CC0)
+// @lot 14 x 14
+// @seed 1
+// @param width 10.5..28 step 0.5 "Width"
+// @param depth 10.5..28 step 0.5 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+// Sizes (metres)
+const Slab = 0.03
+const BayW = 2.2
+const GateW = 2.6
+const RidgeW = 0.5
+const StallW = 1.8
+const HouseW = 4.8
+const TargetW = 2.4
+// the enclosure: a fence (EK 1), its thickness by the age (E0, + E2 from Age 2, + E3 from Age 3), the gate's heights
+const EK = 1
+const E0 = 0.26
+const E2 = 0.14
+const E3 = 0.05
+const GateH0 = 2.6
+const GateH2 = 3.4
+const GateH3 = 4.2
+
+// ── The core: the shed at the back (its depth a part of the lot's), the field of butts before it
+Core       --> Split(Z) { ~1: Field | min(max(scope.z * 0.36, 4.4), 6): ShedZone }
+
+// ── The lot: one ground slab under it all (grass; Age 2 cobbles, Age 3 paving); the enclosure round it (thicker with the
+// ages), the building's core inside
+Lot        --> Extrude(0.031) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> when(Age >= 3): Mat("Paving") I("Ground")
+             | when(Age == 2): Mat("Cobbles") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Site(E0 + E2 * (Age >= 2) + E3 * (Age >= 3))
+Site(e)    --> Split(Z) { e: Edge(0) | ~1: SiteMid(e) | e: Edge(1) }
+SiteMid(e) --> Split(X) { e: Edge(2) | ~1: Core | e: Edge(3) }
+
+// ── The enclosure: s the side (0 front, 1 back, 2 −X, 3 +X); front and back run along X (a 0), the sides along Z (a 1);
+// the gate in the front. EK 0 (a stockade): Age 0 a palisade of pointed stakes, 1 the stakes on a stone footing, 2 a stone
+// wall with a coping, 3 a cut-stone wall with battlements; EK 1 (a fence): Age 0 posts and rails, 1 on a stone footing,
+// 2 a low stone wall, 3 a cut-stone one
+Edge(s)    --> when(s == 0): Split(X) { ~1: Run(0) | 1.1: GatePier(0) | GateW: GateWay | 1.1: GatePier(1) | ~1: Run(0) }
+             | when(s == 1): Run(0)
+             | else: Run(1)
+Run(a)     --> when(Age >= 2): StoneRun(a)
+             | when(EK == 1 && Age == 1): Extrude(1.35) Split(Y) { 0.4: Footing | ~1: Rails(a) }
+             | when(EK == 1): Extrude(1.2) Rails(a)
+             | when(Age == 1): Extrude(2.5) Split(Y) { 0.55: Footing | ~1: Stakes(a) }
+             | else: Extrude(2.3) Stakes(a)
+Footing    --> Mat("RoughStone") I("Slab")
+Stakes(a)  --> when(a == 0): Repeat(X, 0.27) { Stake }
+             | else: Repeat(Z, 0.27) { Stake }
+// a stake: its own size in any tile (equal stakes share a mesh), two heights; broken or gone with wear
+Stake      --> when(rand() < Wear * 0.45 - 0.12): StakeBroken
+             | else: StakeWhole
+StakeWhole --> 60% Size(0.25, scope.y, 0.25) StakeOf(0)
+             | 40% Size(0.25, scope.y - 0.25, 0.25) StakeOf(1)
+StakeOf(k) --> Split(Y) { ~1: StakeBody | 0.4: StakeTip }
+StakeBody  --> when(Wear >= 0.75 && rand() < 0.4): Mat("Charred") I("Stake")
+             | else: Mat("Stake") I("Stake")
+StakeTip   --> Taper(1) Mat("Stake") I("Tip")
+StakeBroken --> when(rand() < 0.5): NIL
+              | else: Size(0.25, 0.9, 0.25) Mat("Charred") I("Stake")
+// a post-and-rail fence: posts every 2 m (one size), two rails along the run in front of them; posts gone with wear
+Rails(a)   --> when(a == 0): Split(Z) { ~1: NIL | 0.14: FencePosts(0) | 0.05: RailPair | ~1: NIL }
+             | else: Split(X) { ~1: NIL | 0.14: FencePosts(1) | 0.05: RailPair | ~1: NIL }
+FencePosts(a) --> when(a == 0): Repeat(X, 2.0) { FencePostX }
+                | else: Repeat(Z, 2.0) { FencePostZ }
+FencePostX --> Split(X) { 0.14: FencePost | ~1: NIL }
+FencePostZ --> Split(Z) { 0.14: FencePost | ~1: NIL }
+FencePost  --> when(rand() < Wear * 0.4 - 0.12): NIL
+             | else: Mat("Fence") I("Post")
+RailPair   --> Split(Y) { ~1.1: NIL | 0.1: Rail | ~1: NIL | 0.1: Rail | 0.08: NIL }
+Rail       --> when(Wear >= 0.75): Mat("Charred") I("Timber")
+             | else: Mat("Fence") I("Timber")
+StoneRun(a) --> when(Age >= 3 && EK == 0): Extrude(3.1) Split(Y) { 0.4: Plinth | ~1: CutWall | 0.25: Coping | 0.7: Merlons(a) }
+              | when(Age >= 3): Extrude(1.8) Split(Y) { 0.35: Plinth | ~1: CutWall | 0.2: Coping }
+              | when(EK == 1): Extrude(1.3) Split(Y) { ~1: RoughWall | 0.15: Coping }
+              | else: Extrude(2.1) Split(Y) { ~1: RoughWall | 0.18: Coping }
+RoughWall  --> when(Wear >= 0.6 && rand() < Wear - 0.45): Split(Y) { ~1: RoughWallMat | 0.4: NIL }
+             | else: RoughWallMat
+RoughWallMat --> Mat("RoughStone") I("Slab")
+CutWall    --> Mat("Ashlar") I("Slab")
+Plinth     --> Translate(-0.04, 0, -0.04) Size(scope.x + 0.08, scope.y, scope.z + 0.08) Mat("RoughStone") I("Slab")
+Coping     --> Translate(-0.05, 0, -0.05) Size(scope.x + 0.1, scope.y, scope.z + 0.1) Mat("CapStone") I("Slab")
+// battlements: merlons of one size in tiles of about 1 m; broken ones with wear
+Merlons(a) --> when(a == 0): Repeat(X, 1.0) { MerlonTile }
+             | else: Repeat(Z, 1.0) { MerlonTile }
+MerlonTile --> when(rand() < Wear * 0.6 - 0.15): NIL
+             | else: Translate((scope.x - 0.5) / 2, 0, (scope.z - 0.4) / 2) Block
+Block      --> Size(0.5, 0.7, 0.4) Mat("Ashlar") I("Block")
+
+// The gate: posts either side of the way under a beam with a banner (Age 0), the beam roofed (Age 1); Age 2 stone piers
+// and an arch, Age 3 two little gate towers (battlemented for a stockade) with flags
+// (s: 0 the pier left of the way, 1 right of it; a post at the way's side, the run beyond it)
+GatePier(s) --> when(Age >= 3): GateTower
+              | when(Age == 2): Extrude(GateH2) Split(Y) { ~1: PierMat | 0.25: Coping }
+              | when(s == 0): Split(X) { ~1: Run(0) | 0.42: GatePostZ | 0.1: NIL }
+              | else: Split(X) { 0.1: NIL | 0.42: GatePostZ | ~1: Run(0) }
+PierMat    --> Size(scope.x, scope.y, scope.z + 0.25) Mat("RoughStone") I("Slab")
+GatePostZ  --> Size(scope.x, 0, 0.42) GatePost
+GatePost   --> Extrude(GateH0 + 0.2 * Age) Mat("LogWood") I("Pole")
+GateTower  --> when(EK == 0): Size(scope.x, 0, scope.z + 0.9) Extrude(GateH3) Split(Y) { 0.4: Plinth | ~1: CutWall | 0.25: Coping | 0.7: TowerMerlons | 0.01: GateFlag }
+             | else: Size(scope.x, 0, scope.z + 0.6) Extrude(GateH3) Split(Y) { 0.35: Plinth | ~1: CutWall | 0.25: Coping | 0.01: GateFlag }
+TowerMerlons --> Split(X) { 0.5: TowerMerlonZ | ~1: NIL | 0.5: TowerMerlonZ }
+TowerMerlonZ --> Split(Z) { 0.4: Block | ~1: NIL | 0.4: Block }
+GateFlag   --> Split(X) { ~1: NIL | 0.12: GateFlagZ | ~1: NIL }
+GateFlagZ  --> Split(Z) { ~1: NIL | 0.12: FlagPole(3.2, 1.3) | ~1: NIL }
+GateWay    --> when(Age == 0): Extrude(GateH0) Split(Y) { ~1: NIL | 0.3: GateBeam | 0.01: GateBanner(0) }
+             | when(Age == 1): Extrude(GateH0 + 0.2) Split(Y) { ~1: NIL | 0.3: GateBeam | 0.02: GateRoof }
+             | when(Age == 2): Extrude(GateH2) Split(Y) { ~1: NIL | 0.9: ArchHead | 0.01: GateBanner(1) }
+             | when(EK == 0): Extrude(GateH3) Split(Y) { ~1: NIL | 1.4: ArchHead3 | 0.01: GateBanner(1) }
+             | else: Extrude(GateH3 - 0.25) Split(Y) { ~1: NIL | 0.9: ArchHead | 0.01: GateBanner(1) }
+GateBeam   --> Translate(-0.55, 0, 0) Size(scope.x + 1.1, scope.y, scope.z) Mat("Timber") I("Timber")
+GateRoof   --> Translate(-0.8, 0, -0.25) Size(scope.x + 1.6, scope.y, scope.z + 0.6) Roof(Gable, 35, ridge=X, overhang=0.2) { Slope: GateCover | GableEnd: GableBoards }
+GateCover  --> when(Culture == 1): Mat("Shingle") I("Shingles")
+             | else: Mat("Tile") I("Tiles")
+GableBoards --> Mat("Planks") I("Gable")
+ArchHead   --> Size(scope.x, scope.y, scope.z + 0.25) Split(Y) { ~1: ArchStone | 0.25: Coping }
+ArchStone  --> when(Age >= 3): Mat("Ashlar") I("Slab")
+             | else: Mat("RoughStone") I("Slab")
+ArchHead3  --> Size(scope.x, scope.y, scope.z + 0.9) Split(Y) { ~1: CutWall | 0.7: Merlons(0) }
+// a banner hung on the gate's outer face (−Z); k 1: a long one
+GateBanner(k) --> Split(X) { ~1: NIL | 1.1 + 0.2 * k: GateBannerZ(k) | ~1: NIL }
+GateBannerZ(k) --> Translate(0, -1.3 - 0.4 * k, -0.06) Size(scope.x, 1.2 + 0.4 * k, 0.05) Mat("Banner") I("Flag")
+
+// ── A building (its footprint: x its length, z its depth; the walls stand out of it, its front faces −Z): a base (a
+// timber sill at Age 0, else a stone plinth p high), a storeys of a and b metres (b 0: one), q 1 a parapet with
+// battlements round a hipped roof sunk behind it, r the roof's height over its depth; k its kind: 0 a hall (a door in
+// the front), 1 an open shed (posts along the front), 2 a barn (big doors in the +X end), 3 a stable block (stall doors
+// along the front), 4 a siege hall (a great doorway in the +X end). A footprint turned a quarter (`Translate(0, 0,
+// scope.z) Rotate(0.70710678, 0, 0.70710678, 0) Size(scope.z, 0, scope.x)`: its local X runs to the lot's front, −Z)
+// has its +X end to the front and its front to −X
+HallOf(k, p, a, b, q, r) --> when(b == 0): Extrude(p + a + 0.02) Split(Y) { p: Base(k) | a: Storey(0, k) | ~1: RoofBase(k, q, r) }
+                           | when(q == 0): Extrude(p + a + b + 0.02) Split(Y) { p: Base(k) | a: Storey(0, k) | b: Storey(1, k) | ~1: RoofBase(k, q, r) }
+                           | else: Extrude(p + a + b + 0.02 + 0.7) Split(Y) { p: Base(k) | a: Storey(0, k) | b: Storey(1, k) | 0.02: RoofLow(k, q, r) | ~1: Parapet }
+// (the roof below the walls' top, its eaves hidden behind them)
+RoofLow(k, q, r) --> Translate(0, -0.55, 0) RoofBase(k, q, r)
+Base(k)    --> when(Age == 0): Sill
+             | else: PlinthMass(k)
+Sill       --> Comp(Faces) { Front: SillLong | Back: SillLong | Left: SillEnd | Right: SillEnd }
+SillLong   --> Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) Extrude(0.3) Mat("Timber") I("Timber")
+SillEnd    --> Extrude(0.3) Mat("Timber") I("Timber")
+
+// The plinth: rough stone courses on each face, widened over the corners; steps at a hall's door, a gap at a barn's or a
+// siege hall's doors
+PlinthMass(k) --> Comp(Faces) { Front: PlinthFront(k) | Back: PlinthLong | Left: PlinthStones | Right: PlinthEnd(k) }
+PlinthLong --> Translate(-0.45, 0, 0) Size(scope.x + 0.9, scope.y, 0) PlinthStones
+PlinthStones --> Mat("RoughStone") I("Plinth")
+PlinthFront(k) --> when(k == 0): Translate(-0.45, 0, 0) Size(scope.x + 0.9, scope.y, 0) Split(X) { ~1: PlinthStones | 2.2: Steps | ~1: PlinthStones }
+                 | else: PlinthLong
+PlinthEnd(k) --> when(k == 2): Split(X) { ~1: PlinthStones | min(3.4, scope.x * 0.6): Ramp | ~1: PlinthStones }
+               | when(k == 4): Split(X) { ~1: PlinthStones | min(6.6, scope.x * 0.66): Ramp | ~1: PlinthStones }
+               | else: PlinthStones
+Steps      --> Extrude(1.1) Split(Y) { ~1: StepLow | ~1: StepHigh }
+StepLow    --> Mat("CapStone") I("Step")
+StepHigh   --> Split(Z) { 0.55: StepLow | ~1: NIL }
+Ramp       --> Extrude(0.9) Split(Y) { ~1: StepLow | ~1: StepHigh }
+
+// ── A storey's walls: the faces (f: 0 the front, 1 the back, 2 the −X end, 3 the +X end), their kind w by the age, the
+// culture and the local stone (0 timber frame and plaster, 1 logs, 2 rough stone, 3 cut stone, 4 ochre plaster); the
+// front and back widened over the corners (logs: every face, their ends crossing)
+Storey(l, k) --> Comp(Faces) { Front: Face(0, l, k) | Back: Face(1, l, k) | Left: Face(2, l, k) | Right: Face(3, l, k) }
+Face(f, l, k) --> when(k == 1 && f == 0 && l == 0): OpenFront
+                | when(k == 4 && f <= 1 && Age <= 1): OpenFront
+                | when(Age >= 3): FaceW(f, l, k, 3)
+                | when(Age == 2 && l == 0): FaceW(f, l, k, 2)
+                | when(Age >= 1 && Stone > 0.75 - 0.1 * (Culture == 2)): FaceW(f, l, k, 2)
+                | when(Culture == 1): FaceW(f, l, k, 1)
+                | when(Culture == 2 && Age >= 1): FaceW(f, l, k, 4)
+                | else: FaceW(f, l, k, 0)
+FaceW(f, l, k, w) --> when(k == 4 && f == 3 && l == 0): Split(X) { ~1: FaceT(f, l, k, w) | min(6.6, scope.x * 0.66): GreatDoor(w) | ~1: FaceT(f, l, k, w) }
+                    | else: FaceT(f, l, k, w)
+FaceT(f, l, k, w) --> when(w == 1): Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) FaceBox(f, l, k, w, 0.32)
+                    | when(f >= 2): FaceBox(f, l, k, w, 0.22 + 0.16 * (w >= 2) + 0.06 * (w == 4))
+                    | else: Widened(f, l, k, w, 0.22 + 0.16 * (w >= 2) + 0.06 * (w == 4))
+Widened(f, l, k, w, t) --> Translate(-t, 0, 0) Size(scope.x + 2 * t, scope.y, 0) FaceBox(f, l, k, w, t)
+FaceBox(f, l, k, w, t) --> Extrude(t) Split(Z) { ~1: Body(w) | 0.07: Dress(f, l, k, w) }
+Body(w)    --> when(w == 1): Mat("LogWood") I("LogWall")
+             | when(w == 2): Mat("RoughStone") I("Slab")
+             | when(w == 3): Mat("Ashlar") I("Slab")
+             | when(Wear >= 0.8): Mat("Charred") I("Panel")
+             | when(Wear >= 0.45): Mat("PlasterWorn") I("Panel")
+             | when(w == 4): Mat("PlasterOchre") I("Panel")
+             | when(Culture == 2): Mat("PlasterOchre") I("Panel")
+             | else: Mat("PlasterWhite") I("Panel")
+// the dress: a timber frame over plaster, then the openings in bays
+Dress(f, l, k, w) --> when(w == 0): Split(Z) { 0.04: FrameDress | ~1: Openings(f, l, k) }
+                    | else: Openings(f, l, k)
+FrameDress --> when(Wear >= 0.8): Mat("Charred") I("Frame")
+             | else: Mat("Timber") I("Frame")
+// a hall's door in the front's middle (the path's end), a banner over it at Age 3; a barn's doors in its +X end, a loft
+// door over them; stall doors along a stable block's front; bays either side
+Openings(f, l, k) --> when(k == 0 && f == 0 && l == 0): Split(X) { ~1: Bays(f, l, k) | 3.0: DoorBay | ~1: Bays(f, l, k) }
+                    | when(k == 0 && f == 0 && Age >= 3): Split(X) { ~1: Bays(f, l, k) | 1.6: BannerBay | ~1: Bays(f, l, k) }
+                    | when(k == 2 && f == 3 && l == 0): Split(X) { ~1: Bays(f, l, k) | min(3.4, scope.x * 0.6): BarnDoors | ~1: Bays(f, l, k) }
+                    | when(k == 2 && f == 3): Split(X) { ~1: NIL | 1.4: LoftDoor | ~1: NIL }
+                    | when(k == 3 && f == 0 && l == 0): Repeat(X, scope.x / max(1, rint(scope.x / StallW))) { StallBay }
+                    | else: Bays(f, l, k)
+Bays(f, l, k) --> when(max(scope.x < 1.2, scope.y < 1.8)): NIL
+                | else: Repeat(X, scope.x / max(1, rint(scope.x / BayW))) { Bay(f, l, k) }
+Bay(f, l, k) --> BayAt(f, l, k, split.i, split.n)
+// windows (more with the ages and wealth; an end wall's middle one, a barn's few); Wealth hangs shields on a hall's front
+BayAt(f, l, k, i, n) --> when(f >= 2 && i != floor(n / 2)): NIL
+                       | when(k == 0 && f == 0 && l == 0 && Wealth > 0.35 && rand() < 0.45): ShieldBay
+                       | when(rand() < 0.45 + 0.2 * Age + 0.2 * Wealth - 0.35 * (k == 2) - 0.25 * (k == 4)): WindowBay(l)
+                       | else: NIL
+// a long banner over the door (Age 3)
+BannerBay  --> Split(Y) { ~1: NIL | 2.6: BannerHang | 0.25: NIL }
+BannerHang --> Split(X) { ~1: NIL | 1.3: BannerCloth | ~1: NIL }
+BannerCloth --> Mat("Banner") I("Flag")
+ShieldBay  --> Split(X) { ~1: NIL | 0.8: ShieldCol | ~1: NIL }
+ShieldCol  --> Split(Y) { ~1: NIL | 0.8: Shield | 0.5: NIL }
+Shield     --> Mat("Banner") I("Shield")
+
+// A window by the age: 0 a small dark opening under a lintel, 1 shutters beside it, 2 a glazed frame, 3 a tall glazed
+// frame in a stone surround
+// (a bay too narrow for the shutters: the window alone; the window at most the bay's width less a jamb)
+WindowBay(l) --> when(Age == 0): Split(X) { ~1: NIL | 0.7: Win0 | ~1: NIL }
+               | when(Age == 1 && scope.x >= 1.6): Split(X) { ~1: NIL | 0.35: ShutterCol | 0.75: Win1 | 0.35: ShutterCol | ~1: NIL }
+               | when(Age == 1): Split(X) { ~1: NIL | 0.75: Win1 | ~1: NIL }
+               | when(Age == 2): Split(X) { ~1: NIL | min(0.95, scope.x - 0.15): Win2 | ~1: NIL }
+               | else: Split(X) { ~1: NIL | min(1.1, scope.x - 0.15): Win3 | ~1: NIL }
+Win0       --> Split(Y) { ~1.2: NIL | 0.55: Glass | 0.14: Lintel | ~0.8: NIL }
+Win1       --> Split(Y) { ~1.1: NIL | 0.9: Glass | 0.14: Lintel | ~0.6: NIL }
+ShutterCol --> Split(Y) { ~1.1: NIL | 0.9: Shutter | 0.14: NIL | ~0.6: NIL }
+Win2       --> Split(Y) { ~1: NIL | 1.25: WinPane | 0.16: Lintel | ~0.5: NIL }
+Win3       --> Split(Y) { ~1: NIL | 1.9: Win3Body | 0.22: StoneLintel | ~0.4: NIL }
+Win3Body   --> Split(X) { 0.17: StoneJamb | ~1: WinPane | 0.17: StoneJamb }
+WinPane    --> Split(Z) { ~1: Glass | ~1: WinFrame }
+Glass      --> Mat("Glass") I("Glass")
+WinFrame   --> Mat("Timber") I("WinFrame")
+Shutter    --> Mat("Shutter") I("Shutter")
+Lintel     --> Translate(-0.12, 0, 0) Size(scope.x + 0.24, scope.y, scope.z) Mat("Timber") I("Timber")
+StoneLintel --> Translate(-0.1, 0, 0) Size(scope.x + 0.2, scope.y, scope.z) Mat("CapStone") I("Trim")
+StoneJamb  --> Mat("CapStone") I("Trim")
+
+// A hall's door: a plank door (Age 0), two leaves under a lintel, a banner awning over it (Age 2), a big door in a stone
+// surround (Age 3)
+DoorBay    --> when(Age == 0): Split(X) { ~1: NIL | 1.3: Door0 | ~1: NIL }
+             | when(Age == 1): Split(X) { ~1: NIL | 1.8: Door1 | ~1: NIL }
+             | when(Age == 2): Split(X) { ~1: NIL | 2.0: Door2 | ~1: NIL }
+             | else: Split(X) { ~1: NIL | 2.6: Door3 | ~1: NIL }
+Door0      --> Split(Y) { 2.0: Leaf | ~1: NIL }
+Door1      --> Split(Y) { 2.2: Leaves | 0.18: Lintel | ~1: NIL }
+Door2      --> Split(Y) { 2.4: Leaves | 0.18: Lintel | 0.02: Awning | ~1: NIL }
+Door3      --> Split(Y) { 2.7: Door3Body | 0.3: StoneLintel | ~1: NIL }
+Door3Body  --> Split(X) { 0.3: StoneJamb | ~1: Leaves | 0.3: StoneJamb }
+Leaves     --> Split(X) { ~1: Leaf | 0.03: NIL | ~1: Leaf }
+Leaf       --> when(Wear >= 0.8): Mat("Charred") I("Door")
+             | else: Mat("Door") I("Door")
+Awning     --> Translate(-0.3, 0, 0) Size(scope.x + 0.6, 0.05, 1.1) Rotate(0.991, 0.131, 0, 0) Mat("Banner") I("Awning")
+// A barn's doors: two tall plank leaves under a lintel (a stone one from Age 2), braced (a timber cross on each); a
+// loft door over them, open (dark) or shut
+BarnDoors  --> Split(Y) { min(3.0, scope.y - 0.3): BarnLeaves | 0.22: BarnLintel | ~1: NIL }
+BarnLeaves --> Split(X) { ~1: BarnLeaf | 0.04: NIL | ~1: BarnLeaf }
+BarnLeaf   --> Split(Z) { ~1: Leaf | ~1: BarnBrace }
+BarnBrace  --> when(Wear >= 0.8): Mat("Charred") I("Cross")
+             | else: Mat("Timber") I("Cross")
+BarnLintel --> when(Age >= 2): Translate(-0.15, 0, 0) Size(scope.x + 0.3, scope.y, scope.z) Mat("CapStone") I("Trim")
+             | else: Lintel
+LoftDoor   --> Split(Y) { ~1: NIL | min(1.5, scope.y * 0.6): LoftLeaf | 0.25: NIL }
+LoftLeaf   --> when(rand() < 0.5): Mat("Glass") I("Glass")
+             | else: Leaf
+// A stall's door: a split (Dutch) door, its upper leaf open on the dark stall or shut, a lintel; a little window over it
+StallBay   --> Split(X) { ~1: NIL | 1.25: StallDoor | ~1: NIL }
+StallDoor  --> Split(Y) { 1.2: Leaf | 0.04: NIL | 0.95: StallUpper | 0.16: Lintel | ~1: NIL }
+StallUpper --> when(rand() < 0.55): Mat("Soot") I("Panel")
+             | else: Leaf
+// A siege hall's great doorway (open): posts and a lintel beam (Age 0–1), stone piers and a stone lintel (Age 2 and up),
+// the walls above it; its leaves folded back against the wall
+GreatDoor(w) --> Split(Y) { min(5.2, scope.y * 0.82): GreatOpening | ~1: GreatHead(w) }
+GreatHead(w) --> Split(Y) { min(0.35, scope.y * 0.5): GreatLintel | ~1: GreatWall(w) }
+GreatLintel --> when(Age >= 2): Translate(-0.4, 0, 0) Size(scope.x + 0.8, scope.y, 0) Extrude(0.5) Mat("CapStone") I("Slab")
+              | else: Translate(-0.4, 0, 0) Size(scope.x + 0.8, scope.y, 0) Extrude(0.34) Timber
+GreatWall(w) --> Extrude(0.22 + 0.1 * (w == 1) + 0.16 * (w >= 2) + 0.06 * (w == 4)) Body(w)
+GreatOpening --> when(Age >= 2): Split(X) { 0.6: GreatPier | ~1: NIL | 0.6: GreatPier }
+               | else: Split(X) { 0.3: GreatPost | ~1: NIL | 0.3: GreatPost }
+GreatPier  --> Extrude(0.5) GreatPierMat
+GreatPierMat --> when(Age >= 3): Mat("Ashlar") I("Slab")
+               | else: Mat("RoughStone") I("Slab")
+GreatPost  --> Extrude(0.32) Mat("Timber") I("Timber")
+// An open shed's front (a siege hall's sides at Age 0–1): posts (stone piers from Age 3, an arcade) every bay under a beam
+OpenFront  --> when(Age >= 3): Split(Y) { ~1: OpenPiers(1) | 0.6: OpenBeam(1) }
+             | else: Split(Y) { ~1: OpenPiers(0) | 0.25: OpenBeam(0) }
+OpenPiers(s) --> Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) Split(X) { ~1: OpenBays(s) | 0.3 + 0.3 * s: OpenPost(s) }
+OpenBays(s) --> Repeat(X, scope.x / max(1, rint(scope.x / BayW))) { OpenBay(s) }
+OpenBay(s) --> Split(X) { 0.3 + 0.3 * s: OpenPost(s) | ~1: NIL }
+OpenPost(s) --> when(s == 1): Extrude(0.6) Mat("Ashlar") I("Slab")
+              | when(Wear >= 0.8): Extrude(0.3) Mat("Charred") I("Timber")
+              | else: Extrude(0.3) Mat("Timber") I("Timber")
+OpenBeam(s) --> when(s == 1): Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) Extrude(0.6) Mat("Ashlar") I("Slab")
+              | else: Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) Extrude(0.3) Mat("Timber") I("Timber")
+
+// ── The roof: from the culture and the age (thatch or turf, then tile or shingles, then slate), its ridge (and what is
+// on it); Wear's holes on a layer over it. Gables (r: the ridge's height over the depth), southern hips; behind a
+// parapet (q) a hipped roof
+RoofBase(k, q, r) --> Split(Y) { 0.005: RoofDeck(q, r) | 0.005: HoleDeck(q, r) | ~1: RidgeLayer(k, q, r) }
+RoofDeck(q, r) --> when(q == 1): Roof(Hip, height=scope.z * 0.45, overhang=0.05) { Slope: Cover }
+                 | when(Culture == 2): Roof(Hip, height=scope.z * 0.32, overhang=0.5) { Slope: Cover }
+                 | else: Roof(Gable, height=scope.z * r, ridge=X, overhang=0.45) { Slope: Cover | GableEnd: GableFill }
+Cover      --> when(Age >= 3 && Culture != 2): Mat("Slate") I("SlateTiles")
+             | when(Age >= 1 && Culture == 1): Mat("Shingle") I("Shingles")
+             | when(Age >= 1): Mat("Tile") I("Tiles")
+             | when(Culture == 1): Mat("Turf") I("Turf")
+             | when(Wear >= 0.45): Mat("ThatchOld") I("Thatch")
+             | else: Mat("Thatch") I("Thatch")
+GableFill  --> when(Age >= 3): Mat("Ashlar") I("Gable")
+             | when(Age == 2): Mat("PlasterWhite") I("Gable")
+             | when(Culture == 1): Mat("Planks") I("Gable")
+             | when(Culture == 2): Mat("PlasterOchre") I("Gable")
+             | else: Mat("PlasterWhite") I("Gable")
+// Wear's holes: the same roof again, its slopes in cells of about 1.5 m, a cell a hole (a dark patch and bare rafters,
+// over the cover) by chance, more with wear, the +X end's cells nearly all at 0.8 and over (a collapse); a hip's ends
+// and corners keep their cover. d: the cover's thickness
+HoleDeck(q, r) --> when(Wear < 0.35): NIL
+                 | when(q == 1): Roof(Hip, height=scope.z * 0.45, overhang=0.05) { Slope: Holes(1, 0.07) }
+                 | when(Culture == 2): Roof(Hip, height=scope.z * 0.32, overhang=0.5) { Slope: Holes(1, 0.08) }
+                 | else: Roof(Gable, height=scope.z * r, ridge=X, overhang=0.45) { Slope: Holes(0, 0.08 + 0.36 * (Age == 0)) }
+Holes(h, d) --> when(h == 1 && scope.x < scope.y * 2.4): NIL
+              | when(h == 1): Split(X) { scope.y * 0.95: NIL | ~1: HoleGrid(d) | scope.y * 0.95: NIL }
+              | else: HoleGrid(d)
+HoleGrid(d) --> Repeat(X, 1.5) { HoleCol(d) }
+HoleCol(d) --> HoleColAt(d, split.i, split.n)
+HoleColAt(d, i, n) --> Repeat(Y, 1.5) { HoleCell(d, i, n) }
+HoleCell(d, i, n) --> when(rand() < min(0.45, (Wear - 0.3) * 0.8) + (Wear >= 0.8) * (i >= n * 0.6) * 0.7): Hole(d)
+                    | else: NIL
+Hole(d)    --> Translate(0, 0, d - 0.02) Split(X) { 0.1: Rafter | ~1: HolePatch | 0.1: Rafter | ~1: HolePatch | 0.1: Rafter }
+HolePatch  --> Extrude(0.03) Mat("Soot") I("Block")
+Rafter     --> Extrude(0.12) Mat("Charred") I("Block")
+
+// The ridge (a hip's shorter by the depth): a roll or a board, broken by what the kind puts on it (RidgeRun)
+RidgeLayer(k, q, r) --> when(q == 1): Translate(scope.z / 2, scope.z * 0.45 + 0.08, 0) Size(max(0.4, scope.x - scope.z), 0, scope.z) RidgeRun(k)
+                      | when(Culture == 2): Translate(scope.z / 2, scope.z * 0.32 + 0.1, 0) Size(max(0.4, scope.x - scope.z), 0, scope.z) RidgeRun(k)
+                      | else: Translate(-0.5, scope.z * r + 0.1 + 0.25 * (Age == 0), 0) Size(scope.x + 1.0, 0, scope.z) RidgeRun(k)
+Ridge      --> Split(Z) { ~1: NIL | RidgeW: RidgeRoll | ~1: NIL }
+RidgeRoll  --> when(Age == 0 && Culture == 1): Translate(0, -RidgeW * 0.4, 0) Extrude(RidgeW * 0.8) Mat("Turf") I("Ridge")
+             | when(Age == 0): Translate(0, -RidgeW * 0.4, 0) Extrude(RidgeW * 0.8) Mat("Thatch") I("Ridge")
+             | when(Age >= 3 && Culture != 2): Translate(0, -0.1, 0) Extrude(0.14) Mat("Slate") I("RidgeBoard")
+             | when(Culture == 1): Translate(0, -0.1, 0) Extrude(0.14) Mat("Shingle") I("RidgeBoard")
+             | else: Translate(0, -0.12, 0) Extrude(0.16) Mat("Tile") I("RidgeBoard")
+SmokeHole  --> Split(Z) { ~1: NIL | 0.7: SmokeBox | ~1: NIL }
+SmokeBox   --> Translate(0, -0.2, 0) Extrude(0.6) Split(Y) { ~1: Louvre | 0.1: SmokeCap }
+Louvre     --> Mat("Charred") I("Louvre")
+SmokeCap   --> Translate(-0.08, 0, -0.08) Size(scope.x + 0.16, scope.y, scope.z + 0.16) Mat("Slate") I("SmokeCap")
+Chimney    --> Split(Z) { ~1: NIL | 0.9: ChimneyStack | ~1: NIL }
+ChimneyStack --> Translate(0, -1.8, 0) Extrude(3.0 + 0.6 * (Age >= 3)) Split(Y) { ~1: ChimneyBody | 0.14: SmokeCap }
+ChimneyBody --> when(Age >= 3): Mat("Ashlar") I("Slab")
+              | else: Mat("ChimneyStone") I("Slab")
+// a cupola on the ridge (Age 3): a little boarded and louvred box, a pyramid roof, a gilded vane on a rod; a clock (c 1)
+// on its faces
+Cupola(c)  --> Split(Z) { ~1: NIL | 1.4: CupolaBox(c) | ~1: NIL }
+CupolaBox(c) --> Translate(0, -0.6, 0) Extrude(2.2) Split(Y) { ~1: CupolaBody(c) | 0.02: CupolaRoof }
+CupolaBody(c) --> Comp(Faces) { Side: CupolaFace(c) }
+CupolaFace(c) --> when(c == 1): Extrude(0.12) Split(Y) { ~1: CupolaOpen | 0.8: ClockBand | 0.15: CupolaTrim }
+                | else: Extrude(0.12) Split(Y) { ~1: CupolaOpen | 0.15: CupolaTrim }
+CupolaOpen --> Split(X) { 0.18: CupolaTrim | ~1: CupolaDark | 0.18: CupolaTrim }
+CupolaDark --> Mat("Soot") I("Panel")
+CupolaTrim --> Mat("CapStone") I("Trim")
+ClockBand  --> Split(X) { ~1: CupolaTrim | 0.7: ClockFace | ~1: CupolaTrim }
+ClockFace  --> Split(Z) { ~1: ClockDial | 0.03: ClockHand }
+ClockDial  --> Mat("CapStone") I("Shield")
+ClockHand  --> Split(X) { ~1: NIL | 0.06: ClockHandY | ~1: NIL }
+ClockHandY --> Split(Y) { ~1: NIL | 0.3: Gilt | 0.08: NIL }
+CupolaRoof --> Translate(-0.15, 0, -0.15) Size(scope.x + 0.3, scope.y, scope.z + 0.3) Split(Y) { 0.01: CupolaSpire | ~1: VaneLayer }
+CupolaSpire --> Roof(Pyramid, height=1.2, overhang=0.1) { Slope: SpireCover }
+SpireCover --> when(Culture == 2): Mat("Copper") I("SlateTiles")
+             | else: Mat("Slate") I("SlateTiles")
+VaneLayer  --> Translate(0, 1.1, 0) Size(scope.x, 0, scope.z) Split(X) { ~1: NIL | 0.08: VaneZ | ~1: NIL }
+VaneZ      --> Split(Z) { ~1: NIL | 0.08: Vane | ~1: NIL }
+Vane       --> Extrude(1.4) Split(Y) { 0.3: VaneBall | ~1: Gilt | 0.3: VaneArrow }
+VaneBall   --> Translate(-0.11, 0, -0.11) Size(0.3, scope.y, 0.3) Mat("Gold") I("Knob")
+VaneArrow  --> Translate(-0.55, 0, 0) Size(1.2, 0.18, 0.05) Mat("Gold") I("Trim")
+Gilt       --> Mat("Gold") I("Trim")
+
+// The parapet (Age 3): merlons on the walls' top round the roof
+Parapet    --> Comp(Faces) { Front: ParaLong | Back: ParaLong | Left: ParaEnd | Right: ParaEnd }
+ParaLong   --> Translate(-0.45, 0, 0) Size(scope.x + 0.9, scope.y, 0) Extrude(0.45) ParaMerlons
+ParaEnd    --> Extrude(0.45) ParaMerlons
+ParaMerlons --> Repeat(X, 0.95) { MerlonTile }
+
+// ── A flag on a pole (from the scope's base: h the pole's height, w the flag's width): a gilded knob on top, the flag
+// hung from it toward +X
+FlagPole(h, w) --> Extrude(h) Split(Y) { ~1: PoleBody | 0.18: Knob | 0.01: Flag(w) }
+PoleBody   --> Mat("Timber") I("Pole")
+Knob       --> Translate((scope.x - 0.26) / 2, 0, (scope.z - 0.26) / 2) Size(0.26, scope.y, 0.26) Mat("Gold") I("Knob")
+Flag(w)    --> Translate(scope.x, -0.2 - w * 0.62, 0) Size(w, w * 0.62, 0.05) Mat("Banner") I("Flag")
+// a flag pole centred on a footprint (h, w as FlagPole)
+PoleAt(h, w) --> Split(X) { ~1: NIL | 0.3: PoleAtZ(h, w) | ~1: NIL }
+PoleAtZ(h, w) --> Split(Z) { ~1: NIL | 0.3: FlagPole(h, w) | ~1: NIL }
+
+// Barrels: two or three (more for the richer)
+Barrels    --> when(min(scope.x, scope.z) < 0.7): NIL
+             | else: Split(Z) { ~1: NIL | 0.62: BarrelRow | ~1: NIL }
+BarrelRow  --> Split(X) { 0.62: Barrel | 0.1: NIL | 0.62: MaybeBarrel | ~1: NIL }
+MaybeBarrel --> when(rand() < 0.3 + 0.6 * Wealth): Barrel
+              | else: NIL
+Barrel     --> Size(0.62, 0.85, 0.62) Mat("BarrelWood") I("Barrel")
+Timber     --> Mat("Timber") I("Timber")
+Post       --> Mat("Timber") I("Post")
+
+// ── Debris (Wear 0.5 and up): a pile of broken stone and timber
+Rubble     --> Extrude(0.02) Split(Y) { 0.012: RubbleGround | ~1: RubbleTop }
+RubbleGround --> Mat("Earth") I("Patch")
+RubbleTop  --> Scatter(Top, floor(3 + 9 * Wear)) { RubbleBit }
+RubbleBit  --> Rotate(1, 0, rand(-1, 1), 0) RubbleSize
+RubbleSize --> 45% Size(0.5, 0.32, 0.4) Translate(-0.25, 0, -0.2) Mat("RoughStone") I("Rubble")
+             | 30% Size(0.34, 0.24, 0.3) Translate(-0.17, 0, -0.15) Mat("RoughStone") I("Rubble")
+             | 25% Size(1.5, 0.13, 0.13) Translate(-0.75, 0, -0.06) Mat("Charred") I("Timber")
+
+// ── The meadow: tufts (Grass a square metre; fewer in the cobbled yard, none on paving), cells of about 8 m on a big one
+Meadow     --> when(scope.x * scope.z > 100): Repeat(X, 8) { MeadowCol }
+             | else: MeadowCell
+MeadowCol  --> Repeat(Z, 8) { MeadowCell }
+MeadowCell --> when(Age >= 3): NIL
+             | else: Extrude(0.01) Scatter(Top, floor(min(1000, scope.x * scope.z * Grass * max(0, 1 - 0.45 * Age)))) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 55% Size(0.32, 0.3, 0.32) Translate(-0.16, 0, -0.16) Mat("Tuft") I("Tuft")
+             | 45% Size(0.42, 0.38, 0.42) Translate(-0.21, 0, -0.21) Mat("TuftDry") I("Tuft")
+
+// ── The shed zone: the shed centred (at most 17 m long), meadow at its ends on a wide lot; from Age 2 the fletcher's house
+// at its −X end
+ShedZone   --> Split(X) { ~1: Meadow | min(scope.x - 0.6, 17): ShedRow | ~1: Meadow }
+ShedRow    --> when(Age >= 2 && scope.x > HouseW + 4): Split(X) { HouseW: HouseCol | ~1: ShedCol }
+             | else: ShedCol
+ShedCol    --> Split(Z) { 0.4: Meadow | ~1: ShedBack }
+ShedBack   --> Split(Z) { ~1: ShedIn | 0.3: Meadow }
+HouseCol   --> Split(Z) { 0.4: Meadow | ~1: HouseBack }
+HouseBack  --> Split(Z) { ~1: House | 0.3: Meadow }
+// the shed and what is in it (two layers on one footprint)
+ShedIn     --> Extrude(0.01) Split(Y) { 0.005: ShedFoot | ~1: InsideFoot }
+ShedFoot   --> Size(scope.x, 0, scope.z) Shed
+InsideFoot --> Size(scope.x, 0, scope.z) Inside
+// The shed: an open front of posts (Age 3 an arcade of stone piers under an upper floor), its back and ends walled
+Shed       --> when(Age == 0): HallOf(1, 0.25, 2.7, 0, 0, 0.45 + 0.2 * (Culture == 1))
+             | when(Age == 1): HallOf(1, 0.5, 3.0, 0, 0, 0.45 + 0.2 * (Culture == 1))
+             | when(Age == 2): HallOf(1, 0.5, 3.2, 0, 0, 0.45 + 0.2 * (Culture == 1))
+             | else: HallOf(1, 0.6, 3.2, 3.2, 0, 0.55)
+// The fletcher's house (Age 2 and up): two storeys, its door to the field
+House      --> when(Age == 2): HallOf(0, 0.6, 2.8, 2.5, 0, 0.62 + 0.15 * (Culture == 1))
+             | else: HallOf(0, 0.6, 3.1, 3.1, 0, 0.7)
+// on the ridges: the house's chimney; flags along the gallery's (Age 3)
+RidgeRun(k) --> when(scope.x < 1.4): Ridge
+              | when(k == 0): Split(X) { ~1: Ridge | 1.0: Chimney | ~1: Ridge }
+              | when(Age >= 3 && scope.x > 6): Split(X) { ~1: Ridge | 0.3: RidgeFlag | ~1: Ridge | 0.3: RidgeFlag | ~1: Ridge | 0.3: RidgeFlag | ~1: Ridge }
+              | else: Ridge
+RidgeFlag  --> Split(Z) { ~1: NIL | 0.3: RidgeFlagPole | ~1: NIL }
+RidgeFlagPole --> Translate(0, -0.2, 0) FlagPole(2.6, 1.2)
+
+// Inside the shed: bow racks along the back wall (more with the level), the fletcher's bench at the +X end
+Inside     --> Split(Z) { ~1: NIL | 0.7: InsideBack | 0.15: NIL }
+InsideBack --> Split(X) { 0.4: NIL | ~1: BowRacks | min(2.2, scope.x * 0.25): Bench | 0.3: NIL }
+BowRacks   --> Repeat(X, 2.4) { BowRackSlot }
+BowRackSlot --> BowRackAt(split.i, split.n)
+BowRackAt(i, n) --> when(i < 2 + 2 * Level): Split(X) { 0.2: NIL | ~1: BowRack | 0.2: NIL }
+                  | else: NIL
+// a rack: two posts and a rail, bows (tall staves) and quivers leaning on it; bows gone with wear
+BowRack    --> Extrude(1.9) Split(X) { 0.1: RackPost | ~1: BowRackMid | 0.1: RackPost }
+RackPost   --> Split(Z) { 0.1: Post | ~1: NIL }
+BowRackMid --> Split(Z) { 0.1: RackRail | ~1: Bows }
+RackRail   --> Split(Y) { ~1: NIL | 0.08: Timber | 0.2: NIL }
+Bows       --> Repeat(X, 0.26) { BowSlot }
+BowSlot    --> when(rand() < Wear * 0.5): NIL
+             | else: Split(X) { ~1: NIL | 0.05: BowZ | ~1: NIL }
+BowZ       --> Split(Z) { 0.12: Bow | ~1: NIL }
+Bow        --> Rotate(0.997, -0.08, 0, 0) Size(0.05, 1.75, 0.07) Mat("Door") I("Bow")
+// the bench: a plank top on legs, arrow sheaves and a barrel
+Bench      --> Split(Z) { 0.1: NIL | ~1: BenchBody }
+BenchBody  --> Extrude(1.0) Split(Y) { 0.85: BenchLegs | 0.08: BenchTop | ~1: Sheaves }
+BenchLegs  --> Split(X) { 0.1: BenchLegZ | ~1: NIL | 0.1: BenchLegZ }
+BenchLegZ  --> Split(Z) { 0.1: Post | ~1: NIL | 0.1: Post }
+BenchTop   --> Mat("Planks") I("Panel")
+Sheaves    --> Split(X) { ~1: NIL | 0.3: SheafZ | 0.2: NIL | 0.3: SheafZ | ~1: NIL }
+SheafZ     --> Split(Z) { ~1: NIL | 0.3: Sheaf | ~1: NIL }
+Sheaf      --> Size(scope.x, 0.8, scope.z) Mat("Hay") I("Sheaf")
+
+// ── The field: the butts at its front (an earth bank, the targets before it facing the shed), the lane between them and
+// the shed (a banner pole and barrels by the gate, distance markers; Level 2 a second row of targets); a lawn on the
+// cobbles from Age 2
+Field      --> Split(Z) { min(3.0, max(scope.z * 0.38, min(2.8, scope.z - 2))): Butts | ~1: Lane }
+Lane       --> when(Age >= 2): Extrude(0.02) Split(Y) { 0.015: Lawn | ~1: LaneUp }
+             | else: LaneOf
+Lawn       --> Mat("Grass") I("Patch")
+LaneUp     --> Size(scope.x, 0, scope.z) LaneOf
+LaneOf     --> when(Level >= 2 && scope.z > 4.2): Split(Z) { ~1: LaneFront | 1.4: TargetRow(1) | ~1.4: LaneBack }
+             | else: Split(Z) { ~1: LaneFront | ~1.4: LaneBack }
+LaneFront  --> Split(X) { ~1: PoleCorner | 0.4: PoleRowZ | ~2: Markers | min(2.2, scope.x * 0.2): Barrels | 0.5: Meadow }
+PoleCorner --> when(Wear >= 0.5): Rubble
+             | else: Meadow
+PoleRowZ   --> Split(Z) { ~1: NIL | 0.36: BigPole | ~1: NIL }
+BigPole    --> Extrude(0.02) FlagPole(6.5 + 1.2 * Age, 1.7 + 0.25 * Age)
+LaneBack   --> Meadow
+// distance markers (Age 1 and up): short posts with pennants across the lane
+Markers    --> when(Age == 0): Meadow
+             | else: Repeat(X, 2.4) { MarkerSlot }
+MarkerSlot --> Split(X) { ~1: Meadow | 0.12: MarkerZ | ~1: Meadow }
+MarkerZ    --> Split(Z) { ~1: NIL | 0.12: Marker | ~1: NIL }
+Marker     --> when(rand() < Wear * 0.5): NIL
+             | else: Extrude(1.4) Split(Y) { ~1: Post | 0.01: Pennant }
+Pennant    --> Translate(0.12, -0.5, 0) Size(0.6, 0.4, 0.03) Mat("Banner") I("Flag")
+
+// The butts: the bank (an earth mound under turf), a backstop behind it (planks from Age 2, cut stone at Age 3, banners
+// on it), the targets before it
+// (a shallow field: the targets alone)
+Butts      --> when(scope.z < 2.8): Split(Z) { ~1: Meadow | 1.2: TargetRow(0) | ~1: Meadow }
+             | else: Split(Z) { 0.3: Meadow | 1.1: Bank | 1.2: TargetRow(0) | ~1: Meadow }
+Bank       --> Split(X) { 0.6: Meadow | ~1: BankBody | 0.6: Meadow }
+BankBody   --> Extrude(0.02) Split(Y) { 0.01: BankFoot | ~1: Backstop }
+BankFoot   --> Roof(Hip, height=1.15, overhang=0) { Slope: BankTurf }
+BankTurf   --> when(Age >= 2): Mat("Turf") I("BankSlab")
+             | else: Mat("Earth") I("BankSlab")
+Backstop   --> when(Age >= 3): Size(scope.x, 0, 0.4) Extrude(2.4) Split(Y) { ~1: BackstopStone | 0.2: Coping }
+             | when(Age == 2): Size(scope.x, 0, 0.12) Extrude(2.2) BackstopPlanks
+             | else: NIL
+BackstopPlanks --> when(Wear >= 0.75): Split(X) { ~1: Planked | 1.5: NIL | ~2: Planked }
+                 | else: Planked
+Planked    --> Mat("Planks") I("Backstop")
+BackstopStone --> Split(X) { ~1: CutWall | 1.0: BackstopBanner | ~1: CutWall | 1.0: BackstopBanner | ~1: CutWall }
+BackstopBanner --> Split(Z) { 0.05: BackstopCloth | ~1: CutWall }
+BackstopCloth --> Split(Y) { ~1: NIL | 1.6: BannerCloth | 0.15: NIL }
+// a row of targets: the middle ones (c: 3 + Level; a second row's 2 + Level, smaller)
+TargetRow(r) --> Split(X) { 0.4: Meadow | ~1: Targets(r) | 0.4: Meadow }
+Targets(r) --> Repeat(X, TargetW) { TargetSlot(r) }
+TargetSlot(r) --> TargetAt(r, split.i, split.n)
+TargetAt(r, i, n) --> TargetIn(r, i - floor((n - 3 - Level + r) / 2), 3 + Level - r)
+TargetIn(r, j, c) --> when(j >= 0 && j < c): Split(X) { ~1: Meadow | 1.7 - 0.4 * r: TargetZ(r) | ~1: Meadow }
+                    | else: Meadow
+TargetZ(r) --> Split(Z) { ~1: NIL | 0.5: Target(r) | ~1: NIL }
+// a target: a straw boss on a stand (two legs and a bar), ringed in the banner's colour with a gilded centre on both
+// faces; fallen with wear
+Target(r)  --> when(rand() < Wear * 0.55 - 0.1): FallenTarget
+             | else: Extrude(2.45 - 0.5 * r) Split(Y) { 0.55 - 0.1 * r: TargetLegs | ~1: TargetBoss | 0.2: NIL }
+TargetLegs --> Split(X) { 0.1: TargetLeg | ~1: NIL | 0.1: TargetLeg }
+TargetLeg  --> Translate(0, 0, 0.2) Size(scope.x, scope.y + 0.4, 0.1) Post
+TargetBoss --> Split(Z) { 0.1: NIL | 0.03: Rings(0) | ~1: Boss | 0.03: Rings(1) | 0.1: NIL }
+Boss       --> Mat("Hay") I("Boss")
+Rings(b)   --> Split(X) { ~1: NIL | scope.x * 0.62: RingsY(b) | ~1: NIL }
+RingsY(b)  --> Split(Y) { ~1: NIL | scope.x: RingsZ(b) | ~1: NIL }
+RingsZ(b)  --> when(b == 0): Split(Z) { ~1: Bull | ~1: Ring }
+             | else: Split(Z) { ~1: Ring | ~1: Bull }
+Ring       --> Mat("Banner") I("Ring")
+Bull       --> Split(X) { ~1: NIL | scope.x * 0.36: BullY | ~1: NIL }
+BullY      --> Split(Y) { ~1: NIL | scope.x: BullDisc | ~1: NIL }
+BullDisc   --> Mat("Gold") I("Ring")
+FallenTarget --> Translate(0, 0, 0.9) Rotate(0.70710678, -0.70710678, 0, 0) Size(scope.x, scope.x, 0.24) Boss

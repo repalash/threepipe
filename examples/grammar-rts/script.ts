@@ -1,0 +1,200 @@
+import {_testFinish, _testStart, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
+import {heightAt} from './sim/map.js'
+import {Audio} from './audio.js'
+import {DEFAULT_SETTINGS, Game, type Settings} from './game.js'
+import {Input} from './input.js'
+import {createAi} from './sim/ai.js'
+import type {SaveData} from './sim/save.js'
+import type {Command, GameOptions} from './sim/world.js'
+import {Hud} from './ui/hud.js'
+import {gameOptions, Menus, type NewGame, readSave, Tutorial, writeSave} from './ui/menus.js'
+import {GENERATORS} from './view/buildings.js'
+
+// Gablecrown: a settlement and strategy game whose buildings are shape grammars that rebuild themselves as the game
+// goes on (see DESIGN.md). This page: the viewer, the title over a live match of two computer players, new games,
+// saves, settings, and `window.__game` to drive and inspect it.
+//
+// URL options: ?start=1 starts a game at once (&seed=, &size=, &kind=vale|highlands|fens, &ai=easy|normal|hard,
+// &opponents=1..3, &folk=meadow|fell|sun, &victory=conquest|lantern); ?watch=1 a match of computer players with the map
+// shown; ?demo=0 no live match behind the title.
+
+async function init() {
+    const q = new URLSearchParams(location.search)
+    const loading = document.getElementById('gc-loading')!
+    const viewer = new ThreeViewer({
+        canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
+        msaa: true,
+        renderScale: 'auto',
+        plugins: [SSAOPlugin],
+    })
+    viewer.scene.mainCamera.controlsMode = ''
+    viewer.scene.mainCamera.autoNearFar = false
+    viewer.scene.mainCamera.near = 1
+    viewer.scene.mainCamera.far = 1200
+    viewer.scene.mainCamera.fov = 38
+    viewer.scene.mainCamera.updateProjectionMatrix()
+    await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(e => console.warn('environment', e))
+    viewer.scene.environmentIntensity = 0.62
+    const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
+    generators.trustedUrls.push(GENERATORS)
+
+    const settings: Settings = {...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('gablecrown.settings') ?? '{}')}
+    // ?quality=low|medium|high, ?shadows=0, ?ssao=0 for this visit (a slow machine, a headless check)
+    if (q.get('quality')) settings.quality = q.get('quality') as Settings['quality']
+    if (q.get('shadows')) settings.shadows = q.get('shadows') !== '0'
+    if (q.get('ssao')) settings.ssao = q.get('ssao') !== '0'
+    if (q.get('lod')) settings.lodDistance = Number(q.get('lod'))
+    const audio = new Audio()
+    const unlock = () => audio.unlock()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+
+    const menus = new Menus(settings)
+    let game: Game | null = null, hud: Hud | null = null, input: Input | null = null, tutorial: Tutorial | null = null
+    let autosaveAt = 0
+
+    const stop = () => {
+        hud?.dispose(); input?.dispose(); tutorial?.dispose(); game?.dispose()
+        game = null; hud = null; input = null; tutorial = null
+    }
+
+    /** A match: a new one, a saved one, or the title's live one (two computer players, the map shown) */
+    async function play(options: GameOptions | SaveData, mode: {demo?: boolean, tutorial?: boolean, watch?: boolean} = {}) {
+        stop()
+        loading.style.display = 'flex'
+        loading.querySelector('p')!.textContent = mode.demo ? 'Raising the valley…' : 'Generating the map and raising the towns…'
+        const g = new Game(viewer, generators, options, settings, audio, mode.demo || mode.watch)
+        game = g
+        await g.start()
+        if (game !== g) return
+        audio.listener = () => ({x: g.camera.x, z: g.camera.z, d: g.camera.distance})
+        if (!mode.demo) {
+            input = new Input(g, viewer.canvas)
+            hud = new Hud(g, input)
+            hud.onMenu = () => { g.paused = true; menus.pause() }
+            if (mode.watch) g.reveal = true
+            if (mode.tutorial) tutorial = new Tutorial()
+            g.onEnd = won => {
+                g.paused = true
+                menus.end(g.world, g.me, won)
+            }
+            menus.hide()
+        }
+        // wait until the first buildings stand (the title and the tests see a town)
+        const t0 = performance.now()
+        while (g.buildings.pending > 0 && performance.now() - t0 < 20000 && game === g) await new Promise(r => setTimeout(r, 100))
+        loading.style.display = 'none'
+    }
+
+    function newGame(n: NewGame) {
+        play(gameOptions(n), {tutorial: n.tutorial})
+    }
+
+    menus.onNew = newGame
+    menus.onLoad = d => play(d)
+    menus.onResume = () => { if (game) game.paused = false }
+    menus.onQuit = () => { title() }
+    menus.onSave = slot => !!game && writeSave(slot, game.save())
+    menus.onSettings = () => game?.applySettings()
+
+    async function title() {
+        menus.title()
+        if (q.get('demo') !== '0') {
+            const seed = 1 + Math.floor(Math.random() * 999)
+            const opts: GameOptions = {seed, size: 96, kind: (['vale', 'highlands', 'fens'] as const)[seed % 3], players: [
+                {name: 'Ashwick', folk: 'meadow', ai: 'normal', colour: 0}, {name: 'Dunmere', folk: 'sun', ai: 'normal', colour: 1}], revealMap: true}
+            await play(opts, {demo: true})
+            // a few minutes in: a village already stands
+            game?.world.run(240)
+        } else stop()
+        loading.style.display = 'none'
+    }
+
+    // each frame: the HUD, the selection's rings, the ghost, the guide; an autosave every two minutes
+    viewer.addEventListener('preFrame', () => {
+        if (!game || !game.ready) return
+        if (input) {
+            input.updateGhost()
+            input.drawSelection(1)
+            if (tutorial) { tutorial.selected = input.selection.size; tutorial.update(game.world, game.me) }
+        }
+        hud?.update()
+        audio.setNight(game.nightness())
+        if (!game.demo && game.world.time - autosaveAt > 120 && game.world.winner === null) {
+            autosaveAt = game.world.time
+            writeSave('auto', game.save())
+        }
+    })
+
+    // ── window.__game: the tests' and the coordinator's handle
+    const api = {
+        get ready() { return !!game?.ready && (game?.buildings.pending ?? 1) === 0 },
+        get game() { return game },
+        get world() { return game?.world },
+        /** Runs `minutes` of game time at once (the view catches up after) */
+        simulate(minutes: number) {
+            if (!game) return null
+            const t0 = performance.now()
+            game.world.run(minutes * 60)
+            return {ms: Math.round(performance.now() - t0), ...api.summary()}
+        },
+        speed(s: number) { if (game) game.speed = s },
+        pause(p = true) { if (game) game.paused = p },
+        reveal(r = true) { if (game) game.reveal = r },
+        command(c: Command) { game?.world.command(c) },
+        /** Gives the player an AI of its own (a scripted player, for testing) */
+        autoplay(level: 'easy' | 'normal' | 'hard' = 'normal') { if (game) { game.world.players[game.me].ai = level; createAi(game.world, game.me, level) } },
+        camera(x: number, z: number, distance?: number, yaw?: number) {
+            if (!game) return
+            game.camera.lookAt(x, z, distance)
+            if (yaw !== undefined) game.camera.goal.yaw = yaw
+            game.camera.jump(x, z)
+        },
+        start(o: Partial<NewGame> = {}) { return play(gameOptions({folk: 'meadow', size: 128, kind: 'vale', opponents: 1, difficulty: 'normal', victory: 'conquest', seed: 7, tutorial: false, name: 'You', ...o})) },
+        watch(o: Partial<GameOptions> = {}) {
+            return play({seed: 11, size: 112, kind: 'vale', players: [{name: 'Ashwick', folk: 'meadow', ai: 'normal', colour: 0}, {name: 'Dunmere', folk: 'fell', ai: 'normal', colour: 1}], ...o}, {watch: true})
+        },
+        save(slot = '1') { return !!game && writeSave(slot, game.save()) },
+        load(slot = '1') { const d = readSave(slot); return d ? play(d) : null },
+        perf() { return game?.perf() },
+        /** Where an entity (or a world point) is on the screen, in CSS pixels: for scripted clicks */
+        screenOf(idOrX: number, y?: number, z?: number) {
+            if (!game) return null
+            let p: Vector3
+            if (y === undefined) {
+                const e = game.world.entities.get(idOrX)
+                if (!e) return null
+                p = new Vector3(e.x, heightAt(game.world.map, e.x, e.z) + (e.kind === 'unit' ? 1 : 0.5), e.z)
+            } else p = new Vector3(idOrX, y, z)
+            const v = p.project(viewer.scene.mainCamera)
+            const r = viewer.canvas.getBoundingClientRect()
+            return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]
+        },
+        get input() { return input },
+        summary() {
+            if (!game) return null
+            const w = game.world
+            return {
+                time: Math.round(w.time), winner: w.winner, me: game.me,
+                players: w.players.filter(p => !p.neutral).map(p => ({name: p.name, age: p.age, pop: p.pop, cap: p.popCap, res: Object.fromEntries(Object.entries(p.res).map(([k, v]) => [k, Math.round(v)])), alive: p.alive, score: w.score(p.id),
+                    buildings: [...w.buildings.values()].filter(b => b.owner === p.id).length, killed: p.stats.killed, lost: p.stats.lost})),
+                perf: game.perf(),
+            }
+        },
+    }
+    ;(window as any).__game = api
+
+    if (q.get('start') === '1') {
+        await api.start({seed: Number(q.get('seed') ?? 7), size: Number(q.get('size') ?? 128), kind: (q.get('kind') ?? 'vale') as never, difficulty: (q.get('ai') ?? 'normal') as never,
+            opponents: Number(q.get('opponents') ?? 1), folk: (q.get('folk') ?? 'meadow') as never, victory: (q.get('victory') ?? 'conquest') as never})
+    } else if (q.get('watch') === '1') {
+        await api.watch({seed: Number(q.get('seed') ?? 11)})
+    } else await title()
+}
+
+_testStart()
+init().catch(e => {
+    console.error(e)
+    const l = document.getElementById('gc-loading')
+    if (l) { l.style.display = 'flex'; l.querySelector('p')!.textContent = 'Could not start: ' + (e?.message ?? e) }
+}).finally(_testFinish)

@@ -1,0 +1,268 @@
+// @label Forge
+// @doc Gablecrown's forge on its 10 m lot: a smithy open to the front under a canopy, its hearth glowing at the back under a big chimney with a smoke cap, an anvil on its block, a quench trough, weapon racks, a coal heap and a flag. Age: 0 posts and wattle (northern logs, southern rubble) under thatch or turf, a rough stone chimney; 1 brick (northern and southern stone) walls under tile, a brick chimney, the canopy's fascia in the owner's colour; 2 a bigger forge with two hearths and two chimneys, an upper storey with glazed windows, an awning of the owner's colour; 3 a cut-stone guild forge under slate, tall cut-stone chimneys, banners, a paved yard. Level: more chimneys (a third with Level 2) and racks. Wear: missing roof strips, charred timbers, soot, rubble
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @lot 10 x 10
+// @seed 1
+// @param width 7.5..20 step 0.5 "Width"
+// @param depth 7.5..20 step 0.5 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+const Slab = 0.03
+const PostW = 0.24
+const Core = 10
+const Face = 0.2
+
+// ── The lot: a ground slab (earth, the Crown age's paving), the works in a core of 10 m (less on a small lot), the
+// rest meadow; rubble over it with wear
+Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> when(Age >= 3): Mat("Paving") I("Ground")
+             | when(Age >= 1): Mat("Earth") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Site
+Site       --> Split(X) { ~1: Margin | min(Core, scope.x - 0.4): SiteX | ~1: Margin }
+SiteX      --> Split(Z) { ~1: Margin | min(Core, scope.z - 0.4): CoreArea | ~1: Margin }
+CoreArea   --> Extrude(9) Split(Y) { 0.002: Debris | ~1: CoreFlat }
+CoreFlat   --> Size(scope.x, 0, scope.z) Works
+Margin     --> when(min(scope.x, scope.z) > 2.4): Repeat(X, 3) { MarginCol }
+             | else: Meadow
+MarginCol  --> Repeat(Z, 3) { MarginCell }
+MarginCell --> 30% Inset(0.6) | 70% Meadow
+Inset(m)   --> Split(X) { m: Meadow | ~1: InsetZ(m) | m: Meadow }
+InsetZ(m)  --> Split(Z) { m: NIL | ~1: Coal | m: NIL }
+Meadow     --> when(Age >= 3): NIL
+             | else: Extrude(0.01) Tufts(Grass * (1 - 0.4 * Age))
+Tufts(g)   --> Scatter(Top, floor(min(1000, scope.x * scope.z * g))) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 55% Size(0.32, 0.3, 0.32) Translate(-0.16, 0, -0.16) Mat("Tuft") I("Tuft")
+             | 45% Size(0.42, 0.38, 0.42) Translate(-0.21, 0, -0.21) Mat("TuftDry") I("Tuft")
+Debris     --> Scatter(Top, floor(max(0, Wear - 0.3) * scope.x * scope.z * 0.5)) { DebrisBit }
+DebrisBit  --> Rotate(1, 0, rand(-1, 1), 0) DebrisOf
+DebrisOf   --> 45% Size(1.1, 0.06, 0.2) Translate(-0.55, 0, -0.1) Mat("Charred") I("Board")
+             | 55% Size(0.42, 0.26, 0.34) Translate(-0.21, 0, -0.17) Mat("Stone") I("Rubble")
+
+// ── The works: the forge and its canopy across the back, the yard in front (a flag, the trough, the coal, racks)
+Works      --> Split(Z) { ~2.8: Yard | ~7.2: BackRow }
+BackRow    --> Split(X) { ~0.4: NIL | min(6.6 + 0.6 * (Age >= 2), scope.x * 0.85): ForgeCol | ~1: RackStrip }
+ForgeCol   --> Split(Z) { ~2.2: CanopyZone | min(4.4 + 0.4 * (Age >= 2), scope.z * 0.62): Forge | ~0.5: NIL }
+
+// ── The forge: its walls (open to the front between corner piers), the hearths and chimneys in its back strip, the
+// roof; an upper storey from the Guild age
+Forge      --> when(Age == 0): Label("forge-wattle") Extrude(2.5 + 0.01) Split(Y) { 0.002: Inside | ~1: Walls(0) | 0.01: ForgeRoof }
+             | when(Age == 1): Label("forge-brick") Extrude(2.9 + 0.01) Split(Y) { 0.002: Inside | ~1: Walls(1) | 0.01: ForgeRoof }
+             | when(Age == 2): Label("forge-upper") Extrude(2.9 + 2.0 + 0.01) Split(Y) { 0.002: Inside | 2.9: Walls(1) | ~1: Upper(2) | 0.01: ForgeRoof }
+             | else: Label("forge-guild") Extrude(3.1 + 2.2 + 0.01) Split(Y) { 0.002: Inside | 3.1: Walls(3) | ~1: Upper(3) | 0.01: ForgeRoof }
+// the ground storey (w: 0 the Hearth's, 1 brick or stone, 3 cut stone): the front open between piers under a lintel,
+// the back and ends solid (a window in each end from the Kiln age)
+Walls(w)   --> Comp(Faces) { Front: OpenFront(w) | Back: WallLong(w) | Left: WallEnd(w) | Right: WallEnd(w) }
+WallLong(w) --> Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, 0) WallBay(w)
+WallEnd(w) --> when(w >= 1 && scope.x > 2.4): Split(X) { ~1: WallBay(w) | 0.9: WinBay(w) | ~1: WallBay(w) }
+             | else: WallBay(w)
+OpenFront(w) --> Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, 0) Split(X) { 0.6: Pier(w) | ~1: Opening(w) | 0.6: Pier(w) }
+Pier(w)    --> when(w == 0): Extrude(PostW) Mat("Timber") I("Timber")
+             | else: WallBay(w)
+Opening(w) --> Split(Y) { min(2.3, scope.y - 0.25): NIL | ~1: OpeningHead(w) }
+OpeningHead(w) --> when(w == 0): Extrude(PostW) Mat("Timber") I("Beam")
+                 | else: Split(Y) { 0.22: Lintel | ~1: WallBay(w) }
+Lintel     --> Extrude(Face + 0.05) Mat("Timber") I("Beam")
+WinBay(w)  --> Split(Y) { ~1: WallBay(w) | min(0.9, scope.y * 0.4): Window(w) | min(0.6, scope.y * 0.25): WallBay(w) }
+Window(w)  --> when(max(w >= 2, Age >= 2)): Extrude(0.16) Split(Z) { 0.04: Glass | ~1: WinFrame }
+             | else: Extrude(0.12) Mat("Door") I("Shutter")
+Glass      --> Mat("Glass") I("BoxSlab")
+WinFrame   --> Mat("Timber") I("WinFrame")
+// badly worn walls: bays of them broken (their upper half gone)
+WallBay(w) --> when(Wear > 0.75 && scope.x > 1.2): Repeat(X, 1.5) { WallBreak(w) }
+             | else: WallBayOf(w)
+WallBreak(w) --> when(rand() < (Wear - 0.7) * 1.5): Split(Y) { ~1: WallBayOf(w) | ~1: NIL }
+               | else: WallBayOf(w)
+// (the Hearth's walls: rubble stone in the south or where stone is about, else logs in the north, wattle)
+WallBayOf(w) --> when(w == 0 && Culture == 2): Mat("WarmStone") I("WallRough")
+             | when(w == 0 && Stone > 0.65): Mat("WallStone") I("WallRough")
+             | when(w == 0 && Culture == 1): Mat("LogWood") I("LogWall")
+             | when(w == 0): Extrude(0.16) Split(Z) { 0.05: Wattle | ~1: Frame }
+             | when(w == 1 && Culture == 0): Mat("BrickSoot") I("BoxSlab")
+             | when(w == 1 && Culture == 2): Mat("WarmStone") I("WallRough")
+             | when(w == 1): Mat("WallStone") I("WallRough")
+             | when(w == 2 && Culture == 1): Mat("LogWood") I("LogWall")
+             | when(w == 2): Extrude(0.18) Split(Z) { 0.05: Plaster | ~1: Frame }
+             | when(Culture == 2): Mat("WarmStone") I("WallCut")
+             | else: Mat("CutStone") I("WallCut")
+Wattle     --> Mat("Wicker") I("BoxSlab")
+Plaster    --> when(Culture == 2): Mat("PlasterOchre") I("BoxSlab")
+             | else: Mat("Plaster") I("BoxSlab")
+Frame      --> Mat("Timber") I("Frame")
+// the upper storey (Guild on): all round, windows in front, banners on it in the Crown age
+Upper(w)   --> Comp(Faces) { Front: UpperFront(w) | Back: WallLong(w) | Left: WallEnd(w) | Right: WallEnd(w) }
+UpperFront(w) --> Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, 0) Repeat(X, 1.7) { UpperBay(w) }
+UpperBay(w) --> when(w == 3 && split.i == 1): BannerBay(w)
+              | when(w == 3 && split.i == split.n - 2): BannerBay(w)
+              | else: Split(X) { ~1: WallBay(w) | 0.8: WinBay(w) | ~1: WallBay(w) }
+BannerBay(w) --> Split(Y) { ~1: WallBay(w) | 0.001: BannerHang }
+BannerHang --> Translate(scope.x / 2 - 0.45, -1.6, Face) Size(0.9, 1.5, 0) Extrude(0.04) Cloth
+ForgeRoof  --> when(Culture == 2 && Age >= 1): Covered(1, scope.z * 0.32, 0.4)
+             | when(Culture == 1): Covered(0, scope.z * 0.55, 0.4)
+             | else: Covered(0, scope.z * 0.45, 0.4)
+
+// Inside: the hearths in the back strip (one, two from the Guild age, a third with Level 2), each against its
+// chimney; the anvil just inside the opening
+Inside     --> Size(scope.x, 0, scope.z) Split(Z) { ~1: InsideFront | 1.3: BackStrip }
+InsideFront --> Split(Z) { ~1: NIL | 1.0: AnvilRow | 0.6: NIL }
+AnvilRow   --> Split(X) { ~1: NIL | 0.9: Anvil | ~1.6: NIL }
+BackStrip  --> when(min(3, 1 + (Age >= 2) + (Level >= 2)) == 3 && scope.x > 6): Split(X) { ~1: NIL | 1.5: Hearth | ~1: NIL | 1.5: Hearth | ~1: NIL | 1.5: Hearth | ~1: NIL }
+             | when(min(3, 1 + (Age >= 2) + (Level >= 2)) >= 2 && scope.x > 4): Split(X) { ~1: NIL | 1.5: Hearth | ~1.4: NIL | 1.5: Hearth | ~1: NIL }
+             | else: Split(X) { ~1: NIL | 1.5: Hearth | ~1: NIL }
+// a hearth: a raised stone bed glowing on top, a hood and the chimney over it, up through the roof to a smoke cap
+Hearth     --> Label("hearth") Split(Z) { ~1: HearthBed | 1.0: Chimney }
+HearthBed  --> Split(X) { ~0.1: NIL | ~1: HearthBed_1 | ~0.1: NIL }
+HearthBed_1 --> Extrude(0.85) Split(Y) { ~1: HearthStone | 0.06: Embers }
+HearthStone --> Mat("ChimneyStone") I("Block")
+Embers     --> Translate(0.1, 0, 0.05) Size(scope.x - 0.2, scope.y, scope.z - 0.1) Mat("Ember") I("BoxSlab")
+Chimney    --> Size(scope.x, 0, scope.z + 0.4) Extrude(6.6 + 0.9 * Age + 0.4 * (Age >= 2) + 0.16) Split(Y) { ~1: Stack | 0.16: SmokeCap }
+Stack      --> when(Age >= 3): Mat("CutStone") I("Stones")
+             | when(Age >= 1 && Culture == 0): Mat("BrickSoot") I("Block")
+             | else: Mat("ChimneyStone") I("Stones")
+SmokeCap   --> Translate(-0.1, 0, -0.1) Size(scope.x + 0.2, scope.y, scope.z + 0.2) Mat("SlateCap") I("SmokeCap")
+// the anvil on its block
+Anvil      --> Label("anvil") Split(Z) { ~1: NIL | 0.6: Anvil_1 | ~1: NIL }
+Anvil_1    --> Extrude(0.95) Split(Y) { 0.6: AnvilBlock | ~1: AnvilIron }
+AnvilBlock --> Translate(0.1, 0, 0.02) Size(scope.x - 0.2, scope.y, scope.z - 0.04) Mat("LogWood") I("Stump")
+AnvilIron  --> Split(X) { 0.18: AnvilHorn | ~1: AnvilBody | 0.08: NIL }
+AnvilHorn  --> Split(Y) { ~1: NIL | 0.14: AnvilHorn_1 }
+AnvilHorn_1 --> Split(Z) { ~1: NIL | 0.14: Iron | ~1: NIL }
+AnvilBody  --> Split(Z) { ~0.2: NIL | ~1: Iron | ~0.2: NIL }
+Iron       --> Mat("Iron") I("Block")
+
+// ── The canopy over the open front: two posts, a lean-to roof from the forge's front down to them; its fascia in the
+// owner's colour from the Kiln age, an awning of it from the Guild age
+CanopyZone --> Split(Z) { ~0.4: NIL | ~1.8: Canopy }
+Canopy     --> Label("canopy") Extrude(2.4 + 0.01) Split(Y) { ~1: CanopyPosts | 0.2: CanopyFascia | 0.01: CanopyRoof }
+CanopyPosts --> Split(X) { PostW: CanopyPost | ~1: Trough | PostW: CanopyPost }
+CanopyPost --> Split(Z) { PostW: Post | ~1: NIL }
+Post       --> when(rand() < (Wear - 0.6) * 2): Mat("Charred") I("Timber")
+             | when(Age >= 1): Split(Y) { 0.35: Pad | ~1: Post_1 }
+             | else: Mat("Timber") I("Timber")
+Post_1     --> Mat("Timber") I("Timber")
+Pad        --> Translate(-0.07, 0, -0.07) Size(scope.x + 0.14, scope.y, scope.z + 0.14) Mat("Stone") I("Block")
+CanopyFascia --> Split(Z) { PostW: Fascia | ~1: NIL }
+Fascia     --> Translate(-0.15, 0, -0.03) Size(scope.x + 0.3, scope.y, scope.z + 0.03) FasciaOf
+FasciaOf   --> when(Age >= 1): Mat("Banner") I("Beam")
+             | else: Mat("Timber") I("Beam")
+CanopyRoof --> when(Age >= 2): Translate(-0.2, 0, -0.3) Size(scope.x + 0.4, scope.y, scope.z + 0.3) Roof(Shed, height=0.6, overhang=0.1) { Slope: Awning | GableEnd: NIL }
+             | else: Translate(-0.2, 0, -0.3) Size(scope.x + 0.4, scope.y, scope.z + 0.3) Roof(Shed, height=0.6, overhang=0.1) { Slope: CanopyCover | GableEnd: NIL }
+Awning     --> Mat("Banner") I("Awning")
+CanopyCover --> when(max(Age == 0 && Culture != 1, Wealth < 0.2)): Mat("Thatch") I("Thatch")
+              | when(Age == 0): Mat("Turf") I("Turf")
+              | when(Culture == 1): Mat("Shingle") I("Shingles")
+              | else: Mat("Tile") I("Tiles")
+// the quench trough between the posts: plank sides round dark water
+Trough     --> Split(Z) { ~0.4: NIL | 0.6: Trough_1 | ~1: NIL }
+Trough_1   --> Split(X) { ~1: NIL | min(1.6, scope.x * 0.5): TroughBox | ~1.6: NIL }
+TroughBox  --> Label("trough") Extrude(0.62) Split(Y) { 0.05: TroughSide | ~1: TroughWalls }
+TroughWalls --> Split(Z) { 0.06: TroughSide | ~1: TroughMid | 0.06: TroughSide }
+TroughMid  --> Split(X) { 0.06: TroughSide | ~1: Water | 0.06: TroughSide }
+TroughSide --> when(Age >= 2): Mat("CutStone") I("BoxSlab")
+             | else: Mat("Planks") I("BoxSlab")
+Water      --> Size(scope.x, scope.y * 0.8, scope.z) Mat("Water") I("BoxSlab")
+
+// ── The yard: a flag, the coal heap, a grindstone; the rack strip: weapon racks (one more a level)
+Yard       --> Split(X) { ~0.3: NIL | 1.7: FlagZone | ~1: Coal | ~2.4: YardMid | ~1: NIL }
+FlagZone   --> Split(Z) { ~1: NIL | 0.3: FlagSpot(4.6 + 0.4 * Age) | ~1: NIL }
+YardMid    --> Split(Z) { ~1: NIL | min(1.6, scope.z * 0.7): Racks(1) | ~1: NIL }
+Coal       --> Split(X) { ~0.2: NIL | ~1: Coal_1 | ~0.2: NIL }
+Coal_1     --> Split(Z) { ~0.3: NIL | min(1.6, scope.z * 0.8): CoalHeap | ~0.3: NIL }
+CoalHeap   --> Label("coal") Extrude(0.5) Split(Y) { 0.3: CoalLow | ~1: CoalTop }
+CoalLow    --> Repeat(X, 0.5) { CoalLump }
+CoalLump   --> Repeat(Z, 0.5) { CoalLump_1 }
+CoalLump_1 --> Mat("Coal") I("Boulder")
+CoalTop    --> Split(X) { ~0.3: NIL | ~1: CoalTop_1 | ~0.3: NIL }
+CoalTop_1  --> Split(Z) { ~0.3: NIL | ~1: CoalTop_2 | ~0.3: NIL }
+CoalTop_2  --> Mat("Ore") I("Boulder")
+RackStrip  --> Split(X) { ~0.2: NIL | ~1: RackStrip_1 | ~0.2: NIL }
+RackStrip_1 --> when(Level >= 1): Split(Z) { ~0.6: NIL | ~1.6: Racks(0) | ~0.4: NIL | ~1.6: Racks(0) | ~1.8: NIL }
+              | else: Split(Z) { ~2.6: NIL | ~1.6: Racks(0) | ~2: NIL }
+// a rack: two posts, two rails, spears stood in it, a shield in the owner's colour (along Z, or along X: a 1)
+Racks(a)   --> when(a == 1 && Level < 2): NIL
+             | when(a == 1): Split(X) { ~1: NIL | min(1.6, scope.x * 0.9): RackX | ~1: NIL }
+             | else: Split(X) { ~1: NIL | 0.4: RackZ | ~1: NIL }
+RackZ      --> Extrude(2.2) Split(X) { ~1: NIL | 0.12: RackFrame(0) | ~1: NIL }
+RackX      --> Extrude(2.2) Split(Z) { ~1: NIL | 0.12: RackFrame(1) | ~1: NIL }
+RackFrame(a) --> Label("rack") Split(Y) { 1.5: RackBody(a) | 0.08: RackRail | ~1: RackTips(a) }
+RackRail   --> Mat("Timber") I("Beam")
+RackBody(a) --> when(a == 0): Split(Z) { 0.1: RackPost | ~1: SpearsZ | 0.1: RackPost }
+              | else: Split(X) { 0.1: RackPost | ~1: SpearsX | 0.1: RackPost }
+RackPost   --> Mat("Timber") I("Beam")
+SpearsZ    --> Repeat(Z, 0.24) { Spear }
+SpearsX    --> Repeat(X, 0.24) { Spear }
+Spear      --> Split(X) { ~1: NIL | 0.045: Spear_1 | ~1: NIL }
+Spear_1    --> Split(Z) { ~1: NIL | 0.045: Shaft | ~1: NIL }
+Shaft      --> Translate(0, 0.1, 0) Size(scope.x, scope.y + 0.55, scope.z) Mat("Timber") I("Pole")
+RackTips(a) --> when(a == 0): Split(Z) { 0.1: NIL | ~1: TipsZ | 0.1: NIL }
+              | else: Split(X) { 0.1: NIL | ~1: TipsX | 0.1: NIL }
+TipsZ      --> Repeat(Z, 0.24) { Tip }
+TipsX      --> Repeat(X, 0.24) { Tip }
+Tip        --> Split(X) { ~1: NIL | 0.07: Tip_1 | ~1: NIL }
+Tip_1      --> Split(Z) { ~1: NIL | 0.07: Tip_2 | ~1: NIL }
+Tip_2      --> Split(Y) { 0.17: NIL | 0.3: Tip_3 | ~1: NIL }
+Tip_3      --> Mat("Iron") I("Spike")
+
+// ── Roofs (the cover by the age and culture: k 0 thatch, 1 turf, 2 shingles, 3 clay tile, 4 slate; r the form: 0 a
+// gable along X, 1 a hip; h the rise, o the overhang)
+Covered(r, h, o) --> when(Age == 0 && Culture == 1): RoofAs(r, h, o, 1)
+                   | when(Age == 0 && Wealth < 0.8): RoofAs(r, h, o, 0)
+                   | when(Age <= 1 && Culture == 1): RoofAs(r, h, o, 2)
+                   | when(Age == 0): RoofAs(r, h, o, 2)
+                   | when(max(Age <= 2, Culture == 2)): RoofAs(r, h, o, 3)
+                   | else: RoofAs(r, h, o, 4)
+RoofAs(r, h, o, k) --> Split(Y) { 0.005: RoofForm(r, h, o, k) | ~1: RidgeOf(r, h, o, k) }
+RoofForm(r, h, o, k) --> when(r == 1): Roof(Hip, height=h, overhang=o) { Slope: CoverOf(k) }
+                       | else: Roof(Gable, height=h * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o) { Slope: SlopeOf(k) | GableEnd: GableEnd(k) }
+SlopeOf(k) --> when(Wear > 0.4): Repeat(X, 1.4) { Strip(k) }
+             | else: CoverOf(k)
+Strip(k)   --> when(rand() < (Wear - 0.4) * 1.2): Bare
+             | else: CoverOf(k)
+Bare       --> when(rand() < (Wear - 0.7) * 2): NIL
+             | else: Mat("Charred") I("Rafters")
+CoverOf(k) --> when(k == 0 && rand() < Wear * 0.8): Mat("ThatchOld") I("Thatch")
+             | when(k == 0): Mat("Thatch") I("Thatch")
+             | when(k == 1): Mat("Turf") I("Turf")
+             | when(k == 2): Mat("Shingle") I("Shingles")
+             | when(k == 3): Mat("Tile") I("Tiles")
+             | else: Mat("Slate") I("SlateTiles")
+GableEnd(k) --> when(Age <= 1): Mat("Planks") I("Planks")
+              | when(Culture == 2): Mat("PlasterOchre") I("BoxSlab")
+              | when(Culture == 1): Mat("Planks") I("Planks")
+              | when(Age >= 3): Mat("CutStone") I("BoxSlab")
+              | else: Mat("Plaster") I("BoxSlab")
+RidgeOf(r, h, o, k) --> when(r == 1 && scope.x > scope.z + 0.6): Translate(scope.z / 2, h - 0.05, scope.z / 2 - 0.14) Size(scope.x - scope.z, 0.2, 0.28) RidgeMat(k)
+                      | when(r >= 1): NIL
+                      | else: Translate(-o - 0.05, h - 0.12 + 0.5 * (k == 0) + 0.4 * (k == 1) + 0.1 * (k >= 2), scope.z / 2 - 0.18) Size(scope.x + 2 * o + 0.1, 0.26 + 0.1 * (k <= 1), 0.36 + 0.14 * (k <= 1)) RidgeMat(k)
+RidgeMat(k) --> when(k == 0): Mat("Thatch") I("Ridge")
+              | when(k == 1): Mat("Turf") I("Ridge")
+              | when(k == 2): Mat("Shingle") I("Beam")
+              | when(k == 3): Mat("Tile") I("Beam")
+              | else: Mat("SlateCap") I("Beam")
+
+// ── A flag on a pole: the pole, the cloth beside its top (1.4 by 0.9 m, the owner's colour)
+Pole       --> Mat("Timber") I("Pole")
+FlagSpot(ph) --> Extrude(ph) Split(X) { 0.14: FlagPoleCol | 1.4: ClothCol | ~1: NIL }
+FlagPoleCol --> Split(Z) { ~1: NIL | 0.14: Pole | ~1: NIL }
+ClothCol   --> Split(Y) { ~1: NIL | 0.9: ClothZ | 0.2: NIL }
+ClothZ     --> Split(Z) { ~1: NIL | 0.04: Cloth | ~1: NIL }
+Cloth      --> when(rand() < (Wear - 0.6) * 2): Split(X) { ~1: Cloth_1 | ~1: NIL }
+             | else: Mat("Banner") I("BoxFlag")
+Cloth_1    --> Mat("Banner") I("BoxFlag")

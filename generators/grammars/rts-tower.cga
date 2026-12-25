@@ -1,0 +1,222 @@
+// @label Watchtower
+// @doc Gablecrown's watchtower on its 6 m lot. Age: 0 a timber tower on four braced posts, a ladder, a railed platform and a thatched (northern turf) pyramid roof; 1 a stone base with a door, the timber top on it under tile (northern shingles); 2 a stone tower with crenellations and a timber hoarding built out over its front; 3 a tall round stone tower on a plinth with glazed windows, a corbelled ring and a conical slate (southern tile) roof with a gilded finial. A flag on top at every age. Level: 1 hoardings (a planked screen round the platform, the hoarding all round, a ring under the cone), 2 arrow slits and painted shields. Wear: charred timbers, missing roof cover and merlons, rubble. Wealth: gilding
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @lot 6 x 6
+// @seed 1
+// @param width 4.5..12 step 0.1 "Width"
+// @param depth 4.5..12 step 0.1 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+const Slab = 0.03
+const Leg = 0.26
+const Face = 0.2
+const MerlonW = 0.4
+const MerlonH = 0.7
+
+// ── The lot: a ground slab, the tower in the middle (its footprint by the age, less on a small lot), meadow and
+// rubble round it
+Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> when(Age >= 3): Mat("Paving") I("Ground")
+             | when(Age >= 1): Mat("Earth") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Extrude(9) Split(Y) { 0.002: Yard | ~1: Flat }
+Flat       --> Size(scope.x, 0, scope.z) Centred(min(3.4 + 0.3 * Age, scope.x - 1.1), min(3.4 + 0.3 * Age, scope.z - 1.1))
+Centred(w, d) --> Split(X) { ~1: NIL | w: CentredZ(d) | ~1: NIL }
+CentredZ(d) --> Split(Z) { ~1: NIL | d: TowerOf | ~1: NIL }
+TowerOf    --> when(Age == 0): Label("timber-tower") TimberTower
+             | when(Age == 1): Label("stone-base") StoneBase
+             | when(Age == 2): Label("stone-tower") StoneTower
+             | else: Label("round-tower") RoundTower
+
+// The yard: tufts (fewer in the later ages), rubble with wear
+Yard       --> Split(X) { ~1: YardTufts | ~1: YardRubble }
+YardTufts  --> when(Age >= 3): NIL
+             | else: Scatter(Top, floor(min(1000, scope.x * scope.z * Grass * (1 - 0.3 * Age)))) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 55% Size(0.32, 0.3, 0.32) Translate(-0.16, 0, -0.16) Mat("Tuft") I("Tuft")
+             | 45% Size(0.42, 0.38, 0.42) Translate(-0.21, 0, -0.21) Mat("TuftDry") I("Tuft")
+YardRubble --> Scatter(Top, floor(max(0, Wear - 0.35) * scope.x * scope.z * 0.8)) { DebrisBit }
+DebrisBit  --> Rotate(1, 0, rand(-1, 1), 0) DebrisOf
+DebrisOf   --> when(Age == 0): Size(1.1, 0.1, 0.16) Translate(-0.55, 0, -0.08) Mat("Charred") I("Board")
+             | else: Size(0.42, 0.26, 0.34) Translate(-0.21, 0, -0.17) Mat("WallStone") I("Rubble")
+
+// ── The timber tower (Hearth): four braced legs, a ladder up the front, the platform, the top's posts and rails
+// (a planked screen with Level 1, painted shields with 2), a pyramid roof
+TimberTower --> Extrude(7.3) Split(Y) { 5.0: Legs | 0.18: Deck | ~1: TopPosts | 0.02: TopRoof }
+Legs       --> Split(Z) { Leg: LegRow(0) | ~1: LegMid | Leg: LegRow(1) }
+LegRow(f)  --> Split(X) { Leg: LegPost | ~1: LegBay(f) | Leg: LegPost }
+LegMid     --> Split(X) { Leg: LegBayZ | ~1: NIL | Leg: LegBayZ }
+// (on stone pads where stone is about)
+LegPost    --> when(Stone > 0.5): Split(Y) { 0.45: LegPad | ~1: LegPost_1 }
+             | else: LegPost_1
+LegPad     --> Translate(-0.08, 0, -0.08) Size(scope.x + 0.16, scope.y, scope.z + 0.16) Mat("WallStone") I("Block")
+LegPost_1  --> when(rand() < (Wear - 0.6) * 2): Mat("Charred") I("Post")
+             | else: Mat("LogWood") I("Post")
+// the braces: two crosses up each side; the ladder in front of the front side
+LegBay(f)  --> when(f == 0): Split(Z) { 0.001: Ladder | ~1: NIL | 0.1: Braces | ~1: NIL }
+             | else: Split(Z) { ~1: NIL | 0.1: Braces | ~1: NIL }
+LegBayZ    --> Split(X) { ~1: NIL | 0.1: Braces | ~1: NIL }
+Braces     --> Split(Y) { ~1: Brace | ~1: Brace | 0.6: NIL }
+Brace      --> when(rand() < (Wear - 0.5) * 1.5): NIL
+             | else: Mat("Timber") I("Cross")
+Ladder     --> Split(X) { ~1: NIL | 0.55: Ladder_1 | ~1: NIL }
+Ladder_1   --> Translate(0, 0, -0.32) Size(scope.x, scope.y + 0.18, 0.07) Mat("Timber") I("Ladder")
+Deck       --> Translate(-0.3, 0, -0.3) Size(scope.x + 0.6, scope.y, scope.z + 0.6) Mat("Planks") I("Slab")
+TopPosts   --> Split(Z) { 0.2: TopRow | ~1: TopMid | 0.2: TopRow }
+TopRow     --> Split(X) { 0.2: TopPost | ~1: Parapet(0) | 0.2: TopPost }
+TopMid     --> Split(X) { 0.2: Parapet(1) | ~1: NIL | 0.2: Parapet(1) }
+TopPost    --> Mat("LogWood") I("Post")
+// the platform's edge: a rail; with Level 1 a planked screen (hoarding) to 1.1 m, shields on it with Level 2
+Parapet(a) --> when(Level >= 1): Split(Y) { 1.1: Screen(a) | ~1: NIL }
+             | else: Split(Y) { 0.95: NIL | 0.08: Rail | ~1: NIL }
+Rail       --> Mat("Timber") I("Beam")
+Screen(a)  --> when(a == 0): Split(Z) { ~1: NIL | 0.06: ScreenBoards(0) | ~1: NIL }
+             | else: Split(X) { ~1: NIL | 0.06: ScreenBoards(1) | ~1: NIL }
+ScreenBoards(a) --> when(Level >= 2): Split(Y) { ~1: Boards(a) | 0.001: Shields(a) }
+                  | else: Boards(a)
+Boards(a)  --> when(rand() < (Wear - 0.5) * 1.4): Mat("Charred") I("Planks")
+             | when(a == 0): Mat("Planks") I("Planks")
+             | else: Mat("Planks") I("PlanksX")
+Shields(a) --> when(a == 0): Translate(0, -0.8, 0) Size(scope.x, 0.6, 0) Split(X) { ~1: NIL | 0.6: Shield | ~1: NIL | 0.6: Shield | ~1: NIL }
+             | else: NIL
+Shield     --> Translate(0, 0, -0.05) Size(scope.x, scope.y, 0.05) Mat("Banner") I("Shield")
+// the top's roof, one choice a tower: a pyramid, or a gable (likelier in the north, steeper there)
+TopRoof    --> Pick("roof") { 25% TopRoofOf(0.125) | 25% TopRoofOf(0.375) | 25% TopRoofOf(0.625) | 25% TopRoofOf(0.875) }
+TopRoofOf(u) --> when(u < 0.25 + 0.5 * (Culture == 1)): Label("roof-gable") Split(Y) { 0.01: GableForm(scope.z * (0.45 + 0.2 * (Culture == 1)), 0.4) | ~1: Finial(scope.z * (0.45 + 0.2 * (Culture == 1))) }
+               | else: Label("roof-pyramid") RoofOf(scope.x * 0.5, 0.45)
+GableForm(h, o) --> Roof(Gable, height=h * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o) { Slope: Cover | GableEnd: GableBoards }
+GableBoards --> Mat("Planks") I("Planks")
+
+// ── The stone base (Kiln): a stone storey with a door, the timber top on it
+StoneBase  --> Extrude(8.2) Split(Y) { 3.4: BaseMass | 0.2: BaseDeck | ~1: TopPosts | 0.02: TopRoof }
+BaseMass   --> Split(X) { Face: NIL | ~1: BaseMassX | Face: NIL }
+BaseMassX  --> Split(Z) { Face: NIL | ~1: BaseCore | Face: NIL }
+BaseCore   --> Comp(Faces) { Front: DoorFace | Back: SlitFace | Left: SlitFace | Right: SlitFace }
+BaseDeck   --> Translate(-0.15, 0, -0.15) Size(scope.x + 0.3, scope.y, scope.z + 0.3) Mat("Planks") I("Slab")
+DoorFace   --> Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, 0) Split(X) { ~1: Facing | 1.1: DoorBay | ~1: Facing }
+DoorBay    --> Split(Y) { 2.1: Door | ~1: Facing }
+Door       --> Split(Y) { ~1: Door_1 | 0.18: Lintel }
+Door_1     --> Extrude(0.12) Mat("Door") I("Door")
+Lintel     --> Extrude(Face + 0.04) Mat("Timber") I("Beam")
+// a face, its arrow slit with Level 2
+SlitFace   --> when(Level >= 2): Split(Y) { ~1: Facing | 1.0: SlitBand | min(1.0, scope.y * 0.3): Facing }
+             | else: Facing
+SlitBand   --> Split(X) { ~1: Facing | 0.2: Slit | ~1: Facing }
+Slit       --> Translate(0, 0, Face - 0.03) Extrude(0.05) Mat("Soot") I("BoxSlab")
+Facing     --> when(Age <= 1): StoneOf(0)
+             | else: StoneOf(1)
+StoneOf(k) --> when(rand() < (Wear - 0.5) * 1.6): Mat("Scorched") StoneAs(k)
+             | when(Culture == 2): Mat("WarmStone") StoneAs(k)
+             | when(max(Culture == 1, Age <= 1)): Mat("WallStone") StoneAs(k)
+             | else: Mat("CutStone") StoneAs(k)
+StoneAs(k) --> when(k == 0): I("WallRough")
+             | when(k == 1): I("WallCut")
+             | when(k == 2): I("BoxSlab")
+             | else: I("Merlon")
+
+// ── The stone tower (Guild): a shaft with a door and slits, a walk, merlons round it; a timber hoarding built out
+// over its front (all round with Level 1) under the parapet; flags
+StoneTower --> Extrude(8.6 + 0.16 + MerlonH + 3.0) Split(Y) { 8.6: TowerMass | 0.16: TowerWalk | MerlonH: Merlons | 3.0: TopFlag }
+TowerMass  --> Split(X) { Face: NIL | ~1: TowerMassX | Face: NIL }
+TowerMassX --> Split(Z) { Face: NIL | ~1: TowerCore | Face: NIL }
+TowerCore  --> Comp(Faces) { Front: TowerFace(0) | Back: TowerFace(1) | Left: TowerFace(1) | Right: TowerFace(1) }
+// (the front widened over the corners)
+TowerFace(f) --> when(f == 0): Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, 0) Split(Y) { 3.0: DoorFace_1 | ~1: Facing | 1.9: Hoarding(0) }
+               | else: Split(Y) { 3.0: SlitFace | ~1: SlitFace | 1.9: Hoarding(1) }
+DoorFace_1 --> Split(X) { ~1: Facing | 1.1: DoorBay | ~1: Facing }
+// a hoarding: a gallery of planks 0.6 m out from the face, on joists, a pent roof; or the face (no hoarding there)
+Hoarding(f) --> when(max(f == 0, Level >= 1)): Split(Y) { 0.2: Facing | 1.5: Gallery | ~1: Facing }
+              | else: Facing
+Gallery    --> Split(Y) { ~1: GalleryWall | 0.001: GalleryRoof }
+GalleryWall --> Translate(-0.6, 0, 0.5) Size(scope.x + 1.2, scope.y, 0) Extrude(0.1) GalleryBoards
+GalleryBoards --> when(rand() < (Wear - 0.5) * 1.4): Mat("Charred") I("Planks")
+                | else: Mat("Planks") I("Planks")
+GalleryRoof --> Translate(-0.65, 0, 0) Size(scope.x + 1.3, 0, 0.8) Rotate(0.966, 0.259, 0, 0) Extrude(0.08) GalleryCover
+GalleryCover --> when(max(Culture == 1, Wealth < 0.3)): Mat("Shingle") I("BoxSlab")
+               | else: Mat("Tile") I("BoxSlab")
+TowerWalk  --> StoneOf(2)
+Merlons    --> Split(X) { MerlonW: MerlonEnd | ~1: MerlonMid | MerlonW: MerlonEnd }
+MerlonEnd  --> Repeat(Z, 0.8) { MerlonCell }
+MerlonMid  --> Split(Z) { MerlonW: MerlonRowX | ~1: NIL | MerlonW: MerlonRowX }
+MerlonRowX --> Repeat(X, 0.8) { MerlonCellX }
+MerlonCell --> Split(Z) { ~1: Merlon | 0.35: NIL }
+MerlonCellX --> Split(X) { 0.35: NIL | ~1: Merlon }
+Merlon     --> when(rand() < Wear - 0.3): NIL
+             | else: StoneOf(3)
+// a flag from the middle of the top: a pole, the cloth toward +Z
+TopFlag    --> Split(X) { ~1: NIL | 0.12: TopFlagZ | ~1: NIL }
+TopFlagZ   --> Split(Z) { ~1: NIL | 0.12: TopFlagPole | ~1: NIL }
+TopFlagPole --> Translate(0, -MerlonH, 0) Size(scope.x, scope.y + MerlonH, scope.z) FlagZ(scope.z)
+FlagZ(p)   --> Size(scope.x, scope.y, p + 1.3) Split(Z) { p: Pole | ~1: FlagCloth }
+Pole       --> Mat("Timber") I("Pole")
+FlagCloth  --> Split(Y) { ~1: NIL | 0.85: FlagCloth_1 | 0.1: NIL }
+FlagCloth_1 --> Split(X) { ~1: NIL | 0.04: Cloth | ~1: NIL }
+Cloth      --> when(rand() < (Wear - 0.6) * 2): Split(Z) { ~1: Cloth_1 | ~1: NIL }
+             | else: Mat("Banner") I("BoxFlag")
+Cloth_1    --> Mat("Banner") I("BoxFlag")
+
+// ── The round tower (Crown): a plinth, the drum (glazed windows high up, slits with Level 2), a corbelled ring, the
+// cone (a hoarding ring under it with Level 1), a gilded finial and a flag
+RoundTower --> Extrude(0.7 + 0.001 + 3.4 + 0.001 + 0.3 + 6.6 + 0.5 + 5.4 + 3.0) Split(Y) { 0.7: Plinth | 0.001: DrumFoot | 3.4: DrumBody | 0.001: DrumBannerAt | 0.3: DrumRing | 6.6: Drum | 0.5: Corbel | 5.4: Cone | 3.0: ConeTop }
+DrumBannerAt --> Comp(Faces) { Front: DrumBanner }
+Plinth     --> Translate(-0.2, 0, -0.2) Size(scope.x + 0.4, scope.y, scope.z + 0.4) Split(Z) { 0.001: PlinthStep | ~1: StoneOfRound(0) }
+PlinthStep --> Translate(scope.x / 2 - 0.7, 0, -0.6) Size(1.4, scope.y * 0.5, 0.6) StoneOf(2)
+// the door at the drum's foot (on its front, from the sliver's front face), a banner over it
+DrumFoot   --> Comp(Faces) { Front: DrumDoor }
+DrumDoor   --> Translate(scope.x / 2 - 0.55, 0, -0.38) Size(1.1, 2.2, 0) Extrude(0.12) Mat("Door") I("Door")
+DrumRing   --> Translate(0.15, 0, 0.15) Size(scope.x - 0.3, scope.y, scope.z - 0.3) StoneOfRound(1)
+DrumBanner --> Translate(scope.x / 2 - 0.5, -1.15, -0.36) Size(1.0, 1.05, 0) Extrude(0.04) Cloth
+// (the openings: boxes at the drum's four sides, placed from a sliver's side faces: the drum is 0.3 m in from them)
+Drum       --> when(Level >= 2): Split(Y) { 4.5: DrumBody | 0.001: DrumSlits | ~1: DrumBody | 0.001: DrumOpenings }
+             | else: Split(Y) { ~1: DrumBody | 0.001: DrumOpenings }
+DrumBody   --> Translate(0.3, 0, 0.3) Size(scope.x - 0.6, scope.y, scope.z - 0.6) StoneOfRound(1)
+DrumOpenings --> Comp(Faces) { Side: DrumWindow }
+DrumWindow --> Translate(scope.x / 2 - 0.3, -2.2, -0.36) Size(0.6, 1.3, 0) Extrude(0.12) Mat("Glass") I("BoxSlab")
+DrumSlits  --> Comp(Faces) { Side: DrumSlit }
+DrumSlit   --> Translate(scope.x / 2 - 0.1, 0, -0.34) Size(0.2, 1.0, 0) Extrude(0.08) Mat("Soot") I("BoxSlab")
+Corbel     --> Translate(-0.25, 0, -0.25) Size(scope.x + 0.5, scope.y, scope.z + 0.5) StoneOfRound(2)
+Cone       --> when(Level >= 1): Split(Y) { 1.1: ConeHoard | ~1: ConeRoof }
+             | else: ConeRoof
+ConeHoard  --> Translate(-0.15, 0, -0.15) Size(scope.x + 0.3, scope.y, scope.z + 0.3) Mat("Planks") I("Drum")
+ConeRoof   --> Translate(-0.4, 0, -0.4) Size(scope.x + 0.8, scope.y, scope.z + 0.8) ConeCover
+ConeCover  --> when(rand() < (Wear - 0.6) * 2.5): Mat("Charred") I("Cone")
+             | when(Culture == 2): Mat("Tile") I("Cone")
+             | else: Mat("Slate") I("Cone")
+ConeTop    --> Split(X) { ~1: NIL | 0.2: ConeTopZ | ~1: NIL }
+ConeTopZ   --> Split(Z) { ~1: NIL | 0.2: ConeTopV | ~1: NIL }
+ConeTopV   --> Translate(0, -0.5, 0) Size(scope.x, scope.y + 0.5, scope.z) Split(Y) { 0.9: FinialSpike | ~1: FinialPole }
+FinialSpike --> when(Wealth > 0.25): Mat("Gold") I("Spike")
+              | else: Mat("Iron") I("Spike")
+FinialPole --> Translate(0.07, 0, 0.07) Size(0.06, scope.y, 0.06) FlagZ(0.06)
+StoneOfRound(k) --> when(k == 0): StoneOf(2)
+                  | when(Culture == 2): Mat("WarmStone") I("Drum")
+                  | when(Culture == 1): Mat("WallStone") I("Drum")
+                  | else: Mat("CutStone") I("Drum")
+
+// ── Roofs: a pyramid (h its rise, o the overhang): thatch (turf in the north) in the Hearth age, tile (shingles in
+// the north) after; missing cover with wear
+RoofOf(h, o) --> Split(Y) { 0.01: RoofForm(h, o) | ~1: Finial(h) }
+RoofForm(h, o) --> Roof(Pyramid, height=h, overhang=o) { Slope: Cover }
+Cover      --> when(rand() < (Wear - 0.5) * 1.2): Mat("Charred") I("Rafters")
+             | when(Age == 0 && Culture == 1): Mat("Turf") I("Turf")
+             | when(Age == 0 && rand() < Wear * 0.8): Mat("ThatchOld") I("Thatch")
+             | when(Age == 0): Mat("Thatch") I("Thatch")
+             | when(Culture == 1): Mat("Shingle") I("Shingles")
+             | else: Mat("Tile") I("Tiles")
+Finial(h)  --> Translate(scope.x / 2 - 0.07, h - 0.3, scope.z / 2 - 0.07) Size(0.14, 0, 0.14) Extrude(2.8) FlagZ(0.14)

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gablecrown: Ages of the Emberfold</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+
+    </script>
+    <style id="example-style">
+        :root {
+            --paper: #f2e8d2; --paper2: #e6d8b8; --ink: #2a241c; --ink2: #5a4e3e; --accent: #b4562a; --good: #3f8a46; --bad: #b83a2a;
+            --panel: rgba(242, 232, 210, 0.94); --edge: #8a7556;
+            font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+        }
+        html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #1b2233; }
+        #mcanvas { touch-action: none; display: block; }
+        body { user-select: none; -webkit-user-select: none; color: var(--ink); }
+        svg { vertical-align: -0.15em; }
+        button { font: inherit; color: inherit; cursor: pointer; }
+
+        #gc-loading { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column;
+            background: radial-gradient(ellipse at center, rgba(30, 36, 50, 0.6), rgba(10, 12, 18, 0.92)); color: var(--paper); pointer-events: none; }
+        #gc-loading h1 { font-size: 44px; letter-spacing: 0.12em; font-variant: small-caps; margin: 0; font-weight: 600; }
+        #gc-loading p { opacity: 0.8; font-style: italic; }
+
+        /* ── The menus */
+        #gc-menu { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(12, 14, 20, 0.35); }
+        #gc-menu.title { background: linear-gradient(180deg, rgba(10, 12, 20, 0.05), rgba(10, 12, 20, 0.45)); justify-content: flex-start; padding-left: 6vw; }
+        #gc-menu .card { background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; padding: 26px 30px; max-width: min(720px, 92vw); max-height: 88vh; overflow: auto;
+            box-shadow: 0 0 0 4px rgba(242, 232, 210, 0.35), 0 18px 50px rgba(0, 0, 0, 0.35); }
+        #gc-menu.title .card { background: rgba(242, 232, 210, 0.88); max-width: 380px; }
+        #gc-menu h1.logo { font-size: 46px; margin: 0; letter-spacing: 0.08em; font-variant: small-caps; font-weight: 600; color: var(--ink); line-height: 1; }
+        #gc-menu .sub { margin: 6px 0 18px; font-style: italic; color: var(--accent); letter-spacing: 0.05em; }
+        #gc-menu h2 { font-variant: small-caps; letter-spacing: 0.06em; margin: 0 0 14px; font-weight: 600; }
+        #gc-menu h2.won { color: var(--good); font-size: 34px; } #gc-menu h2.lost { color: var(--bad); font-size: 34px; }
+        #gc-menu .col { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+        #gc-menu .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+        #gc-menu button { background: var(--paper2); border: 1px solid var(--edge); border-radius: 4px; padding: 9px 16px; text-align: left; transition: background .12s, transform .08s; }
+        #gc-menu button:hover:not([disabled]) { background: #fff6e2; transform: translateX(2px); }
+        #gc-menu button[disabled] { opacity: 0.45; cursor: default; }
+        #gc-menu button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+        #gc-menu button small { display: block; opacity: 0.7; font-size: 12px; }
+        #gc-menu .folks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+        #gc-menu .folk { display: flex; flex-direction: column; gap: 4px; min-height: 92px; }
+        #gc-menu .folk span { font-size: 12.5px; color: var(--ink2); line-height: 1.35; }
+        #gc-menu .folk.on { background: #fff6e2; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+        #gc-menu .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+        #gc-menu label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); }
+        #gc-menu label.chk { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
+        #gc-menu select, #gc-menu input[type=number], #gc-menu input[type=text] { font: inherit; padding: 6px 8px; border: 1px solid var(--edge); border-radius: 4px; background: #fffaf0; color: var(--ink); }
+        #gc-menu .dim { color: var(--ink2); } #gc-menu .small { font-size: 12.5px; }
+        #gc-menu .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; background: var(--c); vertical-align: -1px; }
+        #gc-menu .help p { line-height: 1.5; margin: 6px 0 10px; } #gc-menu .help table { border-collapse: collapse; font-size: 13.5px; }
+        #gc-menu .help td { padding: 4px 10px 4px 0; vertical-align: top; } #gc-menu .help td:first-child { font-weight: 600; white-space: nowrap; }
+        #gc-menu .chart { width: 100%; height: 150px; background: #fffaf0; border: 1px solid var(--edge); border-radius: 4px; margin: 6px 0 12px; }
+        #gc-menu table.stats { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        #gc-menu table.stats td, #gc-menu table.stats th { padding: 4px 8px; border-bottom: 1px solid rgba(138, 117, 86, 0.3); text-align: right; }
+        #gc-menu table.stats td:first-child { text-align: left; color: var(--ink2); }
+        #gc-menu a { color: var(--accent); }
+
+        /* ── The HUD */
+        #gc-hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; font-size: 14px; }
+        #gc-hud > * { pointer-events: auto; }
+        #gc-top { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; padding: 5px 8px; white-space: nowrap;
+            background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.22); }
+        #gc-top > span { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-right: 1px solid rgba(138, 117, 86, 0.35); }
+        #gc-top > span svg { font-size: 18px; color: var(--ink2); }
+        #gc-top b { font-variant-numeric: tabular-nums; min-width: 2.4em; }
+        #gc-top .short b { color: var(--bad); }
+        #gc-top .age b { min-width: auto; font-variant: small-caps; letter-spacing: 0.04em; }
+        #gc-top .bar { display: inline-block; width: 60px; height: 6px; background: rgba(0, 0, 0, 0.12); border-radius: 3px; overflow: hidden; }
+        #gc-top .bar i { display: block; height: 100%; background: var(--accent); }
+        #gc-top .speed button, #gc-top .menu { background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 6px; }
+        #gc-top .speed button:hover, #gc-top .menu:hover { border-color: var(--edge); background: #fff6e2; }
+        #gc-top .speed b { min-width: 3.2em; text-align: center; }
+        #gc-idle { position: absolute; left: 12px; bottom: 232px; display: flex; align-items: center; gap: 6px; font-size: 20px; padding: 6px 10px;
+            background: var(--panel); border: 1.5px solid var(--accent); border-radius: 6px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2); }
+        #gc-idle b { font-size: 15px; }
+        #gc-boxbtn { position: absolute; left: 86px; bottom: 232px; font-size: 20px; padding: 6px 9px; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; display: none; }
+        #gc-boxbtn.on { border-color: var(--accent); background: #fff6e2; }
+        @media (pointer: coarse) { #gc-boxbtn { display: block; } } #gc-idle.none { border-color: var(--edge); opacity: 0.7; }
+        #gc-notices { position: absolute; top: 58px; left: 12px; display: flex; flex-direction: column; gap: 5px; max-width: 420px; pointer-events: none; }
+        #gc-notices .notice { pointer-events: auto; background: var(--panel); border-left: 4px solid var(--ink2); padding: 6px 12px; border-radius: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+            animation: gcIn .25s ease-out; transition: opacity .9s; }
+        #gc-notices .notice.alert { border-color: var(--bad); font-weight: 600; } #gc-notices .notice.good { border-color: var(--good); }
+        #gc-notices .notice.go { cursor: pointer; } #gc-notices .notice.fade { opacity: 0; }
+        @keyframes gcIn { from { transform: translateX(-12px); opacity: 0 } to { transform: none; opacity: 1 } }
+        #gc-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 216px; display: flex; gap: 8px; padding: 8px; box-sizing: border-box; align-items: flex-end; pointer-events: none; }
+        #gc-bottom > * { pointer-events: auto; }
+        #gc-mapbox { width: 200px; height: 200px; flex: none; border: 2px solid var(--edge); border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 3px var(--panel), 0 4px 14px rgba(0, 0, 0, 0.3); background: #000; }
+        #gc-minimap { width: 200px; height: 200px; display: block; cursor: crosshair; }
+        #gc-panel { flex: 1; max-width: 520px; min-height: 120px; max-height: 190px; overflow: hidden; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; padding: 10px 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); margin-left: auto; }
+        #gc-panel h3 { margin: 0 0 4px; font-variant: small-caps; letter-spacing: 0.04em; font-size: 17px; }
+        #gc-panel h3 small { font-variant: normal; font-weight: normal; color: var(--ink2); font-size: 13px; }
+        #gc-panel p { margin: 4px 0; line-height: 1.35; } #gc-panel .dim { color: var(--ink2); font-size: 13px; }
+        #gc-panel .one { display: flex; gap: 12px; } #gc-panel .big { font-size: 46px; color: var(--ink2); line-height: 1; }
+        #gc-panel .owner { font-variant: normal; font-size: 12px; padding: 1px 7px; border-radius: 9px; background: var(--c); color: #fff; vertical-align: 2px; }
+        #gc-panel .hp { display: inline-block; height: 5px; width: 54px; background: rgba(0, 0, 0, 0.14); border-radius: 3px; overflow: hidden; vertical-align: middle; }
+        #gc-panel .hp.big { width: 200px; height: 8px; margin-right: 6px; } #gc-panel .hp i { display: block; height: 100%; background: var(--good); }
+        #gc-panel .stats { display: flex; gap: 14px; flex-wrap: wrap; } #gc-panel .stats span { display: inline-flex; gap: 3px; align-items: center; }
+        #gc-panel .multi { display: flex; flex-wrap: wrap; gap: 6px; }
+        #gc-panel .grp { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 24px; padding: 4px 8px; background: var(--paper2); border: 1px solid var(--edge); border-radius: 4px; }
+        #gc-panel .grp b { font-size: 13px; }
+        #gc-panel .queue { display: flex; gap: 4px; margin-top: 6px; }
+        #gc-panel .q { position: relative; font-size: 22px; padding: 3px 5px; background: var(--paper2); border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
+        #gc-panel .q .prog { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(180, 86, 42, 0.35); pointer-events: none; }
+        #gc-actions { width: 296px; flex: none; display: grid; grid-template-columns: repeat(5, 52px); gap: 6px; padding: 8px; align-content: start; min-height: 120px;
+            background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); }
+        #gc-actions .act { position: relative; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; font-size: 28px; background: var(--paper2);
+            border: 1px solid var(--edge); border-radius: 5px; color: var(--ink); transition: background .1s, transform .06s; }
+        #gc-actions .act:hover { background: #fff6e2; } #gc-actions .act:active { transform: scale(0.95); }
+        #gc-actions .act.off { opacity: 0.42; } #gc-actions .act.on { box-shadow: inset 0 0 0 2px var(--accent); }
+        #gc-actions .k { position: absolute; right: 3px; bottom: 1px; font-size: 10px; font-family: system-ui, sans-serif; color: var(--ink2); }
+        #gc-actions .n { position: absolute; left: 3px; top: 1px; font-size: 11px; font-family: system-ui, sans-serif; background: var(--accent); color: #fff; border-radius: 6px; padding: 0 4px; }
+        #gc-tip { position: fixed; z-index: 30; display: none; width: 240px; background: var(--ink); color: var(--paper); border-radius: 5px; padding: 8px 11px; font-size: 13px; pointer-events: none;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+        #gc-tip p { margin: 4px 0 0; opacity: 0.85; line-height: 1.35; } #gc-tip .why { color: #ffb08a; opacity: 1; }
+        #gc-tip kbd { font-family: system-ui, sans-serif; font-size: 11px; border: 1px solid rgba(242, 232, 210, 0.5); border-radius: 3px; padding: 0 4px; }
+        .cost { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; } .cost.short { color: #e8664a; }
+        #gc-age { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 15; text-align: center; pointer-events: none; opacity: 0; color: var(--paper);
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7), 0 0 2px rgba(0, 0, 0, 0.9); }
+        #gc-age small { display: block; font-style: italic; letter-spacing: 0.2em; text-transform: uppercase; font-size: 13px; opacity: 0.85; }
+        #gc-age b { display: block; font-size: 54px; font-variant: small-caps; letter-spacing: 0.1em; font-weight: 600; line-height: 1.1; }
+        #gc-age span { display: block; font-size: 16px; font-style: italic; max-width: 560px; opacity: 0.9; }
+        #gc-age.show { animation: gcAge 5.5s ease-in-out forwards; }
+        @keyframes gcAge { 0% { opacity: 0; transform: translate(-50%, 12px) } 12% { opacity: 1; transform: translate(-50%, 0) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, -8px) } }
+        #gc-box { position: fixed; z-index: 9; display: none; border: 1.5px solid #fff8; background: rgba(255, 255, 255, 0.08); pointer-events: none; }
+        #gc-tutorial { position: fixed; z-index: 12; right: 14px; top: 58px; width: 300px; background: var(--panel); border: 1.5px solid var(--accent); border-radius: 6px; padding: 10px 14px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 14px; transition: box-shadow .3s; }
+        #gc-tutorial p { margin: 6px 0; line-height: 1.4; } #gc-tutorial.flash { box-shadow: 0 0 0 4px rgba(63, 138, 70, 0.6), 0 4px 16px rgba(0, 0, 0, 0.25); }
+        #gc-tutorial .skip { float: right; background: none; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 10px; font-size: 12px; }
+
+        @media (max-width: 900px), (max-height: 560px) {
+            #gc-bottom { height: 150px; } #gc-mapbox, #gc-minimap { width: 134px; height: 134px; }
+            #gc-panel { max-height: 134px; font-size: 12px; } #gc-panel .big { font-size: 32px; } #gc-panel .hp.big { width: 120px; }
+            #gc-actions { width: auto; grid-template-columns: repeat(5, 42px); } #gc-actions .act { width: 42px; height: 42px; font-size: 22px; }
+            #gc-top { font-size: 12px; top: 4px; } #gc-top > span { padding: 2px 5px; } #gc-idle, #gc-boxbtn { bottom: 160px; }
+            #gc-menu .folks, #gc-menu .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+<div id="gc-loading"><h1>Gablecrown</h1><p>Loading…</p></div>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts"></script>
+</body>
+</html>

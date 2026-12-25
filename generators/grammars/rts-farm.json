@@ -1,0 +1,347 @@
+{
+ "materials": {
+  "Fence": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#a89886",
+   "color": "#7a6a58",
+   "weather": {
+    "grime": 0.75,
+    "grimeHeight": 0.5,
+    "edges": 0.6,
+    "vary": 0.25
+   }
+  },
+  "Planks": {
+   "catalog": "poly-haven/weathered_planks",
+   "url": "https://files.threepipe.org/a/325781ded000932c/weathered_planks.pmat",
+   "scale": 2,
+   "rotate": 90,
+   "tint": "#a08468",
+   "color": "#6a5440",
+   "weather": {
+    "vary": 0.3
+   }
+  },
+  "Earth": {
+   "catalog": "poly-haven/dirt_floor",
+   "url": "https://files.threepipe.org/a/46cd4267c287a763/dirt_floor.pmat",
+   "scale": 2.07,
+   "color": "#7a6a55",
+   "tint": "#e0c8b0"
+  },
+  "Grass": {
+   "catalog": "poly-haven/sparse_grass",
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "scale": 2,
+   "color": "#6b7a45",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
+  },
+  "Tuft": {
+   "color": "#6f8a3e",
+   "roughness": 0.85
+  },
+  "TuftDry": {
+   "color": "#9a9a58",
+   "roughness": 0.9
+  },
+  "Water": {
+   "color": "#1c272a",
+   "roughness": 0.05
+  },
+  "Banner": {
+   "color": "#b8322a",
+   "roughness": 0.85
+  },
+  "Ashlar": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#f2e8d6",
+   "color": "#b8ac98",
+   "weather": {
+    "grime": 0.6,
+    "grimeHeight": 1.4,
+    "damp": 0.6,
+    "dampHeight": 0.4,
+    "vary": 0.25,
+    "edges": 0.5
+   }
+  },
+  "Hay": {
+   "catalog": "poly-haven/reed_roof_03",
+   "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat",
+   "scale": 2.5,
+   "rotate": 90,
+   "tint": "#f8e0a0",
+   "color": "#c0a060",
+   "weather": {
+    "vary": 0.3
+   }
+  },
+  "Shingle": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#8c7a66",
+   "color": "#5a4838",
+   "weather": {
+    "vary": 0.45,
+    "varyScale": 2,
+    "edges": 0.5
+   }
+  },
+  "Tile": {
+   "catalog": "poly-haven/clay_roof_tiles_02",
+   "url": "https://files.threepipe.org/a/c1b03343940563ec/clay_roof_tiles_02.pmat",
+   "scale": 2.5,
+   "rotate": 90,
+   "tint": "#e8b8a0",
+   "color": "#a8553a",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 3,
+    "edges": 0.3
+   }
+  },
+  "FieldStone": {
+   "catalog": "cgbookcase/cobblestone-wall-01",
+   "url": "https://files.threepipe.org/a/3cd9a16a748cc037/CobblestoneWall01.pmat",
+   "scale": 1.6,
+   "color": "#8a857c",
+   "weather": {
+    "grime": 0.6,
+    "grimeHeight": 0.6,
+    "damp": 0.7,
+    "dampHeight": 0.3,
+    "vary": 0.3
+   }
+  },
+  "Sack": {
+   "catalog": "poly-haven/clay_plaster",
+   "url": "https://files.threepipe.org/a/5235096494756647/clay_plaster.pmat",
+   "scale": 2,
+   "tint": "#d8c49c",
+   "color": "#b8a47c"
+  },
+  "CropGreen": {
+   "catalog": "poly-haven/sparse_grass",
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "scale": 1,
+   "tint": "#c8f090",
+   "color": "#5a8a32",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 3
+   }
+  },
+  "CropRipening": {
+   "catalog": "poly-haven/reed_roof_03",
+   "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat",
+   "scale": 1.2,
+   "rotate": 90,
+   "tint": "#c8d080",
+   "color": "#a0a048",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 3
+   }
+  },
+  "CropGold": {
+   "catalog": "poly-haven/reed_roof_03",
+   "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat",
+   "scale": 1.2,
+   "rotate": 90,
+   "tint": "#ffd88a",
+   "color": "#d0a848",
+   "weather": {
+    "vary": 0.3,
+    "varyScale": 3
+   }
+  },
+  "Ears": {
+   "color": "#e8c060",
+   "roughness": 0.85
+  },
+  "Burnt": {
+   "color": "#24201c",
+   "roughness": 0.95
+  },
+  "Tilled": {
+   "catalog": "poly-haven/dirt_floor",
+   "url": "https://files.threepipe.org/a/46cd4267c287a763/dirt_floor.pmat",
+   "scale": 2.07,
+   "tint": "#8a6c58",
+   "color": "#5a4636"
+  }
+ },
+ "pieces": {
+  "Wattle": {
+   "gen": "logs",
+   "depth": 0.07,
+   "radius": 0.03,
+   "axis": "x",
+   "jitter": 0.25,
+   "jitterLength": 0.02,
+   "segments": 5,
+   "variants": 1
+  },
+  "Rails": {
+   "gen": "frame",
+   "depth": 0.08,
+   "post": 0.1,
+   "beam": 0.08,
+   "spacing": 1.8,
+   "rails": 2,
+   "braces": "none",
+   "sill": 0,
+   "plate": 0,
+   "bevel": 0,
+   "segments": 1,
+   "jitter": 0.012,
+   "variants": 1
+  },
+  "FieldWall": {
+   "gen": "bevel",
+   "radius": 0.05,
+   "segments": 1,
+   "variants": 1
+  },
+  "WallTop": {
+   "gen": "bevel",
+   "radius": 0.06,
+   "segments": 2,
+   "variants": 1
+  },
+  "Coping": {
+   "gen": "bevel",
+   "radius": 0.03,
+   "segments": 1,
+   "variants": 1
+  },
+  "GatePost": {
+   "gen": "post",
+   "segments": 8,
+   "variants": 1
+  },
+  "Furrow": {
+   "gen": "bevel",
+   "radius": 0.06,
+   "segments": 1,
+   "variants": 1
+  },
+  "CropRow": {
+   "gen": "bevel",
+   "radius": 0.03,
+   "segments": 1,
+   "variants": 1
+  },
+  "Ear": {
+   "gen": "tuft",
+   "blades": 7,
+   "width": 0.07,
+   "lean": 0.25,
+   "variants": 1
+  },
+  "DitchBank": {
+   "gen": "bevel",
+   "radius": 0.04,
+   "segments": 1,
+   "variants": 1
+  },
+  "Pole": {
+   "gen": "post",
+   "segments": 6,
+   "variants": 1
+  },
+  "Rag": {
+   "gen": "bevel",
+   "radius": 0.01,
+   "segments": 1,
+   "variants": 1
+  },
+  "Head": {
+   "gen": "post",
+   "segments": 8,
+   "bulge": 0.4,
+   "variants": 1
+  },
+  "Stook": {
+   "gen": "post",
+   "segments": 8,
+   "taper": 0.8,
+   "bulge": 0.2,
+   "variants": 1
+  },
+  "Haystack": {
+   "gen": "post",
+   "segments": 20,
+   "taper": 0.75,
+   "bulge": 0.3,
+   "variants": 1
+  },
+  "Trough": {
+   "gen": "bevel",
+   "radius": 0.04,
+   "segments": 1,
+   "variants": 1
+  },
+  "Post": {
+   "gen": "bevel",
+   "radius": 0.02,
+   "segments": 1,
+   "variants": 1
+  },
+  "ShedBack": {
+   "gen": "planks",
+   "axis": "y",
+   "width": 0.16,
+   "gap": 0.006,
+   "bevel": 0,
+   "variants": 1
+  },
+  "ShedTiles": {
+   "gen": "tiles",
+   "depth": 0.09,
+   "width": 0.42,
+   "length": 0.55,
+   "overlap": 0.4,
+   "thickness": 0.035,
+   "gap": 0.006,
+   "bevel": 0,
+   "segments": 1,
+   "jitter": 0.006,
+   "variants": 1
+  },
+  "ShedShingles": {
+   "gen": "tiles",
+   "depth": 0.07,
+   "width": 0.34,
+   "length": 0.55,
+   "overlap": 0.5,
+   "thickness": 0.02,
+   "gap": 0.006,
+   "bevel": 0,
+   "jitter": 0.008,
+   "variants": 1
+  },
+  "Tuft": {
+   "gen": "tuft",
+   "blades": 14,
+   "lean": 0.55,
+   "variants": 1
+  },
+  "Rubble": {
+   "gen": "bevel",
+   "radius": 0.06,
+   "segments": 1,
+   "variants": 1
+  }
+ }
+}

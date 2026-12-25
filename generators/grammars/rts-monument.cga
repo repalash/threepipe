@@ -1,0 +1,183 @@
+// @label Lantern Spire
+// @doc Gablecrown's wonder on its 18 m lot: a stepped stone plinth with an obelisk at each corner and braziers on its top step, a slender tower of stages faced with cut stone (corner buttresses, a great door, tall glazed windows, long banners in the owner's colour), a lantern of glass between gilded posts at the top under a gilded or copper pyramid, a gilded finial and a flag. Level: its stages (0 two, about 27 m; 1 a third stage, about 32 m; 2 taller, pinnacles at the corners, about 35 m). Wealth: more gilding (cornices, posts, obelisk tips, pinnacles). Age: rough grey stone and copper below the Crown age, cut stone and gold in it. Wear: torn banners, broken panes, missing pinnacles, rubble
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures, cgbookcase and Physically Based (CC0)
+// @lot 18 x 18
+// @seed 1
+// @param width 13.5..36 step 0.5 "Width"
+// @param depth 13.5..36 step 0.5 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+const Slab = 0.03
+const Face = 0.2
+const Core = 18
+
+// ── The lot: a ground slab (paved from the Guild age), the spire on a core of 18 m (less on a small lot), meadow and
+// paving round it; rubble with wear
+Lot        --> Extrude(60) Split(Y) { Slab: Ground | ~1: Above }
+Ground     --> when(Age >= 2): Mat("Paving") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Site
+Site       --> Split(X) { ~1: Margin | min(Core, scope.x - 0.4): SiteX | ~1: Margin }
+SiteX      --> Split(Z) { ~1: Margin | min(Core, scope.z - 0.4): CoreArea | ~1: Margin }
+Margin     --> when(Age >= 2): NIL
+             | when(scope.x * scope.z > 150): Repeat(X, 8) { MarginCol }
+             | else: Meadow
+MarginCol  --> Repeat(Z, 8) { Meadow }
+Meadow     --> Extrude(0.01) Scatter(Top, floor(min(1000, scope.x * scope.z * Grass))) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 55% Size(0.32, 0.3, 0.32) Translate(-0.16, 0, -0.16) Mat("Tuft") I("Tuft")
+             | 45% Size(0.42, 0.38, 0.42) Translate(-0.21, 0, -0.21) Mat("TuftDry") I("Tuft")
+CoreArea   --> Extrude(60) Split(Y) { 0.002: Debris | ~1: CoreFlat }
+Debris     --> Scatter(Top, floor(max(0, Wear - 0.3) * scope.x * scope.z * 0.15)) { DebrisBit }
+DebrisBit  --> Rotate(1, 0, rand(-1, 1), 0) Size(0.5, 0.3, 0.4) Translate(-0.25, 0, -0.2) Mat("Scorched") I("Rubble")
+CoreFlat   --> Size(scope.x, 0, scope.z) Step1
+
+// ── The plinth: three steps; an obelisk at each corner of the lowest, a brazier at each corner of the top one
+Step1      --> Extrude(60) Split(Y) { 0.6: StepSlab | ~1: Step1Top }
+Step1Top   --> Size(scope.x, 0, scope.z) Split(X) { 1.6: Ring1(0) | ~1: Ring1Mid | 1.6: Ring1(1) }
+Ring1(s)   --> Split(Z) { 1.6: Obelisk | ~1: NIL | 1.6: Obelisk }
+Ring1Mid   --> Split(Z) { 1.6: NIL | ~1: Step2 | 1.6: NIL }
+Step2      --> Extrude(60) Split(Y) { 0.6: StepSlab | ~1: Step2Top }
+Step2Top   --> Size(scope.x, 0, scope.z) Split(X) { min(1.2, scope.x * 0.1): NIL | ~1: Step2Mid | min(1.2, scope.x * 0.1): NIL }
+Step2Mid   --> Split(Z) { min(1.2, scope.z * 0.1): NIL | ~1: Step3 | min(1.2, scope.z * 0.1): NIL }
+Step3      --> Extrude(60) Split(Y) { 0.7: StepSlab | ~1: Step3Top }
+Step3Top   --> Size(scope.x, 0, scope.z) Split(X) { 1.0: Ring3 | ~1: Ring3Mid | 1.0: Ring3 }
+Ring3      --> Split(Z) { 1.0: Brazier | ~1: NIL | 1.0: Brazier }
+Ring3Mid   --> Split(Z) { 1.0: NIL | ~1: TowerFoot | 1.0: NIL }
+StepSlab   --> StoneOf(2)
+TowerFoot  --> Split(X) { ~1: NIL | min(5.4, scope.x * 0.9): TowerFootZ | ~1: NIL }
+TowerFootZ --> Split(Z) { ~1: NIL | min(5.4, scope.z * 0.9): Tower | ~1: NIL }
+
+// an obelisk: a base block, a tapered shaft, a pyramidion (gilded for the richer, in the Crown age)
+Obelisk    --> Split(X) { ~1: NIL | 1.1: ObeliskZ | ~1: NIL }
+ObeliskZ   --> Split(Z) { ~1: NIL | 1.1: ObeliskV | ~1: NIL }
+ObeliskV   --> Extrude(6.6) Split(Y) { 0.9: ObeliskBase | ~1: ObeliskShaft | 0.55: ObeliskTip }
+ObeliskBase --> StoneOf(4)
+ObeliskShaft --> Translate(0.25, 0, 0.25) Size(scope.x - 0.5, scope.y, scope.z - 0.5) Taper(0.35) StoneOf(5)
+ObeliskTip --> Translate(0.355, 0, 0.355) Size(0.39, scope.y, 0.39) Taper(1) Gilt(5)
+// a brazier: a stone bowl on a short column, embers in it
+Brazier    --> Split(X) { ~1: NIL | 0.7: BrazierZ | ~1: NIL }
+BrazierZ   --> Split(Z) { ~1: NIL | 0.7: BrazierV | ~1: NIL }
+BrazierV   --> Extrude(1.3) Split(Y) { 0.8: BrazierFoot | 0.4: BrazierBowl | 0.1: BrazierFire }
+BrazierFoot --> Translate(0.17, 0, 0.17) Size(0.36, scope.y, 0.36) StoneOf(6)
+BrazierBowl --> Gilt(6)
+BrazierFire --> Translate(0.1, -0.08, 0.1) Size(0.5, scope.y, 0.5) Mat("Ember") I("BoxSlab")
+
+// ── The tower: stage A (a great door, banners), its cornice, stage B (tall windows), its cornice, stage C with
+// Level 1 (windows), the lantern, its roof; pinnacles over stage A's corners with Level 2
+Tower      --> when(Level >= 2): Extrude(10 + 0.5 + 8.4 + 0.4 + 4.5 + 0.35 + 3.6 + 0.02) Split(Y) { 10: StageA | 0.5: CorniceA | 8.4: StageB | 0.4: Cornice(0.25) | 4.5: StageC | 0.35: Cornice(0.6) | 3.6: Lantern(3.2) | 0.02: LanternRoof(3.2) }
+             | when(Level >= 1): Extrude(10 + 0.5 + 7.2 + 0.4 + 4.5 + 0.35 + 3.6 + 0.02) Split(Y) { 10: StageA | 0.5: CorniceA | 7.2: StageB | 0.4: Cornice(0.25) | 4.5: StageC | 0.35: Cornice(0.6) | 3.6: Lantern(3.2) | 0.02: LanternRoof(3.2) }
+             | else: Extrude(10 + 0.5 + 6.6 + 0.4 + 3.6 + 0.02) Split(Y) { 10: StageA | 0.5: CorniceA | 6.6: StageB | 0.4: Cornice(0.25) | 3.6: Lantern(3.6) | 0.02: LanternRoof(3.6) }
+// stage A: the full width, a buttress at each corner; its faces cut stone, the front's door, a banner on each
+StageA     --> Split(X) { 0.7: ButtressCol | ~1: StageAMid | 0.7: ButtressCol }
+ButtressCol --> Split(Z) { 0.7: Buttress | ~1: NIL | 0.7: Buttress }
+Buttress   --> Translate(-0.1, 0, -0.1) Size(scope.x + 0.2, scope.y, scope.z + 0.2) StoneOf(4)
+StageAMid  --> Split(Z) { 0.7: NIL | ~1: StageACore | 0.7: NIL }
+StageACore --> Comp(Faces) { Front: StageAFront | Back: StageAFace | Left: StageAFace | Right: StageAFace }
+StageAFront --> Translate(0.2, 0, 0) Size(scope.x + 0.6 - 0.2, scope.y, 0) Split(X) { ~1: Facing | 1.8: DoorCol | ~1: Facing }
+DoorCol    --> Split(Y) { 3.2: DoorBay | 0.3: DoorLintel | ~1: BannerCol }
+DoorBay    --> Split(X) { 0.15: DoorTrim | ~1: Door | 0.15: DoorTrim }
+Door       --> Extrude(0.1) Mat("Door") I("Door")
+DoorTrim   --> Extrude(Face + 0.05) Gilt(4)
+DoorLintel --> Extrude(Face + 0.06) Gilt(4)
+StageAFace --> Translate(0.2, 0, 0) Size(scope.x + 0.6 - 0.2, scope.y, 0) Split(X) { ~1: Facing | 1.5: BannerCol | ~1: Facing }
+BannerCol  --> Split(Y) { ~1: Facing | 0.001: BannerHang(min(5.8, scope.y * 0.9)) }
+BannerHang(h) --> Translate(0.05, -h, Face) Size(1.4, h - 0.7, 0) Extrude(0.04) Cloth
+CorniceA   --> Translate(-0.25, 0, -0.25) Size(scope.x + 0.5, scope.y, scope.z + 0.5) Split(Y) { ~1: CorniceSlab | 0.001: Pinnacles }
+CorniceSlab --> when(Wealth > 0.55): Gilt(2)
+              | else: StoneOf(2)
+// (pinnacles: a spike over each buttress, Level 2)
+Pinnacles  --> when(Level >= 2): Split(X) { 0.7: PinnacleCol | ~1: NIL | 0.7: PinnacleCol }
+             | else: NIL
+PinnacleCol --> Split(Z) { 0.7: Pinnacle | ~1: NIL | 0.7: Pinnacle }
+Pinnacle   --> when(rand() < (Wear - 0.4) * 1.5): NIL
+             | else: Translate(0.1, 0, 0.1) Size(0.5, 2.6, 0.5) Gilt(3)
+// stage B: 4.4 m, a tall glazed window in each face
+StageB     --> Translate(0.5, 0, 0.5) Size(scope.x - 1.0, scope.y, scope.z - 1.0) Split(X) { Face: NIL | ~1: StageBX | Face: NIL }
+StageBX    --> Split(Z) { Face: NIL | ~1: StageBCore | Face: NIL }
+StageBCore --> Comp(Faces) { Front: WinFace(1) | Back: WinFace(1) | Left: WinFace(1) | Right: WinFace(1) }
+// a face with its window (t: 1 tall, 2 short); widened over the corners
+WinFace(t) --> Translate(-Face, 0, 0) Size(scope.x + 2 * Face, scope.y, 0) Split(X) { ~1: Facing | min(0.9, scope.x * 0.3): WinCol(t) | ~1: Facing }
+WinCol(t)  --> when(t == 1): Split(Y) { ~1: Facing | min(3.2, scope.y * 0.5): Pane | min(1.2, scope.y * 0.2): Facing }
+             | else: Split(Y) { ~1: Facing | min(1.8, scope.y * 0.45): Pane | min(1.0, scope.y * 0.25): Facing }
+Pane       --> when(rand() < (Wear - 0.45) * 1.2): Extrude(0.1) Mat("Soot") I("BoxSlab")
+             | else: Extrude(0.1) Mat("Glass") I("BoxSlab")
+Cornice(w) --> Translate(0.5 - w / 2 + 0.1, 0, 0.5 - w / 2 + 0.1) Size(scope.x - 1.2 + w, scope.y, scope.z - 1.2 + w) CorniceSlab
+// stage C (Level 1): 3.6 m, a short window each face
+StageC     --> Translate(0.9, 0, 0.9) Size(scope.x - 1.8, scope.y, scope.z - 1.8) Split(X) { Face: NIL | ~1: StageCX | Face: NIL }
+StageCX    --> Split(Z) { Face: NIL | ~1: StageCCore | Face: NIL }
+StageCCore --> Comp(Faces) { Front: WinFace(2) | Back: WinFace(2) | Left: WinFace(2) | Right: WinFace(2) }
+
+// ── The lantern: a floor, a post at each corner (gilded, iron for the poorer), glass between them; the roof a
+// pyramid of gilded (copper below the Crown age) tiles, a gilded finial and a flag
+Lantern(w) --> Translate((scope.x - w) / 2, 0, (scope.z - w) / 2) Size(w, scope.y, w) Split(Y) { 0.2: LanternFloor | ~1: LanternCage | 0.2: LanternHead }
+LanternFloor --> Translate(-0.15, 0, -0.15) Size(scope.x + 0.3, scope.y, scope.z + 0.3) StoneOf(2)
+LanternHead --> Translate(-0.15, 0, -0.15) Size(scope.x + 0.3, scope.y, scope.z + 0.3) Gilt(2)
+LanternCage --> Split(X) { 0.3: CageCol(0) | ~1: CageMid | 0.3: CageCol(0) }
+CageCol(c) --> Split(Z) { 0.3: CagePost | ~1: CagePaneZ | 0.3: CagePost }
+CageMid    --> Split(Z) { 0.3: CagePaneX | ~1: LanternFlame | 0.3: CagePaneX }
+CagePost   --> Gilt(1)
+CagePaneZ  --> Split(X) { ~1: NIL | 0.08: LanternPane | ~1: NIL }
+CagePaneX  --> Split(Z) { ~1: NIL | 0.08: LanternPane | ~1: NIL }
+LanternPane --> when(rand() < (Wear - 0.4) * 1.2): NIL
+              | else: Mat("Glass") I("BoxSlab")
+LanternFlame --> Split(X) { ~1: NIL | 0.9: LanternFlame_1 | ~1: NIL }
+LanternFlame_1 --> Split(Z) { ~1: NIL | 0.9: LanternFlame_2 | ~1: NIL }
+LanternFlame_2 --> Split(Y) { 0.6: Gilt(6) | 0.9: Flame | ~1: NIL }
+Flame      --> Mat("Ember") I("BoxSlab")
+LanternRoof(w) --> Translate((scope.x - w) / 2 - 0.35, 0, (scope.z - w) / 2 - 0.35) Size(w + 0.7, scope.y, w + 0.7) Split(Y) { 0.01: LanternPyramid | ~1: Finial }
+LanternPyramid --> Roof(Pyramid, height=2.8, overhang=0) { Slope: RoofCover }
+RoofCover  --> when(Age >= 3 && Wealth > 0.2): Mat("Gold") I("MetalTiles")
+             | when(Age == 0): Mat("Shingle") I("Shingles")
+             | else: Mat("Copper") I("MetalTiles")
+Finial     --> Translate(scope.x / 2 - 0.15, 2.5, scope.z / 2 - 0.15) Size(0.3, 0, 0.3) Extrude(5.2) Split(Y) { 0.5: Gilt(6) | 1.8: Gilt(3) | ~1: FinialFlag }
+FinialFlag --> Translate(0.12, 0, 0.12) Size(0.06, scope.y, 0.06) FlagZ(0.06)
+// a flag on a pole (the scope): the cloth (2 by 1.2 m) toward +Z from its top
+FlagZ(p)   --> Size(scope.x, scope.y, p + 2.0) Split(Z) { p: Pole | ~1: FlagCloth }
+Pole       --> Mat("Iron") I("Pole")
+FlagCloth  --> Split(Y) { ~1: NIL | 1.2: FlagCloth_1 | 0.1: NIL }
+FlagCloth_1 --> Split(X) { ~1: NIL | 0.04: Cloth | ~1: NIL }
+Cloth      --> when(rand() < (Wear - 0.5) * 1.6): Split(Y) { ~1: NIL | ~1: Cloth_1 }
+             | else: Mat("Banner") I("BoxFlag")
+Cloth_1    --> Mat("Banner") I("BoxFlag")
+
+// ── Materials: the stone (k: 0 a facing's dressed courses, 2 a slab, 4 a block, 5 a tapered shaft, 6 a bowl's foot);
+// gilding (k: 1 a post, 2 a slab, 3 a spike, 4 a trim, 5 a pyramidion, 6 a bowl), gold for the richer in the Crown
+// age, else stone or iron
+Facing     --> StoneOf(0)
+StoneOf(k) --> when(k != 2 && rand() < (Wear - 0.5) * 1.6): Mat("Scorched") StoneAs(k)
+             | when(Culture == 2): Mat("WarmStone") StoneAs(k)
+             | when(Age <= 1): Mat("WallStone") StoneAs(k)
+             | else: Mat("CutStone") StoneAs(k)
+StoneAs(k) --> when(k == 0 && Age <= 1): I("WallRough")
+             | when(k == 0): I("WallCut")
+             | when(k == 2): I("Slab")
+             | when(k == 4): I("Block")
+             | when(k == 5): I("BoxObelisk")
+             | else: I("Column")
+Gilt(k)    --> when(Age >= 3 && Wealth > 0.2): Mat("Gold") GiltAs(k)
+             | when(max(k == 2, k == 4)): StoneOf(k)
+             | when(k == 5): StoneOf(5)
+             | else: Mat("Iron") GiltAs(k)
+GiltAs(k)  --> when(k == 1): I("Beam")
+             | when(k == 2): I("Slab")
+             | when(k == 3): I("Spike")
+             | when(k == 4): I("Beam")
+             | when(k == 5): I("BoxObelisk")
+             | else: I("Bowl")

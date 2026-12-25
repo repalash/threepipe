@@ -1,0 +1,237 @@
+# Gablecrown — design
+
+## Status
+
+**Pass 2 (milestones 1–5 in, first depth and feel pass)** — 2026-12-25
+
+Run: `npm run dev -- --host 0.0.0.0 --port 5179`, open `/examples/grammar-rts/` (the title over a live AI match; New
+game, or First match for the guide). Shortcuts: `?start=1&seed=7&size=128` starts a game at once; `?watch=1` a match
+of two AIs with the map shown; `?quality=low&ssao=0&shadows=0&lod=100` for a slow machine. `window.__game`: `start()`,
+`watch()`, `simulate(minutes)`, `autoplay()` (an AI plays for you), `speed(n)`, `pause()`, `reveal()`,
+`camera(x, z, dist)`, `save()/load()`, `perf()`, `summary()`, `screenOf(id)`. Grammar preview:
+`/examples/grammar-rts/preview/?g=rts-hall&vary=Age&values=0,1,2,3` (any module parameter in the query).
+
+What works (run headless in Chromium/SwiftShader and in Vitest; the look is unjudged on a GPU):
+- All 16 buildings are rts-* grammars (generators/grammars, contract in GRAMMARS.md), four ages each, Level, Wear,
+  Wealth, Culture, Stone (+ Growth for fields, links for walls); batched across buildings per map chunk; far chunks
+  drawn as coloured boxes of each piece's bounds (a 40-building town at 120 m: ~250 meshes drawn instead of ~1250);
+  foundations rise piece by piece with scaffolding; rebuilds (age, level, damage) rise again with a dust ring, nearest
+  the camera first; houses and yards face the hall; smoke, fire when damaged, windows lit at night, team banners.
+- Map (vale, highlands, fens), fair starts, fog of war on every material, lanes worn by traffic, minimap, day–night.
+- Units: Kenney Mini Characters instanced as rigid parts with baked clips, weapons, tools, loads; procedural horses,
+  deer, ram and caster; A*, formations, separation, archers stepping back from blades.
+- Economy, 4 ages, 22 techs, counters (tested at equal cost), shelter: the hall's horn sends Folk inside (they heal,
+  the hall shoots more), all-clear sends them back to work; market with moving prices.
+- Events: outlaw bands (a neutral player) come out of the wilds every six minutes from the tenth, at the edge farthest
+  from the towns, for the nearest outlying work; bigger as the game goes on (`outlaws: false` turns them off).
+- Placement shows the building itself as a translucent hologram (its grammar at your age), faced to the hall.
+- AI: economy split by age and goal, reserves for the next age, drop sites by the work, fields, houses ahead, the
+  age's buildings, counters to what it saw, towers, horn, defence and counterattack, raids on outlying work, waves
+  with siege that go for the hall, market trading. Hard beats Easy in 15–30 min; Normal vs Normal ends in 40–45 min (seeds 3, 9).
+- UI: top bar, selection panel, actions with hotkeys and tooltips, queues, notices, idle Folk, speed, age banner,
+  menus (title, new game, pause, save/load with autosave, settings, help, credits), end screen with chart, guide.
+- Audio: WebAudio synthesis (tools, combat, UI, horns, ambience by day and night).
+- Tests: tests/unit/grammar-rts (sim, match, and the grammar agents' civic, works, military): 234 pass;
+  tests/unit/grammar/grammar-modules.test.ts with the rts grammars: passes; e2e `npm run test:e2e -- --grep grammar-rts`
+  (after `npm run build-examples`): passes (boot, 6 simulated minutes, save and load, no console errors).
+
+Please check on the GPU: overall look (terrain, light, shadows, SSAO), the units' scale and weapons in hand (the
+rider's seat height), the far-LOD boxes vs the detailed chunks (pop-in at `lod`), frame rate in a 40-building town
+with 150 units, the age-up wave across the town.
+
+Measured (headless SwiftShader, 1300×760, low quality — not representative of a GPU): a 68-building Guild/Crown town
+with 95 units at the default zoom draws ~1700 meshes (1480 building pools near the view, 6 far chunks as boxes; 1250
+distinct piece meshes in the town) and ~3.5 M triangles; 18 fps in software GL; a tick ~1.6 ms (4 towns: ~0.6 ms per
+town-minute in Vitest). Builds: 5–20 ms warm per building, ~0.5–1 s for the first of each grammar (materials).
+
+Known issues / next:
+- **Draw calls** are the main performance risk on a laptop GPU: each building adds ~30 distinct piece meshes (the
+  grammars' pieces differ by type, size, seed variant), so a big town in detail is 1–2k draws, times the shadow and
+  SSAO passes. Lower "Detail distance" in Settings helps (far chunks are one draw each). The real fix is a
+  three.js BatchedMesh per material and chunk (one multi-draw for all pieces); it needs the fog and weathering
+  extensions to read `batchingMatrix`, and threepipe's G-buffer/SSAO path checked with batching — not done.
+- Weapons' grip angles are computed from the clips' arm poses; the rider's seat height and the horse's size are
+  eyeballed in software GL.
+- Normal vs Normal can trade evenly for long stretches (wins at 40–45 min).
+- The first build of each grammar waits for its catalog materials (a few seconds on a cold cache).
+
+---
+
+## The game in one paragraph
+
+*Gablecrown* is a real-time strategy and settlement game in the river valleys of the **Emberfold**, a land of fords,
+fens and stony uplands. Three folk arrive with a handful of settlers each and race through four ages — from huts of
+timber and thatch to crowned stone towns — gathering grain, timber, stone and ore, raising buildings that grow and
+change with their owner's age, wealth and fortunes, and fielding armies to burn the rival's Hearthhall or to keep
+a Lantern Spire burning until the valley acknowledges them. Every building is a shape grammar: none is a fixed model.
+A village is never built twice the same, and it visibly *grows*: houses gain storeys and tile roofs, the hall raises a
+bell turret and then a clock tower, battered buildings lose roof tiles and smoke, repaired ones mend.
+
+Original name, setting, folk, units, buildings, UI, text and sounds. The genre conventions (villagers, ages, a town
+centre, a counter triangle) are the genre's; nothing is copied from any one game.
+
+## The folk (factions) — the grammars' `Culture`
+
+| Folk | Culture | Look (grammar presets) | Bonus |
+| --- | --- | --- | --- |
+| **Meadowfolk of Ambry** | 0 lowland | timber frame and plaster, reed thatch, then clay tile | fields yield +15%; Homesteads cost 20% less wood |
+| **Fellmark Clans** | 1 northern | logs, rough stone, turf and shingle roofs, steep gables | wood gathering +15%; Hewers +15% health |
+| **Sunreach Leagues** | 2 southern | stone and warm ochre plaster, hipped tile roofs | stone and ore gathering +15%; Watchtowers +1 range; better market rates |
+
+The banner colour is the player's (eight team colours); every building flies it (the grammars' `Banner` material,
+swapped per player by the game).
+
+## Resources
+
+**Food** (berry thickets, deer herds, fish shoals at the shore, Fields), **Wood** (forests of treegen trees, felled
+one by one: a tree stands, falls, is cut down to a stump), **Stone** and **Ore** (outcrops of treegen rocks that shrink as
+they are quarried). Villagers carry up to 10 (Hand carts: 15) to the nearest drop site that takes it.
+
+## Ages
+
+| Age | Name | Advance cost | Time | Needs | Look |
+| --- | --- | --- | --- | --- | --- |
+| 0 | **Hearth Age** | — | — | — | timber, wattle, thatch and turf; low single storeys |
+| 1 | **Kiln Age** | 350 food, 50 wood | 50 s | 2 buildings of the Hearth Age (not houses, fields, walls) | stone plinths and ground floors, clay tile, brick |
+| 2 | **Guild Age** | 650 food, 200 ore | 80 s | 2 buildings of the Kiln Age | two storeys, glazed windows, chimneys, banners, ornament |
+| 3 | **Crown Age** | 800 food, 400 ore, 150 stone | 100 s | 2 buildings of the Guild Age | cut stone, slate and copper, turrets, gilded finials, flags |
+
+Advancing is researched at the Hearthhall. When it completes, every building of the player rebuilds in a wave from
+the Hearthhall outwards (a dust ring and scaffolding flash), so the town visibly steps into the new age.
+
+## Buildings — each a grammar module (generators/grammars/rts-*.cga)
+
+Tile = 2 m. Footprints in tiles; lots in metres. Every grammar takes the common attrs **Age** (0–3), **Level** (0–2),
+**Wear** (0–1), **Wealth** (0–1), **Culture** (0–2), **Stone** (0–1: local stone) and **Grass**; its lot is fixed per
+type (repeated buildings share their meshes: see Performance).
+
+| Building | Grammar | Tiles | Age | Cost | Does | Level from |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Hearthhall** | rts-hall | 8×8 | 0 | 300W 200S | trains Folk, takes every resource, advances ages, +5 pop | the age's research (Hand carts, Lantern watch) |
+| **Homestead** | rts-house | 5×5 | 0 | 30W | +5 population | prosperity: services nearby (Granary, Market, Well) and Wealth |
+| **Field** | rts-farm | 6×6 | 0 | 50W | 300 food, 2 farmers, reseeds for 40W | its Growth (crop) follows its food left; Level from the Granary's techs |
+| **Granary** | rts-granary | 5×5 | 0 | 100W | takes food; field techs | Heavy plough, Crop rotation |
+| **Sawpit** | rts-lumber | 5×5 | 0 | 100W | takes wood; wood techs | Felling axes, Two-man saw |
+| **Quarry Lodge** | rts-quarry | 5×5 | 0 | 100W | takes stone and ore; mining techs | Iron picks, Ore sluices |
+| **Muster Yard** | rts-barracks | 7×7 | 0 | 175W | trains Hewer, Pikeward | Drill, Veteran companies |
+| **Watchtower** | rts-tower | 3×3 | 0 | 50W 125S | shoots arrows, sight 12 | Hoardings, Arrow slits |
+| **Palisade / Wall** | rts-wall | 1×1 | 0 / 1 | 3W / 6S per tile | blocks; links to neighbours (attrs N E S W) | Age (palisade → stone) |
+| **Gate** | rts-gate | 3×1 | 1 | 30S | wall that lets its owner through | Age |
+| **Fletchery** | rts-range | 7×7 | 1 | 175W | trains Yewbow | Bodkin points |
+| **Forge** | rts-smithy | 5×5 | 1 | 150W | attack and armour techs | the techs researched (0–2) |
+| **Market** | rts-market | 7×7 | 1 | 175W | buy and sell (prices move) | trades made, Guild charter |
+| **Paddock** | rts-stable | 7×7 | 2 | 175W 50S | trains Outrider | Bloodlines |
+| **Siegeworks** | rts-workshop | 7×7 | 2 | 200W 100O | trains Gatebreaker, Stonecaster (Crown) | Counterweights |
+| **Lantern Spire** | rts-monument | 9×9 | 3 | 1000W 1000S 800O | wins when it stands lit for 8 minutes | its building progress (Level) |
+
+What drives the grammars' parameters (the building rebuilds when one changes; see *Rebuilds*):
+
+- **Age** — the owner's age: materials and forms (timber and thatch → stone and tile → glazing and ornament → cut stone, slate, turrets).
+- **Level** — the building's own upgrades (its techs), a house's prosperity, a field's tech: annexes, storeys, yard features.
+- **Wealth** — the owner's wealth: stockpile and income over the last minutes, in quarters (0, .25, .5, .75, 1).
+- **Wear** — a base wear by how long it stood, plus damage: missing roof cover, soot, broken timbers, rubble; repairs lower it; smoke at ≥ 0.5, fire at ≥ 0.75.
+- **Culture** — the owner's folk.
+- **Stone** — the share of stone outcrops within 14 tiles when it was placed (near a quarry walls are stone more likely; near forests timber).
+- **Growth** (Field) — its crop, from tilled earth to a ripe field and back down as it is harvested.
+- **Grass** — fewer tufts in a busy town (occupancy), lower at low graphics quality.
+
+## Units
+
+Kenney's *Mini Characters* (CC0, animated: idle, walk, sprint, attack, pick-up, interact, die, sit) with Kenney's
+weapons, drawn as instanced rigid parts (see Performance); horses, deer and siege engines are procedural.
+
+| Unit | From | Age | Cost | HP | Attack | Armour m/p | Range | Speed | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Folk** | Hearthhall | 0 | 50F | 25 | 3 | 0/0 | melee | 1.0 | gathers, builds, repairs |
+| **Pathfinder** | start | 0 | — | 60 | 3 | 0/2 | melee | 1.9 | scout, sight 11 |
+| **Hewer** | Muster Yard | 0 | 55F 20O | 55 | 8 | 1/0 | melee | 1.0 | +4 vs buildings, +3 vs infantry |
+| **Pikeward** | Muster Yard | 1 | 35F 25W | 50 | 4 | 0/1 | melee | 1.0 | ×3 vs cavalry |
+| **Yewbow** | Fletchery | 1 | 25W 45O | 35 | 5 | 0/0 | 5 | 1.0 | +3 vs infantry; weak vs cavalry |
+| **Outrider** | Paddock | 2 | 80F 70O | 110 | 9 | 2/2 | melee | 1.6 | +6 vs ranged and siege |
+| **Gatebreaker** | Siegeworks | 2 | 160W 75O | 180 | 40 | 0/150 | melee | 0.6 | buildings only |
+| **Stonecaster** | Siegeworks | 3 | 200W 135O | 70 | 30 | 0/4 | 9 (min 3) | 0.6 | splash, ×2 vs buildings |
+
+Counters: **Pikeward › Outrider › Yewbow › Hewer › Pikeward**; Gatebreakers break buildings and lose to anything
+with a blade; Outriders run down siege. Damage = max(1, attack − armour) × the bonus, per hit; rates 1.5–4 s.
+
+## Technologies
+
+Researched in buildings (one at a time each, a queue of 5): Hand carts (Hearthhall), Lantern watch (+2 sight),
+Heavy plough, Crop rotation (Granary), Felling axes, Two-man saw (Sawpit), Iron picks, Ore sluices (Quarry Lodge),
+Tempered blades I–II (+1 melee each), Bodkin points I–II (+1 ranged each), Quilted mail / Plate (+1/+1 armour each)
+(Forge), Drill (Muster Yard: −25% training time), Hoardings (Watchtower: +40% health, +1 arrow), Bloodlines
+(Paddock: +20 health), Counterweights (Siegeworks: +25% siege attack), Guild charter (Market: better rates).
+
+## AI
+
+A rule-based player (ai.ts) that sees only what its units see (and the map it has explored), issuing the same
+commands as the player:
+
+- **Economy** — a target split of villagers per resource by age (food heavy early, ore later) with a villager target
+  that grows to 30–60 by difficulty; idle villagers get work; drop sites placed near the resource they serve.
+- **Build order** — houses ahead of the population cap, fields when berries and deer run out, a Sawpit and Quarry Lodge
+  by the nearest forest and outcrop, a Muster Yard early, advancing as soon as it can afford it with its required
+  buildings, then the age's military buildings, Forge techs, Watchtowers at the edge facing the enemy.
+- **Defence** — any attack on its buildings or villagers pulls its army home and (Hard) garrisons villagers at the hall.
+- **Attacks** — waves from minute 6–12 by difficulty, growing; a wave waits for its army to gather, marches on the
+  nearest enemy building it knows (scouting first if it knows none), retreats under 30% strength.
+- **Difficulty** — Easy (slower gathering ×0.8, small late waves, no micro), Normal, Hard (×1.15 gathering, earlier and
+  larger waves, focused fire, rebuilds); Hard sees the whole map.
+
+## Winning
+
+**Conquest** — destroy every enemy Hearthhall and their last villager-training building (the default), or
+**Lantern** — keep a lit Lantern Spire standing for 8 minutes. A match is about 20–40 minutes at normal speed.
+
+## Map
+
+Procedural from a seed (sim/map.ts): a height field (fbm), lakes and a river with fords, stony uplands (outcrops of
+stone and ore), forests (noise with clearings), berry thickets and deer herds, fish at shores. Sizes 96, 128, 160
+tiles (192–320 m) for 2–4 players. Starts on a ring around the centre, each with the same resources nearby (two
+forests, berries, a herd, a stone and an ore outcrop within reach); every start reaches every other (fords cut).
+Fog of war per player (unexplored black, explored dimmed with buildings remembered, visible); day and night (a 12
+minute cycle: windows glow at night, the sun swings round).
+
+## Controls and UI
+
+RTS camera (pan by edge, drag (middle/space) or WASD/arrows, rotate Q/E or right-drag with Alt, zoom wheel or pinch,
+bounds), box select, click and shift-click, double-click for all of a type on screen, right-click to move, gather,
+attack, build, repair; control groups Ctrl+1–9 (1–9 selects, twice centres); hotkeys (B build menu, H hall, period
+idle villager, Delete, S stop, F1 help); a ghost preview for placement (green / red, R to rotate, shift to queue
+walls by dragging), a HUD (resources, population, age, idle villagers, clock), selection panel with stats and actions,
+research queues, notifications ("Your village is under attack", age reached), a minimap (click and drag to move,
+right-click to order), main menu (map size, difficulty, AI count, folk, seed), pause, game speed (0.5–4×), save and
+load (localStorage, three slots + autosave), end screens with stats graphs, a first-match tutorial in steps, settings
+(graphics quality: shadows, SSAO, LOD distance, render scale; audio volumes). Touch: one finger pans, tap selects, long
+press commands, two fingers zoom and rotate.
+
+## Audio
+
+WebAudio only (audio.ts): chopping, mining, building hammers, sword clashes, bow twangs, arrow hits, collapses,
+UI clicks, horns for alerts and age-ups; a soft ambient bed (wind and birds by day, crickets at night). No samples.
+
+## Architecture
+
+- `sim/` — the simulation, plain TypeScript, no three.js and no DOM (it runs in Vitest and headless): fixed 10 Hz
+  ticks, a seeded RNG, typed-array grids. `defs.ts` (data), `map.ts`, `path.ts` (A* on the tile grid with a binary heap,
+  line-of-sight smoothing, a cached flow field for group moves), `world.ts` (entities, commands, systems), `ai.ts`,
+  `save.ts`. The game runs any number of ticks per frame (speed), and `window.__game.simulate(minutes)` runs them flat out.
+- `view/` — three.js on threepipe: terrain, water, resources, buildings (grammar modules through RuntimeGeneratorPlugin,
+  batched), units (instanced rigid parts), effects, selection, fog.
+- `ui/` — DOM HUD, panels, minimap (2D canvas), menus.
+- `audio.ts`.
+
+## Performance plan
+
+- **Batching** — a building's grammar is built by its module (RuntimeGeneratorPlugin); the game takes the built
+  InstancedMeshes apart and puts their instances into shared pools, one InstancedMesh per (geometry, material, chunk of
+  the map), so repeated pieces across all buildings draw once per chunk. Fixed lots per type make houses share
+  almost all their piece meshes (generated pieces are cached by size).
+- **LOD** — chunks near the camera draw the detailed pools; far chunks a coarse version of each building (the same
+  grammar derived in a worker into plain bevelled boxes and colours, as the grammar explorer does), and units far
+  away skip animation.
+- **Rebuilds** — a queue, at most one build per ~120 ms (≈ 10–75 ms each), nearest the camera first, off-screen ones
+  later; parameters quantised (Wealth and Wear in quarters) so they don't rebuild for small changes.
+- **Units** — Kenney's characters are rigidly skinned (one bone a vertex): split into parts, each part an InstancedMesh
+  for all units of a model, the clips baked to bone matrices, so 200 units are ~50 draw calls.
+- **Nature** — treegen trees and rocks at their lowest LOD, instanced per chunk.

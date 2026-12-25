@@ -1,0 +1,2017 @@
+// The simulation of a match: players, units, buildings, resources and projectiles on a tile grid, stepped at a fixed
+// TICK_RATE. Plain TypeScript (no three.js, no DOM): the page, the AI and the tests drive it through `command` and
+// `step`, and read its state and its `events`. Deterministic for its options (a seeded RNG, entities in id order).
+
+import {
+    AGES, BUILDINGS, type BuildingType, CARRY, type Cost, DT, FARM_FOOD, FARM_WORKERS, FOLK, type FolkId, GATHER_RATE, MAX_POP,
+    NODE_AMOUNT, NODE_RES, type NodeType, type Res, RESOURCES, START_RESOURCES, type Target, TECHS, type TechId, TEAM_COLOURS, TICK_RATE, TILE,
+    UNITS, type UnitType,
+} from './defs.js'
+import {flatten, type GameMap, generateMap, Ground, heightAt, type MapKind} from './map.js'
+import {BLOCK_BUILDING, BLOCK_NODE, BLOCK_TERRAIN, PathGrid} from './path.js'
+import {Rng} from './rng.js'
+
+export type AiLevel = 'easy' | 'normal' | 'hard'
+export type Victory = 'conquest' | 'lantern'
+
+export interface PlayerOptions {name: string, folk: FolkId, ai?: AiLevel | null, colour?: number, team?: number}
+export interface GameOptions {
+    seed: number
+    size: number
+    kind?: MapKind
+    players: PlayerOptions[]
+    victory?: Victory
+    /** seconds a lit Lantern Spire must stand (default 480) */
+    lanternTime?: number
+    /** everyone starts with this much more (a quick test) */
+    bonusResources?: number
+    revealMap?: boolean
+    /** outlaw bands that raid the settlements from the wilds (default on) */
+    outlaws?: boolean
+}
+
+export interface Stats {
+    gathered: Record<Res, number>, trained: number, lost: number, killed: number, built: number, razed: number, techs: number
+    /** every 30 s: game time, population, military, villagers, the score */
+    history: {t: number, pop: number, mil: number, vil: number, score: number}[]
+}
+
+export interface Player {
+    id: number
+    name: string
+    folk: FolkId
+    colour: number
+    team: number
+    ai: AiLevel | null
+    res: Record<Res, number>
+    age: number
+    techs: Partial<Record<TechId, true>>
+    pop: number
+    popCap: number
+    alive: boolean
+    defeatedAt?: number
+    /** game time the last Hearthhall fell (a new one must rise within 120 s) */
+    hallLostAt?: number
+    explored: Uint8Array
+    visible: Uint8Array
+    stats: Stats
+    /** 0..1 in quarters: the stockpile and income (the grammars' Wealth) */
+    wealth: number
+    /** income of the last minute */
+    income: number
+    lastAttacked: number
+    lastAttackAt?: [number, number]
+    /** reseed fields by themselves when they run out */
+    autoReseed: boolean
+    /** the outlaws of the wilds: no town, not in the running, everyone's enemy */
+    neutral?: boolean
+}
+
+export type OrderKind = 'move' | 'gather' | 'build' | 'attack' | 'drop' | 'garrison'
+export interface Order {
+    kind: OrderKind
+    x?: number
+    z?: number
+    target?: number
+    /** a move that fights what it meets */
+    attackMove?: boolean
+}
+
+export type Anim = 'idle' | 'walk' | 'attack' | 'gather' | 'build' | 'carry' | 'die'
+export interface Unit {
+    id: number
+    kind: 'unit'
+    type: UnitType
+    owner: number
+    x: number
+    z: number
+    /** the position at the tick before (the page draws between them) */
+    px: number
+    pz: number
+    angle: number
+    hp: number
+    order: Order | null
+    queue: Order[]
+    /** waypoints (metres, x z pairs) of the current walk */
+    path: number[] | null
+    pathI: number
+    /** the order's goal changed or the walk got stuck: a new path is wanted */
+    wantPath: boolean
+    carry: Res | null
+    carryN: number
+    /** what the villager gathered last (to go on with it) */
+    gatherType: NodeType | 'farm' | null
+    cooldown: number
+    anim: Anim
+    /** game time the animation started */
+    animAt: number
+    /** progress checks against getting stuck */
+    stuckT: number
+    stuckX: number
+    stuckZ: number
+    stuckN: number
+    idleSince: number
+    /** time of the last hit taken (the health bar shows) */
+    hitAt: number
+    /** formation slot offset of a group move (m) */
+    slot?: [number, number]
+    /** the building it shelters in */
+    inside?: number
+    /** what it was doing before it went in (it goes back to it when it comes out) */
+    resume?: Order
+}
+
+export interface Job {kind: 'unit' | 'tech', id: string, t: number, total: number}
+export interface Building {
+    id: number
+    kind: 'building'
+    type: BuildingType
+    owner: number
+    tx: number
+    tz: number
+    /** footprint in tiles after its turn */
+    w: number
+    h: number
+    /** quarter turns (0..3) */
+    rot: number
+    x: number
+    z: number
+    /** the ground level it stands on */
+    y: number
+    hp: number
+    maxHp: number
+    done: boolean
+    progress: number
+    queue: Job[]
+    rally: {x: number, z: number, target?: number} | null
+    /** the grammar's parameters the game drives */
+    level: number
+    stone: number
+    seed: number
+    builtAt: number
+    hitAt: number
+    cooldown: number
+    // a field
+    food: number
+    ripen: number
+    // a wall: its neighbours (N E S W)
+    links: [number, number, number, number]
+    // the spire
+    litAt?: number
+    /** the units sheltering inside */
+    garrison: number[]
+}
+
+export interface ResourceNode {
+    id: number
+    kind: 'node'
+    type: NodeType
+    x: number
+    z: number
+    tx: number
+    tz: number
+    amount: number
+    max: number
+    variant: number
+    /** a deer that still runs (gatherers hunt it first); a tree that stands (felled at its first cut) */
+    alive: boolean
+    homeX: number
+    homeZ: number
+    px: number
+    pz: number
+    angle: number
+}
+
+export interface Projectile {
+    id: number
+    kind: 'arrow' | 'stone'
+    owner: number
+    from: number
+    x: number
+    z: number
+    y: number
+    sx: number
+    sz: number
+    sy: number
+    tx: number
+    tz: number
+    ty: number
+    target: number
+    t: number
+    flight: number
+    damage: number
+    dkind: 'melee' | 'pierce'
+    bonus: Partial<Record<Target, number>>
+    splash: number
+}
+
+export type Entity = Unit | Building | ResourceNode
+export type GameEvent =
+    | {e: 'hit', id: number, by: number, x: number, z: number, amount: number, building?: boolean}
+    | {e: 'death', id: number, type: UnitType, owner: number, x: number, z: number, angle: number}
+    | {e: 'destroyed', id: number, type: BuildingType, owner: number, x: number, z: number}
+    | {e: 'placed', id: number, type: BuildingType, owner: number}
+    | {e: 'built', id: number, type: BuildingType, owner: number}
+    | {e: 'trained', id: number, type: UnitType, owner: number}
+    | {e: 'researched', tech: TechId, owner: number, building: number}
+    | {e: 'age', owner: number, age: number}
+    | {e: 'attacked', owner: number, x: number, z: number}
+    | {e: 'shoot', id: number, kind: 'arrow' | 'stone', owner: number}
+    | {e: 'swing', id: number, owner: number, target: number}
+    | {e: 'work', id: number, what: NodeType | 'farm' | 'build' | 'repair', x: number, z: number}
+    | {e: 'fell', id: number}
+    | {e: 'hunt', id: number}
+    | {e: 'depleted', id: number, type: NodeType}
+    | {e: 'drop', id: number, res: Res, amount: number, owner: number}
+    | {e: 'reseed', id: number, owner: number}
+    | {e: 'fallow', id: number, owner: number}
+    | {e: 'housing', owner: number}
+    | {e: 'lit', id: number, owner: number}
+    | {e: 'defeated', owner: number}
+    | {e: 'victory', owner: number, team: number, how: Victory | 'conquest'}
+    | {e: 'trade', owner: number, res: Res, buy: boolean}
+    | {e: 'level', id: number}
+    | {e: 'outlaws', x: number, z: number, n: number}
+
+export type Command =
+    | {c: 'move', p: number, ids: number[], x: number, z: number, queue?: boolean, attack?: boolean}
+    | {c: 'smart', p: number, ids: number[], x: number, z: number, target?: number, queue?: boolean}
+    | {c: 'gather', p: number, ids: number[], target: number, queue?: boolean}
+    | {c: 'attack', p: number, ids: number[], target: number, queue?: boolean}
+    | {c: 'build', p: number, ids: number[], type: BuildingType, tx: number, tz: number, rot?: number, queue?: boolean}
+    | {c: 'wall', p: number, ids: number[], from: [number, number], to: [number, number], queue?: boolean}
+    | {c: 'help', p: number, ids: number[], target: number, queue?: boolean}
+    | {c: 'train', p: number, building: number, unit: UnitType, n?: number}
+    | {c: 'research', p: number, building: number, tech: TechId}
+    | {c: 'cancel', p: number, building: number, index: number}
+    | {c: 'rally', p: number, building: number, x: number, z: number, target?: number}
+    | {c: 'stop', p: number, ids: number[]}
+    | {c: 'delete', p: number, ids: number[]}
+    | {c: 'trade', p: number, res: Res, buy: boolean}
+    | {c: 'reseed', p: number, building: number}
+    | {c: 'autoReseed', p: number, on: boolean}
+    | {c: 'garrison', p: number, ids: number[], target: number}
+    | {c: 'ungarrison', p: number, building: number}
+    | {c: 'horn', p: number, on: boolean}
+
+/** The result of a placement check: whether it fits, and why not */
+export interface PlaceCheck {ok: boolean, reason?: string, tiles?: [number, number, number, number]}
+
+const SPATIAL = 8
+const LANTERN_TIME = 480
+const HALL_GRACE = 120
+
+/** A number's quarter (0, 0.25, …, 1) */
+const quarter = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 4) / 4
+
+export class World {
+    readonly options: GameOptions
+    map: GameMap
+    grid: PathGrid
+    rng: Rng
+    tick = 0
+    time = 0
+    nextId = 1
+    players: Player[] = []
+    entities = new Map<number, Entity>()
+    units = new Map<number, Unit>()
+    buildings = new Map<number, Building>()
+    nodes = new Map<number, ResourceNode>()
+    projectiles: Projectile[] = []
+    /** the building on each tile (its id), 0 for none: walls, fields and gates too */
+    occupied: Int32Array
+    /** the resource node on each tile (its id), 0 for none */
+    nodeAt: Int32Array
+    /** flattened footprints, in order (a saved game makes the same ground again) */
+    flattens: [number, number, number, number, number, number][] = []
+    /** the market's prices in ore per 100 */
+    prices: Record<'food' | 'wood' | 'stone', number> = {food: 100, wood: 100, stone: 100}
+    events: GameEvent[] = []
+    winner: number | null = null
+    winnerTeam: number | null = null
+    private _pending: Command[] = []
+    private _spatial = new Map<number, Unit[]>()
+    /** villagers gathering each target (counted once a tick) */
+    private _gatherers = new Map<number, number>()
+    /** villagers at work on each foundation or repair (counted once a tick) */
+    private _building = new Map<number, number>()
+    /** AI controllers, by player (set by the AI module: ai.ts) */
+    ais: {player: number, think(world: World): void, state?: unknown}[] = []
+
+    constructor(options: GameOptions, skipSetup = false) {
+        this.options = options
+        this.rng = new Rng(options.seed * 31 + 7)
+        this.map = generateMap({size: options.size, players: options.players.length, seed: options.seed, kind: options.kind})
+        this.grid = new PathGrid(this.map.w, this.map.h)
+        this.occupied = new Int32Array(this.map.w * this.map.h)
+        this.nodeAt = new Int32Array(this.map.w * this.map.h)
+        for (let i = 0; i < this.map.w * this.map.h; i++) {
+            const g = this.map.ground[i]
+            if (g === Ground.Water || g === Ground.Rock) this.grid.block[i] = BLOCK_TERRAIN
+        }
+        options.players.forEach((p, i) => this.players.push(this._newPlayer(i, p)))
+        if (options.outlaws !== false && options.players.length > 1) {
+            const o = this._newPlayer(options.players.length, {name: 'Outlaws of the Fen', folk: 'fell', colour: 7, team: -1})
+            o.neutral = true
+            this.players.push(o)
+        }
+        if (!skipSetup) this._setup()
+    }
+
+    private _newPlayer(i: number, p: PlayerOptions): Player {
+        const n = this.map.w * this.map.h
+        const bonus = this.options.bonusResources ?? 0
+        return {
+            id: i, name: p.name, folk: p.folk, colour: p.colour ?? i, team: p.team ?? i, ai: p.ai ?? null,
+            res: {food: START_RESOURCES.food + bonus, wood: START_RESOURCES.wood + bonus, stone: START_RESOURCES.stone + bonus, ore: START_RESOURCES.ore + bonus},
+            age: 0, techs: {}, pop: 0, popCap: 0, alive: true, explored: new Uint8Array(n), visible: new Uint8Array(n),
+            stats: {gathered: {food: 0, wood: 0, stone: 0, ore: 0}, trained: 0, lost: 0, killed: 0, built: 0, razed: 0, techs: 0, history: []},
+            wealth: 0.25, income: 0, lastAttacked: -999, autoReseed: true,
+        }
+    }
+
+    /** The starting town: a Hearthhall, three Folk and a Pathfinder for each player, and the map's resources */
+    private _setup() {
+        for (const n of this.map.nodes) this._addNode(n.type, n.x, n.z, n.tx, n.tz, n.amount, n.variant)
+        this.players.forEach((p, i) => {
+            if (p.neutral) return
+            const st = this.map.starts[i]
+            const hall = this.placeBuilding(p.id, 'hall', st.tx - 4, st.tz - 4, 0, true)!
+            const spots: [number, number][] = [[-1.5, -6], [1.5, -6.5], [0, -7.5], [5, -7]]
+            ;(['folk', 'folk', 'folk', 'pathfinder'] as UnitType[]).forEach((t, k) => {
+                // in front of the hall (its −Z side), turned towards the map's centre
+                const [ox, oz] = spots[k]
+                this.spawnUnit(p.id, t, hall.x + ox, hall.z + oz - 4)
+            })
+            // what a player knows at the start: the land round its hall
+            this._stamp(p.explored, hall.x, hall.z, 34)
+        })
+        this.updatePop()
+        this.updateVision()
+    }
+
+    // ── Entities
+
+    private _addNode(type: NodeType, x: number, z: number, tx: number, tz: number, amount: number, variant: number): ResourceNode {
+        const n: ResourceNode = {id: this.nextId++, kind: 'node', type, x, z, tx, tz, amount, max: NODE_AMOUNT[type], variant, alive: type === 'deer' || type === 'tree',
+            homeX: x, homeZ: z, px: x, pz: z, angle: (variant / 64) * Math.PI * 2}
+        this.entities.set(n.id, n)
+        this.nodes.set(n.id, n)
+        if (type !== 'deer') {
+            const i = tz * this.map.w + tx
+            this.nodeAt[i] = n.id
+            if (type !== 'fish') this.grid.block[i] |= BLOCK_NODE
+        }
+        return n
+    }
+
+    private _removeNode(n: ResourceNode) {
+        this.entities.delete(n.id)
+        this.nodes.delete(n.id)
+        if (n.type !== 'deer') {
+            const i = n.tz * this.map.w + n.tx
+            if (this.nodeAt[i] === n.id) this.nodeAt[i] = 0
+            this.grid.block[i] &= ~BLOCK_NODE
+        }
+        this.events.push({e: 'depleted', id: n.id, type: n.type})
+    }
+
+    spawnUnit(owner: number, type: UnitType, x: number, z: number): Unit {
+        const def = UNITS[type]
+        const u: Unit = {
+            id: this.nextId++, kind: 'unit', type, owner, x, z, px: x, pz: z, angle: 0, hp: 0, order: null, queue: [], path: null, pathI: 0, wantPath: false,
+            carry: null, carryN: 0, gatherType: null, cooldown: 0, anim: 'idle', animAt: this.time, stuckT: 0, stuckX: x, stuckZ: z, stuckN: 0,
+            idleSince: this.time, hitAt: -99,
+        }
+        u.hp = this.maxHp(u)
+        // out of anything solid
+        const t = this.grid.nearestPassable(Math.floor(x / TILE), Math.floor(z / TILE), owner, 20)
+        if (t && !this.grid.passable(Math.floor(x / TILE), Math.floor(z / TILE), owner)) {
+            u.x = u.px = (t[0] + 0.5) * TILE
+            u.z = u.pz = (t[1] + 0.5) * TILE
+        }
+        void def
+        this.entities.set(u.id, u)
+        this.units.set(u.id, u)
+        return u
+    }
+
+    /** A building's footprint after a quarter turn (w, h in tiles) */
+    footprint(type: BuildingType, rot = 0): [number, number] {
+        const [w, h] = BUILDINGS[type].size
+        return rot % 2 ? [h, w] : [w, h]
+    }
+
+    /** Whether a building of `type` fits at (tx, tz) for `owner` */
+    canPlace(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, ignoreFog = false): PlaceCheck {
+        const [w, h] = this.footprint(type, rot)
+        const m = this.map
+        if (tx < 1 || tz < 1 || tx + w > m.w - 1 || tz + h > m.h - 1) return {ok: false, reason: 'Too close to the edge'}
+        const p = this.players[owner]
+        let lo = Infinity, hi = -Infinity
+        for (let z = tz; z < tz + h; z++) for (let x = tx; x < tx + w; x++) {
+            const i = z * m.w + x
+            const g = m.ground[i]
+            if (g === Ground.Water || g === Ground.Rock || g === Ground.Ford) return {ok: false, reason: g === Ground.Rock ? 'Too steep' : 'Water'}
+            if (this.occupied[i] || this.nodeAt[i] || (this.grid.block[i] & BLOCK_NODE)) return {ok: false, reason: 'Something is in the way'}
+            if (!ignoreFog && p && !p.explored[i]) return {ok: false, reason: 'Unexplored'}
+        }
+        const W = m.w + 1
+        for (let z = tz; z <= tz + h; z++) for (let x = tx; x <= tx + w; x++) {
+            const y = m.heights[z * W + x]
+            lo = Math.min(lo, y); hi = Math.max(hi, y)
+        }
+        if (hi - lo > (w * h > 9 ? 3.2 : 2.2)) return {ok: false, reason: 'The ground is too uneven'}
+        // deer stand anywhere; units are pushed out of a new foundation
+        return {ok: true, tiles: [tx, tz, w, h]}
+    }
+
+    /** Places a building (a foundation, or done at once): flattens its ground, blocks its tiles */
+    placeBuilding(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, done = false): Building | null {
+        const check = this.canPlace(owner, type, tx, tz, rot, true)
+        if (!check.ok) return null
+        const def = BUILDINGS[type]
+        const [w, h] = this.footprint(type, rot)
+        const ring = type === 'wall' || type === 'gate' ? 0 : type === 'farm' ? 1 : 2
+        const y = flatten(this.map, tx, tz, w, h, ring)
+        this.flattens.push([tx, tz, w, h, y, ring])
+        const b: Building = {
+            id: this.nextId++, kind: 'building', type, owner, tx, tz, w, h, rot, x: (tx + w / 2) * TILE, z: (tz + h / 2) * TILE, y,
+            hp: 0, maxHp: def.hp, done, progress: done ? 1 : 0, queue: [], rally: null, level: 0, stone: 0,
+            seed: (this.rng.next() * 1e6) | 0, builtAt: this.time, hitAt: -99, cooldown: 0, food: 0, ripen: 0, links: [0, 0, 0, 0], garrison: [],
+        }
+        b.maxHp = this.buildingMaxHp(b)
+        b.hp = done ? b.maxHp : Math.max(1, b.maxHp * 0.1)
+        // local stone: stone and ore outcrops within 14 tiles
+        let stones = 0
+        for (const n of this.nodes.values()) if ((n.type === 'stone' || n.type === 'ore') && Math.abs(n.tx - tx - w / 2) < 14 && Math.abs(n.tz - tz - h / 2) < 14) stones++
+        b.stone = Math.min(1, stones / 8)
+        if (type === 'farm') { b.food = this.farmFood(owner); b.ripen = done ? 1 : 0 }
+        this.entities.set(b.id, b)
+        this.buildings.set(b.id, b)
+        const walk = type === 'farm'
+        for (let z = tz; z < tz + h; z++) for (let x = tx; x < tx + w; x++) {
+            const i = z * this.map.w + x
+            this.occupied[i] = b.id
+            if (!walk) this.grid.block[i] |= BLOCK_BUILDING
+            if (type === 'gate') this.grid.gate[i] = owner
+        }
+        if (type === 'wall' || type === 'gate') this._relink(b)
+        if (done) { b.builtAt = this.time; this._onBuilt(b, true) }
+        this.events.push({e: 'placed', id: b.id, type, owner})
+        return b
+    }
+
+    private _removeBuilding(b: Building, destroyed: boolean) {
+        // those inside run out, hurt
+        if (b.garrison.length) {
+            const ids = [...b.garrison]
+            this.eject(b)
+            if (destroyed) for (const id of ids) { const u = this.units.get(id); if (u) u.hp = Math.max(1, u.hp - this.maxHp(u) * 0.25) }
+        }
+        this.entities.delete(b.id)
+        this.buildings.delete(b.id)
+        for (let z = b.tz; z < b.tz + b.h; z++) for (let x = b.tx; x < b.tx + b.w; x++) {
+            const i = z * this.map.w + x
+            if (this.occupied[i] === b.id) this.occupied[i] = 0
+            this.grid.block[i] &= ~BLOCK_BUILDING
+            this.grid.gate[i] = -1
+        }
+        if (b.type === 'wall' || b.type === 'gate') this._relinkAround(b)
+        if (destroyed) this.events.push({e: 'destroyed', id: b.id, type: b.type, owner: b.owner, x: b.x, z: b.z})
+        this.updatePop()
+    }
+
+    /** A wall's links: walls and gates of its owner on each side (N −Z, E +X, S +Z, W −X) */
+    private _relink(b: Building) {
+        const own = (x: number, z: number) => {
+            if (x < 0 || z < 0 || x >= this.map.w || z >= this.map.h) return 0
+            const o = this.buildings.get(this.occupied[z * this.map.w + x])
+            return o && o !== b && o.owner === b.owner && (o.type === 'wall' || o.type === 'gate') ? 1 : 0
+        }
+        if (b.type === 'wall') {
+            const links: [number, number, number, number] = [own(b.tx, b.tz - 1), own(b.tx + 1, b.tz), own(b.tx, b.tz + 1), own(b.tx - 1, b.tz)]
+            if (links.join() !== b.links.join()) { b.links = links; this.events.push({e: 'level', id: b.id}) }
+        }
+        this._relinkAround(b)
+    }
+    private _relinkAround(b: Building) {
+        for (let z = b.tz - 1; z <= b.tz + b.h; z++) for (let x = b.tx - 1; x <= b.tx + b.w; x++) {
+            if (x < 0 || z < 0 || x >= this.map.w || z >= this.map.h) continue
+            const o = this.buildings.get(this.occupied[z * this.map.w + x])
+            if (!o || o === b || o.type !== 'wall') continue
+            const own = (ax: number, az: number) => {
+                if (ax < 0 || az < 0 || ax >= this.map.w || az >= this.map.h) return 0
+                const q = this.buildings.get(this.occupied[az * this.map.w + ax])
+                return q && q !== o && q.owner === o.owner && (q.type === 'wall' || q.type === 'gate') ? 1 : 0
+            }
+            const links: [number, number, number, number] = [own(o.tx, o.tz - 1), own(o.tx + 1, o.tz), own(o.tx, o.tz + 1), own(o.tx - 1, o.tz)]
+            if (links.join() !== o.links.join()) { o.links = links; this.events.push({e: 'level', id: o.id}) }
+        }
+    }
+
+    // ── Restoring a saved game (save.ts): entities put back as they were, with their ids
+
+    insertNode(n: ResourceNode) {
+        this.entities.set(n.id, n)
+        this.nodes.set(n.id, n)
+        if (n.type !== 'deer') {
+            const i = n.tz * this.map.w + n.tx
+            this.nodeAt[i] = n.id
+            if (n.type !== 'fish') this.grid.block[i] |= BLOCK_NODE
+        }
+    }
+
+    insertBuilding(b: Building) {
+        this.entities.set(b.id, b)
+        this.buildings.set(b.id, b)
+        for (let z = b.tz; z < b.tz + b.h; z++) for (let x = b.tx; x < b.tx + b.w; x++) {
+            const i = z * this.map.w + x
+            this.occupied[i] = b.id
+            if (b.type !== 'farm') this.grid.block[i] |= BLOCK_BUILDING
+            if (b.type === 'gate') this.grid.gate[i] = b.owner
+        }
+    }
+
+    insertUnit(u: Unit) {
+        this.entities.set(u.id, u)
+        this.units.set(u.id, u)
+    }
+
+    // ── Numbers of players, units and buildings (techs and folk included)
+
+    has(p: number, t: TechId) {
+        return !!this.players[p]?.techs[t]
+    }
+
+    maxHp(u: Unit): number {
+        const d = UNITS[u.type], f = FOLK[this.players[u.owner].folk]
+        let hp = d.hp
+        if (u.type === 'hewer') hp *= f.hewerHp
+        if ((u.type === 'hewer' || u.type === 'pikeward') && this.has(u.owner, 'veterans')) hp *= 1.15
+        if (d.cls === 'cavalry' && u.type !== 'pathfinder' && this.has(u.owner, 'bloodlines')) hp += 20
+        return Math.round(hp)
+    }
+
+    buildingMaxHp(b: Building): number {
+        let hp = BUILDINGS[b.type].hp
+        const age = this.players[b.owner]?.age ?? 0
+        if ((b.type === 'wall' || b.type === 'gate') && age >= 1) hp *= b.type === 'wall' ? 3.5 : 1.3
+        if (b.type === 'tower') { hp *= 1 + age * 0.25; if (this.has(b.owner, 'hoardings')) hp *= 1.4 }
+        if (b.type === 'hall') hp *= 1 + age * 0.15
+        return Math.round(hp)
+    }
+
+    attackOf(u: Unit): number {
+        const d = UNITS[u.type]
+        let a = d.attack
+        if ((d.cls === 'infantry' || (d.cls === 'cavalry' && u.type !== 'pathfinder')) && d.kind === 'melee') a += (this.has(u.owner, 'blades1') ? 1 : 0) + (this.has(u.owner, 'blades2') ? 1 : 0)
+        if (d.cls === 'ranged') a += (this.has(u.owner, 'bodkin1') ? 1 : 0) + (this.has(u.owner, 'bodkin2') ? 1 : 0)
+        if (d.cls === 'siege' && this.has(u.owner, 'counterweights')) a *= 1.25
+        return a
+    }
+
+    armourOf(u: Unit): [number, number] {
+        const d = UNITS[u.type]
+        let [m, p] = d.armour
+        if ((d.cls === 'infantry' || d.cls === 'ranged') && this.has(u.owner, 'mail1')) { m++; p++ }
+        if ((d.cls === 'infantry' || d.cls === 'cavalry') && this.has(u.owner, 'plate2')) { m++; p += 2 }
+        return [m, p]
+    }
+
+    rangeOf(u: Unit): number {
+        const d = UNITS[u.type]
+        let r = d.range
+        if (d.cls === 'ranged') r += (this.has(u.owner, 'bodkin2') ? 1 : 0) + (this.has(u.owner, 'waxedstrings') ? 2 : 0)
+        return r
+    }
+
+    rateOf(u: Unit): number {
+        const d = UNITS[u.type]
+        return d.cls === 'ranged' && this.has(u.owner, 'waxedstrings') ? d.rate / 1.1 : d.rate
+    }
+
+    sightOf(e: Unit | Building): number {
+        const s = e.kind === 'unit' ? UNITS[e.type].sight : (e.done ? BUILDINGS[e.type].sight : 4)
+        return s + (this.has(e.owner, 'lanternwatch') ? 4 : 0)
+    }
+
+    speedOf(u: Unit): number {
+        const s = UNITS[u.type].speed
+        return u.carryN > 0 && u.type === 'folk' ? s * 0.9 : s
+    }
+
+    carryCap(p: number) {
+        return CARRY + (this.has(p, 'handcarts') ? 5 : 0)
+    }
+
+    gatherRate(p: number, what: NodeType | 'farm'): number {
+        const f = FOLK[this.players[p].folk]
+        let r = GATHER_RATE[what]
+        const res: Res = what === 'farm' ? 'food' : NODE_RES[what]
+        r *= f.gather[res] ?? 1
+        if (what === 'farm') {
+            r *= f.farmBonus
+            if (this.has(p, 'heavyplough')) r *= 1.15
+            if (this.has(p, 'croprotation')) r *= 1.15
+        }
+        if (what === 'tree') r *= (this.has(p, 'fellingaxes') ? 1.15 : 1) * (this.has(p, 'twomansaw') ? 1.15 : 1)
+        if (what === 'stone') r *= (this.has(p, 'ironpicks') ? 1.15 : 1) * (this.has(p, 'oresluices') ? 1.1 : 1)
+        if (what === 'ore') r *= (this.has(p, 'ironpicks') ? 1.15 : 1) * (this.has(p, 'oresluices') ? 1.2 : 1)
+        if (this.has(p, 'handcarts')) r *= 1.1
+        const ai = this.players[p].ai
+        if (ai === 'easy') r *= 0.8
+        if (ai === 'hard') r *= 1.15
+        return r
+    }
+
+    farmFood(p: number) {
+        return FARM_FOOD + (this.has(p, 'heavyplough') ? 75 : 0) + (this.has(p, 'croprotation') ? 125 : 0)
+    }
+
+    costOf(p: number, type: BuildingType): Cost {
+        const c = {...BUILDINGS[type].cost}
+        const age = this.players[p]?.age ?? 0
+        if (type === 'house' && c.wood) c.wood = Math.round(c.wood * FOLK[this.players[p].folk].houseWood)
+        if (type === 'wall' && age >= 1) return {stone: 6}
+        return c
+    }
+
+    canAfford(p: number, c: Cost) {
+        const r = this.players[p].res
+        return RESOURCES.every(k => (r[k] ?? 0) >= (c[k] ?? 0))
+    }
+
+    private _pay(p: number, c: Cost, sign = 1) {
+        const r = this.players[p].res
+        for (const k of RESOURCES) r[k] -= (c[k] ?? 0) * sign
+    }
+
+    /** A target's class for bonuses */
+    classOf(e: Unit | Building): Target {
+        return e.kind === 'building' ? 'building' : UNITS[e.type].cls
+    }
+
+    enemies(a: number, b: number) {
+        return a !== b && this.players[a].team !== this.players[b].team
+    }
+
+    // ── Commands
+
+    /** Queues a command for the next tick (the page and the AI use the same) */
+    command(c: Command) {
+        this._pending.push(c)
+    }
+
+    private _own(p: number, ids: number[]): Unit[] {
+        const out: Unit[] = []
+        for (const id of ids) {
+            const u = this.units.get(id)
+            // (those sheltering inside take no orders: the horn's all-clear or Send them out brings them out)
+            if (u && u.owner === p && u.hp > 0 && u.inside === undefined) out.push(u)
+        }
+        return out
+    }
+
+    private _apply(c: Command) {
+        const p = this.players[c.p]
+        if (!p || !p.alive) return
+        switch (c.c) {
+        case 'move': this._orderMove(this._own(c.p, c.ids), c.x, c.z, !!c.queue, !!c.attack); break
+        case 'smart': this._orderSmart(c.p, this._own(c.p, c.ids), c.x, c.z, c.target, !!c.queue); break
+        case 'gather': for (const u of this._own(c.p, c.ids)) this._give(u, {kind: 'gather', target: c.target}, !!c.queue); break
+        case 'attack': for (const u of this._own(c.p, c.ids)) this._give(u, {kind: 'attack', target: c.target}, !!c.queue); break
+        case 'help': for (const u of this._own(c.p, c.ids)) if (u.type === 'folk') this._give(u, {kind: 'build', target: c.target}, !!c.queue); break
+        case 'build': {
+            const builders = this._own(c.p, c.ids).filter(u => u.type === 'folk')
+            const cost = this.costOf(c.p, c.type)
+            if (!this.buildable(c.p, c.type) || !this.canAfford(c.p, cost)) break
+            if (!this.canPlace(c.p, c.type, c.tx, c.tz, c.rot ?? 0).ok) break
+            const b = this.placeBuilding(c.p, c.type, c.tx, c.tz, c.rot ?? 0)
+            if (!b) break
+            this._pay(c.p, cost)
+            for (const u of builders) this._give(u, {kind: 'build', target: b.id}, !!c.queue)
+            break
+        }
+        case 'wall': {
+            const builders = this._own(c.p, c.ids).filter(u => u.type === 'folk')
+            const tiles = lineTiles(c.from[0], c.from[1], c.to[0], c.to[1]).slice(0, 40)
+            let first = true
+            for (const [tx, tz] of tiles) {
+                const cost = this.costOf(c.p, 'wall')
+                if (!this.canAfford(c.p, cost) || !this.canPlace(c.p, 'wall', tx, tz).ok) continue
+                const b = this.placeBuilding(c.p, 'wall', tx, tz)
+                if (!b) continue
+                this._pay(c.p, cost)
+                for (const u of builders) this._give(u, {kind: 'build', target: b.id}, !first || !!c.queue)
+                first = false
+            }
+            break
+        }
+        case 'train': {
+            const b = this.buildings.get(c.building)
+            if (!b || b.owner !== c.p || !b.done) break
+            for (let k = 0; k < (c.n ?? 1); k++) {
+                if (!this.canTrain(c.p, b, c.unit)) break
+                const d = UNITS[c.unit]
+                this._pay(c.p, d.cost)
+                b.queue.push({kind: 'unit', id: c.unit, t: 0, total: d.time * (b.type === 'barracks' && this.has(c.p, 'drill') ? 0.75 : 1)})
+            }
+            break
+        }
+        case 'research': {
+            const b = this.buildings.get(c.building)
+            if (!b || b.owner !== c.p || !b.done || !this.canResearch(c.p, b, c.tech)) break
+            const t = TECHS[c.tech]
+            this._pay(c.p, t.cost)
+            b.queue.push({kind: 'tech', id: c.tech, t: 0, total: t.time})
+            break
+        }
+        case 'cancel': {
+            const b = this.buildings.get(c.building)
+            if (!b || b.owner !== c.p) break
+            if (c.index < 0) {
+                // a foundation: cancelled, three quarters paid back
+                if (!b.done) { this._pay(c.p, scaleCost(this.costOf(c.p, b.type), 0.75 * (1 - b.progress)), -1); this._removeBuilding(b, false) }
+                break
+            }
+            const job = b.queue[c.index]
+            if (!job) break
+            b.queue.splice(c.index, 1)
+            this._pay(c.p, job.kind === 'unit' ? UNITS[job.id as UnitType].cost : TECHS[job.id as TechId].cost, -1)
+            break
+        }
+        case 'rally': {
+            const b = this.buildings.get(c.building)
+            if (b && b.owner === c.p) b.rally = {x: c.x, z: c.z, target: c.target}
+            break
+        }
+        case 'stop': for (const u of this._own(c.p, c.ids)) this._stop(u); break
+        case 'delete': {
+            for (const id of c.ids) {
+                const e = this.entities.get(id)
+                if (!e || e.kind === 'node' || e.owner !== c.p) continue
+                if (e.kind === 'unit') this._kill(e, -1)
+                else this._removeBuilding(e, true)
+            }
+            break
+        }
+        case 'trade': this._trade(c.p, c.res, c.buy); break
+        case 'reseed': {
+            const b = this.buildings.get(c.building)
+            if (b && b.owner === c.p && b.type === 'farm' && b.done && b.food <= 0) this._reseed(b)
+            break
+        }
+        case 'autoReseed': p.autoReseed = c.on; break
+        case 'garrison': for (const u of this._own(c.p, c.ids)) this._give(u, {kind: 'garrison', target: c.target}, false); break
+        case 'ungarrison': {
+            const b = this.buildings.get(c.building)
+            if (b && b.owner === c.p) this.eject(b)
+            break
+        }
+        case 'horn': this._horn(c.p, c.on); break
+        }
+    }
+
+    /** Whether the player may build this type now (its age) */
+    buildable(p: number, type: BuildingType) {
+        const pl = this.players[p]
+        if (BUILDINGS[type].age > pl.age) return false
+        if (type === 'monument' && [...this.buildings.values()].some(b => b.owner === p && b.type === 'monument')) return false
+        return true
+    }
+
+    canTrain(p: number, b: Building, t: UnitType): boolean {
+        const d = UNITS[t]
+        if (!BUILDINGS[b.type].trains?.includes(t)) return false
+        if (d.age > this.players[p].age) return false
+        if (b.queue.length >= 5) return false
+        return this.canAfford(p, d.cost)
+    }
+
+    /** Whether a tech (or an age) can be started at this building now */
+    canResearch(p: number, b: Building, id: TechId): boolean {
+        const t = TECHS[id], pl = this.players[p]
+        if (t.at !== b.type || !BUILDINGS[b.type].techs?.includes(id)) return false
+        if (pl.techs[id]) return false
+        if (b.queue.length >= 5) return false
+        // queued anywhere already
+        for (const o of this.buildings.values()) if (o.owner === p && o.queue.some(j => j.kind === 'tech' && j.id === id)) return false
+        if (id.startsWith('age')) {
+            const age = Number(id.slice(3))
+            if (pl.age !== age - 1) return false
+            if (this.ageProgress(p).have < AGES[age].needs) return false
+        } else if (t.age > pl.age) return false
+        if (t.needs && !pl.techs[t.needs]) return false
+        return this.canAfford(p, t.cost)
+    }
+
+    /** The buildings that count for advancing: the distinct types of the current age the player has standing */
+    ageProgress(p: number): {have: number, need: number, types: BuildingType[]} {
+        const pl = this.players[p]
+        const types = new Set<BuildingType>()
+        for (const b of this.buildings.values()) if (b.owner === p && b.done && BUILDINGS[b.type].counts && BUILDINGS[b.type].age === pl.age) types.add(b.type)
+        return {have: types.size, need: AGES[Math.min(3, pl.age + 1)].needs, types: [...types]}
+    }
+
+    private _orderMove(units: Unit[], x: number, z: number, queue: boolean, attackMove: boolean) {
+        if (!units.length) return
+        // a formation: ranks across the direction of the move, the slowest and the shooters behind
+        const cx = units.reduce((s, u) => s + u.x, 0) / units.length, cz = units.reduce((s, u) => s + u.z, 0) / units.length
+        let dx = x - cx, dz = z - cz
+        const len = Math.hypot(dx, dz) || 1
+        dx /= len; dz /= len
+        const rank = (u: Unit) => ({infantry: 0, cavalry: 1, villager: 2, ranged: 3, siege: 4})[UNITS[u.type].cls]
+        const sorted = [...units].sort((a, b) => rank(a) - rank(b) || a.id - b.id)
+        const cols = Math.max(1, Math.ceil(Math.sqrt(units.length * 1.6)))
+        const space = 1.7
+        sorted.forEach((u, i) => {
+            const row = Math.floor(i / cols), col = i % cols
+            const across = (col - (Math.min(cols, sorted.length - row * cols) - 1) / 2) * space, back = -row * space
+            const ox = units.length === 1 ? 0 : -dz * across + dx * back, oz = units.length === 1 ? 0 : dx * across + dz * back
+            this._give(u, {kind: 'move', x: x + ox, z: z + oz, attackMove}, queue)
+        })
+    }
+
+    /** The right-click: what each unit does with what is under the pointer */
+    private _orderSmart(p: number, units: Unit[], x: number, z: number, target: number | undefined, queue: boolean) {
+        const e = target !== undefined ? this.entities.get(target) : undefined
+        if (!e) return this._orderMove(units, x, z, queue, false)
+        const movers: Unit[] = []
+        for (const u of units) {
+            const vil = u.type === 'folk'
+            if (e.kind === 'node') {
+                if (vil) this._give(u, {kind: 'gather', target: e.id}, queue)
+                else if (e.type === 'deer' && e.alive) this._give(u, {kind: 'attack', target: e.id}, queue)
+                else movers.push(u)
+            } else if (e.owner !== p && this.enemies(p, e.owner)) {
+                if (UNITS[u.type].siegeOnly && e.kind !== 'building') movers.push(u)
+                else this._give(u, {kind: 'attack', target: e.id}, queue)
+            } else if (e.kind === 'building' && vil) {
+                if (!e.done || e.hp < e.maxHp) this._give(u, {kind: 'build', target: e.id}, queue)
+                else if (e.type === 'farm') this._give(u, {kind: 'gather', target: e.id}, queue)
+                else if (u.carryN > 0 && BUILDINGS[e.type].drop?.includes(u.carry!)) this._give(u, {kind: 'drop', target: e.id}, queue)
+                else movers.push(u)
+            } else movers.push(u)
+        }
+        if (movers.length) this._orderMove(movers, x, z, queue, false)
+    }
+
+    private _give(u: Unit, o: Order, queue: boolean) {
+        if (queue && u.order) { u.queue.push(o); return }
+        u.queue.length = 0
+        this._setOrder(u, o)
+    }
+
+    private _setOrder(u: Unit, o: Order | null) {
+        u.order = o
+        u.path = null
+        u.wantPath = !!o
+        u.stuckN = 0
+        u.stuckT = 0
+        u.slot = undefined
+        if (!o) { this._setAnim(u, 'idle'); u.idleSince = this.time }
+        if (o?.kind === 'gather') {
+            const t = this.entities.get(o.target!)
+            if (t?.kind === 'node') u.gatherType = t.type
+            else if (t?.kind === 'building' && t.type === 'farm') u.gatherType = 'farm'
+        }
+    }
+
+    private _stop(u: Unit) {
+        u.queue.length = 0
+        this._setOrder(u, null)
+    }
+
+    private _next(u: Unit) {
+        const o = u.queue.shift()
+        this._setOrder(u, o ?? null)
+    }
+
+    private _setAnim(u: Unit, a: Anim) {
+        if (u.anim !== a) { u.anim = a; u.animAt = this.time }
+    }
+
+    // ── The tick
+
+    /** Steps the world by one tick */
+    step() {
+        this.tick++
+        this.time = this.tick / TICK_RATE
+        for (const c of this._pending.splice(0)) this._apply(c)
+        if (this.winner !== null) return
+        this._rebuildSpatial()
+        for (const b of this.buildings.values()) this._stepBuilding(b)
+        for (const u of this.units.values()) { u.px = u.x; u.pz = u.z }
+        for (const u of this.units.values()) {
+            if (u.hp <= 0) continue
+            if (u.inside !== undefined) { u.hp = Math.min(this.maxHp(u), u.hp + DT * 1.5); continue }
+            this._stepUnit(u)
+        }
+        this._stepProjectiles()
+        this._stepDeer()
+        if (this.tick % 5 === 0) this.updateVision()
+        if (this.tick % TICK_RATE === 0) { this.updatePop(); this._checkDefeat() }
+        if (this.tick % (TICK_RATE * 30) === 0) this._updateEconomy()
+        if (this.tick % (TICK_RATE * 2) === 0) this._driftPrices()
+        for (const ai of this.ais) {
+            // each AI thinks once a second, on its own tick
+            if ((this.tick + ai.player * 3) % TICK_RATE === 0 && this.players[ai.player].alive) ai.think(this)
+        }
+        this._outlawBands()
+    }
+
+    /** Runs `seconds` of game time (the tests, and the page's fast-forward) */
+    run(seconds: number) {
+        const n = Math.round(seconds * TICK_RATE)
+        for (let i = 0; i < n && this.winner === null; i++) {
+            this.step()
+            // the events of a fast-forward are not shown: keep the last ones only
+            if (this.events.length > 4000) this.events.splice(0, this.events.length - 2000)
+        }
+    }
+
+    private _rebuildSpatial() {
+        this._spatial.clear()
+        this._gatherers.clear()
+        this._building.clear()
+        for (const u of this.units.values()) {
+            if (u.hp <= 0 || u.inside !== undefined) continue
+            if (u.order?.kind === 'gather' && u.order.target !== undefined) this._gatherers.set(u.order.target, (this._gatherers.get(u.order.target) ?? 0) + 1)
+            if (u.order?.kind === 'build' && u.anim === 'build' && u.order.target !== undefined) this._building.set(u.order.target, (this._building.get(u.order.target) ?? 0) + 1)
+            const k = cellKey(u.x, u.z)
+            let list = this._spatial.get(k)
+            if (!list) this._spatial.set(k, list = [])
+            list.push(u)
+        }
+    }
+
+    /** Units within r of (x, z) (visits their cells) */
+    unitsNear(x: number, z: number, r: number, fn: (u: Unit, d2: number) => void) {
+        const c0 = Math.floor((x - r) / SPATIAL), c1 = Math.floor((x + r) / SPATIAL)
+        const r0 = Math.floor((z - r) / SPATIAL), r1 = Math.floor((z + r) / SPATIAL)
+        const r2 = r * r
+        for (let cz = r0; cz <= r1; cz++) for (let cx = c0; cx <= c1; cx++) {
+            const list = this._spatial.get(cz * 4096 + cx)
+            if (!list) continue
+            for (const u of list) {
+                if (u.hp <= 0) continue
+                const d2 = (u.x - x) ** 2 + (u.z - z) ** 2
+                if (d2 <= r2) fn(u, d2)
+            }
+        }
+    }
+
+    // ── Buildings: construction, queues, fields, towers
+
+    private _stepBuilding(b: Building) {
+        const p = this.players[b.owner]
+        if (!b.done) return
+        if (b.queue.length) {
+            const job = b.queue[0]
+            if (job.kind === 'unit') {
+                // a unit waits for room in the houses
+                if (p.pop >= p.popCap) {
+                    if (this.tick % (TICK_RATE * 6) === 0) this.events.push({e: 'housing', owner: b.owner})
+                } else job.t += DT
+            } else job.t += DT
+            if (job.t >= job.total) {
+                b.queue.shift()
+                if (job.kind === 'unit') this._finishUnit(b, job.id as UnitType)
+                else this._finishTech(b, job.id as TechId)
+            }
+        }
+        if (b.type === 'farm') {
+            if (b.ripen < 1) b.ripen = Math.min(1, b.ripen + DT / 25)
+        }
+        const atk = BUILDINGS[b.type].attack
+        if (atk) {
+            b.cooldown -= DT
+            if (b.cooldown <= 0) {
+                let range = atk.range + (b.type === 'tower' ? FOLK[p.folk].towerRange + (this.has(b.owner, 'bodkin2') ? 1 : 0) : 0)
+                if (b.type === 'tower') range += p.age
+                const target = this.nearestEnemyUnit(b.owner, b.x, b.z, range + Math.max(b.w, b.h) * TILE / 2)
+                if (target) {
+                    b.cooldown = atk.rate
+                    // and an arrow more for every three sheltering inside (up to five)
+                    const arrows = atk.arrows + (b.type === 'tower' && this.has(b.owner, 'hoardings') ? 1 : 0) + (b.type === 'hall' && this.has(b.owner, 'lanternwatch') ? 1 : 0) + Math.min(5, Math.floor(b.garrison.length / 3))
+                    let dmg = atk.attack + (this.has(b.owner, 'bodkin1') ? 1 : 0) + (this.has(b.owner, 'bodkin2') ? 1 : 0)
+                    if (b.type === 'tower' && this.has(b.owner, 'arrowslits')) dmg += 2
+                    for (let k = 0; k < arrows; k++) this._launch(b.owner, b.id, b.x, b.z, b.y + (b.type === 'tower' ? 9 : 6), target, 'arrow', dmg, 'pierce', {}, 0, 22)
+                    this.events.push({e: 'shoot', id: b.id, kind: 'arrow', owner: b.owner})
+                }
+            }
+        }
+        if (b.type === 'monument' && b.litAt !== undefined && this.time - b.litAt >= (this.options.lanternTime ?? LANTERN_TIME) && (this.options.victory ?? 'conquest') === 'lantern') {
+            this._win(p.team, 'lantern')
+        }
+    }
+
+    private _spawnPoint(b: Building, towardX: number, towardZ: number): [number, number] {
+        // the tile outside the footprint nearest the rally point (or its front, −Z)
+        let best: [number, number] = [b.x, b.z + b.h * TILE / 2 + 1], bd = Infinity
+        for (let z = b.tz - 1; z <= b.tz + b.h; z++) for (let x = b.tx - 1; x <= b.tx + b.w; x++) {
+            if (x >= b.tx && x < b.tx + b.w && z >= b.tz && z < b.tz + b.h) continue
+            if (!this.grid.passable(x, z, b.owner)) continue
+            const px = (x + 0.5) * TILE, pz = (z + 0.5) * TILE
+            const d = (px - towardX) ** 2 + (pz - towardZ) ** 2
+            if (d < bd) { bd = d; best = [px, pz] }
+        }
+        return best
+    }
+
+    private _finishUnit(b: Building, type: UnitType) {
+        const p = this.players[b.owner]
+        const rx = b.rally?.x ?? b.x, rz = b.rally?.z ?? b.z - b.h * TILE
+        const [x, z] = this._spawnPoint(b, rx, rz)
+        const u = this.spawnUnit(b.owner, type, x, z)
+        u.angle = Math.atan2(rx - x, rz - z)
+        p.stats.trained++
+        this.events.push({e: 'trained', id: u.id, type, owner: b.owner})
+        if (b.rally) {
+            const t = b.rally.target !== undefined ? this.entities.get(b.rally.target) : undefined
+            if (t && t.kind === 'node' && type === 'folk') this._give(u, {kind: 'gather', target: t.id}, false)
+            else if (t && t.kind === 'building' && t.type === 'farm' && type === 'folk') this._give(u, {kind: 'gather', target: t.id}, false)
+            else this._give(u, {kind: 'move', x: b.rally.x + (this.rng.next() - 0.5) * 2, z: b.rally.z + (this.rng.next() - 0.5) * 2}, false)
+        }
+        this.updatePop()
+    }
+
+    private _finishTech(b: Building, id: TechId) {
+        const p = this.players[b.owner]
+        p.techs[id] = true
+        p.stats.techs++
+        if (id.startsWith('age')) {
+            p.age = Number(id.slice(3))
+            this.events.push({e: 'age', owner: p.id, age: p.age})
+            for (const o of this.buildings.values()) if (o.owner === p.id) {
+                const old = o.maxHp
+                o.maxHp = this.buildingMaxHp(o)
+                o.hp = Math.round(o.hp * o.maxHp / old)
+            }
+        } else this.events.push({e: 'researched', tech: id, owner: p.id, building: b.id})
+        // health techs reach the units already in the field
+        if (id === 'veterans' || id === 'bloodlines') for (const u of this.units.values()) if (u.owner === p.id) {
+            const m = this.maxHp(u)
+            u.hp = Math.min(m, u.hp + (id === 'bloodlines' ? 20 : m * 0.13))
+        }
+        if (id === 'hoardings') for (const o of this.buildings.values()) if (o.owner === p.id && o.type === 'tower') { const old = o.maxHp; o.maxHp = this.buildingMaxHp(o); o.hp *= o.maxHp / old }
+        if (id === 'heavyplough' || id === 'croprotation') for (const o of this.buildings.values()) if (o.owner === p.id && o.type === 'farm') o.food += id === 'heavyplough' ? 75 : 125
+        this.updateLevels(p.id)
+    }
+
+    private _onBuilt(b: Building, silent = false) {
+        b.done = true
+        b.progress = 1
+        b.builtAt = this.time
+        const p = this.players[b.owner]
+        if (b.type === 'farm') { b.food = this.farmFood(b.owner); b.ripen = 0 }
+        if (b.type === 'monument') { b.litAt = this.time; this.events.push({e: 'lit', id: b.id, owner: b.owner}) }
+        if (b.type === 'hall') p.hallLostAt = undefined
+        if (!silent) { p.stats.built++; this.events.push({e: 'built', id: b.id, type: b.type, owner: b.owner}) }
+        this.updatePop()
+        this.updateLevels(b.owner)
+    }
+
+    /** The grammars' Level of a player's buildings: their techs, a house's prosperity, a field's granary techs */
+    updateLevels(p: number) {
+        const techLevel = (type: BuildingType) => Math.min(2, (BUILDINGS[type].techs ?? []).filter(t => !t.startsWith('age') && this.has(p, t)).length)
+        const services = [...this.buildings.values()].filter(b => b.owner === p && b.done && ['hall', 'granary', 'market', 'smithy'].includes(b.type))
+        for (const b of this.buildings.values()) {
+            if (b.owner !== p) continue
+            let level = b.level
+            if (b.type === 'house') {
+                const near = services.filter(s => Math.hypot(s.x - b.x, s.z - b.z) < 26).length
+                const w = this.players[p].wealth
+                level = near >= 3 || (near >= 2 && w >= 0.5) ? 2 : near >= 1 ? 1 : 0
+            } else if (b.type === 'farm') level = Math.min(2, (this.has(p, 'heavyplough') ? 1 : 0) + (this.has(p, 'croprotation') ? 1 : 0))
+            else if (b.type === 'monument') level = b.done ? 2 : Math.min(2, Math.floor(b.progress * 3))
+            else if (b.type !== 'wall' && b.type !== 'gate') level = techLevel(b.type)
+            if (level !== b.level) { b.level = level; this.events.push({e: 'level', id: b.id}) }
+        }
+    }
+
+    private _reseed(b: Building) {
+        const cost = {wood: 40}
+        if (!this.canAfford(b.owner, cost)) return false
+        this._pay(b.owner, cost)
+        b.food = this.farmFood(b.owner)
+        b.ripen = 0
+        this.events.push({e: 'reseed', id: b.id, owner: b.owner})
+        return true
+    }
+
+    // ── Units
+
+    private _stepUnit(u: Unit) {
+        const o = u.order
+        u.cooldown -= DT
+        if (!o) {
+            this._idle(u)
+            return
+        }
+        switch (o.kind) {
+        case 'move': this._doMove(u, o); break
+        case 'attack': this._doAttack(u, o); break
+        case 'gather': this._doGather(u, o); break
+        case 'build': this._doBuild(u, o); break
+        case 'drop': this._doDrop(u, o); break
+        case 'garrison': this._doGarrison(u, o); break
+        }
+    }
+
+    /** An idle unit: soldiers answer enemies in sight; everyone stays clear of solid tiles */
+    private _idle(u: Unit) {
+        this._unstick(u)
+        if (u.type === 'folk') return
+        if ((this.tick + u.id) % 5 !== 0) return
+        const d = UNITS[u.type]
+        const t = d.siegeOnly ? this.nearestEnemyBuilding(u.owner, u.x, u.z, this.sightOf(u)) : this.nearestEnemy(u.owner, u.x, u.z, this.sightOf(u), false)
+        if (t) this._setOrder(u, {kind: 'attack', target: t.id})
+    }
+
+    /** A unit standing on a blocked tile (a foundation placed on it) steps off */
+    private _unstick(u: Unit) {
+        const tx = Math.floor(u.x / TILE), tz = Math.floor(u.z / TILE)
+        if (this.grid.passable(tx, tz, u.owner)) return
+        const t = this.grid.nearestPassable(tx, tz, u.owner, 10)
+        if (!t) return
+        const gx = (t[0] + 0.5) * TILE, gz = (t[1] + 0.5) * TILE
+        const dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz)
+        const s = Math.min(d, this.speedOf(u) * DT * 1.5)
+        u.x += dx / d * s
+        u.z += dz / d * s
+    }
+
+    /**
+     * Walks a unit towards a goal: a point, or a rectangle of tiles (reach 1: next to it). Returns true when it has
+     * arrived (or cannot get closer).
+     */
+    private _walk(u: Unit, gx: number, gz: number, rect?: [number, number, number, number], reach = 0): boolean {
+        if (u.wantPath || !u.path) {
+            u.wantPath = false
+            const sx = Math.floor(u.x / TILE), sz = Math.floor(u.z / TILE)
+            const [x0, z0, x1, z1] = rect ?? [Math.floor(gx / TILE), Math.floor(gz / TILE), Math.floor(gx / TILE), Math.floor(gz / TILE)]
+            const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, u.type === 'folk' ? 6000 : 9000)
+            if (!r) { u.path = []; u.pathI = 0; return true }
+            let end: [number, number] | undefined = rect ? undefined : [gx, gz]
+            if (rect && !r.partial) {
+                // next to a rectangle: the point of its edge (out by the body) nearest the last tile's centre, in that tile
+                const last = r.tiles[r.tiles.length - 1], lx = (last % this.map.w + 0.5) * TILE, lz = (Math.floor(last / this.map.w) + 0.5) * TILE
+                const pad = UNITS[u.type].radius + 0.2
+                const ax = Math.min(Math.max(lx, rect[0] * TILE - pad), (rect[2] + 1) * TILE + pad), az = Math.min(Math.max(lz, rect[1] * TILE - pad), (rect[3] + 1) * TILE + pad)
+                end = [ax, az]
+            }
+            u.path = this.grid.smooth(r.tiles, u.x, u.z, u.owner, r.partial ? undefined : end)
+            u.pathI = 0
+            u.stuckT = 0
+            u.stuckX = u.x; u.stuckZ = u.z
+        }
+        const path = u.path
+        if (u.pathI * 2 >= path.length) return true
+        const tx = path[u.pathI * 2], tz = path[u.pathI * 2 + 1]
+        const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz)
+        const step = this.speedOf(u) * DT
+        if (d <= step) {
+            u.x = tx; u.z = tz
+            u.pathI++
+            if (u.pathI * 2 >= path.length) return true
+        } else {
+            u.x += dx / d * step
+            u.z += dz / d * step
+            u.angle = Math.atan2(dx, dz)
+        }
+        this._setAnim(u, u.carryN > 0 ? 'carry' : 'walk')
+        this._separate(u)
+        // stuck: less than a third of the way it should have gone in two seconds: a new path (three times, then give up)
+        u.stuckT += DT
+        if (u.stuckT > 2) {
+            const moved = Math.hypot(u.x - u.stuckX, u.z - u.stuckZ)
+            if (moved < this.speedOf(u) * 2 * 0.3) {
+                u.stuckN++
+                if (u.stuckN > 3) { u.path = []; return true }
+                u.wantPath = true
+            }
+            u.stuckT = 0
+            u.stuckX = u.x; u.stuckZ = u.z
+        }
+        return false
+    }
+
+    /** Units push apart a little (not into solid tiles) */
+    /** How many a building shelters */
+    capacity(b: Building) {
+        return !b.done ? 0 : b.type === 'hall' ? 15 : b.type === 'tower' ? 6 : b.type === 'house' ? 3 : 0
+    }
+
+    private _doGarrison(u: Unit, o: Order) {
+        const b = this.buildings.get(o.target!)
+        if (!b || b.owner !== u.owner || b.garrison.length >= this.capacity(b)) {
+            // full or gone: the nearest other with room
+            const other = this.shelterFor(u)
+            if (other && other.id !== b?.id) return this._setOrder(u, {kind: 'garrison', target: other.id})
+            const r = u.resume
+            u.resume = undefined
+            return this._setOrder(u, r ?? null)
+        }
+        if (this.gap(u, b) > 0.8) {
+            this._walk(u, b.x, b.z, this._rectOf(b), 1)
+            if (u.path && u.pathI * 2 >= u.path.length) { u.stuckN++; u.path = null; if (u.stuckN > 4) return this._next(u) }
+            return
+        }
+        u.inside = b.id
+        u.path = null
+        u.order = null
+        u.queue.length = 0
+        b.garrison.push(u.id)
+        this._setAnim(u, 'idle')
+    }
+
+    /** The nearest building of its owner with room for a unit */
+    shelterFor(u: Unit): Building | undefined {
+        let best: Building | undefined, bd = Infinity
+        for (const b of this.buildings.values()) {
+            if (b.owner !== u.owner || b.garrison.length >= this.capacity(b)) continue
+            const d = Math.hypot(b.x - u.x, b.z - u.z) * (b.type === 'house' ? 1.5 : 1)
+            if (d < bd) { bd = d; best = b }
+        }
+        return best
+    }
+
+    /** Sends everyone out of a building, back to what they were doing */
+    eject(b: Building) {
+        for (const id of b.garrison) {
+            const u = this.units.get(id)
+            if (!u) continue
+            u.inside = undefined
+            const [x, z] = this._spawnPoint(b, b.x, b.z - b.h * TILE)
+            u.x = u.px = x + (this.rng.next() - 0.5) * 1.5
+            u.z = u.pz = z + (this.rng.next() - 0.5) * 1.5
+            const r = u.resume
+            u.resume = undefined
+            this._setOrder(u, r ?? null)
+        }
+        b.garrison = []
+    }
+
+    /** The horn: every Folk near a shelter goes in (and comes back out when it sounds the all-clear) */
+    private _horn(p: number, on: boolean) {
+        if (!on) {
+            for (const b of this.buildings.values()) if (b.owner === p && b.garrison.length) this.eject(b)
+            return
+        }
+        for (const u of this.units.values()) {
+            if (u.owner !== p || u.type !== 'folk' || u.inside !== undefined) continue
+            const b = this.shelterFor(u)
+            if (!b || Math.hypot(b.x - u.x, b.z - u.z) > 60) continue
+            u.resume = u.order?.kind === 'garrison' ? u.resume : u.order ?? undefined
+            this._setOrder(u, {kind: 'garrison', target: b.id})
+        }
+    }
+
+    private _separate(u: Unit) {
+        const r = UNITS[u.type].radius
+        let px = 0, pz = 0
+        this.unitsNear(u.x, u.z, r + 1.2, (o, d2) => {
+            if (o === u) return
+            const min = r + UNITS[o.type].radius
+            if (d2 >= min * min || d2 < 1e-6) return
+            const d = Math.sqrt(d2), k = (min - d) / min * 0.25
+            px += (u.x - o.x) / d * k
+            pz += (u.z - o.z) / d * k
+        })
+        if (!px && !pz) return
+        const nx = u.x + px, nz = u.z + pz
+        if (this.grid.passable(Math.floor(nx / TILE), Math.floor(nz / TILE), u.owner)) { u.x = nx; u.z = nz }
+    }
+
+    private _doMove(u: Unit, o: Order) {
+        if (o.attackMove && (this.tick + u.id) % 5 === 0) {
+            const t = this.nearestEnemy(u.owner, u.x, u.z, this.sightOf(u), false)
+            if (t) {
+                // fight, then go on
+                u.queue.unshift({...o})
+                this._setOrder(u, {kind: 'attack', target: t.id})
+                return
+            }
+        }
+        if (this._walk(u, o.x!, o.z!)) this._next(u)
+    }
+
+    /** Distance from a unit's edge to an entity's edge (a building's footprint, a node's tile) */
+    gap(u: Unit, e: Entity): number {
+        const r = UNITS[u.type].radius
+        if (e.kind === 'unit') return Math.hypot(e.x - u.x, e.z - u.z) - r - UNITS[e.type].radius
+        if (e.kind === 'building') {
+            const x0 = e.tx * TILE, x1 = (e.tx + e.w) * TILE, z0 = e.tz * TILE, z1 = (e.tz + e.h) * TILE
+            const dx = Math.max(x0 - u.x, 0, u.x - x1), dz = Math.max(z0 - u.z, 0, u.z - z1)
+            return Math.hypot(dx, dz) - r
+        }
+        if (e.type === 'deer') return Math.hypot(e.x - u.x, e.z - u.z) - r - 0.6
+        const x0 = e.tx * TILE, z0 = e.tz * TILE
+        const dx = Math.max(x0 - u.x, 0, u.x - x0 - TILE), dz = Math.max(z0 - u.z, 0, u.z - z0 - TILE)
+        return Math.hypot(dx, dz) - r
+    }
+
+    private _rectOf(e: Entity): [number, number, number, number] | undefined {
+        if (e.kind === 'building') return [e.tx, e.tz, e.tx + e.w - 1, e.tz + e.h - 1]
+        if (e.kind === 'node' && e.type !== 'deer') return [e.tx, e.tz, e.tx, e.tz]
+        return undefined
+    }
+
+    private _doAttack(u: Unit, o: Order) {
+        const t = this.entities.get(o.target!)
+        const alive = t && (t.kind === 'node' ? t.type === 'deer' && t.alive : t.hp > 0)
+        if (!t || !alive) {
+            // the target is gone: soldiers look for the next one near
+            if (u.type !== 'folk' && !u.queue.length) {
+                const n = UNITS[u.type].siegeOnly ? this.nearestEnemyBuilding(u.owner, u.x, u.z, this.sightOf(u)) : this.nearestEnemy(u.owner, u.x, u.z, this.sightOf(u), true)
+                if (n) { this._setOrder(u, {kind: 'attack', target: n.id}); return }
+            }
+            return this._next(u)
+        }
+        if (t.kind === 'node') {
+            // a hunt: a throw from a few metres kills the deer; then it is gathered
+            if (Math.hypot(t.x - u.x, t.z - u.z) < 7) {
+                t.alive = false
+                this.events.push({e: 'hunt', id: t.id})
+                return this._setOrder(u, u.type === 'folk' ? {kind: 'gather', target: t.id} : null)
+            }
+            if ((this.tick + u.id) % 10 === 0) u.wantPath = true
+            this._walk(u, t.x, t.z)
+            return
+        }
+        const d = UNITS[u.type]
+        if (d.siegeOnly && t.kind !== 'building') return this._next(u)
+        const range = this.rangeOf(u)
+        const g = this.gap(u, t)
+        // archers step back from a blade between their shots
+        if (d.projectile === 'arrow' && t.kind === 'unit' && UNITS[t.type].range < 2 && g < 2.2 && u.cooldown > 0.5) {
+            const dx = u.x - t.x, dz = u.z - t.z, l = Math.hypot(dx, dz) || 1
+            const nx = u.x + dx / l * this.speedOf(u) * DT, nz = u.z + dz / l * this.speedOf(u) * DT
+            if (this.grid.passable(Math.floor(nx / TILE), Math.floor(nz / TILE), u.owner)) { u.x = nx; u.z = nz; this._setAnim(u, 'walk'); u.path = null; return }
+        }
+        if (g <= range + 0.15 && (!d.minRange || g >= d.minRange)) {
+            u.path = null
+            u.angle = Math.atan2((t.kind === 'building' ? t.x : t.x) - u.x, t.z - u.z)
+            this._setAnim(u, 'attack')
+            if (u.cooldown <= 0) {
+                u.cooldown = this.rateOf(u)
+                u.animAt = this.time
+                if (d.projectile) {
+                    this._launch(u.owner, u.id, u.x, u.z, heightAt(this.map, u.x, u.z) + 1.5, t, d.projectile, this.attackOf(u), d.kind, d.bonus, d.splash ?? 0, d.projectileSpeed ?? 20)
+                    this.events.push({e: 'shoot', id: u.id, kind: d.projectile, owner: u.owner})
+                } else {
+                    this.events.push({e: 'swing', id: u.id, owner: u.owner, target: t.id})
+                    this._hurt(t, this.damageOf(this.attackOf(u), d.kind, d.bonus, t), u.owner, u.id)
+                }
+            }
+            return
+        }
+        if (d.minRange && g < d.minRange) {
+            // too close for an engine: back off
+            const dx = u.x - t.x, dz = u.z - t.z, l = Math.hypot(dx, dz) || 1
+            this._walk(u, u.x + dx / l * 4, u.z + dz / l * 4)
+            return
+        }
+        // a moving target: a new path now and then
+        if (t.kind === 'unit' && (this.tick + u.id) % 12 === 0) u.wantPath = true
+        const rect = this._rectOf(t)
+        if (this._walk(u, t.x, t.z, rect, 1) && u.path && u.pathI * 2 >= u.path.length) {
+            // arrived where the path ends but not in reach (blocked by other units): try again soon
+            if (this.gap(u, t) > range + 1) u.wantPath = true
+        }
+    }
+
+    damageOf(attack: number, kind: 'melee' | 'pierce', bonus: Partial<Record<Target, number>>, t: Unit | Building): number {
+        const armour = t.kind === 'unit' ? this.armourOf(t)[kind === 'melee' ? 0 : 1] : BUILDINGS[t.type].armour[kind === 'melee' ? 0 : 1] + (this.players[t.owner].age >= 1 && (t.type === 'wall' || t.type === 'gate' || t.type === 'tower') ? 2 : 0)
+        return Math.max(1, attack + (bonus[this.classOf(t)] ?? 0) - armour)
+    }
+
+    private _hurt(t: Unit | Building, amount: number, by: number, from: number) {
+        t.hp -= amount
+        t.hitAt = this.time
+        this.events.push({e: 'hit', id: t.id, by: from, x: t.x, z: t.z, amount, building: t.kind === 'building'})
+        const p = this.players[t.owner]
+        if (this.time - p.lastAttacked > 12) this.events.push({e: 'attacked', owner: t.owner, x: t.x, z: t.z})
+        p.lastAttacked = this.time
+        p.lastAttackAt = [t.x, t.z]
+        if (t.kind === 'unit') {
+            // struck while idle or working: soldiers strike back, villagers run home
+            if (t.hp > 0) {
+                const attacker = this.entities.get(from)
+                if (attacker && attacker.kind === 'unit' && t.type !== 'folk' && (!t.order || t.order.kind !== 'attack') && !UNITS[t.type].siegeOnly) this._setOrder(t, {kind: 'attack', target: attacker.id})
+            }
+            if (t.hp <= 0) this._kill(t, by)
+        } else if (t.hp <= 0) {
+            if (by >= 0) { this.players[by].stats.razed++ }
+            this._removeBuilding(t, true)
+        } else if (t.type === 'monument' && t.done && t.hp < t.maxHp * 0.25 && t.litAt !== undefined) {
+            // a badly damaged spire goes dark: its time starts again when it is repaired
+            t.litAt = undefined
+        }
+    }
+
+    private _kill(u: Unit, by: number) {
+        u.hp = 0
+        this.units.delete(u.id)
+        this.entities.delete(u.id)
+        this.players[u.owner].stats.lost++
+        if (by >= 0 && this.players[by]) this.players[by].stats.killed++
+        this.events.push({e: 'death', id: u.id, type: u.type, owner: u.owner, x: u.x, z: u.z, angle: u.angle})
+        this.updatePop()
+    }
+
+    private _launch(owner: number, from: number, x: number, z: number, y: number, t: Unit | Building, kind: 'arrow' | 'stone', damage: number,
+        dkind: 'melee' | 'pierce', bonus: Partial<Record<Target, number>>, splash: number, speed: number) {
+        // aim where the target will be (a walking unit: its velocity over the flight), near the middle of a building
+        let ax = t.x, az = t.z
+        const dist = Math.hypot(ax - x, az - z)
+        const flight = Math.max(0.25, dist / speed)
+        if (t.kind === 'unit') { ax += (t.x - t.px) * TICK_RATE * flight; az += (t.z - t.pz) * TICK_RATE * flight } else { ax += (this.rng.next() - 0.5) * t.w * TILE * 0.5; az += (this.rng.next() - 0.5) * t.h * TILE * 0.5 }
+        const ty = heightAt(this.map, ax, az) + (t.kind === 'unit' ? 1 : 3)
+        this.projectiles.push({id: this.nextId++, kind, owner, from, x, z, y, sx: x, sz: z, sy: y, tx: ax, tz: az, ty, target: t.id, t: 0, flight, damage, dkind, bonus, splash})
+    }
+
+    private _stepProjectiles() {
+        const keep: Projectile[] = []
+        for (const pr of this.projectiles) {
+            pr.t += DT
+            const k = Math.min(1, pr.t / pr.flight)
+            pr.x = pr.sx + (pr.tx - pr.sx) * k
+            pr.z = pr.sz + (pr.tz - pr.sz) * k
+            pr.y = pr.sy + (pr.ty - pr.sy) * k + Math.sin(k * Math.PI) * pr.flight * (pr.kind === 'stone' ? 6 : 2.2)
+            if (k < 1) { keep.push(pr); continue }
+            if (pr.splash > 0) {
+                // a stone: everything enemy within the splash, buildings whose footprint it falls on
+                this.unitsNear(pr.tx, pr.tz, pr.splash + 0.7, u => {
+                    if (this.enemies(pr.owner, u.owner)) this._hurt(u, this.damageOf(pr.damage, pr.dkind, pr.bonus, u), pr.owner, pr.from)
+                })
+                const b = this.buildings.get(this.occupied[Math.floor(pr.tz / TILE) * this.map.w + Math.floor(pr.tx / TILE)] ?? 0)
+                const t = this.entities.get(pr.target)
+                const hitB = b ?? (t?.kind === 'building' ? t : undefined)
+                if (hitB && this.enemies(pr.owner, hitB.owner) && hitB.hp > 0) this._hurt(hitB, this.damageOf(pr.damage, pr.dkind, pr.bonus, hitB), pr.owner, pr.from)
+            } else {
+                const t = this.entities.get(pr.target)
+                if (t && t.kind !== 'node' && t.hp > 0) {
+                    // an arrow hits what it was shot at when that is still near where it lands (a unit that ran is missed)
+                    const near = t.kind === 'building' || Math.hypot(t.x - pr.tx, t.z - pr.tz) < 1.6
+                    if (near) this._hurt(t, this.damageOf(pr.damage, pr.dkind, pr.bonus, t), pr.owner, pr.from)
+                }
+            }
+        }
+        this.projectiles = keep
+    }
+
+    private _doGather(u: Unit, o: Order) {
+        if (u.type !== 'folk') return this._next(u)
+        const t = this.entities.get(o.target!)
+        const valid = t && (t.kind === 'node' || (t.kind === 'building' && t.type === 'farm' && t.done && t.owner === u.owner))
+        if (!valid) {
+            // gone: the nearest of the same kind, else drop what is carried
+            const n = this.findWork(u)
+            if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
+            if (u.carryN > 0) return this._setOrder(u, {kind: 'drop'})
+            return this._next(u)
+        }
+        const res: Res = t.kind === 'node' ? NODE_RES[t.type] : 'food'
+        // carrying something else, or full: to the drop site first
+        if ((u.carryN > 0 && u.carry !== res) || u.carryN >= this.carryCap(u.owner)) {
+            u.queue.unshift({kind: 'gather', target: t.id})
+            return this._setOrder(u, {kind: 'drop'})
+        }
+        if (t.kind === 'node' && t.type === 'deer' && t.alive) {
+            u.queue.unshift({kind: 'gather', target: t.id})
+            return this._setOrder(u, {kind: 'attack', target: t.id})
+        }
+        if (t.kind === 'building') {
+            // a field: two farmers at most (the first two to be sent stay: by id); inside it
+            const inside0 = u.x > t.tx * TILE && u.x < (t.tx + t.w) * TILE && u.z > t.tz * TILE && u.z < (t.tz + t.h) * TILE
+            const workers = this.farmers(t, u)
+            if (workers >= FARM_WORKERS && !inside0) {
+                let before = 0
+                for (const f of this.units.values()) if (f !== u && f.id < u.id && f.order?.kind === 'gather' && f.order.target === t.id) before++
+                if (before >= FARM_WORKERS) {
+                    const other = this._findFarm(u)
+                    if (other) return this._setOrder(u, {kind: 'gather', target: other.id})
+                    return this._next(u)
+                }
+            }
+            if (t.food <= 0) {
+                if (!(this.players[u.owner].autoReseed && this._reseed(t))) {
+                    this.events.push({e: 'fallow', id: t.id, owner: u.owner})
+                    return this._next(u)
+                }
+            }
+            const inside = u.x > t.tx * TILE + 0.6 && u.x < (t.tx + t.w) * TILE - 0.6 && u.z > t.tz * TILE + 0.6 && u.z < (t.tz + t.h) * TILE - 0.6
+            if (!inside) {
+                if (!u.slot) {
+                    // a spot of its own in the field: one half each
+                    const k = workers
+                    u.slot = [t.x + (k % 2 ? 2.6 : -2.6), t.z + (this.rng.next() - 0.5) * 5]
+                    u.wantPath = true
+                }
+                this._walk(u, u.slot[0], u.slot[1])
+                if (u.path && u.pathI * 2 >= u.path.length && !inside) {
+                    u.slot = undefined
+                    u.path = null
+                }
+                return
+            }
+            this._work(u, t, 'farm', res, Math.min(t.food, this.gatherRate(u.owner, 'farm') * DT))
+            // walking the rows a little
+            return
+        }
+        const g = this.gap(u, t)
+        if (g > (t.type === 'fish' ? 1.6 : t.type === 'deer' ? 0.6 : 0.8)) {
+            if (t.type === 'deer' && (this.tick + u.id) % 10 === 0) u.wantPath = true
+            this._walk(u, t.x, t.z, this._rectOf(t), 1)
+            if (u.path && u.pathI * 2 >= u.path.length) {
+                // cannot reach it (boxed in): something else of the kind
+                u.stuckN++
+                u.path = null
+                if (u.stuckN > 3) {
+                    const n = this.findWork(u, t.id)
+                    if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
+                    return this._next(u)
+                }
+            }
+            return
+        }
+        u.path = null
+        u.angle = Math.atan2(t.x - u.x, t.z - u.z)
+        if (t.type === 'tree' && t.alive) { t.alive = false; this.events.push({e: 'fell', id: t.id}) }
+        this._work(u, t, t.type, res, Math.min(t.amount, this.gatherRate(u.owner, t.type) * DT))
+    }
+
+    private _work(u: Unit, t: ResourceNode | Building, what: NodeType | 'farm', res: Res, amount: number) {
+        this._setAnim(u, 'gather')
+        u.carry = res
+        u.carryN += amount
+        if (t.kind === 'node') {
+            t.amount -= amount
+            if (t.amount <= 0.001) this._removeNode(t)
+        } else t.food -= amount
+        if ((this.tick + u.id) % 15 === 0) this.events.push({e: 'work', id: u.id, what, x: t.x, z: t.z})
+        if (u.carryN >= this.carryCap(u.owner) - 1e-6) {
+            u.queue.unshift({kind: 'gather', target: t.id})
+            this._setOrder(u, {kind: 'drop'})
+        }
+    }
+
+    /** Farmers on a field other than u */
+    farmers(f: Building, except?: Unit): number {
+        const n = this._gatherers.get(f.id) ?? 0
+        return except?.order?.kind === 'gather' && except.order.target === f.id ? n - 1 : n
+    }
+
+    private _findFarm(u: Unit): Building | undefined {
+        let best: Building | undefined, bd = Infinity
+        for (const b of this.buildings.values()) {
+            if (b.owner !== u.owner || b.type !== 'farm' || !b.done) continue
+            if (this.farmers(b, u) >= FARM_WORKERS) continue
+            const d = Math.hypot(b.x - u.x, b.z - u.z)
+            if (d < bd && d < 40) { bd = d; best = b }
+        }
+        return best
+    }
+
+    /** Work like the last: the nearest node of the type (or a free field), within reach */
+    findWork(u: Unit, except?: number): ResourceNode | Building | undefined {
+        const type = u.gatherType
+        if (!type) return undefined
+        if (type === 'farm') return this._findFarm(u)
+        return this.nearestNode(u.owner, type, u.x, u.z, 24, except, n => this.crowd(n, u) * 3)
+    }
+
+    /** The nearest node of a type within r metres (a known one: explored), on the tile grid in rings */
+    nearestNode(p: number, type: NodeType | Res, x: number, z: number, r: number, except?: number, penalty?: (n: ResourceNode) => number): ResourceNode | undefined {
+        let best: ResourceNode | undefined, bd = Infinity
+        const match = (n: ResourceNode) => n.type === type || NODE_RES[n.type] === type
+        if (type === 'deer' || type === 'food') {
+            for (const n of this.nodes.values()) {
+                if (n.id === except || !match(n)) continue
+                const d = Math.hypot(n.x - x, n.z - z) + (penalty?.(n) ?? 0)
+                if (d < r && d < bd && this.players[p].explored[n.tz * this.map.w + n.tx]) { bd = d; best = n }
+            }
+            return best
+        }
+        const R = Math.ceil(r / TILE), cx = Math.floor(x / TILE), cz = Math.floor(z / TILE)
+        const m = this.map, pl = this.players[p]
+        for (let ring = 0; ring <= R; ring++) {
+            for (let dz = -ring; dz <= ring; dz++) for (let dx = -ring; dx <= ring; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue
+                const tx = cx + dx, tz = cz + dz
+                if (tx < 0 || tz < 0 || tx >= m.w || tz >= m.h) continue
+                const id = this.nodeAt[tz * m.w + tx]
+                if (!id || id === except) continue
+                const n = this.nodes.get(id)!
+                if (!match(n) || !pl.explored[tz * m.w + tx]) continue
+                const d = Math.hypot(n.x - x, n.z - z) + (penalty?.(n) ?? 0)
+                if (d < bd) { bd = d; best = n }
+            }
+            if (best && ring * TILE > bd) break
+        }
+        return best
+    }
+
+    /** How many of a player's villagers (other than u) gather a node */
+    crowd(n: ResourceNode, u?: Unit): number {
+        const k = this._gatherers.get(n.id) ?? 0
+        return u?.order?.kind === 'gather' && u.order.target === n.id ? k - 1 : k
+    }
+
+    /** The nearest finished drop site of the player taking `res` */
+    nearestDrop(p: number, res: Res, x: number, z: number): Building | undefined {
+        let best: Building | undefined, bd = Infinity
+        for (const b of this.buildings.values()) {
+            if (b.owner !== p || !b.done || !BUILDINGS[b.type].drop?.includes(res)) continue
+            const d = Math.hypot(b.x - x, b.z - z) - Math.max(b.w, b.h)
+            if (d < bd) { bd = d; best = b }
+        }
+        return best
+    }
+
+    private _doDrop(u: Unit, o: Order) {
+        if (!u.carry || u.carryN <= 0) return this._next(u)
+        let b = o.target !== undefined ? this.buildings.get(o.target) : undefined
+        if (!b || b.owner !== u.owner || !b.done) {
+            b = this.nearestDrop(u.owner, u.carry, u.x, u.z)
+            if (!b) { this._setAnim(u, 'idle'); return }
+            o.target = b.id
+            u.wantPath = true
+        }
+        if (this.gap(u, b) > 0.8) {
+            this._walk(u, b.x, b.z, this._rectOf(b), 1)
+            if (u.path && u.pathI * 2 >= u.path.length) { u.stuckN++; u.path = null; if (u.stuckN > 4) return this._next(u) }
+            return
+        }
+        const p = this.players[u.owner]
+        const n = u.carryN
+        p.res[u.carry] += n
+        p.stats.gathered[u.carry] += n
+        p.income += n
+        this.events.push({e: 'drop', id: u.id, res: u.carry, amount: n, owner: u.owner})
+        u.carryN = 0
+        u.carry = null
+        this._next(u)
+    }
+
+    private _doBuild(u: Unit, o: Order) {
+        if (u.type !== 'folk') return this._next(u)
+        const b = this.buildings.get(o.target!)
+        if (!b || b.owner !== u.owner || (b.done && b.hp >= b.maxHp)) {
+            // done: the next foundation near, else work by it (a drop site: its resource; a field: farm it)
+            if (b && b.done && !u.queue.length) {
+                if (b.type === 'farm') return this._setOrder(u, {kind: 'gather', target: b.id})
+                const near = this._nearbyFoundation(u)
+                if (near) return this._setOrder(u, {kind: 'build', target: near.id})
+                const drop = BUILDINGS[b.type].drop
+                if (drop && drop.length < 4) {
+                    for (const r of drop) {
+                        const n = this.nearestNode(u.owner, r, b.x, b.z, 20)
+                        if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
+                    }
+                }
+            }
+            return this._next(u)
+        }
+        if (this.gap(u, b) > 0.8) {
+            this._walk(u, b.x, b.z, this._rectOf(b), 1)
+            if (u.path && u.pathI * 2 >= u.path.length) { u.stuckN++; u.path = null; if (u.stuckN > 4) return this._next(u) }
+            return
+        }
+        u.path = null
+        u.angle = Math.atan2(b.x - u.x, b.z - u.z)
+        this._setAnim(u, 'build')
+        if ((this.tick + u.id) % 12 === 0) this.events.push({e: 'work', id: u.id, what: b.done ? 'repair' : 'build', x: b.x, z: b.z})
+        if (!b.done) {
+            // builders together are faster, less than in proportion: n^0.75
+            const n = this._builders(b)
+            const rate = DT / BUILDINGS[b.type].build * Math.pow(n, 0.75) / n
+            const before = b.progress
+            b.progress = Math.min(1, b.progress + rate)
+            b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.9 * (b.progress - before))
+            if (b.type === 'monument' && Math.floor(b.progress * 3) !== Math.floor(before * 3)) this.updateLevels(b.owner)
+            if (b.progress >= 1) this._onBuilt(b)
+        } else {
+            // repair: 4 hp a second, a quarter of the cost for the whole health
+            const cost = scaleCost(this.costOf(u.owner, b.type), 0.25 * 4 * DT / b.maxHp)
+            if (!this.canAfford(u.owner, cost)) return this._next(u)
+            this._pay(u.owner, cost)
+            b.hp = Math.min(b.maxHp, b.hp + 4 * DT * (b.type === 'wall' ? 3 : 1))
+            if (b.type === 'monument' && b.hp >= b.maxHp * 0.6 && b.litAt === undefined) { b.litAt = this.time; this.events.push({e: 'lit', id: b.id, owner: b.owner}) }
+        }
+    }
+
+    private _builders(b: Building): number {
+        return Math.max(1, this._building.get(b.id) ?? 0)
+    }
+
+    private _nearbyFoundation(u: Unit): Building | undefined {
+        let best: Building | undefined, bd = 30
+        for (const b of this.buildings.values()) {
+            if (b.owner !== u.owner || b.done) continue
+            const d = Math.hypot(b.x - u.x, b.z - u.z)
+            if (d < bd) { bd = d; best = b }
+        }
+        return best
+    }
+
+    /** The nearest enemy unit or building in r (units first: a soldier fights soldiers before walls) */
+    nearestEnemy(p: number, x: number, z: number, r: number, buildingsToo: boolean): Unit | Building | undefined {
+        const u = this.nearestEnemyUnit(p, x, z, r)
+        if (u) return u
+        return buildingsToo ? this.nearestEnemyBuilding(p, x, z, r) : this.nearestEnemyBuilding(p, x, z, r, true)
+    }
+
+    nearestEnemyUnit(p: number, x: number, z: number, r: number): Unit | undefined {
+        let best: Unit | undefined, bd = Infinity
+        const vis = this.players[p].visible
+        this.unitsNear(x, z, r, (u, d2) => {
+            if (!this.enemies(p, u.owner)) return
+            if (!vis[Math.floor(u.z / TILE) * this.map.w + Math.floor(u.x / TILE)]) return
+            // soldiers before villagers
+            const w = d2 * (u.type === 'folk' ? 1.6 : 1)
+            if (w < bd) { bd = w; best = u }
+        })
+        return best
+    }
+
+    /** The nearest enemy building in r; `armed`: only those that fight back or train (towers, halls, yards) */
+    nearestEnemyBuilding(p: number, x: number, z: number, r: number, armed = false): Building | undefined {
+        let best: Building | undefined, bd = Infinity
+        const pl = this.players[p]
+        for (const b of this.buildings.values()) {
+            if (!this.enemies(p, b.owner)) continue
+            if (armed && !BUILDINGS[b.type].attack) continue
+            if (!pl.explored[b.tz * this.map.w + b.tx]) continue
+            const dx = Math.max(b.tx * TILE - x, 0, x - (b.tx + b.w) * TILE), dz = Math.max(b.tz * TILE - z, 0, z - (b.tz + b.h) * TILE)
+            const d = Math.hypot(dx, dz) + (b.type === 'wall' ? 6 : 0)
+            if (d < r && d < bd) { bd = d; best = b }
+        }
+        return best
+    }
+
+    // ── Deer wander round their herd's spot
+
+    private _stepDeer() {
+        for (const n of this.nodes.values()) {
+            if (n.type !== 'deer' || !n.alive) continue
+            n.px = n.x; n.pz = n.z
+            if (((this.tick + n.id) % 40) === 0 && this.rng.next() < 0.3) {
+                n.angle = this.rng.next() * Math.PI * 2
+            }
+            if (((this.tick + n.id) % 40) < 12) {
+                const nx = n.x + Math.sin(n.angle) * 0.6 * DT, nz = n.z + Math.cos(n.angle) * 0.6 * DT
+                if (Math.hypot(nx - n.homeX, nz - n.homeZ) < 5 && this.grid.passable(Math.floor(nx / TILE), Math.floor(nz / TILE))) {
+                    n.x = nx; n.z = nz
+                    n.tx = Math.floor(nx / TILE); n.tz = Math.floor(nz / TILE)
+                } else n.angle += Math.PI * 0.7
+            }
+        }
+    }
+
+    // ── Vision, population, economy, defeat
+
+    private _stamp(arr: Uint8Array, x: number, z: number, r: number) {
+        const m = this.map
+        const cx = x / TILE, cz = z / TILE, R = r / TILE, R2 = R * R
+        const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(m.w - 1, Math.ceil(cx + R))
+        const z0 = Math.max(0, Math.floor(cz - R)), z1 = Math.min(m.h - 1, Math.ceil(cz + R))
+        for (let tz = z0; tz <= z1; tz++) {
+            const dz = tz + 0.5 - cz
+            for (let tx = x0; tx <= x1; tx++) {
+                const dx = tx + 0.5 - cx
+                if (dx * dx + dz * dz <= R2) arr[tz * m.w + tx] = 1
+            }
+        }
+    }
+
+    updateVision() {
+        for (const p of this.players) {
+            if (this.options.revealMap || p.ai === 'hard') { p.visible.fill(1); p.explored.fill(1); continue }
+            p.visible.fill(0)
+        }
+        for (const u of this.units.values()) {
+            const p = this.players[u.owner]
+            if (this.options.revealMap || p.ai === 'hard' || u.inside !== undefined) continue
+            this._stamp(p.visible, u.x, u.z, this.sightOf(u))
+        }
+        for (const b of this.buildings.values()) {
+            const p = this.players[b.owner]
+            if (this.options.revealMap || p.ai === 'hard') continue
+            this._stamp(p.visible, b.x, b.z, this.sightOf(b) + Math.max(b.w, b.h) * TILE / 2)
+        }
+        // allies share what they see
+        for (const p of this.players) for (const q of this.players) {
+            if (p === q || p.team !== q.team) continue
+            for (let i = 0; i < p.visible.length; i++) if (q.visible[i]) p.visible[i] = 1
+        }
+        for (const p of this.players) {
+            const v = p.visible, e = p.explored
+            for (let i = 0; i < v.length; i++) if (v[i]) e[i] = 1
+        }
+    }
+
+    updatePop() {
+        for (const p of this.players) { p.pop = 0; p.popCap = 0 }
+        for (const u of this.units.values()) this.players[u.owner].pop++
+        for (const b of this.buildings.values()) if (b.done && BUILDINGS[b.type].pop) this.players[b.owner].popCap += BUILDINGS[b.type].pop!
+        for (const p of this.players) p.popCap = Math.min(MAX_POP, p.popCap)
+    }
+
+    /** Every 30 s: the players' wealth (the grammars' Wealth), the houses' prosperity, the score history */
+    private _updateEconomy() {
+        for (const p of this.players) {
+            const stock = RESOURCES.reduce((s, r) => s + p.res[r], 0)
+            const perMin = p.income * 2
+            p.income = 0
+            const w = quarter(stock / (2500 + 1500 * p.age) * 0.5 + perMin / (350 + 250 * p.age) * 0.5 + p.age * 0.08)
+            if (w !== p.wealth) {
+                p.wealth = w
+                for (const b of this.buildings.values()) if (b.owner === p.id) this.events.push({e: 'level', id: b.id})
+            }
+            this.updateLevels(p.id)
+            let mil = 0, vil = 0
+            for (const u of this.units.values()) if (u.owner === p.id) { if (u.type === 'folk') vil++; else mil++ }
+            p.stats.history.push({t: this.time, pop: p.pop, mil, vil, score: this.score(p.id)})
+        }
+    }
+
+    score(p: number): number {
+        const pl = this.players[p], s = pl.stats
+        const g = s.gathered
+        return Math.round((g.food + g.wood + g.stone + g.ore * 1.5) / 10 + s.killed * 8 + s.razed * 25 + s.built * 10 + s.techs * 30 + pl.age * 200)
+    }
+
+    private _driftPrices() {
+        for (const k of ['food', 'wood', 'stone'] as const) this.prices[k] += (100 - this.prices[k]) * 0.01
+    }
+
+    /** Market: buy or sell 100 of a resource for ore at the current price, the market's fee on top */
+    tradeQuote(p: number, res: Res, buy: boolean): number {
+        if (res === 'ore') return 0
+        const fee = 0.3 + FOLK[this.players[p].folk].marketFee - (this.has(p, 'guildcharter') ? 0.12 : 0)
+        const price = this.prices[res as 'food']
+        return Math.round(buy ? price * (1 + fee) : price * (1 - fee))
+    }
+
+    private _trade(p: number, res: Res, buy: boolean) {
+        if (res === 'ore') return
+        if (![...this.buildings.values()].some(b => b.owner === p && b.type === 'market' && b.done)) return
+        const pl = this.players[p], q = this.tradeQuote(p, res, buy)
+        if (buy) {
+            if (pl.res.ore < q) return
+            pl.res.ore -= q
+            pl.res[res] += 100
+            this.prices[res as 'food'] = Math.min(400, this.prices[res as 'food'] + 5)
+        } else {
+            if (pl.res[res] < 100) return
+            pl.res[res] -= 100
+            pl.res.ore += q
+            this.prices[res as 'food'] = Math.max(25, this.prices[res as 'food'] - 5)
+        }
+        this.events.push({e: 'trade', owner: p, res, buy})
+    }
+
+    /** The outlaws (if this match has them) */
+    get outlaws(): Player | undefined {
+        return this.players.find(p => p.neutral)
+    }
+
+    /** Every six minutes from the tenth a band of outlaws comes out of the wilds at the edge farthest from every town, for the nearest outlying work (bigger as the game goes on) */
+    private _outlawBands() {
+        const o = this.outlaws
+        if (!o) return
+        const t = this.time
+        if (t < 600 || this.tick % (TICK_RATE * 5) !== 0) return
+        // their bands at work: those idle go for the nearest settlement building they can see or know
+        for (const u of this.units.values()) {
+            if (u.owner !== o.id || u.order) continue
+            let best: Building | undefined, bd = Infinity
+            for (const b of this.buildings.values()) {
+                if (this.players[b.owner].neutral || b.type === 'wall') continue
+                const d = Math.hypot(b.x - u.x, b.z - u.z) + (b.type === 'hall' || b.type === 'tower' ? 80 : 0)
+                if (d < bd) { bd = d; best = b }
+            }
+            if (best) this._give(u, {kind: 'move', x: best.x, z: best.z, attackMove: true}, false)
+        }
+        const every = 360
+        if (Math.floor((t - 600) / every) === Math.floor((t - 605) / every) && t > 605) return
+        // the edge point farthest from every hall
+        const halls = [...this.buildings.values()].filter(b => b.type === 'hall')
+        if (!halls.length) return
+        const W = this.map.w * TILE, H = this.map.h * TILE
+        let spot: [number, number] | undefined, sd = -1
+        for (let k = 0; k < 24; k++) {
+            const a = k / 24 * Math.PI * 2
+            const x = W / 2 + Math.cos(a) * W * 0.46, z = H / 2 + Math.sin(a) * H * 0.46
+            const tile = this.grid.nearestPassable(Math.floor(x / TILE), Math.floor(z / TILE), -1, 8)
+            if (!tile) continue
+            const d = Math.min(...halls.map(h => Math.hypot(h.x - x, h.z - z)))
+            if (d > sd) { sd = d; spot = [(tile[0] + 0.5) * TILE, (tile[1] + 0.5) * TILE] }
+        }
+        if (!spot) return
+        const n = Math.min(8, 2 + Math.floor((t - 600) / 480))
+        const types: UnitType[] = t > 1500 ? ['hewer', 'yewbow', 'outrider'] : t > 900 ? ['hewer', 'yewbow'] : ['hewer']
+        for (let i = 0; i < n; i++) this.spawnUnit(o.id, types[i % types.length], spot[0] + (i % 3) * 1.5, spot[1] + Math.floor(i / 3) * 1.5)
+        this.events.push({e: 'outlaws', x: spot[0], z: spot[1], n})
+    }
+
+    private _checkDefeat() {
+        for (const p of this.players) {
+            if (!p.alive || p.neutral) continue
+            let halls = 0, any = 0
+            for (const b of this.buildings.values()) if (b.owner === p.id) { any++; if (b.type === 'hall') halls++ }
+            let units = 0
+            for (const u of this.units.values()) if (u.owner === p.id) units++
+            if (halls) p.hallLostAt = undefined
+            else if (p.hallLostAt === undefined) p.hallLostAt = this.time
+            const lost = (!halls && this.time - p.hallLostAt! > HALL_GRACE) || (!any && !units)
+            if (lost) this._defeat(p)
+        }
+        const teams = new Set(this.players.filter(p => p.alive && !p.neutral).map(p => p.team))
+        if (teams.size === 1 && this.players.filter(p => !p.neutral).length > 1) this._win([...teams][0], 'conquest')
+    }
+
+    private _defeat(p: Player) {
+        p.alive = false
+        p.defeatedAt = this.time
+        this.events.push({e: 'defeated', owner: p.id})
+        // its people scatter, its buildings fall
+        for (const u of [...this.units.values()]) if (u.owner === p.id) this._kill(u, -1)
+        for (const b of [...this.buildings.values()]) if (b.owner === p.id) this._removeBuilding(b, true)
+    }
+
+    private _win(team: number, how: Victory) {
+        if (this.winnerTeam !== null) return
+        this.winnerTeam = team
+        this.winner = this.players.find(p => p.team === team && p.alive)?.id ?? this.players.find(p => p.team === team)!.id
+        this.events.push({e: 'victory', owner: this.winner, team, how})
+    }
+
+    // ── Queries the page uses
+
+    /** The idle villagers of a player */
+    idleFolk(p: number): Unit[] {
+        const out: Unit[] = []
+        for (const u of this.units.values()) if (u.owner === p && u.type === 'folk' && !u.order && u.inside === undefined && this.time - u.idleSince > 1) out.push(u)
+        return out
+    }
+
+    /** The building on a tile (its id) or the node, for picking */
+    entityAtTile(tx: number, tz: number): Entity | undefined {
+        if (tx < 0 || tz < 0 || tx >= this.map.w || tz >= this.map.h) return undefined
+        const i = tz * this.map.w + tx
+        return this.buildings.get(this.occupied[i]) ?? this.nodes.get(this.nodeAt[i])
+    }
+
+    /** The grammar parameters of a building as the game drives them */
+    grammarParams(b: Building): Record<string, number> {
+        const p = this.players[b.owner]
+        const age = p?.age ?? 0
+        const damage = 1 - b.hp / b.maxHp
+        const lived = Math.min(0.3, 0.1 + (this.time - b.builtAt) / 1200 * 0.2)
+        const wear = b.done ? Math.round(Math.min(1, lived + damage * 0.85) * 6) / 6 : 0.1
+        const params: Record<string, number> = {
+            Age: age, Level: b.level, Wear: Number(wear.toFixed(2)), Wealth: p?.wealth ?? 0.25, Culture: FOLK[p?.folk ?? 'meadow'].culture,
+            Stone: Math.round(b.stone * 4) / 4,
+        }
+        if (b.type === 'farm') params.Growth = b.done ? Math.round(Math.min(b.ripen, b.food / this.farmFood(b.owner)) * 5) / 5 : 0
+        if (b.type === 'wall') { params.N = b.links[0]; params.E = b.links[1]; params.S = b.links[2]; params.W = b.links[3] }
+        return params
+    }
+}
+
+/** The quarter turn that faces a building's front (its lot's −Z side) toward a point: a house's door to the square */
+export function faceRot(bx: number, bz: number, tx: number, tz: number): number {
+    const dx = tx - bx, dz = tz - bz
+    if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3
+    return dz < 0 ? 0 : 2
+}
+
+const cellKey = (x: number, z: number) => Math.floor(z / SPATIAL) * 4096 + Math.floor(x / SPATIAL)
+
+export function scaleCost(c: Cost, k: number): Cost {
+    const out: Cost = {}
+    for (const r of RESOURCES) if (c[r]) out[r] = c[r]! * k
+    return out
+}
+
+/** The tiles of a straight line (Bresenham), for walls */
+export function lineTiles(x0: number, z0: number, x1: number, z1: number): [number, number][] {
+    // no diagonal steps: a wall is continuous along its sides (a corner tile where the line steps sideways)
+    const out: [number, number][] = [[x0, z0]]
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0))
+    let x = x0, z = z0
+    for (let i = 1; i <= n; i++) {
+        const nx = Math.round(x0 + (x1 - x0) * i / n), nz = Math.round(z0 + (z1 - z0) * i / n)
+        if (nx !== x && nz !== z) out.push([nx, z])
+        out.push([nx, nz])
+        x = nx; z = nz
+    }
+    return out
+}
+
+export {TEAM_COLOURS}

@@ -1,0 +1,303 @@
+// @label Market
+// @doc Gablecrown's market on its 14 m lot: stalls with awnings of the owner's colour round a square (open at the front's middle), their counters laden with produce, crates, barrels and sacks behind, growing with its owner's age. Age: 0 a few stalls under plain awnings on poles round a trampled square with a banner pole; 1 more stalls, striped awnings, a well in the square; 2 a covered market hall on timber posts in the cobbled square, tables of goods under its tiled roof (shingles in the north, a hip in the south), pennants on its ridge; 3 a stone arcade hall (ashlar arches, an upper room with glazed windows and a banner, a slate hipped roof with a copper cupola and a gilded finial) and a stepped market cross in a paved square. Level: more stalls (two more a level). Wear: awnings torn away, stalls collapsed, holes in the hall's roof, soot, rubble, the cross broken; Wealth: fuller counters; Culture: the roofs and the upper room's walls
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures, cgbookcase and Physically Based (CC0)
+// @lot 14 x 14
+// @seed 1
+// @param width 10.5..28 step 0.5 "Width"
+// @param depth 10.5..28 step 0.5 "Depth"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Level 0..2 step 1 "Level (upgrades)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+// @param Stone 0..1 step 0.05 "Local stone"
+// @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
+attr Age = 0
+attr Level = 0
+attr Wear = 0.2
+attr Wealth = 0.4
+attr Culture = 0
+attr Stone = 0.3
+attr Grass = 0.5
+style Lowland { Culture = 0 }
+style Northern { Culture = 1 }
+style Southern { Culture = 2 }
+
+// Sizes (metres): the ring of stalls' depth, the entrance
+const Ring = 2.6
+const Entrance = 2.6
+
+// ── The lot: one ground (grass, trampled earth from the Kiln Age, cobbles in the Guild Age, paving in the Crown
+// Age), the ring of stall slots round the square (k: the order they fill in, round the square: the back corners and
+// the sides' middles first, the front last; o: which way they face)
+Lot        --> Extrude(30) Split(Y) { 0.03: Ground | ~1: Above }
+Ground     --> when(Age >= 3): Label("paving") Mat("Paving") I("Ground")
+             | when(Age == 2): Label("cobbles") Mat("Cobbles") I("Ground")
+             | when(Age == 1): Mat("Earth") I("Ground")
+             | else: Mat("Grass") I("Ground")
+Above      --> Size(scope.x, 0, scope.z) Site
+Site       --> Split(Z) { Ring: FrontRow | ~1: MidBand | Ring: BackRow }
+MidBand    --> Split(X) { Ring: LeftCol | ~1: Square | Ring: RightCol }
+BackRow    --> Split(X) { ~1: Slot(0, 0) | ~1: Slot(4, 0) | ~1: Slot(5, 0) | ~1: Slot(1, 0) }
+LeftCol    --> Split(Z) { ~1: Slot(10, 1) | ~1: Slot(2, 1) | ~1: Slot(6, 1) }
+RightCol   --> Split(Z) { ~1: Slot(11, 2) | ~1: Slot(3, 2) | ~1: Slot(7, 2) }
+FrontRow   --> Split(X) { ~1: Slot(8, 3) | ~1: Slot(12, 3) | Entrance: EntranceWay | ~1: Slot(13, 3) | ~1: Slot(9, 3) }
+EntranceWay --> when(Age == 0): Tufts
+              | else: NIL
+// a slot turned to face the square (o: 0 the back row faces −Z, 1 the left +X, 2 the right −X, 3 the front +Z): a
+// stall while the market has that many (4, two more an age to the Guild Age, two more a level), else goods
+Slot(k, o) --> when(o == 0): SlotIn(k)
+             | when(o == 1): Translate(scope.x, 0, 0) Rotate(0.7071, 0, -0.7071, 0) Size(scope.z, 0, scope.x) SlotIn(k)
+             | when(o == 2): Translate(0, 0, scope.z) Rotate(0.7071, 0, 0.7071, 0) Size(scope.z, 0, scope.x) SlotIn(k)
+             | else: Translate(scope.x, 0, scope.z) Rotate(0, 0, 1, 0) SlotIn(k)
+SlotIn(k)  --> when(k < 4 + 2 * min(Age, 2) + 2 * Level): Stall
+             | when(rand() < 0.5 + 0.3 * Wealth): Goods
+             | else: Tufts
+
+// ── A stall (its front at −Z, to the square): a counter with produce, posts, an awning sloping up to the back (plain
+// in the owner's colour in the Hearth Age, striped from the Kiln Age), goods behind; torn or collapsed when battered
+Stall      --> when(min(scope.x, scope.z) < 1.6): Tufts
+             | when(Wear >= 0.75 && rand() < (Wear - 0.6) * 1.6): Split(X) { 0.2: NIL | ~1: Collapsed | 0.2: NIL }
+             | else: Split(X) { 0.2: NIL | ~1: StallBody | 0.2: NIL }
+StallBody  --> Split(Z) { 0.3: NIL | min(2.0, scope.z - 0.4): StallUnit | ~1: NIL }
+StallUnit  --> Label("stall") Extrude(3.3) Split(Y) { 0.9: StallLower | 1.4: StallMid | ~1: StallTop }
+StallLower --> Split(Z) { 0.7: Counter | ~1: BackGoods }
+Counter    --> Split(Y) { ~1: CounterBody | 0.06: CounterTop }
+CounterBody --> Mat("Planks") I("Counter")
+CounterTop --> Translate(-0.05, 0, -0.08) Size(scope.x + 0.1, scope.y, scope.z + 0.1) Mat("Timber") I("CounterTop")
+BackGoods  --> Split(X) { ~1: BackGoodsA | ~1: BackGoodsB }
+BackGoodsA --> 50% Mid(0.62, 1) | 50% Mid(0.6, 2)
+BackGoodsB --> 40% Mid(0.6, 2) | 30% Mid(0.48, 3) | 30% NIL
+StallMid   --> Split(X) { 0.1: PostPair | ~1: CounterGoods | 0.1: PostPair }
+PostPair   --> Split(Z) { 0.1: Post | ~1: NIL | 0.1: Post }
+Post       --> Mat("Timber") I("Post")
+CounterGoods --> Split(Z) { 0.7: OnCounter | ~1: NIL }
+OnCounter  --> Split(Y) { 0.3: Produce | ~1: NIL }
+Produce    --> Repeat(X, 0.48) { ProduceSlot }
+ProduceSlot --> when(rand() < 0.45 + 0.5 * Wealth): Split(X) { ~1: NIL | min(0.4, scope.x * 0.9): ProduceCrate | ~1: NIL }
+              | else: NIL
+ProduceCrate --> Split(Z) { ~1: NIL | min(0.36, scope.z * 0.9): ProduceCrateOf | ~1: NIL }
+ProduceCrateOf --> Split(Y) { 0.22: SmallCrate | 0.05: ProduceTop | ~1: NIL }
+SmallCrate --> Mat("Crate") I("SmallCrate")
+ProduceTop --> Translate(0.03, 0, 0.03) Size(scope.x - 0.06, scope.y, scope.z - 0.06) ProduceOf
+ProduceOf  --> 30% Mat("Apples") I("ProduceTop") | 25% Mat("Greens") I("ProduceTop") | 25% Mat("Gourds") I("ProduceTop") | 20% Mat("Grain") I("ProduceTop")
+StallTop   --> Split(X) { ~1: TopPosts | 0.001: AwningOf(scope.x, scope.z) }
+TopPosts   --> Split(X) { 0.1: BackPost | ~1: NIL | 0.1: BackPost }
+BackPost   --> Split(Y) { 0.55: BackPostZ | ~1: NIL }
+BackPostZ  --> Split(Z) { ~1: NIL | 0.1: Post }
+// the awning: 0.3 m over each side, 0.35 over the front, up 15° to the back posts
+AwningOf(w, d) --> Translate(0.001 - w - 0.15, 0, -0.35) Size(w + 0.3, 0.04, d + 0.45) Rotate(0.9914, -0.1305, 0, 0) Awning
+Awning     --> when(rand() < (Wear - 0.25) * 1.6): Split(X) { ~1: AwningCloth(1) | ~1.2: NIL }
+             | else: AwningCloth(0)
+// (t: torn; stripes about a metre wide, each of them a banner of the owner's colour)
+AwningCloth(t) --> when(t == 1): Label("wear-torn") AwningCover
+                 | when(Age >= 1): Label("awning-striped") AwningCover
+                 | else: Label("awning") AwningCover
+AwningCover --> when(Age >= 1): Repeat(X, scope.x / max(1, rint(scope.x / 1.0))) { Stripe }
+              | else: Mat("Banner") I("Awning")
+Stripe     --> when(split.i % 2 == 0): Mat("Banner") I("Awning")
+             | else: Mat("Canvas") I("Awning")
+// a collapsed stall: its counter tipped over, its awning on the ground, crates scattered
+Collapsed  --> Split(Z) { 0.3: NIL | min(2.0, scope.z - 0.4): CollapsedUnit | ~1: NIL }
+CollapsedUnit --> Label("wear-collapsed") Extrude(0.9) Split(Y) { 0.6: FallenCounter | ~1: FallenAwning }
+FallenCounter --> Split(Z) { 0.7: FallenCounterOf | ~1: RubbleHeap }
+FallenCounterOf --> Translate(0, 0.1, 0) Rotate(0.993, 0, 0, 0.12) Size(scope.x, 0.6, 0.7) Mat("Planks") I("Counter")
+FallenAwning --> Translate(0, -0.2, 0.3) Rotate(0.97, 0.24, 0, 0) Size(scope.x, 0.04, 1.6) Mat("Banner") I("Awning")
+
+// Goods in a free slot: crates stacked, barrels, sacks, on a patch of earth in the Hearth Age
+Goods      --> when(min(scope.x, scope.z) < 1.6): Tufts
+             | else: Split(X) { ~1: NIL | min(2.4, scope.x - 0.3): GoodsRow | ~1: NIL }
+GoodsRow   --> Split(Z) { ~1: NIL | 1.4: GoodsPile | ~1: NIL }
+GoodsPile  --> Label("goods") Split(X) { ~1: Mid(0.62, 1) | ~1: CrateStack | ~1: Mid(0.6, 2) }
+CrateStack --> Split(Z) { ~1: NIL | min(0.6, scope.z * 0.9): CrateStackOf | ~1: NIL }
+CrateStackOf --> Split(X) { ~1: NIL | min(0.6, scope.x * 0.9): CrateTwo | ~1: NIL }
+CrateTwo   --> Extrude(1.2) Split(Y) { 0.6: Crate | 0.6: CrateTop }
+CrateTop   --> 60% Rotate(1, 0, 0.15, 0) Crate | 40% NIL
+Crate      --> Mat("Crate") I("Crate")
+
+// ── The square: a banner pole and goods (the Hearth Age), a well (the Kiln Age), the Guild Age's covered market hall,
+// the Crown Age's arcade hall and market cross; rubble when battered; trampled earth under the first ages
+Square     --> when(Age <= 1): Extrude(0.05) Split(Y) { 0.03: SquareEarth | ~1: SquareTop }
+             | when(Age == 2): Split(X) { ~1: SquareSide | min(6.4, scope.x - 1.2): HallZ(5.0) | ~1: SquareSide }
+             | else: Split(Z) { ~1: CrossZone | min(4.8, scope.z * 0.56): HallRow3 | ~0.3: NIL }
+SquareEarth --> when(Age == 0): Mat("Earth") I("Ground")
+              | else: Mat("Mud") I("Ground")
+SquareTop  --> Size(scope.x, 0, scope.z) Split(Z) { ~1: SquareFront | ~1: SquareBack }
+SquareFront --> when(Wear >= 0.5 && rand() < Wear): Place(min(2.4, scope.x - 0.4), min(2.2, scope.z - 0.4), 40)
+              | when(Age == 1): Place(1.6, 1.6, 14)
+              | else: Split(X) { ~1: Goods | ~1: NIL | ~1: Goods }
+SquareBack --> Split(X) { ~1: Goods | 0.6: Place(0.2, 0.2, 10) | ~1: Goods }
+SquareSide --> when(Wear >= 0.5 && rand() < Wear): Place(min(1.6, scope.x - 0.3), min(2.2, scope.z - 0.4), 40)
+             | else: Split(Z) { ~1: NIL | min(2.0, scope.z * 0.4): Goods | ~1: NIL }
+HallZ(d)   --> Split(Z) { ~1: NIL | min(d, scope.z - 1.4): MarketHall | ~1: NIL }
+CrossZone  --> when(Wear >= 0.5 && rand() < Wear * 0.7): Split(X) { ~1: Place(min(2.0, scope.x * 0.3), min(2.0, scope.z - 0.4), 40) | ~1: Place(2.4, 2.4, 15) | ~1: NIL }
+             | else: Place(2.4, 2.4, 15)
+HallRow3   --> Split(X) { ~1: NIL | min(6.6, scope.x - 1.0): MarketHall3 | ~1: NIL }
+
+// The Guild Age's market hall: a stone floor, timber posts and their plate, tables of goods under it, a tiled roof
+// (shingles in the north, a hip in the south) with pennants at its ridge's ends
+MarketHall --> Label("market-hall") Extrude(0.25 + 3.0 + 0.02) Split(Y) { 0.25: HallFloor | 3.0: HallPosts | ~1: MRoof(2.6) }
+HallFloor  --> Translate(-0.2, 0, -0.2) Size(scope.x + 0.4, scope.y, scope.z + 0.4) Mat("Stone") I("HallFloor")
+HallPosts  --> Split(Y) { ~1: PostGrid | 0.25: PlateRing }
+PostGrid   --> Split(X) { ~1: PostBays | 0.25: PostColZ }
+PostBays   --> Repeat(X, scope.x / max(1, rint(scope.x / 2.1))) { PostBay }
+PostBay    --> Split(X) { 0.25: PostColZ | ~1: UnderHall }
+PostColZ   --> Split(Z) { 0.25: HallPost | ~1: NIL | 0.25: HallPost }
+HallPost   --> Mat("Timber") I("HallPost")
+UnderHall  --> Split(Z) { ~1: NIL | 1.0: HallTable | ~1: NIL }
+HallTable  --> Split(X) { 0.2: NIL | ~1: HallTableOf | 0.2: NIL }
+HallTableOf --> Split(Y) { 0.8: TableBody | 0.3: Produce | ~1: NIL }
+TableBody  --> Split(Y) { ~1: NIL | 0.06: TableTop }
+TableTop   --> Mat("Timber") I("CounterTop")
+PlateRing  --> Split(Z) { 0.25: Timber | ~1: PlateMid | 0.25: Timber }
+PlateMid   --> Split(X) { 0.25: Timber | ~1: NIL | 0.25: Timber }
+Timber     --> Mat("Timber") I("Timber")
+
+// The Crown Age's arcade hall: an ashlar platform, arches of ashlar piers round its open ground floor, an upper room
+// (ashlar, ochre plaster in the south) with glazed windows and a banner on its front, a slate hipped roof (tiles in
+// the south) with a copper cupola and a gilded finial
+MarketHall3 --> Label("arcade-hall") Extrude(0.45 + 3.2 + 2.8 + 0.02) Split(Y) { 0.45: HallBase | 3.2: Arcade | 2.8: UpperRoom | ~1: MRoof(2.8) }
+HallBase   --> Translate(-0.6, 0, -0.6) Size(scope.x + 1.2, scope.y, scope.z + 1.2) Mat("Ashlar") I("HallFloor")
+Arcade     --> Comp(Faces) { Front: ArcWide | Back: ArcWide | Left: ArcFace | Right: ArcFace }
+ArcWide    --> Translate(-0.5, 0, 0) Size(scope.x + 1.0, scope.y, 0) ArcFace
+ArcFace    --> Extrude(0.5) Split(X) { ~1: ArcBays | 0.5: ArcPier }
+ArcBays    --> Repeat(X, scope.x / max(1, rint(scope.x / 2.2))) { ArcBay }
+ArcBay     --> Split(X) { 0.5: ArcPier | ~1: ArcOpen }
+ArcOpen    --> Split(Y) { ~1: NIL | 0.55: ArcHead }
+ArcPier    --> Mat("Ashlar") I("ArcPier")
+ArcHead    --> SolidOf(0, rand() < (Wear - 0.6) * 1.2)
+UpperRoom  --> Split(Y) { 0.2: UpperFloor | ~1: UpperWalls }
+UpperFloor --> Translate(-0.6, 0, -0.6) Size(scope.x + 1.2, scope.y, scope.z + 1.2) Mat("Ashlar") I("UpperFloor")
+UpperWalls --> Comp(Faces) { Front: UpperWide(0) | Back: UpperWide(1) | Left: UpperFace(1) | Right: UpperFace(1) }
+UpperWide(f) --> Translate(-0.4, 0, 0) Size(scope.x + 0.8, scope.y, 0) UpperFace(f)
+UpperFace(f) --> Extrude(0.4) Split(Z) { ~1: SolidOf(1, rand() < (Wear - 0.6) * 1.2) | 0.001: UpperOverlay(f) }
+SolidOf(m, b) --> when(b): Label("wear-scorch") Mat("Scorched") I("UpperWall")
+                | when(m == 1 && Culture == 2): Mat("PlasterOchre") I("UpperWall")
+                | else: Mat("Ashlar") I("UpperWall")
+UpperOverlay(f) --> when(f == 0): Split(X) { ~1: UpperWins | min(1.2, scope.x * 0.2): BannerHang | ~1: UpperWins }
+                  | else: UpperWins
+UpperWins  --> Repeat(X, scope.x / max(1, rint(scope.x / 1.8))) { UpperWin }
+UpperWin   --> Split(Y) { ~0.7: NIL | min(1.3, scope.y * 0.55): UpperWinRow | ~0.5: NIL }
+UpperWinRow --> Split(X) { ~1: NIL | min(0.85, scope.x - 0.4): UpperWinOf | ~1: NIL }
+UpperWinOf --> Split(Y) { ~1: Pane | 0.16: Lintel }
+Pane       --> Size(scope.x, scope.y, 0.07) Split(Z) { 0.03: Glass | ~1: WinLights }
+Glass      --> Mat("Glass") I("Glass")
+WinLights  --> Mat("Timber") I("WinLights")
+Lintel     --> Translate(-0.08, 0, 0) Size(scope.x + 0.16, scope.y, 0.09) Mat("Ashlar") I("Lintel")
+BannerHang --> Split(Y) { ~0.15: NIL | ~1: BannerCloth | ~0.05: NIL }
+BannerCloth --> Label("banner-front") Size(scope.x, scope.y, 0.04) Mat("Banner") I("Flag")
+
+// The halls' roof (h its height): a gable, a hip in the south (and every Crown Age's); the ridge's pennants (the Guild
+// Age), the cupola and finials (the Crown Age)
+MRoof(h)   --> Split(Y) { 0.005: MRoofDeck(h) | ~1: MRidge(h) }
+MRoofDeck(h) --> when(max(Culture == 2, Age >= 3)): Label("roof-hip") Roof(Hip, height=h, overhang=0.45) { Slope: CoverPick(0) }
+               | else: Label("roof-gable") Roof(Gable, height=h * min(scope.x, scope.z) / scope.z, ridge=X, overhang=0.45) { Slope: CoverPick(1) | GableEnd: MGable }
+MGable     --> when(rand() < (Wear - 0.7) * 1.5): Mat("Scorched") I("Gable")
+             | else: Mat("Planks") I("Gable")
+MRidge(h)  --> when(max(Culture == 2, Age >= 3)): Translate(scope.z / 2, h + 0.2, 0) Size(max(0.2, scope.x - scope.z), 0, scope.z) MRidgeRun
+             | else: Translate(-0.55, h * min(scope.x, scope.z) / scope.z + 0.2, 0) Size(scope.x + 1.1, 0, scope.z) MRidgeRun
+MRidgeRun  --> when(Age >= 3 && scope.x > 1.4): Split(X) { 0.28: FinialEnd | ~1: Ridge | min(1.2, scope.x * 0.5): CupolaAt | ~1: Ridge | 0.28: FinialEnd }
+             | when(Age >= 3 && scope.x > 1.1): Split(X) { ~1: Ridge | min(1.2, scope.x * 0.9): CupolaAt | ~1: Ridge }
+             | when(Age >= 3): Translate((scope.x - 1.0) / 2, 0, 0) Size(1.0, 0, scope.z) CupolaAt
+             | when(scope.x > 1.6): Split(X) { 0.3: RidgePennant | ~1: Ridge | 0.3: RidgePennant }
+             | else: Ridge
+Ridge      --> when(rand() < (Wear - 0.55) * 1.4): NIL
+             | else: RidgePick(0)
+RidgePennant --> Split(Z) { ~1: NIL | 0.1: Mid(0.08, 4) | ~1: NIL }
+FinialEnd  --> Split(Z) { ~1: NIL | 0.26: FinialAt | ~1: NIL }
+FinialAt   --> Label("finial") Translate(0, -0.25, 0) Size(scope.x * 0.93, 1.0, scope.z) Mat("Gold") I("Finial")
+// the cupola: a plastered base out of the roof, four posts, a copper pyramid, a gilded finial; gone when badly damaged
+CupolaAt   --> Split(Z) { ~1: NIL | scope.x: Cupola | ~1: NIL }
+Cupola     --> when(Wear >= 0.8): NIL
+             | else: Label("cupola") Translate(0, -0.9, 0) Extrude(0.9 + 0.5 + 1.0 + 0.01 + 1.6) Split(Y) { 1.4: CupolaBase | 1.0: CupolaPosts | 0.01: CupolaRoof | 1.6: CupolaTop }
+CupolaBase --> Mat("PlasterWhite") I("CupolaBase")
+CupolaPosts --> Split(X) { 0.14: CupolaPostZ | ~1: NIL | 0.14: CupolaPostZ }
+CupolaPostZ --> Split(Z) { 0.14: Timber | ~1: NIL | 0.14: Timber }
+CupolaRoof --> Translate(-0.1, 0, -0.1) Size(scope.x + 0.2, scope.y, scope.z + 0.2) Roof(Pyramid, height=1.3, overhang=0.1) { Slope: CupolaCover }
+CupolaCover --> Mat("Copper") I("SpireFace")
+CupolaTop  --> Split(Y) { 1.15: NIL | ~1: Mid(0.24, 5) }
+// The cover (c): 0 turf, 1 shingles, 2 old thatch, 3 thatch, 4 clay tiles, 5 slate: the Hearth Age's thatch (old
+// with wear) or turf and shingles (the north); the Kiln Age's tiles (shingles in the north); the Guild Age's tiles
+// (shingles or slate in the north); the Crown Age's slate (tiles in the south)
+// (p: 0 a slope, 1 a ridge along X, 2 along Z; r: the slope is a rectangle, which a battered roof loses patches of)
+CoverPick(r) --> Pick("cover") { 25% CoverU(0.125, 0, r) | 25% CoverU(0.375, 0, r) | 25% CoverU(0.625, 0, r) | 25% CoverU(0.875, 0, r) }
+RidgePick(a) --> Pick("cover") { 25% CoverU(0.125, 1 + a, 0) | 25% CoverU(0.375, 1 + a, 0) | 25% CoverU(0.625, 1 + a, 0) | 25% CoverU(0.875, 1 + a, 0) }
+CoverU(u, p, r) --> when(Age >= 3 && Culture != 2): CoverPart(5, p, r)
+                  | when(Age >= 3): CoverPart(4, p, r)
+                  | when(Age == 2 && Culture == 1 && u < 0.5): CoverPart(1, p, r)
+                  | when(Age == 2 && Culture == 1): CoverPart(5, p, r)
+                  | when(Age >= 1 && Culture == 1): CoverPart(1, p, r)
+                  | when(Age >= 1): CoverPart(4, p, r)
+                  | when(Culture == 1 && u < 0.6): CoverPart(0, p, r)
+                  | when(Culture == 1): CoverPart(1, p, r)
+                  | when(u < 0.15 + 0.5 * Wear): CoverPart(2, p, r)
+                  | else: CoverPart(3, p, r)
+CoverPart(c, p, r) --> when(p >= 1): RidgeKind(c, p - 1)
+                     | when(r == 1 && Wear >= 0.75 && rand() < (Wear - 0.6) * 1.6): Label("wear-burnt") Rafters
+                     | when(r == 1 && Wear >= 0.45 && rand() < 0.4 + Wear * 0.6): Split(X) { ~1: CoverOf(c) | min(2.2, scope.x * 0.25): HoleCol(c) | ~2: CoverOf(c) }
+                     | else: CoverOf(c)
+HoleCol(c) --> Split(Y) { ~1: CoverOf(c) | min(1.8, scope.y * 0.4): Hole | ~1.4: CoverOf(c) }
+Hole       --> Label("wear-hole") Rafters
+Rafters    --> Mat("Timber") I("Rafters")
+CoverOf(c) --> when(c == 0): Label("cover-turf") Mat("Turf") I("Turf")
+             | when(c == 1): Label("cover-shingles") Mat("Shingle") I("Shingles")
+             | when(c == 2): Label("cover-oldthatch") Mat("ThatchOld") I("Thatch")
+             | when(c == 3): Label("cover-thatch") Mat("Thatch") I("Thatch")
+             | when(c == 4): Label("cover-tile") Mat("Tile") I("Tiles")
+             | else: Label("cover-slate") Mat("SlateRoof") I("Slates")
+// a ridge (a 0 along X, 1 along Z): a roll of turf or thatch, a board, ridge tiles, a slate ridge
+RidgeKind(c, a) --> when(a == 0): Split(Z) { ~1: NIL | 0.62 - 0.46 * (c == 1) - 0.28 * (c == 4) - 0.32 * (c == 5): RidgeBody(c) | ~1: NIL }
+                  | else: Split(X) { ~1: NIL | 0.62 - 0.46 * (c == 1) - 0.28 * (c == 4) - 0.32 * (c == 5): RidgeBody(c) | ~1: NIL }
+RidgeBody(c) --> when(c == 0): Translate(0, -0.25, 0) Extrude(0.5) Mat("Turf") I("Ridge")
+               | when(c == 1): Translate(0, -0.18, 0) Extrude(0.16) Mat("Shingle") I("RidgeBoard")
+               | when(c == 2): Translate(0, -0.25, 0) Extrude(0.5) Mat("ThatchOld") I("Ridge")
+               | when(c == 3): Translate(0, -0.25, 0) Extrude(0.5) Mat("Thatch") I("Ridge")
+               | when(c == 4): Translate(0, -0.2, 0) Extrude(0.26) Mat("Tile") I("RidgeTile")
+               | else: Translate(0, -0.2, 0) Extrude(0.2) Mat("SlateRoof") I("RidgeBoard")
+
+// ── Features (k: 10 the banner pole, 14 the well, 15 the market cross, 40 rubble) and things (k: 0 a knob, 1 a barrel,
+// 2 a crate, 3 a sack, 4 a pennant's pole, 5 a gilded finial, 6 a cross's step, 7 its shaft)
+Place(fw, fd, k) --> when(max(min(fw, fd) < 0.15, max(scope.x < fw + 0.2, scope.z < fd + 0.2))): Tufts
+                   | else: Split(X) { ~1: NIL | fw: PlaceZ(fd, k) | ~1: NIL }
+PlaceZ(fd, k) --> Split(Z) { ~1: NIL | fd: Feature(k) | ~1: NIL }
+Feature(k) --> when(k == 10): Label("flag-banner") Size(0.2, 6.5, 0.2) Split(Y) { ~1: Pole | 1.25: BigFlag | 0.2: Mid(0.18, 0) }
+             | when(k == 14): Label("well") Extrude(2.6) Split(Y) { 0.75: WellBase | 1.4: WellTop | 0.01: WellRoof | ~1: NIL }
+             | when(k == 15): Label("cross") Extrude(4.75) Split(Y) { 0.25: Mid(2.4, 6) | 0.25: Mid(1.8, 6) | 0.25: Mid(1.2, 6) | 3.2 - 1.6 * (Wear >= 0.8): Mid(0.36, 7) | 0.65: CrossHead | ~1: NIL }
+             | else: RubbleHeap
+CrossHead  --> when(Wear >= 0.8): NIL
+             | else: Mid(0.4, 5)
+BigFlag    --> Size(2.0, scope.y, scope.z) Split(X) { 0.2: Pole | 1.8: BigFlagCloth }
+BigFlagCloth --> Translate(0, 0.1, 0.08) Size(scope.x, scope.y - 0.12, 0.04) Mat("Banner") I("Flag")
+Pole       --> Mat("Timber") I("Pole")
+SmallFlag  --> Size(0.95, scope.y, scope.z) Split(X) { 0.08: Pole | ~1: SmallFlagCloth }
+SmallFlagCloth --> Translate(0, 0.05, 0.02) Size(scope.x, scope.y - 0.05, 0.04) Mat("Banner") I("Flag")
+WellBase   --> Split(Z) { 0.25: WellWall | ~1: WellMid | 0.25: WellWall }
+WellMid    --> Split(X) { 0.25: WellWall | ~1: WellWater | 0.25: WellWall }
+WellWall   --> Mat("WellStone") I("WellStones")
+WellWater  --> Size(scope.x, 0.62, scope.z) Mat("Water") I("Water")
+WellTop    --> Split(X) { 0.12: WellPost | ~1: WellBeam | 0.12: WellPost }
+WellPost   --> Split(Z) { ~1: NIL | 0.12: Timber | ~1: NIL }
+WellBeam   --> Split(Y) { ~1: NIL | 0.12: WellPost | 0.12: NIL }
+WellRoof   --> Translate(-0.2, 0, 0) Size(scope.x + 0.4, 0, scope.z) Roof(Gable, 38, ridge=X, overhang=0.2) { Slope: WellCover | GableEnd: MGable }
+WellCover  --> Mat("Shingle") I("Shingles")
+Mid(w, k)  --> Split(X) { ~1: NIL | min(w, scope.x * 0.96): MidZ(w, k) | ~1: NIL }
+MidZ(w, k) --> Split(Z) { ~1: NIL | min(w, scope.z * 0.96): Thing(k) | ~1: NIL }
+Thing(k)   --> when(k == 0): Size(scope.x, scope.x, scope.z) Mat("Timber") I("Knob")
+             | when(k == 1): Size(scope.x, 0.85, scope.z) Mat("BarrelWood") I("Barrel")
+             | when(k == 2): Size(scope.x, 0.6, scope.z) Mat("Crate") I("Crate")
+             | when(k == 3): Size(scope.x, 0.55, scope.z) Mat("Sack") I("Sack")
+             | when(k == 4): Size(scope.x, 1.5, scope.z) Split(Y) { ~1: Pole | 0.55: SmallFlag }
+             | when(k == 5): Size(scope.x, 0.9, scope.z) Mat("Gold") I("Finial")
+             | when(k == 6): Mat("Ashlar") I("CrossStep")
+             | else: Mat("Ashlar") I("Column")
+
+// ── Grass tufts (the Hearth Age's: later the ground is worn or paved) and rubble
+Tufts      --> Extrude(0.01) Scatter(Top, floor(scope.x * scope.z * Grass * (Age == 0))) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 50% Size(0.3, 0.3, 0.3) Translate(-0.15, 0, -0.15) Mat("Tuft") I("Tuft")
+             | 50% Size(0.4, 0.38, 0.4) Translate(-0.2, 0, -0.2) Mat("TuftDry") I("Tuft")
+RubbleHeap --> Label("wear-rubble") Extrude(0.01) Scatter(Top, min(14, floor(scope.x * scope.z * 2.5))) { RubbleBit }
+RubbleBit  --> Rotate(1, rand(-0.35, 0.35), rand(-1, 1), rand(-0.35, 0.35)) RubbleSize
+RubbleSize --> 40% Translate(-0.21, -0.06, -0.17) Size(0.42, 0.28, 0.34) Mat("Stone") I("Rubble")
+             | 35% Translate(-0.15, -0.05, -0.13) Size(0.3, 0.22, 0.26) Mat("Stone") I("Rubble")
+             | 25% Translate(-0.55, 0, -0.08) Size(1.1, 0.06, 0.16) Mat("Planks") I("Board")
