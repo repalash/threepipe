@@ -102,6 +102,17 @@ if (args.remote) {
         const answer = await check(url)
         if (answer !== undefined) missing.set(url, answer)
     })
+    // no HTTP answer at all (a connect timeout: a burst of requests from one machine can get them): asked again at the
+    // end, a few at a time, before it counts as missing
+    const unanswered = [...missing].filter(([, answer]) => typeof answer !== 'number').map(([url]) => url)
+    if (unanswered.length) {
+        console.log(`${unanswered.length} URLs gave no answer; asking them again, 4 at a time`)
+        await pool(unanswered, 4, async url => {
+            const answer = await check(url)
+            if (answer === undefined) missing.delete(url)
+            else missing.set(url, answer)
+        })
+    }
     console.log(`checked ${new Set(urls.map(([, u]) => u)).size} URLs on the web, ${missing.size} missing`)
 } else {
     let local = 0
@@ -132,9 +143,9 @@ if (!args.apply) {
     process.exit(0)
 }
 
-const token = adminToken(args['token-file'])
+const token = adminToken(args['token-file'], {staff: true})
 if (!token) {
-    console.error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+    console.error('no token: ADMIN_SERVICE_TOKEN (environment or --token-file), or a staff key TP_CLOUD_KEY (environment or ~/.config/threepipe-cloud/.env)')
     process.exit(1)
 }
 

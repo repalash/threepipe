@@ -21,13 +21,25 @@ ssgiApply = screenPos_gi.x > ssrtaoSplitX;
 if (ssgiApply) {
     ssgi = tSSGIMapTexelToLinear( texture2D( tSSGIMap, screenPos_gi.xy) );
     float ssgiVisibility = pow(clamp(1. - ssgi.a, 0., 1.), ssaoPower);
+#ifdef GI_COMPOSER
+    // environment light already includes occlusion
+    if (giEnvOwned < 0.5)
+#endif
     ambientOcclusion = min(ambientOcclusion, ssgiVisibility);
 }
+float nearOcclusion = ambientOcclusion;
+#ifdef GI_COMPOSER
+ambientOcclusion = min(ambientOcclusion, giOcclusion);
+#endif
 
 reflectedLight.indirectDiffuse *= ambientOcclusion;
 
 #if defined( USE_CLEARCOAT )
-clearcoatSpecularIndirect *= ambientOcclusion;
+float clearcoatOcclusion = nearOcclusion;
+#ifdef GI_COMPOSER
+clearcoatOcclusion = min(clearcoatOcclusion, giSpecVisibility);
+#endif
+clearcoatSpecularIndirect *= clearcoatOcclusion;
 #endif
 
 #if defined( USE_SHEEN )
@@ -36,6 +48,10 @@ sheenSpecularIndirect *= ambientOcclusion;
 
 #if defined(SSGI_ENABLED) && SSGI_ENABLED > 0
 vec3 ssgiColor = ssgi.rgb * ssgiIntensity;
+#ifdef GI_COMPOSER
+// environment light already includes bounce
+if (giBounceOwned > 0.5) ssgiColor = vec3(0.0);
+#endif
 reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseColor.rgb);
 #endif
 
@@ -43,7 +59,10 @@ reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseColor.rgb);
 
 float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );
 // computeSpecularOcclusion of three.js
-float specularOcclusion = saturate( pow( dotNV + ambientOcclusion, exp2( - 16.0 * material.roughness - 1.0 ) ) - 1.0 + ambientOcclusion );
+float specularOcclusion = saturate( pow( dotNV + nearOcclusion, exp2( - 16.0 * material.roughness - 1.0 ) ) - 1.0 + nearOcclusion );
+#ifdef GI_COMPOSER
+specularOcclusion = min(specularOcclusion, giSpecVisibility);
+#endif
 reflectedLight.indirectSpecular *= specularOcclusion;
 
 #if defined(SSGI_ENABLED) && SSGI_ENABLED > 0
@@ -55,6 +74,8 @@ reflectedLight.indirectSpecular += ssgiColor * material.specularColor;
 #endif
 #endif
 
+#elif defined(GI_COMPOSER)
+reflectedLight.indirectSpecular *= giSpecVisibility;
 #endif
 
 #endif
