@@ -66,19 +66,24 @@ export class UndoManagerPlugin extends AViewerPluginSync {
     private _busyTimer?: ReturnType<typeof setTimeout>
     private _busy?: {toast: IDialogToast | void, message: string}
     private _busyUpdate = false
-    // what the last step put in the queue is: it names the toast
-    private _lastAction: 'undo' | 'redo' | 'execute' = 'undo'
+    // What each step in the manager's queue is, in order: the first one runs now and names the toast. The manager runs
+    // them one after the other, so a step that ends is the first one.
+    private _queue: ('undo' | 'redo' | 'execute')[] = []
     private _lastPending = 0
     private _queued = false
 
     private _undoChanged = (e: JSUndoManagerChangeEvent) => {
         if (e.action === 'pending') {
+            const pending = e.manager.pending
             // a step joined the queue: the 'undo', 'redo' or 'record' (execute) event right after this one says which
-            this._queued = e.manager.pending > this._lastPending
-            this._lastPending = e.manager.pending
+            this._queued = pending > this._lastPending
+            // steps ended (or the manager was reset): they leave from the front
+            if (pending < this._lastPending) this._queue.splice(0, this._lastPending - pending)
+            if (!pending) this._queue.length = 0
+            this._lastPending = pending
         } else if (e.action === 'undo' || e.action === 'redo' || e.action === 'record') {
-            // a step that does not join the queue (a sync one done at once, or record() of a done change) keeps the name
-            if (this._queued) this._lastAction = e.action === 'record' ? 'execute' : e.action
+            // a step that does not join the queue (a sync one done at once, or record() of a done change) is not in it
+            if (this._queued) this._queue.push(e.action === 'record' ? 'execute' : e.action)
             this._queued = false
         } else return
         if (!e.manager.pending) return this._hideBusy()
@@ -103,7 +108,7 @@ export class UndoManagerPlugin extends AViewerPluginSync {
         const pending = this.undoManager?.pending ?? 0
         const viewer = this._viewer
         if (!pending || !viewer || !this.busyToast) return this._hideBusy()
-        const message = {undo: 'Undoing', redo: 'Redoing', execute: 'Working'}[this._lastAction] + '…' + (pending > 1 ? ` (${pending - 1} more waiting)` : '')
+        const message = {undo: 'Undoing', redo: 'Redoing', execute: 'Working'}[this._queue[0] ?? 'undo'] + '…' + (pending > 1 ? ` (${pending - 1} more waiting)` : '')
         if (this._busy?.message === message) return
         this._busy?.toast?.close()
         this._busy = {message, toast: viewer.dialog.toast?.(message, {duration: 0, container: viewer.container, source: UndoManagerPlugin.PluginType})}

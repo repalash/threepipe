@@ -180,7 +180,7 @@ describe('UndoManagerPlugin busy toast', () => {
         plugin.onRemove(viewer)
     })
 
-    it('says how many more wait, and "Redoing…" after a redo', async() => {
+    it('says how many more wait, and "Redoing…" when a redo runs', async() => {
         const {um, open, plugin, viewer} = added()
         const a = slowStep(um)
         const b = slowStep(um)
@@ -193,11 +193,12 @@ describe('UndoManagerPlugin busy toast', () => {
         b.finish()
         await ticks()
         expect(open).toEqual(['Undoing…'])
-        plugin.redo() // a again, waits
+        plugin.redo() // a again, waits: the undo of a still runs
         await Promise.resolve()
-        expect(open).toEqual(['Redoing… (1 more waiting)'])
+        expect(open).toEqual(['Undoing… (1 more waiting)'])
         a.finish()
         await ticks()
+        expect(open).toEqual(['Redoing…']) // the redo of a runs now
         a.finish()
         await um.settled()
         expect(open).toEqual([])
@@ -223,6 +224,28 @@ describe('UndoManagerPlugin busy toast', () => {
         step.finish()
         await um.settled()
         expect(open).toEqual([])
+        plugin.onRemove(viewer)
+    })
+
+    it('names the step that runs now: five undos then two redos say "Undoing…" until the redos run', async() => {
+        const {um, open, plugin, viewer} = added()
+        const steps = [1, 2, 3, 4, 5].map(() => slowStep(um))
+        for (let i = 0; i < 5; i++) plugin.undo()
+        plugin.redo()
+        plugin.redo()
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        await Promise.resolve()
+        const seen = [open.join()]
+        // each step ends in turn: the undos of 5, 4, 3, 2, 1, then the redos of 1 and 2
+        for (const i of [4, 3, 2, 1, 0, 0, 1]) {
+            steps[i].finish()
+            await ticks()
+            seen.push(open.join())
+        }
+        expect(seen).toEqual([
+            'Undoing… (6 more waiting)', 'Undoing… (5 more waiting)', 'Undoing… (4 more waiting)', 'Undoing… (3 more waiting)',
+            'Undoing… (2 more waiting)', 'Redoing… (1 more waiting)', 'Redoing…', '',
+        ])
         plugin.onRemove(viewer)
     })
 
