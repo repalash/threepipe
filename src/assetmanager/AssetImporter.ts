@@ -38,7 +38,7 @@ import {LUTCubeLoader2} from './import/LUTCubeLoader2'
 // export type IAssetImporterEventTypes = 'onLoad' | 'onProgress' | 'onStop' | 'onError' | 'onStart' | 'loaderCreate' | 'importFile' | 'importFiles' | 'processRaw' | 'processRawStart'
 export interface IAssetImporterEventMap {
     loaderCreate: {type: 'loaderCreate', loader: ILoader}
-    importFile: {type: 'importFile', path: string, state: 'downloading'|'done'|'error'|'adding', progress?: number, loadedBytes?: number, totalBytes?: number, error?: any}
+    importFile: {type: 'importFile', path: string, state: 'downloading'|'processing'|'done'|'error'|'adding', progress?: number, loadedBytes?: number, totalBytes?: number, error?: any}
     importFiles: {type: 'importFiles', files: Map<string, IFile>, state: 'start'|'end'}
     processRaw: {type: 'processRaw', data: ImportResult, options: ProcessRawOptions, path?: string}
     processRawStart: {type: 'processRawStart', data: ImportResult, options: ProcessRawOptions, path?: string}
@@ -141,7 +141,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
             this.dispatchEvent({type: 'importFile', path: url, state: 'downloading', progress: 1})
             itemEnd.call(this._loadingManager, url)
-            this.dispatchEvent({type: 'importFile', path: url, state: 'done'}) // todo: do this after processing?
+            // An imported file is downloaded here, but its loader can still parse it and decode its textures: _loadFile says done
+            this.dispatchEvent({type: 'importFile', path: url, state: this._loadingPaths.has(url) ? 'processing' : 'done'})
         }
         const itemError = this._loadingManager.itemError
         this._loadingManager.itemError = (url)=>{
@@ -364,6 +365,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         return loaded
     }
 
+    // paths that _loadFile is loading, until their loader is done
+    private _loadingPaths = new Set<string>()
+
     // load a single file
     private async _loadFile(
         path: string,
@@ -395,6 +399,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                 // baseUrl: LoaderUtils.extractUrlBase(url),
             }
 
+            this._loadingPaths.add(path)
             loader.importOptions = options
             noRootPath = !!loader.noRootPath
             res = await loader.loadAsync(path + (options.queryString ? (path.includes('?') ? '&' : '?') + options.queryString : ''), (e)=>{
@@ -421,9 +426,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             else
                 this._logger('AssetImporter: downloaded', path)
 
-            // loaded from its object url: itemEnd says done for that url, not this path
-            if (file || this._fileDatabase.has(path.replace(/\?.*$/, '')))
-                this.dispatchEvent({type: 'importFile', path, state: 'done'})
+            this._loadingPaths.delete(path)
+            this.dispatchEvent({type: 'importFile', path, state: 'done'})
 
             if (file)
                 this.unregisterFile(path)
@@ -433,13 +437,12 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             console.error(e)
             console.error(e?.stack)
             // throw e
+            this._loadingPaths.delete(path)
             this.dispatchEvent({type: 'importFile', path, state: 'error', error: e})
             if (file)
                 this.unregisterFile(path)
             return []
         }
-        // done in itemEnd of loading manager
-        // this.dispatchEvent({type: 'importFile', path, state: 'done'}) // todo: do this after processing?
         // if (file) {
         //     file.__loadedAsset = res
         //

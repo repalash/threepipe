@@ -66,7 +66,7 @@ The `processState` parameter is a `Map<string, {state, progress?}>` where:
 The AssetManager tracks these states automatically:
 - `'downloading'` — file is being fetched (with progress updates)
 - `'adding'` — file has been downloaded, being added to the scene
-- `'processing'` — raw asset processing (e.g., glTF parsing)
+- `'processing'` — file has been downloaded, and its loader still works on it (e.g., parses a glTF file and decodes its embedded textures)
 - `'exporting'` — file is being exported (via `AssetExporter` or `FileTransferPlugin`)
 - `'error'` — loading failed
 - Entry is deleted when the operation completes successfully

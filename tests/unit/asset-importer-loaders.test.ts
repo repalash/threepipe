@@ -1,7 +1,7 @@
 /**
  * Unit tests for the loaders created and cached by AssetImporter (Node).
  */
-import {beforeAll, describe, expect, it} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import {Loader, Texture} from 'three'
 
 // Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
@@ -126,5 +126,47 @@ describe('AssetImporter loaders', () => {
         importer.addEventListener('importFile', e => states.set(e.path, e.state))
         await importer.importFiles(new Map([['a.tex', new File([new Uint8Array(1)], 'a.tex')]]), {processRaw: false})
         expect(states.get('a.tex')).toBe('done')
+    })
+
+    // like GLTFLoader: the loading manager's item ends with the download, the result comes later (parse, decode)
+    class SlowLoader extends Loader {
+        static finish: (fail?: boolean) => void
+        async loadAsync(url: string) {
+            this.manager.itemStart(url)
+            this.manager.itemStart('tex.png')
+            this.manager.itemEnd(url)
+            this.manager.itemEnd('tex.png')
+            return new Promise<Texture>((resolve, reject) => {
+                SlowLoader.finish = fail => fail ? reject(new Error('test: parse failed')) : resolve(new Texture())
+            })
+        }
+    }
+    const loadSlow = async() => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(SlowLoader, ['slow'], [], false))
+        const events: string[] = []
+        importer.addEventListener('importFile', e => events.push(`${e.path} ${e.state}`))
+        const result = importer.importSingle<any>('https://example.com/a.slow')
+        await vi.waitFor(() => expect(events).toContain('tex.png done'))
+        return {events, result, last: () => events.filter(e => e.includes('a.slow')).pop()}
+    }
+
+    it('a downloaded file is processing until its loader is done, not done when the download ends', async() => {
+        const {events, result, last} = await loadSlow()
+        expect(last()).toBe('https://example.com/a.slow processing')
+        expect(events).not.toContain('https://example.com/a.slow done')
+        SlowLoader.finish()
+        expect((await result).isTexture).toBe(true)
+        expect(last()).toBe('https://example.com/a.slow done')
+    })
+
+    it('a file that fails after its download ends with an error, not done', async() => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const {events, result, last} = await loadSlow()
+        SlowLoader.finish(true)
+        expect(await result).toBeUndefined()
+        expect(last()).toBe('https://example.com/a.slow error')
+        expect(events).not.toContain('https://example.com/a.slow done')
+        log.mockRestore()
     })
 })

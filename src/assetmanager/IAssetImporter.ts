@@ -225,7 +225,7 @@ export interface ImportAssetOptions extends ProcessRawOptions, LoadFileOptions {
 
 export interface IAssetImporterEventMap {
     loaderCreate: {type: 'loaderCreate', loader: ILoader}
-    importFile: {type: 'importFile', path: string, state: 'downloading'|'done'|'error'|'adding', progress?: number, loadedBytes?: number, totalBytes?: number, error?: any}
+    importFile: {type: 'importFile', path: string, state: 'downloading'|'processing'|'done'|'error'|'adding', progress?: number, loadedBytes?: number, totalBytes?: number, error?: any}
     importFiles: {type: 'importFiles', files: Map<string, IFile>, state: 'start'|'end'}
     processRaw: {type: 'processRaw', data: any, options: ProcessRawOptions, path?: string}
     processRawStart: {type: 'processRawStart', data: any, options: ProcessRawOptions, path?: string}

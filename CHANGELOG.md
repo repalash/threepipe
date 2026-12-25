@@ -61,6 +61,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `AssetImporter`: an imported file is reported `done` (the `importFile` event, `AssetManager.processState`) when its loader is done, not when its download ends; between them its state is `processing`. The loading screen went away while a GLB with many embedded textures was still decoded, before the model showed
 - `ShaderMaterial2.setValues` passes `allowInvalidType`, `clearCurrentUserData` and `time` on, as the other materials do: it dropped them, so copying another material's values cleared its userData
 - OBJ: an object with faces and `l` (or `p`) statements loads its faces as a `Mesh` with its lines as `LineSegments` (`Points`) next to it. three.js's OBJLoader (and `OBJLoader2`) made the whole object a line object, so its faces drew as lines: a Blender OBJ with one loose edge drew nothing (Quaternius's low-poly furniture). An object of only lines or points loads as before
 - `environmentRotation`, `backgroundRotation` and every other saved `Euler` load with their values: they came back as `undefined`, so a scene lost its environment rotation. The files are right, and load as they were saved; a scene loaded and saved again by such a version has no values left, and loads with a rotation of 0
