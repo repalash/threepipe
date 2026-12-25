@@ -13,6 +13,8 @@
 //   video-512.mp4, video-1024.mp4    the video, 16:9 (512 x 288, 1024 x 576), from frames of the same size as the still
 //   .rendered                        the marker (last): when, the WebGL renderer, the asset URLs the page loaded, and
 //                                    what the rows need back from it (the videos' aspect, the frame check)
+// `--rows released` writes only the rows of the examples threepipe.org has (the insert checks each page): the others
+// (`broken` in the list: not released yet) after the next release, with examples-list run again.
 // The page's own background: no alpha videos. A rerun skips what is rendered (--force redoes it) and a new catalog.json
 // gets every rendered row's URLs back from its folder (previews.mjs setUrls), and its `uses` links from the markers.
 //
@@ -81,6 +83,8 @@ const {values: args} = parseArgs({options: {
     ffmpeg: {type: 'string', default: 'ffmpeg'},
     crf: {type: 'string', default: '20'},
     'no-uses': {type: 'boolean', default: false}, // no catalog lookup for the uses links
+    'no-render': {type: 'boolean', default: false}, // only catalog.json again from the folders (no browser)
+    rows: {type: 'string', default: 'all'}, // catalog.json's rows: all, released (on threepipe.org now) or unreleased
     'catalog-api': {type: 'string', default: 'https://cloud.threepipe.org'},
 }})
 const ROOT = path.resolve(import.meta.dirname, '../..')
@@ -505,7 +509,7 @@ fs.mkdirSync(args.out, {recursive: true})
 const rows = list.assets.map(rowOf)
 const failed = []
 let done = 0, softwareStop = false
-const todo = list.assets.filter(e => (!only || only.includes(e.folder)) && (args.force || !fs.existsSync(path.join(args.out, `p/samples/${e.source}/${e.name}`, DONE))))
+const todo = args['no-render'] ? [] : list.assets.filter(e => (!only || only.includes(e.folder)) && (args.force || !fs.existsSync(path.join(args.out, `p/samples/${e.source}/${e.name}`, DONE))))
 if (todo.length) await openBrowser()
 for (const entry of todo) {
     const dir = path.join(args.out, `p/samples/${entry.source}/${entry.name}`)
@@ -573,7 +577,12 @@ for (const row of rows) {
     }
     for (const to of [...uses].sort()) links.push({from_asset: `${row.source}/${row.name}`, relation: 'uses', to_asset: to})
 }
-fs.writeFileSync(catalogPath, JSON.stringify({rows, links, failed: []}, null, 2))
+// --rows released: only the examples threepipe.org has (an insert checks each page's URL): the others wait for the release
+const notReleased = new Set(list.assets.filter(a => a.broken).map(a => `${a.source}/${a.name}`))
+const written = args.rows === 'released' ? rows.filter(r => !notReleased.has(`${r.source}/${r.name}`)) : args.rows === 'unreleased' ? rows.filter(r => notReleased.has(`${r.source}/${r.name}`)) : rows
+const writtenKeys = new Set(written.map(r => `${r.source}/${r.name}`))
+fs.writeFileSync(catalogPath, JSON.stringify({rows: written, links: links.filter(l => writtenKeys.has(l.from_asset)), failed: []}, null, 2))
+if (written.length !== rows.length) console.log(`catalog.json: ${written.length} rows (--rows ${args.rows})`)
 const rendered = rows.filter(r => fs.existsSync(path.join(args.out, r.previews, DONE))).length
 console.log(`rendered ${done} now (${rendered} of ${rows.length} have previews), failed ${failed.length}${failed.length ? ':\n  ' + failed.join('\n  ') : ''}`)
 console.log(`${links.length} uses links; models and environments loaded that the catalog doesn't have: ${unmatched.size}`)

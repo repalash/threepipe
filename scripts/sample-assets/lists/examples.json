@@ -76,11 +76,11 @@
     "fragment-clipping-extension-plugin",
     "frame-fade-plugin",
     "gltf-animation-plugin",
-    "gltfkhr-material-variants-plugin",
+    "gltf-khr-material-variants-plugin",
     "gltf-mesh-opt-decode-plugin",
     "gaussian-splatting-plugin",
     "grid-item-list-plugin",
-    "hd-ri-ground-plugin",
+    "hdri-ground-plugin",
     "i3dm-load-plugin",
     "interaction-prompt-plugin",
     "ktx2-load-plugin",
@@ -227,6 +227,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -413,6 +419,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -443,6 +455,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -473,6 +491,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -784,7 +808,7 @@
    "tags": [
     "example",
     "glass",
-    "hd-ri-ground-plugin",
+    "hdri-ground-plugin",
     "transmission-plugin"
    ],
    "metadata": {
@@ -1433,6 +1457,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -1584,6 +1614,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -2032,6 +2068,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -2092,6 +2134,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -2638,7 +2686,7 @@
    "tags": [
     "example",
     "configurators",
-    "gltfkhr-material-variants-plugin"
+    "gltf-khr-material-variants-plugin"
    ],
    "metadata": {
     "source": "https://github.com/repalash/threepipe/tree/master/examples/gltf-khr-material-variants-plugin",
@@ -2911,7 +2959,7 @@
     "example",
     "import",
     "gltf-animation-plugin",
-    "gltfkhr-material-variants-plugin",
+    "gltf-khr-material-variants-plugin",
     "gltf-mesh-opt-decode-plugin",
     "ktx2-load-plugin"
    ],
@@ -4045,6 +4093,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -4075,6 +4129,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -4855,6 +4915,12 @@
      "role": "author",
      "kind": "person",
      "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Claude",
+     "role": "co-author",
+     "kind": "ai",
+     "url": "https://claude.ai"
     }
    ],
    "tags": [
@@ -5538,14 +5604,12 @@
    "tags": [
     "example",
     "utils-experiments",
-    "camera-view-plugin",
-    "hd-ri-ground-plugin"
+    "hdri-ground-plugin"
    ],
    "metadata": {
     "source": "https://github.com/repalash/threepipe/tree/master/examples/hdri-ground-plugin",
     "category": "Utils / Experiments",
     "plugins": [
-     "CameraViewPlugin",
      "HDRiGroundPlugin"
     ]
    }
@@ -6096,6 +6160,37 @@
      "MaterialPreviewPlugin"
     ]
    }
+  },
+  {
+   "folder": "shader-forms",
+   "source": "threepipe",
+   "name": "example-shader-forms",
+   "kind": "page",
+   "label": "Shader Forms (Material variants and interactive studio lighting)",
+   "url": "https://threepipe.org/examples/shader-forms/",
+   "source_url": "https://github.com/repalash/threepipe/tree/master/examples/shader-forms",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "tags": [
+    "example",
+    "utils-experiments",
+    "gltf-khr-material-variants-plugin"
+   ],
+   "metadata": {
+    "source": "https://github.com/repalash/threepipe/tree/master/examples/shader-forms",
+    "category": "Utils / Experiments",
+    "plugins": [
+     "GLTFKHRMaterialVariantsPlugin"
+    ]
+   },
+   "broken": "https://threepipe.org/examples/shader-forms/ answers 404"
   },
   {
    "folder": "perf-panel-plugin",

@@ -40,8 +40,8 @@ function indexEntries() {
 
 /** A category as a tag: `Realistic Rendering (webgi)` → realistic-rendering, `UI Plugins / Config` → ui-plugins-config */
 const categoryTag = c => c.replace(/\(.*?\)/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-/** A plugin's class name as a tag: SSGIPlugin → ssgi-plugin, Object3DWidgetsPlugin → object3d-widgets-plugin */
-const pluginTag = p => p.replace(/([a-z])([A-Z])/g, '$1-$2').replace(/([A-Z0-9]+)([A-Z][a-z])/g, '$1-$2').toLowerCase()
+/** A plugin's class name as a tag: SSGIPlugin → ssgi-plugin, Object3DWidgetsPlugin → object3d-widgets-plugin, GLTFKHRMaterialVariantsPlugin → gltf-khr-material-variants-plugin */
+const pluginTag = p => p.replace(/^GLTF(?=[A-Z])/, 'GLTF-').replace(/HDRi/g, 'Hdri').replace(/([a-z])([A-Z])/g, '$1-$2').replace(/([A-Z0-9]+)([A-Z][a-z])/g, '$1-$2').toLowerCase()
 // in most examples as their setup, not what they show: a tag only where the example is about it (its folder's name)
 const COMMON = new Set(['LoadingScreenPlugin', 'TweakpaneUiPlugin', 'PickingPlugin', 'SSAAPlugin', 'RenderTargetPreviewPlugin', 'GBufferPlugin',
     'ProgressivePlugin', 'DropzonePlugin', 'Object3DWidgetsPlugin', 'TransformControlsPlugin', 'AssetExporterPlugin', 'UndoManagerPlugin',

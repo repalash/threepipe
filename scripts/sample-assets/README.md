@@ -178,7 +178,10 @@ history. Its own script makes the rows (the list has `builder`, so `assets -- ca
 3. `npm run assets -- examples-sheet --out <out> [--local]` makes a contact sheet to look at every still and video:
    `<out>/sheet/index.html` (with what each render found: ready or timed out, page errors, the assets it loaded) and the
    same as images (`sheet-NN.jpg`).
-4. `npm run assets -- upload --out <out> --previews-only --apply`, then `assets -- insert --out <out> --remote --apply`.
+4. `npm run assets -- upload --out <out> --previews-only --apply`; then `assets -- render-examples --out <out> --rows released
+   --no-render` (catalog.json with only the pages threepipe.org has: the insert checks each page's URL) and
+   `assets -- insert --out <out> --remote --apply`. The examples not released yet go in after the release
+   (`examples-list` again, then `--rows all`).
 
 ### Microsoft Rocketbox (`npm run assets -- rocketbox`, `rocketbox/`)
 
