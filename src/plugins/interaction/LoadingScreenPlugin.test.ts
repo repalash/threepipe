@@ -59,7 +59,7 @@ function filesHTML(options: Record<string, any> = {}) {
 }
 
 const entries = (html: string) => html.split('<div class="loadingScreenFileEntry">').slice(1).map(e => e.replace(/<\/div>$/, ''))
-const text = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&')
+const text = (html: string) => html.replace(/<span class="loadingScreen(?:FileStatus|ProcessState)">/g, ' ').replace(/<[^>]*>/g, '').replace(/ +/g, ' ').replace(/&amp;/g, '&')
 const span = (cls: string) => new RegExp(`<span class="${cls}">(.*?)</span>`)
 
 /** The declarations of the css rule whose whole selector is `selector` (after a rule, a comment or the start). */
@@ -76,14 +76,13 @@ describe('LoadingScreenPlugin file list', {timeout}, () => {
         const rows = entries(html)
         expect(rows.length).toBe(files.size)
         expect(rows.map(text)).toEqual([
-            'downloading: map-normal-leather.jpg - 8%',
-            'downloading: env_metal_058_b_74127c4d30.exr - 44%',
-            'adding: a&b.png',
+            'map-normal-leather.jpg 8% downloading',
+            'env_metal_058_b_74127c4d30.exr 44% downloading',
+            'a&b.png adding',
         ])
-        expect(rows[1]).toMatch(span('loadingScreenFileState'))
         expect(rows[1]).toContain('<span class="loadingScreenProcessState">downloading</span>')
         expect(rows[1].match(span('loadingScreenFileName'))?.[1]).toBe('env_metal_058_b_74127c4d30.exr')
-        expect(rows[1].match(span('loadingScreenFileProgress'))?.[1]).toBe(' - 44%')
+        expect(rows[1].match(span('loadingScreenFileProgress'))?.[1]).toBe('44%')
         // names are escaped, and a file without progress has no progress element
         expect(rows[2].match(span('loadingScreenFileName'))?.[1]).toBe('a&amp;b.png')
         expect(rows[2]).not.toContain('loadingScreenFileProgress')
@@ -94,26 +93,24 @@ describe('LoadingScreenPlugin file list', {timeout}, () => {
         const rows = entries(html)
         expect(rows.length).toBe(files.size)
         expect(rows.map(text)).toEqual(['map-normal-leather.jpg', 'env_metal_058_b_74127c4d30.exr', 'a&b.png'])
-        expect(rows.every(r => !r.includes('loadingScreenFileState') && !r.includes('loadingScreenFileProgress'))).toBe(true)
+        expect(rows.every(r => !r.includes('loadingScreenFileStatus'))).toBe(true)
     })
 
     test('css: a row stays on one line, only the name is truncated, and the list fits the screen', () => {
         // read from the file: vitest does not process css, so the imported `styles` string is empty here
         const css = readFileSync(new URL('./LoadingScreenPlugin.css', import.meta.url), 'utf8')
         expect(rule(css, '.loadingScreenFilesElement')).toMatch(/max-width: 100%/)
+        // a fixed width with content at both edges: centered for any names
+        expect(rule(css, '.loadingScreenFilesElement')).toMatch(/ width: 24rem/)
         const row = rule(css, '.loadingScreenFileEntry')
-        expect(row).toMatch(/display: grid/)
-        // the name column has a min-content width of 0, so a long name does not widen the list or wrap the row
-        expect(row).toMatch(/grid-template-columns: auto minmax\(0, auto\) auto/)
+        expect(row).toMatch(/justify-content: space-between/)
         expect(row).toMatch(/white-space: pre/)
-        // each row is centered under the loader, not only the longest one
-        expect(row).toMatch(/justify-content: center/)
+        // a long name does not widen the list or wrap the row
         const name = rule(css, '.loadingScreenFileName')
+        expect(name).toMatch(/min-width: 0/)
         expect(name).toMatch(/overflow: hidden/)
         expect(name).toMatch(/text-overflow: ellipsis/)
-        expect(rule(css, '.loadingScreenFileState')).toMatch(/grid-column: 1/)
-        expect(name).toMatch(/grid-column: 2/)
-        expect(rule(css, '.loadingScreenFileProgress')).toMatch(/grid-column: 3/)
+        expect(rule(css, '.loadingScreenFileStatus')).toMatch(/flex-shrink: 0/)
     })
 })
 
@@ -142,7 +139,7 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         state.set('b.mtl', {state: 'downloading'})
         state.set('c.pmat', {state: 'downloading'})
         state.set('d.bin', {state: 'downloading'})
-        expect(rows()).toEqual(['downloading: 508 textures', 'processing: scene.gltf', 'downloading: 2 materials', 'downloading: 2 files'])
+        expect(rows()).toEqual(['508 textures downloading', 'scene.gltf processing', '2 materials downloading', '2 files downloading'])
     })
 
     test('the progress counts the finished files, the group stays for the last files, and never shows 100% before the end', () => {
@@ -150,12 +147,12 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         add(state, 200, i => `${i}.png`)
         rows()
         for (let i = 0; i < 100; i++) state.delete(`${i}.png`)
-        expect(rows()).toEqual(['downloading: 200 textures - 50%'])
+        expect(rows()).toEqual(['200 textures 50% downloading'])
         state.set('100.png', {state: 'downloading', progress: 100})
         state.set('101.png', {state: 'downloading', progress: 100})
-        expect(rows()).toEqual(['downloading: 200 textures - 51%'])
+        expect(rows()).toEqual(['200 textures 51% downloading'])
         for (let i = 100; i < 199; i++) state.delete(`${i}.png`)
-        expect(rows()).toEqual(['downloading: 200 textures - 99%'])
+        expect(rows()).toEqual(['200 textures 99% downloading'])
         state.clear()
         expect(rows()).toEqual([])
     })
@@ -165,11 +162,11 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         add(state, 20, i => `${i}.png`)
         rows()
         state.set('3.png', {state: 'error'})
-        expect(rows()).toEqual(['downloading: 20 textures - 5%', 'error: 3.png'])
+        expect(rows()).toEqual(['20 textures 5% downloading', '3.png error'])
         state.set('4.png', {state: 'error'})
-        expect(rows()).toEqual(['downloading: 20 textures - 10%', 'error: 2 textures'])
+        expect(rows()).toEqual(['20 textures 10% downloading', '2 textures error'])
         for (let i = 0; i < 20; i++) if (i !== 3 && i !== 4) state.delete(`${i}.png`)
-        expect(rows()).toEqual(['error: 2 textures'])
+        expect(rows()).toEqual(['2 textures error'])
     })
 
     test('a load after a gap longer than hideDelay starts a new count, a shorter gap does not', () => {
@@ -182,12 +179,12 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
             rows()
             vi.advanceTimersByTime(300)
             add(state, 10, i => `b${i}.png`)
-            expect(rows()).toEqual(['downloading: 20 textures - 50%'])
+            expect(rows()).toEqual(['20 textures 50% downloading'])
             state.clear()
             rows()
             vi.advanceTimersByTime(600)
             add(state, 3, i => `c${i}.png`)
-            expect(rows()).toEqual(['downloading: c0.png', 'downloading: c1.png', 'downloading: c2.png'])
+            expect(rows()).toEqual(['c0.png downloading', 'c1.png downloading', 'c2.png downloading'])
         } finally {
             vi.useRealTimers()
         }
@@ -197,7 +194,7 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         const {state, rows} = setup({maxFileNames: 0, fileKinds: {'image': 'images', '': 'items'}})
         add(state, 2, i => `${i}.jpg`)
         add(state, 2, i => `${i}.glb`)
-        expect(rows()).toEqual(['downloading: 2 images', 'downloading: 2 items'])
+        expect(rows()).toEqual(['2 images downloading', '2 items downloading'])
     })
 })
 

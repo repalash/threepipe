@@ -67,7 +67,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     /**
      * The most files listed by name. When more load at the same time, the list has a row per kind of file instead,
-     * like `downloading: 500 textures - 26%` (see {@link fileKinds}). 0 always groups the files.
+     * like `500 textures … 26% downloading` (see {@link fileKinds}). 0 always groups the files.
      * @default 8
      */
     @uiInput('Max file names')
@@ -342,13 +342,13 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         this._updateBatch(processState)
         if (this.showFileNames) {
             let text = ''
-            // One element per row: on a narrow screen the name is truncated with an ellipsis, and the state and progress stay visible (see the css)
+            // The name on the left and the status on the right. A long name is truncated with an ellipsis, the status stays visible (see the css)
             this._getFileRows(processState).forEach(v => {
-                text += '<div class="loadingScreenFileEntry">' +
-                    (this.showProcessStates ? `<span class="loadingScreenFileState"><span class="loadingScreenProcessState">${escapeHtml(v.state)}</span>: </span>` : '') +
-                    `<span class="loadingScreenFileName">${escapeHtml(v.name)}</span>` +
-                    (this.showProgress && v.progress ? `<span class="loadingScreenFileProgress"> - ${v.progress.toFixed(0)}%</span>` : '') +
-                    '</div>'
+                // the state is last: it stays at the right edge when the progress shows
+                const status = (this.showProgress && v.progress ? `<span class="loadingScreenFileProgress">${v.progress.toFixed(0)}%</span>` : '') +
+                    (this.showProcessStates ? `<span class="loadingScreenProcessState">${escapeHtml(v.state)}</span>` : '')
+                text += `<div class="loadingScreenFileEntry"><span class="loadingScreenFileName">${escapeHtml(v.name)}</span>` +
+                    (status ? `<span class="loadingScreenFileStatus">${status}</span>` : '') + '</div>'
             })
             this._setHTML(this.filesElement, text)
         } else {

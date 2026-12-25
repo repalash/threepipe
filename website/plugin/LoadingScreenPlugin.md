@@ -42,9 +42,9 @@ loadingScreen.backgroundBlur = 28 // px
 Up to `maxFileNames` files (8 by default) are listed by name. When more load at the same time, like the textures of a large scene, the list has one row per kind of file, with the progress of all its files. Failed files have their own row:
 
 ```
-downloading: 500 textures - 26%
-downloading: scene.bin
-error: 3 textures
+500 textures          26% downloading
+scene.bin                 downloading
+3 textures                      error
 ```
 
 Set `maxFileNames` to `0` to always group the files, or to a large number to always list them all.

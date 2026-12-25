@@ -45,9 +45,6 @@
 #assetManagerLoadingScreenContent {
   padding-top: 0.5rem;
 }
-.loadingScreenProcessState {
-  font-weight: bold;
-}
 #assetManagerLoadingScreen.minimizedLoadingScreen {
   top: unset;
   left: unset;
@@ -62,36 +59,41 @@
   padding: 1.5rem;
   border-radius: 0.5rem;
 }
-/* The height is fixed and the rows go over it, so the logo, the loader and the text stay in place for any number of rows. */
+/* The height is fixed and the rows go over it, so the logo, the loader and the text stay in place for any number of rows.
+   The width is fixed too: names start at its left edge and the status ends at its right one, so the list is as wide on
+   both sides of the center for any names, and does not move when they change. */
 .loadingScreenFilesElement {
   height: 4rem;
   flex-shrink: 0;
   padding: 1rem;
+  width: 24rem;
   max-width: 100%;
   box-sizing: border-box;
+  font-size: 0.875rem;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
-/* One line per file. The name column has a min-content width of 0, so a long name does not widen the screen or wrap
-   on a narrow one: it is truncated with an ellipsis, and the state and progress stay visible. */
+/* Only names: no right edge to align to, so the list is as wide as the names. */
+.loadingScreenFilesElement:not(:has(.loadingScreenFileStatus)) {
+  width: auto;
+}
 .loadingScreenFileEntry {
-  display: grid;
-  grid-template-columns: auto minmax(0, auto) auto;
-  justify-content: center; /* each row on the axis of the logo and the loader */
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
   white-space: pre;
 }
-.minimizedLoadingScreen .loadingScreenFileEntry {
-  justify-content: start;
-}
-.loadingScreenFileState {
-  grid-column: 1;
-}
 .loadingScreenFileName {
-  grid-column: 2;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.loadingScreenFileProgress {
-  grid-column: 3;
+.loadingScreenFileStatus {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.loadingScreenFileProgress + .loadingScreenProcessState {
+  margin-left: 0.75em;
 }
 .loadingScreenLogoElement:not(:empty) {
   /* the most the image takes, so nothing moves when it has loaded */
@@ -119,6 +121,7 @@
 }
 .minimizedLoadingScreen .loadingScreenFilesElement {
   height: auto;
+  padding: 0;
 }
 .minimizedLoadingScreen .loadingScreenLogoElement:not(:empty) {
   display: none;
