@@ -3,10 +3,10 @@
 The homepage models are original work. Upload changed sets with
 `npm run cloud:upload -- <folder> a/ --folder` and set the new folder ID in
 `assets.js`. The [studio folder](https://files.threepipe.org/a/db7d18dc4fac0e5a/)
-still supplies the logo and HDR. Independent examples use that earlier set.
+still supplies the logo and HDR. The reflections example shares the new coupe.
 
-The [five subjects](https://files.threepipe.org/a/fcdc9b057332fd39/coupe.glb)
-build on the repaired coupe and pagoda. Retain these bindings when re-exporting.
+The [five subjects](https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb)
+include the coupe with cabin, lamps and window glass, and the rebuilt olive tree. Retain these bindings when re-exporting.
 
 - Coupe steering rotates the Port and Starboard groups about front kingpins
   at (±0.722, 0.332, 1.223) m, with a wheelbase of 2.44 m. The two beams and
@@ -25,11 +25,11 @@ The [Cloud build](https://files.threepipe.org/a/3c497133749b7158/source.txt) con
 
 GLBs use metres, Y up, with the default views defined in `viewer.js`.
 
-- The [loading previews](https://files.threepipe.org/a/0fee07e669c8c81a/courtyard.webp)
+- The [loading previews](https://files.threepipe.org/a/938e90205b60a7c4/courtyard.webp)
   are transparent WebGI frames captured on an Apple M4 Pro. The desktop
-  [wide view](https://files.threepipe.org/a/0fee07e669c8c81a/courtyard-wide.webp)
+  [wide view](https://files.threepipe.org/a/938e90205b60a7c4/courtyard-wide.webp)
   adds 30% to the left of the frame. Capture both with the initial sun and camera
-  after the viewer settles. The [five new frames](https://files.threepipe.org/a/1bcb36813386477e/lamp.webp)
+  after the viewer settles. The [five new frames](https://files.threepipe.org/a/938e90205b60a7c4/lamp.webp)
   use the default control values in studios.js.
 - The [pagoda lake](https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) and
   [olive studio](https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) are AI-generated
@@ -59,12 +59,12 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   shutter reads the canvas after eight frames and composites it over solid paper
   in the scene color. The last three JPEGs stay in component memory until
   navigation. They are never sent to a server.
-- [Turntable views](https://files.threepipe.org/a/eeb200d34b5064bf/coupe.webp)
+- [Turntable views](https://files.threepipe.org/a/a3e3e406fe611fb9/coupe.webp)
   were rendered from the same five models with the studio HDR. Each transparent WebP
   contains 16 angles in a four-by-four grid, ordered left to right, then top to bottom.
   Frames are 320 × 320 except for the coupe at 496 × 248. Keep the bottom edge
   aligned across frames so the reflection meets the object. The five sheets total
-  1.5 MB and load near the shelf when motion is enabled. Keep the single-frame
+  1.2 MB and load near the shelf when motion is enabled. Keep the single-frame
   previews for reduced motion, initial display and network failures.
 - The [Tweakpane Editor](https://files.threepipe.org/a/b5b9fa1633fcf0fe/tweakpane.webp)
   shows the repaired coupe in the studio. The [Catalog](https://files.threepipe.org/a/b5b9fa1633fcf0fe/catalog.webp)

@@ -18,6 +18,8 @@ Load a model, light the scene and see your first render in the browser.
 
 ## Create a project
 
+<div class="create-project">
+
 ::: code-group
 
 ```sh [npm]
@@ -34,6 +36,8 @@ yarn create threepipe
 
 :::
 
+</div>
+
 ## Your first viewer
 
 <DocScene asset="lamp">
@@ -45,12 +49,13 @@ const viewer = new ThreeViewer({
   canvas: document.querySelector('canvas')!
 })
 
-const path = 'https://files.threepipe.org/'
-  + 'a/db7d18dc4fac0e5a/'
+const cdn = 'https://files.threepipe.org/a/'
 await viewer.setEnvironmentMap(
-  path + 'studio.hdr'
+  cdn + 'db7d18dc4fac0e5a/studio.hdr'
 )
-await viewer.load(path + 'lamp.glb')
+await viewer.load(
+  cdn + '91c98bcdd5ad51e0/lamp.glb'
+)
 ```
 
 </DocScene>

@@ -101,9 +101,17 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 .preview svg { position: absolute }
 .preview img, .preview video { width: 100%; height: 100%; object-fit: cover; position: absolute; transition: transform .45s ease }
 .preview img.catalog, .preview img.studio { object-fit: contain; padding: 7%; filter: drop-shadow(0 16px 11px #0009) }
-.preview img.studio { padding: 4% }
-.preview .turn { position: absolute; height: 86%; aspect-ratio: 1; background-size: 400% 400%; pointer-events: none }
-.preview .turn.studio-reflections { aspect-ratio: 2; height: 79% }
+.preview img.studio { padding: 0; object-fit: cover; filter: none }
+.preview img.catalog { padding: 0; width: 135%; height: 135% }
+[href="#studio-lamp/"] .preview { background: radial-gradient(ellipse at 50% 80%, #934220, #25100d 48%, #0e0a0a 86%) }
+[href="#studio-lamp/"] img.studio { object-fit: contain; transform: scale(1.14) }
+[href="#studio-reflections/"] .preview { background: radial-gradient(ellipse at 50% 70%, #815838, #211b18 55%, #0d0b0a) }
+[href="#studio-reflections/"] img.studio { object-position: 50% 47% }
+[href="#gltf-load/"] .preview { background: radial-gradient(ellipse at 65% 28%, #a36d37, #21160f 70%) }
+[href="#gltf-khr-material-variants-plugin/"] .preview { background: radial-gradient(ellipse at 56% 62%, #7597a8, #24394c) }
+[href="#glass-gallery/"] .preview { background: radial-gradient(ellipse at 48% 28%, #906941, #241916 84%) }
+.preview .turn { position: absolute; height: 100%; aspect-ratio: 1; background-size: 400% 400%; pointer-events: none }
+.preview .turn.studio-reflections { aspect-ratio: 2; height: 85% }
 .preview:has(.turn.ready) img.studio { visibility: hidden }
 .search kbd { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums }
 .preview img:not([src]) { visibility: hidden }

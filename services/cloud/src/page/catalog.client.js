@@ -18,6 +18,12 @@ const sourceLabel = s => S.summary?.source_info?.[s]?.label || S.labels[s] || s
 const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(s)) + '</span>'
 // the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
 const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
+// Art direction for featured stills only. The Harbour export has black
+// vertex colors on its transmitting water. The lit cover uses a teal water
+// material. View in 3D and downloads always use the catalog file unchanged.
+const covers = new Map([
+    ['threepipe/tile_harbour', 'https://files.threepipe.org/a/7b7adaf37b9db332/harbour.webp'],
+])
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
 /**
  * The model formats the loaders of @threepipe/plugins-extra-importers register (extraImportPlugins; LDraw: .mpd only),
@@ -371,8 +377,9 @@ function alphaVideo(url) { // the turntable with alpha: it sits on the card in e
 }
 function card(r, big) {
     const id = assetId(r), V = viewerOf(r.kind), sub = V.meta(r)
+    const thumb = covers.get(id) || r.thumb_url
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
-        + '<span class="img">' + (r.thumb_url ? '<img src="' + esc(r.thumb_url) + '"' + (/thumb-512\./.test(r.thumb_url) ? ' srcset="' + esc(r.thumb_url) + ' 512w, ' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
+        + '<span class="img">' + (thumb ? '<img src="' + esc(thumb) + '"' + (/thumb-512\./.test(thumb) ? ' srcset="' + esc(thumb) + ' 512w, ' + esc(thumb.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
         + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
@@ -652,11 +659,13 @@ async function drawPanel() {
     ].filter(Boolean)
     const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
+    const cover = covers.get(id)
+    const thumb = cover || r.thumb_url?.replace('thumb-512', 'thumb-1024')
     panel.innerHTML = '<div class="asset-view">'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
-        + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : '')
+        + (thumb ? '<img src="' + esc(thumb) + '" alt="' + (cover ? 'Studio render of ' + esc(r.label) : '') + '">' : '')
         + '<div class="progress" id="progress"></div>'
-        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
+        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + (cover ? 'Studio render · ' : '') + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         + '</div>'
         + (document.fullscreenEnabled ? '<button class="enlarge" data-full aria-label="Toggle fullscreen" title="Toggle fullscreen"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4"/></svg></button>' : '')
         + '<div class="stage-bar" id="stagebar" hidden></div></div>'

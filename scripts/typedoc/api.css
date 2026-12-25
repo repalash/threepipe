@@ -131,12 +131,6 @@ body {
 }
 
 /* Keep class context visible when entering directly at a method. */
-.tsd-member > h3[data-owner]:target::before,
-.tsd-member:has(.tsd-signature:target) > h3[data-owner]::before {
-    content: attr(data-owner) ".";
-    color: var(--color-text-aside);
-    font-weight: 400;
-}
 .tsd-description .tsd-parameter-list > li > .tsd-comment p {
     color: var(--color-text-aside);
     margin-block: .375rem .75rem;
@@ -161,3 +155,25 @@ body {
     font: inherit;
 }
 .tsd-page-navigation [hidden] { display: none; }
+.tsd-member > h3[data-owner] {
+    font-size: clamp(1.25rem, 2.15vw, 2rem);
+    letter-spacing: -.04em;
+}
+.tsd-member > h3[data-owner]::before {
+    content: attr(data-owner) ".";
+    font-family: var(--code-font-family, monospace);
+    font-weight: 400;
+    color: var(--color-text-aside);
+}
+.tsd-description .tsd-parameter-list { list-style: none; padding-inline-start: 0; }
+.tsd-description .tsd-parameter-list > li {
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--color-accent);
+}
+.tsd-description .tsd-parameter-list > li > h5 { margin: 0; }
+.tsd-page-navigation .member-filter {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-shadow: 0 -6px 0 var(--color-background);
+}

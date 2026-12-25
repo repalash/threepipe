@@ -279,3 +279,22 @@ body { font-size: 13px; letter-spacing: -.01em }
     .related img, .sample .img img, .stage .progress { transition: none }
     .skeleton .img { animation: none }
 }
+
+/* Frame a single model against a quiet studio background. Keep the large
+   download opt-in, and leave images and the live canvas at their native crop. */
+.inspect .stage.k-model { background: radial-gradient(ellipse at 50% 66%, #34302c, #151415 60%, #0b0b0c) }
+.inspect .stage.k-model > img:not(.live) { filter: drop-shadow(0 24px 18px #0008) }
+.inspect .stage.k-model .over { justify-content: center; padding: 0 18px 24px; gap: 14px }
+.inspect .stage.k-model .over .note { margin: 0; color: #ddd }
+.inspect .stage.k-model .over button { height: 36px; padding-inline: 20px }
+@media (min-width: 961px) {
+    .inspect .asset-info .ph h2 { font-size: 26px; line-height: 1.15 }
+    .inspect .asset-info .ph { padding-block: 18px 12px }
+    .inspect .asset-info .acts-bar .primary { min-height: 38px }
+    .inspect .asset-info .about { font-size: 13px; line-height: 1.6 }
+    .inspect .asset-view:has(.k-model) .stage-bar:not([hidden]) {
+        position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+        width: max-content; max-width: 94%; padding: 7px 12px; border-radius: 12px;
+        background: color-mix(in srgb, var(--bg) 90%, transparent);
+    }
+}

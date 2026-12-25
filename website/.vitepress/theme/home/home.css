@@ -41,7 +41,7 @@
 .homepage .atmosphere.courtyard {background:radial-gradient(ellipse 54% 75% at 68% 55%,#301e16,transparent 83%)}
 .homepage .atmosphere.lamp {background:radial-gradient(ellipse 42% 40% at 67% 71%,rgb(185 72 27 / var(--level)),transparent 85%),#280906 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp) center/cover}
 .homepage .atmosphere.coupe {background:linear-gradient(90deg,#cddbea70,transparent 60%),#afc0d2 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp) center/cover}
-.homepage .atmosphere.copper {background:linear-gradient(105deg,#ffa869d9,transparent 70%),#e28350 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp) center/cover}
+.homepage .atmosphere.copper {background:radial-gradient(ellipse at 23% 44%,#ffad79b8,transparent 48%),linear-gradient(220deg,#4a0e00bf,transparent 76%),#e28350 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp) center/cover}
 .homepage .atmosphere.olive {background:#d5d6b8 url(https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) 68% center/cover}
 .homepage .atmosphere.pagoda {background:#10182a url(https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) 68% center/cover}
 .homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--accent:#ffc197;--studio:#111c30}
@@ -301,4 +301,49 @@
     .homepage .atmosphere.copper::after {inset:79% 0 0}
     .homepage .atmosphere.coupe {background-size:100% 98%}
     .homepage .atmosphere.coupe::before {background:linear-gradient(var(--studio) 35%,transparent 60%)}
+}
+@media(min-width:961px) {
+    .homepage .hero .stage:not(:fullscreen) .viewport {height:min(48.7vw,744px);margin-top:max(-2vw,-30px);aspect-ratio:auto}
+    .homepage .stage:not(:fullscreen) .viewport.coupe {margin-inline:-14% -11%;width:125%}
+    /* Keep the whole silhouette opaque. Taper the bottom corners where
+       the live reflector meets the photographic floor. */
+    .homepage .stage .viewport.coupe :is(canvas,img) {
+        mask-image:linear-gradient(90deg,transparent,#000 6% 94%,transparent),
+            radial-gradient(ellipse 50% 42% at 50% 54%,#000 68%,transparent),
+            radial-gradient(ellipse 26% 23% at 22% 58%,#000 82%,transparent),
+            linear-gradient(#000 61%,transparent 74%);
+        mask-composite:intersect,add
+    }
+    .homepage .stage .viewport.olive :is(canvas,img) {
+        mask-image:linear-gradient(90deg,transparent,#000 8% 92%,transparent),
+            radial-gradient(ellipse 42% 29% at 47% 74%,#000 56%,transparent 89%),
+            linear-gradient(#000 61%,transparent 78%);
+        mask-composite:intersect,add
+    }
+    .homepage .wrap .hero .intro {margin-bottom:min(9vw,137px)}
+    .homepage .wrap .hero .stage:not(:fullscreen) {padding-bottom:min(3.2vw,48px)}
+    .homepage .hero h1 {font-weight:640;font-size:clamp(32px,4.25vw,65px)}
+    .homepage .hero .chart {font-size:clamp(13px,1.2vw,17px)}
+    .homepage .hero .hint {font-size:clamp(12px,1.04vw,15px)}
+    .homepage .hero .actions {margin-top:2em}
+    .homepage .hero .tuning {font-size:clamp(13px,1.16vw,17px)}
+    .homepage .hero .controls {font-size:clamp(14px,1.39vw,21px);margin-bottom:.9em}
+    .homepage .hero .controls,.homepage .hero .tuning {padding-inline:0}
+    .homepage .hero .stage:not(:fullscreen) :is(.controls,.tuning) {margin-left:-25%}
+    .homepage .hero :is(.controls,.tuning,.actions) :is(select,button) {font-size:inherit}
+    .homepage .hero .controls .light {max-width:46%}
+    .homepage .hero .tuning svg {width:1.12em;height:1.12em}
+    .homepage .hero .intro {justify-self:start}
+    .homepage .wrap:is([data-scene=coupe],[data-scene=olive],[data-scene=copper]) header,
+    .homepage :is([data-scene=coupe],[data-scene=olive]) .stage:not(:fullscreen) :is(.tuning,.controls) {
+        color:#fff;--gold:#ffba36;--studio:#261808;text-shadow:0 1px 4px #0007
+    }
+    .homepage [data-scene] :is(header,.hero) .primary {background:#fff4e6;color:#191612;text-shadow:none}
+    .homepage [data-scene] :is(header,.hero) .primary:hover {background:#ffbc4f}
+    .homepage :is(.atmosphere.coupe,.atmosphere.olive,.atmosphere.copper)::before {
+        content:'';position:absolute;inset:0;background:linear-gradient(#1515109c,transparent 22%,transparent 68%,#171610b3 92%)
+    }
+    .homepage .atmosphere.coupe {background-position:50% 80%}
+    .homepage .stage .viewport.pagoda :is(canvas,img) {mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent),linear-gradient(#000 89%,transparent);mask-composite:intersect}
+    .homepage .atmosphere.olive {background-position:62% center}
 }

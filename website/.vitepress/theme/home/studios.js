@@ -2,10 +2,10 @@
 export const studios = {
     courtyard: {name: 'Courtyard', control: 'Time of day', value: 0.66, floor: 0x614b34, backdrop: '#231a16'},
     lamp: {name: 'Mushroom lamp', control: 'Brightness', value: 0.82, floor: 0x812314, backdrop: '#511609', hint: 'Tap to switch the lamp · Drag to orbit'},
-    coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, floor: 0x56616e, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
+    coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, floor: 0x383739, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
     pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, floor: 0x142642, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
     copper: {name: 'Copper', control: 'Roughness', value: 0.2, floor: 0x5f2816, backdrop: '#c35628', hint: 'Move the softbox · Drag to orbit'},
-    olive: {name: 'Olive tree', control: 'Gust', value: 0.46, floor: 0x706854, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
+    olive: {name: 'Olive tree', control: 'Gust', value: 0.46, floor: 0x605744, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
 }
 
 export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
@@ -26,7 +26,8 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
 
     model.traverse(part => {
         if (!part.isMesh) return
-        part.castShadow = part.receiveShadow = true
+        part.castShadow = !part.material.transparent
+        part.receiveShadow = true
         if (part.morphTargetInfluences) branches.push(part)
         if (/^(Port|Starboard)/.test(part.name)) {
             // The axle is in model coordinates. Rotate around the kingpin, not the scene origin.
@@ -59,18 +60,20 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     sun.shadowFrustum = pagoda ? 14 : coupe ? 5 : olive ? 1.7 : 0.85
     sun.shadow.normalBias = sun.shadowFrustum * 0.0008
     sun.position.set(-4, 6, 3)
+    if (olive) sun.position.set(-4, 5, -2)
+    if (coupe) sun.position.set(2, 6, 2)
     sun.lookAt(0, pagoda ? 4 : 0, 0)
     sun.color.set(pagoda ? 0xbacbff : olive || copper ? 0xffedca : 0xfff6ec)
     sky.color.set(pagoda ? 0x91aeff : 0xfff8ec)
-    scene.environmentRotation.y = copper ? -0.45 : coupe ? 1.08 : 0
-    scene.environmentIntensity = lamp ? 0.32 : olive ? 0.63 : 0.8
+    scene.environmentRotation.y = copper ? -0.45 : coupe ? -0.34 : 0
+    scene.environmentIntensity = lamp ? 0.32 : olive ? 0.56 : coupe ? 0.83 : 0.8
     sky.intensity = lamp ? 0.14 : 0.32
-    sun.intensity = olive ? 3 : lamp ? 0.32 : 1.45
+    sun.intensity = olive ? 4.8 : lamp ? 0.32 : copper ? 3.2 : 2.4
 
     function headlights() {
         if (glass) {
-            glass.emissive.set(0xffcc7c)
-            glass.emissiveIntensity = lit ? 3.4 : 0
+            glass.emissive.set(0xff9d26)
+            glass.emissiveIntensity = lit ? 5.4 : 0
         }
         for (const light of lights) light.intensity = lit ? 4 : 0
         viewer.setDirty()
@@ -80,7 +83,7 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     function update(value) {
         if (lamp) {
             shade.emissiveIntensity = value * 6
-            for (const light of lights) light.intensity = value * 0.42
+            for (const light of lights) light.intensity = value * 0.79
         } else if (pagoda) {
             scene.environmentIntensity = 0.85 - value * 0.74
             sky.intensity = 0.85 - value * 0.78

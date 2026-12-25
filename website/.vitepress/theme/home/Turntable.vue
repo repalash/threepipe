@@ -3,7 +3,7 @@ import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {posterUrl} from './assets.js'
 
 const props = defineProps({model: String, pose: Number, mirror: Boolean})
-const sheets = 'https://files.threepipe.org/a/eeb200d34b5064bf/'
+const sheets = 'https://files.threepipe.org/a/a3e3e406fe611fb9/'
 const loaded = ref(false)
 const pointer = ref(null)
 const frame = ref(props.pose)

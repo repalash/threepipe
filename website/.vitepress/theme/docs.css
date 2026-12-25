@@ -45,6 +45,17 @@
 .VPDoc .vp-doc h2 .header-anchor {top:0}
 .VPDoc .vp-doc h1 + p {color:var(--vp-c-text-2);margin-top:10px}
 .VPDoc .vp-doc iframe {border-radius:10px}
+.vp-doc .create-project .vp-code-group {margin-top:0}
+.vp-doc .create-project .tabs {background:none;box-shadow:none;padding:0;gap:4px;margin:0 0 8px}
+.vp-doc .create-project .tabs label {line-height:28px;border-radius:5px}
+.vp-doc .create-project .tabs input:checked + label {background:var(--vp-c-brand-soft);color:var(--vp-c-brand-1)}
+.vp-doc .create-project .tabs label::after {display:none}
+.vp-doc .create-project .blocks div[class*="language-"] {border-radius:8px}
+.vp-doc .create-project pre {padding-block:13px}
+@media (min-width:960px) {
+    .vp-doc .create-project {position:relative}
+    .vp-doc .create-project .tabs {position:absolute;bottom:100%;right:0;margin-bottom:12px}
+}
 @media (min-width:960px) {
     .VPSidebar .nav {padding-top:20px}
     .VPSidebar {padding-right:14px}

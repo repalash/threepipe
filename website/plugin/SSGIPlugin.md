@@ -15,7 +15,7 @@ import DocScene from '../.vitepress/theme/components/DocScene.vue'
 
 # SSGIPlugin
 
-Drag the divider to see how screen-space global illumination adds bounced light and soft shadows. Drag the courtyard to change the camera angle.
+Slide to compare indirect light and contact shadows. Drag to orbit.
 
 <DocScene asset="courtyard" />
 

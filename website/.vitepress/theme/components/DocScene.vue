@@ -1,5 +1,5 @@
 <script setup>
-import {computed, ref, watchEffect} from 'vue'
+import {computed, ref, watch, watchEffect} from 'vue'
 import {posterUrl} from '../home/assets.js'
 import {useStage} from '../home/useStage.js'
 
@@ -7,6 +7,10 @@ const props = defineProps({asset: {type: String, required: true}})
 const compare = props.asset === 'courtyard'
 const canvas = ref(null)
 const {app, status} = useStage(canvas, computed(() => props.asset), !compare)
+// Frame the tree and stair treads where the indirect light is easiest to read.
+watch(app, viewer => {
+    if (compare) viewer?.setZoom(1.56)
+})
 const split = ref(42)
 const intensity = ref(1.1)
 const rays = ref(4)
@@ -97,7 +101,10 @@ function reset() {
 .sample :deep(pre code) {font-size:13px;min-width:0;padding-inline:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .sample :deep(.line) {white-space:inherit}
 .scene {position:relative;min-height:270px;height:clamp(300px,32vw,470px);overflow:hidden;background:radial-gradient(ellipse at 48% 72%,#492c18,#151416 64%,#0e0e10)}
-.lesson .scene {min-height:280px;height:auto}
+.lesson .scene {min-height:280px;height:auto;background:radial-gradient(ellipse 55% 20% at 50% 83%,#693516,transparent),#100d0c}
+.lesson .scene:has([aria-checked=false]) {background:#100d0c}
+.lesson .sample :deep(pre code) {line-height:1.55}
+.lesson .sample :deep(pre) {padding-block:16px}
 .scene :is(canvas,img) {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 canvas {opacity:0;touch-action:pan-y;cursor:grab}
 canvas.ready {opacity:1}

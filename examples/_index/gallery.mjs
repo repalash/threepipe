@@ -57,7 +57,7 @@ function addPreview(card, link, slug) {
     if (source.startsWith('home/')) {
         image.className = 'studio'
         const file = source.slice(5)
-        image.src = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/' + file
+        image.src = 'https://files.threepipe.org/a/938e90205b60a7c4/' + file
         // Load the 16-view sheet on first interaction, never on a touch scroll.
         const motion = matchMedia('(prefers-reduced-motion: no-preference)')
         const turn = document.createElement('span')
@@ -72,7 +72,7 @@ function addPreview(card, link, slug) {
             const box = preview.getBoundingClientRect()
             const frame = Math.max(0, Math.min(15, Math.round(15 * (event.clientX - box.left) / box.width)))
             if (!turn.parentNode) {
-                if (!sheet.src) sheet.src = 'https://files.threepipe.org/a/b3252bb01ac63830/' + file
+                if (!sheet.src) sheet.src = 'https://files.threepipe.org/a/a3e3e406fe611fb9/' + file
                 preview.append(turn)
             }
             turn.style.backgroundPosition = (frame % 4 * 100 / 3) + '% ' + (Math.floor(frame / 4) * 100 / 3) + '%'

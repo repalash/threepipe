@@ -1,5 +1,5 @@
 import {
-    _testFinish, _testStart, Box3, IObject3D, ThreeViewer, Vector3,
+    _testFinish, _testStart, DirectionalLight2, IObject3D, ThreeViewer, Vector3,
 } from 'threepipe'
 import {AdvancedGroundPlugin} from '@threepipe/webgi-plugins'
 
@@ -10,17 +10,20 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.querySelector('canvas')!,
         renderScale: 'auto',
-        maxRenderScale: 1.5,
+        maxRenderScale: 2,
         rgbm: false,
     })
     viewer.scene.backgroundColor = null
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
-    ground.bakedShadows = false
+    ground.bakedShadows = true
+    ground.shadowBaker!.maxFrameNumber = 32
     ground.groundReflection = true
-    ground.physicalReflections = false
-    ground.material!.color.set(0x201b18)
+    ground.physicalReflections = true
+    ground.material!.color.set(0x4e3424)
     ground.material!.transparent = true
-    ground.material!.opacity = 0.85
+    ground.material!.opacity = 0.96
+    ground.material!.metalness = 0.3
+    ground.size = 14
 
     const slider = document.querySelector<HTMLInputElement>('#roughness')!
     const reflect = document.querySelector<HTMLInputElement>('#reflect')!
@@ -41,18 +44,26 @@ async function init() {
 
     const assets = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/'
     await viewer.setEnvironmentMap(assets + 'studio.hdr')
-    const car = await viewer.load<IObject3D>(assets + 'coupe.glb')
+    const car = await viewer.load<IObject3D>('https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb')
     if (!car) return
     const camera = viewer.scene.mainCamera
     camera.fov = 28
-    const bounds = new Box3().setFromObject(car)
-    bounds.getCenter(camera.target)
-    const size = bounds.getSize(new Vector3())
-    const eye = new Vector3(1.14, 0.23, 1)
+    viewer.scene.environmentRotation.y = -0.34
+    viewer.scene.environmentIntensity = 0.78
+    const key = viewer.scene.addObject(new DirectionalLight2(0xffd3a2, 2.5))
+    key.position.set(2, 5, 3)
+    key.lookAt(0, 0, 0)
+    key.castShadow = true
+    key.shadowFrustum = 5
+    key.shadow.normalBias = 0.004
+    car.traverse(part => {
+        if (part.isMesh) part.castShadow = true
+    })
+
+    camera.target.set(-0.17, 0.49, 0.17)
+    const eye = new Vector3(0.88, 0.085, 1)
     function fit() {
-        const width = Math.hypot(size.x, size.z)
-        const height = Math.max(width / camera.aspect, size.y + width * 0.25)
-        const distance = 0.55 * height / Math.tan((camera.fov ?? 28) * Math.PI / 360) + size.z / 2
+        const distance = Math.max(5.8, 9.8 / camera.aspect)
         camera.position.copy(eye.setLength(distance)).add(camera.target)
         camera.lookAt(camera.target)
         camera.setDirty()

@@ -10,7 +10,7 @@ const viewpoints = {
     copper: [0.1, 0.055, 1],
     olive: [0.14, 0.045, 1],
     pagoda: [0.49, 0.035, 1],
-    coupe: [0.8, 0.12, 1],
+    coupe: [0.8, 0.061, 1],
 }
 
 // The same ThreePipe + WebGI build used by the live examples in the plugin docs.
@@ -39,7 +39,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
             shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
                 #ifdef USE_UV
                     float radius = length(vUv - 0.5);
-                    gl_FragColor.a = opacity * (1.0 - smoothstep(0.2, 0.485, radius));
+                    gl_FragColor.a = opacity * (1.0 - smoothstep(0.13, 0.38, radius));
                 #endif
                 #include <tonemapping_fragment>
             `)
@@ -74,8 +74,11 @@ export async function createViewer(canvas, {editor = false} = {}) {
         // Positive offsets lower the reflector. Keep it clear of coplanar faces.
         ground.yOffset = span * 0.0005
         ground.physicalReflections = true
-        ground.bakedShadows = editor || exhibit === 'coupe'
-        if (ground.bakedShadows) ground.shadowBaker.maxFrameNumber = 32
+        ground.bakedShadows = editor || exhibit === 'coupe' || exhibit === 'olive'
+        if (ground.bakedShadows) {
+            ground.shadowBaker.maxFrameNumber = 32
+            ground.shadowBaker.smoothShadow = true
+        }
         const floor = ground.material
         // Reuse the courtyard limestone. Its normal and color textures share
         // the paving mesh's UV scale, so give the larger floor its own repeat.
@@ -87,10 +90,10 @@ export async function createViewer(canvas, {editor = false} = {}) {
         }
         floor.normalScale.setScalar(0.28)
         floor.transparent = true
-        floor.opacity = editor ? 0.36 : room ? 0.9 : exhibit === 'pagoda' ? 0.96 : 0.84
+        floor.opacity = editor ? 0.36 : room ? 0.9 : exhibit === 'pagoda' ? 0.96 : exhibit === 'coupe' ? 0.93 : 0.66
         floor.color.set(editor ? 0x433831 : studios[exhibit].floor)
         floor.metalness = room ? 0 : 0.07
-        floor.roughness = room ? 0.34 : 0.115
+        floor.roughness = room ? 0.34 : exhibit === 'olive' ? 0.56 : exhibit === 'coupe' ? 0.185 : 0.115
         floor.setDirty()
     }
 
@@ -188,10 +191,10 @@ export async function createViewer(canvas, {editor = false} = {}) {
         sky.color.setRGB(1 - time * 0.35, 0.95 - time * 0.18, 1)
         if (courtyard) {
             weather?.aim(time)
-            sun.color.setRGB(1, 0.95 - 0.42 * time, 0.88 - 0.64 * time)
-            sun.intensity = 13 * day
-            sky.intensity = 0.87 + 1.5 * day
-            backdrop.color.setScalar(0.64 + 1.8 * day)
+            sun.color.setRGB(1, 0.92 - 0.52 * time, 0.82 - 0.76 * time)
+            sun.intensity = 34 * day
+            sky.intensity = 0.87 + 2.5 * day
+            backdrop.color.setScalar(0.64 + 3.2 * day)
             const dimmer = time * time * (3 - 2 * time)
             spots.forEach((power, light) => { light.intensity = power * dimmer })
             emitters.forEach((strength, material) => { material.emissiveIntensity = strength * dimmer })
@@ -261,9 +264,12 @@ export async function createViewer(canvas, {editor = false} = {}) {
         const height = size.y + width * Math.abs(eye.y)
         const distance = Math.max(width / aspect, height) / (2 * Math.tan(camera.fov * Math.PI / 360))
         // The coupe's long axis already contributes to the projected width.
-        const padding = courtyard ? 1.09 : editor ? 1.05 : {lamp: 0.94, copper: 0.94, olive: 0.92, pagoda: 1.12}[exhibit] || 1
+        const padding = courtyard ? 1.02 : editor ? 1.05 : 0.96
         camera.controls.minPolarAngle = exhibit === 'coupe' ? Math.PI * 70 / 180 : 0
-        eye.setLength(size.z > 2 * size.y ? distance * 0.98 : distance * padding + size.z / 2)
+        if (exhibit === 'coupe') eye.setLength(Math.max(5.78, 8.54 / aspect))
+        else if (exhibit === 'olive') eye.setLength(Math.max(2.28, 2.66 / aspect))
+        else if (exhibit === 'pagoda') eye.setLength(Math.max(26.7, 25 / aspect))
+        else eye.setLength(distance * padding + size.z / 2)
         // Allow low views of the lamp shade without orbiting under the floor.
         const clearance = camera.target.y - bounds.min.y
         camera.controls.maxPolarAngle = Math.acos(-0.9 * clearance / eye.length())
@@ -303,11 +309,15 @@ export async function createViewer(canvas, {editor = false} = {}) {
         if (!next?.isObject3D) throw new Error('Cannot load ' + url)
         exhibit = name
         courtyard = room
-        camera.fov = room ? 40 : name === 'coupe' ? 32 : 28
+        camera.fov = room ? 40 : 28
         model = scene.addObject(next, {disposeSceneObjects: true})
         scene.environment = environment || null
         if (!environment) studio = null // replacing the map disposes the old texture
         camera.controls.stopDamping?.()
+        if (name === 'pagoda') {
+            model.scale.set(1.18, 1, 1.18)
+            model.updateMatrixWorld(true)
+        }
         bounds = new Box3()
         model.traverse(part => {
             if (part.isMesh && !['Braided_flex', 'Flex'].includes(part.name)) bounds.expandByObject(part)
@@ -315,16 +325,17 @@ export async function createViewer(canvas, {editor = false} = {}) {
         bounds.getCenter(camera.target)
         setGround(bounds.getSize(new Vector3()), room)
         if (room) camera.target.set(0, 1.82, 0)
-        if (name === 'pagoda') camera.target.set(0, 4.62, 0)
-        if (name === 'coupe') camera.target.set(-0.21, 0.61, 0.16)
-        if (name === 'copper' || name === 'olive' || name === 'lamp') camera.target.y *= 0.93
+        if (name === 'pagoda') camera.target.set(0, 4.22, 0)
+        if (name === 'coupe') camera.target.set(-0.17, 0.61, 0.17)
+        if (name === 'olive') camera.target.set(0.073, 0.438, 0)
+        if (name === 'copper' || name === 'lamp') camera.target.y *= 0.93
         prepareLights()
         if (!room && !editor) subject = studioMotion(name, canvas, model, viewer, sky, sun, water)
         subject?.pause(!motion.matches || !viewer.enabled || !!onFrame || !!inspecting)
         if (room) weather = courtyardMotion(canvas, model, sun, camera, viewer, motion)
         lastAspect = undefined
         previous = undefined
-        viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : 0.05
+        viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : exhibit === 'coupe' ? 0.13 : 0.05
         applyEffects(settings)
         eye.fromArray(viewpoints[name])
         setTime(editor ? time : studios[name].value)
