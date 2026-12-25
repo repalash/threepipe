@@ -2,7 +2,7 @@
   "note": "The loading screen is the example: the video loads the model again.",
   "steps": [
     {"eval": "viewer.load(\"https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf?again=1\", {disposeSceneObjects: true})"},
-    {"wait": 0.4},
+    {"wait": 1},
     {"still": {"converge": 0}},
     {"wait": 4}
   ],

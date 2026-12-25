@@ -168,8 +168,8 @@ history. Its own script makes the rows (the list has `builder`, so `assets -- ca
    links: the catalog's assets the page loaded, by their URL (or, for a copy in our buckets, by name). A page not
    released yet is rendered from dev.threepipe.org.
    - **The video is frame-exact**: `capture-clock.js` (an init script) stops the page's clock for the recording and
-     steps it by 1/30 s per frame (`requestAnimationFrame`, `performance.now`, `Date.now`: three.js' Clock, the viewer's
-     timeline, Popmotion and an example's own loop follow it), so it is smooth however slow a frame is to capture.
+     steps it by 1/30 s per frame (`requestAnimationFrame`, `performance.now`, `Date.now`, and the timers set while
+     recording: three.js' Clock, the viewer's timeline, Popmotion, an example's own loop and its waits follow it), so it is smooth however slow a frame is to capture.
    - **The recipe** of an example, `examples/<folder>/capture.json` (the options are in the script's header): its
      viewport, a query for its URL, which UI it shows, the steps before the still (click a label, drag or tap in the
      canvas, keys, type, upload or drop a file, scroll, wait for an event or a selector, set the camera, run a line in the
