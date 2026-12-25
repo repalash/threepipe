@@ -1,0 +1,1817 @@
+{
+ "about": "The assets of ickack1-rogue-lith (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-capital-ship-ceo4srot",
+   "label": "Capital ship",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/capital-ship-CEo4SRot.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/capital-ship-CEo4SRot.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 140780
+    }
+   },
+   "url": "https://www.roguelith.com/assets/capital-ship-CEo4SRot.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 140780
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-energy-beam-gun-emissive-qwws2icw",
+   "label": "Energy beam gun",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/energy-beam-gun-emissive-QWWs2IcW.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "weapon"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/energy-beam-gun-emissive-QWWs2IcW.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 160864
+    }
+   },
+   "url": "https://www.roguelith.com/assets/energy-beam-gun-emissive-QWWs2IcW.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 160864
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-flare-emissive-7atkgysk",
+   "label": "Flare",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/flare-emissive-7aTkGySK.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/flare-emissive-7aTkGySK.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 110224
+    }
+   },
+   "url": "https://www.roguelith.com/assets/flare-emissive-7aTkGySK.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 110224
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-futuristic_jet_3d_model-d0yqlpmk",
+   "label": "Futuristic jet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/futuristic_jet_3d_model-D0YQLpmK.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/futuristic_jet_3d_model-D0YQLpmK.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 462256
+    }
+   },
+   "url": "https://www.roguelith.com/assets/futuristic_jet_3d_model-D0YQLpmK.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 462256
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-hacker-gun-emissive-cxsmkass",
+   "label": "Hacker gun",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/hacker-gun-emissive-CxSMKass.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "weapon"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/hacker-gun-emissive-CxSMKass.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 110844
+    }
+   },
+   "url": "https://www.roguelith.com/assets/hacker-gun-emissive-CxSMKass.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 110844
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-human-sec-agg-emissive-cgsq4uhv",
+   "label": "Human sec agg",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/human-sec-agg-emissive-CGsQ4UHV.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/human-sec-agg-emissive-CGsQ4UHV.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 244904
+    }
+   },
+   "url": "https://www.roguelith.com/assets/human-sec-agg-emissive-CGsQ4UHV.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 244904
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-human-sec-fast-emissive-bzsrinum",
+   "label": "Human sec fast",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/human-sec-fast-emissive-BzsriNuM.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/human-sec-fast-emissive-BzsriNuM.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 208980
+    }
+   },
+   "url": "https://www.roguelith.com/assets/human-sec-fast-emissive-BzsriNuM.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 208980
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-human-sec-heavy-emissive-bxq8bqg",
+   "label": "Human sec heavy",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/human-sec-heavy-emissive-BxQ8bqG-.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/human-sec-heavy-emissive-BxQ8bqG-.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 196388
+    }
+   },
+   "url": "https://www.roguelith.com/assets/human-sec-heavy-emissive-BxQ8bqG-.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 196388
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-laser-gun-emissive-diidhxzf",
+   "label": "Laser gun",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/laser-gun-emissive-DIiDhxzf.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "weapon"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/laser-gun-emissive-DIiDhxzf.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 217692
+    }
+   },
+   "url": "https://www.roguelith.com/assets/laser-gun-emissive-DIiDhxzf.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 217692
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-low_poly_drone_3d_model-xr4kwg77",
+   "label": "Low poly drone",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/low_poly_drone_3d_model-Xr4kwg77.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/low_poly_drone_3d_model-Xr4kwg77.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 138548
+    }
+   },
+   "url": "https://www.roguelith.com/assets/low_poly_drone_3d_model-Xr4kwg77.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 138548
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-attack-spiky-emissive-afnm52fx",
+   "label": "Machine attack spiky",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-attack-spiky-emissive-AFNm52fX.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-attack-spiky-emissive-AFNm52fX.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 133604
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-attack-spiky-emissive-AFNm52fX.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 133604
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-attack-spiky-infected-emissive-dr8yh-d_",
+   "label": "Machine attack spiky infected",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-attack-spiky-infected-emissive-Dr8yH-D_.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy",
+    "variant"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-attack-spiky-infected-emissive-Dr8yH-D_.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture. 'infected' variant.",
+     "size": 632004
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-attack-spiky-infected-emissive-Dr8yH-D_.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 632004
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-sec-cube-emissive-dwewyroj",
+   "label": "Machine sec cube",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-sec-cube-emissive-DwEwyRoj.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-sec-cube-emissive-DwEwyRoj.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 188520
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-sec-cube-emissive-DwEwyRoj.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 188520
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-sec-cube-infected-emissive-dtgpywac",
+   "label": "Machine sec cube infected",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-sec-cube-infected-emissive-DTgPyWaC.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy",
+    "variant"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-sec-cube-infected-emissive-DTgPyWaC.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture. 'infected' variant.",
+     "size": 739540
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-sec-cube-infected-emissive-DTgPyWaC.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 739540
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-sec-diamond-emissive-c_trbber",
+   "label": "Machine sec diamond",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-sec-diamond-emissive-C_TrbBer.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-sec-diamond-emissive-C_TrbBer.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 198356
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-sec-diamond-emissive-C_TrbBer.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 198356
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-sec-diamond-infected-emissive-bnvxu1ot",
+   "label": "Machine sec diamond infected",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-sec-diamond-infected-emissive-BNvxu1OT.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy",
+    "variant"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-sec-diamond-infected-emissive-BNvxu1OT.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture. 'infected' variant.",
+     "size": 782724
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-sec-diamond-infected-emissive-BNvxu1OT.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 782724
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-sec-four-emissive-cqqrhh7c",
+   "label": "Machine sec four",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-sec-four-emissive-CqQrhh7C.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-sec-four-emissive-CqQrhh7C.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 211056
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-sec-four-emissive-CqQrhh7C.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 211056
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-sec-four-infected-emissive-c6agsvfk",
+   "label": "Machine sec four infected",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-sec-four-infected-emissive-C6aGsvFK.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy",
+    "variant"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-sec-four-infected-emissive-C6aGsvFK.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture. 'infected' variant.",
+     "size": 818148
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-sec-four-infected-emissive-C6aGsvFK.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 818148
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-security-light-emissive-cw_athhb",
+   "label": "Machine security light",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-security-light-emissive-CW_atHHb.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-security-light-emissive-CW_atHHb.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 208280
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-security-light-emissive-CW_atHHb.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 208280
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-machine-security-light-infected-emissive-cz687jhh",
+   "label": "Machine security light infected",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/machine-security-light-infected-emissive-Cz687JhH.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy",
+    "variant"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/machine-security-light-infected-emissive-Cz687JhH.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture. 'infected' variant.",
+     "size": 798996
+    }
+   },
+   "url": "https://www.roguelith.com/assets/machine-security-light-infected-emissive-Cz687JhH.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 798996
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-mine-emissive-df5ulytj",
+   "label": "Mine",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/mine-emissive-Df5UlyTj.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/mine-emissive-Df5UlyTj.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 124872
+    }
+   },
+   "url": "https://www.roguelith.com/assets/mine-emissive-Df5UlyTj.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 124872
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-pellet-emissive-bwbcvqsy",
+   "label": "Pellet",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/pellet-emissive-BwBCvQSY.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/pellet-emissive-BwBCvQSY.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 87016
+    }
+   },
+   "url": "https://www.roguelith.com/assets/pellet-emissive-BwBCvQSY.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 87016
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-plasma-gun-emissive-dpnxek6_",
+   "label": "Plasma gun",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/plasma-gun-emissive-DpnXEk6_.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "weapon"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/plasma-gun-emissive-DpnXEk6_.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 186092
+    }
+   },
+   "url": "https://www.roguelith.com/assets/plasma-gun-emissive-DpnXEk6_.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 186092
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-player-heavy-emissive-dftr522g",
+   "label": "Player heavy",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/player-heavy-emissive-DfTr522G.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/player-heavy-emissive-DfTr522G.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 145024
+    }
+   },
+   "url": "https://www.roguelith.com/assets/player-heavy-emissive-DfTr522G.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 145024
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-player-med-emissive-d5befsa3",
+   "label": "Player med",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/player-med-emissive-D5beFSa3.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/player-med-emissive-D5beFSa3.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 146728
+    }
+   },
+   "url": "https://www.roguelith.com/assets/player-med-emissive-D5beFSa3.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 146728
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-player-thin-emissive-czij3kxf",
+   "label": "Player thin",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/player-thin-emissive-Czij3kXf.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "vehicle"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/player-thin-emissive-Czij3kXf.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 168948
+    }
+   },
+   "url": "https://www.roguelith.com/assets/player-thin-emissive-Czij3kXf.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 168948
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith-sensor-emissive-f2f_pwoe",
+   "label": "Sensor",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/assets/sensor-emissive-f2F_PWOe.glb",
+   "tags": [
+    "sci-fi",
+    "ai-generated",
+    "low-poly",
+    "enemy"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "CC-BY-4.0",
+      "LicenseRef-Tripo-Terms",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://www.roguelith.com/assets/index-BJSLUXUN.js",
+       "says": "\"Rogue Lith is being made in April 2026 for #vibejam, a web game jam built around AI-assisted development.\" \"Made by @ickack1.\" No licence."
+      },
+      {
+       "url": "https://www.tripo3d.ai/terms",
+       "says": "Terms (not read in full): Tripo retains rights to Inputs/Outputs of Free users (Section 5.2.1, as quoted by Tripo's own help pages)"
+      },
+      {
+       "url": "https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially",
+       "says": "Tripo pricing page lists Free-plan public models under CC BY 4.0; paid plans include commercial use"
+      }
+     ],
+     "note": "No licence on the site; glTF generator is 'Tripo' (Tripo3D output; rights depend on the maker's Tripo plan)."
+    },
+    "page": "ickack1/rogue-lith",
+    "inventory": {
+     "verdict": "link",
+     "path": "/assets/sensor-emissive-f2F_PWOe.glb",
+     "notes": "Vite-hashed file name; emissive variant with a second texture.",
+     "size": 116948
+    }
+   },
+   "url": "https://www.roguelith.com/assets/sensor-emissive-f2F_PWOe.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 116948
+  }
+ ]
+}

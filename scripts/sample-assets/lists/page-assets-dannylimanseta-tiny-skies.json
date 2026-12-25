@@ -1,0 +1,605 @@
+{
+ "about": "The assets of dannylimanseta-tiny-skies (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-capybara",
+   "label": "Capybara",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/capybara.glb",
+   "tags": [
+    "character",
+    "animal",
+    "capybara",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/capybara.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". The rider on the flying carpet (CarpetMesh.ts). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 133672
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/capybara.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 133672
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-eternal_flame",
+   "label": "Eternal flame",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/eternal_flame.glb",
+   "tags": [
+    "props",
+    "fire",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/eternal_flame.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". EternalFlameModel.ts. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 98288
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/eternal_flame.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 98288
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-eternal_flame_2",
+   "label": "Eternal flame (variant 2)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/eternal_flame_2.glb",
+   "tags": [
+    "props",
+    "fire",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/eternal_flame_2.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". Not referenced by client/src (unused). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 84516
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/eternal_flame_2.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 84516
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-hotspring",
+   "label": "Hot spring",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/hotspring.glb",
+   "tags": [
+    "landmark",
+    "nature",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/hotspring.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". Globe landmark. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 98264
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/hotspring.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 98264
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-pyramid",
+   "label": "Pyramid",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/pyramid.glb",
+   "tags": [
+    "landmark",
+    "building",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/pyramid.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". Globe landmark. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 159360
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/pyramid.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 159360
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-statue",
+   "label": "Statue",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/statue.glb",
+   "tags": [
+    "landmark",
+    "statue",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/statue.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". Victory statue landmark + epilogue preview. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 135176
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/statue.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 135176
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-whale",
+   "label": "Whale",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/whale.glb",
+   "tags": [
+    "animal",
+    "whale",
+    "rigged",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/whale.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). GLB generator \"Tripo\". Rigged (Tripo auto-rig bones). Not referenced by client/src (unused). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 147836
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/whale.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 147836
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-moonstone_left",
+   "label": "Moonstone (left)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/moonstone_left.glb",
+   "tags": [
+    "landmark",
+    "stone",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/moonstone_left.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). Generator glTF-Transform, texture named ancientstonering3dmodel_basecolor (same naming as the Tripo models): likely a Tripo \"ancient stone ring\" split in two halves. Not confirmed. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 116476
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/moonstone_left.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 116476
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-moonstone_right",
+   "label": "Moonstone (right)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    },
+    {
+     "name": "Tripo3D",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/moonstone_right.glb",
+   "tags": [
+    "landmark",
+    "stone",
+    "ai-generated"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "CC-BY-4.0",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      },
+      {
+       "url": "https://www.tripo3d.ai/blog/commercial-use-ai-3d-models",
+       "says": "Tripo blog: Free tier outputs under CC BY 4.0 (attribution to Tripo); paid plans: private models, commercial use"
+      }
+     ],
+     "note": "GLB asset.generator = \"Tripo\" (AI 3D generator). Repo has no licence; Tripo output terms depend on the plan used (free = CC BY 4.0 public, paid = owned by the user). Unknown which plan."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/moonstone_right.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). See Moonstone (left). [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 116744
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/moonstone_right.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 116744
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies-moon",
+   "label": "Moon",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/moon.glb",
+   "tags": [
+    "moon",
+    "space",
+    "planet"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dannylimanseta/tinyskies",
+       "says": "No LICENSE file; README has setup/deploy only; GitHub licence: none"
+      }
+     ],
+     "note": "Blender export (Khronos glTF Blender I/O 4.4), 7.8 MB with normal + 2 colour maps; origin not stated (could be third-party, e.g. NASA-based or Sketchfab)."
+    },
+    "page": "dannylimanseta/tiny-skies",
+    "inventory": {
+     "verdict": "link",
+     "path": "client/public/3D/moon.glb",
+     "notes": "No licence in the repo. Default branch is cursor/globefly-multiplayer-globe-flight-game (the only non-vercel branch). Moon that descends on the globe (MoonThreat.ts). Origin unknown; maker not credited. [merge: verdict skip -> link: under the revised scope skip is only for copies of existing rows; this one had no licence]",
+     "size": 7803864
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dannylimanseta/tinyskies/cursor/globefly-multiplayer-globe-flight-game/client/public/3D/moon.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 7803864
+  }
+ ]
+}

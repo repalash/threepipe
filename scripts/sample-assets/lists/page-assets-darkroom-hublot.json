@@ -1,0 +1,60 @@
+{
+ "about": "The assets of darkroom-hublot (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "darkroom",
+   "name": "hublot-nightlights",
+   "label": "Night lights map (central France)",
+   "kind": "texture",
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "darkroom.engineering",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://darkroom.engineering/"
+    }
+   ],
+   "source_url": "https://hublot.darkroom.engineering/nightlights.png",
+   "tags": [
+    "data-texture",
+    "night-lights",
+    "map",
+    "grayscale"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "LicenseRef-NASA-Media",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://hublot.darkroom.engineering/assets/index-CKx1T5QT.js",
+       "says": "new TextureLoader().load('/nightlights.png') sampled over lon 0..4, lat 45.5..49.5 (city lights below the sky)"
+      },
+      {
+       "url": "https://cloud.threepipe.org/api/v1/catalog/assets/darkroom/hublot",
+       "says": "page row licence LicenseRef-proprietary"
+      }
+     ],
+     "note": "960x960 8-bit grayscale city-lights raster; origin not credited (could be derived from satellite night-lights data such as NASA Black Marble, not verified)."
+    },
+    "page": "darkroom/hublot",
+    "inventory": {
+     "verdict": "link",
+     "path": "/nightlights.png",
+     "notes": "The only image the page loads besides audio; the watch, sky, clouds and stars are procedural (TSL/WGSL in the bundle).",
+     "size": 126302
+    }
+   },
+   "url": "https://hublot.darkroom.engineering/nightlights.png",
+   "link": true,
+   "fetch": false,
+   "format": "png",
+   "size": 126302
+  }
+ ]
+}

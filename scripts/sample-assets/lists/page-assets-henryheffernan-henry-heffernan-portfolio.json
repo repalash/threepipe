@@ -1,0 +1,223 @@
+{
+ "about": "The assets of henryheffernan-henry-heffernan-portfolio (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "henryheffernan",
+   "name": "portfolio-computer_setup",
+   "label": "Computer setup (baked)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Henry Heffernan",
+     "role": "author",
+     "kind": "person",
+     "url": "https://henryheffernan.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Computer/computer_setup.glb",
+   "tags": [
+    "interior",
+    "computer",
+    "desk",
+    "baked",
+    "retro"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/henryjeff/portfolio-website/blob/master/LICENSE.md",
+       "says": "Copyright 2024 Henry Heffernan. Permission is hereby granted, free of charge ... (MIT)"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no asset credits."
+    },
+    "page": "henryheffernan/henry-heffernan-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/models/Computer/computer_setup.glb",
+     "notes": "Loaded by src/Application/sources.ts. Desk with the CRT computer; baked texture.",
+     "size": 1141571,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Computer/computer_setup.glb",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Computer/baked_computer.jpg",
+     "size": 1028335,
+     "label": "baked_computer.jpg"
+    }
+   ]
+  },
+  {
+   "source": "henryheffernan",
+   "name": "portfolio-environment",
+   "label": "Office environment (baked)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Henry Heffernan",
+     "role": "author",
+     "kind": "person",
+     "url": "https://henryheffernan.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/World/environment.glb",
+   "tags": [
+    "interior",
+    "room",
+    "office",
+    "baked"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/henryjeff/portfolio-website/blob/master/LICENSE.md",
+       "says": "Copyright 2024 Henry Heffernan. Permission is hereby granted, free of charge ... (MIT)"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no asset credits."
+    },
+    "page": "henryheffernan/henry-heffernan-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/models/World/environment.glb",
+     "notes": "Loaded by src/Application/sources.ts. ",
+     "size": 863888,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/World/environment.glb",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/World/baked_environment.jpg",
+     "size": 768436,
+     "label": "baked_environment.jpg"
+    }
+   ]
+  },
+  {
+   "source": "henryheffernan",
+   "name": "portfolio-decor",
+   "label": "Desk decor (baked)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Henry Heffernan",
+     "role": "author",
+     "kind": "person",
+     "url": "https://henryheffernan.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Decor/decor.glb",
+   "tags": [
+    "props",
+    "decor",
+    "baked"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/henryjeff/portfolio-website/blob/master/LICENSE.md",
+       "says": "Copyright 2024 Henry Heffernan. Permission is hereby granted, free of charge ... (MIT)"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no asset credits."
+    },
+    "page": "henryheffernan/henry-heffernan-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/models/Decor/decor.glb",
+     "notes": "Loaded by src/Application/sources.ts. Site loads baked_decor_modified.jpg; baked_decor.jpg (unused original) also in files.",
+     "size": 2007505,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Decor/decor.glb",
+   "other_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Decor/baked_decor_modified.jpg",
+     "size": 892793,
+     "label": "baked_decor_modified.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "baked_decor",
+     "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/models/Decor/baked_decor.jpg",
+     "size": 1030172,
+     "label": "baked_decor.jpg"
+    }
+   ]
+  },
+  {
+   "source": "henryheffernan",
+   "name": "portfolio-environmentmap",
+   "label": "Environment cube map",
+   "kind": "environment",
+   "license": "MIT",
+   "authors": [],
+   "source_url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/textures/environmentMap/px.jpg",
+   "tags": [
+    "cubemap",
+    "skybox"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/henryjeff/portfolio-website/blob/master/LICENSE.md",
+       "says": "Copyright 2024 Henry Heffernan. Permission is hereby granted, free of charge ... (MIT)"
+      }
+     ],
+     "note": "Repo MIT only; origin of the cube map not credited (could be third-party)."
+    },
+    "page": "henryheffernan/henry-heffernan-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/textures/environmentMap/px.jpg",
+     "notes": "6-face cube map; not in sources.ts (appears unused by the live site). Origin unknown.",
+     "size": 1315650,
+     "files": 6
+    }
+   },
+   "url": "https://raw.githubusercontent.com/henryjeff/portfolio-website/master/static/textures/environmentMap/px.jpg",
+   "wip": "a cube map of six images: the viewer shows one of them",
+   "files": [
+    "nx.jpg",
+    "py.jpg",
+    "ny.jpg",
+    "pz.jpg",
+    "nz.jpg"
+   ]
+  }
+ ]
+}

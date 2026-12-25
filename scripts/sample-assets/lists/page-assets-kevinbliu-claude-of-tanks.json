@@ -1,0 +1,303 @@
+{
+ "about": "The assets of kevinbliu-claude-of-tanks (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "kevinbliu",
+   "name": "tanks-props-models",
+   "label": "Sandbags",
+   "kind": "model",
+   "license": "CC-BY-3.0",
+   "authors": [
+    {
+     "name": "J-Toastie",
+     "role": "author",
+     "kind": "person"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "tags": [
+    "sandbags",
+    "military",
+    "prop",
+    "low-poly",
+    "vertex-colour",
+    "poly-pizza"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "relations": [
+    [
+     "derived_from",
+     "poly-pizza/xclpieqjdx"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "| Sandbags | J-Toastie | https://poly.pizza/m/xClPIEQJdX | CC-BY 3.0 | baked runtime geometry retained; source binary retired 2026-08-26 |"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "All sourced from poly.pizza; license verified on each asset page at download time ... baked to vertex-colored geometry in src/world/props-models.json, then packed ... into src/world/props-models.bin.gz"
+      }
+     ],
+     "note": "Licence per ATTRIBUTION.md; poly.pizza page not re-checked (bot-hostile)."
+    },
+    "page": "kevinbliu/claude-of-tanks",
+    "origin": {
+     "url": "https://poly.pizza/m/xClPIEQJdX",
+     "maker": "J-Toastie",
+     "license": "CC-BY-3.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/world/props-models.bin.gz",
+     "notes": "Baked (world-transformed, vertex-coloured, welded) into the shared pack src/world/props-models.bin.gz as key \"sandbags_jtoastie\" (190,712 B for all 4; JSON twin 1.2 MB); not a standalone file, size per prop unknown. Import from the poly.pizza original instead. The pack sits in a Reserved (proprietary) path, but LICENSE-POLICY.md keeps third-party components under their own licences.",
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "link": true,
+   "fetch": false,
+   "format": "gz",
+   "size": 190712,
+   "alt_files": [
+    {
+     "format": "json",
+     "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
+     "size": 1242528,
+     "label": "props-models.json"
+    }
+   ]
+  },
+  {
+   "source": "kevinbliu",
+   "name": "tanks-world-props-models",
+   "label": "Sack Trench",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Quaternius",
+     "role": "author",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "tags": [
+    "sandbags",
+    "trench",
+    "military",
+    "prop",
+    "low-poly",
+    "vertex-colour",
+    "poly-pizza"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "relations": [
+    [
+     "derived_from",
+     "poly-pizza/lw3jwppfin"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "| Sack Trench | Quaternius | https://poly.pizza/m/LW3jwpPfiN | CC0 1.0 | baked runtime geometry retained; source binary retired 2026-08-26 |"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "All sourced from poly.pizza; license verified on each asset page at download time ... baked to vertex-colored geometry in src/world/props-models.json, then packed ... into src/world/props-models.bin.gz"
+      }
+     ],
+     "note": "Licence per ATTRIBUTION.md; poly.pizza page not re-checked (bot-hostile)."
+    },
+    "page": "kevinbliu/claude-of-tanks",
+    "origin": {
+     "url": "https://poly.pizza/m/LW3jwpPfiN",
+     "maker": "Quaternius",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/world/props-models.bin.gz",
+     "notes": "Baked (world-transformed, vertex-coloured, welded) into the shared pack src/world/props-models.bin.gz as key \"sack_trench_quaternius\" (190,712 B for all 4; JSON twin 1.2 MB); not a standalone file, size per prop unknown. Import from the poly.pizza original instead. The pack sits in a Reserved (proprietary) path, but LICENSE-POLICY.md keeps third-party components under their own licences.",
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "link": true,
+   "fetch": false,
+   "format": "gz",
+   "size": 190712,
+   "alt_files": [
+    {
+     "format": "json",
+     "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
+     "size": 1242528,
+     "label": "props-models.json"
+    }
+   ]
+  },
+  {
+   "source": "kevinbliu",
+   "name": "tanks-src-world-props-models",
+   "label": "Sack Trench Small",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Quaternius",
+     "role": "author",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "tags": [
+    "sandbags",
+    "trench",
+    "military",
+    "prop",
+    "low-poly",
+    "vertex-colour",
+    "poly-pizza"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "relations": [
+    [
+     "derived_from",
+     "poly-pizza/ihyrewqqcn"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "| Sack Trench Small | Quaternius | https://poly.pizza/m/iHyRewQQcN | CC0 1.0 | baked runtime geometry retained; source binary retired 2026-08-26 |"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "All sourced from poly.pizza; license verified on each asset page at download time ... baked to vertex-colored geometry in src/world/props-models.json, then packed ... into src/world/props-models.bin.gz"
+      }
+     ],
+     "note": "Licence per ATTRIBUTION.md; poly.pizza page not re-checked (bot-hostile)."
+    },
+    "page": "kevinbliu/claude-of-tanks",
+    "origin": {
+     "url": "https://poly.pizza/m/iHyRewQQcN",
+     "maker": "Quaternius",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/world/props-models.bin.gz",
+     "notes": "Baked (world-transformed, vertex-coloured, welded) into the shared pack src/world/props-models.bin.gz as key \"sack_trench_small_quaternius\" (190,712 B for all 4; JSON twin 1.2 MB); not a standalone file, size per prop unknown. Import from the poly.pizza original instead. The pack sits in a Reserved (proprietary) path, but LICENSE-POLICY.md keeps third-party components under their own licences.",
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "link": true,
+   "fetch": false,
+   "format": "gz",
+   "size": 190712,
+   "alt_files": [
+    {
+     "format": "json",
+     "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
+     "size": 1242528,
+     "label": "props-models.json"
+    }
+   ]
+  },
+  {
+   "source": "kevinbliu",
+   "name": "tanks-main-src-world-props-models",
+   "label": "Telephone pole",
+   "kind": "model",
+   "license": "CC-BY-3.0",
+   "authors": [
+    {
+     "name": "Poly by Google",
+     "role": "author",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "tags": [
+    "pole",
+    "street",
+    "prop",
+    "low-poly",
+    "vertex-colour",
+    "poly-pizza"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "relations": [
+    [
+     "derived_from",
+     "poly-pizza/7yiloiv4cat"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-3.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "| Telephone pole | Poly by Google | https://poly.pizza/m/7YIloiV4cAt | CC-BY 3.0 | baked runtime geometry retained; source binary retired 2026-08-26 |"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/docs/ATTRIBUTION.md",
+       "says": "All sourced from poly.pizza; license verified on each asset page at download time ... baked to vertex-colored geometry in src/world/props-models.json, then packed ... into src/world/props-models.bin.gz"
+      }
+     ],
+     "note": "Licence per ATTRIBUTION.md; poly.pizza page not re-checked (bot-hostile)."
+    },
+    "page": "kevinbliu/claude-of-tanks",
+    "origin": {
+     "url": "https://poly.pizza/m/7YIloiV4cAt",
+     "maker": "Poly by Google",
+     "license": "CC-BY-3.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "src/world/props-models.bin.gz",
+     "notes": "Baked (world-transformed, vertex-coloured, welded) into the shared pack src/world/props-models.bin.gz as key \"telephone_pole_polygoogle\" (190,712 B for all 4; JSON twin 1.2 MB); not a standalone file, size per prop unknown. Import from the poly.pizza original instead. The pack sits in a Reserved (proprietary) path, but LICENSE-POLICY.md keeps third-party components under their own licences.",
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.bin.gz",
+   "link": true,
+   "fetch": false,
+   "format": "gz",
+   "size": 190712,
+   "alt_files": [
+    {
+     "format": "json",
+     "url": "https://raw.githubusercontent.com/Kevin-Liu-01/Claude-of-Tanks/main/src/world/props-models.json",
+     "size": 1242528,
+     "label": "props-models.json"
+    }
+   ]
+  }
+ ]
+}

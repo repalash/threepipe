@@ -1,0 +1,983 @@
+{
+ "about": "The assets of openai-velocity-loop (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "openai",
+   "name": "velocity-loop-lampwall",
+   "label": "Kenney Furniture Kit: lampWall",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kenney",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://kenney.nl"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/room/lampWall.glb",
+   "tags": [
+    "low-poly",
+    "kenney",
+    "room"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "kenney/furniture-kit"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/room/PROVENANCE.md",
+       "says": "\"come from three official Kenney asset packs ... Kenney distributes all three collections under Creative Commons Zero (CC0)\""
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/room/License.txt",
+       "says": "\"License: (Creative Commons Zero, CC0)\""
+      }
+     ],
+     "note": null
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://kenney.nl/assets/furniture-kit",
+     "maker": "Kenney",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/atelier/room/lampWall.glb",
+     "notes": "Not in the catalog (catalog's furniture-kit rows have no lampWall; newer kit version).",
+     "size": 4828
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/room/lampWall.glb"
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-bruno-authored-oak",
+   "label": "Bruno Simon oak tree",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "original",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/bruno-authored-oak.glb",
+   "tags": [
+    "low-poly",
+    "bruno-simon",
+    "scenery"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/BRUNO-SIMON-MIT-LICENSE.md",
+       "says": "MIT License, Copyright (c) 2025 Bruno Simon"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/",
+       "says": "\"Garden trees by Bruno Simon, MIT.\" (Made with panel)"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/PROVENANCE.md",
+       "says": "\"hero oak and birch trees are the exact authored landscape models from Bruno Simon's 2025 portfolio, distributed under the MIT License\""
+      }
+     ],
+     "note": null
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/brunosimon/folio-2025/blob/41046b57eeed8d156d9c3fd7fa259900baef7816/static/oakTrees/oakTreesVisual.glb",
+     "maker": "Bruno Simon",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/nature/bruno-authored-oak.glb",
+     "notes": "Decoded offline from the Draco original with gltf-transform (PROVENANCE.md); -low variant is the page's own lower LOD.",
+     "size": 25888,
+     "files": 2
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/bruno-authored-oak.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "bruno-authored-oak-low",
+     "url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/bruno-authored-oak-low.glb",
+     "size": 9716,
+     "label": "bruno-authored-oak-low.glb"
+    }
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "brunosimon/folio-2025-oaktreesvisual"
+    ]
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-bruno-authored-birch",
+   "label": "Bruno Simon birch tree",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "original",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/bruno-authored-birch.glb",
+   "tags": [
+    "low-poly",
+    "bruno-simon",
+    "scenery"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/BRUNO-SIMON-MIT-LICENSE.md",
+       "says": "MIT License, Copyright (c) 2025 Bruno Simon"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/",
+       "says": "\"Garden trees by Bruno Simon, MIT.\" (Made with panel)"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/PROVENANCE.md",
+       "says": "\"hero oak and birch trees are the exact authored landscape models from Bruno Simon's 2025 portfolio, distributed under the MIT License\""
+      }
+     ],
+     "note": null
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/brunosimon/folio-2025/blob/41046b57eeed8d156d9c3fd7fa259900baef7816/static/birchTrees/birchTreesVisual.glb",
+     "maker": "Bruno Simon",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/nature/bruno-authored-birch.glb",
+     "notes": "Decoded offline from the Draco original with gltf-transform (PROVENANCE.md); -low variant is the page's own lower LOD.",
+     "size": 23428,
+     "files": 2
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/bruno-authored-birch.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "bruno-authored-birch-low",
+     "url": "https://velocity-loop.openai.chatgpt.site/assets/models/nature/bruno-authored-birch-low.glb",
+     "size": 9456,
+     "label": "bruno-authored-birch-low.glb"
+    }
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "brunosimon/folio-2025-birchtreesvisual"
+    ]
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-benches",
+   "label": "Bruno Simon benches",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "original",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/benches.glb",
+   "tags": [
+    "low-poly",
+    "bruno-simon",
+    "scenery"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/BRUNO-SIMON-MIT-LICENSE.md",
+       "says": "MIT License, Copyright (c) 2025 Bruno Simon"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/",
+       "says": "\"Garden trees by Bruno Simon, MIT.\" (Made with panel)"
+      }
+     ],
+     "note": "Origin matched by exact file size against brunosimon/folio-2025 (MIT repo); page does not name these three files."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/brunosimon/folio-2025/blob/41046b57eeed8d156d9c3fd7fa259900baef7816/static/benches/benches.glb",
+     "maker": "Bruno Simon",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/atelier/benches.glb",
+     "notes": "Byte-size identical to folio-2025 static/benches/benches.glb (14492 B). The page credits only \"garden trees\" to Bruno Simon explicitly; benches/lanterns/scenery sit next to BRUNO-SIMON-MIT-LICENSE.md and match folio-2025 files byte for byte.",
+     "size": 14492
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/benches.glb",
+   "relations": [
+    [
+     "derived_from",
+     "brunosimon/folio-2025-benches"
+    ]
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-lanterns",
+   "label": "Bruno Simon lanterns",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "original",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/lanterns.glb",
+   "tags": [
+    "low-poly",
+    "bruno-simon",
+    "scenery"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/BRUNO-SIMON-MIT-LICENSE.md",
+       "says": "MIT License, Copyright (c) 2025 Bruno Simon"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/",
+       "says": "\"Garden trees by Bruno Simon, MIT.\" (Made with panel)"
+      }
+     ],
+     "note": "Origin matched by exact file size against brunosimon/folio-2025 (MIT repo); page does not name these three files."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/brunosimon/folio-2025/blob/41046b57eeed8d156d9c3fd7fa259900baef7816/static/lanterns/lanterns.glb",
+     "maker": "Bruno Simon",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/atelier/lanterns.glb",
+     "notes": "Byte-size identical to folio-2025 static/lanterns/lanterns.glb (28960 B). The page credits only \"garden trees\" to Bruno Simon explicitly; benches/lanterns/scenery sit next to BRUNO-SIMON-MIT-LICENSE.md and match folio-2025 files byte for byte.",
+     "size": 28960
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/lanterns.glb",
+   "relations": [
+    [
+     "derived_from",
+     "brunosimon/folio-2025-lanterns"
+    ]
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-scenery",
+   "label": "Bruno Simon portfolio scenery",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "original",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/scenery.glb",
+   "tags": [
+    "low-poly",
+    "bruno-simon",
+    "scenery"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/BRUNO-SIMON-MIT-LICENSE.md",
+       "says": "MIT License, Copyright (c) 2025 Bruno Simon"
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/",
+       "says": "\"Garden trees by Bruno Simon, MIT.\" (Made with panel)"
+      }
+     ],
+     "note": "Origin matched by exact file size against brunosimon/folio-2025 (MIT repo); page does not name these three files."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/brunosimon/folio-2025/blob/41046b57eeed8d156d9c3fd7fa259900baef7816/static/scenery/scenery.glb",
+     "maker": "Bruno Simon",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/atelier/scenery.glb",
+     "notes": "Byte-size identical to folio-2025 static/scenery/scenery.glb (266188 B); node names like bridgePhysicalFixed. The page credits only \"garden trees\" to Bruno Simon explicitly; benches/lanterns/scenery sit next to BRUNO-SIMON-MIT-LICENSE.md and match folio-2025 files byte for byte.",
+     "size": 266188
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/atelier/scenery.glb",
+   "relations": [
+    [
+     "derived_from",
+     "brunosimon/folio-2025-scenery"
+    ]
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-atelier-gt",
+   "label": "Atelier GT (Car Concept derivative)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI (modifications)",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "Eric Chadwick / Darmstadt Graphics Group",
+     "role": "original",
+     "kind": "person",
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/atelier-gt.glb",
+   "tags": [
+    "car",
+    "vehicle",
+    "sports-car",
+    "pbr"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "khronos/CarConcept"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/PROVENANCE.md",
+       "says": "\"derived from the Khronos glTF Sample Assets Car Concept, created by Eric Chadwick for Darmstadt Graphics Group GmbH ... Creative Commons Attribution 4.0\""
+      }
+     ],
+     "note": "Khronos trademarks removed per PROVENANCE.md; catalog original carries LicenseRef-LegalMark-Khronos too."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+     "maker": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets/models/vehicle-atelier/atelier-gt.glb",
+     "notes": "Three shipped derivatives: atelier-gt.glb (48,542 tris), -low (22,628 tris), -rival (3,389 tris, translucent ghost). THREE.GLTFExporter r185. Remeshed, materials replaced, trademarks/plate removed (PROVENANCE.md).",
+     "size": 2021228,
+     "files": 3
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/atelier-gt.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "atelier-gt-low",
+     "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/atelier-gt-low.glb",
+     "size": 621376,
+     "label": "atelier-gt-low.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "atelier-gt-rival",
+     "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/atelier-gt-rival.glb",
+     "size": 115584,
+     "label": "atelier-gt-rival.glb"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-apex-needle",
+   "label": "Apex Needle car",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "Eric Chadwick / Darmstadt Graphics Group",
+     "role": "original",
+     "kind": "person",
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/apex-needle.glb",
+   "tags": [
+    "car",
+    "vehicle",
+    "sports-car"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "khronos/CarConcept"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/PROVENANCE.md",
+       "says": "\"derived from the Khronos glTF Sample Assets Car Concept, created by Eric Chadwick for Darmstadt Graphics Group GmbH ... Creative Commons Attribution 4.0\""
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/apex-needle.glb",
+       "says": "glTF node names \"Velocity_Atelier_GT_Body\", \"Atelier_GT_Software_Presentation\", \"Velocity_Atelier_GT_Wheel_*\", material \"Atelier_paint\""
+      }
+     ],
+     "note": "No PROVENANCE.md in /assets/models/vehicles/ (404). Node/material names show these garage cars are built on the Atelier GT (Car Concept, CC-BY-4.0) body, so CC-BY-4.0 is likely but not stated for these files."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+     "maker": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/models/vehicles/apex-needle.glb",
+     "notes": "Garage car (loaded when selected; not in the first runtime run). THREE.GLTFExporter r185.",
+     "size": 519884
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/apex-needle.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 519884
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-comet-sprint",
+   "label": "Comet Sprint car",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "Eric Chadwick / Darmstadt Graphics Group",
+     "role": "original",
+     "kind": "person",
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/comet-sprint.glb",
+   "tags": [
+    "car",
+    "vehicle",
+    "sports-car"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "khronos/CarConcept"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/PROVENANCE.md",
+       "says": "\"derived from the Khronos glTF Sample Assets Car Concept, created by Eric Chadwick for Darmstadt Graphics Group GmbH ... Creative Commons Attribution 4.0\""
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/comet-sprint.glb",
+       "says": "glTF node names \"Velocity_Atelier_GT_Body\", \"Atelier_GT_Software_Presentation\", \"Velocity_Atelier_GT_Wheel_*\", material \"Atelier_paint\""
+      }
+     ],
+     "note": "No PROVENANCE.md in /assets/models/vehicles/ (404). Node/material names show these garage cars are built on the Atelier GT (Car Concept, CC-BY-4.0) body, so CC-BY-4.0 is likely but not stated for these files."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+     "maker": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/models/vehicles/comet-sprint.glb",
+     "notes": "Garage car (loaded when selected; not in the first runtime run). THREE.GLTFExporter r185.",
+     "size": 423504
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/comet-sprint.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 423504
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-titan-rs",
+   "label": "Titan RS car",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "co-author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "Eric Chadwick / Darmstadt Graphics Group",
+     "role": "original",
+     "kind": "person",
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/titan-rs.glb",
+   "tags": [
+    "car",
+    "vehicle",
+    "sports-car"
+   ],
+   "wip": "licence unclear: check before use",
+   "relations": [
+    [
+     "derived_from",
+     "khronos/CarConcept"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicle-atelier/PROVENANCE.md",
+       "says": "\"derived from the Khronos glTF Sample Assets Car Concept, created by Eric Chadwick for Darmstadt Graphics Group GmbH ... Creative Commons Attribution 4.0\""
+      },
+      {
+       "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/titan-rs.glb",
+       "says": "glTF node names \"Velocity_Atelier_GT_Body\", \"Atelier_GT_Software_Presentation\", \"Velocity_Atelier_GT_Wheel_*\", material \"Atelier_paint\""
+      }
+     ],
+     "note": "No PROVENANCE.md in /assets/models/vehicles/ (404). Node/material names show these garage cars are built on the Atelier GT (Car Concept, CC-BY-4.0) body, so CC-BY-4.0 is likely but not stated for these files."
+    },
+    "page": "openai/velocity-loop",
+    "origin": {
+     "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+     "maker": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/models/vehicles/titan-rs.glb",
+     "notes": "Garage car (loaded when selected; not in the first runtime run). THREE.GLTFExporter r185.",
+     "size": 581524
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/models/vehicles/titan-rs.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 581524
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-atelier-diorama-forest-floor",
+   "label": "Diorama forest floor texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-diorama-forest-floor.webp",
+   "tags": [
+    "ground",
+    "diorama"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/velocity-loop",
+       "says": "step 7 \"Generate the workshop materials: Generate a surface-material atlas for the modeled workshop.\""
+      }
+     ],
+     "note": "Likely AI-generated (OpenAI image generation) for the project; no licence stated."
+    },
+    "page": "openai/velocity-loop",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/atelier-diorama-forest-floor.webp",
+     "notes": "Runtime-loaded texture.",
+     "size": 454158
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-diorama-forest-floor.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 454158
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-atelier-maple-joinery",
+   "label": "Maple joinery texture",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-maple-joinery.webp",
+   "tags": [
+    "wood",
+    "workshop"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/velocity-loop",
+       "says": "step 7 \"Generate the workshop materials: Generate a surface-material atlas for the modeled workshop.\""
+      }
+     ],
+     "note": "Likely AI-generated (OpenAI image generation) for the project; no licence stated."
+    },
+    "page": "openai/velocity-loop",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/atelier-maple-joinery.webp",
+     "notes": "Runtime-loaded texture.",
+     "size": 62620
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-maple-joinery.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 62620
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-atelier-roomscale-materials",
+   "label": "Room-scale workshop material atlas",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-roomscale-materials.webp",
+   "tags": [
+    "atlas",
+    "workshop"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/velocity-loop",
+       "says": "step 7 \"Generate the workshop materials: Generate a surface-material atlas for the modeled workshop.\""
+      }
+     ],
+     "note": "Likely AI-generated (OpenAI image generation) for the project; no licence stated."
+    },
+    "page": "openai/velocity-loop",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/atelier-roomscale-materials.webp",
+     "notes": "Runtime-loaded texture.",
+     "size": 128534
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-roomscale-materials.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 128534
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-racing-decal-atlas",
+   "label": "Racing decal atlas",
+   "kind": "texture",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/racing-decal-atlas.webp",
+   "tags": [
+    "decals",
+    "livery"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/velocity-loop",
+       "says": "step 7 \"Generate the workshop materials: Generate a surface-material atlas for the modeled workshop.\""
+      }
+     ],
+     "note": "Likely AI-generated (OpenAI image generation) for the project; no licence stated."
+    },
+    "page": "openai/velocity-loop",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/racing-decal-atlas.webp",
+     "notes": "Runtime-loaded texture.",
+     "size": 294254
+    }
+   },
+   "url": "https://velocity-loop.openai.chatgpt.site/assets/racing-decal-atlas.webp",
+   "link": true,
+   "fetch": false,
+   "format": "webp",
+   "size": 294254
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop-french-atelier-surfaces",
+   "label": "French atelier surfaces (color + roughness)",
+   "kind": "material",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    },
+    {
+     "name": "OpenAI Codex (GPT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/assets/atelier-systemic/french-atelier-surfaces.webp",
+   "tags": [
+    "atlas",
+    "workshop",
+    "pbr"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "url": "https://developers.openai.com/showcase/velocity-loop",
+       "says": "\"Generate a surface-material atlas for the modeled workshop.\""
+      }
+     ],
+     "note": "Likely AI-generated; no licence stated."
+    },
+    "page": "openai/velocity-loop",
+    "inventory": {
+     "verdict": "link",
+     "path": "assets/atelier-systemic/french-atelier-surfaces.webp",
+     "notes": "Color atlas + roughness atlas pair.",
+     "size": 259948,
+     "files": 2
+    }
+   },
+   "maps": {
+    "roughness": "https://velocity-loop.openai.chatgpt.site/assets/atelier-systemic/french-atelier-roughness.webp",
+    "color": "https://velocity-loop.openai.chatgpt.site/assets/atelier-systemic/french-atelier-surfaces.webp"
+   },
+   "link": true
+  }
+ ]
+}

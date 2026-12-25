@@ -1,0 +1,1704 @@
+{
+ "about": "The assets of brunosimon-bruno-simon-portfolio (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-vehicle-default",
+   "label": "Vehicle (default)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/default.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "stylized",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/vehicle/default.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. The player car.",
+     "size": 272440,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/default.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "default-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/default-compressed.glb",
+     "size": 34824,
+     "label": "default-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-oldschool",
+   "label": "Vehicle (old school)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/oldSchool.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "stylized",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/vehicle/oldSchool.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Swapped in by the Konami code (KonamiCode.js).",
+     "size": 190712,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/oldSchool.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "oldschool-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/oldSchool-compressed.glb",
+     "size": 15316,
+     "label": "oldSchool-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-defaultantenna",
+   "label": "Vehicle (with antenna)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/defaultAntenna.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "stylized",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/vehicle/defaultAntenna.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Not referenced by the current sources (unused variant).",
+     "size": 128464,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/defaultAntenna.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "defaultantenna-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/vehicle/defaultAntenna-compressed.glb",
+     "size": 49388,
+     "label": "defaultAntenna-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-playgroundvisual",
+   "label": "Playground",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/playground/playgroundVisual.glb",
+   "tags": [
+    "playground",
+    "props",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/playground/playgroundVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Visual mesh + playgroundPhysical (collider) in files.",
+     "size": 131856,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/playground/playgroundVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "playgroundvisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/playground/playgroundVisual-compressed.glb",
+     "size": 27536,
+     "label": "playgroundVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "playgroundphysical",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/playground/playgroundPhysical.glb",
+     "size": 6276,
+     "label": "playgroundPhysical.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "playgroundphysical-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/playground/playgroundPhysical-compressed.glb",
+     "size": 1904,
+     "label": "playgroundPhysical-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-terrain",
+   "label": "Terrain",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/terrain/terrain.glb",
+   "tags": [
+    "terrain",
+    "ground",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/terrain/terrain.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. terrain.ktx (terrain data texture, also loaded) in files; Blender/PSD sources in resources/.",
+     "size": 1106392,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/terrain/terrain.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "terrain-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/terrain/terrain-compressed.glb",
+     "size": 26208,
+     "label": "terrain-compressed.glb"
+    },
+    {
+     "format": "ktx",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/terrain/terrain.ktx",
+     "size": 350064,
+     "label": "terrain.ktx"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-scenery",
+   "label": "Scenery",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/scenery/scenery.glb",
+   "tags": [
+    "scenery",
+    "environment",
+    "stylized",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/scenery/scenery.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Bridges, cuboids, set dressing (32 meshes).",
+     "size": 314080,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/scenery/scenery.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "scenery-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/scenery/scenery-compressed.glb",
+     "size": 47892,
+     "label": "scenery-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-areas",
+   "label": "Areas",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/areas/areas.glb",
+   "tags": [
+    "level",
+    "buildings",
+    "stylized",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/areas/areas.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. All portfolio areas (landing, projects, lab, career, social, altar, cookie, bowling, circuit, toilet, time machine...). 3.3 MB uncompressed.",
+     "size": 3925532,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/areas/areas.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "areas-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/areas/areas-compressed.glb",
+     "size": 639312,
+     "label": "areas-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-birchtreesvisual",
+   "label": "Birch trees",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/birchTrees/birchTreesVisual.glb",
+   "tags": [
+    "tree",
+    "nature",
+    "stylized",
+    "instanced"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/birchTrees/birchTreesVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Visual tree + birchTreesReferences (instance placements) in files.",
+     "size": 55120,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/birchTrees/birchTreesVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "birchtreesvisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/birchTrees/birchTreesVisual-compressed.glb",
+     "size": 5084,
+     "label": "birchTreesVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "birchtreesreferences",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/birchTrees/birchTreesReferences.glb",
+     "size": 21568,
+     "label": "birchTreesReferences.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "birchtreesreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/birchTrees/birchTreesReferences-compressed.glb",
+     "size": 23980,
+     "label": "birchTreesReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-oaktreesvisual",
+   "label": "Oak trees",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/oakTrees/oakTreesVisual.glb",
+   "tags": [
+    "tree",
+    "nature",
+    "stylized",
+    "instanced"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/oakTrees/oakTreesVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Visual tree + oakTreesReferences in files.",
+     "size": 50700,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/oakTrees/oakTreesVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "oaktreesvisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/oakTrees/oakTreesVisual-compressed.glb",
+     "size": 5188,
+     "label": "oakTreesVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "oaktreesreferences",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/oakTrees/oakTreesReferences.glb",
+     "size": 19424,
+     "label": "oakTreesReferences.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "oaktreesreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/oakTrees/oakTreesReferences-compressed.glb",
+     "size": 21572,
+     "label": "oakTreesReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-cherrytreesvisual",
+   "label": "Cherry trees",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/cherryTrees/cherryTreesVisual.glb",
+   "tags": [
+    "tree",
+    "nature",
+    "stylized",
+    "instanced"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/cherryTrees/cherryTreesVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Visual tree + cherryTreesReferences in files.",
+     "size": 46420,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/cherryTrees/cherryTreesVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "cherrytreesvisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/cherryTrees/cherryTreesVisual-compressed.glb",
+     "size": 5232,
+     "label": "cherryTreesVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "cherrytreesreferences",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/cherryTrees/cherryTreesReferences.glb",
+     "size": 17016,
+     "label": "cherryTreesReferences.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "cherrytreesreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/cherryTrees/cherryTreesReferences-compressed.glb",
+     "size": 19624,
+     "label": "cherryTreesReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-bushesreferences",
+   "label": "Bushes (placements)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/bushes/bushesReferences.glb",
+   "tags": [
+    "bush",
+    "nature",
+    "instanced"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/bushes/bushesReferences.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Icosphere placement references; the bushes are drawn by a shader (foliageSDF.ktx).",
+     "size": 51228,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/bushes/bushesReferences.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "bushesreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/bushes/bushesReferences-compressed.glb",
+     "size": 25588,
+     "label": "bushesReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-flowersreferences",
+   "label": "Flowers (placements)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/flowers/flowersReferences.glb",
+   "tags": [
+    "flower",
+    "nature",
+    "instanced"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/flowers/flowersReferences.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Flower placement references (draco).",
+     "size": 38816,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/flowers/flowersReferences.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "flowersreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/flowers/flowersReferences-compressed.glb",
+     "size": 19412,
+     "label": "flowersReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-bricks",
+   "label": "Bricks",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/bricks/bricks.glb",
+   "tags": [
+    "props",
+    "physics",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/bricks/bricks.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. ",
+     "size": 14264,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/bricks/bricks.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "bricks-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/bricks/bricks-compressed.glb",
+     "size": 7456,
+     "label": "bricks-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-fences",
+   "label": "Fences",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/fences/fences.glb",
+   "tags": [
+    "props",
+    "fence",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/fences/fences.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. ",
+     "size": 16844,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/fences/fences.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "fences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/fences/fences-compressed.glb",
+     "size": 8692,
+     "label": "fences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-benches",
+   "label": "Benches",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/benches/benches.glb",
+   "tags": [
+    "props",
+    "furniture",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/benches/benches.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. ",
+     "size": 21572,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/benches/benches.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "benches-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/benches/benches-compressed.glb",
+     "size": 7080,
+     "label": "benches-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-explosivecrates",
+   "label": "Explosive crates",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/explosiveCrates/explosiveCrates.glb",
+   "tags": [
+    "props",
+    "crate",
+    "physics",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/explosiveCrates/explosiveCrates.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. ",
+     "size": 36308,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/explosiveCrates/explosiveCrates.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "explosivecrates-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/explosiveCrates/explosiveCrates-compressed.glb",
+     "size": 8588,
+     "label": "explosiveCrates-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-lanterns",
+   "label": "Lanterns",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/lanterns/lanterns.glb",
+   "tags": [
+    "props",
+    "light",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/lanterns/lanterns.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. ",
+     "size": 40348,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/lanterns/lanterns.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "lanterns-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/lanterns/lanterns-compressed.glb",
+     "size": 11388,
+     "label": "lanterns-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-polelights",
+   "label": "Pole lights",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/poleLights/poleLights.glb",
+   "tags": [
+    "props",
+    "light",
+    "street",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/poleLights/poleLights.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. ",
+     "size": 87248,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/poleLights/poleLights.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "polelights-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/poleLights/poleLights-compressed.glb",
+     "size": 43204,
+     "label": "poleLights-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-christmastreevisual",
+   "label": "Christmas tree",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasTreeVisual.glb",
+   "tags": [
+    "seasonal",
+    "christmas",
+    "tree"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/christmas/christmasTreeVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Seasonal (YearCycles). Physical collider in files.",
+     "size": 32984,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasTreeVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "christmastreevisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasTreeVisual-compressed.glb",
+     "size": 12360,
+     "label": "christmasTreeVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "christmastreephysical",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasTreePhysical.glb",
+     "size": 1112,
+     "label": "christmasTreePhysical.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "christmastreephysical-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasTreePhysical-compressed.glb",
+     "size": 1084,
+     "label": "christmasTreePhysical-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-christmasgiftvisual",
+   "label": "Christmas gift",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasGiftVisual.glb",
+   "tags": [
+    "seasonal",
+    "christmas",
+    "props"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/christmas/christmasGiftVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Seasonal. Gift placements in files.",
+     "size": 24232,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasGiftVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "christmasgiftvisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasGiftVisual-compressed.glb",
+     "size": 3324,
+     "label": "christmasGiftVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "christmasgiftreferences",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasGiftReferences.glb",
+     "size": 5424,
+     "label": "christmasGiftReferences.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "christmasgiftreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/christmas/christmasGiftReferences-compressed.glb",
+     "size": 4732,
+     "label": "christmasGiftReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-eastereggvisual",
+   "label": "Easter egg",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/easter/easterEggVisual.glb",
+   "tags": [
+    "seasonal",
+    "easter",
+    "props"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/easter/easterEggVisual.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Seasonal. Egg placements in files.",
+     "size": 11452,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/easter/easterEggVisual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "eastereggvisual-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/easter/easterEggVisual-compressed.glb",
+     "size": 3240,
+     "label": "easterEggVisual-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "eastereggreferences",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/easter/easterEggReferences.glb",
+     "size": 2204,
+     "label": "easterEggReferences.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "eastereggreferences-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/easter/easterEggReferences-compressed.glb",
+     "size": 2192,
+     "label": "easterEggReferences-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-fragment",
+   "label": "Black Friday fragment",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/blackFriday/fragment.glb",
+   "tags": [
+    "seasonal",
+    "props",
+    "unlit"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/blackFriday/fragment.glb",
+     "notes": "Uncompressed original GLB (Blender export, palette texture embedded); the live site loads the -compressed.glb variant (gltf-transform, ETC1S KTX2 textures), also in files. Black Friday mini-game (sources/Game/BlackFriday); fragments.glb = 6 placements, in files.",
+     "size": 27404,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/blackFriday/fragment.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "fragment-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/blackFriday/fragment-compressed.glb",
+     "size": 7024,
+     "label": "fragment-compressed.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "fragments",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/blackFriday/fragments.glb",
+     "size": 1384,
+     "label": "fragments.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "fragments-compressed",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/blackFriday/fragments-compressed.glb",
+     "size": 1376,
+     "label": "fragments-compressed.glb"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-bruno",
+   "label": "Bruno character",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/models/bruno.glb",
+   "tags": [
+    "character",
+    "stylized",
+    "low-poly"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "resources/models/bruno.glb",
+     "notes": "In resources/ (source folder); not found in the loaded resource lists, so probably not on the live site. bruno-sudo.blend source in files.",
+     "size": 2941449,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/models/bruno.glb",
+   "other_files": [
+    {
+     "format": "blend",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/models/bruno-sudo.blend",
+     "size": 2904845,
+     "label": "bruno-sudo.blend"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-sudo",
+   "label": "Sudo (dog)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/models/sudo.glb",
+   "tags": [
+    "character",
+    "animal",
+    "dog",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "resources/models/sudo.glb",
+     "notes": "In resources/; probably not loaded by the live site.",
+     "size": 9872
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/models/sudo.glb"
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-folio-2025",
+   "label": "Folio 2025 Blender scene",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/folio-2025.blend",
+   "tags": [
+    "scene",
+    "source",
+    "blender"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "resources/folio-2025.blend",
+     "notes": "Full Blender source scene (16 MB) the GLBs are exported from. resources/folio-2025.blend1 (backup) left out.",
+     "size": 16074344
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/folio-2025.blend"
+  },
+  {
+   "source": "brunosimon",
+   "name": "folio-2025-slabs",
+   "label": "Floor slabs texture",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://bruno-simon.com"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/floor/slabs.ktx",
+   "tags": [
+    "ground",
+    "tiles",
+    "stylized"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/brunosimon/folio-2025/blob/main/license.md",
+       "says": "MIT License Copyright (c) 2025 Bruno Simon"
+      }
+     ],
+     "note": "Only the repo-wide MIT licence; no separate statement for the models. No third-party credits in the repo."
+    },
+    "page": "brunosimon/bruno-simon-portfolio",
+    "inventory": {
+     "verdict": "copy",
+     "path": "static/floor/slabs.ktx",
+     "notes": "KTX2 floor slab texture; PNG source and Substance Designer graph (slabs.sbs) in resources/.",
+     "size": 99105,
+     "files": 3
+    }
+   },
+   "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/static/floor/slabs.ktx",
+   "other_files": [
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/textures/slabs.png",
+     "size": 56047,
+     "label": "slabs.png"
+    },
+    {
+     "format": "sbs",
+     "url": "https://raw.githubusercontent.com/brunosimon/folio-2025/main/resources/slabs.sbs",
+     "size": 30343,
+     "label": "slabs.sbs"
+    }
+   ]
+  }
+ ]
+}

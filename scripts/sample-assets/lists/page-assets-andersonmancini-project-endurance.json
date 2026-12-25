@@ -1,0 +1,1056 @@
+{
+ "about": "The assets of andersonmancini-project-endurance (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "andersonmancini",
+   "name": "endurance-ring_visual",
+   "label": "Nürburgring GP 2022 layout (race track)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Dave Love",
+     "role": "original",
+     "kind": "person",
+     "url": "https://sketchfab.com/Tyler_Dave"
+    },
+    {
+     "name": "Anderson Mancini",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_visual.glb",
+   "tags": [
+    "track",
+    "racing",
+    "circuit",
+    "environment",
+    "large"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/nurburgring-gp-2022-layout"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring.json",
+       "says": "license: {author: 'Dave Love (https://sketchfab.com/Tyler_Dave)', license: 'CC-BY-4.0', note: 'Credit required. Modified: re-tiled, textures re-encoded (KTX2), collision / metadata derived. Not endorsed by the author.'}"
+      },
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "Track: \"Nürburgring GP 2022 layout\" by Dave Love (Sketchfab), CC-BY-4.0. Modified: re-tiled, textures re-encoded, collision derived."
+      },
+      {
+       "url": "https://api.sketchfab.com/v3/models/35159cb72d3947e18c5b420a39412a01",
+       "says": "license slug 'by' (CC Attribution), downloadable"
+      }
+     ],
+     "note": "Stated and verified on Sketchfab."
+    },
+    "page": "andersonmancini/project-endurance",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/nurburgring-gp-2022-layout-35159cb72d3947e18c5b420a39412a01",
+     "maker": "Dave Love (Tyler_Dave)",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "/v1/models/ring/ring_visual.glb",
+     "notes": "Modified Sketchfab model: visual (24.7 MB), optional vegetation (8.5 MB) and collision GLBs, height/containment grids, ring.json metadata, six KTX2 detail normal maps. Original not in the catalog (sketchfab source has 4 rows, none this).",
+     "size": 45922400,
+     "files": 13
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_visual.glb",
+   "other_files": [
+    {
+     "format": "glb",
+     "variant": "ring_vegetation",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_vegetation.glb",
+     "size": 8498468,
+     "label": "ring_vegetation.glb"
+    },
+    {
+     "format": "glb",
+     "variant": "ring_collision",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_collision.glb",
+     "size": 1070432,
+     "label": "ring_collision.glb"
+    },
+    {
+     "format": "bin",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_height.bin",
+     "size": 4194304,
+     "label": "ring_height.bin"
+    },
+    {
+     "format": "bin",
+     "variant": "ring_contain",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_contain.bin",
+     "size": 27344,
+     "label": "ring_contain.bin"
+    },
+    {
+     "format": "json",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring.json",
+     "size": 104660,
+     "label": "ring.json"
+    },
+    {
+     "format": "json",
+     "variant": "ring_gaps",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/ring/ring_gaps.json",
+     "size": 3536,
+     "label": "ring_gaps.json"
+    },
+    {
+     "format": "ktx2",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_asphalt_n.ktx2",
+     "size": 1127228,
+     "label": "detail_asphalt_n.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "detail_dirt_n",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_dirt_n.ktx2",
+     "size": 1223023,
+     "label": "detail_dirt_n.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "detail_grass_n",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_grass_n.ktx2",
+     "size": 1263715,
+     "label": "detail_grass_n.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "detail_kerb_n",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_kerb_n.ktx2",
+     "size": 1142839,
+     "label": "detail_kerb_n.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "detail_gravel_n",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_gravel_n.ktx2",
+     "size": 1269821,
+     "label": "detail_gravel_n.ktx2"
+    },
+    {
+     "format": "ktx2",
+     "variant": "detail_wall_n",
+     "url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/ring/detail_wall_n.ktx2",
+     "size": 1279378,
+     "label": "detail_wall_n.ktx2"
+    }
+   ]
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-mclaren_rig",
+   "label": "McLaren 650S GT3 (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/mclaren_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0",
+      "CC-BY-NC-SA-4.0",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "credit: \"McLaren 650S GT3 model (2015-mclaren-650s-gt3), no licence information supplied with the file\""
+      },
+      {
+       "url": "https://api.sketchfab.com/v3/search?type=models&q=2015%20mclaren%20650s%20gt3",
+       "says": "Sketchfab has several '2015 McLaren 650S GT3' models: Ddiaz Design (CC BY), Dave Love (CC BY), OUTPISTON (CC BY-NC-SA); which one (if any) is unknown"
+      }
+     ],
+     "note": "The game itself says the file came without licence information; the origin is not identified."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/mclaren_rig.glb",
+     "notes": "Rigged car GLB. Third-party base mesh of unknown origin and licence; McLaren is a trademark.",
+     "size": 2532200
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/mclaren_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2532200
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-strix_rig",
+   "label": "STRIX (race car, Porsche 911 GT2 RS base)",
+   "kind": "model",
+   "license": "CC-BY-NC-SA-4.0",
+   "authors": [
+    {
+     "name": "Ddiaz Design",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://sketchfab.com/ddiaz-design"
+    },
+    {
+     "name": "Anderson Mancini",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/strix_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/2018-porsche-911-gt2-rs-weissach-package"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-NC-SA-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "credit: 'Base mesh \"2018 Porsche 911 GT2 RS Weissach Package\" by Ddiaz Design (Sketchfab, CC BY NC SA 4.0), modified'"
+      },
+      {
+       "url": "https://api.sketchfab.com/v3/models/3d84bed1c5794403a80580eebc2a4c72",
+       "says": "license slug 'by-nc-sa'"
+      }
+     ],
+     "note": "Stated in the game's credits and verified on Sketchfab. Non-commercial + share-alike: redistribution only non-commercially under the same licence."
+    },
+    "page": "andersonmancini/project-endurance",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/2018-porsche-911-gt2-rs-weissach-package-3d84bed1c5794403a80580eebc2a4c72",
+     "maker": "Ddiaz Design",
+     "license": "CC-BY-NC-SA-4.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/strix_rig.glb",
+     "notes": "Rigged car GLB, modified from the Sketchfab base mesh. NC licence: decide before copying into the catalog.",
+     "size": 853900
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/strix_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 853900
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-vanta_rig",
+   "label": "VANTA (race car, Race Car 01 base)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "toddeppe",
+     "role": "original",
+     "kind": "person",
+     "url": "https://sketchfab.com/toddeppe"
+    },
+    {
+     "name": "Anderson Mancini",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/vanta_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "sketchfab/race-car-01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "credit: 'Base mesh \"Race Car 01\" by toddeppe (Sketchfab, CC BY 4.0), modified'"
+      },
+      {
+       "url": "https://api.sketchfab.com/v3/models/7243b4952d4341ff96d2c5a9ff431238",
+       "says": "license slug 'by'"
+      }
+     ],
+     "note": "Stated in the game's credits and verified on Sketchfab."
+    },
+    "page": "andersonmancini/project-endurance",
+    "origin": {
+     "url": "https://sketchfab.com/3d-models/race-car-01-7243b4952d4341ff96d2c5a9ff431238",
+     "maker": "toddeppe",
+     "license": "CC-BY-4.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "/v1/models/game/vanta_rig.glb",
+     "notes": "Rigged car GLB, modified from the Sketchfab base mesh.",
+     "size": 1042444
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/vanta_rig.glb"
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-quadra_rig",
+   "label": "QUADRA TURBO-R (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/quadra_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/quadra_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 3035168
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/quadra_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 3035168
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-tsurugi_rig",
+   "label": "TSURUGI (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/tsurugi_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/tsurugi_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 1365052
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/tsurugi_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1365052
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-velora_rig",
+   "label": "VELORA TURBO (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/velora_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/velora_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 1480508
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/velora_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1480508
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-tachyon_rig",
+   "label": "TACHYON (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/tachyon_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/tachyon_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 1394012
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/tachyon_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 1394012
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-raijin_rig",
+   "label": "RAIJIN (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/raijin_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/raijin_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 2397512
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/raijin_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2397512
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-katana_rig",
+   "label": "KATANA GTR-88 (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/katana_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/katana_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 2013628
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/katana_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2013628
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-chrysalis_rig",
+   "label": "CHRYSALIS (race car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/chrysalis_rig.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "racing",
+    "rigged"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No credit or licence for this car in the bundle."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/chrysalis_rig.glb",
+     "notes": "Rigged car GLB.",
+     "size": 999320
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/chrysalis_rig.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 999320
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-quadra",
+   "label": "Quadra (menu showcase car)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/quadra.glb",
+   "tags": [
+    "vehicle",
+    "car"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/quadra.glb",
+     "notes": "Unrigged Quadra used in the menu; quadra_rig.glb is the playable one.",
+     "size": 2675848
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/quadra.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2675848
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-plane",
+   "label": "Plane (scenery)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/plane.glb",
+   "tags": [
+    "prop"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/plane.glb",
+     "notes": "Loaded by the game (Ice = en('/models/plane.glb')); content not inspected beyond the header (materials 'Standardmaterial', 'sign pink').",
+     "size": 2478132
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/plane.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2478132
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-npc_car",
+   "label": "NPC traffic car",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/npc_car.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "lod"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/npc_car.glb",
+     "notes": "",
+     "size": 259496
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/npc_car.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 259496
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-sigils",
+   "label": "Sigils (power-up pickups)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/sigils.glb",
+   "tags": [
+    "pickup",
+    "prop"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/game/sigils.glb",
+     "notes": "Nodes knockout-glove, plasma-ember, caldera-core ...",
+     "size": 298068
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/game/sigils.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 298068
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-billboards",
+   "label": "Billboards",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/billboards.glb",
+   "tags": [
+    "prop",
+    "sign"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/billboards.glb",
+     "notes": "",
+     "size": 7968
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/billboards.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 7968
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-colider",
+   "label": "City bounds collider",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/models/colider.glb",
+   "tags": [
+    "collision"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "No licence stated."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/models/colider.glb",
+     "notes": "2.7 KB collision mesh.",
+     "size": 2700
+    }
+   },
+   "url": "https://endurance-assets.threejspunk.workers.dev/v1/models/colider.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2700
+  },
+  {
+   "source": "andersonmancini",
+   "name": "endurance-wet-puddles",
+   "label": "Wet puddles material",
+   "kind": "material",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://andersonmancini.dev"
+    }
+   ],
+   "source_url": "https://endurance-assets.threejspunk.workers.dev/v1/textures/wet-puddles-albedo.jpg",
+   "tags": [
+    "pbr",
+    "puddle",
+    "wet",
+    "ground"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0",
+      "LicenseRef-proprietary",
+      "unknown"
+     ],
+     "evidence": [
+      {
+       "url": "https://endurance-racing.vercel.app/assets/index-BG5xjMNC.js",
+       "says": "About panel: \"By Anderson Mancini\"; per-car credit fields only on some cars; no licence for the game's own models"
+      }
+     ],
+     "note": "Origin not credited; could be from a texture library (not identified)."
+    },
+    "page": "andersonmancini/project-endurance",
+    "inventory": {
+     "verdict": "link",
+     "path": "/v1/textures/wet-puddles-albedo.jpg",
+     "notes": "Albedo/normal/roughness set for rain puddles.",
+     "size": 3423852,
+     "files": 3
+    }
+   },
+   "maps": {
+    "color": "https://endurance-assets.threejspunk.workers.dev/v1/textures/wet-puddles-albedo.jpg",
+    "normal": "https://endurance-assets.threejspunk.workers.dev/v1/textures/wet-puddles-normal.jpg",
+    "roughness": "https://endurance-assets.threejspunk.workers.dev/v1/textures/wet-puddles-roughness.jpg"
+   },
+   "link": true
+  }
+ ]
+}

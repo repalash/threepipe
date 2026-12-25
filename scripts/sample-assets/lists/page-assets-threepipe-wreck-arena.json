@@ -1,0 +1,1162 @@
+{
+ "about": "The assets of threepipe-wreck-arena (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "odinlovis",
+   "name": "coupe",
+   "label": "Low Sun coupe (OdinLovis)",
+   "kind": "model",
+   "license": "LicenseRef-unclear",
+   "authors": [
+    {
+     "name": "OdinLovis",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/OdinLovis"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://low-sun-five.vercel.app/car/coupe.glb",
+   "tags": [
+    "vehicle",
+    "car",
+    "coupe"
+   ],
+   "wip": "licence unclear: check before use",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "unknown",
+      "LicenseRef-proprietary"
+     ],
+     "evidence": [
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/models/lowsun-coupe.LICENSE.md",
+       "says": "Licence: none published. ... by default the author keeps all rights ... Ask the author for permission"
+      },
+      {
+       "url": "https://x.com/OdinLovis/status/2128258505010462997",
+       "says": "the demo's post (no licence stated, per the LICENSE note)"
+      }
+     ],
+     "note": "ask OdinLovis; the source site answers with access-control-allow-origin: * so a link row can load it"
+    },
+    "project": "wreck-arena",
+    "origin": {
+     "url": "https://low-sun-five.vercel.app/car/coupe.glb",
+     "maker": "OdinLovis (Low Sun demo)",
+     "license": "LicenseRef-unclear"
+    },
+    "inventory": {
+     "verdict": "link",
+     "notes": "Left out of the deployed Wreck Arena (not in its bundle). The game's copy (4,219,712 B, parts renamed by process_lowsun_coupe.py) is only in the private repo. The origin now answers 3,844,508 B, not the 4.2 MB / sha256 5085d2a5... recorded in the LICENSE note: the source file changed since; re-hash before linking. Made in Blender (per the note).",
+     "size": 3844508
+    }
+   },
+   "url": "https://low-sun-five.vercel.app/car/coupe.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 3844508
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-m02_floor",
+   "label": "M02 sealed mineral floor",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/m02_floor_basecolor-C2aLSG_-.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 597222,
+     "files": 3
+    }
+   },
+   "maps": {
+    "color": "https://files.threepipe.org/p/wreck-arena/assets/m02_floor_basecolor-C2aLSG_-.webp",
+    "normal": "https://files.threepipe.org/p/wreck-arena/assets/m02_floor_normal_gl-BpythwMZ.webp",
+    "roughness": "https://files.threepipe.org/p/wreck-arena/assets/m02_floor_roughness-DtogtC36.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-m02_floor_worn_basecolor-ddsbu1ud",
+   "label": "M02 floor, worn (driven track)",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/m02_floor_worn_basecolor-DDSbU1uD.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 108874
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/m02_floor_worn_basecolor-DDSbU1uD.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-m03_powder_coat",
+   "label": "M03 signal-red powder coat",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/m03_powder_coat_basecolor-BpC95k6O.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 809802,
+     "files": 3
+    }
+   },
+   "maps": {
+    "color": "https://files.threepipe.org/p/wreck-arena/assets/m03_powder_coat_basecolor-BpC95k6O.webp",
+    "normal": "https://files.threepipe.org/p/wreck-arena/assets/m03_powder_coat_normal_gl-DogvoR_x.webp",
+    "roughness": "https://files.threepipe.org/p/wreck-arena/assets/m03_powder_coat_roughness-Clc_3oyO.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-teal_facade",
+   "label": "Teal facade coating on concrete",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/teal_facade_basecolor-dGgLentE.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 126940,
+     "files": 2
+    }
+   },
+   "maps": {
+    "color": "https://files.threepipe.org/p/wreck-arena/assets/teal_facade_basecolor-dGgLentE.webp",
+    "roughness": "https://files.threepipe.org/p/wreck-arena/assets/teal_facade_roughness-KEJCrGL7.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-limestone",
+   "label": "Warm honed limestone",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/limestone_basecolor-Bxy0tBs4.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 715852,
+     "files": 3
+    }
+   },
+   "maps": {
+    "color": "https://files.threepipe.org/p/wreck-arena/assets/limestone_basecolor-Bxy0tBs4.webp",
+    "normal": "https://files.threepipe.org/p/wreck-arena/assets/limestone_normal_gl-C2-kXvCP.webp",
+    "roughness": "https://files.threepipe.org/p/wreck-arena/assets/limestone_roughness-CbvK9kKU.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-chalk_concrete",
+   "label": "Chalk-white cast concrete",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/chalk_concrete_normal_gl-BJNkuHD-.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 606232,
+     "files": 2
+    }
+   },
+   "maps": {
+    "normal": "https://files.threepipe.org/p/wreck-arena/assets/chalk_concrete_normal_gl-BJNkuHD-.webp",
+    "roughness": "https://files.threepipe.org/p/wreck-arena/assets/chalk_concrete_roughness-D0v4HQgi.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-glass_facade",
+   "label": "Blue glass curtain wall",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/glass_facade_basecolor-B2u8GJ1c.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 21692,
+     "files": 2
+    }
+   },
+   "maps": {
+    "color": "https://files.threepipe.org/p/wreck-arena/assets/glass_facade_basecolor-B2u8GJ1c.webp",
+    "roughness": "https://files.threepipe.org/p/wreck-arena/assets/glass_facade_roughness-2jmqtcw5.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-pool_mosaic",
+   "label": "Pool mosaic",
+   "kind": "material",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/pool_mosaic_basecolor-B8nhDkzp.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 506460,
+     "files": 2
+    }
+   },
+   "maps": {
+    "color": "https://files.threepipe.org/p/wreck-arena/assets/pool_mosaic_basecolor-B8nhDkzp.webp",
+    "normal": "https://files.threepipe.org/p/wreck-arena/assets/pool_mosaic_normal_gl-DONIBDEN.webp"
+   },
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-kerb_basecolor-bqlhol6l",
+   "label": "Red and white kerb",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/kerb_basecolor-BqLHoL6l.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 238370
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/kerb_basecolor-BqLHoL6l.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-water_normal_gl-ci6vrefn",
+   "label": "Pool water ripples (normal)",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/water_normal_gl-Ci6VREFn.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 69414
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/water_normal_gl-Ci6VREFn.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-decal_skid_pair-d7lpa6av",
+   "label": "Decal: tyre skid pair",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/decal_skid_pair-D7LPA6Av.webp",
+   "tags": [
+    "ai-generated",
+    "decal",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 124634
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/decal_skid_pair-D7LPA6Av.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-decal_burnout-dhulxsgj",
+   "label": "Decal: burnout ring",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/decal_burnout-DHuLxSgj.webp",
+   "tags": [
+    "ai-generated",
+    "decal",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 232414
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/decal_burnout-DHuLxSgj.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-decal_impact_crack-l5-dwbc2",
+   "label": "Decal: impact crack",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/decal_impact_crack-l5-DWbC2.webp",
+   "tags": [
+    "ai-generated",
+    "decal",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 93854
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/decal_impact_crack-l5-DWbC2.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-decal_oil_stain-c-zifomu",
+   "label": "Decal: oil stain",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/decal_oil_stain-C-zIfomU.webp",
+   "tags": [
+    "ai-generated",
+    "decal",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 162032
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/decal_oil_stain-C-zIfomU.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-chipped_paint_basecolor-d41lzhju",
+   "label": "Car damage: chipped paint",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/chipped_paint_basecolor-D41lzhJu.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 122592
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/chipped_paint_basecolor-D41lzhJu.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-scraped_metal_basecolor-czsgvxy7",
+   "label": "Car damage: scraped steel",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/scraped_metal_basecolor-CzSgvxy7.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 206426
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/scraped_metal_basecolor-CzSgvxy7.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-crumpled_metal_normal_gl-chshfvxs",
+   "label": "Car damage: crumpled metal (normal)",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/crumpled_metal_normal_gl-ChShfVxs.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 489838
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/crumpled_metal_normal_gl-ChShfVxs.webp",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-tyre_skids_concrete_basecolor-ce-cfrym",
+   "label": "Tyre skids on concrete",
+   "kind": "texture",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/assets/tyre_skids_concrete_basecolor-CE-cFRYM.webp",
+   "tags": [
+    "ai-generated",
+    "tileable",
+    "1k"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT",
+      "LicenseRef-unclear"
+     ],
+     "evidence": [
+      {
+       "where": "issues/open/catalog-pages-links-plan-2026-12-23.md",
+       "says": "consider all those experiments and games that I made public and open source and MIT (Palash, 2026-12-23)"
+      },
+      {
+       "where": "threepipe-webgi feat/wreck-arena examples/wreck-arena/assets/textures/LICENSE.md",
+       "says": "Every texture here was made for this project by ChatGPT (OpenAI) at the project owner's request ... No third-party textures or photos."
+      },
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "AI output owned by the requester under OpenAI's terms; Palash declared his projects MIT. AI-made (ChatGPT (OpenAI)) in Palash's project: the project's licence, MIT (owner's decision 2026-12-25); the tool's terms are the evidence"
+    },
+    "page": "threepipe/wreck-arena",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "Seamless 1024 px WebP; normal maps OpenGL convention. Not yet in the catalog (the page's uses links cover only the cars and props).",
+     "size": 312722
+    }
+   },
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/tyre_skids_concrete_basecolor-CE-cFRYM.webp",
+   "link": true
+  }
+ ]
+}

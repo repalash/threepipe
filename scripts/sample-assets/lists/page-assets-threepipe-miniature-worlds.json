@@ -1,0 +1,352 @@
+{
+ "about": "The assets of threepipe-miniature-worlds (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "boulder_01",
+   "label": "Boulder 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/boulder_01.glb",
+   "tags": [
+    "scan",
+    "rock"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/boulder_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/miniature-worlds/blob/main/THIRD_PARTY_NOTICES.md",
+       "says": "HDRI skies (kloofendal_48d_partly_cloudy_puresky, kiara_8_sunset), Ground textures (aerial_grass_rock, rocky_trail, snow_02, dark_rock), Rock scans (boulder_01, rock_moss_set_01, rock_face_01, rock_face_02, mountainside) ... Poly Haven CC0"
+      }
+     ],
+     "note": "same file as the ssgi-worlds v1 pack entry"
+    },
+    "page": "threepipe/miniature-worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/boulder_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "skip",
+     "path": "p/ssgi-worlds/v1/boulder_01.glb",
+     "notes": "Loaded by the starter's Alpine tile (worldAsset(id) -> ssgi-worlds/v1/<id>.glb). Same file as the v1-pack entry in this part (project ssgi-worlds-v1): import once there, then link uses from threepipe/miniature-worlds to that row (or to poly-haven/boulder_01 if the v1 derivatives are not imported).",
+     "size": 1115784
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/boulder_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "rock_moss_set_01",
+   "label": "Rock Moss Set 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kless Gyzen",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kless%20Gyzen"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_moss_set_01.glb",
+   "tags": [
+    "scan",
+    "rock"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/rock_moss_set_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/miniature-worlds/blob/main/THIRD_PARTY_NOTICES.md",
+       "says": "HDRI skies (kloofendal_48d_partly_cloudy_puresky, kiara_8_sunset), Ground textures (aerial_grass_rock, rocky_trail, snow_02, dark_rock), Rock scans (boulder_01, rock_moss_set_01, rock_face_01, rock_face_02, mountainside) ... Poly Haven CC0"
+      }
+     ],
+     "note": "same file as the ssgi-worlds v1 pack entry"
+    },
+    "page": "threepipe/miniature-worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/rock_moss_set_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "skip",
+     "path": "p/ssgi-worlds/v1/rock_moss_set_01.glb",
+     "notes": "Loaded by the starter's Alpine tile (worldAsset(id) -> ssgi-worlds/v1/<id>.glb). Same file as the v1-pack entry in this part (project ssgi-worlds-v1): import once there, then link uses from threepipe/miniature-worlds to that row (or to poly-haven/rock_moss_set_01 if the v1 derivatives are not imported).",
+     "size": 808352
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_moss_set_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "rock_face_01",
+   "label": "Rock Face 01 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_01.glb",
+   "tags": [
+    "scan",
+    "rock"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/rock_face_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/miniature-worlds/blob/main/THIRD_PARTY_NOTICES.md",
+       "says": "HDRI skies (kloofendal_48d_partly_cloudy_puresky, kiara_8_sunset), Ground textures (aerial_grass_rock, rocky_trail, snow_02, dark_rock), Rock scans (boulder_01, rock_moss_set_01, rock_face_01, rock_face_02, mountainside) ... Poly Haven CC0"
+      }
+     ],
+     "note": "same file as the ssgi-worlds v1 pack entry"
+    },
+    "page": "threepipe/miniature-worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/rock_face_01",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "skip",
+     "path": "p/ssgi-worlds/v1/rock_face_01.glb",
+     "notes": "Loaded by the starter's Alpine tile (worldAsset(id) -> ssgi-worlds/v1/<id>.glb). Same file as the v1-pack entry in this part (project ssgi-worlds-v1): import once there, then link uses from threepipe/miniature-worlds to that row (or to poly-haven/rock_face_01 if the v1 derivatives are not imported).",
+     "size": 991704
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_01.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "rock_face_02",
+   "label": "Rock Face 02 (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_02.glb",
+   "tags": [
+    "scan",
+    "rock"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/rock_face_02"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/miniature-worlds/blob/main/THIRD_PARTY_NOTICES.md",
+       "says": "HDRI skies (kloofendal_48d_partly_cloudy_puresky, kiara_8_sunset), Ground textures (aerial_grass_rock, rocky_trail, snow_02, dark_rock), Rock scans (boulder_01, rock_moss_set_01, rock_face_01, rock_face_02, mountainside) ... Poly Haven CC0"
+      }
+     ],
+     "note": "same file as the ssgi-worlds v1 pack entry"
+    },
+    "page": "threepipe/miniature-worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/rock_face_02",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "skip",
+     "path": "p/ssgi-worlds/v1/rock_face_02.glb",
+     "notes": "Loaded by the starter's Alpine tile (worldAsset(id) -> ssgi-worlds/v1/<id>.glb). Same file as the v1-pack entry in this part (project ssgi-worlds-v1): import once there, then link uses from threepipe/miniature-worlds to that row (or to poly-haven/rock_face_02 if the v1 derivatives are not imported).",
+     "size": 1138692
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_02.glb",
+   "link": true
+  },
+  {
+   "source": "threepipe",
+   "name": "mountainside",
+   "label": "Mountainside (decimated GLB)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "original",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers"
+    },
+    {
+     "name": "repalash",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "glTF-Transform",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://gltf-transform.dev"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/v1/mountainside.glb",
+   "tags": [
+    "scan",
+    "rock"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/mountainside"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/miniature-worlds/blob/main/THIRD_PARTY_NOTICES.md",
+       "says": "HDRI skies (kloofendal_48d_partly_cloudy_puresky, kiara_8_sunset), Ground textures (aerial_grass_rock, rocky_trail, snow_02, dark_rock), Rock scans (boulder_01, rock_moss_set_01, rock_face_01, rock_face_02, mountainside) ... Poly Haven CC0"
+      }
+     ],
+     "note": "same file as the ssgi-worlds v1 pack entry"
+    },
+    "page": "threepipe/miniature-worlds",
+    "origin": {
+     "url": "https://polyhaven.com/a/mountainside",
+     "maker": "Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "skip",
+     "path": "p/ssgi-worlds/v1/mountainside.glb",
+     "notes": "Loaded by the starter's Alpine tile (worldAsset(id) -> ssgi-worlds/v1/<id>.glb). Same file as the v1-pack entry in this part (project ssgi-worlds-v1): import once there, then link uses from threepipe/miniature-worlds to that row (or to poly-haven/mountainside if the v1 derivatives are not imported).",
+     "size": 1477532
+    }
+   },
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/mountainside.glb",
+   "link": true
+  }
+ ]
+}

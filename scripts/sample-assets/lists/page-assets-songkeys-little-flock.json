@@ -1,0 +1,73 @@
+{
+ "about": "The assets of songkeys-little-flock (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "songkeys",
+   "name": "little-flock-cottage",
+   "label": "Cottage (Tripo-generated, Blender-optimised)",
+   "kind": "model",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Little Flock contributors",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/songkeys/little-flock"
+    },
+    {
+     "name": "GPT 6 Astra (Codex)",
+     "role": "co-author",
+     "kind": "ai"
+    },
+    {
+     "name": "Tripo Studio",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://www.tripo3d.ai"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/songkeys/little-flock/main/public/models/cottage.glb",
+   "tags": [
+    "building",
+    "cottage",
+    "house",
+    "farm",
+    "ai-generated",
+    "textured",
+    "pbr"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC-BY-4.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/songkeys/little-flock/blob/main/ASSETS.md",
+       "says": "the cottage model in `public/models/`, and the demo media are licensed under Creative Commons Attribution 4.0 International. Credit **Little Flock contributors**"
+      },
+      {
+       "url": "https://github.com/songkeys/little-flock/blob/main/ASSETS.md",
+       "says": "`public/models/cottage.glb` | Generated with Tripo Studio, then optimized in Blender; geometry was simplified and textures resized"
+      }
+     ],
+     "note": "Licence stated explicitly for the model (CC BY 4.0, credit 'Little Flock contributors'). AI-generated with Tripo Studio; ASSETS.md links Tripo's commercial-use guidance for provider terms."
+    },
+    "page": "songkeys/little-flock",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/cottage.glb",
+     "notes": "Single welded mesh, 1 material with embedded basecolor/normal/roughness-metal JPEGs (Khronos Blender exporter 5.2). The only model file; sheep, shepherds, plants and landscape are procedural (src/world/), per ASSETS.md. Deployed at https://sharpherd.song.work/models/cottage.glb (path assumed from Vite public/, not checked).",
+     "size": 1677316
+    }
+   },
+   "url": "https://raw.githubusercontent.com/songkeys/little-flock/main/public/models/cottage.glb"
+  }
+ ]
+}

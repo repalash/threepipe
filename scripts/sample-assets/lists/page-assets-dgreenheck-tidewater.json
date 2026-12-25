@@ -1,0 +1,229 @@
+{
+ "about": "The assets of dgreenheck-tidewater (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "dgreenheck",
+   "name": "tidewater-joe",
+   "label": "Joe (fish stand vendor)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Microsoft Rocketbox",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+    },
+    {
+     "name": "Daniel Greenheck (DRG Software Solutions)",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/characters/joe.glb",
+   "tags": [
+    "character",
+    "human",
+    "rigged",
+    "animated",
+    "rocketbox"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "microsoft-rocketbox/Wood_Male_01"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/tidewater/blob/main/CREDITS.md",
+       "says": "The vendors (`joe.glb`, `marta.glb`) are avatars `Wood_Male_01` and `Female_Adult_04` and their idle, talk, wave and shrug animations from the Microsoft Rocketbox Avatar Library (© Microsoft Corporation, MIT license, included as `LICENSE-Rocketbox.md`)"
+      },
+      {
+       "url": "https://github.com/dgreenheck/tidewater/blob/main/public/models/characters/LICENSE-Rocketbox.md",
+       "says": "MIT License Copyright (c) 2020 Microsoft"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/tidewater",
+    "origin": {
+     "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+     "maker": "Microsoft",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/characters/joe.glb",
+     "notes": "Rocketbox avatar Wood_Male_01 (catalog has microsoft-rocketbox/Wood_Male_01) converted by tools/characters/: textures 2048->1024 (ORM built from specular), 7 Rocketbox clips (idle_neutral_01, idle_breathe_01, idle_look_around_01, gestic_talk_neutral_01, gestic_talk_relaxed_01, wave_01, gestic_shrug_01) retargeted and baked into one GLB. Not an exact copy (adds baked animations): suggest importing as derived_from the existing row; verdict copy is a hint, skip if only a uses link is wanted.",
+     "size": 4743204
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/characters/joe.glb"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "tidewater-marta",
+   "label": "Marta (chandlery vendor)",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Microsoft Rocketbox",
+     "role": "original",
+     "kind": "organisation",
+     "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+    },
+    {
+     "name": "Daniel Greenheck (DRG Software Solutions)",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/characters/marta.glb",
+   "tags": [
+    "character",
+    "human",
+    "rigged",
+    "animated",
+    "rocketbox"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "microsoft-rocketbox/Female_Adult_04"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/tidewater/blob/main/CREDITS.md",
+       "says": "The vendors (`joe.glb`, `marta.glb`) are avatars `Wood_Male_01` and `Female_Adult_04` and their idle, talk, wave and shrug animations from the Microsoft Rocketbox Avatar Library (© Microsoft Corporation, MIT license, included as `LICENSE-Rocketbox.md`)"
+      },
+      {
+       "url": "https://github.com/dgreenheck/tidewater/blob/main/public/models/characters/LICENSE-Rocketbox.md",
+       "says": "MIT License Copyright (c) 2020 Microsoft"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/tidewater",
+    "origin": {
+     "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+     "maker": "Microsoft",
+     "license": "MIT"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/characters/marta.glb",
+     "notes": "Rocketbox avatar Female_Adult_04 (catalog has microsoft-rocketbox/Female_Adult_04) converted by tools/characters/: textures 2048->1024 (ORM built from specular), 7 Rocketbox clips (idle_neutral_01, idle_breathe_01, idle_look_around_01, gestic_talk_neutral_01, gestic_talk_relaxed_01, wave_01, gestic_shrug_01) retargeted and baked into one GLB. Not an exact copy (adds baked animations): suggest importing as derived_from the existing row; verdict copy is a hint, skip if only a uses link is wanted.",
+     "size": 5507076
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/characters/marta.glb"
+  },
+  {
+   "source": "dgreenheck",
+   "name": "tidewater-humpback",
+   "label": "Humpback whale",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "DRG Software Solutions LLC (Daniel Greenheck)",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback.bin",
+   "tags": [
+    "animal",
+    "whale",
+    "marine",
+    "procedural",
+    "rigged",
+    "lod"
+   ],
+   "wip": "custom format: needs the game's own decoder",
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/dgreenheck/tidewater/blob/main/CREDITS.md",
+       "says": "This is an original procedural model, generated by our own scripts. ... side profile was traced from a NOAA Fisheries illustration, a US government work in the public domain."
+      },
+      {
+       "url": "https://github.com/dgreenheck/tidewater/blob/main/LICENSE",
+       "says": "MIT License Copyright (c) 2026 DRG Software Solutions LLC"
+      }
+     ],
+     "note": ""
+    },
+    "page": "dgreenheck/tidewater",
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/models/whale/humpback.bin",
+     "notes": "Custom binary format (humpback.json header: 3 LODs with position/normal/uv/uv1/rig offsets into humpback.bin), not glTF: needs a converter for the catalog. Albedo 4.3 MB + height 12.9 MB PNGs. Original work, MIT.",
+     "size": 20659225,
+     "files": 4
+    }
+   },
+   "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback.bin",
+   "link": true,
+   "fetch": false,
+   "format": "bin",
+   "size": 20659225,
+   "alt_files": [
+    {
+     "format": "json",
+     "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback.json",
+     "size": 4106,
+     "label": "humpback.json"
+    },
+    {
+     "format": "png",
+     "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback_albedo.png",
+     "size": 4289686,
+     "label": "humpback_albedo.png"
+    },
+    {
+     "format": "png",
+     "variant": "humpback_height",
+     "url": "https://raw.githubusercontent.com/dgreenheck/tidewater/main/public/models/whale/humpback_height.png",
+     "size": 12896017,
+     "label": "humpback_height.png"
+    }
+   ]
+  }
+ ]
+}

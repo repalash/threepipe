@@ -1,0 +1,135 @@
+{
+ "about": "The assets of pranshulchandhok-kinema (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "pranshulchandhok",
+   "name": "kinema-mannequin",
+   "label": "Kinema mannequin (UAL character, curated clips)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Quaternius",
+     "role": "original",
+     "kind": "person",
+     "url": "https://quaternius.com"
+    },
+    {
+     "name": "Pranshul Chandhok",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://github.com/2600th"
+    },
+    {
+     "name": "glTF Transform",
+     "role": "tool",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/2600th/Kinema/main/public/assets/models/characters/mannequin.glb",
+   "tags": [
+    "character",
+    "humanoid",
+    "animated",
+    "rigged",
+    "mannequin",
+    "meshopt"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "quaternius/universal-animation-library"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/2600th/Kinema/blob/main/README.md#-credits",
+       "says": "Universal Animation Library and Universal Animation Library 2 animation packs by Quaternius (CC0 1.0)"
+      },
+      {
+       "url": "https://raw.githubusercontent.com/2600th/Kinema/main/assets-src/ual/LICENSE-UAL1.txt",
+       "says": "License: CC0 1.0 Universal ... Models by @Quaternius"
+      }
+     ],
+     "note": ""
+    },
+    "page": "pranshulchandhok/kinema",
+    "origin": {
+     "url": "https://quaternius.com/packs/universalanimationlibrary.html",
+     "maker": "Quaternius",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "public/assets/models/characters/mannequin.glb",
+     "notes": "Runtime character. Built by scripts/build-models.mjs: UAL1_Standard mannequin + skeleton with ~34 clips copied from UAL1/UAL2, resampled and meshopt-compressed (needs EXT_meshopt_compression). Licence: README Credits ('Universal Animation Library and Universal Animation Library 2 animation packs by Quaternius (CC0 1.0)') and assets-src/ual/LICENSE-UAL1.txt / LICENSE-UAL2.txt (CC0). Derived file, not identical to any catalog row. Related catalog rows: quaternius/universal-animation-library-2-UAL2_Standard (UAL2 source, identical) and quaternius/universal-animation-library-AnimationLibrary_Godot_Standard (UAL1 pack, other export).",
+     "size": 3610720
+    }
+   },
+   "url": "https://raw.githubusercontent.com/2600th/Kinema/main/public/assets/models/characters/mannequin.glb"
+  },
+  {
+   "source": "pranshulchandhok",
+   "name": "kinema-ual1_standard",
+   "label": "Universal Animation Library 1 (UAL1_Standard)",
+   "kind": "model",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Quaternius",
+     "role": "author",
+     "kind": "person",
+     "url": "https://quaternius.com"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/2600th/Kinema/main/assets-src/ual/UAL1_Standard.glb",
+   "tags": [
+    "character",
+    "humanoid",
+    "animated",
+    "rigged",
+    "animation-library"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "quaternius/universal-animation-library"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://raw.githubusercontent.com/2600th/Kinema/main/assets-src/ual/LICENSE-UAL1.txt",
+       "says": "License: CC0 1.0 Universal ... Models by @Quaternius"
+      }
+     ],
+     "note": ""
+    },
+    "page": "pranshulchandhok/kinema",
+    "origin": {
+     "url": "https://opengameart.org/content/universal-animation-library",
+     "maker": "Quaternius",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "path": "assets-src/ual/UAL1_Standard.glb",
+     "notes": "Source pack in the repo (not loaded at runtime; mannequin.glb is built from it). Licence assets-src/ual/LICENSE-UAL1.txt (CC0). Catalog has a row from the same pack, quaternius/universal-animation-library-AnimationLibrary_Godot_Standard (6671104 bytes), a different export/file: UAL1_Standard itself is not in the catalog. Could instead be added under source quaternius as universal-animation-library-UAL1_Standard.",
+     "size": 8114364
+    }
+   },
+   "url": "https://raw.githubusercontent.com/2600th/Kinema/main/assets-src/ual/UAL1_Standard.glb"
+  }
+ ]
+}

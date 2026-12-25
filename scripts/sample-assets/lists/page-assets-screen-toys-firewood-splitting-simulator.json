@@ -1,0 +1,312 @@
+{
+ "about": "The assets of screen-toys-firewood-splitting-simulator (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "screen-toys",
+   "name": "firewood-axe-902a39165bca21a4",
+   "label": "Axe",
+   "kind": "model",
+   "license": "LicenseRef-screen-toys-noncommercial-license-1-0",
+   "authors": [
+    {
+     "name": "Gavin Shapiro",
+     "role": "author",
+     "kind": "person",
+     "url": "https://screen.toys/"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/models/axe-902a39165bca21a4.glb",
+   "tags": [
+    "tool",
+    "axe",
+    "prop",
+    "ktx2",
+    "meshopt"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-screen-toys-noncommercial-license-1-0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/LICENSE",
+       "says": "Screen Toys Noncommercial License ... applies to the original code, documentation, images, animations, audio, and other assets in this project for which Gavin Shapiro holds the copyright ... solely for noncommercial purposes"
+      },
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/README.md",
+       "says": "Commercial use requires prior written permission ... credit Gavin Shapiro and screen.toys"
+      }
+     ],
+     "note": "Custom source-available noncommercial licence; redistribution only for noncommercial use with credit + licence copy. No third-party credit for the firewood toy's assets (about.html, bundle and repo checked)."
+    },
+    "page": "screen-toys/firewood-splitting-simulator",
+    "inventory": {
+     "verdict": "link",
+     "path": "firewood/assets/models/axe-902a39165bca21a4.glb",
+     "notes": "Hashed filenames from the build (firewood/firewood-build.json maps names). Deployed copy at https://screen.toys/firewood/assets/models/axe-902a39165bca21a4.glb . Licence LICENSE (repo root, NOASSERTION on GitHub).",
+     "size": 381432
+    }
+   },
+   "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/models/axe-902a39165bca21a4.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 381432
+  },
+  {
+   "source": "screen-toys",
+   "name": "firewood-ax_anim_v03_glb-b63c6faa75b8146a",
+   "label": "Axe swing animation",
+   "kind": "model",
+   "license": "LicenseRef-screen-toys-noncommercial-license-1-0",
+   "authors": [
+    {
+     "name": "Gavin Shapiro",
+     "role": "author",
+     "kind": "person",
+     "url": "https://screen.toys/"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/ax_anim_v03_glb-b63c6faa75b8146a.glb",
+   "tags": [
+    "animation",
+    "axe",
+    "swing"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-screen-toys-noncommercial-license-1-0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/LICENSE",
+       "says": "Screen Toys Noncommercial License ... applies to the original code, documentation, images, animations, audio, and other assets in this project for which Gavin Shapiro holds the copyright ... solely for noncommercial purposes"
+      },
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/README.md",
+       "says": "Commercial use requires prior written permission ... credit Gavin Shapiro and screen.toys"
+      }
+     ],
+     "note": "Custom source-available noncommercial licence; redistribution only for noncommercial use with credit + licence copy. No third-party credit for the firewood toy's assets (about.html, bundle and repo checked)."
+    },
+    "page": "screen-toys/firewood-splitting-simulator",
+    "inventory": {
+     "verdict": "link",
+     "path": "firewood/assets/ax_anim_v03_glb-b63c6faa75b8146a.glb",
+     "notes": "Hashed filenames from the build (firewood/firewood-build.json maps names). Deployed copy at https://screen.toys/firewood/assets/ax_anim_v03_glb-b63c6faa75b8146a.glb . Licence LICENSE (repo root, NOASSERTION on GitHub). An animated 'anim' null (meshes hidden) that drives the axe model; one clip.",
+     "size": 4524
+    }
+   },
+   "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/ax_anim_v03_glb-b63c6faa75b8146a.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 4524
+  },
+  {
+   "source": "screen-toys",
+   "name": "firewood-stump-7a384e8bafc5d079",
+   "label": "Chopping stump terrain (Spring 2026)",
+   "kind": "model",
+   "license": "LicenseRef-screen-toys-noncommercial-license-1-0",
+   "authors": [
+    {
+     "name": "Gavin Shapiro",
+     "role": "author",
+     "kind": "person",
+     "url": "https://screen.toys/"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/models/stump-7a384e8bafc5d079.glb",
+   "tags": [
+    "terrain",
+    "stump",
+    "nature",
+    "scene",
+    "ktx2"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-screen-toys-noncommercial-license-1-0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/LICENSE",
+       "says": "Screen Toys Noncommercial License ... applies to the original code, documentation, images, animations, audio, and other assets in this project for which Gavin Shapiro holds the copyright ... solely for noncommercial purposes"
+      },
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/README.md",
+       "says": "Commercial use requires prior written permission ... credit Gavin Shapiro and screen.toys"
+      }
+     ],
+     "note": "Custom source-available noncommercial licence; redistribution only for noncommercial use with credit + licence copy. No third-party credit for the firewood toy's assets (about.html, bundle and repo checked)."
+    },
+    "page": "screen-toys/firewood-splitting-simulator",
+    "inventory": {
+     "verdict": "link",
+     "path": "firewood/assets/models/stump-7a384e8bafc5d079.glb",
+     "notes": "Hashed filenames from the build (firewood/firewood-build.json maps names). Deployed copy at https://screen.toys/firewood/assets/models/stump-7a384e8bafc5d079.glb . Licence LICENSE (repo root, NOASSERTION on GitHub). Loaded as group 'Spring 2026 terrain'. stump_v02_data glb holds the collider and placement, counted here.",
+     "size": 2573736,
+     "files": 2
+    }
+   },
+   "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/models/stump-7a384e8bafc5d079.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 2573736,
+   "alt_files": [
+    {
+     "format": "glb",
+     "variant": "stump_v02_data-d59ff6e960963e20",
+     "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/stump_v02_data-d59ff6e960963e20.glb",
+     "size": 11276,
+     "label": "stump_v02_data-d59ff6e960963e20.glb"
+    }
+   ]
+  },
+  {
+   "source": "screen-toys",
+   "name": "firewood-distant-stump-20c4c9045c755f90",
+   "label": "Distant stump",
+   "kind": "model",
+   "license": "LicenseRef-screen-toys-noncommercial-license-1-0",
+   "authors": [
+    {
+     "name": "Gavin Shapiro",
+     "role": "author",
+     "kind": "person",
+     "url": "https://screen.toys/"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/models/distant-stump-20c4c9045c755f90.glb",
+   "tags": [
+    "stump",
+    "nature",
+    "prop",
+    "background"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-screen-toys-noncommercial-license-1-0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/LICENSE",
+       "says": "Screen Toys Noncommercial License ... applies to the original code, documentation, images, animations, audio, and other assets in this project for which Gavin Shapiro holds the copyright ... solely for noncommercial purposes"
+      },
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/README.md",
+       "says": "Commercial use requires prior written permission ... credit Gavin Shapiro and screen.toys"
+      }
+     ],
+     "note": "Custom source-available noncommercial licence; redistribution only for noncommercial use with credit + licence copy. No third-party credit for the firewood toy's assets (about.html, bundle and repo checked)."
+    },
+    "page": "screen-toys/firewood-splitting-simulator",
+    "inventory": {
+     "verdict": "link",
+     "path": "firewood/assets/models/distant-stump-20c4c9045c755f90.glb",
+     "notes": "Hashed filenames from the build (firewood/firewood-build.json maps names). Deployed copy at https://screen.toys/firewood/assets/models/distant-stump-20c4c9045c755f90.glb . Licence LICENSE (repo root, NOASSERTION on GitHub). Rendered with the terrain stump's material at runtime.",
+     "size": 224808
+    }
+   },
+   "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/models/distant-stump-20c4c9045c755f90.glb",
+   "link": true,
+   "fetch": false,
+   "format": "glb",
+   "size": 224808
+  },
+  {
+   "source": "screen-toys",
+   "name": "firewood-bark-color-87fab15e6225b1a4",
+   "label": "Firewood log material (bark, end grain, inner grain)",
+   "kind": "material",
+   "license": "LicenseRef-screen-toys-noncommercial-license-1-0",
+   "authors": [
+    {
+     "name": "Gavin Shapiro",
+     "role": "author",
+     "kind": "person",
+     "url": "https://screen.toys/"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/wood/bark-color-87fab15e6225b1a4.webp",
+   "tags": [
+    "wood",
+    "bark",
+    "end-grain",
+    "pbr"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "LicenseRef-screen-toys-noncommercial-license-1-0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/LICENSE",
+       "says": "Screen Toys Noncommercial License ... applies to the original code, documentation, images, animations, audio, and other assets in this project for which Gavin Shapiro holds the copyright ... solely for noncommercial purposes"
+      },
+      {
+       "url": "https://github.com/shapiro500/screentoys/blob/main/README.md",
+       "says": "Commercial use requires prior written permission ... credit Gavin Shapiro and screen.toys"
+      }
+     ],
+     "note": "Custom source-available noncommercial licence; redistribution only for noncommercial use with credit + licence copy. No third-party credit for the firewood toy's assets (about.html, bundle and repo checked)."
+    },
+    "page": "screen-toys/firewood-splitting-simulator",
+    "inventory": {
+     "verdict": "link",
+     "path": "firewood/assets/wood/ + firewood/assets/top*.jpg + insidegrain*.jpg",
+     "notes": "Hashed filenames from the build (firewood/firewood-build.json maps names). Deployed copies under https://screen.toys/firewood/assets/ (same hashed names). Licence LICENSE (repo root, NOASSERTION on GitHub). Three MeshStandardMaterials (side/top/inner, roughness 0.7) on the procedurally split log, built in the bundle (index-CyOyH0FR.js). Could be split into three material rows (bark, end grain, split grain).",
+     "size": 2477347,
+     "files": 7
+    }
+   },
+   "maps": {
+    "color": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/wood/bark-color-87fab15e6225b1a4.webp",
+    "normal": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/wood/bark-normal-7c970463088734b6.webp",
+    "ao": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/wood/bark-ao-394e23b4e2ecf36b.webp"
+   },
+   "link": true,
+   "alt_files": [
+    {
+     "format": "jpg",
+     "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/top-7b1eb39b7a006c1c.jpg",
+     "size": 403051,
+     "label": "top-7b1eb39b7a006c1c.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "top_n-369a4db6b981804d",
+     "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/top_n-369a4db6b981804d.jpg",
+     "size": 122977,
+     "label": "top_n-369a4db6b981804d.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "insidegrain-7ad387a580317e3a",
+     "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/insidegrain-7ad387a580317e3a.jpg",
+     "size": 345114,
+     "label": "insidegrain-7ad387a580317e3a.jpg"
+    },
+    {
+     "format": "jpg",
+     "variant": "insidegrain_n-910ae6c3506568f1",
+     "url": "https://raw.githubusercontent.com/shapiro500/screentoys/main/firewood/assets/insidegrain_n-910ae6c3506568f1.jpg",
+     "size": 384049,
+     "label": "insidegrain_n-910ae6c3506568f1.jpg"
+    }
+   ]
+  }
+ ]
+}

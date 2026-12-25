@@ -1,0 +1,346 @@
+{
+ "about": "The assets of threepipe-homepage (issues/open/catalog-page-assets-inventory-2026-12-25.json, scripts/sample-assets/page-assets/inventory-lists.mjs): each a row, its licence the SPDX id or LicenseRef-unclear (wip), metadata.license_check on every row; copied to an a/ folder where the licence allows it, else linked where the source has it (fetch: false); the page uses them (its list's relations). Generated: edit the inventory or the script, not this file.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "home-courtyard",
+   "label": "Courtyard at dusk",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    },
+    {
+     "name": "Rob Tuytel (Poly Haven)",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://polyhaven.com/a/white_plaster_02"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/courtyard.glb",
+   "tags": [
+    "scene",
+    "architecture",
+    "interior",
+    "emissive"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/white_plaster_02"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/53d1761edc2be8450bd30e046926b4dc961175d8/website/.vitepress/theme/home/ASSETS.md",
+       "says": "All models and their previews are original work for this page."
+      },
+      {
+       "url": "https://github.com/repalash/threepipe/blob/master/LICENSE",
+       "says": "repo licence Apache-2.0 (GitHub API)"
+      }
+     ],
+     "note": "the task brief says MIT as the owner's work; the repo they ship in is Apache-2.0: decide which one the rows carry. Made on branch codex/threepipe-interactive-home (presumably an OpenAI Codex agent for repalash): if so add Codex as a tool author (not stated in ASSETS.md). owner's decision 2026-12-25: MIT for all his works; was MIT AND CC0-1.0"
+    },
+    "project": "threepipe homepage (PR #436)",
+    "origin": {
+     "url": "https://polyhaven.com/a/white_plaster_02",
+     "maker": "Rob Tuytel / Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "copy",
+     "notes": "PR #436 (open, head 53d1761ed): website/public/home/courtyard.glb. built in code (glTF generator 'ThreePipe · Courtyard at dusk'); includes a reduced copy of Poly Haven White Plaster 02 (CC0). Not merged: the raw URL is pinned to the PR head commit; after merge use the threepipe.org path /home/courtyard.glb.",
+     "size": 1785420
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/courtyard.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-lamp",
+   "label": "Mushroom lamp",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/lamp.glb",
+   "tags": [
+    "furniture",
+    "lamp",
+    "product"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/53d1761edc2be8450bd30e046926b4dc961175d8/website/.vitepress/theme/home/ASSETS.md",
+       "says": "All models and their previews are original work for this page."
+      },
+      {
+       "url": "https://github.com/repalash/threepipe/blob/master/LICENSE",
+       "says": "repo licence Apache-2.0 (GitHub API)"
+      }
+     ],
+     "note": "the task brief says MIT as the owner's work; the repo they ship in is Apache-2.0: decide which one the rows carry. Made on branch codex/threepipe-interactive-home (presumably an OpenAI Codex agent for repalash): if so add Codex as a tool author (not stated in ASSETS.md). owner's decision 2026-12-25: MIT for all his works"
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "PR #436 (open, head 53d1761ed): website/public/home/lamp.glb. Blender export (Khronos glTF Blender I/O v4.3.47); material 'Enamel' drives the page's live controls. Not merged: the raw URL is pinned to the PR head commit; after merge use the threepipe.org path /home/lamp.glb.",
+     "size": 126032
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/lamp.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-coupe",
+   "label": "Silver coupe",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/coupe.glb",
+   "tags": [
+    "vehicle",
+    "car"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/53d1761edc2be8450bd30e046926b4dc961175d8/website/.vitepress/theme/home/ASSETS.md",
+       "says": "All models and their previews are original work for this page."
+      },
+      {
+       "url": "https://github.com/repalash/threepipe/blob/master/LICENSE",
+       "says": "repo licence Apache-2.0 (GitHub API)"
+      }
+     ],
+     "note": "the task brief says MIT as the owner's work; the repo they ship in is Apache-2.0: decide which one the rows carry. Made on branch codex/threepipe-interactive-home (presumably an OpenAI Codex agent for repalash): if so add Codex as a tool author (not stated in ASSETS.md). owner's decision 2026-12-25: MIT for all his works"
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "PR #436 (open, head 53d1761ed): website/public/home/coupe.glb. Blender export (Khronos glTF Blender I/O v4.3.47). Not merged: the raw URL is pinned to the PR head commit; after merge use the threepipe.org path /home/coupe.glb.",
+     "size": 678424
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/coupe.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-pagoda",
+   "label": "Pagoda",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/pagoda.glb",
+   "tags": [
+    "building",
+    "architecture",
+    "japanese"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/53d1761edc2be8450bd30e046926b4dc961175d8/website/.vitepress/theme/home/ASSETS.md",
+       "says": "All models and their previews are original work for this page."
+      },
+      {
+       "url": "https://github.com/repalash/threepipe/blob/master/LICENSE",
+       "says": "repo licence Apache-2.0 (GitHub API)"
+      }
+     ],
+     "note": "the task brief says MIT as the owner's work; the repo they ship in is Apache-2.0: decide which one the rows carry. Made on branch codex/threepipe-interactive-home (presumably an OpenAI Codex agent for repalash): if so add Codex as a tool author (not stated in ASSETS.md). owner's decision 2026-12-25: MIT for all his works"
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "PR #436 (open, head 53d1761ed): website/public/home/pagoda.glb. Blender export. Not merged: the raw URL is pinned to the PR head commit; after merge use the threepipe.org path /home/pagoda.glb.",
+     "size": 861360
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/pagoda.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-copper",
+   "label": "Copper",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/copper.glb",
+   "tags": [
+    "metal",
+    "vessel",
+    "product"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/53d1761edc2be8450bd30e046926b4dc961175d8/website/.vitepress/theme/home/ASSETS.md",
+       "says": "All models and their previews are original work for this page."
+      },
+      {
+       "url": "https://github.com/repalash/threepipe/blob/master/LICENSE",
+       "says": "repo licence Apache-2.0 (GitHub API)"
+      }
+     ],
+     "note": "the task brief says MIT as the owner's work; the repo they ship in is Apache-2.0: decide which one the rows carry. Made on branch codex/threepipe-interactive-home (presumably an OpenAI Codex agent for repalash): if so add Codex as a tool author (not stated in ASSETS.md). owner's decision 2026-12-25: MIT for all his works"
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "PR #436 (open, head 53d1761ed): website/public/home/copper.glb. Blender export; materials Spun bronze, Patinated groove, Hammered rose copper. Not merged: the raw URL is pinned to the PR head commit; after merge use the threepipe.org path /home/copper.glb.",
+     "size": 415452
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/copper.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-olive",
+   "label": "Olive tree",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    }
+   ],
+   "source_url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/olive.glb",
+   "tags": [
+    "tree",
+    "plant",
+    "pot"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "Apache-2.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/53d1761edc2be8450bd30e046926b4dc961175d8/website/.vitepress/theme/home/ASSETS.md",
+       "says": "All models and their previews are original work for this page."
+      },
+      {
+       "url": "https://github.com/repalash/threepipe/blob/master/LICENSE",
+       "says": "repo licence Apache-2.0 (GitHub API)"
+      }
+     ],
+     "note": "the task brief says MIT as the owner's work; the repo they ship in is Apache-2.0: decide which one the rows carry. Made on branch codex/threepipe-interactive-home (presumably an OpenAI Codex agent for repalash): if so add Codex as a tool author (not stated in ASSETS.md). owner's decision 2026-12-25: MIT for all his works"
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "copy",
+     "notes": "PR #436 (open, head 53d1761ed): website/public/home/olive.glb. Blender export. Not merged: the raw URL is pinned to the PR head commit; after merge use the threepipe.org path /home/olive.glb.",
+     "size": 298416
+    }
+   },
+   "url": "https://raw.githubusercontent.com/repalash/threepipe/53d1761edc2be8450bd30e046926b4dc961175d8/website/public/home/olive.glb"
+  }
+ ]
+}

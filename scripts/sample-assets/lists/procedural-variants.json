@@ -1,14 +1,26 @@
 {
- "about": "Curated recipes of threepipe's procedural models (variants/props.json, scripts/sample-assets/bake-variants.mjs): each a row of its own, variant_of its generator's row, its GLB levels baked from the generator module with the recipe (as the gallery exports a prop: plain materials), the module pinned for RuntimeGeneratorPlugin with the recipe's parameters. Licence and credit as the generators: CC BY 4.0, threepipe. Source threepipe; files and previews in the folder models.",
+ "about": "Curated recipes of threepipe's procedural models (variants/props.json, scripts/sample-assets/bake-variants.mjs): each a row of its own, variant_of its generator's row, its GLB levels baked from the generator module with the recipe (as the gallery exports a prop: plain materials), the module pinned for RuntimeGeneratorPlugin with the recipe's parameters. Licence and credit as the generators: MIT (Palash's works, 2026-12-25; CC BY 4.0 before), threepipe. Source threepipe; files and previews in the folder models.",
  "tag": "procedural",
  "assets": [
   {
    "manifest": "https://files.threepipe.org/a/59954d46e8c7e26c/manifest.json",
-   "license": "CC-BY-4.0",
-   "authors": ["threepipe"],
+   "license": "MIT",
+   "authors": [
+    "threepipe"
+   ],
    "generators": {
     "base": "https://files.threepipe.org/a/3b718d36386fb195/",
     "prefix": "model-"
+   },
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: MIT for all his works; was CC-BY-4.0"
+    }
    }
   }
  ],
