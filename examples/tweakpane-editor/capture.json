@@ -1,0 +1,6 @@
+{
+  "note": "The editor with a model (?m=), at a desktop size.",
+  "viewport": [1280, 720],
+  "query": "?m=https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf",
+  "ui": true
+}

@@ -1,0 +1,4 @@
+{
+  "ui": {"show": [".example-card"]},
+  "video": {"orbit": false, "seconds": 10}
+}

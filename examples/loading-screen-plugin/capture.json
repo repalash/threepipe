@@ -1,0 +1,5 @@
+{
+  "note": "The loading screen is the example: the video loads the model again.",
+  "steps": [{"eval": "viewer.load(\"https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf?again=1\", {disposeSceneObjects: true})"}, {"wait": 0.4}, {"still": {"converge": 0}}, {"wait": 4}],
+  "video": {"orbit": false, "seconds": 7, "steps": [{"wait": 0.3}, {"eval": "viewer.load(\"https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf?again=2\", {disposeSceneObjects: true})"}, {"wait": 6.7}]}
+}

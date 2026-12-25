@@ -1,0 +1,5 @@
+{
+  "note": "The video presses Play and the cups shuffle.",
+  "ui": {"show": [".example-card"]},
+  "video": {"orbit": false, "seconds": 10, "steps": [{"wait": 0.5}, {"click": "Play"}, {"wait": 9.5}]}
+}

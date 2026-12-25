@@ -1,0 +1,9 @@
+{
+  "note": "The card's buttons animate the cube: the video clicks each.",
+  "ui": {"show": [".example-card"]},
+  "steps": [{"click": "Rotate +90deg"}, {"wait": 1}, {"still": true}],
+  "video": {"orbit": false, "seconds": 9, "steps": [
+    {"wait": 0.5}, {"click": "Move Up/Down"}, {"wait": 1.5}, {"click": "Rotate +90deg"}, {"wait": 1.5},
+    {"click": "Change Color"}, {"wait": 1.5}, {"click": "Move Up/Down"}, {"click": "Rotate +90deg"}, {"wait": 1.5}, {"click": "Change Color"}, {"wait": 1.5}
+  ]}
+}

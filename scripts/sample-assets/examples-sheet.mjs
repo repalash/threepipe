@@ -22,7 +22,9 @@ const {values: args} = parseArgs({options: {
     ffmpeg: {type: 'string', default: 'ffmpeg'},
 }})
 const FILES = 'https://files.threepipe.org'
-const catalog = JSON.parse(fs.readFileSync(path.join(args.out, 'catalog.json'), 'utf8'))
+// the examples' rows as the list has them (catalog.json may not be written yet: a render still running)
+const catalog = {rows: JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'lists/examples.json'), 'utf8')).assets
+    .map(a => ({...a, previews: `p/samples/${a.source}/${a.name}`}))}
 const only = args.only?.split(',').map(s => s.trim()).map(s => s.startsWith('example-') ? s : `example-${s}`)
 const sheet = path.join(args.out, 'sheet')
 fs.mkdirSync(path.join(sheet, 'frames'), {recursive: true})

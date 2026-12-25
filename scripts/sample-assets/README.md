@@ -141,6 +141,35 @@ with Blender and are in the samples bucket under `blender/` (uploaded before 202
 - `blend-zstd.py` compresses a `.blend` the way Blender saves a compressed file (zstd with a seek table), and checks
   that it decompresses to the same bytes. Run it with the Python inside Blender, which has `zstandard`.
 
+### The threepipe examples (`lists/examples.json`, `npm run assets -- render-examples`)
+
+Every example in `examples/` (a folder with an `index.html`; the `_` folders are the repo's tools) is a `page` row,
+`threepipe/example-<folder>`: its page on threepipe.org (the released build), its source on GitHub (`source_url`), tags
+`example`, its category in examples/index.html and the plugins it shows, Apache-2.0, the authors from the folder's git
+history. Its own script makes the rows (the list has `builder`, so `assets -- catalog` leaves it out):
+
+1. `npm run assets -- examples-list` writes `lists/examples.json` from the index and the folders, and asks threepipe.org
+   for each page: one that doesn't answer 200 (not released yet) is `broken` with the reason.
+2. `npm run assets -- render-examples --out <out> [--only a,b]` opens each page in the GPU browser (as `render` does;
+   `--browser launch --allow-software --scale 1` here on SwiftShader, for the recipes only) and writes its previews to
+   `<out>/p/samples/threepipe/example-<folder>/`: the still at 1600 × 900 (`thumb-1600x900.webp`, the page at 800 × 450
+   twice the pixels), its middle square at 512 and 1024 (`thumb-512.webp`, `thumb-1024.webp`), and a 16:9 video at 512
+   and 1024 wide (`video-512.mp4`, `video-1024.mp4`). It writes `<out>/catalog.json` with the rows, and their `uses`
+   links: the catalog's assets the page loaded, by their URL (or, for a copy in our buckets, by name). A page not
+   released yet is rendered from dev.threepipe.org.
+   - **The video is frame-exact**: `capture-clock.js` (an init script) stops the page's clock for the recording and
+     steps it by 1/30 s per frame (`requestAnimationFrame`, `performance.now`, `Date.now`: three.js' Clock, the viewer's
+     timeline, Popmotion and an example's own loop follow it), so it is smooth however slow a frame is to capture.
+   - **The recipe** of an example, `examples/<folder>/capture.json` (the options are in the script's header): its
+     viewport, a query for its URL, which UI it shows, the steps before the still (click a label, drag or tap in the
+     canvas, keys, type, upload or drop a file, scroll, wait for an event or a selector, set the camera, run a line in the
+     page) and the video's steps. Without one: ready (the e2e's `_testFinish`), the UI panels hidden, the still once the
+     progressive render has converged, and 8 s of the camera swinging 20° each way around its target (a loop).
+3. `npm run assets -- examples-sheet --out <out> [--local]` makes a contact sheet to look at every still and video:
+   `<out>/sheet/index.html` (with what each render found: ready or timed out, page errors, the assets it loaded) and the
+   same as images (`sheet-NN.jpg`).
+4. `npm run assets -- upload --out <out> --previews-only --apply`, then `assets -- insert --out <out> --remote --apply`.
+
 ### Microsoft Rocketbox (`npm run assets -- rocketbox`, `rocketbox/`)
 
 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, archived in 2022): its 115 avatars and 25

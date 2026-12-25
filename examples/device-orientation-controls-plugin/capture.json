@@ -1,0 +1,5 @@
+{
+  "note": "Needs a phone's orientation sensor: the preview is its start screen, with the camera turning as the default video.",
+  "tags": ["needs-device"],
+  "ui": {"show": [".example-card"]}
+}

@@ -35,8 +35,10 @@
 //    "tags": ["needs-file"], "note": "…"}      extra tags for the row, and what the preview leaves out (metadata.capture_note)
 // Steps (in the video, `wait` and `drag` take video time):
 //   {"click": "Label"} a button, link or text with that label ({"click": {"selector": "…"}}, {"nth": 1}); {"dblclick": …}
-//   {"drag": {"from": [x, y], "to": [x, y], "seconds": 1, "button": "left"}} in the canvas, 0..1 of its size
-//   {"move": [x, y]} the pointer, in the canvas; {"wheel": [dx, dy]}
+//   {"drag": {"from": [x, y], "to": [x, y], "seconds": 1, "button": "left"}} in the canvas, 0..1 of its size; "from":
+//                                             "selected" the picked object's origin (a gizmo's centre), "by": [dx, dy]
+//   {"tap": [x, y]} a click in the canvas (0..1); {"move": [x, y]} the pointer there; {"wheel": [dx, dy]}
+//   {"scroll": {"to": 1, "seconds": 4}} the page scrolled (0 top, 1 bottom), eased, over that time
 //   {"key": "KeyW"} a press; {"key": "KeyW", "hold": 1.5} held for seconds
 //   {"type": "text", "into": "selector"}; {"upload": "URL", "into": "input[type=file]"}: a file for a file input
 //   {"drop": "URL"}: a file dropped on the canvas, as from the desktop
@@ -66,6 +68,7 @@ const {values: args} = parseArgs({options: {
     chromium: {type: 'string'}, // with launch: this executable instead of Playwright's
     'allow-software': {type: 'boolean', default: false}, // render on SwiftShader (CPU) without stopping: development only
     pw: {type: 'string', default: '/tmp/pw'}, // Playwright of the server's version: npm i --prefix /tmp/pw playwright@<version>
+    scale: {type: 'string', default: '2'}, // the deviceScaleFactor: 2 for the 1600 x 900 still; 1 on SwiftShader, for a quick look
     fps: {type: 'string', default: '30'},
     substeps: {type: 'string', default: '2'},
     seconds: {type: 'string', default: '8'}, // the default video's length
@@ -81,7 +84,7 @@ const {values: args} = parseArgs({options: {
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const LIST = path.join(import.meta.dirname, 'lists/examples.json')
 const FILES = 'https://files.threepipe.org'
-const VIEWPORT = [800, 450], SCALE = 2, STILL_WIDTH = VIEWPORT[0] * SCALE
+const VIEWPORT = [800, 450], SCALE = parseFloat(args.scale), STILL_WIDTH = VIEWPORT[0] * SCALE
 const THUMBS = [512, 1024]
 const fps = parseInt(args.fps), substeps = Math.max(1, parseInt(args.substeps))
 const sizes = args['video-sizes'].split(',').map(Number)
@@ -90,7 +93,7 @@ const CLOCK = fs.readFileSync(path.join(import.meta.dirname, 'capture-clock.js')
 
 // the UI panels the still and video leave out by default: the plugins' panels, the example's info tab, the stats
 const UI_PANELS = ['#tweakpaneUiContainer', '#tp-example-info', '#stats-js', '#RenderTargetPreviewPluginContainer', '#GeometryUVPreviewPluginContainer',
-    '#tpHierarchyContainer', '.bp5-portal', '#blueprintjs-ui-container', '.timeline-root-container', '#timeline-root']
+    '#tpHierarchyContainer', '.bp5-portal', '#blueprintjs-ui-container', '.timeline-root-container', '#timeline-root', '.example-card']
 
 // ---- the browser (as render-catalog.mjs: the server restarts when a page closes, so one tab for all) ----
 async function connect() {
@@ -177,6 +180,13 @@ async function setUi(visible, ui) {
         el.textContent = css
     }, hide.length ? `${hide.join(', ')} { display: none !important; }` : '')
 }
+/** The selected object's origin (PickingPlugin) on the canvas, 0..1 */
+const selectedOnCanvas = () => page.evaluate(() => {
+    const v = window.threeViewers?.[0], o = v?.getPlugin?.('Picking')?.getSelectedObject?.()
+    if (!o) return undefined
+    const p = o.getWorldPosition(o.position.clone()).project(v.scene.mainCamera)
+    return [(p.x + 1) / 2, (1 - p.y) / 2]
+})
 const canvasBox = async() => (await page.locator('canvas').first().boundingBox().catch(() => null)) ?? {x: 0, y: 0, width: VIEWPORT[0], height: VIEWPORT[1]}
 
 // ---- the recording ----
@@ -189,7 +199,7 @@ class Recorder {
     async frame(before) {
         if (before) await before(this.t)
         await page.evaluate(([ms, n]) => { for (let i = 0; i < n; i++) window.__capture.step(ms) }, [1000 / fps / substeps, substeps])
-        await page.screenshot({path: path.join(this.dir, `frame_${String(++this.n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92, caret: 'hide'})
+        await page.screenshot({path: path.join(this.dir, `frame_${String(++this.n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92, caret: 'hide', timeout: 120_000})
         this.t += 1 / fps
     }
     async frames(seconds, before) { for (let i = 0, n = Math.round(seconds * fps); i < n; i++) await this.frame(before) }
@@ -216,7 +226,11 @@ async function runStep(step, ctx) {
     else if (step.drag) {
         const box = await canvasBox(), d = step.drag
         const at = ([x, y]) => [box.x + x * box.width, box.y + y * box.height]
-        const [fx, fy] = at(d.from), [tx, ty] = at(d.to)
+        // from the selected object's origin on the screen (where a transform gizmo's centre is), by an offset
+        const from = d.from === 'selected' ? await selectedOnCanvas() : d.from
+        if (!from) throw new Error('drag from the selected object: nothing is selected')
+        const to = d.to ?? [from[0] + d.by[0], from[1] + d.by[1]]
+        const [fx, fy] = at(from), [tx, ty] = at(to)
         await page.mouse.move(fx, fy)
         await page.mouse.down({button: d.button ?? 'left'})
         const n = Math.max(2, Math.round((d.seconds ?? 1) * fps))
@@ -226,10 +240,25 @@ async function runStep(step, ctx) {
             else await page.waitForTimeout(1000 / fps)
         }
         await page.mouse.up({button: d.button ?? 'left'})
+    } else if (step.tap) {
+        const box = await canvasBox()
+        await page.mouse.click(box.x + step.tap[0] * box.width, box.y + step.tap[1] * box.height, {button: step.button ?? 'left'})
     } else if (step.move) {
         const box = await canvasBox()
         await page.mouse.move(box.x + step.move[0] * box.width, box.y + step.move[1] * box.height, {steps: 5})
     } else if (step.wheel) await page.mouse.wheel(step.wheel[0], step.wheel[1])
+    else if (step.scroll) {
+        // the page scrolled to `to` (0 top .. 1 bottom) over `seconds`, a frame at a time
+        const {to = 1, seconds = 4} = step.scroll
+        const [from, max] = await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight])
+        const n = Math.max(1, Math.round(seconds * fps))
+        for (let i = 1; i <= n; i++) {
+            const k = i / n, eased = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+            await page.evaluate(y => window.scrollTo(0, y), from + (to * max - from) * eased)
+            if (rec) await rec.frame(before)
+            else await page.waitForTimeout(1000 / fps)
+        }
+    }
     else if (step.key) {
         if (!step.hold) await page.keyboard.press(step.key)
         else {
@@ -267,7 +296,7 @@ async function runStep(step, ctx) {
 /** The still: the page (UI as the recipe says) once the progressive render has converged; its files written */
 async function takeStill(dir, recipe, step) {
     await converge(typeof step?.still === 'object' && step.still.converge ? step.still.converge : parseFloat(args.converge))
-    let png = await page.screenshot({type: 'png', caret: 'hide'})
+    let png = await page.screenshot({type: 'png', caret: 'hide', timeout: 120_000})
     // a larger viewport (an editor's layout) is scaled to the still's size: 1600 px wide
     if ((await sharp(png).metadata()).width > STILL_WIDTH) png = await sharp(png).resize({width: STILL_WIDTH, kernel: 'lanczos3'}).png().toBuffer()
     const {width, height} = await sharp(png).metadata()

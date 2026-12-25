@@ -1,0 +1,5 @@
+{
+  "note": "The video launches ragdolls and throws them up.",
+  "ui": {"show": [".example-card"]},
+  "video": {"orbit": false, "seconds": 10, "steps": [{"wait": 0.5}, {"click": "Launch a ragdoll"}, {"wait": 1.5}, {"click": "Launch a ragdoll"}, {"wait": 3}, {"click": "Throw them up"}, {"wait": 5}]}
+}

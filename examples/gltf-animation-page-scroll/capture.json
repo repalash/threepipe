@@ -1,0 +1,5 @@
+{
+  "note": "The page scroll plays the animation: the video scrolls down the page and back.",
+  "ui": true,
+  "video": {"orbit": false, "seconds": 10, "steps": [{"wait": 0.5}, {"scroll": {"to": 1, "seconds": 5}}, {"wait": 0.5}, {"scroll": {"to": 0, "seconds": 3.5}}, {"wait": 0.5}]}
+}
