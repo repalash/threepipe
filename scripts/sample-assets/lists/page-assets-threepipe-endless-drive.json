@@ -184,13 +184,6 @@
      "url": "https://files.threepipe.org/p/wreck-endless/v1/pine_tree_01.lod1.glb",
      "size": 3353644,
      "label": "pine_tree_01.lod1.glb"
-    },
-    {
-     "format": "glb",
-     "variant": "pine-tree-01.bake",
-     "url": "https://files.threepipe.org/p/wreck-endless/v1/pine_tree_01.bake.glb",
-     "size": 75924068,
-     "label": "pine_tree_01.bake.glb"
     }
    ]
   },

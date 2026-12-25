@@ -293,6 +293,13 @@ async function glbUris(url) {
     return uris
 }
 
+/** Whether a URL answers 404 or 410 (a HEAD, cached) */
+async function gone(url) {
+    const file = path.join(args.cache, 'head-' + crypto.createHash('sha256').update(url).digest('hex').slice(0, 20) + '.json')
+    if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify((await fetch(url, {method: 'HEAD', headers: UA})).status))
+    return [404, 410].includes(JSON.parse(fs.readFileSync(file, 'utf8')))
+}
+
 // ---- convert ----
 
 const groups = new Map() // group → {entries: [], page, stats}
@@ -524,7 +531,9 @@ for (let r of inventory) {
     const files = (r.files?.length ? r.files : [{url: r.url, format, size: r.size}]).filter(f => f.url)
     const mainIndex = Math.max(0, files.findIndex(f => stripQuery(f.url) === stripQuery(r.url)))
     const main = files[mainIndex]
-    const others = files.filter((_, i) => i !== mainIndex)
+    // a file the inventory lists on our host that isn't there (Endless Drive's pine_tree_01.bake.glb: 404) is no file of the row
+    const others = []
+    for (const [i, f] of files.entries()) if (i !== mainIndex && !(f.url.startsWith(FILES + '/') && await gone(f.url))) others.push(f)
     const dirOf = u => stripQuery(u).replace(/[^/]*$/, '')
     const hold = r.copy_allowed && !isPacked(r) // a custom format we may hold is copied too (wip); a packed or sealed file never
 
