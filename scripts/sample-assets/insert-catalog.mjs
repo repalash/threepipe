@@ -18,6 +18,8 @@
 // Rerun after a change: a row with the same source and name is updated (its id and created stay), its files, tags, parts
 // and outgoing links replaced. A request that fails writes none of its assets and links (one D1 batch), a link to an
 // asset that isn't written fails its request, and the run lists what is left to rerun.
+// A link row's page (kind link: a store, a forum, a vendor's site) that answers 401, 403 or 429 to the HEAD (a bot wall) is
+// counted as there: people open it, no app loads it; files and previews are never let off.
 // --purge: purges the catalog's cached responses at the edge once at the end (the edge cache's endpoint).
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
 import fs from 'node:fs'
@@ -46,6 +48,7 @@ const catalog = JSON.parse(fs.readFileSync(path.join(args.out, 'catalog.json'), 
 const problems = []
 const assets = []
 const urls = [] // [asset, url]: every file, preview and thumbnail of the set
+const pages = new Set() // the link rows' pages (their url and default file)
 const seen = new Set()
 for (const row of catalog.rows) {
     const {id: key, asset, problems: p} = toAsset(row)
@@ -58,6 +61,9 @@ for (const row of catalog.rows) {
     // a linked row's files are where they are already (not in --out): checked with --remote only
     const files = [asset.url, ...asset.files.flatMap(f => [f.url, ...Object.values(f.map_urls ?? {})])]
     for (const u of files) if (u) urls.push([key, u, !!row.linked])
+    // a link's page (a store, a forum, a vendor's site) is opened by people, not loaded by an app: one that refuses scripts
+    // (401, 403, 429: a bot wall) is there; only a page that is gone (404, 410) or doesn't answer is a problem
+    if (asset.kind === 'link') pages.add(asset.url)
     for (const u of [asset.thumb_url, asset.video_url, ...['screenshots', 'videos', 'thumbnails'].flatMap(k => Array.isArray(m[k]) ? m[k] : []).map(s => s?.url),
         ...asset.parts.map(x => x.thumb_url)]) if (u) urls.push([key, u, false])
 }
@@ -124,6 +130,10 @@ if (args.remote) {
     }
     console.log(`checked ${local} files of ours in ${args.out} (others' URLs: --remote), ${missing.size} missing`)
 }
+const REFUSED = new Set([401, 403, 429])
+const refused = [...missing].filter(([url, answer]) => pages.has(url) && REFUSED.has(answer))
+for (const [url] of refused) missing.delete(url)
+if (refused.length) console.log(`${refused.length} link pages refuse scripts (${[...new Set(refused.map(([u]) => new URL(u).hostname))].join(', ')}): there for people, not counted as missing`)
 for (const [key, url] of urls) if (missing.has(url)) problems.push(`${key}: ${url} answers ${missing.get(url)}`)
 
 const count = (list, f) => list.reduce((m, x) => { const k = String(f(x)); m[k] = (m[k] ?? 0) + 1; return m }, {})
