@@ -58,6 +58,11 @@ varying vec3 vWeatherWorld;
 const VERTEX = /* glsl */`
 vWeather = weather;
 vec4 weatherWorld = vec4(transformed, 1.0);
+// in three's order (project_vertex): a BatchedMesh's piece matrix, then an InstancedMesh's (batchingMatrix is declared
+// by batching_vertex at the top of main)
+#ifdef USE_BATCHING
+weatherWorld = batchingMatrix * weatherWorld;
+#endif
 #ifdef USE_INSTANCING
 weatherWorld = instanceMatrix * weatherWorld;
 #endif
@@ -152,7 +157,7 @@ export function weatherExtension(THREE: WeatherNamespace, data: GrammarWeatherDa
             shader.vertexShader = after(shader.vertexShader, WEATHER_SHADER.vertexAfter, VERTEX)
             shader.fragmentShader = after(after(shader.fragmentShader, WEATHER_SHADER.colorAfter, FRAGMENT_COLOR), WEATHER_SHADER.roughnessAfter, FRAGMENT_ROUGHNESS)
         },
-        computeCacheKey: 'grammar-weather-1',
+        computeCacheKey: 'grammar-weather-2',
         isCompatible: (m: Material) => (m as {isMeshStandardMaterial?: boolean}).isMeshStandardMaterial === true,
     } as MaterialExtension
 }
