@@ -292,6 +292,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         this._isHidden = false
         this._showMainDiv()
         this._mainDiv.style.display = 'flex'
+        this._start()
     }
 
     protected _showMainDiv() {
@@ -395,6 +396,9 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     private _loader?: LoadingScreenLoader
     private _loaderHTML = ''
     private _stopLoader?: () => void
+    private _start() {
+        if (!this._isHidden && !this._stopLoader) this._stopLoader = this._loader?.start?.(this.loadingElement, this)
+    }
     private _stop() {
         this._stopLoader?.()
         this._stopLoader = undefined
@@ -420,7 +424,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         }
         this._mainDiv.style.setProperty('--loading-progress', this._progress.toFixed(4))
         loader.update?.(this.loadingElement, this._progress)
-        if (!this._isHidden && !this._stopLoader) this._stopLoader = loader.start?.(this.loadingElement, this)
+        this._start()
     }
 
     protected _updateMainDiv(processState: Map<string, {state: string, progress?: number|undefined}>, updateVisibility = true) {

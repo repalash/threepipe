@@ -299,7 +299,8 @@ describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
         p._isHidden = true
         p.loader = 'Mine'
         expect(log.length).toBe(2)
-        p._isHidden = false
+        p.show() // without an update of the files after it
+        expect(log.length).toBe(3)
         update()
         expect(log.length).toBe(3)
     })
