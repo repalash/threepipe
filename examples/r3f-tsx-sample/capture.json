@@ -1,0 +1,4 @@
+{
+  "note": "An R3F page says it is ready when the viewer mounts, before its fonts and environment load: the still waits a few seconds more.",
+  "settle": 6
+}

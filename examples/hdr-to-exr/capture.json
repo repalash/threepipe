@@ -1,0 +1,4 @@
+{
+  "note": "Its buttons download files (nothing changes in the view): the card with them stays in the still and the video.",
+  "ui": {"show": [".example-card"]}
+}

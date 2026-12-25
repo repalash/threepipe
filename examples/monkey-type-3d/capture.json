@@ -2,10 +2,10 @@
   "note": "A typing game: the video types the words it shows, a few keys a second.",
   "video": {
     "orbit": false,
-    "seconds": 10,
+    "seconds": 8,
     "steps": [
       {"wait": 0.5},
-      {"type": {"eval": "(() => { let t = \"\"; viewer.scene.traverse(o => { if (typeof o.text === \"string\" && o.text.length > t.length) t = o.text }); return t.toLowerCase() })()"}, "length": 60, "cps": 7},
+      {"type": {"eval": "(() => { let t = \"\"; viewer.scene.traverse(o => { if (typeof o.text === \"string\" && o.text.length > t.length) t = o.text }); return t.toLowerCase() })()"}, "length": 45, "cps": 7},
       {"wait": 0.5}
     ]
   }

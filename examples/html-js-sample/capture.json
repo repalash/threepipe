@@ -1,0 +1,4 @@
+{
+  "note": "The page has no ready signal (_testFinish): the still waits 8 s after it loads.",
+  "ready": {"wait": 8}
+}

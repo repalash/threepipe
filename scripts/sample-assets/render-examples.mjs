@@ -174,7 +174,8 @@ const converge = seconds => page.evaluate(async most => {
 }, seconds)
 /** The UI panels shown or hidden (recipe `ui`: hide and show lists on top of UI_PANELS) */
 async function setUi(visible, ui) {
-    const hide = [...visible ? [] : UI_PANELS.filter(s => !(ui?.show ?? []).includes(s)), ...ui?.hide ?? []]
+    // the site's own tab (the example's source and info) is never the example: hidden with the UI shown too
+    const hide = [...visible ? ['#tp-example-info'] : UI_PANELS.filter(s => !(ui?.show ?? []).includes(s)), ...ui?.hide ?? []]
     // the previews of render targets and UVs are drawn into the canvas (their elements are the frames and labels): the
     // plugins are off while hidden
     const drawn = Object.entries({'#RenderTargetPreviewPluginContainer': 'RenderTargetPreviewPlugin', '#GeometryUVPreviewPluginContainer': 'GeometryUVPreviewPlugin'})
@@ -471,7 +472,7 @@ function assetOf(url, index, byName) {
     if (m && byName.get(m[1].toLowerCase())?.includes(`poly-haven/${m[1]}`)) return `poly-haven/${m[1]}`
     m = /KhronosGroup\/glTF-Sample-(?:Models|Assets)\/[^/]+\/(?:2\.0|Models)\/([^/]+)\//.exec(url)
     if (m && byName.get(m[1].toLowerCase())?.includes(`khronos/${m[1]}`)) return `khronos/${m[1]}`
-    if (!MODEL_OR_ENV.test(url)) return undefined
+    if (!MODEL_OR_ENV.test(new URL(url).pathname)) return undefined
     const stem = decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/(\.[a-z0-9]+)+$/i, '').replace(/_\d+k$/i, '').toLowerCase()
     const named = byName.get(stem) ?? []
     if (stem.length < 4 || /^(scene|model|index|untitled|mesh)$/.test(stem) || !named.length) return undefined
@@ -566,7 +567,8 @@ for (const row of rows) {
     for (const u of marker.assets ?? []) {
         const key = assetOf(u, index, byName)
         if (key && key !== `${row.source}/${row.name}`) uses.add(key)
-        else if (!key && MODEL_OR_ENV.test(u)) unmatched.set(u, [...unmatched.get(u) ?? [], row.name])
+        // a file of its own (not a page's query, not a map's streamed tiles) the catalog doesn't have: for the report
+        else if (!key && MODEL_OR_ENV.test(new URL(u).pathname) && !/(^|\.)tile\.googleapis\.com$/.test(new URL(u).hostname)) unmatched.set(u, [...unmatched.get(u) ?? [], row.name])
     }
     for (const to of [...uses].sort()) links.push({from_asset: `${row.source}/${row.name}`, relation: 'uses', to_asset: to})
 }
