@@ -410,7 +410,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                     state:'downloading',
                     loadedBytes: e.loaded || undefined,
                     totalBytes: total && total < e.loaded ? e.loaded : e.total || undefined, // sometimes total is more than e.loaded
-                    progress: total && total > 0 && total > e.loaded ? e.loaded / total : 1,
+                    progress: total ? Math.min(e.loaded / total, 1) : undefined, // the size is not always known
                 })
             })
             if (loader.transform) res = await loader.transform(res, options)

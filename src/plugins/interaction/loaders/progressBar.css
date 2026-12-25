@@ -1,0 +1,16 @@
+.loadingScreenBar {
+    display: block;
+    width: 240px;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.loadingScreenBar::before {
+    content: "";
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: currentColor;
+    width: calc(var(--loading-progress) * 100%);
+}

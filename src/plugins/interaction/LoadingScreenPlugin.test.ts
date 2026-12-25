@@ -198,3 +198,81 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         expect(rows()).toEqual(['downloading: 2 images', 'downloading: 2 items'])
     })
 })
+
+describe('LoadingScreenPlugin loaders and progress', {timeout}, () => {
+    function setup() {
+        const p = new tp.LoadingScreenPlugin()
+        const state = new Map<string, {state: string, progress?: number}>()
+        p._viewer = {assetManager: {...viewer.assetManager, processState: state}} // changing a setting refreshes
+        const vars: Record<string, string> = {}
+        p._mainDiv.style.setProperty = (k: string, v: string) => vars[k] = v
+        return {p, state, vars, update: () => {
+            p._updateMainDiv(state, false)
+            return p.progress as number
+        }}
+    }
+
+    test('the progress is the mean of the files of the load, 1 at its end, and starts again with the next one', () => {
+        const {p, state, vars, update} = setup()
+        p.showFileNames = false // the progress does not need the list
+        expect(update()).toBe(0)
+        state.set('a.glb', {state: 'downloading', progress: 50})
+        state.set('b.glb', {state: 'downloading'})
+        expect(update()).toBe(0.25)
+        expect(vars['--loading-progress']).toBe('0.2500')
+        state.set('a.glb', {state: 'processing'})
+        expect(update()).toBe(0.5)
+        state.set('b.glb', {state: 'error'})
+        expect(update()).toBe(1)
+        state.delete('a.glb')
+        expect(update()).toBe(1)
+        state.set('c.png', {state: 'downloading', progress: 10})
+        expect(update()).toBeCloseTo(0.1)
+    })
+
+    test('addLoader adds and selects a loader, which gets the text and the progress', () => {
+        const {p, state, update} = setup()
+        const updates: number[] = []
+        const other = new tp.LoadingScreenPlugin()
+        p.loadingTextHeader = 'Go <1>'
+        p.addLoader({name: 'Mine', html: (header: string) => `<i>${header.length}</i>`, update: (e: any, v: number) => {
+            updates.push(v)
+            e.innerHTML += '!' // kept: the html is only set again when it changes
+        }})
+        expect(p.loader).toBe('Mine')
+        updates.length = 0
+        p.loadingElement.innerHTML = p._loaderHTML = ''
+        state.set('a.glb', {state: 'downloading', progress: 50})
+        update()
+        update()
+        expect(updates).toEqual([0.5, 0.5])
+        expect(p.loadingElement.innerHTML).toBe('<i>6</i>!!')
+        p.addLoader({name: 'Mine', html: 'new'}, false)
+        expect(p.spinners.filter((s: any) => s.name === 'Mine').length).toBe(1)
+        expect(other.spinners.some((s: any) => s.name === 'Mine')).toBe(false)
+    })
+
+    test('the index of an old file and an unknown name show the first loader', () => {
+        const {p, update} = setup()
+        for (const loader of [0, 'not here']) {
+            p.loader = loader
+            update()
+            expect(p.loadingElement.innerHTML).toBe('<span class="loader"></span>')
+        }
+    })
+
+    test('handwriting has a letter of the text in each span, escaped', () => {
+        const {p, update} = setup()
+        p.loader = 'Handwriting'
+        p.loadingTextHeader = 'A<b'
+        update()
+        expect([...p.loadingElement.innerHTML.matchAll(/<tspan style="--i: (\d)">(.*?)<\/tspan>/g)].map((m: any) => m[1] + m[2])).toEqual(['0A', '1&lt;', '2b'])
+    })
+
+    test('css: the list has a fixed height, so the rows do not move the logo and the loader', () => {
+        const css = readFileSync(new URL('./LoadingScreenPlugin.css', import.meta.url), 'utf8')
+        const list = rule(css, '.loadingScreenFilesElement')
+        expect(list).toMatch(/[^-]height: 4rem/)
+        expect(list).toMatch(/flex-shrink: 0/)
+    })
+})

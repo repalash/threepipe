@@ -1,0 +1,26 @@
+/* the text is the loader, so it is not shown again under it */
+#assetManagerLoadingScreenContent {
+    display: none;
+}
+.loadingScreenHandwriting {
+    display: block;
+    height: 80px;
+    max-width: 90vw;
+    overflow: visible;
+    font: 44px "Snell Roundhand", "Segoe Script", "Brush Script MT", "Dancing Script", cursive;
+    text-anchor: middle;
+}
+/* --at: 0 to 1 while the pen is on this letter, --i of --n. The outline is drawn, then it is filled. */
+.loadingScreenHandwriting tspan {
+    --at: clamp(0, var(--loading-progress) * var(--n) - var(--i), 1);
+    fill: currentColor;
+    fill-opacity: calc(var(--at) * 3 - 2);
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-dasharray: 160;
+    stroke-dashoffset: calc((1 - var(--at)) * 160);
+}
+.loadingScreenHandwriting .loadingScreenHandwritingGuide {
+    fill: currentColor;
+    fill-opacity: 0.12;
+}

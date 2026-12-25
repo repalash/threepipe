@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `LoadingScreenPlugin`: loaders that follow the progress, `Progress bar`, `Progress ring`, `Race track` and `Handwriting`, next to the spinner (still the default). `addLoader({name, html, styles, update})` adds your own: its css has the progress in `--loading-progress` (0 to 1). `progress` has it for code. `loader` is now the name of the loader; the index in older files still works. Toggle preview runs a made-up load in a loop
 - `LoadingScreenPlugin.maxFileNames` (8) and `fileKinds`: when more files load at the same time, the list has one row per kind of file with their progress (`downloading: 500 textures - 26%`, failed files in their own row) in place of a row per file, which pushed the logo and the text off the screen in scenes with many textures. The kind is from the mime type of the importer of the file. A smaller load is listed by name as before
 - `ILoader.noRootPath`: a loader whose results are made rather than read from the file (RuntimeGeneratorPlugin's) has the importer keep no `rootPath` for them, so they are saved with their own data, not as a reference to that URL
 - `IRenderTarget.dispose(untrack?)`: the parameter is in the types and documented. `dispose(true)` also untracks the target, the same as `renderManager.disposeTarget(target)`; `dispose()` keeps it tracked, as three.js calls it on each resize
@@ -61,6 +62,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `LoadingScreenPlugin`: the logo, the loader and the text stay in place when the number of files in the list changes
+- `AssetImporter`: the `progress` of an `importFile` event is `undefined` when the size of the download is not known. It was 1, so a file that had just started showed 100%
 - `AssetImporter`: an imported file is reported `done` (the `importFile` event, `AssetManager.processState`) when its loader is done, not when its download ends; between them its state is `processing`. The loading screen went away while a GLB with many embedded textures was still decoded, before the model showed
 - `ShaderMaterial2.setValues` passes `allowInvalidType`, `clearCurrentUserData` and `time` on, as the other materials do: it dropped them, so copying another material's values cleared its userData
 - OBJ: an object with faces and `l` (or `p`) statements loads its faces as a `Mesh` with its lines as `LineSegments` (`Points`) next to it. three.js's OBJLoader (and `OBJLoader2`) made the whole object a line object, so its faces drew as lines: a Blender OBJ with one loose edge drew nothing (Quaternius's low-poly furniture). An object of only lines or points loads as before

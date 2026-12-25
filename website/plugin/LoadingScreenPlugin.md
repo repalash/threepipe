@@ -56,4 +56,35 @@ loadingScreen.fileKinds.image = 'images'
 loadingScreen.fileKinds['model/b3dm'] = 'tiles'
 ```
 
+## Loaders
+
+`loader` is the name of the animation over the text: `Spinner 1` (the default), `Progress bar`, `Progress ring`, `Race track` (a car drives a lap) or `Handwriting` (writes the loading text). In the UI, pick one in the Loader dropdown and press Toggle preview to see it run with a made-up load.
+
+```typescript
+loadingScreen.loader = 'Race track'
+```
+
+Add your own with `addLoader`: html, and css that follows `--loading-progress`, which goes from 0 to 1 and is already smoothed. The css is only on the page while the loader is selected, so it can also restyle the rest of the loading screen.
+
+```typescript
+loadingScreen.addLoader({
+    name: 'Filling text',
+    html: '<div class="filling-text">MY GAME</div>',
+    styles: `.filling-text {
+        font: 900 64px/0.75 system-ui, sans-serif;
+        color: transparent;
+        background: linear-gradient(to top, #1b6cff calc(var(--loading-progress) * 100%), #8884 0) text;
+    }`,
+})
+```
+
+Some css to start from:
+
+- A line that is drawn: an svg `<path pathLength="1">` with `stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--loading-progress))`
+- Something that moves along a path: `offset-path: path('…'); offset-distance: calc(var(--loading-progress) * 100%)`
+
+For what css cannot do, `update(element, progress)` is called on every change. `html` can also be a function that gets the loading text. `loadingScreen.progress` has the same value for code outside the loader, on each `processStateUpdate` event of `viewer.assetManager`.
+
+The progress is the mean of the files of the load, each counted the same whatever its size. It can go back when a file brings more files, like a glTF file and its textures. For a loading screen that shares nothing with this one, extend the base class.
+
 See also the base class [AAssetManagerProcessStatePlugin](./AAssetManagerProcessStatePlugin) to write a custom loading plugin.

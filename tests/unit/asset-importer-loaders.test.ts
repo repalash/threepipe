@@ -169,4 +169,20 @@ describe('AssetImporter loaders', () => {
         expect(events).not.toContain('https://example.com/a.slow done')
         log.mockRestore()
     })
+
+    it('the download progress is unknown when the size is, not 100%', async() => {
+        const send = [{loaded: 5, total: 0, lengthComputable: false}, {loaded: 5, total: 10, lengthComputable: true}, {loaded: 12, total: 10, lengthComputable: true}]
+        class ProgressLoader extends Loader {
+            async loadAsync(_: string, onProgress?: (e: any) => void) {
+                send.forEach(e => onProgress?.(e))
+                return new Texture()
+            }
+        }
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(ProgressLoader, ['prog'], [], false))
+        const progress: any[] = []
+        importer.addEventListener('importFile', e => e.loadedBytes && progress.push(e.progress))
+        await importer.importSingle('https://example.com/a.prog')
+        expect(progress).toEqual([undefined, 0.5, 1])
+    })
 })

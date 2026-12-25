@@ -1,6 +1,6 @@
 import {createDiv, createStyles, escapeHtml, getOrCall, onChange, parseFileExtension, serialize, timeout} from 'ts-browser-helpers'
 import styles from './LoadingScreenPlugin.css?inline'
-import spinner1 from './loaders/spinner1.css?inline'
+import {LoadingScreenLoader, loadingScreenLoaders} from './loaders'
 import {uiButton, uiDropdown, uiFolderContainer, uiInput, uiSlider, uiToggle} from 'uiconfig.js'
 import {AAssetManagerProcessStatePlugin} from '../base/AAssetManagerProcessStatePlugin'
 import {ThreeViewer} from '../../viewer'
@@ -20,17 +20,40 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     styles = styles
 
-    spinners = [{
-        styles: spinner1,
-        html: '<span class="loader"></span>',
-    }]
+    /**
+     * The loaders to choose from with {@link loader}. Add one with {@link addLoader}.
+     */
+    spinners: LoadingScreenLoader[] = [...loadingScreenLoaders]
+
+    /**
+     * Add a loader, or replace the one with the same name, and show it.
+     *
+     * ```typescript
+     * loadingScreen.addLoader({
+     *     name: 'Rocket',
+     *     html: '<div class="rocket">🚀</div>',
+     *     styles: '.rocket { transform: translateY(calc(var(--loading-progress) * -100px)) }',
+     * })
+     * ```
+     */
+    addLoader(loader: LoadingScreenLoader, select = true) {
+        this.spinners = [...this.spinners.filter(s => s.name !== loader.name), loader]
+        if (select) this.loader = loader.name
+        this.uiConfig?.uiRefresh?.(true, 'postFrame')
+        this.refresh()
+    }
+
     refresh() {
         if (!this._viewer) return
         this._updateMainDiv(this._isPreviewing ? this._previewState : this._viewer.assetManager.processState, false)
     }
 
-    @uiDropdown('Loader', ['Spinner 1'].map((v, i) => ({value: i, label: v})))
-    @serialize() loader = 0
+    /**
+     * The name of the loader, one of {@link spinners}. (Files saved before 0.8.0 have its index.)
+     */
+    @uiDropdown('Loader', undefined, (that: LoadingScreenPlugin) => ({children: () => that.spinners.map(s => ({label: s.name, value: s.name}))}))
+    @onChange(LoadingScreenPlugin.prototype.refresh)
+    @serialize() loader: string | number = 'Spinner 1'
 
     @uiInput('Loading text header')
     @onChange(LoadingScreenPlugin.prototype.refresh)
@@ -120,17 +143,34 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     @serialize() logoImage = LoadingScreenPlugin.LS_DEFAULT_LOGO
 
     private _isPreviewing = false
-    private _previewState = new Map([['file.glb', {state: 'downloading', progress: 50}], ['environment.hdr', {state: 'adding'}]])
+    private _previewState = new Map<string, {state: string, progress?: number}>()
+    private _previewTimer?: ReturnType<typeof setInterval>
 
+    /**
+     * Show the loading screen with a made-up load that runs in a loop, to try the settings and the loaders.
+     */
     @uiButton('Toggle preview')
     togglePreview() {
         this.maximize()
         this._isPreviewing = !this._isPreviewing
-        this.refresh()
-        if (this._isPreviewing)
+        clearInterval(this._previewTimer)
+        if (this._isPreviewing) {
+            let progress = 0
+            const step = () => {
+                // stays a moment at the end, then starts again
+                progress = progress >= 120 ? 0 : progress + 2
+                this._previewState = progress ? this._previewState : new Map()
+                this._previewState.set('environment.hdr', {state: progress < 50 ? 'downloading' : 'processing', progress: Math.min(progress * 2, 100)})
+                this._previewState.set('file.glb', {state: progress < 100 ? 'downloading' : 'processing', progress: Math.min(progress, 100)})
+                this.refresh()
+            }
+            step()
+            this._previewTimer = setInterval(step, 100)
             this.show()
-        else
+        } else {
+            this.refresh()
             this.hideWithDelay()
+        }
     }
 
     loadingElement = createDiv({classList: ['loadingScreenLoadingElement'], addToBody: false})
@@ -213,9 +253,19 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     // The files of the current load and their kind. A file leaves the process state when it is done, so the size and the
     // progress of a group need the files seen so far.
-    private _batch = {state: undefined as unknown, files: new Map<string, string>(), grouped: false, idleSince: 0}
+    private _batch = {state: undefined as unknown, files: new Map<string, string>(), run: new Set<string>(), grouped: false, idleSince: 0}
 
-    private _updateBatch(processState: Map<string, {state: string}>) {
+    private _progress = 0
+    /**
+     * The progress of the current load, 0 to 1: the mean of its files, each counted the same. It is 1 when nothing is left
+     * to load, and starts again with the next file. It can go back when a file brings more files (a glTF and its textures).
+     * The css of the loading screen has it in `--loading-progress`.
+     */
+    get progress() {
+        return this._progress
+    }
+
+    private _updateBatch(processState: Map<string, {state: string, progress?: number|undefined}>) {
         const loading = [...processState].filter(([_, v]) => v.state !== 'error')
         const batch = this._batch
         // A load can have short gaps, for example between a glTF file and its textures. A longer one starts a new batch.
@@ -223,18 +273,25 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         if (batch.state !== processState || ended) {
             batch.state = processState
             batch.files.clear()
+            batch.run.clear()
             batch.grouped = false
         }
+        if (batch.idleSince && loading.length > 0) batch.run.clear()
         batch.idleSince = loading.length > 0 ? 0 : batch.idleSince || Date.now()
-        for (const [path] of loading) if (!batch.files.has(path)) batch.files.set(path, this._fileKind(path))
+        for (const [path] of loading) {
+            if (!batch.files.has(path)) batch.files.set(path, this._fileKind(path))
+            batch.run.add(path)
+        }
+        // done and failed files count as 1, a file that is downloaded and still processed too
+        const left = loading.reduce((sum, [_, v]) => sum + (v.state === 'processing' ? 0 : 1 - (v.progress || 0) / 100), 0)
+        this._progress = batch.run.size ? 1 - left / batch.run.size : 0
         // stays grouped until the batch ends, so the list does not change its layout for the last files
         if (processState.size > this.maxFileNames) batch.grouped = true
-        return batch
     }
 
     /** The rows of the file list: one per file, or one per kind of file when there are more than {@link maxFileNames}. */
     protected _getFileRows(processState: Map<string, {state: string, progress?: number|undefined}>): FileRow[] {
-        const batch = this._updateBatch(processState)
+        const batch = this._batch
         const row = (path: string, v = {state: 'done', progress: 100} as Omit<FileRow, 'name'>) => ({...v, name: (path || '').split('/').pop() || ''})
         if (!batch.grouped) return [...processState].map(([path, v]) => row(path, v))
 
@@ -260,6 +317,21 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         })
     }
 
+    private _loader?: LoadingScreenLoader
+    private _loaderHTML = ''
+    protected _updateLoader(text: string) {
+        const loader = this.spinners.find(s => s.name === this.loader) ?? this.spinners[this.loader as number] ?? this.spinners[0]
+        if (loader !== this._loader) {
+            this._loader = loader
+            if (this.stylesheetLoader) this.stylesheetLoader.textContent = loader.styles ?? ''
+        }
+        // compared with the html that was set: update() can change the element
+        const html = typeof loader.html === 'function' ? loader.html(text) : loader.html
+        if (html !== this._loaderHTML) this.loadingElement.innerHTML = this._loaderHTML = html
+        this._mainDiv.style.setProperty('--loading-progress', this._progress.toFixed(4))
+        loader.update?.(this.loadingElement, this._progress)
+    }
+
     protected _updateMainDiv(processState: Map<string, {state: string, progress?: number|undefined}>, updateVisibility = true) {
         if (!this._viewer) return
         if (!this._contentDiv) return
@@ -267,6 +339,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             this._mainDiv.style.display = 'none'
             return
         }
+        this._updateBatch(processState)
         if (this.showFileNames) {
             let text = ''
             // One element per row: on a narrow screen the name is truncated with an ellipsis, and the state and progress stay visible (see the css)
@@ -282,12 +355,10 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             this._setHTML(this.filesElement, '')
         }
         const errors = [...processState.values()].filter(v => v.state === 'error')
-        if (errors.length > 0 && errors.length === processState.size && !this.hideOnOnlyErrors) {
-            this._setHTML(this._contentDiv, escapeHtml(this.errorTextHeader))
-        } else {
-            this._setHTML(this._contentDiv, escapeHtml(this.loadingTextHeader))
-        }
-        this._setHTML(this.loadingElement, this.spinners[this.loader].html)
+        const onlyErrors = errors.length > 0 && errors.length === processState.size && !this.hideOnOnlyErrors
+        const header = onlyErrors ? this.errorTextHeader : this.loadingTextHeader
+        this._setHTML(this._contentDiv, escapeHtml(header))
+        this._updateLoader(header)
         this._mainDiv.style.setProperty('--b-opacity', this.backgroundOpacity.toString())
         this._mainDiv.style.setProperty('--b-background', this.background)
         this._mainDiv.style.setProperty('--b-blur', this.backgroundBlur + 'px')
@@ -313,6 +384,10 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             return true
         }
         return false
+    }
+
+    protected _onProcessStateUpdate() {
+        if (!this._isPreviewing) super._onProcessStateUpdate()
     }
 
     // disables showOnSceneEmpty
@@ -341,19 +416,22 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     }
 
     stylesheet?: HTMLStyleElement
-    stylesheetLoader?: HTMLStyleElement[]
+    stylesheetLoader?: HTMLStyleElement
     onAdded(viewer: ThreeViewer) {
         this.stylesheet = createStyles(this.styles, viewer.container)
-        this.stylesheetLoader = this.spinners.map(s => createStyles(s.styles, viewer.container))
+        this._loader = undefined
+        this.stylesheetLoader = createStyles('', viewer.container) // of the selected loader, see _updateLoader
 
         viewer.scene.addEventListener('sceneUpdate', this._sceneUpdate)
         super.onAdded(viewer)
     }
     onRemove(viewer: ThreeViewer) {
         viewer.scene.removeEventListener('sceneUpdate', this._sceneUpdate)
+        clearInterval(this._previewTimer)
+        this._isPreviewing = false
         this.stylesheet?.remove()
         this.stylesheet = undefined
-        this.stylesheetLoader?.forEach(s => s.remove())
+        this.stylesheetLoader?.remove()
         this.stylesheetLoader = undefined
         return super.onRemove(viewer)
     }
