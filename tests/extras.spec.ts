@@ -144,6 +144,7 @@ test('perf-panel-plugin', async({page}) => expect(page).toHaveTitle('Perf Panel 
 test('material-preview', async({page}) => expect(page).toHaveTitle('Material Preview'))
 test('material-preview-inspector', async({page}) => expect(page).toHaveTitle('Material Preview Inspector'))
 test('material-preview-lab', async({page}) => expect(page).toHaveTitle('Material Preview Lab'))
+test('shader-forms', async({page}) => expect(page).toHaveTitle('Shader Forms — Material playground'))
 test('marigold-relight', async({page}) => expect(page).toHaveTitle('Marigold Relight'))
 test('pivot-controls-plugin', async({page}) => expect(page).toHaveTitle('Pivot Controls Plugin'))
 test('pivot-edit-plugin', async({page}) => expect(page).toHaveTitle('Pivot Edit Plugin'))

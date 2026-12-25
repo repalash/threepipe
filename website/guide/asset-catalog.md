@@ -39,6 +39,8 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `texture` | the image | jpg, png, webp, ... |
   | `page` | something you open and use on the web, in a frame, with a link to open it (a game, a demo, an app, a tool, a gallery; tags say which). A site that refuses a frame (`metadata.frame: false`) shows its still and video | html, md |
   | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
+  | `image` | the picture, large and zoomable; a sequence (render frames) plays and scrubs | png, jpg, webp, avif, gif, svg |
+  | `file` | what a browser shows of it (text, markdown and code as text, a PDF, video and audio), its Download button and its stable link | any (its extension) |
   | `link` | something you read, watch or download elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo, docs, a tool, a dataset, an asset pack): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`, `type` one of those) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
@@ -85,7 +87,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation` or `link` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image` or `file` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -335,7 +337,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/parts?kind=texture&role=norm
 Each item has the part's fields with its `asset` (the key), and the asset's `asset_label`, `asset_kind`, `license`,
 `commercial` and `attribution`: the licence of a texture is its model's.
 
-## Environments, materials, procedural assets and animations
+## Environments, materials, procedural assets, animations, images and files
 
 - **Environments** (`kind=environment`, the HDRIs): `url` is a 2k HDR (Poly Haven), or ambientCG's single EXR of
   1536 × 768 (its downloads are zips: every one is in `files`, `format: 'zip'`, `load_as: 'acgzip'`, with its 6144 ×
@@ -378,6 +380,17 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   viewer.scene.addObject(model)
   viewer.getPlugin(GLTFAnimationPlugin).playAnimation()
   ```
+- **Images** (`kind=image`): a picture shown as itself (concept art, a UI concept, a reference sheet, a render), in a
+  browser image format: `png`, `jpg`, `webp`, `avif`, `gif` or `svg` (an HDR or EXR is an environment, a KTX2 a texture).
+  `metadata.width` and `height` are its size; more files are other sizes of it. A **sequence** (render frames) is one
+  image with `metadata.frames: {count, fps}`: its `files` are the frames in order (up to 1,000), the first the default
+  (`url` and the stable link give it). Load one as a texture with `viewer.load(asset.url)`, a sequence's frames with
+  `…/assets/<source>/<name>/files`.
+- **Files** (`kind=file`): anything else, to download: code, docs, data, zips, video, audio. Its `format` is the
+  extension of its url; `metadata.view` says how a browser shows it, set by the catalog from the format: `text` (code,
+  data and html as text, never run), `markdown`, `pdf`, `video`, `audio`, or `download` (a browser can't show it: a zip,
+  a `.blend`). Download it from its `url`, or by its stable link `https://cloud.threepipe.org/api/v1/assets/<source>/<name>`.
+  The formats and views are listed in `scripts/sample-assets/kind-files.mjs`.
 - **Microsoft Rocketbox** (`source=microsoft-rocketbox`, MIT): 115 avatars and 25 animals (`kind=model`, tags `avatar`,
   `animal`) and 471 animations made on the avatars' two Biped rigs (tags `rig:rocketbox-female`, `rig:rocketbox-male`,
   on the clips and on the avatars that play them: `kind=animation&tag=rig:rocketbox-female` and

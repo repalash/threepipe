@@ -112,7 +112,7 @@ Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any 
 
 ## What is uploaded (staff)
 
-People browse the files host on ${api}/files. \`GET ${api}/api/v1/folders\` lists every \`s\`, \`p\` and \`b\` folder, the newest first (\`?prefix=a\`: the \`a\` files and folders, in pages: \`&after=<next>\`), \`GET ${api}/api/v1/folders/summary/<prefix>/<folder>\` says what is in one (files, size, kinds, the file to open, a picture), \`GET ${api}/api/v1/folders/list/<prefix>/<folder>\` lists its files.
+People browse the files host on ${api}/files. \`GET ${api}/api/v1/folders\` lists the \`s\`, \`p\` and \`b\` folders, the newest first, 500 a page: one answer is not the whole list, so ask again with \`?after=<next>\` until \`next\` is \`null\` (\`?prefix=a\`: the \`a\` files and folders, in pages the same way: \`&after=<next>\`), \`GET ${api}/api/v1/folders/summary/<prefix>/<folder>\` says what is in one (files, size, kinds, the file to open, a picture), \`GET ${api}/api/v1/folders/list/<prefix>/<folder>\` lists its files.
 
 ## Drive
 
@@ -127,7 +127,7 @@ Your own files, private unless you share them (quota). Each upload is an **item*
 
 ## Sample assets
 
-Free 3D models, environments, materials and more, each with its licence and credit (no key needed; browse them at ${api}/catalog).
+Free 3D models, environments, materials, images, files and more, each with its licence and credit (no key needed; browse them at ${api}/catalog).
 Find them with \`GET ${api}/api/v1/catalog/assets?kind=model&tag=style:gothic&q=chair\` (the tags and facets in use: \`GET ${api}/api/v1/catalog/tags\`), one with \`GET ${api}/api/v1/catalog/assets/<source>/<name>\`, and load a file by its stable link \`${api}/api/v1/assets/<source>/<name>\` (\`?format=&variant=&res=&lod=\`). Check \`license\` before using one in public work. Guide: https://threepipe.org/guide/asset-catalog.html
 `
 }
