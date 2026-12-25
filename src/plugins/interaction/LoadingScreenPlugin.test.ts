@@ -4,7 +4,7 @@
  * row on one line, truncates only the name and keeps the list inside the screen. The rendered layout at phone and
  * desktop widths was checked in a browser.
  */
-import {afterAll, beforeAll, describe, expect, test} from 'vitest'
+import {afterAll, beforeAll, describe, expect, test, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
 
 let tp: any
@@ -40,11 +40,20 @@ const files = new Map<string, {state: string, progress?: number}>([
     ['a&b.png', {state: 'adding'}],
 ])
 
+// importers as AssetImporter has them: the kind of a file is from the mime type of its importer
+const importers = [
+    {ext: ['png', 'jpg'], mime: ['image/png', 'image/jpeg']},
+    {ext: () => ['glb', 'gltf'], mime: ['model/gltf-binary']},
+    {ext: ['mtl'], mime: ['model/mtl']},
+    {ext: ['pmat'], mime: []},
+]
+const viewer = {assetManager: {importer: {importers}}}
+
 /** The html of the file list for the process state. */
 function filesHTML(options: Record<string, any> = {}) {
     const p = new tp.LoadingScreenPlugin()
     Object.assign(p, options)
-    p._viewer = {}
+    p._viewer = viewer
     p._updateMainDiv(files, false)
     return {p, html: p.filesElement.innerHTML as string}
 }
@@ -103,5 +112,89 @@ describe('LoadingScreenPlugin file list', {timeout}, () => {
         expect(rule(css, '.loadingScreenFileState')).toMatch(/grid-column: 1/)
         expect(name).toMatch(/grid-column: 2/)
         expect(rule(css, '.loadingScreenFileProgress')).toMatch(/grid-column: 3/)
+    })
+})
+
+describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
+    function setup(options: Record<string, any> = {}) {
+        const p = new tp.LoadingScreenPlugin()
+        Object.assign(p, options)
+        p._viewer = viewer
+        const state = new Map<string, {state: string, progress?: number}>()
+        return {state, rows: () => {
+            p._updateMainDiv(state, false)
+            return entries(p.filesElement.innerHTML).map(text)
+        }}
+    }
+    const add = (state: Map<string, any>, n: number, name: (i: number) => string, value: any = {state: 'downloading'}) => {
+        for (let i = 0; i < n; i++) state.set(name(i), value)
+    }
+
+    test('up to maxFileNames files are listed by name, more are one row per kind, and a single file keeps its name', () => {
+        const {state, rows} = setup()
+        add(state, 8, i => `t/${i}.png`)
+        expect(rows().length).toBe(8)
+        add(state, 500, i => `t/${i}.png?v=1`)
+        state.set('scene.gltf', {state: 'processing'})
+        state.set('a.mtl', {state: 'downloading'})
+        state.set('b.mtl', {state: 'downloading'})
+        state.set('c.pmat', {state: 'downloading'})
+        state.set('d.bin', {state: 'downloading'})
+        expect(rows()).toEqual(['downloading: 508 textures', 'processing: scene.gltf', 'downloading: 2 materials', 'downloading: 2 files'])
+    })
+
+    test('the progress counts the finished files, the group stays for the last files, and never shows 100% before the end', () => {
+        const {state, rows} = setup()
+        add(state, 200, i => `${i}.png`)
+        rows()
+        for (let i = 0; i < 100; i++) state.delete(`${i}.png`)
+        expect(rows()).toEqual(['downloading: 200 textures - 50%'])
+        state.set('100.png', {state: 'downloading', progress: 100})
+        state.set('101.png', {state: 'downloading', progress: 100})
+        expect(rows()).toEqual(['downloading: 200 textures - 51%'])
+        for (let i = 100; i < 199; i++) state.delete(`${i}.png`)
+        expect(rows()).toEqual(['downloading: 200 textures - 99%'])
+        state.clear()
+        expect(rows()).toEqual([])
+    })
+
+    test('failed files have their own row and do not change the count of the group', () => {
+        const {state, rows} = setup()
+        add(state, 20, i => `${i}.png`)
+        rows()
+        state.set('3.png', {state: 'error'})
+        expect(rows()).toEqual(['downloading: 20 textures - 5%', 'error: 3.png'])
+        state.set('4.png', {state: 'error'})
+        expect(rows()).toEqual(['downloading: 20 textures - 10%', 'error: 2 textures'])
+        for (let i = 0; i < 20; i++) if (i !== 3 && i !== 4) state.delete(`${i}.png`)
+        expect(rows()).toEqual(['error: 2 textures'])
+    })
+
+    test('a load after a gap longer than hideDelay starts a new count, a shorter gap does not', () => {
+        vi.useFakeTimers()
+        try {
+            const {state, rows} = setup({hideDelay: 500})
+            add(state, 10, i => `a${i}.png`)
+            rows()
+            state.clear()
+            rows()
+            vi.advanceTimersByTime(300)
+            add(state, 10, i => `b${i}.png`)
+            expect(rows()).toEqual(['downloading: 20 textures - 50%'])
+            state.clear()
+            rows()
+            vi.advanceTimersByTime(600)
+            add(state, 3, i => `c${i}.png`)
+            expect(rows()).toEqual(['downloading: c0.png', 'downloading: c1.png', 'downloading: c2.png'])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    test('maxFileNames 0 always groups, and fileKinds names the kinds', () => {
+        const {state, rows} = setup({maxFileNames: 0, fileKinds: {'image': 'images', '': 'items'}})
+        add(state, 2, i => `${i}.jpg`)
+        add(state, 2, i => `${i}.glb`)
+        expect(rows()).toEqual(['downloading: 2 images', 'downloading: 2 items'])
     })
 })

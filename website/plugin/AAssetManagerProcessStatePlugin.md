@@ -107,7 +107,7 @@ The constructor is `protected` — the class cannot be instantiated directly.
 [LoadingScreenPlugin](./LoadingScreenPlugin) is the only built-in subclass. It provides:
 
 - Configurable loading spinner, logo, and text
-- Per-file progress display with state labels
+- Per-file progress display with state labels, grouped by kind when many files load
 - Auto-show when files start loading, auto-hide on completion
 - Minimize mode when scene has objects but loading continues
 - Customizable background opacity, blur, and colors

@@ -1,9 +1,11 @@
-import {createDiv, createStyles, escapeHtml, onChange, serialize, timeout} from 'ts-browser-helpers'
+import {createDiv, createStyles, escapeHtml, getOrCall, onChange, parseFileExtension, serialize, timeout} from 'ts-browser-helpers'
 import styles from './LoadingScreenPlugin.css?inline'
 import spinner1 from './loaders/spinner1.css?inline'
 import {uiButton, uiDropdown, uiFolderContainer, uiInput, uiSlider, uiToggle} from 'uiconfig.js'
 import {AAssetManagerProcessStatePlugin} from '../base/AAssetManagerProcessStatePlugin'
 import {ThreeViewer} from '../../viewer'
+
+interface FileRow {name: string, state: string, progress?: number | undefined}
 
 /**
  * Loading Screen Plugin
@@ -39,6 +41,27 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     @uiToggle('Show file names')
     @onChange(LoadingScreenPlugin.prototype.refresh)
     @serialize() showFileNames = true
+
+    /**
+     * The most files listed by name. When more load at the same time, the list has a row per kind of file instead,
+     * like `downloading: 500 textures - 26%` (see {@link fileKinds}). 0 always groups the files.
+     * @default 8
+     */
+    @uiInput('Max file names')
+    @onChange(LoadingScreenPlugin.prototype.refresh)
+    @serialize() maxFileNames = 8
+
+    /**
+     * The name of each kind of file in a grouped list, by the mime type of the importer of the file: the whole type or
+     * the part before the slash. `''` is for all other files.
+     */
+    fileKinds: Record<string, string> = {
+        'image': 'textures',
+        'model': 'models',
+        'model/mtl': 'materials',
+        'video': 'videos',
+        '': 'files',
+    }
 
     @uiToggle('Show process states')
     @onChange(LoadingScreenPlugin.prototype.refresh)
@@ -181,6 +204,62 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         if (this._temp.innerHTML.trim() !== elem.innerHTML.trim()) elem.innerHTML = html
     }
 
+    protected _fileKind(path: string) {
+        const ext = parseFileExtension(path).toLowerCase()
+        const importer = ext ? this._viewer?.assetManager.importer.importers.find(i => getOrCall(i.ext)?.includes(ext)) : undefined
+        const mime = importer?.mime?.[0] ?? ''
+        return this.fileKinds[mime] ?? this.fileKinds[mime.split('/')[0]] ?? this.fileKinds['']
+    }
+
+    // The files of the current load and their kind. A file leaves the process state when it is done, so the size and the
+    // progress of a group need the files seen so far.
+    private _batch = {state: undefined as unknown, files: new Map<string, string>(), grouped: false, idleSince: 0}
+
+    private _updateBatch(processState: Map<string, {state: string}>) {
+        const loading = [...processState].filter(([_, v]) => v.state !== 'error')
+        const batch = this._batch
+        // A load can have short gaps, for example between a glTF file and its textures. A longer one starts a new batch.
+        const ended = loading.length > 0 && batch.idleSince > 0 && Date.now() - batch.idleSince > this.hideDelay
+        if (batch.state !== processState || ended) {
+            batch.state = processState
+            batch.files.clear()
+            batch.grouped = false
+        }
+        batch.idleSince = loading.length > 0 ? 0 : batch.idleSince || Date.now()
+        for (const [path] of loading) if (!batch.files.has(path)) batch.files.set(path, this._fileKind(path))
+        // stays grouped until the batch ends, so the list does not change its layout for the last files
+        if (processState.size > this.maxFileNames) batch.grouped = true
+        return batch
+    }
+
+    /** The rows of the file list: one per file, or one per kind of file when there are more than {@link maxFileNames}. */
+    protected _getFileRows(processState: Map<string, {state: string, progress?: number|undefined}>): FileRow[] {
+        const batch = this._updateBatch(processState)
+        const row = (path: string, v = {state: 'done', progress: 100} as Omit<FileRow, 'name'>) => ({...v, name: (path || '').split('/').pop() || ''})
+        if (!batch.grouped) return [...processState].map(([path, v]) => row(path, v))
+
+        const groups = new Map<string, {kind: string, files: FileRow[]}>()
+        const add = (key: string, kind: string, file: FileRow) => {
+            if (!groups.has(key)) groups.set(key, {kind, files: []})
+            groups.get(key)!.files.push(file)
+        }
+        batch.files.forEach((kind, path) => {
+            const v = processState.get(path)
+            add(kind, kind, row(path, v?.state === 'error' ? undefined : v)) // a failed file is done, and also in the error row
+        })
+        processState.forEach((v, path) => {
+            const kind = batch.files.get(path) ?? this._fileKind(path)
+            if (v.state === 'error') add('error ' + kind, kind, row(path, v))
+        })
+        return [...groups.values()].flatMap(({kind, files}) => {
+            const active = files.find(f => f.state !== 'done')
+            if (!active) return []
+            if (files.length === 1) return [active]
+            const progress = files.reduce((sum, f) => sum + (f.progress || 0), 0) / files.length
+            return [{state: active.state, name: `${files.length} ${kind}`, progress: Math.floor(progress)}]
+        })
+    }
+
     protected _updateMainDiv(processState: Map<string, {state: string, progress?: number|undefined}>, updateVisibility = true) {
         if (!this._viewer) return
         if (!this._contentDiv) return
@@ -190,11 +269,11 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         }
         if (this.showFileNames) {
             let text = ''
-            // One element per file: on a narrow screen the name is truncated with an ellipsis, and the state and progress stay visible (see the css)
-            processState.forEach((v, k) => {
+            // One element per row: on a narrow screen the name is truncated with an ellipsis, and the state and progress stay visible (see the css)
+            this._getFileRows(processState).forEach(v => {
                 text += '<div class="loadingScreenFileEntry">' +
                     (this.showProcessStates ? `<span class="loadingScreenFileState"><span class="loadingScreenProcessState">${escapeHtml(v.state)}</span>: </span>` : '') +
-                    `<span class="loadingScreenFileName">${escapeHtml((k || '').split('/').pop() || '')}</span>` +
+                    `<span class="loadingScreenFileName">${escapeHtml(v.name)}</span>` +
                     (this.showProgress && v.progress ? `<span class="loadingScreenFileProgress"> - ${v.progress.toFixed(0)}%</span>` : '') +
                     '</div>'
             })
