@@ -27,7 +27,7 @@ export const logoPresets: Record<string, LogoPreset> = {
     'XYZ': {colors: ['#e8132b', '#12a548', '#1450ff'], background: '#17181c', text: '#f3f4f6'},
     'Chrome': {colors: ['#dfe4ea'], background: '#c3ccd4', text: '#10161f', material: {...metal, roughness: 0.05}},
     'Gold': {colors: ['#ffb93b'], background: '#1d1408', text: '#ffeab5', material: {...metal, roughness: 0.2}},
-    'Black glass': {colors: ['#06070a'], background: '#8d939c', text: '#14161b', material: {roughness: 0.08}},
+    'Black glass': {colors: ['#262a33'], background: '#8d939c', text: '#14161b', material: {roughness: 0.08}},
     'Pearl': {colors: ['#f3eefc'], background: '#cbbfe0', text: '#2b1d44', material: {metalness: 0.35, roughness: 0.22, iridescence: 1, iridescenceIOR: 1.9}},
     'Clay': {colors: ['#d2694c', '#dd7d5f', '#c55a3f'], background: '#f3d3c4', text: '#5a2114', material: {roughness: 0.95, clearcoat: 0}},
     'Paper': {colors: warm, background: '#fff1dc', text: '#4a1206', shape: 'paper'},
