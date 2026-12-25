@@ -15,9 +15,10 @@ import os from 'node:os'
 import path from 'node:path'
 import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
+import {FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
@@ -354,7 +355,12 @@ export function assetProblems(a) {
         }
     }
     const files = a.files ?? []
-    if (files.length > 100) out.push('files: up to 100')
+    // an image sequence (metadata.frames) has a file per frame
+    const sequence = a.kind === 'image' && isObject(a.metadata?.frames)
+    if (files.length > (sequence ? FRAMES_MAX : 100)) out.push(`files: up to ${sequence ? FRAMES_MAX : 100}`)
+    // an image's and a file's formats, a sequence's frames (kind-files.mjs, as the Worker checks them)
+    const kindFiles = kindFilesProblem(a.kind, files, a.metadata)
+    if (kindFiles) out.push(kindFiles)
     for (const [i, f] of files.entries()) {
         if (!TOKEN.test(f.format ?? '')) out.push(`file ${i}: format ${f.format}`)
         if (f.variant !== undefined && !TOKEN.test(f.variant)) out.push(`file ${i}: variant ${f.variant}`)
@@ -365,9 +371,10 @@ export function assetProblems(a) {
     const defaults = files.filter(f => f.is_default)
     if (files.length && defaults.length !== 1) out.push(`${defaults.length} default files`)
     if (defaults[0] && defaults[0].url !== a.url) out.push(`the default file is not the url (${defaults[0].url})`)
-    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked
+    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked. Not the
+    // frames of a sequence: they are one image, its first frame the one a link gives
     const seen = new Map()
-    for (const f of files) {
+    for (const f of sequence ? [] : files) {
         if (!f.url) continue
         const k = [f.format, f.variant ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
         if (seen.has(k) && seen.get(k) !== f.url) out.push(`two files with the same format, variant, resolution and lod: ${seen.get(k)} and ${f.url}`)

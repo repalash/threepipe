@@ -710,6 +710,75 @@ link_json none; C1=$(cat_post "$TMP/link.json"); link_json isbn; C2=$(cat_post "
   || bad "catalog links: $C0 $C1 $C2 $C3 $(cat "$TMP/cat.out")"
 [ "$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=link" | j "['items'][0]['name'], len(d['items'])")" = "book 1" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/book")" = "200" ] \
   && ok "links: listed by kind=link; deleted" || bad "catalog links: list or delete"
+# images and files (scripts/sample-assets/kind-files.mjs): an image is a picture in a browser image format, several files
+# its other sizes or, with metadata.frames {count, fps}, a sequence's frames in order (more than 100 of them); a file is any
+# format, the extension of its url, and the Worker marks how a browser shows it (metadata.view)
+SI="$S-if"
+imgfile_json() { python3 - "$SI" "$1" > "$TMP/if.json" <<'PY'
+import json, sys
+s, case = sys.argv[1], sys.argv[2]
+F = 'https://files.threepipe.org/a/e2e'
+au = [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}]
+def asset(kind, name, label, files, metadata=None, tags=(), lic='MIT'):
+    return {'kind': kind, 'source': s, 'name': name, 'label': label, 'license': lic, 'authors': au, 'url': files[0]['url'], 'size': sum(f.get('size', 0) for f in files),
+            'tags': ['e2e', *tags], 'status': 'ok', 'commercial': 1, 'attribution': 0 if lic == 'CC0-1.0' else 1, 'metadata': metadata or {},
+            'files': [{**f, 'is_default': i == 0} for i, f in enumerate(files)]}
+frames = [{'format': 'png', 'url': f'{F}/crash/frame_{i:04d}.png', 'size': 1000 + i, 'label': f'frame {i}'} for i in range(1, 113)]
+assets = {
+    'concept': asset('image', 'concept', 'Desert concept', [{'format': 'png', 'url': f'{F}/concept.png', 'size': 3000, 'width': 1774, 'height': 887},
+                                                             {'format': 'webp', 'resolution': '1024', 'url': f'{F}/concept-1024.webp', 'size': 900}], {'width': 1774, 'height': 887}, ['concept-art']),
+    'hud': asset('image', 'hud', 'HUD sketch', [{'format': 'svg', 'url': f'{F}/hud.svg', 'size': 400}], tags=['ui-concept'], lic='CC0-1.0'),
+    'crash': asset('image', 'crash', 'Crash render', frames, {'frames': {'count': 112, 'fps': 24}}, ['render-frame']),
+    'readme': asset('file', 'readme', 'README', [{'format': 'md', 'url': f'{F}/README.md', 'size': 865}], tags=['documentation']),
+    'bundle': asset('file', 'bundle', 'Desert bundle', [{'format': 'zip', 'url': f'{F}/Desert_Highway_v3.zip', 'size': 75451415}], tags=['archive']),
+    'clip': asset('file', 'clip', 'Crash clip', [{'format': 'mp4', 'url': f'{F}/crash.mp4', 'size': 5216248}], tags=['video']),
+    'sound': asset('file', 'sound', 'Crash sound', [{'format': 'mp3', 'url': f'{F}/crash.mp3', 'size': 95204}], tags=['audio']),
+}
+out = list(assets.values())
+if case != 'ok':
+    a = json.loads(json.dumps(assets['concept' if case.startswith('image') else 'crash' if case.startswith('seq') else 'bundle']))
+    if case == 'image-zip': a['files'][0]['format'] = 'zip'; a['files'][0]['url'] = f'{F}/concept.zip'; a['url'] = a['files'][0]['url']
+    if case == 'image-hdr': a['files'][1] = {'format': 'hdr', 'url': f'{F}/concept.hdr', 'is_default': False}
+    if case == 'seq-count': a['metadata']['frames']['count'] = 100
+    if case == 'seq-fps': a['metadata']['frames'] = {'count': 112}
+    if case == 'seq-none': del a['metadata']['frames']  # 112 files without frames: over the 100 of an asset
+    if case == 'seq-order': a['files'][0]['is_default'] = False; a['files'][5]['is_default'] = True; a['url'] = a['files'][5]['url']
+    if case == 'file-format': a['files'][0]['format'] = 'glb'
+    if case == 'file-view': a['metadata']['view'] = 'text'
+    out = [a]
+print(json.dumps({'assets': out}))
+PY
+}
+imgfile_json ok
+[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":7' "$TMP/cat.out" && ok "images and files are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
+for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format file-view; do
+    imgfile_json $c; C=$(cat_post "$TMP/if.json")
+    [ "$C" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "images and files: $c was written: $C $(cat "$TMP/cat.out")"
+done
+imgfile_json image-zip; cat_post "$TMP/if.json" > /dev/null; grep -q 'format zip: an image is png, jpg' "$TMP/cat.out" && imgfile_json seq-count && cat_post "$TMP/if.json" > /dev/null && grep -q 'metadata.frames.count: the number of frames, its files (112)' "$TMP/cat.out" \
+  && imgfile_json file-format && cat_post "$TMP/if.json" > /dev/null && grep -q "format glb: a file's format is the extension of its url (zip)" "$TMP/cat.out" \
+  && ok "a wrong image or file is refused, saying what to send (a zip or an hdr as an image; a sequence's count, fps, frames without metadata.frames, its first frame not the default; a file's format not its extension, a wrong metadata.view)" || bad "images and files: messages: $(cat "$TMP/cat.out")"
+# the panel's data: a sequence's frames in order, its first the default (and its stable link); a file's view
+check "/api/v1/catalog/assets/$SI/crash" "d['kind']=='image' and d['metadata']['frames']=={'count':112,'fps':24} and len(d['files'])==112 and [f['label'] for f in d['files'][:3]]==['frame 1','frame 2','frame 3'] and d['files'][-1]['url'].endswith('frame_0112.png') and d['files'][0]['is_default'] and not any(f['is_default'] for f in d['files'][1:])" "an image sequence: its 112 frames in order, the first the default"
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$A/api/v1/assets/$SI/crash")" = "https://files.threepipe.org/a/e2e/crash/frame_0001.png" ] && ok "a sequence's stable link: its first frame" || bad "sequence stable link: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets/$SI/crash")"
+check "/api/v1/catalog/assets/$SI/concept" "d['metadata']=={'width':1774,'height':887} and [f['format'] for f in d['files']]==['png','webp'] and d['files'][0]['width']==1774" "an image: its size and its other sizes"
+R=$(for n in readme bundle clip sound; do curl -s "$A/api/v1/catalog/assets/$SI/$n" | j "['metadata']['view']"; done | tr '\n' ' ')
+[ "$R" = "markdown download video audio " ] && ok "a file: metadata.view from its format (md markdown, zip download, mp4 video, mp3 audio)" || bad "file views: $R"
+# the filters: kind, search, licence, the card's format and size
+check "/api/v1/catalog/assets?source=$SI&kind=image" "[i['name'] for i in d['items']]==['concept','crash','hud']" "list: kind=image"
+check "/api/v1/catalog/assets?source=$SI&kind=file&order=-size" "[i['name'] for i in d['items']]==['bundle','clip','sound','readme'] and d['items'][0]['files_main'][0]['format']=='zip' and d['items'][0]['size']==75451415" "list: kind=file, by size, a card with its format and size"
+check "/api/v1/catalog/assets?source=$SI&q=crash" "sorted(i['name'] for i in d['items'])==['clip','crash','sound']" "list: q finds images and files by their label"
+check "/api/v1/catalog/assets?source=$SI&tag=render-frame" "[i['name'] for i in d['items']]==['crash']" "list: an image by its tag"
+check "/api/v1/catalog/assets?source=$SI&commercial=1&attribution=0" "[i['name'] for i in d['items']]==['hud']" "list: an image by its licence (CC0)"
+check "/api/v1/catalog/tags?source=$SI&kind=file&order=tag" "[t['tag'] for t in d['items']]==['archive','audio','documentation','e2e','video']" "tags: of the files"
+check "/api/v1/catalog/summary" "d['kinds'].get('image',0)>=3 and d['kinds'].get('file',0)>=4" "summary: images and files counted"
+# what search engines read of an image and a file (src/catalogSeo.ts)
+P1=$(curl -s "$A/catalog?a=$(enc "$SI/concept")"); P2=$(curl -s "$A/catalog?a=$(enc "$SI/bundle")"); P3=$(curl -s "$A/catalog?a=$(enc "$SI/clip")")
+echo "$P1" | grep -q '<title>Desert concept · Image by e2e author · threepipe catalog</title>' && echo "$P1" | grep -q '"@type":"ImageObject"' && echo "$P1" | grep -q '"encodingFormat":"image/png"' \
+  && echo "$P1" | grep -q '<meta property="og:image" content="https://files.threepipe.org/a/e2e/concept.png">' && ! echo "$P1" | grep -q 'live 3D view' \
+  && echo "$P2" | grep -q '"@type":"DataDownload"' && echo "$P2" | grep -q '"encodingFormat":"application/zip"' && echo "$P3" | grep -q '"@type":"VideoObject"' \
+  && ok "catalog SEO: an image is an ImageObject (its own picture the link preview), a zip a DataDownload, an mp4 a VideoObject" || bad "catalog SEO of images and files: $(echo "$P1" | grep -oE '"@type":"[A-Za-z]*"' | head -2)"
+for n in concept hud crash readme bundle clip sound; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
 # each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
 grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
   && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \
