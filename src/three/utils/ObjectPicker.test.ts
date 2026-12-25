@@ -92,3 +92,39 @@ describe('ObjectPicker.setSelected', () => {
         expect(record).toHaveBeenCalledTimes(2)
     })
 })
+
+describe('ObjectPicker clicks that add or remove', () => {
+    const click = (picker: ObjectPicker, x: number, y: number, mods: Record<string, boolean> = {}) =>
+        (picker as any)._onPointerClick({isPrimary: true, clientX: x, clientY: y, ...mods})
+
+    it('Shift+click on the selected object removes it: no cycling to the object behind', () => {
+        const {picker, meshes} = setup(2)
+        picker.setSelected(meshes[0] as any)
+        click(picker, 50, 50, {shiftKey: true})
+        expect(picker.selectedObjects).toEqual([])
+        click(picker, 50, 50, {ctrlKey: true})
+        expect(picker.selectedObjects).toEqual([meshes[0]])
+    })
+
+    it('Shift or Ctrl/Cmd+click on empty space keeps the selection; a plain click clears it', () => {
+        const {picker, meshes} = setup(1)
+        picker.setSelected(meshes[0] as any)
+        click(picker, 1, 1, {shiftKey: true})
+        click(picker, 1, 1, {metaKey: true})
+        expect(picker.selectedObjects).toEqual([meshes[0]])
+        click(picker, 1, 1)
+        expect(picker.selectedObjects).toEqual([])
+    })
+})
+
+describe('ObjectPicker material mode', () => {
+    it('picks the material of the clicked face of a mesh with several materials', () => {
+        const {picker, meshes} = setup(1)
+        // BoxGeometry groups: +x, -x, +y, -y, +z, -z; the camera looks at the +z face
+        const materials = Array.from({length: 6}, (_, i) => Object.assign(new MeshBasicMaterial(), {name: 'side ' + i}))
+        meshes[0].material = materials
+        picker.pickingMode = 'material'
+        picker.selectHit(picker.checkIntersection())
+        expect(picker.selectedObject).toBe(materials[4])
+    })
+})
