@@ -1,9 +1,11 @@
 <script setup>
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {modelUrl, posterUrl, studio} from './assets.js'
 import {useStage} from './useStage.js'
 import Benchmark from './Benchmark.vue'
 import Tools from './Tools.vue'
+import Turntable from './Turntable.vue'
+import {useTravel} from './useTravel.js'
 
 const assets = {
     courtyard: 'Courtyard', lamp: 'Mushroom lamp', coupe: 'Silver coupe',
@@ -25,7 +27,8 @@ const enabled = computed(() => Object.values(effects.value).some(Boolean))
 const comparing = computed(() => compare.value && enabled.value && !running.value && ready.value)
 const settings = computed(() => ({...effects.value, split: compare.value ? split.value / 100 : 0}))
 const menu = ref(false)
-const copied = ref(false)
+const feedback = ref('')
+let feedbackTimer
 const command = 'npm create threepipe@latest'
 const canExpand = ref(false)
 const preview = computed(() => posterUrl(selected.value))
@@ -50,27 +53,36 @@ function toggleCycle() {
     cycleFrame = requestAnimationFrame(tick)
 }
 watch([inView, running, selected], stopCycle)
-onBeforeUnmount(stopCycle)
+onBeforeUnmount(() => {
+    stopCycle()
+    clearTimeout(feedbackTimer)
+})
 
 watch(app, () => {canExpand.value = document.fullscreenEnabled})
 watch(time, value => app.value?.setTime(value))
 watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
 watch(resolution, value => app.value?.setResolution(value))
 
-const root = ref(null)
-let observer
-onMounted(() => {
-    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-    observer = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-            if (!entry.isIntersecting) continue
-            entry.target.classList.add('entered')
-            observer.unobserve(entry.target)
-        }
-    })
-    for (const section of root.value.querySelectorAll('.shelf, .tools, .products, .start')) observer.observe(section)
+const shelf = ref(null)
+const pose = ref(null)
+const editorPreview = ref(null)
+const catalogPreview = ref(null)
+const start = ref(null)
+useTravel(shelf, progress => {
+    pose.value = progress == null ? null : Math.round(progress * 15)
 })
-onBeforeUnmount(() => observer?.disconnect())
+useTravel(editorPreview)
+useTravel(catalogPreview)
+useTravel(start)
+
+function inspect(event) {
+    if (event.pointerType === 'touch' || !(event.movementX || event.movementY)) return
+    const el = event.currentTarget
+    el.classList.add('inspecting')
+    const rect = el.getBoundingClientRect()
+    el.style.setProperty('--x', (event.clientX - rect.left) / rect.width * 100 + '%')
+    el.style.setProperty('--y', (event.clientY - rect.top) / rect.height * 100 + '%')
+}
 
 function choose(id) {
     selected.value = id
@@ -88,16 +100,18 @@ async function copy(event) {
     const code = event.currentTarget.querySelector('code')
     try {
         await navigator.clipboard.writeText(command)
-        copied.value = true
-        setTimeout(() => {copied.value = false}, 2000)
+        feedback.value = 'Copied'
     } catch {
         window.getSelection().selectAllChildren(code)
+        feedback.value = 'Selected'
     }
+    clearTimeout(feedbackTimer)
+    feedbackTimer = setTimeout(() => {feedback.value = ''}, 2000)
 }
 </script>
 
 <template>
-  <div ref="root" class="homepage" @keydown.esc="menu = false">
+  <div class="homepage" @keydown.esc="menu = false">
     <div class="wrap">
       <header>
         <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
@@ -176,12 +190,10 @@ async function copy(event) {
             <a href="https://cloud.threepipe.org/catalog">Browse asset catalog<i class="out" aria-hidden="true"></i></a>
           </div>
           <p>Select a model to explore it in the viewer.</p>
-          <div class="models">
-            <button v-for="(id, index) in Object.keys(assets).slice(1)" :key="id" :style="{'--order': index}" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
-              <span class="sample">
-                <img :src="studio + id + '.webp'" alt="">
-                <img class="reflection" :src="studio + id + '.webp'" alt="">
-              </span>{{ assets[id] }}
+          <div ref="shelf" class="models">
+            <button v-for="id in Object.keys(assets).slice(1)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
+              <Turntable class="sample" :model="id" :pose="pose" mirror/>
+              {{ assets[id] }}
             </button>
           </div>
         </section>
@@ -189,21 +201,21 @@ async function copy(event) {
         <Tools :selected="selected" :name="assets[selected]"/>
         <section class="products" aria-label="Explore ThreePipe">
           <a href="https://editor.threepipe.org/">
-            <div class="capture"><img loading="lazy" src="/images/threepipe-editor-2.webp" alt="Times Square scene in the ThreePipe Editor"></div>
+            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="/images/threepipe-editor-2.webp" alt="Times Square scene in the ThreePipe Editor"></div>
             <h2>3D Editor<i class="out" aria-hidden="true"></i></h2>
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <div class="capture"><img loading="lazy" :src="studio + 'catalog.webp'" alt="The ThreePipe Cloud asset catalog"></div>
+            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="studio + 'catalog.webp'" alt="The ThreePipe Cloud asset catalog"></div>
             <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
             <p>Find models, environments and materials with licenses and credits.</p>
           </a>
         </section>
-        <section class="start">
+        <section ref="start" class="start">
           <div><h2>Start building</h2><a href="/guide/getting-started.html">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>
           <button aria-label="Copy project command" @click="copy">
-            <code>{{ command }}</code>
-            <span v-if="copied" role="status">Copied</span>
+            <code><span aria-hidden="true" class="prompt"></span>{{ command }}</code>
+            <span v-if="feedback" role="status">{{ feedback }}</span>
             <svg v-else viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
           </button>
         </section>

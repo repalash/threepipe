@@ -320,6 +320,13 @@ export async function createViewer(canvas, {editor = false} = {}) {
             diffuser.emissiveIntensity = lit ? 4.2 : 0
             diffuser.setDirty()
         },
+        setStudioLight(progress) {
+            // Move the studio, preserving the visitor's orbit and enamel settings.
+            const angle = (progress - 0.5) * 1.2
+            scene.environmentRotation.y = angle
+            sun.position.set(-5, 6, -4).applyAxisAngle(up, angle)
+            viewer.setDirty()
+        },
         setMaterial(color, roughness) {
             model?.traverse(({material}) => {
                 if (material?.name !== 'Enamel') return

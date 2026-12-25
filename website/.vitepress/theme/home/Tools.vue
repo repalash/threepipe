@@ -2,6 +2,8 @@
 import {ref, computed, watch} from 'vue'
 import {modelUrl, posterUrl, studio} from './assets.js'
 import {useStage} from './useStage.js'
+import {useTravel} from './useTravel.js'
+import Turntable from './Turntable.vue'
 
 const props = defineProps({selected: String, name: String})
 const tools = [
@@ -14,11 +16,20 @@ const samples = {SheenChair: 'Sheen chair', GlassVaseFlowers: 'Glass vase', Lant
 const catalog = 'https://cloud.threepipe.org/catalog'
 const tab = ref(0)
 const canvas = ref(null)
+const panels = ref(null)
+const progress = ref(null)
+const pose = computed(() => progress.value == null ? null : Math.round(progress.value * 15))
+const finishes = {Vermilion: '#c51c0b', Porcelain: '#fff3db', Cobalt: '#2543aa', Sage: '#799587', Graphite: '#343338'}
 const color = ref('#c51c0b')
 const roughness = ref(0.2)
 const editor = 'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl('lamp'))
 const {app, status} = useStage(canvas, ref('lamp'), true, computed(() => tab.value === 0))
 watch([color, roughness, status], () => app.value?.setMaterial(color.value, roughness.value))
+
+useTravel(panels, value => { progress.value = value })
+watch([progress, status, tab], () => {
+    if (tab.value === 0 && status.value === 'ready') app.value.setStudioLight(progress.value ?? 0.5)
+})
 
 function navigate(event) {
     const n = tools.length
@@ -40,7 +51,7 @@ function navigate(event) {
         <span>{{ tool.text }}</span>
       </button>
     </div>
-    <div class="panels">
+    <div ref="panels" class="panels">
       <div id="panel-0" role="tabpanel" aria-labelledby="tool-0" :inert="tab !== 0" class="panel workbench">
         <div class="model">
           <canvas ref="canvas" :class="{ready: status === 'ready'}" aria-label="Rotate the lamp"></canvas>
@@ -49,6 +60,10 @@ function navigate(event) {
         <div class="material">
           <template v-if="status === 'ready'">
             <label>Color <input v-model="color" type="color"></label>
+            <div class="finishes" role="group" aria-label="Enamel colors">
+              <button v-for="(hex, label) in finishes" :key="hex" :title="label" :aria-label="label" :aria-pressed="color === hex"
+                      :style="{'--finish': hex}" @click="color = hex"></button>
+            </div>
             <label>Roughness <input v-model.number="roughness" type="range" step=".01" min=".04" max="1"> {{ roughness.toFixed(2) }}</label>
           </template>
           <p v-else>Mushroom lamp</p>
@@ -65,7 +80,8 @@ function navigate(event) {
         <a :href="catalog" target="_blank" rel="noopener">Browse catalog<i class="out" aria-hidden="true"></i></a>
       </div>
       <div id="panel-2" role="tabpanel" aria-labelledby="tool-2" :inert="tab !== 2" class="panel detail">
-        <img :key="selected" :src="posterUrl(selected)" alt="">
+        <img v-if="selected === 'courtyard'" :src="posterUrl(selected)" alt="">
+        <Turntable v-else :key="selected" :model="selected" :pose="pose"/>
         <div>
           <h2>{{ name }}</h2>
           <p>Download this model and upload it to your drive to share a link.</p>
@@ -74,7 +90,7 @@ function navigate(event) {
         </div>
       </div>
       <div id="panel-3" role="tabpanel" aria-labelledby="tool-3" :inert="tab !== 3" class="panel detail">
-        <img :src="studio + 'copper.webp'" alt="">
+        <Turntable model="copper" :pose="pose"/>
         <div>
           <h2>Plugins</h2>
           <a href="/package/webgi-plugins.html">WebGI lighting<i class="out" aria-hidden="true"></i></a>
@@ -111,9 +127,13 @@ function navigate(event) {
 .material label {display:flex;justify-content:space-between;align-items:center;gap:.55em;flex-wrap:wrap;margin-bottom:1em}
 .material label:last-of-type {display:grid;grid-template-columns:minmax(0,1fr) 4ch}
 .material input[type=range] {grid-column:1;width:100%}
-.material input[type=color] {width:36px;cursor:pointer}
+.material input[type=color] {width:32px;height:28px;cursor:pointer}
+.finishes {display:flex;align-items:center;margin:-.65em 0 1.15em;max-width:210px}
+.finishes button {flex:1;min-width:0;display:grid;place-items:center;height:36px}
+.finishes button::before {content:'';width:clamp(16px,1.55vw,24px);aspect-ratio:1;border-radius:50%;background:var(--finish);box-shadow:inset 0 1px 2px #fff3}
+.finishes button[aria-pressed=true]::before {outline:1px solid #fff;outline-offset:3px}
 .detail {gap:6%}
-.detail img {width:44%;height:clamp(190px,20vw,300px);object-fit:contain}
+.detail > :is(img,.turntable) {width:44%;height:clamp(190px,20vw,300px);object-fit:contain}
 .detail p {max-width:32ch;margin:.75em 0}
 .collection {flex-direction:column;justify-content:center;gap:1em}
 .samples {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;width:100%}
@@ -130,13 +150,18 @@ function navigate(event) {
   .model img {max-width:100%;object-fit:contain}
   .samples {gap:.6em;font-size:.86em}
   .detail {gap:4%}
-  .detail img {width:40%;height:180px}
+  .detail > :is(img,.turntable) {width:40%;height:180px}
   .material label:last-of-type {display:flex}
 }
 @media(prefers-reduced-motion:no-preference) {
   .choices::before {transition:transform .38s var(--ease)}
   .panel {transition:opacity .35s ease .09s,transform .46s var(--ease) .06s}
   .panel[inert] {transform:translateY(8px);transition:opacity .16s,visibility 0s .16s,transform .32s var(--ease)}
+  .workbench::before {background-position:0 calc(var(--travel,.5)*30px)}
+  .finishes button::before {transition:transform .24s var(--ease)}
+  .finishes button:hover::before {transform:scale(1.12)}
+  .samples a:first-child {translate:0 calc((var(--travel,.5) - .5)*22px)}
+  .samples a:last-child {translate:0 calc((.5 - var(--travel,.5))*22px)}
   .samples img {transition:transform .4s var(--ease)}
   .samples a:hover img {transform:translateY(-5px)}
 }

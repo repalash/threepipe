@@ -33,6 +33,13 @@ paint material named `Enamel` so the live material controls can find it.
 - The five sample objects are bundled separately from the catalog. The homepage
   displays their WebP previews and loads a GLB on selection. The second viewer
   loads the lamp when it enters the viewport.
+- [Turntable views](https://files.threepipe.org/a/b3252bb01ac63830/coupe.webp)
+  were rendered from the same five models with the studio HDR. Each transparent WebP
+  contains 16 angles in a four-by-four grid, ordered left to right, then top to bottom.
+  Frames are 320 × 320 except for the coupe at 496 × 248. Keep the bottom edge
+  aligned across frames so the reflection meets the object. The five sheets total
+  1.1 MB and load near the shelf when motion is enabled. Keep the single-frame
+  previews for reduced motion, initial display and network failures.
 - The product views use the existing [ThreePipe Editor screenshot](/images/threepipe-editor-2.webp)
   and a browser capture of the [public Cloud catalog](https://cloud.threepipe.org/catalog)
   saved as `catalog.webp`. The latter shows catalog thumbnails in their original interface,

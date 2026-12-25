@@ -74,16 +74,15 @@
     background:radial-gradient(ellipse 36% 9% at 50% 56%,#000 16%,transparent 92%),
         radial-gradient(ellipse 48% 46% at 50% 53%,#ffaf613a,transparent 87%);
 }
-.homepage .models img {position:relative;width:100%;height:100%;object-fit:contain;object-position:50% bottom}
-.homepage .models .reflection {
-    position:absolute;top:100%;left:0;transform:scaleY(-.64);transform-origin:50% 0;translate:0 64%;
-    mask-image:linear-gradient(to top,#000 0%,transparent 35%);opacity:.5;
-    filter:blur(3px);pointer-events:none;z-index:-1
-}
 .homepage .models .coupe {flex:1.35}
-.homepage .models :is(.copper,.lamp) img {padding-inline:8%}
+.homepage .models :is(.copper,.lamp) .sample {width:84%;margin-inline:auto}
+.homepage .models button:is(:hover,:focus-visible) {color:var(--gold)}
 .homepage .models button[aria-pressed=true],.homepage .start a {color:var(--gold)}
 .homepage .start button {display:flex;justify-content:space-between;align-items:center;background:#ffffff0d;padding:1.1em 1.4em;border-radius:10px}
+.homepage .start code {display:flex;align-items:center;gap:.95em;white-space:nowrap}
+.homepage .start [role=status] {font-size:.8em;color:var(--gold)}
+.homepage .prompt {display:block;width:.56em;height:.56em;border-right:2px solid var(--gold);border-top:2px solid var(--gold);transform:rotate(45deg)}
+.homepage .start button:is(:hover,:focus-visible) {background:#ffffff17;color:#fff}
 .homepage footer {padding:clamp(44px,6vw,96px) 0 38px;font-size:.92em}
 .homepage footer .brand {margin-right:auto}
 .homepage .products {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%}
@@ -114,16 +113,33 @@
 @media (prefers-reduced-motion:no-preference) {
     .homepage header,.homepage .intro {animation:arrive .65s var(--ease) both}
     .homepage .intro {animation-delay:.09s}
-    .homepage .entered.tools,.homepage .entered.start,.homepage .entered.products a,
-    .homepage .entered .models button {animation:arrive .62s var(--ease) calc(var(--order,0)*65ms) backwards}
-    .homepage .entered.products a + a {--order:2}
     .homepage .compare {animation:fade-in .3s ease}
     .homepage .poster-enter-active,.homepage .poster-leave-active,.homepage canvas {transition:opacity .28s}
     .homepage .poster-enter-from,.homepage .poster-leave-to {opacity:0}
-    .homepage .models img,.homepage .capture img {transition:transform .5s var(--ease),opacity .35s}
-    .homepage .models button:is(:hover,:focus-visible) img:not(.reflection) {transform:translateY(-5%)}
-    .homepage .models button:is(:hover,:focus-visible) .reflection {transform:scaleY(-.55);opacity:.26}
-    .homepage .products a:is(:hover,:focus-visible) img {transform:scale(1.035)}
+    .homepage .models::before {translate:calc((var(--travel,.5) - .5)*24%) 0}
+    .homepage .models button {transition:color .25s}
+    .homepage .sample::before {transition:opacity .25s;opacity:.67}
+    .homepage .models button:is(:hover,:focus-visible,[aria-pressed=true]) .sample::before {opacity:1}
+    .homepage .capture img {
+        --pan:var(--travel,0);
+        object-position:50% calc(var(--pan)*100%);
+        transform-origin:50% 40%;
+        transform:scale(calc(1.07 - var(--pan)*.07));
+        transition:transform .42s var(--ease)
+    }
+    @media(hover:hover) {
+        .homepage .capture.inspecting:hover img {transform:scale(1.44);transform-origin:var(--x) var(--y)}
+    }
+    .homepage .start code::after {
+        content:'';width:.46em;height:1.1em;background:var(--gold);margin-left:-.5em;
+        transform:scaleY(var(--travel,1));transform-origin:bottom;
+        opacity:var(--travel,1)
+    }
+    .homepage .start .prompt {translate:calc((var(--travel,1) - 1)*.75em) 0}
+    .homepage .start button {transition:background-color .24s}
+    .homepage .start button svg {transition:transform .3s var(--ease)}
+    .homepage .start button:is(:hover,:focus-visible) svg {transform:translateY(-2px)}
+    .homepage .start [role=status] {animation:fade-in .2s}
     .homepage [role=switch] span::before,.homepage .out {transition:transform .3s var(--ease)}
     .homepage a:hover .out {transform:translate(2px,-2px)}
     .homepage .primary {transition:transform .28s var(--ease),background-color .2s}
@@ -166,6 +182,8 @@
 }
 
 @media (max-width:440px) {
+    .homepage .start button {font-size:.9em;padding-inline:.75em}
+    .homepage .start code::after {display:none}
     .homepage .controls .light > svg,.homepage .controls [role=switch] span {display:none}
     .homepage .controls [role=switch] {gap:5px}
     .homepage .controls [role=switch]::before {content:"";width:6px;height:6px;background:#686768;border-radius:50%}
@@ -175,6 +193,7 @@
 @media (max-width:380px) {
     .homepage .brand {font-size:1.14em}
     .homepage .tuning {display:flex;gap:.4em;justify-content:space-between}
+    .homepage .start button {padding-inline:.7em;font-size:.82em}
     .homepage .tuning label {width:100%}
     .homepage .controls .cycle {width:24px;margin-inline:0}
     .homepage .controls .cycle svg {width:17px}
