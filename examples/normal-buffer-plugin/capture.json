@@ -1,6 +1,14 @@
 {
-  "note": "The still shows the normal buffer; the video turns it on and off.",
-  "ui": {"show": [".example-card"]},
-  "steps": [{"click": "Toggle Normal rendering"}, {"wait": 1}, {"still": true}, {"click": "Toggle Normal rendering"}],
-  "video": {"seconds": 8, "steps": [{"wait": 2}, {"click": "Toggle Normal rendering"}, {"wait": 3}, {"click": "Toggle Normal rendering"}, {"wait": 3}]}
+  "note": "The normals drawn on the canvas, the target in the preview; the video turns them off and on.",
+  "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
+  "video": {
+    "seconds": 8,
+    "steps": [
+      {"wait": 2},
+      {"click": "Toggle Normal rendering"},
+      {"wait": 3},
+      {"click": "Toggle Normal rendering"},
+      {"wait": 3}
+    ]
+  }
 }

@@ -1,7 +1,20 @@
 {
-  "note": "The video shows each buffer of the card in turn.",
-  "ui": {"show": [".example-card"]},
-  "steps": [{"click": "Toggle Normal+Depth"}, {"wait": 1}, {"still": true}, {"click": "Toggle Normal+Depth"}],
-  "video": {"seconds": 9, "steps": [{"wait": 1.5}, {"click": "Toggle Normal+Depth"}, {"wait": 2}, {"click": "Toggle Normal+Depth"},
-    {"click": "Toggle Gbuffer Flags"}, {"wait": 2}, {"click": "Toggle Gbuffer Flags"}, {"click": "Toggle Depth Texture"}, {"wait": 2}, {"click": "Toggle Depth Texture"}, {"wait": 1.5}]}
+  "note": "The still has the targets in the previews; the video draws each on the canvas in turn.",
+  "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
+  "video": {
+    "seconds": 9,
+    "steps": [
+      {"wait": 1.5},
+      {"click": "Toggle Normal+Depth"},
+      {"wait": 2},
+      {"click": "Toggle Normal+Depth"},
+      {"click": "Toggle Gbuffer Flags"},
+      {"wait": 2},
+      {"click": "Toggle Gbuffer Flags"},
+      {"click": "Toggle Depth Texture"},
+      {"wait": 2},
+      {"click": "Toggle Depth Texture"},
+      {"wait": 1.5}
+    ]
+  }
 }

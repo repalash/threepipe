@@ -1,0 +1,14 @@
+{
+  "note": "The video turns the effect off and on again (the card's \"Depth of field\" switch), the camera turning.",
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "seconds": 9,
+    "steps": [
+      {"wait": 3},
+      {"click": "Depth of field"},
+      {"wait": 2.5},
+      {"click": "Depth of field"},
+      {"wait": 3.5}
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "note": "The video turns the effect off and on again (the card's \"Tone mapping\" switch), the camera turning.",
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "seconds": 9,
+    "steps": [
+      {"wait": 3},
+      {"click": "Tone mapping"},
+      {"wait": 2.5},
+      {"click": "Tone mapping"},
+      {"wait": 3.5}
+    ]
+  }
+}

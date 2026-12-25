@@ -1,4 +1,12 @@
 {
   "ui": {"show": [".example-card"]},
-  "video": {"orbit": false, "seconds": 8, "steps": [{"wait": 0.5}, {"click": "Auto rotate"}, {"wait": 7.5}]}
+  "video": {
+    "orbit": false,
+    "seconds": 8,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Auto rotate"},
+      {"wait": 7.5}
+    ]
+  }
 }

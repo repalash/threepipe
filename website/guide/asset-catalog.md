@@ -300,10 +300,11 @@ December 14 2026 keep the folder their URLs have: the source's name when they we
 |---|---|
 | `thumb-512.webp`, `thumb-1024.webp` | the still, on a transparent background (an environment: its panorama over the spheres it lights) |
 | `thumb-1024x768.webp` | an environment's still in Poly Haven's layout |
+| `thumb-1600x900.webp` | a threepipe example's still (a page, tag `example`): the page at 16:9; its `thumb-512` and `thumb-1024` are the middle square of it |
 | `video-512-dark.mp4`, `video-512-light.mp4` | a model's turntable on `#000000` and `#ffffff` (also at 1024) |
 | `video-512-alpha.webm` | with transparency (VP9; Chrome, Firefox) |
 | `video-512-alpha.mov` | with transparency for Safari (HEVC) |
-| `video-512.mp4` | a model that has its own background, or a material: the light turning around the shader ball |
+| `video-512.mp4` | a model that has its own background, or a material: the light turning around the shader ball; a threepipe example's video, 16:9 (512 × 288, and `video-1024.mp4` at 1024 × 576: `metadata.videos` has the sizes) |
 
 `video_url` is `video-512-dark.mp4` (or `video-512.mp4`): replace `-dark` with `-light` for the light one. The
 background of the solid videos is added after rendering, so nothing in the model reflects it. Previews may be rendered

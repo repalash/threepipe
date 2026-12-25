@@ -1,4 +1,15 @@
 {
   "note": "The video turns the camera around the selected helmet and switches the gizmo: move (W), rotate (E), scale (R).",
-  "video": {"seconds": 9, "steps": [{"wait": 2}, {"key": "e"}, {"wait": 2.5}, {"key": "r"}, {"wait": 2.5}, {"key": "w"}, {"wait": 2}]}
+  "video": {
+    "seconds": 9,
+    "steps": [
+      {"wait": 2},
+      {"key": "e"},
+      {"wait": 2.5},
+      {"key": "r"},
+      {"wait": 2.5},
+      {"key": "w"},
+      {"wait": 2}
+    ]
+  }
 }

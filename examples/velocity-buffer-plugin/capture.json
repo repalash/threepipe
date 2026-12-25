@@ -1,0 +1,5 @@
+{
+  "note": "The camera stays still (the trucks cross the screen: the split compares the motion with and without the velocity buffer).",
+  "ui": {"show": [".example-card"]},
+  "video": {"orbit": false, "seconds": 10}
+}

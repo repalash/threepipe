@@ -1,0 +1,14 @@
+{
+  "note": "The video turns the effect off and on again (the card's \"Cavity layer\" switch), the camera turning.",
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "seconds": 9,
+    "steps": [
+      {"wait": 3},
+      {"click": "Cavity layer"},
+      {"wait": 2.5},
+      {"click": "Cavity layer"},
+      {"wait": 3.5}
+    ]
+  }
+}

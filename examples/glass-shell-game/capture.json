@@ -1,5 +1,14 @@
 {
   "note": "The video presses Play and the cups shuffle.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
-  "video": {"orbit": false, "seconds": 10, "steps": [{"wait": 0.5}, {"click": "Play"}, {"wait": 9.5}]}
+  "video": {
+    "orbit": false,
+    "seconds": 10,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Play"},
+      {"wait": 9.5}
+    ]
+  }
 }

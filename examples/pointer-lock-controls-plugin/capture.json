@@ -1,6 +1,5 @@
 {
   "note": "Needs pointer lock (a click in a real browser): the preview is its start screen, the overlay asking for the click.",
   "tags": ["needs-input"],
-  "ui": {"show": [".example-card"]},
   "video": {"orbit": false, "seconds": 6}
 }

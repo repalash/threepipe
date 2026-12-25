@@ -1,4 +1,14 @@
 {
   "ui": {"show": [".example-card"]},
-  "video": {"orbit": false, "seconds": 8, "steps": [{"wait": 0.5}, {"click": "Animate"}, {"wait": 3.5}, {"click": "Animate"}, {"wait": 3.5}]}
+  "video": {
+    "orbit": false,
+    "seconds": 8,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Animate"},
+      {"wait": 3.5},
+      {"click": "Animate"},
+      {"wait": 3.5}
+    ]
+  }
 }

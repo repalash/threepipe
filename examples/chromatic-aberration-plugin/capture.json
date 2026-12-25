@@ -1,0 +1,14 @@
+{
+  "note": "The video turns the effect off and on again (the card's \"Chromatic aberration\" switch), the camera turning.",
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "seconds": 9,
+    "steps": [
+      {"wait": 3},
+      {"click": "Chromatic aberration"},
+      {"wait": 2.5},
+      {"click": "Chromatic aberration"},
+      {"wait": 3.5}
+    ]
+  }
+}

@@ -1,5 +1,19 @@
 {
   "note": "The card's buttons animate the object to a transform: the video clicks them.",
   "ui": {"show": [".example-card"]},
-  "video": {"orbit": false, "seconds": 9, "steps": [{"wait": 0.5}, {"click": "Left"}, {"wait": 2}, {"click": "Top"}, {"wait": 2}, {"click": "Up"}, {"wait": 2}, {"click": "Reset"}, {"wait": 2}]}
+  "video": {
+    "orbit": false,
+    "seconds": 9,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Left"},
+      {"wait": 2},
+      {"click": "Top"},
+      {"wait": 2},
+      {"click": "Up"},
+      {"wait": 2},
+      {"click": "Reset"},
+      {"wait": 2}
+    ]
+  }
 }

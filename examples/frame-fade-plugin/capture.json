@@ -1,8 +1,19 @@
 {
   "note": "The card's buttons change the model; the plugin fades from the last frame: the video clicks each.",
   "ui": {"show": [".example-card"]},
-  "video": {"orbit": false, "seconds": 8, "steps": [
-    {"wait": 0.5}, {"click": "Change Color"}, {"wait": 1.8}, {"click": "Change Size"}, {"wait": 1.8},
-    {"click": "Change Color (no fade)"}, {"wait": 1.5}, {"click": "Change Size"}, {"wait": 1.8}
-  ]}
+  "video": {
+    "orbit": false,
+    "seconds": 8,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Change Color"},
+      {"wait": 1.8},
+      {"click": "Change Size"},
+      {"wait": 1.8},
+      {"click": "Change Color (no fade)"},
+      {"wait": 1.5},
+      {"click": "Change Size"},
+      {"wait": 1.8}
+    ]
+  }
 }

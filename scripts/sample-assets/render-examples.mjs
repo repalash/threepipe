@@ -32,7 +32,8 @@
 //                                             after the last step
 //    "video": false | {"seconds": 8, "orbit": {"swing": 20} | {"turn": 360} | false, "steps": [ … ]},
 //    "crop": 0.5,                              where the square thumbnails sit in the still (0 left, 1 right)
-//    "tags": ["needs-file"], "note": "…"}      extra tags for the row, and what the preview leaves out (metadata.capture_note)
+//    "tags": ["needs-file"], "note": "…",      extra tags for the row, and what the preview leaves out (metadata.capture_note)
+//    "wip": "…"}                               a threepipe issue the page shows (the row's status wip, with the reason)
 // Steps (in the video, `wait` and `drag` take video time):
 //   {"click": "Label"} a button, link or text with that label ({"click": {"selector": "…"}}, {"nth": 1}); {"dblclick": …}
 //   {"drag": {"from": [x, y], "to": [x, y], "seconds": 1, "button": "left"}} in the canvas, 0..1 of its size; "from":
@@ -84,7 +85,6 @@ const {values: args} = parseArgs({options: {
 }})
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const LIST = path.join(import.meta.dirname, 'lists/examples.json')
-const FILES = 'https://files.threepipe.org'
 const VIEWPORT = [800, 450], SCALE = parseFloat(args.scale), STILL_WIDTH = VIEWPORT[0] * SCALE
 const THUMBS = [512, 1024]
 const fps = parseInt(args.fps), substeps = Math.max(1, parseInt(args.substeps))
@@ -111,7 +111,7 @@ async function connect() {
     }
     throw last
 }
-let browser, context, page, current = ''
+let browser, context, page
 let requests = [] // the URLs the current page asked for
 let pageErrors = []
 async function openBrowser() {
@@ -138,24 +138,24 @@ const cameraOf = () => page.evaluate(() => {
         autoRotate: !!cam.controls?.autoRotate, enabled: cam.controls?.enabled !== false}
 })
 /** The camera at a view: {position, target, fov} (as the e2e's setCam: damping stopped, the UI refreshed) */
-const setCamera = view => page.evaluate(view => {
+const setCamera = view => page.evaluate(to => {
     const v = window.threeViewers?.[0], cam = v?.scene?.mainCamera
     if (!cam) return
-    if (view.position) cam.position.fromArray(view.position)
-    if (view.target) cam.target.fromArray(view.target)
-    if (view.fov) cam.fov = view.fov
+    if (to.position) cam.position.fromArray(to.position)
+    if (to.target) cam.target.fromArray(to.target)
+    if (to.fov) cam.fov = to.fov
     cam.controls?.stopDamping?.()
     cam.setDirty()
 }, view)
 /** The camera turned by `angle` (radians) around its target and the up axis, from `base` (cameraOf) */
 const orbitTo = (base, angle) => {
-    const [px, py, pz] = base.position, [tx, ty, tz] = base.target
+    const [px, py, pz] = base.position, [tx, , tz] = base.target
     // around the up axis (y up, the viewer's default; another up turns about y too: no example has one)
     const x = px - tx, z = pz - tz, c = Math.cos(angle), s = Math.sin(angle)
     return setCamera({position: [tx + x * c + z * s, py, tz - x * s + z * c], target: base.target})
 }
 /** Waits (real time, at most `seconds`) for the progressive render to converge, as the e2e's screenshots do */
-const converge = seconds => page.evaluate(async seconds => {
+const converge = seconds => page.evaluate(async most => {
     const v = window.threeViewers?.[0]
     const progressive = v?.getPlugin?.('ProgressivePlugin')
     const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -165,7 +165,7 @@ const converge = seconds => page.evaluate(async seconds => {
     while (!progressive.isConverged(true)) {
         const now = performance.now(), elapsed = now - start
         // an animation that never converges resets the count; no frame for 5 s: nothing left to render
-        if (elapsed > seconds * 1000 || reset && elapsed > 3000 || now - lastChange > 5000) break
+        if (elapsed > most * 1000 || reset && elapsed > 3000 || now - lastChange > 5000) break
         await wait(100)
         if (rm.frameCount < last) reset = true
         if (rm.frameCount !== last) lastChange = performance.now()
@@ -179,11 +179,11 @@ async function setUi(visible, ui) {
     // plugins are off while hidden
     const drawn = Object.entries({'#RenderTargetPreviewPluginContainer': 'RenderTargetPreviewPlugin', '#GeometryUVPreviewPluginContainer': 'GeometryUVPreviewPlugin'})
         .map(([sel, plugin]) => [plugin, !hide.includes(sel)])
-    await page.evaluate(([css, drawn]) => {
+    await page.evaluate(([css, plugins]) => {
         let el = document.getElementById('__capture-ui')
         if (!el) { el = document.createElement('style'); el.id = '__capture-ui'; document.head.appendChild(el) }
         el.textContent = css
-        for (const v of window.threeViewers ?? []) for (const [type, on] of drawn) {
+        for (const v of window.threeViewers ?? []) for (const [type, on] of plugins) {
             const p = v.getPlugin?.(type)
             if (p && p.enabled !== on) { p.enabled = on; v.setDirty() }
         }
@@ -490,7 +490,8 @@ function rowOf(entry) {
         authors: JSON.stringify(authors), tags: JSON.stringify(allTags), linked: true, size: null, triangles: null, poly: null, thumb_url: null, video_url: null,
         previews: `p/samples/${rest.source}/${rest.name}`,
         metadata: JSON.stringify({...metadata, files: [{default: true, format: 'html', url: rest.url}], ...recipe.note ? {capture_note: recipe.note} : {},
-            ...broken ? {broken} : {}, ...wip ? {wip} : {}}),
+            // the list's marks (a page not released yet), or the recipe's (a threepipe issue its preview shows)
+            ...broken ?? recipe.broken ? {broken: broken ?? recipe.broken} : {}, ...wip ?? recipe.wip ? {wip: wip ?? recipe.wip} : {}}),
     }
 }
 
@@ -508,7 +509,6 @@ for (const entry of todo) {
     const dir = path.join(args.out, `p/samples/${entry.source}/${entry.name}`)
     fs.mkdirSync(dir, {recursive: true})
     fs.rmSync(path.join(dir, DONE), {force: true})
-    current = entry.folder
     const start = Date.now()
     for (let attempt = 1; ; attempt++) {
         try {

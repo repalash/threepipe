@@ -1,6 +1,24 @@
 {
   "note": "The overlay clicked to start the first person controls; the video walks forward (W) and looks to the side with the pointer.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
-  "steps": [{"move": [0.5, 0.5]}, {"click": {"selector": "#firstPersonControlsOverlay"}}, {"move": [0.5, 0.5]}, {"wait": 1}],
-  "video": {"orbit": false, "seconds": 9, "steps": [{"wait": 0.5}, {"key": "KeyW", "hold": 3}, {"move": [0.62, 0.5]}, {"wait": 1.5}, {"move": [0.5, 0.5]}, {"key": "KeyW", "hold": 2.5}, {"wait": 1.5}]}
+  "steps": [
+    {"move": [0.5, 0.5]},
+    {"click": {"selector": "#firstPersonControlsOverlay"}},
+    {"move": [0.5, 0.5]},
+    {"wait": 1}
+  ],
+  "video": {
+    "orbit": false,
+    "seconds": 9,
+    "steps": [
+      {"wait": 0.5},
+      {"key": "KeyW", "hold": 3},
+      {"move": [0.62, 0.5]},
+      {"wait": 1.5},
+      {"move": [0.5, 0.5]},
+      {"key": "KeyW", "hold": 2.5},
+      {"wait": 1.5}
+    ]
+  }
 }

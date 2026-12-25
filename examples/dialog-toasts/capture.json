@@ -1,6 +1,26 @@
 {
   "note": "The card's buttons show toasts and dialogs: the video clicks a few.",
+  "viewport": [1280, 720],
   "ui": {"show": [".example-card"]},
-  "steps": [{"click": "Info"}, {"click": "Warning"}, {"wait": 0.5}, {"still": true}],
-  "video": {"orbit": false, "seconds": 9, "steps": [{"wait": 0.5}, {"click": "Info"}, {"wait": 1.5}, {"click": "Warning"}, {"wait": 1.5}, {"click": "Error"}, {"wait": 1.5}, {"click": "With a button (Undo)"}, {"wait": 3}]}
+  "steps": [
+    {"click": "Info"},
+    {"click": "Warning"},
+    {"wait": 0.5},
+    {"still": true}
+  ],
+  "video": {
+    "orbit": false,
+    "seconds": 9,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Info"},
+      {"wait": 1.5},
+      {"click": "Warning"},
+      {"wait": 1.5},
+      {"click": "Error"},
+      {"wait": 1.5},
+      {"click": "With a button (Undo)"},
+      {"wait": 3}
+    ]
+  }
 }
