@@ -1,0 +1,1138 @@
+{
+ "about": "threepipe's own games, demos and apps as pages (kind page: shown in a frame, or their still and video when the site refuses one). Palash's projects count as MIT for the catalog (2026-12-23); Motion Bricks is Apache-2.0 (its repo; NVIDIA's model under the NVIDIA Open Model Agreement). Source threepipe.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "lighting-courtyard",
+   "label": "Lighting scene: Courtyard",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/courtyard.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/courtyard.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-courtyard-sky",
+   "label": "Lighting scene: Courtyard against the sky",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/courtyard-sky.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/courtyard-sky.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-window-room",
+   "label": "Lighting scene: Room lit through a window",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/window-room.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/window-room.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-night-room",
+   "label": "Lighting scene: Night room",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/night-room.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/night-room.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-reflections",
+   "label": "Lighting scene: Reflection test",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/reflections.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/reflections.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-slab",
+   "label": "Lighting scene: Box and sphere on a slab",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/scenes/slab.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Maxime Heckel",
+     "role": "original",
+     "kind": "person",
+     "url": "https://blog.maximeheckel.com",
+     "credit": "after the scenes of the post Lighting That Feels Just Right"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/slab.glb",
+   "tags": [
+    "scene",
+    "lighting",
+    "gi",
+    "procedural"
+   ],
+   "links": [
+    {
+     "label": "Lighting That Feels Just Right (Maxime Heckel)",
+     "url": "https://blog.maximeheckel.com/posts/lighting-that-feels-just-right/"
+    }
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-arena",
+   "label": "Wreck Arena",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/wreck-arena/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "game",
+    "demo",
+    "vehicle",
+    "physics",
+    "webgi"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/wreck-cobra"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-golf-mk1"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-gt3-rs"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-rx7-fc3s"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-delivery-van"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-hatch"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-wedge-coupe"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-pickup"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-traffic-cone"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-tyre-stack"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-plastic-barrier"
+    ],
+    [
+     "uses",
+     "threepipe/wreck-wooden-fence"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "peaks",
+   "label": "Peaks: a hill-climb racer",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/ssgi-worlds/peaks/",
+   "tags": [
+    "game",
+    "demo",
+    "vehicle",
+    "physics",
+    "procedural",
+    "webgi"
+   ],
+   "changes": "release rebuilt 2026-12-23 from threepipe-webgi cd67aea (Peaks with biomes) on threepipe 46bbeff: the November bundle read window.caches, which throws in the files host's sandbox (fixed in threepipe c3c6c5275)"
+  },
+  {
+   "source": "threepipe",
+   "name": "lighting-editor",
+   "label": "Lighting editor (SSGI): Lighting That Feels Just Right",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/mh-lighting/editor/index.html?m=scenes/courtyard.glb",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/mh-lighting/editor",
+   "tags": [
+    "app",
+    "tool",
+    "demo",
+    "lighting",
+    "webgi"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/lighting-courtyard"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-courtyard-sky"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-window-room"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-night-room"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-reflections"
+    ],
+    [
+     "uses",
+     "threepipe/lighting-slab"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "miniature-worlds",
+   "label": "Miniature worlds",
+   "kind": "page",
+   "url": "https://files.threepipe.org/p/miniature-worlds/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/miniature-worlds/",
+   "tags": [
+    "demo",
+    "procedural",
+    "world"
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks",
+   "label": "Motion Bricks for three.js",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-city",
+   "label": "Motion Bricks: white city",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/city/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-cobra",
+   "label": "Shelby Cobra (Wreck Arena)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/cobra-Dk39jyfF.glb",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "vecarz",
+     "role": "author",
+     "kind": "person",
+     "url": "https://sketchfab.com/heynic"
+    }
+   ],
+   "source_url": "https://sketchfab.com/3d-models/shelby-cobra-wwwvecarzcom-a9024d1c23f1490f8f40468946c14b0c",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset"
+   ],
+   "changes": "as used in Wreck Arena (threepipe-webgi): the file of the game's build"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-golf-mk1",
+   "label": "Volkswagen Golf mk1 (Wreck Arena)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/golf-mk1-CZOqnz19.glb",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Black Snow",
+     "role": "author",
+     "kind": "person",
+     "url": "https://sketchfab.com/BlackSnow02"
+    }
+   ],
+   "source_url": "https://sketchfab.com/3d-models/volkswagen-golf-mk1-tuning-191d4905f1274cee8539a39a0a672fd9",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset"
+   ],
+   "changes": "as used in Wreck Arena (threepipe-webgi): the file of the game's build"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-gt3-rs",
+   "label": "Porsche GT3 RS (Wreck Arena)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/gt3-rs-DVfejuuD.glb",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Black Snow",
+     "role": "author",
+     "kind": "person",
+     "url": "https://sketchfab.com/BlackSnow02"
+    }
+   ],
+   "source_url": "https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset"
+   ],
+   "changes": "as used in Wreck Arena (threepipe-webgi): the file of the game's build"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-rx7-fc3s",
+   "label": "Mazda RX-7 FC3S (Wreck Arena)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/rx7-fc3s-D_qr4C0I.glb",
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Myedsu",
+     "role": "author",
+     "kind": "person",
+     "url": "https://sketchfab.com/myedsu"
+    }
+   ],
+   "source_url": "https://sketchfab.com/3d-models/mazda-rx-7-fc3s-akagis-white-comet-remake-de2dd3c49fc8467aa8af0ec934a40c15",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset"
+   ],
+   "changes": "as used in Wreck Arena (threepipe-webgi): the file of the game's build"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-delivery-van",
+   "label": "1987 delivery van",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/delivery-van-DLEPezPN.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "TRELLIS.2 (Microsoft, MIT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/microsoft/TRELLIS"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "body shell from TRELLIS.2 on ChatGPT's render, parts, wheels and interior from the project's vehicle template"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-hatch",
+   "label": "1983 compact hatch",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/hatch-CCTqw4QV.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "TRELLIS.2 (Microsoft, MIT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/microsoft/TRELLIS"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "body shell from TRELLIS.2 on ChatGPT's render, parts, wheels and interior from the project's vehicle template"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-wedge-coupe",
+   "label": "1984 wedge coupe",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/wedge-coupe-B-sTyR_v.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "TRELLIS.2 (Microsoft, MIT)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/microsoft/TRELLIS"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "body shell from TRELLIS.2 on ChatGPT's render, parts, wheels and interior from the project's vehicle template"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-pickup",
+   "label": "70s pickup",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/pickup-DqNgdpNg.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "car",
+    "vehicle",
+    "category:vehicle",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "built procedurally in Blender by ChatGPT, centred over its axles for the game"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-traffic-cone",
+   "label": "Traffic cone (breakable)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/traffic_cone-2SNWVmNR.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "prop",
+    "breakable",
+    "category:street",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "convex chunks with masses in their glTF extras, to break like a real cone"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-tyre-stack",
+   "label": "Tyre stack (breakable)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/tyre_stack-D7vhefMO.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "prop",
+    "breakable",
+    "category:street",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "three 9 kg tyres with cylinder collision proxies"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-plastic-barrier",
+   "label": "Plastic barrier (breakable)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/plastic_barrier-5StoICts.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "prop",
+    "breakable",
+    "category:street",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "convex chunks with masses in their glTF extras"
+  },
+  {
+   "source": "threepipe",
+   "name": "wreck-wooden-fence",
+   "label": "Wooden fence (breakable)",
+   "url": "https://files.threepipe.org/p/wreck-arena/assets/wooden_fence-YTkHe6wo.glb",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/wreck-arena/",
+   "tags": [
+    "prop",
+    "breakable",
+    "category:structure",
+    "game-asset",
+    "ai-generated"
+   ],
+   "changes": "convex chunks with masses in their glTF extras"
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-park",
+   "label": "Motion Bricks: park (football)",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/park/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "game",
+    "demo",
+    "animation",
+    "character",
+    "ai",
+    "football"
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-tag",
+   "label": "Motion Bricks: tag",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/tag/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "game",
+    "demo",
+    "animation",
+    "character",
+    "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-playground",
+   "label": "Motion Bricks: playground",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/playground/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "ai",
+    "physics"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-astronaut"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "motionbricks-bodies",
+   "label": "Motion Bricks: seven bodies",
+   "kind": "page",
+   "url": "https://repalash.com/three-motionbricks/bodies/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "NVIDIA MotionBricks (NVIDIA Open Model Agreement)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://github.com/NVlabs/motionbricks"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "demo",
+    "animation",
+    "character",
+    "robot",
+    "ai"
+   ],
+   "relations": [
+    [
+     "uses",
+     "threepipe/mb-unitree-g1"
+    ],
+    [
+     "uses",
+     "threepipe/mb-unitree-h1"
+    ],
+    [
+     "uses",
+     "threepipe/mb-booster-t1"
+    ],
+    [
+     "uses",
+     "threepipe/mb-robotis-op3"
+    ],
+    [
+     "uses",
+     "threepipe/mb-robot-expressive"
+    ],
+    [
+     "uses",
+     "threepipe/mb-astronaut"
+    ],
+    [
+     "uses",
+     "threepipe/mb-polybot"
+    ]
+   ]
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-robot-expressive",
+   "label": "RobotExpressive (with morph targets)",
+   "url": "https://repalash.com/three-motionbricks/assets/characters/robot_expressive.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Tomás Laulhé (Quaternius)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://quaternius.com"
+    },
+    {
+     "name": "Don McCurdy",
+     "role": "co-author",
+     "kind": "person",
+     "credit": "morph targets"
+    }
+   ],
+   "source_url": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive",
+   "tags": [
+    "character",
+    "robot",
+    "animated",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-astronaut",
+   "label": "Astronaut (100 Avatars #048)",
+   "url": "https://repalash.com/three-motionbricks/assets/characters/astronaut.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Polygonal Mind",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://polygonalmind.com"
+    }
+   ],
+   "source_url": "https://github.com/ToxSam/open-source-avatars",
+   "tags": [
+    "character",
+    "avatar",
+    "vrm",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-polybot",
+   "label": "Polybot (100 Avatars #051)",
+   "url": "https://repalash.com/three-motionbricks/assets/characters/polybot.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Polygonal Mind",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://polygonalmind.com"
+    }
+   ],
+   "source_url": "https://github.com/ToxSam/open-source-avatars",
+   "tags": [
+    "character",
+    "avatar",
+    "robot",
+    "vrm",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-booster-t1",
+   "label": "Booster T1 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/robots/booster_t1.glb",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "Booster Robotics",
+     "role": "author",
+     "kind": "organisation"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-robotis-op3",
+   "label": "ROBOTIS OP3 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/robots/robotis_op3.glb",
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "ROBOTIS",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.robotis.com"
+    }
+   ],
+   "source_url": "https://github.com/repalash/three-motionbricks",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-unitree-h1",
+   "label": "Unitree H1 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/robots/unitree_h1.glb",
+   "license": "BSD-3-Clause",
+   "authors": [
+    {
+     "name": "Unitree Robotics",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.unitree.com"
+    }
+   ],
+   "source_url": "https://github.com/unitreerobotics/unitree_ros",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  },
+  {
+   "source": "threepipe",
+   "name": "mb-unitree-g1",
+   "label": "Unitree G1 humanoid robot",
+   "url": "https://repalash.com/three-motionbricks/assets/unitree_g1.glb",
+   "license": "BSD-3-Clause",
+   "authors": [
+    {
+     "name": "Unitree Robotics",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.unitree.com"
+    }
+   ],
+   "source_url": "https://github.com/unitreerobotics/unitree_ros",
+   "tags": [
+    "robot",
+    "humanoid",
+    "category:figure"
+   ],
+   "changes": "the file three-motionbricks ships (its assets folder)"
+  }
+ ],
+ "source": "threepipe"
+}

@@ -1,0 +1,1434 @@
+{
+ "about": "3D web games, demos and apps by other people (many made with AI coding agents), as pages: framed when the site allows it, else their still and video; each credited to its maker, source = the maker's handle. Researched 2026-12-23 (issues/open/catalog-pages-candidates-2026-12-23.json: the asset-sources report of 2026-12-18 and new finds). Licence: the project's code licence where it has one (the page is linked; nothing is copied).",
+ "assets": [
+  {
+   "source": "andersonmancini",
+   "name": "webgi-tutorial-originals",
+   "label": "WebGI tutorial originals",
+   "kind": "page",
+   "url": "https://webgi-jewelry.vercel.app/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    },
+    {
+     "name": "Pixotronics",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/pixotronics"
+    }
+   ],
+   "source_url": "https://github.com/ektogamat/webgi-jewelry",
+   "tags": [
+    "demo",
+    "jewellery",
+    "tutorial",
+    "web",
+    "webgi"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/ektogamat/webgi-jewelry"
+    },
+    {
+     "label": "Source code",
+     "url": "https://github.com/ektogamat/drill-webgi-tutorial"
+    },
+    {
+     "label": "Source code",
+     "url": "https://github.com/pixotronics/webgi-vanilla-starter"
+    }
+   ]
+  },
+  {
+   "source": "zalo",
+   "name": "lanterntown",
+   "label": "LanternTown",
+   "kind": "page",
+   "url": "https://zalo.github.io/LanternTown/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Johnathon Selstad (zalo)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/zalo"
+    }
+   ],
+   "source_url": "https://github.com/zalo/LanternTown",
+   "tags": [
+    "art",
+    "demo",
+    "procedural",
+    "walk",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/zalo/LanternTown"
+    }
+   ]
+  },
+  {
+   "source": "emollick",
+   "name": "portals-endless-worlds",
+   "label": "Portals: Endless Worlds",
+   "kind": "page",
+   "url": "https://portals-endless-worlds.netlify.app/",
+   "link": true,
+   "license": "CC-BY-NC-SA-4.0",
+   "authors": [
+    {
+     "name": "Ethan Mollick",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/emollick"
+    }
+   ],
+   "source_url": "https://github.com/emollick/ai-portals",
+   "tags": [
+    "art",
+    "experience",
+    "procedural",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/emollick/ai-portals"
+    }
+   ]
+  },
+  {
+   "source": "fm1",
+   "name": "formula-minus-one",
+   "label": "Formula Minus One",
+   "kind": "page",
+   "url": "https://fm1.moises.cloud/",
+   "link": true,
+   "license": null,
+   "authors": [],
+   "source_url": "https://fm1.moises.cloud/",
+   "tags": [
+    "game",
+    "racing",
+    "web"
+   ]
+  },
+  {
+   "source": "karts-com",
+   "name": "karts-com",
+   "label": "KARTS.COM",
+   "kind": "page",
+   "url": "https://karts.com/",
+   "link": true,
+   "license": null,
+   "authors": [],
+   "source_url": "https://karts.com/",
+   "tags": [
+    "game",
+    "kart",
+    "racing",
+    "web"
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "linea-gt",
+   "label": "Linea GT",
+   "kind": "page",
+   "url": "https://linea-gt.skirano.chatgpt.site/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Pietro Schirano (OpenAI Developers Showcase)",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/linea-gt"
+    }
+   ],
+   "source_url": "https://linea-gt.skirano.chatgpt.site/",
+   "tags": [
+    "game",
+    "racing",
+    "web"
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "paris-atlas",
+   "label": "Paris Atlas",
+   "kind": "page",
+   "url": "https://paris-atlas-street-explorer.openai.chatgpt.site/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/paris-atlas"
+    }
+   ],
+   "source_url": "https://paris-atlas-street-explorer.openai.chatgpt.site/",
+   "tags": [
+    "city",
+    "exploration",
+    "game",
+    "web"
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "velocity-loop",
+   "label": "Velocity Loop",
+   "kind": "page",
+   "url": "https://velocity-loop.openai.chatgpt.site/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "VB Srivastav, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/velocity-loop"
+    }
+   ],
+   "source_url": "https://velocity-loop.openai.chatgpt.site/",
+   "tags": [
+    "game",
+    "racing",
+    "web"
+   ]
+  },
+  {
+   "source": "threenative",
+   "name": "midway-open-pacific",
+   "label": "Midway: Open Pacific",
+   "kind": "page",
+   "url": "https://midway.threenative.com/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "ThreeNative",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/ThreeNativeHQ"
+    }
+   ],
+   "source_url": "https://midway.threenative.com/",
+   "tags": [
+    "combat",
+    "flight",
+    "game",
+    "web"
+   ]
+  },
+  {
+   "source": "ickack1",
+   "name": "rogue-lith",
+   "label": "Rogue Lith",
+   "kind": "page",
+   "url": "https://www.roguelith.com/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "@ickack1",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/ickack1"
+    }
+   ],
+   "source_url": "https://www.roguelith.com/",
+   "tags": [
+    "game",
+    "roguelike",
+    "shooter",
+    "web"
+   ]
+  },
+  {
+   "source": "stevkazt",
+   "name": "kart-rush",
+   "label": "Kart Rush",
+   "kind": "page",
+   "url": "https://stevkazt.github.io/kart-rush/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Stev (stevkazt)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/stevkazt"
+    }
+   ],
+   "source_url": "https://github.com/stevkazt/kart-rush",
+   "tags": [
+    "game",
+    "kart",
+    "mobile",
+    "racing",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/stevkazt/kart-rush"
+    }
+   ]
+  },
+  {
+   "source": "sandromaglione",
+   "name": "spirit-call",
+   "label": "Spirit Call",
+   "kind": "page",
+   "url": "https://spirit-call.typeonce.games/",
+   "link": true,
+   "license": "Apache-2.0",
+   "authors": [
+    {
+     "name": "Sandro Maglione (Typeonce Games)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/SandroMaglione"
+    }
+   ],
+   "source_url": "https://github.com/SandroMaglione/spirit-call",
+   "tags": [
+    "action",
+    "game",
+    "mobile",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/SandroMaglione/spirit-call"
+    }
+   ]
+  },
+  {
+   "source": "openai",
+   "name": "backroom-center-corrupted",
+   "label": "Backroom Center: Corrupted",
+   "kind": "page",
+   "url": "https://backroom-center-corrupted.openai.chatgpt.site/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Thomas Ricouard, OpenAI",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://developers.openai.com/showcase/backroom-center-corrupted"
+    }
+   ],
+   "source_url": "https://backroom-center-corrupted.openai.chatgpt.site/",
+   "tags": [
+    "exploration",
+    "game",
+    "horror",
+    "web"
+   ]
+  },
+  {
+   "source": "leonxlnx",
+   "name": "valle-morta",
+   "label": "Valle Morta",
+   "kind": "page",
+   "url": "https://valle-morta.vercel.app/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Leon Lin (Leonxlnx)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/Leonxlnx"
+    }
+   ],
+   "source_url": "https://github.com/Leonxlnx/valle-morta",
+   "tags": [
+    "game",
+    "shooter",
+    "survival",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/Leonxlnx/valle-morta"
+    }
+   ]
+  },
+  {
+   "source": "levelsio",
+   "name": "fly-pieter-com",
+   "label": "fly.pieter.com",
+   "kind": "page",
+   "url": "https://fly.pieter.com",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Pieter Levels (@levelsio)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/levelsio"
+    }
+   ],
+   "source_url": "https://fly.pieter.com",
+   "tags": [
+    "flight",
+    "game",
+    "mmo",
+    "vibe-coded",
+    "web"
+   ]
+  },
+  {
+   "source": "tomasbencko",
+   "name": "the-great-taxi-assignment",
+   "label": "The Great Taxi Assignment",
+   "kind": "page",
+   "url": "https://great-taxi-assignment.netlify.app",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Tomáš Bencko",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/TomasBencko"
+    },
+    {
+     "name": "@TomasBencko",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/TomasBencko"
+    }
+   ],
+   "source_url": "https://great-taxi-assignment.netlify.app",
+   "tags": [
+    "driving",
+    "game",
+    "vibe-coded",
+    "web"
+   ]
+  },
+  {
+   "source": "leocooout",
+   "name": "a-game-about-capybaras-delivering-food",
+   "label": "A Game About Capybaras Delivering Food",
+   "kind": "page",
+   "url": "https://capybara-vibejam26.leocoout.dev",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "@leocooout",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/leocooout"
+    }
+   ],
+   "source_url": "https://capybara-vibejam26.leocoout.dev",
+   "tags": [
+    "delivery",
+    "game",
+    "multiplayer",
+    "open-world",
+    "vibe-coded",
+    "web"
+   ]
+  },
+  {
+   "source": "dannylimanseta",
+   "name": "tiny-skies",
+   "label": "Tiny Skies",
+   "kind": "page",
+   "url": "https://tinyskies.vercel.app",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Danny Limanseta",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dannylimanseta"
+    }
+   ],
+   "source_url": "https://github.com/dannylimanseta/tinyskies",
+   "tags": [
+    "flight",
+    "game",
+    "vibe-coded",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/dannylimanseta/tinyskies"
+    }
+   ]
+  },
+  {
+   "source": "slowchaz",
+   "name": "eyrie",
+   "label": "Eyrie",
+   "kind": "page",
+   "url": "https://playeyrie.com",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "@slowchaz",
+     "role": "author",
+     "kind": "person",
+     "url": "https://x.com/slowchaz"
+    }
+   ],
+   "source_url": "https://playeyrie.com",
+   "tags": [
+    "atmospheric",
+    "game",
+    "vibe-coded",
+    "web"
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "starter-kit-racing",
+   "label": "Starter Kit Racing (three.js port)",
+   "kind": "page",
+   "url": "https://mrdoob.github.io/Starter-Kit-Racing/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    }
+   ],
+   "source_url": "https://github.com/mrdoob/Starter-Kit-Racing",
+   "tags": [
+    "game",
+    "racing",
+    "template",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/mrdoob/Starter-Kit-Racing"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "three-js-quake",
+   "label": "Three.js Quake",
+   "kind": "page",
+   "url": "https://mrdoob.github.io/three-quake/",
+   "link": true,
+   "license": "GPL-2.0",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    }
+   ],
+   "source_url": "https://github.com/mrdoob/three-quake",
+   "tags": [
+    "classic",
+    "game",
+    "port",
+    "shooter",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/mrdoob/three-quake"
+    }
+   ]
+  },
+  {
+   "source": "mrdoob",
+   "name": "slop-new-york",
+   "label": "Slop New York",
+   "kind": "page",
+   "url": "https://mrdoob.github.io/slop-newyork/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/mrdoob"
+    }
+   ],
+   "source_url": "https://github.com/mrdoob/slop-newyork",
+   "tags": [
+    "city",
+    "sandbox",
+    "simulation",
+    "web",
+    "webgpu"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/mrdoob/slop-newyork"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "tidewater",
+   "label": "Tidewater",
+   "kind": "page",
+   "url": "https://dgreenheck.github.io/tidewater/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Dan Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/tidewater",
+   "tags": [
+    "art",
+    "coastal",
+    "experience",
+    "town",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/dgreenheck/tidewater"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "bruno-simon-portfolio",
+   "label": "Bruno Simon portfolio (folio 2025)",
+   "kind": "page",
+   "url": "https://bruno-simon.com",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/brunosimon"
+    }
+   ],
+   "source_url": "https://github.com/brunosimon/folio-2025",
+   "tags": [
+    "driving",
+    "game",
+    "portfolio",
+    "web",
+    "webgpu"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/brunosimon/folio-2025"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "messenger",
+   "label": "Messenger",
+   "kind": "page",
+   "url": "https://messenger.abeto.co",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    }
+   ],
+   "source_url": "https://messenger.abeto.co",
+   "tags": [
+    "exploration",
+    "game",
+    "multiplayer",
+    "web"
+   ]
+  },
+  {
+   "source": "ell-dev",
+   "name": "putt-day",
+   "label": "putt.day",
+   "kind": "page",
+   "url": "https://putt.day/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "ell.dev",
+     "role": "author",
+     "kind": "person",
+     "url": "https://ell.dev"
+    }
+   ],
+   "source_url": "https://putt.day/",
+   "tags": [
+    "daily",
+    "game",
+    "golf",
+    "web"
+   ]
+  },
+  {
+   "source": "andersonmancini",
+   "name": "project-endurance",
+   "label": "Project Endurance",
+   "kind": "page",
+   "url": "https://endurance-racing.vercel.app/",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Anderson Mancini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/ektogamat"
+    }
+   ],
+   "source_url": "https://endurance-racing.vercel.app/",
+   "tags": [
+    "game",
+    "racing",
+    "web",
+    "webgpu"
+   ]
+  },
+  {
+   "source": "norio",
+   "name": "k-enji-station-tokyo",
+   "label": "Kōenji Station, Tokyo",
+   "kind": "page",
+   "url": "https://norio.github.io/tokyo-platform/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Norio Shimizu",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/norio"
+    }
+   ],
+   "source_url": "https://github.com/norio/tokyo-platform",
+   "tags": [
+    "city",
+    "experience",
+    "first-person",
+    "walk",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/norio/tokyo-platform"
+    }
+   ]
+  },
+  {
+   "source": "kevintngo",
+   "name": "pocketling",
+   "label": "Pocketling",
+   "kind": "page",
+   "url": "https://kevintngo.github.io/pocketling/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Kevin Ngo",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/kevintngo"
+    }
+   ],
+   "source_url": "https://github.com/kevintngo/pocketling",
+   "tags": [
+    "art",
+    "product",
+    "toy",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/kevintngo/pocketling"
+    }
+   ]
+  },
+  {
+   "source": "screen-toys",
+   "name": "firewood-splitting-simulator",
+   "label": "Firewood Splitting Simulator",
+   "kind": "page",
+   "url": "https://screen.toys/firewood/",
+   "link": true,
+   "license": "LicenseRef-screen-toys-noncommercial-license-1-0",
+   "authors": [
+    {
+     "name": "Gavin Shapiro",
+     "role": "author",
+     "kind": "person",
+     "url": "https://screen.toys/"
+    }
+   ],
+   "source_url": "https://github.com/shapiro500/screentoys",
+   "tags": [
+    "game",
+    "physics",
+    "toy",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/shapiro500/screentoys"
+    }
+   ]
+  },
+  {
+   "source": "bkcore",
+   "name": "hexgl",
+   "label": "HexGL",
+   "kind": "page",
+   "url": "https://hexgl.bkcore.com/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Thibaut Despoulain (BKcore)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/BKcore"
+    }
+   ],
+   "source_url": "https://github.com/BKcore/HexGL",
+   "tags": [
+    "classic",
+    "game",
+    "racing",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/BKcore/HexGL"
+    }
+   ]
+  },
+  {
+   "source": "lusion",
+   "name": "oryzo-ai",
+   "label": "ORYZO AI",
+   "kind": "page",
+   "url": "https://oryzo.ai",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Lusion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/lusionltd"
+    }
+   ],
+   "source_url": "https://github.com/lusionltd/ORYZO-1",
+   "tags": [
+    "art",
+    "parody",
+    "product",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/lusionltd/ORYZO-1"
+    }
+   ]
+  },
+  {
+   "source": "abeto",
+   "name": "igloo-inc",
+   "label": "Igloo Inc",
+   "kind": "page",
+   "url": "https://igloo.inc",
+   "link": true,
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "Abeto",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://abeto.co/"
+    },
+    {
+     "name": "Bureaux",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.awwwards.com/igloo-inc-case-study.html"
+    }
+   ],
+   "source_url": "https://igloo.inc",
+   "tags": [
+    "art",
+    "awwwards",
+    "landing-page",
+    "web"
+   ]
+  },
+  {
+   "source": "swift502",
+   "name": "sketchbook",
+   "label": "Sketchbook",
+   "kind": "page",
+   "url": "https://jblaha.art/sketchbook/latest/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Jan Bláha (swift502)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/swift502"
+    }
+   ],
+   "source_url": "https://github.com/swift502/Sketchbook",
+   "tags": [
+    "physics",
+    "sandbox",
+    "vehicles",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/swift502/Sketchbook"
+    }
+   ]
+  },
+  {
+   "source": "pmndrs",
+   "name": "racing-game",
+   "label": "Racing game (pmndrs)",
+   "kind": "page",
+   "url": "https://racing.pmnd.rs",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Poimandres",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/pmndrs"
+    }
+   ],
+   "source_url": "https://github.com/pmndrs/racing-game",
+   "tags": [
+    "game",
+    "r3f",
+    "racing",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/pmndrs/racing-game"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "simcity-clone",
+   "label": "SimCity clone",
+   "kind": "page",
+   "url": "https://dgreenheck.github.io/simcity-threejs-clone/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Dan Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/simcity-threejs-clone",
+   "tags": [
+    "city-builder",
+    "game",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/dgreenheck/simcity-threejs-clone"
+    }
+   ]
+  },
+  {
+   "source": "dgreenheck",
+   "name": "ez-tree",
+   "label": "EZ-Tree",
+   "kind": "page",
+   "url": "https://www.eztree.dev",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Dan Greenheck",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "generator",
+    "tool",
+    "trees",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/dgreenheck/ez-tree"
+    }
+   ]
+  },
+  {
+   "source": "brunosimon",
+   "name": "my-room-in-3d",
+   "label": "My Room in 3D",
+   "kind": "page",
+   "url": "https://my-room-in-3d.vercel.app",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Bruno Simon",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/brunosimon"
+    }
+   ],
+   "source_url": "https://github.com/brunosimon/my-room-in-3d",
+   "tags": [
+    "art",
+    "diorama",
+    "room",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/brunosimon/my-room-in-3d"
+    }
+   ]
+  },
+  {
+   "source": "kodub",
+   "name": "polytrack",
+   "label": "PolyTrack",
+   "kind": "page",
+   "url": "https://www.kodub.com/apps/polytrack",
+   "link": true,
+   "license": null,
+   "authors": [
+    {
+     "name": "Kodub",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://www.kodub.com/"
+    }
+   ],
+   "source_url": "https://www.kodub.com/apps/polytrack",
+   "tags": [
+    "game",
+    "racing",
+    "track-editor",
+    "web"
+   ]
+  },
+  {
+   "source": "mesh2motion",
+   "name": "mesh2motion",
+   "label": "Mesh2Motion",
+   "kind": "page",
+   "url": "https://app.mesh2motion.org",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Scott Petrovic",
+     "role": "author",
+     "kind": "person",
+     "url": "https://scottpetrovic.com"
+    },
+    {
+     "name": "Mesh2Motion",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/Mesh2Motion"
+    }
+   ],
+   "source_url": "https://github.com/Mesh2Motion/mesh2motion-app",
+   "tags": [
+    "animation",
+    "rigging",
+    "tool",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/Mesh2Motion/mesh2motion-app"
+    }
+   ]
+  },
+  {
+   "source": "threejs",
+   "name": "three-js-editor",
+   "label": "three.js editor",
+   "kind": "page",
+   "url": "https://threejs.org/editor/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Mr.doob and three.js contributors",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/mrdoob/three.js"
+    }
+   ],
+   "source_url": "https://github.com/mrdoob/three.js",
+   "tags": [
+    "editor",
+    "tool",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/mrdoob/three.js"
+    }
+   ]
+  },
+  {
+   "source": "henryheffernan",
+   "name": "henry-heffernan-portfolio",
+   "label": "Henry Heffernan portfolio",
+   "kind": "page",
+   "url": "https://henryheffernan.com",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Henry Heffernan",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/henryjeff"
+    }
+   ],
+   "source_url": "https://github.com/henryjeff/portfolio-website",
+   "tags": [
+    "computer",
+    "portfolio",
+    "retro",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/henryjeff/portfolio-website"
+    }
+   ]
+  },
+  {
+   "source": "playcanvas",
+   "name": "supersplat",
+   "label": "SuperSplat",
+   "kind": "page",
+   "url": "https://superspl.at/editor",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "PlayCanvas",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/playcanvas"
+    }
+   ],
+   "source_url": "https://github.com/playcanvas/supersplat",
+   "tags": [
+    "editor",
+    "gaussian-splats",
+    "tool",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/playcanvas/supersplat"
+    }
+   ]
+  },
+  {
+   "source": "librecorsa",
+   "name": "librecorsa",
+   "label": "LibreCorsa",
+   "kind": "page",
+   "url": "https://librecorsa.org",
+   "link": true,
+   "license": "AGPL-3.0",
+   "authors": [
+    {
+     "name": "Alp Yalay (KhazP)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/KhazP"
+    },
+    {
+     "name": "LibreCorsa",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://github.com/librecorsa"
+    }
+   ],
+   "source_url": "https://github.com/librecorsa/librecorsa",
+   "tags": [
+    "game",
+    "multiplayer",
+    "racing",
+    "simulator",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/librecorsa/librecorsa"
+    }
+   ]
+  },
+  {
+   "source": "kevinbliu",
+   "name": "claude-of-tanks",
+   "label": "Claude of Tanks",
+   "kind": "page",
+   "url": "https://cot.kevinliu.studio",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Kevin B. Liu",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/Kevin-Liu-01"
+    }
+   ],
+   "source_url": "https://github.com/Kevin-Liu-01/Claude-of-Tanks",
+   "tags": [
+    "combat",
+    "game",
+    "tanks",
+    "vibe-coded",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/Kevin-Liu-01/Claude-of-Tanks"
+    }
+   ]
+  },
+  {
+   "source": "starknightt",
+   "name": "jungle-trail",
+   "label": "Jungle Trail",
+   "kind": "page",
+   "url": "https://starknightt.github.io/jungle-trail/",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Prasenjit (StarKnightt)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/StarKnightt"
+    }
+   ],
+   "source_url": "https://github.com/StarKnightt/jungle-trail",
+   "tags": [
+    "experience",
+    "first-person",
+    "nature",
+    "procedural",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/StarKnightt/jungle-trail"
+    }
+   ]
+  },
+  {
+   "source": "honzaap",
+   "name": "slash-saber",
+   "label": "Slash Saber",
+   "kind": "page",
+   "url": "https://honzaap.github.io/SlashSaber",
+   "link": true,
+   "license": "CC-BY-4.0",
+   "authors": [
+    {
+     "name": "Jan Pánek (honzaap)",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/honzaap"
+    }
+   ],
+   "source_url": "https://github.com/honzaap/SlashSaber",
+   "tags": [
+    "action",
+    "endless-runner",
+    "game",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/honzaap/SlashSaber"
+    }
+   ]
+  },
+  {
+   "source": "pranshulchandhok",
+   "name": "kinema",
+   "label": "Kinema",
+   "kind": "page",
+   "url": "https://kinema-play.vercel.app",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "Pranshul Chandhok",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/2600th"
+    }
+   ],
+   "source_url": "https://github.com/2600th/Kinema",
+   "tags": [
+    "framework",
+    "game",
+    "platformer",
+    "web",
+    "webgpu"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/2600th/Kinema"
+    }
+   ]
+  },
+  {
+   "source": "songkeys",
+   "name": "little-flock",
+   "label": "Little Flock",
+   "kind": "page",
+   "url": "https://sharpherd.song.work",
+   "link": true,
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "songkeys",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/songkeys"
+    }
+   ],
+   "source_url": "https://github.com/songkeys/little-flock",
+   "tags": [
+    "cozy",
+    "farming",
+    "game",
+    "multiplayer",
+    "vibe-coded",
+    "web"
+   ],
+   "links": [
+    {
+     "label": "Source code",
+     "url": "https://github.com/songkeys/little-flock"
+    }
+   ]
+  },
+  {
+   "source": "darkroom",
+   "name": "hublot",
+   "label": "Hublot (darkroom)",
+   "kind": "page",
+   "url": "https://hublot.darkroom.engineering/",
+   "link": true,
+   "license": "LicenseRef-proprietary",
+   "authors": [
+    {
+     "name": "darkroom.engineering",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://darkroom.engineering/"
+    }
+   ],
+   "source_url": "https://hublot.darkroom.engineering/",
+   "tags": [
+    "configurator",
+    "product",
+    "r3f",
+    "watch",
+    "web"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "about": "TreeGen Studio's trees in three more recipes each (generators/treegen/bake.mjs --variants): young (8 years) and old (150 years) by the library's growth simulation, and another specimen (seed 2). Each row is variant_of its preset's row (source treegen) and runs the same generator module with its recipe. ProcThreeTree by SamG-Coder, MIT.",
+ "tag": "procedural",
+ "assets": [
+  {
+   "manifest": "https://files.threepipe.org/a/0642bfd2cc3af251/manifest.json",
+   "license": "MIT",
+   "authors": [
+    {"name": "SamG-Coder", "role": "author", "kind": "person", "url": "https://github.com/SamG-Coder"}
+   ],
+   "source_url": "https://github.com/SamG-Coder/ProcThreeTree",
+   "generators": {
+    "base": "https://files.threepipe.org/a/dfa9199311ef76d2/",
+    "prefix": "model-"
+   }
+  }
+ ],
+ "source": "treegen",
+ "folders": {
+  "treegen": "treegen"
+ }
+}

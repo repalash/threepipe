@@ -1,0 +1,539 @@
+{
+ "about": "Curated recipes of threepipe's prop generators (source threepipe), each baked as its own row: <generator>-<suffix>, variant_of the generator's row, built by its module with these parameters (the rest at their defaults) and seed. Written to differ visibly: size and floors, roof, walls and materials, parts on or off. Tags: what the recipe is, and the facets it sets (scripts/sample-assets/facets.mjs).",
+ "variants": [
+  {
+   "generator": "apartment_block",
+   "suffix": "tall-stucco",
+   "label": "tall, stucco",
+   "params": {
+    "floors": 6,
+    "height": 21,
+    "width": 18,
+    "wallsMaterial": "town-stucco",
+    "wallsColor": "#d8c3a0",
+    "fireEscape": false
+   },
+   "tags": [
+    "6-floors",
+    "material:plaster"
+   ]
+  },
+  {
+   "generator": "apartment_block",
+   "suffix": "narrow",
+   "label": "narrow, two floors",
+   "params": {
+    "floors": 2,
+    "height": 8,
+    "width": 8,
+    "rooftopTank": false,
+    "wallsColor": "#7b4a3a"
+   },
+   "tags": [
+    "2-floors",
+    "material:brick"
+   ]
+  },
+  {
+   "generator": "apartment_block",
+   "suffix": "wide",
+   "label": "wide, four floors, lit",
+   "params": {
+    "floors": 4,
+    "height": 15,
+    "width": 26,
+    "lit": 0.85,
+    "wallsColor": "#5a3a2e"
+   },
+   "tags": [
+    "4-floors",
+    "material:brick",
+    "lit"
+   ]
+  },
+  {
+   "generator": "house",
+   "suffix": "cycladic",
+   "label": "Cycladic",
+   "params": {
+    "style": "cycladic",
+    "roof": "flat",
+    "walls": "plaster",
+    "arched": true,
+    "dome": true,
+    "wallsColor": "#ffffff",
+    "trimColor": "#1f62b3"
+   },
+   "tags": [
+    "style:cycladic",
+    "material:plaster",
+    "flat-roof"
+   ]
+  },
+  {
+   "generator": "house",
+   "suffix": "stone-cottage",
+   "label": "stone cottage, thatched",
+   "params": {
+    "floors": 1,
+    "walls": "stone",
+    "roof": "gable",
+    "cover": "thatch",
+    "pitch": 45,
+    "width": 6
+   },
+   "tags": [
+    "style:farmhouse",
+    "material:stone",
+    "thatched",
+    "1-floor"
+   ]
+  },
+  {
+   "generator": "house",
+   "suffix": "timber",
+   "label": "three floors, timber, slate hip roof",
+   "params": {
+    "floors": 3,
+    "walls": "timber",
+    "roof": "hip",
+    "cover": "slate",
+    "width": 9
+   },
+   "tags": [
+    "material:wood",
+    "3-floors",
+    "hip-roof"
+   ]
+  },
+  {
+   "generator": "diner",
+   "suffix": "long",
+   "label": "long",
+   "params": {
+    "width": 22,
+    "sign": "EATS",
+    "wallsColor": "#e8e0cc"
+   },
+   "tags": [
+    "style:americana-1950s"
+   ]
+  },
+  {
+   "generator": "diner",
+   "suffix": "brick",
+   "label": "brick cafe",
+   "params": {
+    "wallsMaterial": "town-brick",
+    "wallsColor": "#8a4a3a",
+    "sign": "CAFE",
+    "chromeBands": false
+   },
+   "tags": [
+    "style:americana-1950s",
+    "material:brick"
+   ]
+  },
+  {
+   "generator": "diner",
+   "suffix": "two-floors",
+   "label": "two floors",
+   "params": {
+    "floors": 2,
+    "height": 8.6
+   },
+   "tags": [
+    "style:americana-1950s",
+    "2-floors"
+   ]
+  },
+  {
+   "generator": "motel",
+   "suffix": "three-floors",
+   "label": "three floors, wide",
+   "params": {
+    "floors": 3,
+    "height": 11,
+    "width": 22
+   },
+   "tags": [
+    "style:americana-1950s",
+    "3-floors"
+   ]
+  },
+  {
+   "generator": "motel",
+   "suffix": "pink",
+   "label": "pink inn",
+   "params": {
+    "wallsColor": "#d98c8c",
+    "poleSign": "INN",
+    "sign": "ROOMS"
+   },
+   "tags": [
+    "style:americana-1950s",
+    "palette:warm"
+   ]
+  },
+  {
+   "generator": "motel",
+   "suffix": "small",
+   "label": "small, one floor",
+   "params": {
+    "width": 9,
+    "floors": 1,
+    "height": 4.2
+   },
+   "tags": [
+    "style:americana-1950s",
+    "1-floor"
+   ]
+  },
+  {
+   "generator": "pizza_place",
+   "suffix": "pasta",
+   "label": "pasta place, no awning",
+   "params": {
+    "awning": false,
+    "sign": "PASTA",
+    "wallsMaterial": "town-stucco",
+    "wallsColor": "#e2d2b0"
+   },
+   "tags": [
+    "material:plaster"
+   ]
+  },
+  {
+   "generator": "pizza_place",
+   "suffix": "corner",
+   "label": "wide, two floors",
+   "params": {
+    "width": 18,
+    "floors": 2,
+    "height": 8.4
+   },
+   "tags": [
+    "2-floors"
+   ]
+  },
+  {
+   "generator": "pizza_place",
+   "suffix": "deep-awning",
+   "label": "deep awning",
+   "params": {
+    "awningDepth": 2.6,
+    "awningTilt": 8,
+    "stripe": 0.4,
+    "wallsColor": "#6e4a3a"
+   },
+   "tags": [
+    "awning"
+   ]
+  },
+  {
+   "generator": "corrugated_shed",
+   "suffix": "large",
+   "label": "large",
+   "params": {
+    "width": 9,
+    "depth": 7,
+    "height": 4.2
+   },
+   "tags": [
+    "style:industrial",
+    "material:metal"
+   ]
+  },
+  {
+   "generator": "corrugated_shed",
+   "suffix": "red",
+   "label": "red steel",
+   "params": {
+    "wallsMaterial": "oil-red-steel",
+    "roofMaterial": "oil-red-steel"
+   },
+   "tags": [
+    "style:industrial",
+    "material:metal",
+    "palette:warm"
+   ]
+  },
+  {
+   "generator": "corrugated_shed",
+   "suffix": "lean-to",
+   "label": "steep roof, no door",
+   "params": {
+    "pitch": 25,
+    "door": false,
+    "vent": false
+   },
+   "tags": [
+    "style:industrial",
+    "material:metal"
+   ]
+  },
+  {
+   "generator": "japanese_hall",
+   "suffix": "small",
+   "label": "small, three bays",
+   "params": {
+    "baysAlong": 3,
+    "baysAcross": 2,
+    "bracketTiers": 1
+   },
+   "tags": [
+    "style:japanese"
+   ]
+  },
+  {
+   "generator": "japanese_hall",
+   "suffix": "long-open",
+   "label": "long, open, lattice sides",
+   "params": {
+    "baysAlong": 9,
+    "frontWall": "open",
+    "sideWalls": "lattice"
+   },
+   "tags": [
+    "style:japanese"
+   ]
+  },
+  {
+   "generator": "japanese_hall",
+   "suffix": "high-roof",
+   "label": "high curved roof",
+   "params": {
+    "roofRise": 5.5,
+    "cornerLift": 0.8,
+    "overhang": 2.6
+   },
+   "tags": [
+    "style:japanese"
+   ]
+  },
+  {
+   "generator": "pagoda",
+   "suffix": "three-floors",
+   "label": "three floors",
+   "params": {
+    "floors": 3
+   },
+   "tags": [
+    "style:japanese",
+    "3-floors"
+   ]
+  },
+  {
+   "generator": "pagoda",
+   "suffix": "four-floors-dark",
+   "label": "four floors, dark lacquer",
+   "params": {
+    "floors": 4,
+    "lacquerMaterial": "gt-pagoda-lacquer-dark",
+    "lacquerColor": "#6a2a1e"
+   },
+   "tags": [
+    "style:japanese",
+    "4-floors",
+    "palette:dark"
+   ]
+  },
+  {
+   "generator": "pagoda",
+   "suffix": "wide-podium",
+   "label": "three floors on a wide podium",
+   "params": {
+    "floors": 3,
+    "podiumWidth": 18,
+    "podiumHeight": 1.8,
+    "baseWidth": 9
+   },
+   "tags": [
+    "style:japanese",
+    "3-floors"
+   ]
+  },
+  {
+   "generator": "greek_temple",
+   "suffix": "ionic-prostyle",
+   "label": "Ionic, prostyle",
+   "params": {
+    "plan": "prostyle",
+    "order": "ionic",
+    "front": 4,
+    "depth": 22,
+    "width": 12
+   },
+   "tags": [
+    "style:classical-greek",
+    "material:marble",
+    "era:ancient"
+   ]
+  },
+  {
+   "generator": "greek_temple",
+   "suffix": "corinthian",
+   "label": "Corinthian, 8 × 17",
+   "params": {
+    "order": "corinthian",
+    "front": 8,
+    "side": 17,
+    "width": 26,
+    "depth": 56,
+    "detail": 0.6
+   },
+   "tags": [
+    "style:classical-greek",
+    "material:marble",
+    "era:ancient"
+   ]
+  },
+  {
+   "generator": "greek_temple",
+   "suffix": "small-amphiprostyle",
+   "label": "small, amphiprostyle",
+   "params": {
+    "plan": "amphiprostyle",
+    "front": 4,
+    "width": 9,
+    "depth": 18,
+    "columnHeight": 5
+   },
+   "tags": [
+    "style:classical-greek",
+    "material:marble",
+    "era:ancient"
+   ]
+  },
+  {
+   "generator": "street_facade",
+   "suffix": "new-york",
+   "label": "New York, eight floors",
+   "params": {
+    "palette": "nyc",
+    "floors": 8,
+    "roof": "parapet",
+    "ground": "shops",
+    "wallsMaterial": "town-brick",
+    "wallsColor": "#8b4b3b"
+   },
+   "tags": [
+    "style:new-york",
+    "material:brick",
+    "8-floors"
+   ]
+  },
+  {
+   "generator": "street_facade",
+   "suffix": "shops",
+   "label": "shops, three floors",
+   "params": {
+    "floors": 3,
+    "ground": "shops",
+    "length": 24
+   },
+   "tags": [
+    "style:old-town",
+    "3-floors"
+   ]
+  },
+  {
+   "generator": "street_facade",
+   "suffix": "shuttered",
+   "label": "shutters closed, plain ground floor",
+   "params": {
+    "ground": "plain",
+    "closed": 0.8,
+    "wallsColor": "#c97b5a"
+   },
+   "tags": [
+    "style:old-town",
+    "palette:warm"
+   ]
+  },
+  {
+   "generator": "water_tower",
+   "suffix": "steel-tall",
+   "label": "tall, steel legs",
+   "params": {
+    "legs": "steel",
+    "height": 11,
+    "tankRadius": 2.2
+   },
+   "tags": [
+    "material:metal"
+   ]
+  },
+  {
+   "generator": "water_tower",
+   "suffix": "small",
+   "label": "small, no deck",
+   "params": {
+    "height": 2.5,
+    "deck": false,
+    "ladder": false,
+    "tankRadius": 1,
+    "tankHeight": 1.6
+   },
+   "tags": [
+    "material:wood"
+   ]
+  },
+  {
+   "generator": "water_tower",
+   "suffix": "squat",
+   "label": "wide tank, low",
+   "params": {
+    "height": 3.2,
+    "tankRadius": 3.2,
+    "tankHeight": 2.2,
+    "footWidth": 6.5,
+    "topWidth": 6
+   },
+   "tags": [
+    "material:wood"
+   ]
+  },
+  {
+   "generator": "windmill",
+   "suffix": "tower",
+   "label": "tower mill",
+   "params": {
+    "style": "tower",
+    "height": 11,
+    "wallsMaterial": "stone"
+   },
+   "tags": [
+    "material:stone"
+   ]
+  },
+  {
+   "generator": "windmill",
+   "suffix": "four-sails",
+   "label": "four long sails",
+   "params": {
+    "sails": 4,
+    "sailLength": 8
+   },
+   "tags": [
+    "style:cycladic",
+    "material:plaster"
+   ]
+  },
+  {
+   "generator": "windmill",
+   "suffix": "small",
+   "label": "small, twelve sails",
+   "params": {
+    "height": 4.5,
+    "radius": 1.8,
+    "sails": 12,
+    "sailLength": 3.5
+   },
+   "tags": [
+    "style:cycladic",
+    "material:plaster"
+   ]
+  }
+ ]
+}
