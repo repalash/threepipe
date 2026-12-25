@@ -71,7 +71,7 @@ style Southern { Culture = 2 }
 - **`Glass`** — the plain material of window panes, named exactly so: the game lights it at night.
 - **`SmokeCap`** — the mesh id (a `bevel` piece) on a chimney's top or a smoke hole where smoke rises.
 - **Budget** (measured in Node with grammarModule, at the default lot, any age): a building ≤ 100k triangles and ≤ 90
-  meshes (InstancedMeshes) — the hall and the spire ≤ 180k, the tower ≤ 50k, a wall segment ≤ 12k — and a warm build
+  meshes (InstancedMeshes) — the hall (≤ 100 meshes) and the spire ≤ 180k, the tower ≤ 50k, a wall segment ≤ 12k — and a warm build
   ≤ 60 ms. Prefer big readable forms to tiny detail the camera never sees.
 - Existing generated pieces only (bevel, planks, stones, tiles, thatch, frame, post, logs, tuft) with their parameters;
   catalog materials on files.threepipe.org only (house.json's set, plus e.g. `poly-haven/clay_roof_tiles_02`,

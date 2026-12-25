@@ -65,7 +65,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     pathfinder: {type: 'pathfinder', name: 'Pathfinder', plural: 'Pathfinders', cls: 'cavalry', age: 0, cost: {food: 80}, time: 30, hp: 60, attack: 3, kind: 'melee', armour: [0, 2],
         range: 0.5, rate: 2, speed: 3.4, sight: 24, radius: 0.7, bonus: {}, from: 'hall', hotkey: 'P', blurb: 'A fast scout with a long view.'},
     hewer: {type: 'hewer', name: 'Hewer', plural: 'Hewers', cls: 'infantry', age: 0, cost: {food: 55, ore: 20}, time: 21, hp: 55, attack: 7, kind: 'melee', armour: [1, 0],
-        range: 0.5, rate: 2, speed: 1.9, sight: 16, radius: 0.45, bonus: {building: 4, infantry: 2}, from: 'barracks', hotkey: 'H', blurb: 'Axe and buckler. Strong against infantry and buildings.'},
+        range: 0.5, rate: 2, speed: 1.9, sight: 16, radius: 0.45, bonus: {building: 6, infantry: 2}, from: 'barracks', hotkey: 'H', blurb: 'Axe and buckler. Strong against infantry and buildings.'},
     pikeward: {type: 'pikeward', name: 'Pikeward', plural: 'Pikewards', cls: 'infantry', age: 1, cost: {food: 35, wood: 25}, time: 22, hp: 55, attack: 4, kind: 'melee', armour: [0, 1],
         range: 1.1, rate: 2.5, speed: 1.9, sight: 16, radius: 0.45, bonus: {cavalry: 26, siege: 6}, from: 'barracks', hotkey: 'K', blurb: 'A long spear. Holds off riders.'},
     yewbow: {type: 'yewbow', name: 'Yewbow', plural: 'Yewbows', cls: 'ranged', age: 1, cost: {wood: 25, ore: 40}, time: 27, hp: 38, attack: 6, kind: 'pierce', armour: [0, 0],
@@ -94,7 +94,7 @@ export interface BuildingDef {
     lot?: [number, number]
 }
 export const BUILDINGS: Record<BuildingType, BuildingDef> = {
-    hall: {type: 'hall', name: 'Hearthhall', grammar: 'rts-hall', size: [8, 8], age: 0, cost: {wood: 300, stone: 200}, hp: 2400, build: 150, armour: [3, 8], sight: 22, pop: 5,
+    hall: {type: 'hall', name: 'Hearthhall', grammar: 'rts-hall', size: [8, 8], age: 0, cost: {wood: 300, stone: 200}, hp: 2000, build: 150, armour: [3, 8], sight: 22, pop: 5,
         drop: ['food', 'wood', 'stone', 'ore'], trains: ['folk', 'pathfinder'], techs: ['handcarts', 'lanternwatch', 'age1', 'age2', 'age3'],
         attack: {attack: 5, range: 12, rate: 2, arrows: 1}, hotkey: 'H', blurb: 'The heart of a settlement. Trains Folk, takes every resource and leads the ages.'},
     house: {type: 'house', name: 'Homestead', grammar: 'rts-house', size: [5, 5], age: 0, cost: {wood: 30}, hp: 550, build: 20, armour: [1, 6], sight: 8, pop: 5,
@@ -171,7 +171,7 @@ export type NodeType = 'tree' | 'berry' | 'deer' | 'fish' | 'stone' | 'ore'
 export const NODE_RES: Record<NodeType, Res> = {tree: 'wood', berry: 'food', deer: 'food', fish: 'food', stone: 'stone', ore: 'ore'}
 export const NODE_AMOUNT: Record<NodeType, number> = {tree: 100, berry: 125, deer: 120, fish: 225, stone: 350, ore: 400}
 /** Gather rates per second of a villager, before techs and folk bonuses */
-export const GATHER_RATE: Record<NodeType | 'farm', number> = {tree: 0.62, berry: 0.68, deer: 0.9, fish: 0.62, stone: 0.5, ore: 0.48, farm: 0.56}
+export const GATHER_RATE: Record<NodeType | 'farm', number> = {tree: 0.67, berry: 0.72, deer: 0.95, fish: 0.66, stone: 0.54, ore: 0.53, farm: 0.6}
 export const FARM_FOOD = 300
 export const FARM_WORKERS = 2
 export const CARRY = 10

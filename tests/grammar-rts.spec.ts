@@ -64,3 +64,34 @@ test('grammar-rts: under a sandbox CSP it starts, and saves in memory', async({p
     await expect(page.locator('#gc-menu')).toContainText('saves last until you close the page')
     expect(errors.filter(e => !/localStorage/.test(e))).toEqual([])
 })
+
+// A first visit: the title offers the tutorial first; the guide starts on, marks its targets, skips step by step and
+// ends; once seen it is kept (the next new game starts without it). The full playthrough with real input:
+// examples/grammar-rts/tools/tutorial.mjs.
+test('grammar-rts: the tutorial starts on a first visit, skips and ends', async({page}) => {
+    const errors: string[] = []
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto('/examples/grammar-rts/?demo=0&quality=low&ssao=0&shadows=0')
+    const first = page.locator('#gc-menu .col button').first()
+    await expect(first).toHaveText('New here? Play the tutorial')
+    await first.click()
+    await page.waitForFunction(() => (window as any).__game?.ready && (window as any).__game.guide, null, {timeout: 480_000, polling: 1000})
+    await expect(page.locator('#gc-tutorial')).toContainText('Look round')
+    // the ? card
+    await page.keyboard.press('?')
+    await expect(page.locator('#gc-controls')).toBeVisible()
+    await page.keyboard.press('?')
+    await expect(page.locator('#gc-controls')).toBeHidden()
+    await expect(page.locator('#gc-controls-hint')).toBeVisible()
+    // skip two steps: the third (a box round the Folk), with its arrow on a Folk
+    await page.locator('#gc-tutorial .skip').click()
+    await page.locator('#gc-tutorial .skip').click()
+    await page.waitForFunction(() => (window as any).__game.guide?.step === 'box', null, {timeout: 30_000})
+    await expect(page.locator('#gc-tutorial')).toContainText('Drag a box')
+    await expect(page.locator('#gc-guide-arrow')).toBeVisible({timeout: 30_000})
+    await page.locator('#gc-tutorial .end').click()
+    await expect(page.locator('#gc-tutorial')).toHaveCount(0)
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gablecrown.guide') ?? '{}').seen)).toBe(true)
+    expect(errors).toEqual([])
+})

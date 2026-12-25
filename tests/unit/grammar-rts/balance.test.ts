@@ -14,7 +14,7 @@ import {createAi} from '../../../examples/grammar-rts/sim/ai.js'
 
 test.skipIf(!process.env.MIN)('balance: AI vs AI', () => {
     const w = new World({seed: Number(process.env.SEED ?? 3), size: Number(process.env.SIZE ?? 96), kind: (process.env.KIND as any) ?? 'vale', outlaws: process.env.OUTLAWS !== '0', players: [
-        {name: 'A', folk: 'meadow', ai: (process.env.AIA as any) ?? 'normal'}, {name: 'B', folk: 'fell', ai: (process.env.AIB as any) ?? 'normal'}]})
+        {name: 'A', folk: (process.env.FOLKA as any) ?? 'meadow', ai: (process.env.AIA as any) ?? 'normal'}, {name: 'B', folk: (process.env.FOLKB as any) ?? 'fell', ai: (process.env.AIB as any) ?? 'normal'}]})
     for (const p of w.players) if (p.ai) createAi(w, p.id, p.ai)
     const t0 = performance.now()
     for (let min = 1; min <= Number(process.env.MIN ?? 30) && w.winner === null; min++) {

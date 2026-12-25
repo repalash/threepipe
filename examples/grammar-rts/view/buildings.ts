@@ -36,6 +36,10 @@ interface View {
     height: number
     smoke: Vector3[]
     lastShown: number
+    /** the parameters it was last built with as seen (an enemy's building out of sight keeps how it looked) */
+    params?: Record<string, number>
+    /** destroyed out of sight: it stands in the player's memory until they see the place again */
+    ghost?: boolean
     /** the far version: a box per piece (matrices), its colour, its height */
     far?: {matrices: Float32Array, colours: Float32Array, ys: Float32Array, chunk: number}
 }
@@ -132,16 +136,46 @@ export class BuildingsView {
     /** Asks for a building to be (re)built when its parameters changed */
     touch(b: Building) {
         let v = this._views.get(b.id)
+        const seen = this.sees(b)
         if (!v) {
+            // an enemy's building stays unknown until it is seen
+            if (!seen) return
             v = {b, key: '', built: '', insts: [], reveal: b.done ? Infinity : 0, rising: Infinity, height: 1, smoke: [], lastShown: 0}
             this._views.set(b.id, v)
         }
+        if (!seen) {
+            // out of sight: remembered as last seen (its progress, its age, its damage frozen)
+            if (v.b === b) v.b = {...b}
+            return
+        }
         v.b = b
-        const key = JSON.stringify(this.paramsOf(b))
+        v.params = this.paramsOf(b)
+        const key = JSON.stringify(v.params)
         if (key !== v.key) {
             v.key = key
             this._queue.add(b.id)
         }
+    }
+
+    /** The buildings as the player knows them (its own, the others as last seen, ruins remembered) */
+    *known(): Generator<Building> {
+        for (const v of this._views.values()) yield v.b
+    }
+
+    /** Whether the player sees a building now (the game sets it: its own, or a tile of its footprint in sight) */
+    sees: (b: Building) => boolean = () => true
+
+    /** A building destroyed: gone at once if the player sees the place, else remembered until they do */
+    destroyed(id: number) {
+        const v = this._views.get(id)
+        if (!v) return
+        if (this.sees(v.b)) this.remove(id)
+        else { if (!v.ghost) v.b = {...v.b}; v.ghost = true }
+    }
+
+    /** The remembered ruins whose place is in sight again: gone */
+    checkGhosts() {
+        for (const [id, v] of this._views) if (v.ghost && this.sees(v.b)) this.remove(id)
     }
 
     remove(id: number) {
@@ -243,7 +277,7 @@ export class BuildingsView {
 
     private async _build(v: View) {
         const b = v.b
-        const params = this.paramsOf(b)
+        const params = v.params ?? this.paramsOf(b)
         const key = JSON.stringify(params)
         const t0 = performance.now()
         const url = GENERATORS + 'model-grammar-' + BUILDINGS[b.type].grammar + '.js'

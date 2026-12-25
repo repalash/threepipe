@@ -7,7 +7,8 @@ import {createAi} from './sim/ai.js'
 import type {SaveData} from './sim/save.js'
 import type {Command, GameOptions} from './sim/world.js'
 import {Hud} from './ui/hud.js'
-import {gameOptions, Menus, type NewGame, readSave, Tutorial, writeSave} from './ui/menus.js'
+import {gameOptions, Menus, type NewGame, readSave, writeSave} from './ui/menus.js'
+import {ControlsCard, Guide, Hints} from './ui/tutorial.js'
 import {GENERATORS} from './view/buildings.js'
 import {readJson} from './storage.js'
 
@@ -51,12 +52,12 @@ async function init() {
     window.addEventListener('keydown', unlock)
 
     const menus = new Menus(settings)
-    let game: Game | null = null, hud: Hud | null = null, input: Input | null = null, tutorial: Tutorial | null = null
+    let game: Game | null = null, hud: Hud | null = null, input: Input | null = null, tutorial: Guide | null = null, hints: Hints | null = null, controls: ControlsCard | null = null
     let autosaveAt = 0
 
     const stop = () => {
-        hud?.dispose(); input?.dispose(); tutorial?.dispose(); game?.dispose()
-        game = null; hud = null; input = null; tutorial = null
+        hud?.dispose(); input?.dispose(); tutorial?.dispose(); controls?.dispose(); game?.dispose()
+        game = null; hud = null; input = null; tutorial = null; hints = null; controls = null
     }
 
     /** A match: a new one, a saved one, or the title's live one (two computer players, the map shown) */
@@ -65,6 +66,7 @@ async function init() {
         loading.style.display = 'flex'
         loading.querySelector('p')!.textContent = mode.demo ? 'Raising the valley…' : 'Generating the map and raising the towns…'
         const g = new Game(viewer, generators, options, settings, audio, mode.demo || mode.watch)
+        g.attract = !!mode.demo
         game = g
         await g.start()
         if (game !== g) return
@@ -74,7 +76,15 @@ async function init() {
             hud = new Hud(g, input)
             hud.onMenu = () => { g.paused = true; menus.pause() }
             if (mode.watch) g.reveal = true
-            if (mode.tutorial) tutorial = new Tutorial()
+            controls = new ControlsCard()
+            const card = controls
+            hud.onControls = () => card.toggle()
+            if (!mode.watch) {
+                hints = new Hints(g, (text, x, z) => g.notice(text, 'hint', x, z))
+                const h = hints
+                g.onEvent = e => h.onEvent(e)
+            }
+            if (mode.tutorial) startGuide()
             g.onEnd = won => {
                 g.paused = true
                 menus.end(g.world, g.me, won)
@@ -87,6 +97,16 @@ async function init() {
         loading.style.display = 'none'
     }
 
+    /** The guide in the match that runs (the first match's, or again from the pause menu) */
+    function startGuide() {
+        if (!game || !input || !hud) return
+        tutorial?.dispose()
+        const g = game
+        tutorial = new Guide(g, input, hud, (x, y, z) => api.screenOf(x, y, z) as [number, number] | null)
+        tutorial.onEnd = () => { tutorial = null }
+        g.paused = false
+    }
+
     function newGame(n: NewGame) {
         play(gameOptions(n), {tutorial: n.tutorial})
     }
@@ -97,6 +117,7 @@ async function init() {
     menus.onQuit = () => { title() }
     menus.onSave = slot => !!game && writeSave(slot, game.save())
     menus.onSettings = () => game?.applySettings()
+    menus.onGuide = () => startGuide()
 
     async function title() {
         menus.title()
@@ -117,7 +138,8 @@ async function init() {
         if (input) {
             input.updateGhost()
             input.drawSelection(1)
-            if (tutorial) { tutorial.selected = input.selection.size; tutorial.update(game.world, game.me) }
+            tutorial?.update()
+            hints?.update(1 / 60)
         }
         hud?.update()
         audio.setNight(game.nightness())
@@ -172,6 +194,12 @@ async function init() {
             return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]
         },
         get input() { return input },
+        get hud() { return hud },
+        get guide() { return tutorial },
+        get hints() { return hints },
+        get controls() { return controls },
+        /** The guide in this match (as the pause menu's Show the tutorial) */
+        showGuide() { startGuide(); return !!tutorial },
         summary() {
             if (!game) return null
             const w = game.world

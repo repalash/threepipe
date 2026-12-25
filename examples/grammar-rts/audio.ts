@@ -206,6 +206,43 @@ export class Audio {
         }
     }
 
+    /**
+     * A voice-like acknowledgement (no words: a vowel or two sung through formant filters): a murmur when selected,
+     * a firm "aye" for an order, a shout for an attack. `pitch` by who answers (Folk higher, riders brisker, siege none)
+     */
+    voice(kind: 'select' | 'order' | 'attack', pitch = 1) {
+        const ctx = this.ctx
+        if (!ctx || ctx.state !== 'running') return
+        const now = ctx.currentTime
+        if (now - (this._lastVoice ?? 0) < 0.18) return
+        this._lastVoice = now
+        // vowels as formant pairs (Hz): "ah", "eh", "oh", "ay"
+        const V: Record<string, [number, number][]> = {select: [[450, 850], [600, 1100]], order: [[750, 1150], [420, 2000]], attack: [[800, 1250], [700, 1150]]}
+        const seq = V[kind]
+        const dur = kind === 'attack' ? 0.32 : 0.24
+        const f0 = (kind === 'attack' ? 150 : kind === 'order' ? 135 : 125) * pitch * (0.96 + Math.random() * 0.08)
+        const src = ctx.createOscillator()
+        src.type = 'sawtooth'
+        src.frequency.setValueAtTime(f0 * (kind === 'select' ? 1.08 : 1), now)
+        src.frequency.linearRampToValueAtTime(f0 * (kind === 'select' ? 0.95 : kind === 'order' ? 1.12 : 1.2), now + dur)
+        const out = ctx.createGain()
+        this._env(out, now, 0.03, kind === 'attack' ? 0.16 : 0.1, dur)
+        out.connect(this._fx)
+        for (const k of [0, 1]) {
+            const bp = ctx.createBiquadFilter()
+            bp.type = 'bandpass'
+            bp.Q.value = 7
+            bp.frequency.setValueAtTime(seq[0][k], now)
+            bp.frequency.linearRampToValueAtTime(seq[1][k], now + dur * 0.8)
+            const g = ctx.createGain()
+            g.gain.value = k ? 0.5 : 1
+            src.connect(bp).connect(g).connect(out)
+        }
+        src.start(now)
+        src.stop(now + dur + 0.1)
+    }
+    private _lastVoice?: number
+
     /** The bed: wind always, birds by day, crickets by night */
     private _startAmbient() {
         if (this._ambientStarted || !this.ctx) return

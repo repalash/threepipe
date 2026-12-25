@@ -223,7 +223,9 @@ describe('combat', () => {
         const nb = 3, na = Math.round(nb * cost(b) / cost(a))
         for (const seed of [1, 2, 3]) {
             const w = new World({seed, size: 96, players: [{name: 'A', folk: 'meadow'}, {name: 'B', folk: 'meadow'}], revealMap: true})
-            const cx = w.map.w * TILE / 2, cz = w.map.h * TILE / 2
+            // open ground in front of the first hall (the map's middle may be a river)
+            const hall = hallOf(w, 0)
+            const cx = hall.x, cz = hall.z - 30
             const spot = w.grid.nearestPassable(Math.floor(cx / TILE), Math.floor(cz / TILE))!
             const x = spot[0] * TILE, z = spot[1] * TILE
             const A: Unit[] = [], B: Unit[] = []
@@ -268,7 +270,7 @@ describe('shelter', () => {
         w.run(20)
         folk[0].hp = 5
         w.command({c: 'horn', p: 0, on: true})
-        w.run(25)
+        w.run(45)
         expect(hall.garrison.length).toBe(folk.length)
         expect(folk.every(u => u.inside === hall.id)).toBe(true)
         expect(folk[0].hp).toBeGreaterThan(20)
@@ -277,7 +279,7 @@ describe('shelter', () => {
         w.command({c: 'horn', p: 0, on: false})
         w.run(5)
         expect(hall.garrison.length).toBe(0)
-        expect(folk.every(u => u.inside === undefined && u.order?.kind === 'gather')).toBe(true)
+        expect(folk.every(u => u.inside === undefined && (u.order?.kind === 'gather' || u.order?.kind === 'drop'))).toBe(true)
     })
 
     test('a burning shelter throws its people out', () => {

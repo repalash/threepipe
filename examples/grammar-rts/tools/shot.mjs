@@ -2,6 +2,7 @@
 // node examples/grammar-rts/tools/shot.mjs '<page path and query>' out.png [width height] [waitMs]
 // e.g. node examples/grammar-rts/tools/shot.mjs 'examples/grammar-rts/preview/?g=house&values=0,1' /tmp/house.png
 // a 6th argument is a script run on the page once it is ready: '__game.autoplay(); return __game.simulate(10)'
+// EXTRA (a JSON list of [script, file]) takes more shots of the same page after the first.
 // The dev server must run (npm run dev -- --host 0.0.0.0 --port 5179); BASE overrides its URL.
 // The page is ready when window.__preview.done (the preview) or window.__game.ready (the game) is set.
 import {chromium} from 'playwright'
@@ -25,4 +26,10 @@ if (errors.length) console.log(errors.slice(0, 30).join('\n'))
 // a frame in software GL can take long: pause the game's loop while the shot is taken
 await page.evaluate(() => window.__game?.pause?.(true))
 await page.screenshot({path: out, timeout: 240000})
+// more shots of the same page: EXTRA='[["script", "/tmp/b.png"], …]' (each script runs, then a frame, then the shot)
+for (const [js, file] of JSON.parse(process.env.EXTRA ?? '[]')) {
+    console.log('extra:', JSON.stringify(await page.evaluate(`(async () => { ${js} })()`)))
+    await page.waitForTimeout(Number(wait))
+    await page.screenshot({path: file, timeout: 240000})
+}
 await browser.close()

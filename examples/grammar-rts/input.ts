@@ -13,7 +13,7 @@ import {UnitsView} from './view/units.js'
 
 export interface Placing {type: BuildingType, rot: number, from?: [number, number], manual?: boolean}
 
-const GREEN = new Color('#7be07b'), RED = new Color('#ff5a4a'), YELLOW = new Color('#ffd24a'), WHITE = new Color('#ffffff'), BLUE = new Color('#7ab8ff')
+const HOVER = new Color('#e8e4d8'), GREEN = new Color('#7be07b'), RED = new Color('#ff5a4a'), YELLOW = new Color('#ffd24a'), WHITE = new Color('#ffffff'), BLUE = new Color('#7ab8ff')
 
 export class Input {
     selection = new Set<number>()
@@ -153,7 +153,11 @@ export class Input {
     select(ids: number[], add = false) {
         if (!add) this.selection.clear()
         for (const id of ids) this.selection.add(id)
-        if (ids.length) this._game.audio?.play('select', undefined, undefined, 0.5)
+        if (ids.length) {
+            this._game.audio?.play('select', undefined, undefined, 0.5)
+            const u = this.world.units.get(ids[0])
+            if (u && u.owner === this._game.me && UNITS[u.type].cls !== 'siege') this._game.audio?.voice('select', voicePitch(u.type))
+        }
         this.onChange()
     }
 
@@ -210,12 +214,14 @@ export class Input {
             this.attackMove = false
             g.fx.marker(p.x, p.y, p.z, '#ff6a4a')
             g.audio?.play('order-attack')
+            g.audio?.voice('attack', voicePitch(units[0].type))
             return
         }
         w.command({c: 'smart', p: g.me, ids, x: p.x, z: p.z, target: target?.id, queue})
         const hostile = target && target.kind !== 'node' && w.enemies(g.me, target.owner)
         g.fx.marker(target && target.kind !== 'unit' ? target.x : p.x, p.y, target && target.kind !== 'unit' ? target.z : p.z, hostile ? '#ff6a4a' : target ? '#ffd24a' : '#7be07b')
         g.audio?.play(hostile ? 'order-attack' : 'order', undefined, undefined, 0.6)
+        if (UNITS[units[0].type].cls !== 'siege') g.audio?.voice(hostile ? 'attack' : 'order', voicePitch(units[0].type))
     }
 
     startPlacing(type: BuildingType) {
@@ -348,9 +354,18 @@ export class Input {
             if (!b.done && b.owner === g.me) fx.bar(b.x, b.y + g.buildings.heightOf(b.id) * Math.max(0.3, b.progress) + 1.5, b.z, Math.min(5, b.w * 0.7), b.progress, BLUE)
             else if (b.done) fx.bar(b.x, b.y + g.buildings.heightOf(b.id) + 1.2, b.z, Math.min(6, b.w * 0.8), b.hp / b.maxHp, hpColour(b.hp / b.maxHp))
         }
-        if (this.hover && !this.selection.has(this.hover.id) && this.hover.kind === 'unit') {
-            const [x, z] = UnitsView.at(this.hover, alpha)
-            fx.ring(x, heightAt(w.map, x, z), z, UNITS[this.hover.type].radius + 0.3, WHITE)
+        // the hovered: a ring and its health (a building: its outline and health)
+        const h = this.hover
+        if (h && !this.selection.has(h.id) && w.entities.has(h.id)) {
+            if (h.kind === 'unit') {
+                const [x, z] = UnitsView.at(h, alpha)
+                const y = heightAt(w.map, x, z)
+                fx.ring(x, y, z, UNITS[h.type].radius + 0.3, WHITE)
+                fx.bar(x, y + (UNITS[h.type].cls === 'cavalry' ? 3.3 : UNITS[h.type].cls === 'siege' ? 3.4 : 2.5), z, 1.1, h.hp / w.maxHp(h), hpColour(h.hp / w.maxHp(h)))
+            } else if (h.kind === 'building') {
+                fx.frame(fx.edges, h.tx * TILE - 0.2, h.tz * TILE - 0.2, (h.tx + h.w) * TILE + 0.2, (h.tz + h.h) * TILE + 0.2, h.y + 0.1, HOVER, 0.1)
+                fx.bar(h.x, h.y + g.buildings.heightOf(h.id) + 1.2, h.z, Math.min(6, h.w * 0.8), h.hp / h.maxHp, hpColour(h.hp / h.maxHp))
+            } else fx.ring(h.x, heightAt(w.map, h.x, h.z), h.z, 1.2, HOVER)
         }
     }
 
@@ -557,6 +572,11 @@ export class Input {
         const x = s.reduce((a, e) => a + e.x, 0) / s.length, z = s.reduce((a, e) => a + e.z, 0) / s.length
         this._game.camera.lookAt(x, z)
     }
+}
+
+/** The voice of a unit type: Folk higher, riders brisker */
+export function voicePitch(t: string): number {
+    return t === 'folk' ? 1.35 : t === 'outrider' || t === 'pathfinder' ? 1.15 : t === 'yewbow' ? 1.1 : 0.9
 }
 
 export function hpColour(f: number): Color {

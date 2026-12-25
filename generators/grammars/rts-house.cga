@@ -236,8 +236,8 @@ OverlayBay(w) --> OverlayBayOf(w, split.i, split.n)
 OverlayBayOf(w, i, n) --> when(rand() < (0.25 + 0.5 * Wealth + 0.12 * Age) * max(i > 0 && i < n - 1, 0.6 * (n < 3))): Split(Y) { min(0.8, scope.y * 0.35): NIL | ~1: OWinRow(w) | min(0.45, scope.y * 0.2): NIL }
                         | else: NIL
 OWinRow(w) --> Split(X) { ~1: NIL | min(0.75 + 0.12 * (Age >= 2), scope.x - 0.3): OWin(w) | ~1: NIL }
-OWin(w)    --> Split(Y) { ~1: OPane | 0.18: OLintel(w) }
-OPane      --> Size(scope.x, scope.y, 0.08) Split(Z) { 0.03: Glass | ~1: Window_1 }
+OWin(w)    --> Split(Y) { ~1: OPane(w) | 0.18: OLintel(w) }
+OPane(w)   --> Size(scope.x, scope.y, 0.16) CasedWin(w)
 OLintel(w) --> when(w == 4): Translate(-0.08, 0, 0) Size(scope.x + 0.16, scope.y, 0.1) Mat("Ashlar") I("Lintel")
              | else: Translate(-0.08, 0, 0) Size(scope.x + 0.16, scope.y, 0.1) Mat("Timber") I("Lintel")
 ODoor(w)   --> Split(Y) { min(DoorH, scope.y - 0.25): ODoorZone | 0.18: OLintel(w) | ~1: NIL }
@@ -326,7 +326,23 @@ Opening(ww, s) --> when(max(s == 1, s == 2 && rand() > Wear * 0.7)): Split(X) { 
                  | when(s == 2): Split(X) { ~1: NIL | ww: Opening_1(ww, s) | ~1: NIL }
                  | else: Split(X) { ~1: NIL | ww: Window | ~1: NIL }
 Opening_1(ww, s) --> Split(Z) { 0.03: Glass | ~1: Shutter }
-Window     --> Split(Z) { 0.03: Glass | ~1: Window_1 }
+Window     --> FrameWin
+FramePane  --> Split(Z) { 0.02: Glass | 0.03: NIL | ~1: Window_1 }
+WinFrameOf --> Window_1
+// A cased window on a solid wall: a stone or timber surround standing off the wall (jambs, a head), a sill that
+// sticks out, and in its reveal the glass set back behind mullions and a transom (a four- or six-light casement)
+CasedWin(w)  --> Split(X) { 0.09: Casing(w) | ~1: CasedMid(w) | 0.09: Casing(w) }
+CasedMid(w)  --> Split(Y) { 0.08: CasedSill(w) | ~1: CasedCore | 0.06: Casing(w) }
+CasedCore    --> Split(Z) { 0.02: Glass | 0.05: NIL | 0.05: WinFrameOf | ~1: NIL }
+CasedSill(w) --> Translate(-0.08, 0, 0) Size(scope.x + 0.16, scope.y, scope.z + 0.06) Sill(w)
+Casing(w)    --> when(w >= 2): Mat("Ashlar") I("Casing")
+               | else: Mat("Timber") I("Casing")
+Sill(w)      --> when(w >= 2): Mat("Ashlar") I("Sill")
+               | else: Mat("Timber") I("Sill")
+// a framed wall's window: its glass set back behind the lights, a timber sill under it
+FrameWin     --> Split(Y) { 0.07: FrameSill | ~1: FramePane }
+FrameSill    --> Translate(-0.06, 0, 0) Size(scope.x + 0.12, scope.y, scope.z + 0.05) Mat("Timber") I("Sill")
+
 // (the Guild Age glazes them: leaded lights)
 Window_1 --> when(Age >= 2): Mat("Timber") I("WinLights")
            | else: Mat("Timber") I("WinFrame")

@@ -1,11 +1,11 @@
 import {
-    Color, DirectionalLight2, type Material, PCFSoftShadowMap, type RuntimeGeneratorPlugin, SSAOPlugin, type ThreeViewer, Vector3,
+    Color, DirectionalLight2, HemisphereLight2, type Material, PCFSoftShadowMap, type RuntimeGeneratorPlugin, SSAOPlugin, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {createAi} from './sim/ai.js'
 import {BUILDINGS, DT, TECHS, TICK_RATE, TILE, UNITS} from './sim/defs.js'
 import {heightAt} from './sim/map.js'
 import {loadWorld, type SaveData, saveWorld} from './sim/save.js'
-import {type GameOptions, World} from './sim/world.js'
+import {type GameEvent, type GameOptions, World} from './sim/world.js'
 import type {Audio} from './audio.js'
 import {BuildingsView} from './view/buildings.js'
 import {RtsCamera} from './view/camera.js'
@@ -34,9 +34,10 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60}
 
 /** A notice for the page (the HUD shows them) */
-export interface Notice {text: string, kind: 'info' | 'alert' | 'good', x?: number, z?: number, t: number}
+export interface Notice {text: string, kind: 'info' | 'alert' | 'good' | 'hint', x?: number, z?: number, t: number}
 
-const DAY = 720
+/** a day and its night (s): two in a match of half an hour */
+const DAY = 900
 
 export class Game {
     world: World
@@ -52,8 +53,11 @@ export class Game {
     fog!: WarFog
     camera!: RtsCamera
     sun!: DirectionalLight2
+    fill!: HemisphereLight2
     notices: Notice[] = []
     onNotice: (n: Notice) => void = () => {}
+    /** each world event, as the view takes it (the guide and the hints listen) */
+    onEvent?: (e: GameEvent) => void
     onEnd: (won: boolean) => void = () => {}
     /** the player reached an age (the page shows its banner) */
     onAge: (age: number) => void = () => {}
@@ -66,6 +70,8 @@ export class Game {
     private _lastInfo = {calls: 0, triangles: 0}
     private _tickMs: number[] = []
     demo: boolean
+    /** the title screen's slow tour of the towns */
+    attract = false
 
     constructor(readonly viewer: ThreeViewer, private _generators: RuntimeGeneratorPlugin, options: GameOptions | SaveData, public settings: Settings, public audio: Audio | null, demo = false) {
         this.demo = demo
@@ -111,6 +117,8 @@ export class Game {
         this.sun.shadow.bias = -0.0005
         this.sun.shadow.normalBias = 0.05
         v.scene.addObject(this.sun, {addToRoot: true})
+        this.fill = new HemisphereLight2('#dbe6ff', '#6e6046', 0.35)
+        v.scene.addObject(this.fill, {addToRoot: true})
         v.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
 
         const me = w.players[this.me]
@@ -119,11 +127,18 @@ export class Game {
         this.camera = new RtsCamera(v.scene.mainCamera, v.canvas, size, start[0], start[1])
         this.camera.groundAt = (x, z) => Math.max(w.map.waterLevel, heightAt(w.map, x, z))
         this.camera.edgePan = this.settings.edgePan && !this.demo
-        if (this.demo) { this.camera.goal.distance = this.camera.distance = 95 }
+        if (this.demo) { this.camera.goal.distance = this.camera.distance = 72 }
         this.camera.jump(start[0], start[1])
         void me
 
         this.fog.snap(w.players[this.me], this.reveal || this.demo)
+        // what the player sees of the buildings: its own, and the others' while a tile of theirs is in sight
+        this.buildings.sees = b => {
+            if (b.owner === this.me || this.reveal || this.demo) return true
+            const vis = this.world.players[this.me].visible, W = this.world.map.w
+            for (let z = b.tz; z < b.tz + b.h; z++) for (let x = b.tx; x < b.tx + b.w; x++) if (vis[z * W + x]) return true
+            return false
+        }
         for (const b of w.buildings.values()) this.buildings.touch(b)
         this.applySettings()
         v.addEventListener('preFrame', this._frame)
@@ -147,7 +162,7 @@ export class Game {
         this._disposed = true
         this.buildings.dispose()
         this.viewer.removeEventListener('preFrame', this._frame)
-        for (const o of [this.terrain.mesh, this.terrain.water, this.nature.root, this.units.root, this.buildings.root, this.fx.root, this.sun]) {
+        for (const o of [this.terrain.mesh, this.terrain.water, this.nature.root, this.units.root, this.buildings.root, this.fx.root, this.sun, this.fill]) {
             o.removeFromParent()
         }
         this.viewer.setDirty()
@@ -185,7 +200,13 @@ export class Game {
 
     private _updateView(dt: number, alpha: number) {
         const w = this.world, me = w.players[this.me]
-        if (this.demo) this.camera.goal.yaw += dt * 0.04
+        if (this.attract) {
+            // the title's camera: turning slowly, from one town to the other every half minute
+            this.camera.goal.yaw += dt * 0.035
+            const halls = [...w.buildings.values()].filter(b => b.type === 'hall')
+            const h = halls[Math.floor(performance.now() / 30000) % Math.max(1, halls.length)]
+            if (h) this.camera.lookAt(h.x, h.z + 6)
+        }
         this.camera.update(dt)
         this.fx.setCamera(this.viewer.scene.mainCamera)
         this.fog.update(me, Math.min(1, dt * 6), this.reveal || this.demo)
@@ -198,6 +219,7 @@ export class Game {
         // the buildings whose parameters changed (a level, a wall's links, the age, wear, a field's crop): every half second
         if (Math.floor(w.time * 2) !== Math.floor((w.time - dt) * 2) || !this.ready) {
             for (const b of w.buildings.values()) this.buildings.touch(b)
+            this.buildings.checkGhosts()
         }
         this.buildings.update(dt)
         this._drawBuildingFx(dt, visible)
@@ -210,7 +232,7 @@ export class Game {
             const pts = new Float32Array(w.units.size * 2)
             let n = 0
             for (const u of w.units.values()) if (u.anim === 'walk' || u.anim === 'carry') { pts[n * 2] = u.x; pts[n * 2 + 1] = u.z; n++ }
-            this.terrain.tread(pts, n, 0.0008)
+            this.terrain.tread(pts, n, 0.0005)
         }
     }
 
@@ -220,7 +242,7 @@ export class Game {
         const night = this.nightness()
         for (const b of w.buildings.values()) {
             const own = b.owner === this.me
-            if (!own && !visible(b.x, b.z) && !this.world.players[this.me].explored[b.tz * w.map.w + b.tx]) continue
+            if (!own && !this.buildings.sees(b)) continue
             const x0 = b.tx * TILE, z0 = b.tz * TILE, x1 = (b.tx + b.w) * TILE, z1 = (b.tz + b.h) * TILE
             if (!b.done && b.type !== 'wall' && b.type !== 'farm') {
                 const h = Math.max(1, this.buildings.heightOf(b.id) * Math.min(1, b.progress * 1.1 + 0.15))
@@ -254,43 +276,53 @@ export class Game {
         }
     }
 
-    /** 0 by day, 1 at midnight */
+    /** Where in the day it is (0 dawn … 0.8 dusk … 1 the next dawn): most of a day is day, the night short */
+    dayPhase(): number {
+        if (!this.settings.dayNight) return 0.32
+        return ((this.world.time + DAY * 0.06) % DAY) / DAY
+    }
+
+    /** 0 by day, 1 in the night (eased over dusk and dawn) */
     nightness(): number {
-        if (!this.settings.dayNight) return 0
-        const t = ((this.world.time + DAY * 0.3) % DAY) / DAY
-        const sunUp = Math.sin(t * Math.PI * 2)
-        return Math.max(0, Math.min(1, -sunUp * 2.2 + 0.25))
+        const p = this.dayPhase()
+        const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+        return p < 0.5 ? 1 - ss(0, 0.04, p) : ss(0.76, 0.84, p)
     }
 
     private _light(dt: number) {
         void dt
         const cam = this.camera
-        const t = this.settings.dayNight ? ((this.world.time + DAY * 0.3) % DAY) / DAY : 0.3
-        const elev = this.settings.dayNight ? Math.max(0.2, Math.sin(t * Math.PI * 2) * 0.9 + 0.15) : 0.85
-        const az = t * Math.PI * 2 + 0.6
-        const night = this.nightness()
+        const p = this.dayPhase(), night = this.nightness()
+        // the sun's arc over the day (low at dawn and dusk), the moon's over the night: one light, turned and tinted
+        const dayT = Math.min(1, p / 0.8), nightT = p < 0.8 ? 0 : (p - 0.8) / 0.2
+        const sunElev = 0.18 + Math.sin(dayT * Math.PI) * 0.95, moonElev = 0.35 + Math.sin(nightT * Math.PI) * 0.6
+        const elev = sunElev * (1 - night) + moonElev * night
+        const az = (1 - night) * (dayT * Math.PI * 0.9 + 0.5) + night * (nightT * Math.PI * 0.6 + 2.2)
         const dir = new Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev)).normalize()
         const target = new Vector3(cam.x, this.camera.groundAt(cam.x, cam.z), cam.z)
         this.sun.position.copy(target).addScaledVector(dir, 120)
         this.sun.lookAt(target)
         this.sun.shadowFrustum = Math.min(170, cam.distance * 1.5 + 30)
-        // warm low sun, cool moonlight
-        const warm = Math.max(0, 1 - Math.sin(elev) * 1.6)
-        const c = new Color(0xfff1dc).lerp(new Color(0xffb070), warm * 0.7).lerp(new Color(0x8aa0d8), night)
+        // warm low sun; cool, still bright moonlight (the town reads at night)
+        const warm = Math.max(0, 1 - Math.sin(sunElev) * 1.7) * (1 - night)
+        const c = new Color(0xfff1dc).lerp(new Color(0xffb070), warm * 0.75).lerp(new Color(0x9db4ff), night)
         this.sun.color.copy(c)
-        this.sun.intensity = 3.3 * (1 - night * 0.82)
-        this.viewer.scene.environmentIntensity = 0.62 * (1 - night * 0.6)
-        const bg = new Color('#c8d4de').lerp(new Color('#e8c49a'), warm * 0.4 * (1 - night)).lerp(new Color('#1b2233'), night)
+        this.sun.intensity = 3.3 * (1 - night) + 1.5 * night
+        // a sky and ground fill: soft by day, stronger and blue at night
+        this.fill.color.set('#dbe6ff').lerp(new Color('#7f97d6'), night)
+        this.fill.groundColor.set('#6e6046').lerp(new Color('#2a3146'), night)
+        this.fill.intensity = 0.35 + night * 0.85
+        this.viewer.scene.environmentIntensity = 0.62 - night * 0.2
+        const bg = new Color('#c8d4de').lerp(new Color('#e8c49a'), warm * 0.45).lerp(new Color('#33405f'), night)
         this.viewer.scene.setBackgroundColor('#' + bg.getHexString())
-        // windows glow after dusk
-        const lit = Math.round(night * 10) / 10
+        // windows glow only in the night (none by day)
+        const lit = Math.round(Math.pow(night, 1.5) * 10) / 10
         if (lit !== this._glassLit) {
             this._glassLit = lit
             for (const m of this.buildings.glass) {
                 const mm = m as Material & {emissive?: Color, emissiveIntensity?: number}
                 mm.emissive?.set('#ffb35a')
-                if (mm.emissiveIntensity !== undefined) mm.emissiveIntensity = lit * 2.2
-                mm.needsUpdate = false
+                if (mm.emissiveIntensity !== undefined) mm.emissiveIntensity = lit * 1.6
                 ;(mm as any).setDirty?.()
             }
         }
@@ -306,14 +338,33 @@ export class Game {
         const near = (x: number, z: number) => Math.hypot(x - camX, z - camZ) < this.camera.distance * 1.6
         const visible = (x: number, z: number) => this.reveal || this.demo || !!w.players[me].visible[Math.floor(z / TILE) * w.map.w + Math.floor(x / TILE)]
         for (const e of events) {
+            this.onEvent?.(e)
             this.nature.onEvent(e as any)
             switch (e.e) {
             case 'death':
                 this.units.onDeath(e)
-                if (visible(e.x, e.z)) { this.fx.blood(e.x, heightAt(w.map, e.x, e.z) + 1, e.z); if (near(e.x, e.z)) this.audio?.play('death', e.x, e.z) }
+                if (visible(e.x, e.z)) {
+                    const y = heightAt(w.map, e.x, e.z)
+                    this.fx.blood(e.x, y + 1, e.z)
+                    // a fall in the dust
+                    this.fx.dust(e.x, y, e.z, 6, 0.7, '#a89276')
+                    if (near(e.x, e.z)) this.audio?.play('death', e.x, e.z)
+                }
                 break
+            case 'impact': {
+                if (!visible(e.x, e.z) || !near(e.x, e.z)) break
+                const y = heightAt(w.map, e.x, e.z)
+                if (e.kind === 'stone') {
+                    this.fx.dust(e.x, y, e.z, 16, 1.6, '#8a7e6e')
+                    this.fx.chips(e.x, y + 0.4, e.z, '#7d766a', 8)
+                    this.camera.shake(0.25, e.x, e.z)
+                    this.audio?.play('hit-building', e.x, e.z, 0.8)
+                } else if (w.map.ground[Math.floor(e.z / TILE) * w.map.w + Math.floor(e.x / TILE)] === 4) this.fx.splash(e.x, w.map.waterLevel, e.z)
+                else this.fx.dust(e.x, y, e.z, 1, 0.2, '#b8a68a')
+                break
+            }
             case 'destroyed': {
-                this.buildings.remove(e.id)
+                this.buildings.destroyed(e.id)
                 if (visible(e.x, e.z)) {
                     const def = BUILDINGS[e.type]
                     this.fx.dustRing(e.x, heightAt(w.map, e.x, e.z), e.z, def.size[0] * TILE, def.size[1] * TILE, 60)
@@ -329,7 +380,7 @@ export class Game {
                 if (b) {
                     this.buildings.touch(b)
                     this.terrain.refreshHeights(b.tx - 3, b.tz - 3, b.tx + b.w + 3, b.tz + b.h + 3)
-                    if (b.type !== 'wall' && b.type !== 'farm') this.terrain.wear(b.tx, b.tz, b.w, b.h, 0.55)
+                    if (b.type !== 'wall' && b.type !== 'farm' && this.buildings.sees(b)) this.terrain.wear(b.tx, b.tz, b.w, b.h, 0.55)
                     if (e.owner === me) this.audio?.play('place', b.x, b.z)
                 }
                 break
@@ -368,7 +419,13 @@ export class Game {
             case 'hit':
                 if (visible(e.x, e.z) && near(e.x, e.z)) {
                     const y = heightAt(w.map, e.x, e.z)
-                    if (e.building) { this.fx.chips(e.x + (Math.random() - 0.5) * 3, y + 2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 3, '#8a7a66', 4); this.audio?.play('hit-building', e.x, e.z, 0.6) } else this.fx.sparks(e.x, y + 1.1, e.z, 3)
+                    if (e.building) {
+                        this.fx.chips(e.x + (Math.random() - 0.5) * 3, y + 2 + Math.random() * 2, e.z + (Math.random() - 0.5) * 3, '#8a7a66', 4)
+                        this.audio?.play('hit-building', e.x, e.z, 0.6)
+                    } else {
+                        this.fx.sparks(e.x, y + 1.1, e.z, 3)
+                        this.fx.dust(e.x, y, e.z, 2, 0.4, '#b8a68a')
+                    }
                 }
                 break
             case 'swing': {

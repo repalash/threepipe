@@ -7,10 +7,11 @@ import {NATURE_ASSETS} from '../view/nature.js'
 import {UNIT_CREDITS} from '../view/units.js'
 import {icon} from './icons.js'
 import {persistent, readJson, writeJson} from '../storage.js'
+import {guideSeen} from './tutorial.js'
 
 // The screens round a match: the title (over a live match of two computer players), a new game's choices, the pause
 // menu, saves (three slots and an autosave in the page's storage: storage.ts), settings, how to play, credits, the end of a match with
-// its numbers and a chart, and the first match's guide.
+// its numbers and a chart. The first match's guide, the hints and the controls card: tutorial.ts.
 
 export interface NewGame {folk: FolkId, size: number, kind: MapKind, opponents: number, difficulty: AiLevel, victory: Victory, seed: number, tutorial: boolean, name: string, outlaws?: string}
 
@@ -53,8 +54,12 @@ export class Menus {
     onQuit: () => void = () => {}
     onSave: (slot: string) => boolean = () => false
     onSettings: (s: Settings) => void = () => {}
+    /** the pause menu's Show the guide: the guide again, in this match */
+    onGuide: () => void = () => {}
     settings: Settings
     private _choice: NewGame
+    /** the new game's guide: on until it was seen once */
+    private _guide = !guideSeen()
 
     constructor(settings: Settings) {
         this.settings = settings
@@ -78,18 +83,21 @@ export class Menus {
     }
 
     title() {
+        this._guide = !guideSeen()
         const auto = readSave('auto')
-        this._show(`<h1 class="logo">Gablecrown</h1><p class="sub">Ages of the Emberfold</p>
+        this._show(`<div class="crest">${icon('hall')}</div><h1 class="logo">Gablecrown</h1><p class="sub">Ages of the Emberfold</p><div class="rule"></div>
             <div class="col">
-                <button class="primary" data-go="newGame">New game</button>
+                <button class="${guideSeen() ? '' : 'primary'}" data-go="tutorialGame">New here? Play the tutorial</button>
+                <button class="${guideSeen() ? 'primary' : ''}" data-go="newGame">New game</button>
                 ${auto ? '<button data-go="continueAuto">Continue</button>' : ''}
-                <button data-go="tutorialGame">First match (with a guide)</button>
                 <button data-go="loadMenu">Load</button>
                 <button data-go="settingsMenu">Settings</button>
                 <button data-go="help">How to play</button>
                 <button data-go="credits">Credits</button>
             </div>
-            <p class="dim small">A settlement and strategy game whose every building is a shape grammar: towns that grow, rebuild themselves age by age, and wear their battles.</p>`, 'title')
+            <p class="dim small">A settlement and strategy game whose every building is a shape grammar: towns that grow, rebuild themselves age by age, and wear their battles.</p>
+            <p class="dim small">A slow computer? Settings → Graphics: Low, or open the page with <code>?quality=low</code>.</p>`, 'title')
+        this.el.insertAdjacentHTML('beforeend', '<div class="title-foot">Behind: two towns of the Emberfold, played by the computer · made with threepipe</div>')
     }
 
     continueAuto() {
@@ -116,11 +124,13 @@ export class Menus {
                 ${opt('outlaws', [['on', 'Outlaws raid from the wilds'], ['off', 'No outlaws']], c.outlaws ?? 'on')}
                 <label>Map seed <input data-k="seed" type="number" value="${c.seed}"></label>
                 <label>Your name <input data-k="name" type="text" value="${c.name}" maxlength="18"></label>
+                <label class="check"><input data-k="guide" type="checkbox" ${this._guide ? 'checked' : ''}> The guide (a step-by-step tutorial)</label>
             </div>
             <p class="dim small">${MAP_KINDS[c.kind]}. You play ${TEAM_COLOURS.length ? '<span class="sw" style="--c:' + TEAM_COLOURS[0] + '"></span>' : ''}.</p>
             <div class="row"><button data-go="title">Back</button><button class="primary" data-go="start">Begin</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('.folk')) b.onclick = () => { c.folk = b.dataset.f as FolkId; this.newGame() }
         for (const s of this.el.querySelectorAll<HTMLSelectElement | HTMLInputElement>('[data-k]')) s.onchange = () => {
+            if (s.dataset.k === 'guide') { this._guide = (s as HTMLInputElement).checked; return }
             const k = s.dataset.k as keyof NewGame
             const v = s.value
             ;(c as any)[k] = ['size', 'opponents', 'seed'].includes(k) ? Number(v) : v
@@ -130,7 +140,7 @@ export class Menus {
 
     start() {
         writeJson('gablecrown.newgame', {...this._choice, seed: undefined, tutorial: undefined})
-        this.onNew({...this._choice, tutorial: false})
+        this.onNew({...this._choice, tutorial: this._guide})
         this._choice.seed = Math.floor(Math.random() * 99999)
     }
 
@@ -141,11 +151,17 @@ export class Menus {
             <button data-go="loadMenu">Load</button>
             <button data-go="settingsMenu">Settings</button>
             <button data-go="help">How to play</button>
+            <button data-go="showGuide">Show the tutorial</button>
             <button data-go="quit">Quit to the title</button></div>`)
         this._back = () => this.pause()
     }
 
     private _back: () => void = () => this.title()
+
+    showGuide() {
+        this.hide()
+        this.onGuide()
+    }
 
     resume() {
         this.hide()
@@ -184,7 +200,7 @@ export class Menus {
         const chk = (k: keyof Settings, l: string) => `<label class="chk"><input type="checkbox" data-s="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`
         const rng = (k: keyof Settings, l: string, min: number, max: number, step: number) => `<label>${l}<input type="range" data-s="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`
         this._show(`<h2>Settings</h2><div class="grid">
-            <label>Graphics<select data-s="quality"><option value="low">Low (faster)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+            <label>Graphics (a slow machine: Low, or <code>?quality=low</code> in the address)<select data-s="quality"><option value="low">Low (faster)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
             ${rng('lodDistance', 'Detail distance (m from the view\'s centre)', 20, 200, 10)}
             ${chk('shadows', 'Shadows')}${chk('ssao', 'Ambient occlusion')}${chk('dayNight', 'Day and night')}${chk('edgePan', 'Pan at the screen\'s edge')}
             ${rng('volume', 'Volume', 0, 1, 0.05)}${rng('effects', 'Effects', 0, 1, 0.05)}${rng('music', 'Ambience', 0, 1, 0.05)}
@@ -214,6 +230,7 @@ export class Menus {
             <tr><td>Camera</td><td>WASD or arrows, the screen's edges, middle-drag or space-drag; Q / E or Alt-drag to turn; wheel to zoom</td></tr>
             <tr><td>Groups</td><td>Ctrl+1..9 to set, 1..9 to select, twice to look</td></tr>
             <tr><td>Other</td><td>. next idle Folk · H the hall · X stop · Delete dismiss · P pause · [ ] speed · Esc menu</td></tr>
+            <tr><td>Slow?</td><td>Settings → Graphics: Low (no shadows, no ambient occlusion, lower resolution), a shorter Detail distance; or open the page with <code>?quality=low</code></td></tr>
             <tr><td>Touch</td><td>drag to pan, tap to select, tap the ground or a target to command, long-press to command, pinch to zoom and turn</td></tr>
             </table></div><div class="row"><button data-go="goBack">Back</button></div>`)
     }
@@ -236,14 +253,28 @@ export class Menus {
         const max = Math.max(1, ...players.flatMap(p => p.stats.history.map(h => h.score)))
         const T = Math.max(60, world.time)
         const lines = players.map(p => {
-            const pts = [{t: 0, score: 0}, ...p.stats.history].map(h => `${(h.t / T * 400).toFixed(1)},${(150 - h.score / max * 140).toFixed(1)}`).join(' ')
-            return `<polyline points="${pts}" fill="none" stroke="${TEAM_COLOURS[p.colour]}" stroke-width="2.5"/>`
+            const pts = [{t: 0, score: 0}, ...p.stats.history].map(h => `${(20 + h.t / T * 370).toFixed(1)},${(140 - h.score / max * 128).toFixed(1)}`).join(' ')
+            return `<polyline points="${pts}" fill="none" stroke="${TEAM_COLOURS[p.colour]}" stroke-width="2.5" stroke-linejoin="round"/>`
         }).join('')
+        // the time axis: a tick every five minutes
+        const ticks = Array.from({length: Math.floor(T / 300) + 1}, (_, i) => i * 300).map(t => `<line x1="${20 + t / T * 370}" y1="140" x2="${20 + t / T * 370}" y2="144" stroke="#8a7556"/><text x="${20 + t / T * 370}" y="153" font-size="8" text-anchor="middle" fill="#5a4e3e">${t / 60}m</text>`).join('')
+        const legend = players.map((p, i) => `<g transform="translate(${26 + i * 92},10)"><rect width="10" height="3" y="3" fill="${TEAM_COLOURS[p.colour]}"/><text x="14" y="8" font-size="8" fill="#2a241c">${p.name}</text></g>`).join('')
         const row = (label: string, f: (p: World['players'][number]) => string | number) => `<tr><td>${label}</td>${players.map(p => `<td>${f(p)}</td>`).join('')}</tr>`
         const t = Math.floor(world.time)
+        const mine = world.players[me]
+        // a line of the story, and the honours
+        const story = won ? `${mine.name}'s ${FOLK[mine.folk].short} held the Emberfold, ${AGES[mine.age].name} at the last.` : `${mine.name}'s settlement fell in the ${AGES[mine.age].name}. The valley remembers its gables.`
+        const best = (f: (p: World['players'][number]) => number, what: string) => {
+            const p = players.reduce((a, b) => f(b) > f(a) ? b : a, players[0])
+            return f(p) > 0 ? `<span class="honour"><b style="color:${TEAM_COLOURS[p.colour]}">${p.name}</b> ${what}</span>` : ''
+        }
+        const honours = [best(p => Object.values(p.stats.gathered).reduce((a, b) => a + b, 0), 'gathered the most'), best(p => p.stats.killed, 'won the most fights'),
+            best(p => p.stats.built, 'built the most'), best(p => p.stats.razed, 'razed the most')].join('')
         this._show(`<h2 class="${won ? 'won' : 'lost'}">${won ? 'Victory' : 'Defeat'}</h2>
+            <p class="story">${story}</p>
             <p class="dim">${Math.floor(t / 60)} minutes ${t % 60} seconds · ${MAP_KINDS[world.map.kind].split(':')[0]}</p>
-            <svg viewBox="0 0 400 155" class="chart">${lines}</svg>
+            <div class="honours">${honours}</div>
+            <svg viewBox="0 0 400 158" class="chart"><line x1="20" y1="140" x2="390" y2="140" stroke="#8a7556"/>${ticks}${lines}${legend}<text x="4" y="14" font-size="8" fill="#5a4e3e">score</text></svg>
             <table class="stats"><tr><td></td>${players.map(p => `<th style="color:${TEAM_COLOURS[p.colour]}">${p.name}${p.id === me ? ' (you)' : ''}</th>`).join('')}</tr>
             ${row('Folk', p => FOLK[p.folk].short)}
             ${row('Age reached', p => AGES[p.age].short)}
@@ -255,56 +286,8 @@ export class Menus {
             ${row('Killed / lost', p => `${p.stats.killed} / ${p.stats.lost}`)}
             ${row('Built / razed', p => `${p.stats.built} / ${p.stats.razed}`)}
             ${row('Techs', p => p.stats.techs)}</table>
-            <div class="row"><button data-go="title">Title</button><button class="primary" data-go="newGame">New game</button></div>`)
+            <div class="row"><button data-go="title">Title</button><button class="primary" data-go="newGame">New game</button></div>`, 'end ' + (won ? 'won' : 'lost'))
         this._back = () => this.title()
-    }
-}
-
-/** The first match's guide: steps checked against the world, one at a time */
-export class Tutorial {
-    readonly el: HTMLDivElement
-    private _i = 0
-    private _steps: {text: string, done: (w: World, me: number) => boolean}[] = [
-        {text: 'Welcome to the Emberfold. Drag with the left mouse button round your three Folk to select them (or click one).', done: () => this.selected > 0},
-        {text: 'Right-click the berry thicket near your Hearthhall to gather food. Folk carry it back by themselves.', done: (w, me) => [...w.units.values()].some(u => u.owner === me && u.gatherType === 'berry')},
-        {text: 'Click your Hearthhall and train two more Folk (the F key or the button). Food pays for them.', done: (w, me) => w.players[me].stats.trained >= 2},
-        {text: 'Your people need houses: select a Folk, press B, pick the Homestead (E) and click on open ground near the hall.', done: (w, me) => [...w.buildings.values()].some(b => b.owner === me && b.type === 'house')},
-        {text: 'Send a Folk to chop wood: right-click a tree. Then build a Sawpit (B, L) by the forest so they walk less.', done: (w, me) => [...w.buildings.values()].some(b => b.owner === me && b.type === 'lumber')},
-        {text: 'Build a Granary (B, G) and a Muster Yard (V, M): two buildings of the Hearth Age let you advance.', done: (w, me) => w.ageProgress(me).have >= 2},
-        {text: 'Gather 400 food and 100 wood, then select the Hearthhall and advance to the Kiln Age. Watch the town rebuild itself.', done: (w, me) => w.players[me].age >= 1},
-        {text: 'Train soldiers at the Muster Yard: Hewers and Pikewards. Your rival will come. Select them and right-click enemies to fight; A then click to attack-move.', done: (w, me) => [...w.units.values()].filter(u => u.owner === me && u.type !== 'folk' && u.type !== 'pathfinder').length >= 5},
-        {text: 'Find your rival (send the Pathfinder out) and burn their Hearthhall. Houses grow richer near Granaries and Markets; a new age makes every building grander. Good luck!', done: () => false},
-    ]
-    selected = 0
-
-    constructor() {
-        this.el = document.createElement('div')
-        this.el.id = 'gc-tutorial'
-        document.body.appendChild(this.el)
-        this._render()
-    }
-
-    private _render() {
-        const s = this._steps[this._i]
-        this.el.innerHTML = `<b>Guide ${this._i + 1} / ${this._steps.length}</b><p>${s.text}</p><button class="skip">${this._i < this._steps.length - 1 ? 'Skip' : 'Close'}</button>`
-        this.el.querySelector<HTMLButtonElement>('.skip')!.onclick = () => this._next()
-    }
-
-    private _next() {
-        this._i++
-        if (this._i >= this._steps.length) { this.el.remove(); return }
-        this.el.classList.add('flash')
-        setTimeout(() => this.el.classList.remove('flash'), 600)
-        this._render()
-    }
-
-    update(w: World, me: number) {
-        if (!this.el.isConnected) return
-        if (this._steps[this._i].done(w, me)) this._next()
-    }
-
-    dispose() {
-        this.el.remove()
     }
 }
 

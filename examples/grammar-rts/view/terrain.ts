@@ -42,29 +42,50 @@ uniform sampler2D terrainDirt;
 uniform sampler2D terrainRock;
 uniform vec3 terrainSand;
 uniform vec3 terrainPath;
+uniform float terrainWater;
 float terrainHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float terrainNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(terrainHash(i), terrainHash(i + vec2(1.0, 0.0)), u.x), mix(terrainHash(i + vec2(0.0, 1.0)), terrainHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
+/* a texture at two scales, the second turned, so its repeats don't line up */
+vec3 terrainTwice(sampler2D t, vec2 p, float s) {
+    vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
+    return mix(texture2D(t, p / s).rgb, texture2D(t, q / (s * 2.9) + 0.37).rgb, 0.42);
+}
+/* a height blend: b shows through a where its weight beats a's own height (grass blades over soil) */
+float terrainBlend(float w, float h) { return smoothstep(h - 0.12, h + 0.12, w); }
 `
 const FRAGMENT = /* glsl */`
 {
     vec2 tp = vTerrainWorld.xz;
-    float n = terrainNoise(tp / 9.0) * 0.6 + terrainNoise(tp / 3.1 + 7.0) * 0.4;
-    // lush lawn, dry patches of sparse grass where a slow noise says (and on the heights)
-    vec3 lush = texture2D(terrainLush, tp / 1.6).rgb * vec3(0.82, 0.9, 0.7);
-    vec3 dry = texture2D(terrainGrass, tp / 2.0).rgb * 1.15;
-    float dryness = smoothstep(0.45, 0.8, terrainNoise(tp / 23.0) * 0.7 + terrainNoise(tp / 6.0) * 0.3 + vTerrainWorld.y * 0.015);
-    vec3 g = mix(lush, dry, dryness * 0.75) * (0.86 + 0.28 * n);
-    vec3 d = texture2D(terrainDirt, tp / 2.07).rgb;
-    vec3 r = texture2D(terrainRock, tp / 3.6).rgb;
+    // breakup at three scales: macro hue (~45 m), meso patches (~11 m), micro light (~2.5 m)
+    float macro = terrainNoise(tp / 47.0 + 3.1);
+    float meso = terrainNoise(tp / 11.0) * 0.65 + terrainNoise(tp / 5.3 + 9.0) * 0.35;
+    float micro = terrainNoise(tp / 2.4 + 1.7);
+    vec3 lush = terrainTwice(terrainLush, tp, 1.7) * vec3(0.84, 0.92, 0.7);
+    vec3 dry = terrainTwice(terrainGrass, tp, 2.1) * 1.2;
+    float dryness = smoothstep(0.55, 0.85, meso) * 0.55 + smoothstep(0.6, 0.9, macro) * 0.25;
+    vec3 g = mix(lush, dry, dryness);
+    g *= mix(vec3(0.97, 1.02, 0.94), vec3(1.05, 1.0, 0.9), macro) * (0.9 + 0.2 * micro);
+    float gh = dot(g, vec3(0.3, 0.59, 0.11)) * 2.2;
+    vec3 d = terrainTwice(terrainDirt, tp, 2.07) * (0.92 + 0.16 * micro);
+    vec3 r = terrainTwice(terrainRock, tp, 3.6);
+    vec3 sand = terrainSand * (0.85 + 0.25 * micro);
     vec4 w = vSplat;
-    // the splat's edges broken by the noise
-    w.y = clamp(w.y + (n - 0.5) * 0.5 * w.y, 0.0, 1.0);
-    float t = smoothstep(0.15, 0.85, vTrodden + (n - 0.5) * 0.35);
-    vec3 ground = (g * w.x + d * w.y + r * w.z + terrainSand * (0.8 + 0.3 * n) * w.w) / max(1e-3, w.x + w.y + w.z + w.w);
-    ground = mix(ground, mix(d, terrainPath, 0.35), t * 0.85);
+    // steep ground shows its rock (the slope from the surface's own normal)
+    vec3 wn = normalize(cross(dFdx(vTerrainWorld), dFdy(vTerrainWorld)));
+    float steep = smoothstep(0.22, 0.42, 1.0 - abs(wn.y));
+    vec3 ground = g;
+    ground = mix(ground, d, terrainBlend(w.y + (meso - 0.5) * 0.3, gh));
+    ground = mix(ground, sand, terrainBlend(w.w + (micro - 0.5) * 0.25, 0.5));
+    ground = mix(ground, r, max(terrainBlend(w.z, 0.4), steep));
+    // lanes worn by the traffic: packed earth through the grass
+    float t = vTrodden + (meso - 0.5) * 0.25 + (micro - 0.5) * 0.15;
+    ground = mix(ground, mix(d, terrainPath, 0.4), terrainBlend(t * 1.15, gh * 0.9) * 0.9);
+    // banks: wet and darker at the water's edge
+    float wet = 1.0 - smoothstep(0.02, 0.7, vTerrainWorld.y - terrainWater);
+    ground = mix(ground, ground * vec3(0.55, 0.6, 0.62), wet * 0.8);
     diffuseColor.rgb *= ground;
 }
 `
@@ -116,7 +137,8 @@ export class TerrainView {
         this._white.needsUpdate = true
         const uniforms = {
             terrainGrass: {value: this._white as Texture}, terrainLush: {value: this._white as Texture}, terrainDirt: {value: this._white as Texture}, terrainRock: {value: this._white as Texture},
-            terrainSand: {value: new Color('#d8c49a').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
+            terrainSand: {value: new Color('#cdb88f').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
+            terrainWater: {value: map.waterLevel},
         }
         this.material = new PhysicalMaterial({color: '#ffffff', roughness: 0.96, metalness: 0, vertexColors: true})
         this.material.name = 'Terrain'
@@ -187,13 +209,23 @@ export class TerrainView {
                 else if (gc === Ground.Meadow) { dirt += 0.5; grass += 0.5 } else grass++
             }
             const n = perlin2(perm, x / 9, z / 9)
-            if (grass > 0 && n > 0.38) { const k = Math.min(grass, (n - 0.38) * 1.5); grass -= k; dirt += k }
+            if (grass > 0 && n > 0.42) { const k = Math.min(grass, (n - 0.42) * 1.2); grass -= k; dirt += k }
+            // the banks: sand within a tile or two of the water
+            if (sand === 0) {
+                let near = 9
+                for (let dz = -3; dz <= 2; dz++) for (let dx = -3; dx <= 2; dx++) {
+                    const tx = x + dx, tz = z + dz
+                    if (tx < 0 || tz < 0 || tx >= m.w || tz >= m.h || m.ground[tz * m.w + tx] !== Ground.Water) continue
+                    near = Math.min(near, Math.max(Math.abs(dx + 0.5), Math.abs(dz + 0.5)))
+                }
+                if (near < 3) sand += near < 1.6 ? 2.5 : 0.9
+            }
             const s = grass + dirt + rock + sand
             this._splat.set([grass / s, dirt / s, rock / s, sand / s], i * 4)
-            // a slow tint: lusher in the hollows, drier on the heights
+            // a slow tint: lusher in the hollows, drier on the heights (gently)
             const h = m.heights[i]
-            const lush = Math.max(0, Math.min(1, 0.6 - h * 0.05 + perlin2(perm, x / 23 + 50, z / 23) * 0.5))
-            col.setXYZ(i, 0.92 + 0.08 * (1 - lush), 0.95 + 0.07 * lush, 0.86 + 0.05 * lush)
+            const lush = Math.max(0, Math.min(1, 0.6 - h * 0.04 + perlin2(perm, x / 23 + 50, z / 23) * 0.3))
+            col.setXYZ(i, 0.95 + 0.05 * (1 - lush), 0.97 + 0.04 * lush, 0.93 + 0.03 * lush)
         }
         col.needsUpdate = true
         ;(this.geometry.getAttribute('splat') as BufferAttribute).needsUpdate = true
@@ -216,11 +248,13 @@ export class TerrainView {
     tread(points: Float32Array, n: number, fade: number) {
         const m = this.map, W = m.w + 1, t = this._trodden
         if (fade > 0) for (let i = 0; i < t.length; i++) if (t[i] > 0) t[i] = Math.max(0, t[i] - fade)
+        // each walker's step spread over the four corners round it (smooth lanes, not dots)
         for (let k = 0; k < n; k++) {
-            const x = Math.round(points[k * 2] / TILE), z = Math.round(points[k * 2 + 1] / TILE)
-            if (x < 0 || z < 0 || x > m.w || z > m.h) continue
-            const i = z * W + x
-            t[i] = Math.min(1, t[i] + 0.012)
+            const fx = points[k * 2] / TILE, fz = points[k * 2 + 1] / TILE
+            const x = Math.floor(fx), z = Math.floor(fz), u = fx - x, v = fz - z
+            if (x < 0 || z < 0 || x >= m.w || z >= m.h) continue
+            const add = (i: number, a: number) => { t[i] = Math.min(1, t[i] + 0.03 * a) }
+            add(z * W + x, (1 - u) * (1 - v)); add(z * W + x + 1, u * (1 - v)); add((z + 1) * W + x, (1 - u) * v); add((z + 1) * W + x + 1, u * v)
         }
         this._troddenAttr.needsUpdate = true
     }

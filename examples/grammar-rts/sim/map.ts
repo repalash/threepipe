@@ -112,26 +112,45 @@ export function generateMap(opts: MapOptions): GameMap {
     // a river: a wandering line across the map, between the starts (perpendicular to the first start's direction)
     const riverAngle = turn + Math.PI / 2 + (opts.players === 2 ? 0 : Math.PI / opts.players)
     const ra = [Math.cos(riverAngle), Math.sin(riverAngle)]
+    const base = (x: number, z: number): number => {
+        let y = 2.5 + fbm(perm, x * s, z * s, 4) * 4
+        if (kind === 'highlands') y += Math.max(0, fbm(perm2, x * s * 0.7 + 3, z * s * 0.7 - 5, 4)) * 16 + Math.abs(perlin2(perm3, x * s * 1.6, z * s * 1.6)) * 3
+        if (kind === 'vale') {
+            // distance to the river's centre line, which wanders by noise
+            const px = x - cx, pz = z - cz
+            const along = px * ra[0] + pz * ra[1], across = -px * ra[1] + pz * ra[0]
+            // (an odd wander: the river turned half round lies on itself, so two players' halves match)
+            const wander = (perlin2(perm2, along / 30, 0.5) - perlin2(perm2, -along / 30, 0.5)) * 9
+            const d = Math.abs(across - wander)
+            const bank = Math.min(1, d / 6)
+            y = y * (0.3 + 0.7 * bank * bank) - (1 - Math.min(1, d / 3.2)) * 3.2
+            y += Math.max(0, fbm(perm3, x * s * 0.8, z * s * 0.8, 3)) * 6
+        }
+        if (kind === 'fens') {
+            y = 1.4 + fbm(perm, x * s * 1.3, z * s * 1.3, 4) * 3
+            const pond = fbm(perm2, x / 14, z / 14, 3)
+            if (pond > 0.18) y -= (pond - 0.18) * 14
+        }
+
+        return y
+    }
+    // the same land round every start: each point blends the base at its turns into the first start's sector
+    // (weighted by how near each turn falls to that sector's middle: one sample in the middle, two at a border)
+    const N = Math.max(1, opts.players), a0 = turn
     for (let z = 0; z <= h; z++) {
         for (let x = 0; x <= w; x++) {
-            let y = 2.5 + fbm(perm, x * s, z * s, 4) * 4
-            if (kind === 'highlands') y += Math.max(0, fbm(perm2, x * s * 0.7 + 3, z * s * 0.7 - 5, 4)) * 16 + Math.abs(perlin2(perm3, x * s * 1.6, z * s * 1.6)) * 3
-            if (kind === 'vale') {
-                // distance to the river's centre line, which wanders by noise
-                const px = x - cx, pz = z - cz
-                const along = px * ra[0] + pz * ra[1], across = -px * ra[1] + pz * ra[0]
-                const wander = perlin2(perm2, along / 30, 0.5) * 14
-                const d = Math.abs(across - wander)
-                const bank = Math.min(1, d / 6)
-                y = y * (0.3 + 0.7 * bank * bank) - (1 - Math.min(1, d / 3.2)) * 3.2
-                y += Math.max(0, fbm(perm3, x * s * 0.8, z * s * 0.8, 3)) * 6
+            if (N === 1) { heights[z * W + x] = base(x, z); continue }
+            let sum = 0, wsum = 0
+            for (let k = 0; k < N; k++) {
+                const t = -k / N * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
+                const rx = cx + (x - cx) * c - (z - cz) * sn, rz = cz + (x - cx) * sn + (z - cz) * c
+                let da = Math.atan2(rz - cz, rx - cx) - a0
+                da = Math.atan2(Math.sin(da), Math.cos(da))
+                const wk = Math.exp(-((da / (Math.PI / N)) ** 2) * 4)
+                sum += base(rx, rz) * wk
+                wsum += wk
             }
-            if (kind === 'fens') {
-                y = 1.4 + fbm(perm, x * s * 1.3, z * s * 1.3, 4) * 3
-                const pond = fbm(perm2, x / 14, z / 14, 3)
-                if (pond > 0.18) y -= (pond - 0.18) * 14
-            }
-            heights[z * W + x] = y
+            heights[z * W + x] = sum / Math.max(1e-6, wsum)
         }
     }
     // the land round each start: level, dry and open (the hall's ground and room to build)
@@ -169,62 +188,66 @@ export function generateMap(opts: MapOptions): GameMap {
         for (let i = 1; i < starts.length; i++) if (!connected(m, starts[0], starts[i])) carveFord(m, starts[0], starts[i])
     }
 
-    // ── Resources
-    const taken = new Uint8Array(w * h)
+    // ── Resources: made in the first start's sector (its start's and the land's share), then turned onto every other
+    // start's: every player finds the same berries, herds, forests, outcrops and fish round them
+    const taken = new Uint8Array(w * h), claim = new Uint8Array(w * h)
     const nearStart = (tx: number, tz: number, r: number) => starts.some(st => Math.hypot(tx - st.tx, tz - st.tz) < r)
-    const free = (tx: number, tz: number) => tx > 1 && tz > 1 && tx < w - 2 && tz < h - 2 && !taken[idx(m, tx, tz)] && m.ground[idx(m, tx, tz)] <= Ground.Sand
-    const put = (type: NodeType, tx: number, tz: number, amount = NODE_AMOUNT[type]) => {
-        if (!free(tx, tz)) return false
-        if (type !== 'deer') taken[idx(m, tx, tz)] = 1
-        const j = type === 'tree' ? 0.5 : 0.25
-        m.nodes.push({type, tx, tz, x: (tx + 0.5 + rng.range(-j, j)) * TILE, z: (tz + 0.5 + rng.range(-j, j)) * TILE, variant: rng.int(64), amount})
+    const ok = (tx: number, tz: number, mark: Uint8Array) => tx > 1 && tz > 1 && tx < w - 2 && tz < h - 2 && !mark[idx(m, tx, tz)] && m.ground[idx(m, tx, tz)] <= Ground.Sand
+    const inSector = (tx: number, tz: number) => {
+        if (N === 1) return true
+        let da = Math.atan2(tz + 0.5 - cz, tx + 0.5 - cx) - a0
+        da = Math.atan2(Math.sin(da), Math.cos(da))
+        return Math.abs(da) <= Math.PI / N
+    }
+    const canon: {type: NodeType, tx: number, tz: number, amount: number, j: number, variant: number}[] = []
+    const want = (type: NodeType, tx: number, tz: number, amount = NODE_AMOUNT[type]) => {
+        if (!ok(tx, tz, claim)) return false
+        if (type !== 'deer') claim[idx(m, tx, tz)] = 1
+        canon.push({type, tx, tz, amount, j: rng.next(), variant: rng.int(64)})
         return true
     }
     // the halls' ground stays clear
-    for (const st of starts) for (let z = st.tz - 6; z <= st.tz + 6; z++) for (let x = st.tx - 6; x <= st.tx + 6; x++) if (x >= 0 && z >= 0 && x < w && z < h) taken[idx(m, x, z)] = 1
+    for (const st of starts) for (let z = st.tz - 6; z <= st.tz + 6; z++) for (let x = st.tx - 6; x <= st.tx + 6; x++) if (x >= 0 && z >= 0 && x < w && z < h) { taken[idx(m, x, z)] = 1; claim[idx(m, x, z)] = 1 }
     const cluster = (type: NodeType, tx: number, tz: number, n: number, spread: number) => {
         let placed = 0
         for (let k = 0; k < n * 6 && placed < n; k++) {
             const a = rng.next() * Math.PI * 2, r = Math.sqrt(rng.next()) * spread
-            if (put(type, Math.round(tx + Math.cos(a) * r), Math.round(tz + Math.sin(a) * r))) placed++
+            if (want(type, Math.round(tx + Math.cos(a) * r), Math.round(tz + Math.sin(a) * r))) placed++
         }
         return placed
     }
     const forest = (tx: number, tz: number, size: number, density: number) => {
         for (let z = tz - size; z <= tz + size; z++) for (let x = tx - size; x <= tx + size; x++) {
             const d = Math.hypot(x - tx, z - tz) / size + perlin2(perm3, x / 5, z / 5) * 0.35
-            if (d < 1 && rng.next() < density * (1 - d * 0.45)) put('tree', x, z)
+            if (d < 1 && rng.next() < density * (1 - d * 0.45)) want('tree', x, z)
         }
     }
-    // the same resources round every start, turned with it: fair starts
-    const startAngle = (i: number) => Math.atan2(starts[i].tz - cz, starts[i].tx - cx)
-    const around = (i: number, angle: number, dist: number): [number, number] => {
-        const a = startAngle(i) + angle
-        return [Math.round(starts[i].tx + Math.cos(a) * dist), Math.round(starts[i].tz + Math.sin(a) * dist)]
+    // the first start's own resources (berries near, a herd, three woods, stone and ore)
+    const around = (angle: number, dist: number): [number, number] => {
+        const a = a0 + angle
+        return [Math.round(starts[0].tx + Math.cos(a) * dist), Math.round(starts[0].tz + Math.sin(a) * dist)]
     }
-    starts.forEach((_, i) => {
-        cluster('berry', ...around(i, 0.9, 9), 7, 1.8)
-        for (let k = 0; k < 4; k++) put('deer', ...around(i, -1.1 + k * 0.08, 15 + k * 0.6))
-        put('deer', ...around(i, 2.4, 17))
-        put('deer', ...around(i, 2.5, 17.5))
-        forest(...around(i, Math.PI * 0.8, 18), 5, 0.75)
-        forest(...around(i, Math.PI * 0.45, 20), 4, 0.7)
-        forest(...around(i, -Math.PI * 0.65, 21), 4, 0.7)
-        cluster('stone', ...around(i, -0.45, 13), 5, 1.4)
-        cluster('ore', ...around(i, 0.35, 16), 5, 1.4)
-    })
-    // forests over the map where a slow noise is high, away from the starts
+    cluster('berry', ...around(0.9, 9), 7, 1.8)
+    for (let k = 0; k < 4; k++) want('deer', ...around(-1.1 + k * 0.08, 15 + k * 0.6))
+    want('deer', ...around(2.4, 17))
+    want('deer', ...around(2.5, 17.5))
+    forest(...around(Math.PI * 0.8, 18), 5, 0.75)
+    forest(...around(Math.PI * 0.45, 20), 4, 0.7)
+    forest(...around(-Math.PI * 0.65, 21), 4, 0.7)
+    cluster('stone', ...around(-0.45, 13), 5, 1.4)
+    cluster('ore', ...around(0.35, 16), 5, 1.4)
+    // forests over the sector where a slow noise is high, away from the starts
     const forestLevel = kind === 'fens' ? 0.3 : kind === 'highlands' ? 0.22 : 0.2
     for (let z = 2; z < h - 2; z++) for (let x = 2; x < w - 2; x++) {
-        if (nearStart(x, z, 16)) continue
+        if (!inSector(x, z) || nearStart(x, z, 16)) continue
         const f = fbm(perm2, x / 22 + 40, z / 22 - 17, 3) + perlin2(perm3, x / 4.5, z / 4.5) * 0.18
-        if (f > forestLevel && rng.next() < 0.5) put('tree', x, z)
+        if (f > forestLevel && rng.next() < 0.5) want('tree', x, z)
     }
-    // stone and ore in the uplands (and anywhere on a flat map), herds, thickets, fish at the shores
-    const extra = Math.round(w * h / 1400)
+    // stone and ore in the uplands (and anywhere on a flat map), herds, thickets: the sector's share
+    const extra = Math.max(1, Math.round(w * h / 1400 / N))
     for (let k = 0, tries = 0; k < extra && tries < 2000; tries++) {
         const tx = 4 + rng.int(w - 8), tz = 4 + rng.int(h - 8)
-        if (nearStart(tx, tz, 20) || !free(tx, tz)) continue
+        if (!inSector(tx, tz) || nearStart(tx, tz, 20) || !ok(tx, tz, claim)) continue
         const high = heights[tz * W + tx] > (kind === 'highlands' ? 6 : 3)
         if (!high && rng.next() < 0.6) continue
         cluster(k % 2 ? 'ore' : 'stone', tx, tz, 4 + rng.int(3), 1.5)
@@ -232,17 +255,42 @@ export function generateMap(opts: MapOptions): GameMap {
     }
     for (let k = 0, tries = 0; k < extra && tries < 2000; tries++) {
         const tx = 4 + rng.int(w - 8), tz = 4 + rng.int(h - 8)
-        if (nearStart(tx, tz, 20) || !free(tx, tz)) continue
+        if (!inSector(tx, tz) || nearStart(tx, tz, 20) || !ok(tx, tz, claim)) continue
         if (k % 2) cluster('berry', tx, tz, 6, 1.8)
-        else for (let d = 0; d < 4; d++) put('deer', tx + rng.int(3) - 1, tz + rng.int(3) - 1)
+        else for (let d = 0; d < 4; d++) want('deer', tx + rng.int(3) - 1, tz + rng.int(3) - 1)
         k++
     }
-    // fish: water tiles next to land, a shoal every so often
+    // turned onto every start's sector (a tile that is not free there: left out)
+    for (let k = 0; k < N; k++) {
+        const t = k / N * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
+        for (const n of canon) {
+            const fx = n.tx + 0.5 - cx, fz = n.tz + 0.5 - cz
+            let tx = Math.floor(cx + fx * c - fz * sn), tz = Math.floor(cz + fx * sn + fz * c)
+            // (a turn off the grid can land two on one tile, or one on the water's edge: the nearest free next to it)
+            if (!ok(tx, tz, taken)) {
+                const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dz]) => [tx + dx, tz + dz]).find(([x, z]) => ok(x, z, taken))
+                if (!near) continue
+                ;[tx, tz] = near
+            }
+            if (n.type !== 'deer') taken[idx(m, tx, tz)] = 1
+            const jit = (n.type === 'tree' ? 0.5 : 0.25) * (n.j * 2 - 1)
+            m.nodes.push({type: n.type, tx, tz, x: (tx + 0.5 + jit) * TILE, z: (tz + 0.5 - jit * 0.7) * TILE, variant: (n.variant + k * 13) % 64, amount: n.amount})
+        }
+    }
+    // fish: water tiles next to land in the sector, a shoal every so often, turned the same way
+    const fish: [number, number][] = []
     for (let z = 2; z < h - 2; z++) for (let x = 2; x < w - 2; x++) {
-        if (m.ground[idx(m, x, z)] !== Ground.Water) continue
+        if (!inSector(x, z) || m.ground[idx(m, x, z)] !== Ground.Water) continue
         const shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => walkableGround(m, x + dx, z + dz))
-        if (shore && rng.next() < (kind === 'fens' ? 0.05 : 0.025) && !m.nodes.some(n => n.type === 'fish' && Math.abs(n.tx - x) + Math.abs(n.tz - z) < 5)) {
-            m.nodes.push({type: 'fish', tx: x, tz: z, x: (x + 0.5) * TILE, z: (z + 0.5) * TILE, variant: rng.int(64), amount: NODE_AMOUNT.fish})
+        if (shore && rng.next() < (kind === 'fens' ? 0.05 : 0.025) && !fish.some(f => Math.abs(f[0] - x) + Math.abs(f[1] - z) < 5)) fish.push([x, z])
+    }
+    for (let k = 0; k < N; k++) {
+        const t = k / N * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
+        for (const [x, z] of fish) {
+            const fx = x + 0.5 - cx, fz = z + 0.5 - cz
+            const tx = Math.floor(cx + fx * c - fz * sn), tz = Math.floor(cz + fx * sn + fz * c)
+            if (tx < 1 || tz < 1 || tx >= w - 1 || tz >= h - 1 || m.ground[idx(m, tx, tz)] !== Ground.Water) continue
+            m.nodes.push({type: 'fish', tx, tz, x: (tx + 0.5) * TILE, z: (tz + 0.5) * TILE, variant: rng.int(64), amount: NODE_AMOUNT.fish})
         }
     }
     return m

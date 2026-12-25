@@ -16,6 +16,7 @@ import {icon} from './icons.js'
 export interface Action {key: string, icon: string, label: string, cost?: Cost, enabled: boolean, reason?: string, blurb?: string, run: () => void, count?: number, active?: boolean}
 
 const AGE_NAMES = AGES.map(a => a.short)
+const BUILDING_LIST = Object.keys(BUILDINGS) as BuildingType[]
 const fmt = (n: number) => Math.floor(n).toLocaleString()
 const costHtml = (c: Cost, res?: Record<Res, number>) => RESOURCES.filter(r => c[r]).map(r => `<span class="cost ${res && res[r] < (c[r] ?? 0) ? 'short' : ''}">${icon(r)}${Math.ceil(c[r]!)}</span>`).join(' ')
 
@@ -35,6 +36,7 @@ export class Hud {
     private _lastSig = ''
     private _lastDraw = 0
     onMenu: () => void = () => {}
+    onControls: () => void = () => {}
     onSpeed: (s: number) => void = () => {}
 
     constructor(private _game: Game, private _input: Input) {
@@ -160,7 +162,16 @@ export class Hud {
         const sel = this._input.selected()
         const w = this._game.world, p = w.players[this._game.me]
         const parts = sel.slice(0, 40).map(e => e.kind === 'building' ? `${e.id}:${e.done}:${e.queue.length}:${e.queue[0]?.id}:${e.level}:${e.food > 0}` : `${e.id}`)
-        return `${this._page}|${p.age}|${RESOURCES.map(r => Math.floor(p.res[r] / 25)).join(',')}|${p.pop}/${p.popCap}|${parts.join(';')}|${Object.keys(p.techs).length}|${this._input.placing?.type}|${w.ageProgress(this._game.me).have}`
+        // with nothing selected the overview: idle Folk, the army, the sites being built and how far, the horn
+        let overview = ''
+        if (!sel.length) {
+            const me = this._game.me
+            let sites = 0, army = 0, shelter = 0
+            for (const b of w.buildings.values()) if (b.owner === me) { if (!b.done) sites += 1 + Math.floor(b.progress * 10) * 100; shelter += b.garrison.length }
+            for (const u of w.units.values()) if (u.owner === me && u.type !== 'folk') army++
+            overview = `${w.idleFolk(me).length}:${army}:${sites}:${shelter > 0}`
+        }
+        return `${this._page}|${p.age}|${RESOURCES.map(r => Math.floor(p.res[r] / 25)).join(',')}|${p.pop}/${p.popCap}|${parts.join(';')}|${Object.keys(p.techs).length}|${this._input.placing?.type}|${w.ageProgress(this._game.me).have}|${overview}`
     }
 
     private _computeActions(sel: Entity[]): Action[] {
@@ -170,6 +181,7 @@ export class Hud {
         const units = own.filter((e): e is Unit => e.kind === 'unit')
         const buildings = own.filter((e): e is Building => e.kind === 'building')
         const folk = units.filter(u => u.type === 'folk')
+        if (!sel.length) return this._overviewActions()
         const place = (t: BuildingType): Action => {
             const d = BUILDINGS[t], cost = w.costOf(me, t)
             const ageOk = w.buildable(me, t)
@@ -257,6 +269,26 @@ export class Hud {
         return acts
     }
 
+    /** With nothing selected: the town at a glance (idle Folk, the army, the hall, what is being built, the horn) */
+    private _overviewActions(): Action[] {
+        const g = this._game, w = g.world, me = g.me
+        const mine = [...w.units.values()].filter(u => u.owner === me && u.inside === undefined)
+        const idle = w.idleFolk(me), army = mine.filter(u => u.type !== 'folk' && u.type !== 'pathfinder')
+        const hall = [...w.buildings.values()].find(b => b.owner === me && b.type === 'hall')
+        const sites = [...w.buildings.values()].filter(b => b.owner === me && !b.done)
+        const sheltering = [...w.buildings.values()].some(b => b.owner === me && b.garrison.length)
+        const acts: Action[] = [
+            {key: '', icon: 'idle', label: `Idle Folk: ${idle.length} (.)`, count: idle.length || undefined, enabled: idle.length > 0, reason: 'Everyone is at work', run: () => this._nextIdle()},
+            {key: '', icon: 'swords', label: `Your army: ${army.length} (select them all)`, count: army.length || undefined, enabled: army.length > 0, reason: 'No soldiers yet: train them at a Muster Yard',
+                run: () => { this._input.select(army.map(u => u.id)); this._input.centre() }},
+            {key: '', icon: 'hall', label: 'The Hearthhall (H)', enabled: !!hall, run: () => { if (hall) { this._input.select([hall.id]); g.camera.lookAt(hall.x, hall.z) } }},
+            {key: '', icon: 'build', label: sites.length ? `Being built: ${sites.map(b => `${BUILDINGS[b.type].name} ${Math.round(b.progress * 100)}%`).join(', ')}` : 'Nothing being built',
+                count: sites.length || undefined, enabled: sites.length > 0, run: () => { const b = sites[Math.floor(performance.now() / 1000) % sites.length]; this._input.select([b.id]); g.camera.lookAt(b.x, b.z) }},
+            {key: '', icon: 'alert', label: sheltering ? 'All clear: everyone back to work' : 'Sound the horn: Folk near shelter go in', enabled: !!hall, run: () => w.command({c: 'horn', p: me, on: !sheltering})},
+        ]
+        return acts
+    }
+
     private _renderActions() {
         const p = this._game.world.players[this._game.me]
         this._actionsEl.innerHTML = this._actions.map((a, i) => `<button class="act ${a.enabled ? '' : 'off'} ${a.active ? 'on' : ''}" data-i="${i}">
@@ -269,6 +301,16 @@ export class Hud {
         }
     }
 
+    /** The page of the actions (the guide marks the build buttons) */
+    get page() { return this._page }
+
+    /** The button of the first action that `f` picks, as drawn now (the guide marks it) */
+    actionButton(f: (a: Action) => boolean): HTMLElement | null {
+        this._refreshActions()
+        const i = this._actions.findIndex(f)
+        return i < 0 ? null : this._actionsEl.querySelector<HTMLElement>(`.act[data-i="${i}"]`)
+    }
+
     private _showTip(el: HTMLElement, a: Action, res: Record<Res, number>) {
         this._tip.innerHTML = `<b>${a.label}</b>${a.key && a.key.length === 1 ? ` <kbd>${a.key.toUpperCase()}</kbd>` : ''}${a.cost ? `<div>${costHtml(a.cost, res)}</div>` : ''}${a.blurb ? `<p>${a.blurb}</p>` : ''}${a.reason ? `<p class="why">${a.reason}</p>` : ''}`
         const r = el.getBoundingClientRect()
@@ -279,6 +321,7 @@ export class Hud {
 
     private _hotkey(k: string, e: KeyboardEvent): boolean {
         const g = this._game
+        if (k === '?' || (k === '/' && !e.ctrlKey)) { this.onControls(); return true }
         if (k === 'escape' && this._page !== 'main') { this._page = 'main'; this._lastSig = ''; return true }
         if (k === 'escape' && !this._input.placing && !this._input.attackMove) { if (this._input.selection.size) { this._input.select([]); return true } this.onMenu(); return true }
         if (k === 'p' && !e.ctrlKey) { this.speedKey('p'); return true }
@@ -303,9 +346,12 @@ export class Hud {
         if (!sel.length) {
             const p = w.players[g.me]
             const prog = w.ageProgress(g.me)
-            this._panel.innerHTML = `<div class="who"><h3>${p.name} <small>${FOLK[p.folk].name}</small></h3>
-                <p>${AGES[p.age].name}. ${p.age < 3 ? `To advance: ${costHtml(AGES[p.age + 1].cost, p.res)} and ${prog.have}/${AGES[p.age + 1].needs} buildings of this age.` : 'The highest age.'}</p>
-                <p class="dim">Click to select, drag a box, right-click to command. B builds with Folk selected.</p></div>`
+            const need = p.age < 3 ? AGES[p.age + 1].needs : 0
+            const counting = BUILDING_LIST.filter(t => BUILDINGS[t].counts && BUILDINGS[t].age === p.age)
+            const goal = p.age < 3 ? `<p><b>Next: the ${AGES[p.age + 1].name}.</b> ${costHtml(AGES[p.age + 1].cost, p.res)} and ${prog.have}/${need} of ${counting.map(t => `<span class="${prog.types.includes(t) ? 'got' : ''}">${BUILDINGS[t].name}</span>`).join(', ')}</p>` : '<p>The Crown Age: the highest. Raise the Lantern Spire, or break your rivals.</p>'
+            const busy = [...w.buildings.values()].filter(b => b.owner === g.me && b.queue.length).map(b => `${BUILDINGS[b.type].name}: ${b.queue.map(j => j.kind === 'unit' ? UNITS[j.id as UnitType].name : TECHS[j.id as TechId].name).slice(0, 3).join(', ')}`)
+            this._panel.innerHTML = `<div class="who"><h3>${p.name} <small>${FOLK[p.folk].name} · ${AGES[p.age].name}</small></h3>${goal}
+                ${busy.length ? `<p class="dim">${busy.slice(0, 3).join(' · ')}</p>` : '<p class="dim">Click to select, drag a box, right-click to command. B builds with Folk selected.</p>'}</div>`
             return
         }
         if (sel.length > 1) {
@@ -434,8 +480,9 @@ export class Hud {
         ctx.imageSmoothingEnabled = false
         ctx.drawImage(tmp, 0, 0, S, S)
         const k = S / (m.w * TILE)
-        for (const b of w.buildings.values()) {
-            if (b.owner !== g.me && !reveal && !me.explored[b.tz * m.w + b.tx]) continue
+        // the buildings as known: one's own, the others as last seen
+        for (const b of g.buildings.known()) {
+            if (!w.players[b.owner]) continue
             ctx.fillStyle = TEAM_COLOURS[w.players[b.owner].colour]
             ctx.fillRect(b.tx * TILE * k, b.tz * TILE * k, Math.max(2, b.w * TILE * k), Math.max(2, b.h * TILE * k))
             if (b.type === 'hall' || b.type === 'monument') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(b.tx * TILE * k, b.tz * TILE * k, b.w * TILE * k, b.h * TILE * k) }

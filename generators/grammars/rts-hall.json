@@ -293,8 +293,9 @@
    "roughness": 0.05
   },
   "Glass": {
-   "color": "#1e2428",
-   "roughness": 0.12
+   "color": "#2a3640",
+   "roughness": 0.08,
+   "metalness": 0.1
   },
   "Banner": {
    "color": "#b8322a",
@@ -474,23 +475,23 @@
    "gen": "frame",
    "post": 0.07,
    "beam": 0.07,
-   "spacing": 0.4,
+   "spacing": 0.6,
    "rails": 1,
    "braces": "none",
-   "bevel": 0,
-   "jitter": 0.002,
+   "bevel": 0.008,
+   "jitter": 0.001,
    "variants": 1,
    "segments": 1
   },
   "WinLights": {
    "gen": "frame",
-   "post": 0.05,
-   "beam": 0.05,
-   "spacing": 0.3,
+   "post": 0.06,
+   "beam": 0.06,
+   "spacing": 0.45,
    "rails": 1,
    "braces": "none",
-   "bevel": 0,
-   "jitter": 0.001,
+   "bevel": 0.008,
+   "jitter": 0,
    "variants": 1,
    "segments": 1
   },
@@ -899,6 +900,18 @@
   "BrickWall": {
    "gen": "bevel",
    "radius": 0.02,
+   "segments": 1,
+   "variants": 1
+  },
+  "Casing": {
+   "gen": "bevel",
+   "radius": 0.012,
+   "segments": 1,
+   "variants": 1
+  },
+  "Sill": {
+   "gen": "bevel",
+   "radius": 0.015,
    "segments": 1,
    "variants": 1
   }

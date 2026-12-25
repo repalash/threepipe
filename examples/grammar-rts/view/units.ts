@@ -1,5 +1,5 @@
 import {
-    AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, InstancedBufferAttribute, InstancedMesh,
+    AnimationMixer, BoxGeometry, BufferAttribute, CircleGeometry, UnlitMaterial, BufferGeometry, Color, ConeGeometry, CylinderGeometry, InstancedBufferAttribute, InstancedMesh,
     type Material, Matrix3, Matrix4, type Mesh, Object3D, PhysicalMaterial, Quaternion, type SkinnedMesh, SphereGeometry, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {TEAM_COLOURS, TICK_RATE, UNITS, type UnitType} from '../sim/defs.js'
@@ -147,14 +147,15 @@ const box = (w: number, h: number, d: number, y = 0) => new BoxGeometry(w, h, d)
 class PartBatch {
     mesh: InstancedMesh
     count = 0
+    shadows = true
     constructor(private _root: Object3D, readonly geometry: BufferGeometry, readonly material: Material, capacity = 64) {
         this.mesh = this._make(capacity)
     }
     private _make(capacity: number) {
         const m = new InstancedMesh(this.geometry, this.material, capacity)
         m.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3)
-        m.castShadow = true
-        m.receiveShadow = true
+        m.castShadow = this.shadows
+        m.receiveShadow = this.shadows
         m.frustumCulled = false
         m.userData.userSelectable = false
         this._root.add(m)
@@ -281,6 +282,16 @@ export class UnitsView {
 
     /** The horse, the deer and the engines: parts in metres posed by code */
     private _makeProcedural() {
+        // the team discs: flat, unlit, see-through, no shadow
+        const discMat = new UnlitMaterial({color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false})
+        discMat.name = 'Team disc'
+        this._prep(discMat)
+        const disc = new PartBatch(this.root, new CircleGeometry(1, 20).rotateX(-Math.PI / 2), discMat, 128)
+        disc.mesh.castShadow = false
+        disc.mesh.receiveShadow = false
+        disc.mesh.renderOrder = 1
+        disc.shadows = false
+        this._proc.set('disc', disc)
         const coat = this._material('Horse coat', '#6e4a32', 0.75), mane = this._material('Horse mane', '#2a2220', 0.8)
         const caparison = this._material('Caparison', '#ffffff', 0.85)
         const hoof = this._material('Hoof', '#3a3330', 0.7)
@@ -397,6 +408,9 @@ export class UnitsView {
     private _drawUnit(u: Unit, x: number, z: number, angle: number, time: number) {
         const look = LOOKS[u.type]
         const y = heightAt(this._world.map, x, z)
+        // a disc of the owner's colour under every unit: who is whose, at a glance from the game's camera
+        const r = UNITS[u.type].radius + (UNITS[u.type].cls === 'villager' ? 0.25 : 0.4)
+        this._proc.get('disc')!.push(_m.compose(_v.set(x, y + 0.06, z), _q.identity(), _s.set(r, 1, r)), this._tint(u.owner, 1))
         if (look.engine) return this._drawEngine(u, x, y, z, angle, time)
         const modelKey = look.models[u.id % look.models.length]
         const rig = this._rigs.get(modelKey)

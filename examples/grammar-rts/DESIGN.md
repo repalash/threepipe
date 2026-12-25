@@ -2,14 +2,49 @@
 
 ## Status
 
-**Pass 2 (milestones 1–5 in, first depth and feel pass)** — 2026-12-25
+**Pass 2b (tutorial, light, terrain, fog memory, balance, feel)** — 2026-12-25
 
-Run: `npm run dev -- --host 0.0.0.0 --port 5179`, open `/examples/grammar-rts/` (the title over a live AI match; New
-game, or First match for the guide). Shortcuts: `?start=1&seed=7&size=128` starts a game at once; `?watch=1` a match
-of two AIs with the map shown; `?quality=low&ssao=0&shadows=0&lod=100` for a slow machine. `window.__game`: `start()`,
-`watch()`, `simulate(minutes)`, `autoplay()` (an AI plays for you), `speed(n)`, `pause()`, `reveal()`,
-`camera(x, z, dist)`, `save()/load()`, `perf()`, `summary()`, `screenOf(id)`. Grammar preview:
-`/examples/grammar-rts/preview/?g=rts-hall&vary=Age&values=0,1,2,3` (any module parameter in the query).
+Run: `npm run dev -- --host 0.0.0.0 --port 5179`, open `/examples/grammar-rts/` (the title over a live AI match; the
+first button is "New here? Play the tutorial"). Shortcuts: `?start=1&seed=7&size=128` starts a game at once;
+`?watch=1` a match of two AIs with the map shown; `?demo=0` the title without the match behind;
+`?quality=low&ssao=0&shadows=0&lod=100` for a slow machine (also said on the title, in Settings and in How to play).
+`window.__game`: `start()`, `watch()`, `simulate(minutes)`, `autoplay()`, `speed(n)`, `pause()`, `reveal()`,
+`camera(x, z, dist)`, `save()/load()`, `perf()`, `summary()`, `screenOf(id)`, `guide`, `hints`, `controls`,
+`showGuide()`. Grammar preview: `/examples/grammar-rts/preview/?g=rts-hall&vary=Age&values=0,1,2,3`.
+
+New in pass 2b:
+- **Tutorial** (ui/tutorial.ts): on by default for a new game until it has been seen once (storage.ts), and from the
+  title's first button. 12 steps that wait for the player: look round (move, zoom, turn, ticked off), click a Folk, box
+  several, right-click a tree, a Homestead (B, E, place), train a Folk at the hall, food and stone, the age goal (its
+  button marked), a Muster Yard (V, M), a soldier, the horn and the all-clear, how to win. A ring marks the button to
+  press, an arrow the thing in the world (at the screen's edge, pointing, when it is off the screen). Skip step / End
+  guide at every step; "Show the tutorial" in the pause menu replays it. A step that costs what the player lacks makes
+  up the shortfall and says so. `?` opens a controls card (a corner hint says so; not H, which selects the hall
+  as in other games of the kind). One-line hints the first time an
+  idle Folk, the population cap, an enemy in sight, a used-up resource or a fallow field happens (kept once seen).
+  `node examples/grammar-rts/tools/tutorial.mjs` plays it through with real mouse and keys (all 12 steps pass, then
+  ?, Show the tutorial, three skips, End guide); an e2e test checks the first visit, ?, skips and the end.
+- **Light**: a 15-minute day with a short night (~20%): a moon arc with a blue key, a blue sky/ground fill and a
+  lighter background, so night stays readable; windows glow only at night.
+- **Terrain**: catalog grass (two kinds), dirt, rock and sand at two scales (the second turned), height-blended, with
+  macro/meso/micro breakup; rock on slopes; wet banks; sand near water; lanes worn by traffic (spread on 4 vertices).
+- **Hall and house windows**: cased windows (jambs, head and sill as Ashlar or Timber, inset frame and glass).
+- **Fog memory**: enemy buildings are drawn as last seen (frozen state, a ghost after an unseen destruction until the
+  spot is seen again); the minimap draws the known ones.
+- **HUD**: with nothing selected the panel shows the next age's goal (cost, the age's buildings ticked), queues, and
+  the actions idle Folk, the army, the hall, the sites, the horn.
+- **Input playthrough**: `node examples/grammar-rts/tools/smoke.mjs` with real mouse and keys: box-select, right-click
+  berries, F at the hall, B E and a click, U (to the Kiln Age), the horn and the all-clear from the overview, hover, a
+  box round six soldiers, right-click an enemy (attack, a ground marker, the enemy dead), Esc to the menu: all pass.
+- **Feel**: hover rings and health bars; team discs under units; voice-like acknowledgements (formant-filtered
+  vowels) on select and order; dust on hits, falls and stone impacts, splashes for arrows in water, shake for stones.
+- **Title and end**: crest and rule, a slow tour of both towns behind the title; the end screen tells a line of the
+  story, the honours (most gathered, fights won, built, razed), a chart with a time axis and legend.
+- **Balance**: maps are now the same round every start (heights blended under rotation, resources and fish made in
+  one sector and turned), the AIs' periodic checks count their own thinks (the second AI's never ran), the world
+  steps entities in alternating order, and a wave goes for the enemy hall (soldiers near first, Folk only when close).
+  Normal vs Normal, 112 tiles, outlaws on, 9 matches (3 folk pairings × seeds 3, 9, 14): 7 end in 32–45 min (median
+  37.6), 2 no winner at 50; seat 0 wins 5, seat 1 wins 2 (was: 40–48 min or no winner; seat 0 won every one).
 
 What works (run headless in Chromium/SwiftShader and in Vitest; the look is unjudged on a GPU):
 - All 16 buildings are rts-* grammars (generators/grammars, contract in GRAMMARS.md), four ages each, Level, Wear,
@@ -27,7 +62,7 @@ What works (run headless in Chromium/SwiftShader and in Vitest; the look is unju
 - Placement shows the building itself as a translucent hologram (its grammar at your age), faced to the hall.
 - AI: economy split by age and goal, reserves for the next age, drop sites by the work, fields, houses ahead, the
   age's buildings, counters to what it saw, towers, horn, defence and counterattack, raids on outlying work, waves
-  with siege that go for the hall, market trading. Hard beats Easy in 15–30 min; Normal vs Normal ends in 40–45 min (seeds 3, 9).
+  with siege that go for the hall, market trading. Hard beats Easy in 15–30 min; Normal vs Normal: see Balance above.
 - UI: top bar, selection panel, actions with hotkeys and tooltips, queues, notices, idle Folk, speed, age banner,
   menus (title, new game, pause, save/load with autosave, settings, help, credits), end screen with chart, guide.
 - Audio: WebAudio synthesis (tools, combat, UI, horns, ambience by day and night).
@@ -52,7 +87,8 @@ Known issues / next:
   extensions to read `batchingMatrix`, and threepipe's G-buffer/SSAO path checked with batching — not done.
 - Weapons' grip angles are computed from the clips' arm poses; the rider's seat height and the horse's size are
   eyeballed in software GL.
-- Normal vs Normal can trade evenly for long stretches (wins at 40–45 min).
+- Normal vs Normal ends at a median 38 min (target 25–35): towers and the garrisoned hall still kill most of a wave
+  (in one traced match towers 35 and the hall 20 of the attacker's 75 military losses); more siege in waves is next.
 - The first build of each grammar waits for its catalog materials (a few seconds on a cold cache).
 
 ---
@@ -235,3 +271,23 @@ UI clicks, horns for alerts and age-ups; a soft ambient bed (wind and birds by d
 - **Units** — Kenney's characters are rigidly skinned (one bone a vertex): split into parts, each part an InstancedMesh
   for all units of a model, the clips baked to bone matrices, so 200 units are ~50 draw calls.
 - **Nature** — treegen trees and rocks at their lowest LOD, instanced per chunk.
+
+## Engine issues
+
+Hit while writing the rts grammars; not fixed in the engine (generators/src/lib/grammar), for the grammar branch:
+
+- **Errors don't name the rule.** A derivation error ("Split absolute sizes exceed scope dimension 14") says nothing of
+  the rule, its arguments or its scope; the authors found theirs by patching `Interpreter.prototype._applyOps` in a
+  scratch test. Repro: `Lot --> Split(X) { 20: A }` on a 14 m lot.
+- **"Non-finite numeric value" for a floating slot with no room.** `Lot --> Split(X) { 14: A | ~1: B }` on a 14 m lot
+  (or `~1: A | 1: B | ~1: A` on a 1 m lot) fails in comp.ts `resolveSplitSizes` with a NaN message instead of "the
+  floating slots get no room".
+- **Raw parser errors for a roof case that is not a rule name.** `Roof(Pyramid, 30) { Slope: Mat("T") I("T") }` gives
+  nom's "TakeWhile1" (with the line); the message could say a case takes a rule name.
+- **No include.** About 330 lines are pasted into each of the four military grammars (rts-barracks, -range, -stable,
+  -workshop); a fix to the shared part has to be made four times.
+- **A chamfered bevel box is 108 triangles where 44 would do** (`segments: 1` makes each face a 4×4 grid of
+  half-bevels); several grammars use plain boxes for slabs, flags and glass to save them.
+- Smaller: a split drops a hip's face profile (a second layer on a hip slope needs the Roof op again); the slot sizes
+  of a Split see the scope after the rule's earlier ops (worth a line in the README next to the `split.i` note).
+

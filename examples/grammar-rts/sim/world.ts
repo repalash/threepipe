@@ -232,6 +232,7 @@ export type GameEvent =
     | {e: 'trade', owner: number, res: Res, buy: boolean}
     | {e: 'level', id: number}
     | {e: 'outlaws', x: number, z: number, n: number}
+    | {e: 'impact', x: number, z: number, kind: 'arrow' | 'stone'}
 
 export type Command =
     | {c: 'move', p: number, ids: number[], x: number, z: number, queue?: boolean, attack?: boolean}
@@ -558,7 +559,7 @@ export class World {
         const age = this.players[b.owner]?.age ?? 0
         if ((b.type === 'wall' || b.type === 'gate') && age >= 1) hp *= b.type === 'wall' ? 3.5 : 1.3
         if (b.type === 'tower') { hp *= 1 + age * 0.25; if (this.has(b.owner, 'hoardings')) hp *= 1.4 }
-        if (b.type === 'hall') hp *= 1 + age * 0.15
+        if (b.type === 'hall') hp *= 1 + age * 0.08
         return Math.round(hp)
     }
 
@@ -901,10 +902,15 @@ export class World {
         for (const c of this._pending.splice(0)) this._apply(c)
         if (this.winner !== null) return
         this._rebuildSpatial()
-        for (const b of this.buildings.values()) this._stepBuilding(b)
-        for (const u of this.units.values()) { u.px = u.x; u.pz = u.z }
-        for (const u of this.units.values()) {
-            if (u.hp <= 0) continue
+        // every other tick backwards: no player's units or towers always strike first (the older ids are the first
+        // player's: going one way only gave the first player the first blow of every fight)
+        const back = this.tick % 2 === 1
+        const buildings = [...this.buildings.values()], units = [...this.units.values()]
+        if (back) { buildings.reverse(); units.reverse() }
+        for (const b of buildings) if (this.buildings.has(b.id)) this._stepBuilding(b)
+        for (const u of units) { u.px = u.x; u.pz = u.z }
+        for (const u of units) {
+            if (u.hp <= 0 || !this.units.has(u.id)) continue
             if (u.inside !== undefined) { u.hp = Math.min(this.maxHp(u), u.hp + DT * 1.5); continue }
             this._stepUnit(u)
         }
@@ -1250,6 +1256,11 @@ export class World {
             const r = u.resume
             u.resume = undefined
             this._setOrder(u, r ?? null)
+            // nothing to go back to: the work it did last (the nearest of its kind)
+            if (!u.order && u.type === 'folk' && u.gatherType) {
+                const n = this.findWork(u)
+                if (n) this._setOrder(u, {kind: 'gather', target: n.id})
+            }
         }
         b.garrison = []
     }
@@ -1264,7 +1275,8 @@ export class World {
             if (u.owner !== p || u.type !== 'folk' || u.inside !== undefined) continue
             const b = this.shelterFor(u)
             if (!b || Math.hypot(b.x - u.x, b.z - u.z) > 60) continue
-            u.resume = u.order?.kind === 'garrison' ? u.resume : u.order ?? undefined
+            // (a trip to the store counts as the gathering it was part of: the queued gather after it)
+            u.resume = u.order?.kind === 'garrison' ? u.resume : u.order?.kind === 'drop' && u.queue[0] ? u.queue[0] : u.order ?? undefined
             this._setOrder(u, {kind: 'garrison', target: b.id})
         }
     }
@@ -1442,6 +1454,7 @@ export class World {
             pr.z = pr.sz + (pr.tz - pr.sz) * k
             pr.y = pr.sy + (pr.ty - pr.sy) * k + Math.sin(k * Math.PI) * pr.flight * (pr.kind === 'stone' ? 6 : 2.2)
             if (k < 1) { keep.push(pr); continue }
+            this.events.push({e: 'impact', x: pr.tx, z: pr.tz, kind: pr.kind})
             if (pr.splash > 0) {
                 // a stone: everything enemy within the splash, buildings whose footprint it falls on
                 this.unitsNear(pr.tx, pr.tz, pr.splash + 0.7, u => {
