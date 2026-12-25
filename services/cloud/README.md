@@ -293,6 +293,9 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 
 - R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
   R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
+  Who made a file is there too (`src/uploads.ts` madeBy): the access link it came through (`link`, `link_name`) and the
+  optional headers `x-upload-agent`, `x-upload-session` and `x-upload-note` (`npm run cloud:upload` sends them from
+  `TP_UPLOAD_*`, in Claude Code the agent and session by default); staff see it on `/files`, the files host never sends it.
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
   2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw. A video in it plays: `![caption](clip.mp4)`
   or a raw `<video>`. A video (`.mp4 .m4v .webm .mov`) opened in a browser gets a player page the same way

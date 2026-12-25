@@ -19,6 +19,8 @@ export interface CloudUser {
     limits: UserLimits
     /** id of the access link when the request uses an access key (src/access.ts) or an app key (src/connect.ts) */
     link?: string
+    /** the access link's name (what it was made for: "codex website", "game agent") */
+    linkName?: string
     /** app keys only: the app (`p/<name>`, `localhost:5173`, ...) */
     app?: string
     /** app keys only: the id of the drive folder the key may use (and below it), or `*` for the whole drive; nothing else */
@@ -65,11 +67,11 @@ export async function requireUserAndScope(c: Context<CloudEnv>, uploadScope?: st
     const link = typeof auth.meta?.link === 'string' ? auth.meta.link as string : undefined
     // one query: the user, its limits, (a key) its link and (an upload) the scope's owner
     const row = await c.env.PRIMARY_DB.prepare(`SELECT u.id, u.username, u.email, u.role, u.handle_set, l.drive_quota, l.projects, l.reports_daily,
-                a.id AS link_id, a.app, a.scope, a.last_used, s.owner_id AS scope_owner, s.manifest AS scope_manifest
+                a.id AS link_id, a.name AS link_name, a.app, a.scope, a.last_used, s.owner_id AS scope_owner, s.manifest AS scope_manifest
             FROM users u LEFT JOIN user_limits l ON l.user_id = u.id LEFT JOIN access_links a ON a.id = ?1 AND a.owner_id = u.id
                 LEFT JOIN scopes s ON s.scope = ?3
             WHERE u.id = ?2`).bind(link ?? null, auth.uid, uploadScope ?? null)
-        .first<{id: string, username: string, email: string, role: string | null, handle_set: string | null, link_id: string | null, app: string | null, scope: string | null,
+        .first<{id: string, username: string, email: string, role: string | null, handle_set: string | null, link_id: string | null, link_name: string | null, app: string | null, scope: string | null,
             last_used: string | null, scope_owner: string | null, scope_manifest: string | null} & {[k in keyof UserLimits]: number | null}>()
     if (!row) throw new HTTPException(401, {message: 'unknown user'})
     if (link && !row.link_id) throw new HTTPException(401, {message: 'access link revoked'})
@@ -83,7 +85,7 @@ export async function requireUserAndScope(c: Context<CloudEnv>, uploadScope?: st
     const role: Role = row.role === 'admin' || row.role === 'staff' ? row.role : 'member'
     const limits: UserLimits = {}
     for (const k of ['drive_quota', 'projects', 'reports_daily'] as const) if (row[k] !== null) limits[k] = row[k]
-    const user: CloudUser = {id: row.id, username: row.username, email: row.email, role, handlePending: !row.handle_set, limits, link, app, scope}
+    const user: CloudUser = {id: row.id, username: row.username, email: row.email, role, handlePending: !row.handle_set, limits, link, ...row.link_name ? {linkName: row.link_name} : {}, app, scope}
     if (user.handlePending && !HANDLE_FREE.test(c.req.path)) throw new HandlePending()
     c.set('cloudUser', user)
     return {user, scopeRow}

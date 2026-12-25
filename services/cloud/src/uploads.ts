@@ -28,6 +28,23 @@ export function contentTypeFor(path: string, given?: string | null): string {
     return MIME[ext] || (type && !type.startsWith('application/octet-stream') && !type.startsWith('application/x-www-form-urlencoded') ? type : 'application/octet-stream')
 }
 
+/**
+ * Who made an upload, on its R2 object with the owner: the access link it came through (id and name) and what the
+ * uploader says of itself in the optional headers x-upload-agent (e.g. "Claude Code, Opus 5.5"), x-upload-session (the
+ * chat or transcript, a link or an id) and x-upload-note. Staff see it on /files; the files host never sends it.
+ * Each value is cut to fit R2's 2 KB of custom metadata.
+ */
+export function madeBy(c: Context<CloudEnv>, user: CloudUser): Record<string, string> {
+    const out: Record<string, string> = {}
+    if (user.link) out.link = user.link
+    if (user.linkName) out.link_name = user.linkName.slice(0, 120)
+    for (const k of ['agent', 'session', 'note'] as const) {
+        const v = c.req.header('x-upload-' + k)?.trim()
+        if (v) out[k] = v.slice(0, k === 'agent' ? 120 : 400)
+    }
+    return out
+}
+
 interface Target {
     key: string
     /** the part of the key that belongs to one owner: `s/<slug>`, `b/<repo>/<ref>`, `p/<name>`; none for `a/` */
@@ -209,7 +226,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         if (src.start) return c.json(await src.start())
         const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, t.key, await src.body(), src.size, {
             httpMetadata: {contentType},
-            customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}},
+            customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}, ...madeBy(c, user)},
             ...t.sha256 ? {sha256: t.sha256} : {},
             ...onlyIf ? {onlyIf} : {},
         })
@@ -246,7 +263,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
             const body = await file.arrayBuffer()
             await c.env.CLOUD_BUCKET.put(t.key, body, {
                 httpMetadata: {contentType: contentTypeFor(t.key, file.type)},
-                customMetadata: {owner: user.id},
+                customMetadata: {owner: user.id, ...madeBy(c, user)},
             })
             return {key: t.key, size: body.byteLength, sha256: hex(await crypto.subtle.digest('SHA-256', body)), expiresAt: t.expiresAt}
         })

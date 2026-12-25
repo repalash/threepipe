@@ -3,7 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
-import {FileKind, FolderSummary, kindOf, ListedFile, summarize} from './folderSummary'
+import {FileKind, FolderSummary, kindOf, ListedFile, MadeBy, summarize} from './folderSummary'
 
 /**
  * The files on the files host, for the Files page (src/page/files.client.js). The files are public, but their URLs are
@@ -40,7 +40,14 @@ function folderParam(c: Context<CloudEnv>): string {
 
 /** The live files of an R2 list, their paths without `prefix` (a deleted file is a tombstone: src/uploads.ts). */
 const live = (objects: R2Object[], prefix: string): ListedFile[] => objects.filter(o => !o.customMetadata?.deleted)
-    .map(o => ({path: o.key.slice(prefix.length), size: o.size, uploaded: o.uploaded.toISOString()}))
+    .map(o => ({path: o.key.slice(prefix.length), size: o.size, uploaded: o.uploaded.toISOString(), ...byOf(o.customMetadata)}))
+
+/** The made-by fields of an object's custom metadata (src/uploads.ts madeBy), if any. */
+function byOf(m: Record<string, string> | undefined): {by?: MadeBy} {
+    const by: MadeBy = {}
+    for (const k of ['link', 'link_name', 'agent', 'session', 'note'] as const) if (m?.[k]) by[k] = m[k]
+    return Object.keys(by).length ? {by} : {}
+}
 
 /**
  * The objects of a prefix, `max` or a few more, and the cursor of the next ones. One R2 list call gives 1000 at most, and
