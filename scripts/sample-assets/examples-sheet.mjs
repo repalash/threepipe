@@ -54,7 +54,7 @@ for (const row of catalog.rows) {
 // the HTML sheet
 const src = (row, file) => args.local ? path.relative(sheet, path.join(args.out, row.previews, file)) : `${FILES}/${row.previews}/${file}`
 const card = ({row, marker, still, video, frames, missing}) => missing ? `<section class="missing"><h2>${esc(row.label)} <code>${esc(row.name)}</code></h2><p>not rendered</p></section>` : `
-<section id="${esc(row.name)}" class="${marker.ready !== 'finish' || marker.errors?.length ? 'warn' : ''}">
+<section id="${esc(row.name)}" class="${marker.ready === 'timeout' || marker.errors?.length ? 'warn' : ''}">
   <h2>${esc(row.label)} <code>${esc(row.name)}</code> <a href="${esc(row.url)}" target="_blank">page</a> <a href="${esc(row.source_url)}" target="_blank">source</a></h2>
   <div class="media">
     ${still ? `<img loading="lazy" src="${esc(src(row, path.basename(still)))}" alt="still">` : '<p>no still</p>'}
@@ -91,7 +91,7 @@ for (let i = 0; i < done.length; i += per) {
     const layers = []
     for (const [k, it] of group.entries()) {
         const y = k * ROW
-        const label = `${it.row.name}${it.marker.ready !== 'finish' ? ' (not ready)' : ''}${it.marker.errors?.length ? ` (${it.marker.errors.length} errors)` : ''}`
+        const label = `${it.row.name}${it.marker.ready === 'timeout' ? ' (not ready)' : ''}${it.marker.errors?.length ? ` (${it.marker.errors.length} errors)` : ''}`
         layers.push({input: Buffer.from(`<svg width="${W}" height="22"><text x="4" y="16" font-family="sans-serif" font-size="14" fill="#fff">${esc(label)}</text></svg>`), left: 0, top: y})
         if (it.still) layers.push({input: await sharp(it.still).resize(400, 225).toBuffer(), left: 0, top: y + 22})
         for (const [j, f] of it.frames.entries()) layers.push({input: await sharp(f).resize(200, 112).toBuffer(), left: 410 + (j % 2) * 205, top: y + 22 + Math.floor(j / 2) * 113})

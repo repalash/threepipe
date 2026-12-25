@@ -362,7 +362,8 @@ async function render(entry, dir, recipe) {
     const ready = recipe.ready ?? 'finish', timeout = parseInt(args.timeout) * 1000
     let readyBy = 'finish'
     if (ready === 'finish') await page.waitForSelector('body._testFinish', {state: 'attached', timeout}).catch(() => { readyBy = 'timeout' })
-    else if (ready.selector) await page.waitForSelector(ready.selector, {state: 'attached', timeout})
+    else readyBy = 'recipe'
+    if (ready.selector) await page.waitForSelector(ready.selector, {state: 'attached', timeout})
     else if (ready.event) await page.evaluate(name => new Promise(r => window.addEventListener(name, () => r(), {once: true})), ready.event)
     else if (ready.wait) await page.waitForTimeout(ready.wait * 1000)
     const renderer = await page.evaluate(() => {
