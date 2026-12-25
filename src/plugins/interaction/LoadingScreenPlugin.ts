@@ -5,7 +5,7 @@ import {uiButton, uiDropdown, uiFolderContainer, uiInput, uiSlider, uiToggle} fr
 import {AAssetManagerProcessStatePlugin} from '../base/AAssetManagerProcessStatePlugin'
 import {ThreeViewer} from '../../viewer'
 
-interface FileRow {name: string, state: string, progress?: number | undefined}
+interface FileRow {name: string, state: string, progress?: number | undefined, group?: boolean}
 
 /**
  * Loading Screen Plugin
@@ -67,7 +67,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     /**
      * The most files listed by name. When more load at the same time, the list has a row per kind of file instead,
-     * like `500 textures … 26% downloading` (see {@link fileKinds}). 0 always groups the files.
+     * like `+ 500 textures … 26% downloading` (see {@link fileKinds}). 0 always groups the files.
      * @default 8
      */
     @uiInput('Max file names')
@@ -308,13 +308,16 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             const kind = batch.files.get(path) ?? this._fileKind(path)
             if (v.state === 'error') add('error ' + kind, kind, row(path, v))
         })
-        return [...groups.values()].flatMap(({kind, files}) => {
-            const active = files.find(f => f.state !== 'done')
-            if (!active) return []
-            if (files.length === 1) return [active]
-            const progress = files.reduce((sum, f) => sum + (f.progress || 0), 0) / files.length
-            return [{state: active.state, name: `${files.length} ${kind}`, progress: Math.floor(progress)}]
+        const files: FileRow[] = [], grouped: FileRow[] = [], failed: FileRow[] = []
+        groups.forEach(({kind, files: all}) => {
+            const active = all.find(f => f.state !== 'done')
+            if (!active) return
+            const progress = Math.floor(all.reduce((sum, f) => sum + (f.progress || 0), 0) / all.length)
+            const list = active.state === 'error' ? failed : all.length === 1 ? files : grouped
+            list.push(all.length === 1 ? active : {state: active.state, name: `${all.length} ${kind}`, progress, group: true})
         })
+        // like a tree: the files by name, then the groups that they bring, as a glTF file and `+ 500 textures`
+        return [...files, ...grouped, ...failed].map(({group, ...v}) => group && files.length ? {...v, name: '+ ' + v.name} : v)
     }
 
     private _loader?: LoadingScreenLoader

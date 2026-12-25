@@ -139,7 +139,7 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         state.set('b.mtl', {state: 'downloading'})
         state.set('c.pmat', {state: 'downloading'})
         state.set('d.bin', {state: 'downloading'})
-        expect(rows()).toEqual(['508 textures downloading', 'scene.gltf processing', '2 materials downloading', '2 files downloading'])
+        expect(rows()).toEqual(['scene.gltf processing', '+ 508 textures downloading', '+ 2 materials downloading', '+ 2 files downloading'])
     })
 
     test('the progress counts the finished files, the group stays for the last files, and never shows 100% before the end', () => {
@@ -167,6 +167,10 @@ describe('LoadingScreenPlugin grouped file list', {timeout}, () => {
         expect(rows()).toEqual(['20 textures 10% downloading', '2 textures error'])
         for (let i = 0; i < 20; i++) if (i !== 3 && i !== 4) state.delete(`${i}.png`)
         expect(rows()).toEqual(['2 textures error'])
+        // under a file, a group has a plus; a failed file is not one that brings others
+        state.set('a.glb', {state: 'processing'})
+        state.set('5.png', {state: 'downloading'})
+        expect(rows()).toEqual(['a.glb processing', '+ 20 textures 95% downloading', '+ 2 textures error'])
     })
 
     test('a load after a gap longer than hideDelay starts a new count, a shorter gap does not', () => {
