@@ -1,3 +1,4 @@
+import {courtyardMotion} from './courtyard.js'
 import {studio as assets} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
 
@@ -99,7 +100,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
     // original values so repeated scrubbing never compounds the dimmer.
     const spots = new Map()
     const emitters = new Map()
-    let backdrop
+    let backdrop, weather
     function prepareLights() {
         spots.clear()
         emitters.clear()
@@ -151,10 +152,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         const day = 1 - time
         sky.color.setRGB(1 - time * 0.35, 0.95 - time * 0.18, 1)
         if (courtyard) {
-            // DirectionalLight2 aims along its local -Z. Track the middle
-            // of the cutaway to keep the whole room inside the shadow map.
-            sun.position.set(-1.5 - 5 * time, 13 - 5 * time, 2 - 4 * time)
-            sun.lookAt(0, 2, 0)
+            weather?.aim(time)
             sun.color.setRGB(1, 0.95 - 0.42 * time, 0.88 - 0.64 * time)
             sun.intensity = 5.5 * day
             sky.intensity = 1.05 + 1.9 * day
@@ -192,7 +190,11 @@ export async function createViewer(canvas, {editor = false} = {}) {
         move(start)
     }
     canvas.addEventListener('pointerdown', stopReveal, {passive: true})
-    motion.addEventListener('change', stopReveal)
+    function syncMotion() {
+        if (!motion.matches) stopReveal()
+        weather?.pause(!motion.matches || !viewer.enabled || !!onFrame, time)
+    }
+    motion.addEventListener('change', syncMotion)
 
     function fit() {
         if (!model || !canvas.clientHeight || !canvas.clientWidth) return
@@ -226,6 +228,8 @@ export async function createViewer(canvas, {editor = false} = {}) {
 
     async function load(url) {
         stopReveal()
+        weather?.dispose()
+        weather = undefined
         const id = ++revision
         const name = url.split('/').pop().replace('.glb', '')
         const room = name === 'courtyard'
@@ -251,6 +255,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         setGround(bounds.getSize(new Vector3()), room)
         if (room) camera.target.set(0, 1.82, 0)
         prepareLights()
+        if (room) weather = courtyardMotion(canvas, model, sun, camera, viewer, motion)
         lastAspect = undefined
         previous = undefined
         viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : 0.05
@@ -267,8 +272,9 @@ export async function createViewer(canvas, {editor = false} = {}) {
     // Each pass replays the same arc, stepping by rendered frames, not elapsed time.
     // Measure the wall time between presented frames, including the display's refresh limit.
     const up = new Vector3(0, 1, 0)
-    viewer.addEventListener('preFrame', () => {
+    viewer.addEventListener('preFrame', ({deltaTime}) => {
         frameId++
+        weather?.step(deltaTime, time)
         if (!onFrame) return
         camera.position.copy(eye).applyAxisAngle(up, 0.3 * Math.sin(frame++ * 0.05)).add(camera.target)
         camera.lookAt(camera.target)
@@ -292,6 +298,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
             previous = undefined
             if (!active) stopReveal()
             viewer.enabled = active
+            syncMotion()
         },
         setEffects(options) {
             settings = options
@@ -343,13 +350,15 @@ export async function createViewer(canvas, {editor = false} = {}) {
             frame = 0
             previous = undefined
             onFrame = callback
+            syncMotion()
             camera.setInteractions(!callback, 'benchmark')
         },
         dispose() {
             disposed = true
             stopReveal()
             canvas.removeEventListener('pointerdown', stopReveal)
-            motion.removeEventListener('change', stopReveal)
+            motion.removeEventListener('change', syncMotion)
+            weather?.dispose()
             viewer.renderManager.removeEventListener('resize', fit)
             listener = onFrame = undefined
             spots.clear()

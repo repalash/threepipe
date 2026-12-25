@@ -1,6 +1,6 @@
 <script setup>
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {modelUrl, studio} from './assets.js'
+import {modelUrl, posterUrl, studio} from './assets.js'
 import {useStage} from './useStage.js'
 import Benchmark from './Benchmark.vue'
 import Tools from './Tools.vue'
@@ -12,7 +12,7 @@ const assets = {
 const selected = ref('courtyard')
 const stage = ref(null)
 const canvas = ref(null)
-const {app, status} = useStage(canvas, selected)
+const {app, status, inView} = useStage(canvas, selected)
 const running = ref(false)
 const ready = computed(() => status.value === 'ready')
 const time = ref(0.8)
@@ -28,7 +28,29 @@ const menu = ref(false)
 const copied = ref(false)
 const command = 'npm create threepipe@latest'
 const canExpand = ref(false)
-const preview = computed(() => studio + selected.value + '.webp')
+const preview = computed(() => posterUrl(selected.value))
+
+// Start at the current slider value. A full cycle runs dusk to noon and
+// back, easing at both ends, until paused or the visitor takes control.
+const playing = ref(false)
+let cycleFrame
+function stopCycle() {
+    cancelAnimationFrame(cycleFrame)
+    playing.value = false
+}
+function toggleCycle() {
+    if (playing.value) return stopCycle()
+    playing.value = true
+    const start = performance.now()
+    const phase = Math.acos(2 * time.value - 1)
+    function tick(now) {
+        time.value = (1 + Math.cos(phase + (now - start) * Math.PI / 8000)) / 2
+        cycleFrame = requestAnimationFrame(tick)
+    }
+    cycleFrame = requestAnimationFrame(tick)
+}
+watch([inView, running, selected], stopCycle)
+onBeforeUnmount(stopCycle)
 
 watch(app, () => {canExpand.value = document.fullscreenEnabled})
 watch(time, value => app.value?.setTime(value))
@@ -96,7 +118,7 @@ async function copy(event) {
           <Benchmark v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage">
             <div class="viewport" :class="selected" :style="{'--light': time}">
-              <canvas ref="canvas" :class="{ready}" :aria-label="'Drag to rotate ' + assets[selected]"></canvas>
+              <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
               <Transition name="poster">
                 <img v-if="!ready" :key="selected" :src="preview" :alt="assets[selected]" fetchpriority="high">
               </Transition>
@@ -114,11 +136,20 @@ async function copy(event) {
                 <option v-for="(name, id) in assets" :key="id" :value="id">{{ name }}</option>
               </select>
               <template v-if="status !== 'error'">
-                <label class="light">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12 3 3M3 21l3-3M18 6l3-3"/></svg>
-                  <input v-model.number="time" aria-label="Time of day" :disabled="running || !ready" type="range" min="0" max="1" step=".01">
+                <div class="light">
+                  <button v-if="selected === 'courtyard'" class="cycle" :disabled="running || !ready"
+                          :aria-label="playing ? 'Pause day cycle' : 'Play day cycle'"
+                          :title="playing ? 'Pause day cycle' : 'Play day cycle'" @click="toggleCycle">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5"/>
+                      <path v-if="playing" d="M10 8v8m4-8v8" stroke-width="2.5"/>
+                      <path v-else d="M10 8v8l6-4z" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </button>
+                  <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12 3 3M3 21l3-3M18 6l3-3"/></svg>
+                  <input v-model.number="time" aria-label="Time of day" @input="stopCycle" @pointerdown="stopCycle" :disabled="running || !ready" type="range" min="0" max="1" step=".01">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a10 10 0 1 0 12 12A10 10 0 0 1 10 2Z"/></svg>
-                </label>
+                </div>
                 <button role="switch" :aria-checked="compare && enabled" :disabled="running || !ready || !enabled" @click="compare = !compare">Compare <span/></button>
               </template>
               <span v-else role="status">3D unavailable · <a :href="modelUrl(selected)" download>Download GLB</a></span>

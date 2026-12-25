@@ -1,6 +1,6 @@
 <script setup>
 import {ref, computed, watch} from 'vue'
-import {modelUrl, studio} from './assets.js'
+import {modelUrl, posterUrl, studio} from './assets.js'
 import {useStage} from './useStage.js'
 
 const props = defineProps({selected: String, name: String})
@@ -65,7 +65,7 @@ function navigate(event) {
         <a :href="catalog" target="_blank" rel="noopener">Browse catalog<i class="out" aria-hidden="true"></i></a>
       </div>
       <div id="panel-2" role="tabpanel" aria-labelledby="tool-2" :inert="tab !== 2" class="panel detail">
-        <img :key="selected" :src="studio + selected + '.webp'" alt="">
+        <img :key="selected" :src="posterUrl(selected)" alt="">
         <div>
           <h2>{{ name }}</h2>
           <p>Download this model and upload it to your drive to share a link.</p>

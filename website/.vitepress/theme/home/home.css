@@ -51,6 +51,9 @@
 .homepage .light {flex:1;max-width:43%;gap:1em}
 .homepage input[type=range] {accent-color:var(--gold);height:16px;cursor:pointer;min-width:0;width:100%}
 .homepage .light svg {flex:none}
+.homepage .controls .cycle {justify-content:center;flex:none;width:34px;margin-inline:-7px;color:var(--gold)}
+.homepage .controls .cycle svg {width:21px}
+.homepage .cycle:is(:hover,:focus-visible) {color:#fff}
 .homepage [role=switch] span {background:#54535a;border-radius:2em;padding:3px;width:36px}
 .homepage [role=switch] span::before {content:'';display:block;border-radius:50%;background:white;width:14px;height:14px}
 .homepage [aria-checked=true] span {background:var(--gold)}
@@ -162,11 +165,19 @@
     .homepage footer .brand {flex-basis:100%}
 }
 
+@media (max-width:440px) {
+    .homepage .controls .light > svg,.homepage .controls [role=switch] span {display:none}
+    .homepage .controls [role=switch] {gap:5px}
+    .homepage .controls [role=switch]::before {content:"";width:6px;height:6px;background:#686768;border-radius:50%}
+    .homepage .controls [aria-checked=true]::before {background:var(--gold)}
+    .homepage .controls [aria-checked=true] {color:var(--gold)}
+}
 @media (max-width:380px) {
     .homepage .brand {font-size:1.14em}
     .homepage .tuning {display:flex;gap:.4em;justify-content:space-between}
     .homepage .tuning label {width:100%}
-    .homepage .controls .light svg {display:none}
-    .homepage .controls .light {max-width:21%}
+    .homepage .controls .cycle {width:24px;margin-inline:0}
+    .homepage .controls .cycle svg {width:17px}
+    .homepage .controls {gap:5px}
     .homepage header {gap:10px}
 }

@@ -94,6 +94,9 @@ function start() {
       <div v-if="phase" class="legend">
         <span v-for="(mode, i) in modes" :key="mode">{{ mode }} {{ average(results[i]) }}</span>
       </div>
+      <span v-else-if="label === 'Courtyard' && enabled" class="hint controls-hint">
+        <span class="steer">Move to steer the sun · </span><span class="gust">Tap for wind · </span>Drag to orbit
+      </span>
       <span v-else class="hint">{{ enabled ? 'Drag the scene to sample new frames.' : 'Enable an effect to run a comparison.' }}</span>
     </div>
     <div class="actions">
@@ -130,6 +133,12 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
 .play,.stop {display:inline-block;margin-right:.65em}
 .play {border:solid transparent;border-width:.41em 0 .41em .68em;border-left-color:currentColor}
 .stop {width:.75em;height:.75em;background:currentColor}
+@media (hover:none), (prefers-reduced-motion:reduce) {
+    .controls-hint .steer {display:none}
+}
+@media (prefers-reduced-motion:reduce), (hover:hover) and (max-width:1050px) {
+    .controls-hint .gust {display:none}
+}
 @media(max-width:760px) {
   .intro {margin:1.25rem auto 0;text-align:center}
   .legend,.actions {justify-content:center}
@@ -137,5 +146,6 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
   .chart {margin:auto}
   .actions {margin-top:1em}
   .hint {display:block;visibility:hidden;height:1.45em}
+  .controls-hint {visibility:visible}
 }
 </style>

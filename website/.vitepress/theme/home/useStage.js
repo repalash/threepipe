@@ -6,6 +6,7 @@ import {modelUrl} from './assets.js'
 export function useStage(canvas, asset, editor = false, active = ref(true)) {
     const app = shallowRef(null)
     const status = ref('loading')
+    const inView = ref(false)
     let observer, disposed = false, visible = false, started = false
     let revision = 0
 
@@ -24,7 +25,8 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
     }
 
     function syncVisibility() {
-        app.value?.setActive(visible && active.value && !document.hidden)
+        inView.value = visible && active.value && !document.hidden
+        app.value?.setActive(inView.value)
     }
 
     onMounted(() => {
@@ -57,5 +59,5 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
         document.removeEventListener('visibilitychange', syncVisibility)
         app.value?.dispose()
     })
-    return {app, status}
+    return {app, status, inView}
 }
