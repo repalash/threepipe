@@ -421,7 +421,17 @@
      "uses",
      "threepipe/mb-unitree-g1"
     ]
-   ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -451,7 +461,17 @@
      "uses",
      "threepipe/mb-unitree-g1"
     ]
-   ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -833,7 +853,17 @@
     "character",
     "ai",
     "football"
-   ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -870,7 +900,17 @@
      "uses",
      "threepipe/mb-unitree-g1"
     ]
-   ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -907,7 +947,17 @@
      "uses",
      "threepipe/mb-astronaut"
     ]
-   ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -968,7 +1018,17 @@
      "uses",
      "threepipe/mb-polybot"
     ]
-   ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -1065,7 +1125,17 @@
     "humanoid",
     "category:figure"
    ],
-   "changes": "the file three-motionbricks ships (its assets folder)"
+   "changes": "the file three-motionbricks ships (its assets folder)",
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",
@@ -1087,7 +1157,17 @@
     "humanoid",
     "category:figure"
    ],
-   "changes": "the file three-motionbricks ships (its assets folder)"
+   "changes": "the file three-motionbricks ships (its assets folder)",
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "Apache-2.0"
+     ],
+     "evidence": [],
+     "note": "owner's decision 2026-12-25: stays Apache-2.0 (the repo's licence)"
+    }
+   }
   },
   {
    "source": "threepipe",

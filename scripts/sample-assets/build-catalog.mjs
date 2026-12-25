@@ -2235,7 +2235,9 @@ for (const [group, list] of Object.entries(groups)) {
             if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
-            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
+            // what a list entry says of itself (its metadata: license_check, origin) as for any other format (addOther)
+            const own = m.metadata && typeof m.metadata === 'object' && !Array.isArray(m.metadata) ? m.metadata : {}
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...own, ...status, ...m.license_note ? {license_note: m.license_note} : {},
                 // the source's own facts of a model (an object: Poly Haven's dimensions); a list's `extra` is its files' paths
                 ...extra && !Array.isArray(extra) ? extra : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
