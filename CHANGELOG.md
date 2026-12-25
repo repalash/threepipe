@@ -67,6 +67,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `GBufferPlugin`, `DepthBufferPlugin`: with the plugin turned off, a resize no longer makes the whole canvas transparent. `HAS_GBUFFER` stayed defined while the plugin was off, so the screen pass read the depth of a target that nothing draws (0 after a resize) and cleared the alpha; it is defined only while the plugin is on
 - `ObjectPicker` / `PickingPlugin`: the `hitObject` event has `kind`, `'select'` for a click and `'hover'` for a pointer move with hover on (they were the same event), and a listener that sets `intersects.consumed` on a click on nothing keeps the selection (it was ignored)
 - `PivotEditPlugin`: with hover on, moving the pointer over the pivot marker no longer toggles the pivot edit; only a click does
 - `ShaderMaterial2.setValues` passes `allowInvalidType`, `clearCurrentUserData` and `time` on, as the other materials do: it dropped them, so copying another material's values cleared its userData

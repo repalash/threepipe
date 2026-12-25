@@ -466,3 +466,43 @@ describe('GBufferMaterial of fat lines', {timeout}, () => {
         expect(m.fragmentShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
     })
 })
+
+describe('HAS_GBUFFER', {timeout}, () => {
+    // the screen pass clears the alpha where the G-buffer has depth 0: read from a target that nothing draws (the plugin
+    // off, after a resize), it made the whole canvas transparent
+    test('GBufferPlugin defines it only while the plugin is on', () => {
+        const {p} = plugin()
+        const has = p.unpackExtension.extraDefines.HAS_GBUFFER
+        expect(has()).toBe(1)
+        p.enabled = false
+        expect(has()).toBe(undefined)
+        p.enabled = true
+        expect(has()).toBe(1)
+        p.disable('test')
+        expect(has()).toBe(undefined)
+        p.enable('test')
+        expect(has()).toBe(1)
+    })
+    test('DepthBufferPlugin defines it only while the plugin is on', () => {
+        const p = new tp.DepthBufferPlugin(tp.UnsignedByteType, true)
+        p.target = {texture: new tp.Texture()}
+        const has = p.unpackExtension.extraDefines.HAS_GBUFFER
+        expect(has()).toBe(1)
+        p.enabled = false
+        expect(has()).toBe(undefined)
+    })
+    test('a material that has the extension drops the define when the plugin goes off, and gets it back', () => {
+        const {p} = plugin()
+        const m = new tp.ExtendedShaderMaterial({uniforms: {}, fragmentShader: '', vertexShader: ''}, [])
+        tp.updateMaterialDefines(p.unpackExtension.extraDefines, m)
+        expect(m.defines.HAS_GBUFFER).toBe(1)
+        p.enabled = false
+        const version = m.version
+        tp.updateMaterialDefines(p.unpackExtension.extraDefines, m)
+        expect('HAS_GBUFFER' in m.defines).toBe(false)
+        expect(m.version).toBeGreaterThan(version)
+        p.enabled = true
+        tp.updateMaterialDefines(p.unpackExtension.extraDefines, m)
+        expect(m.defines.HAS_GBUFFER).toBe(1)
+    })
+})
