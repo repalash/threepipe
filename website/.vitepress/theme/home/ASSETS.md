@@ -1,24 +1,41 @@
 # Homepage assets
 
-All models and their previews are original work for this page. Files are hosted in an [immutable ThreePipe Cloud folder](https://files.threepipe.org/a/db7d18dc4fac0e5a/). The folder ID is derived from its contents. If the set changes, upload a new folder with `npm run cloud:upload -- <folder> a/ --folder` and update the references to `db7d18dc4fac0e5a` in the site, examples and API stylesheet.
+The homepage models are original work. Upload changed sets with
+`npm run cloud:upload -- <folder> a/ --folder` and set the new folder ID in
+`assets.js`. The [studio folder](https://files.threepipe.org/a/db7d18dc4fac0e5a/)
+still supplies the logo and HDR. Independent examples use that earlier set.
 
-The coupe and pagoda use [repaired meshes](https://files.threepipe.org/a/6bb39cd659e3062c/coupe.glb) with overlapping faces trimmed. The other studio models and their previews keep the original URLs. See `assets.js`.
+The [five subjects](https://files.threepipe.org/a/fcdc9b057332fd39/coupe.glb)
+build on the repaired coupe and pagoda. Retain these bindings when re-exporting.
+
+- Coupe steering rotates the Port and Starboard groups about front kingpins
+  at (±0.722, 0.332, 1.223) m, with a wheelbase of 2.44 m. The two beams and
+  fluted glass change together.
+- Lamp bounds exclude the braided flex. Four downward spotlights sample the
+  annular diffuser and dim with Opal. The tutorial controls Opal separately.
+- Pagoda Paper, Shoji1, Shoji2 and Silk light in sequence. The lake uses a
+  small displacement of the reflector samples, including the roughness taps.
+- Olive branches, bark, fruit and leaves share a Breeze morph target.
+  A damped impulse moves the crown. The pot and gravel stay still.
+- Copper roughness affects the hammered surface independently of the milled base.
 
 The viewer loads a matched pair of ThreePipe and WebGI builds from [99e385cb6](https://github.com/repalash/threepipe/commit/99e385cb603c95d145e6bdee0821e799f7a0d60a).
 Use `npm run build` and `npm run build --workspace=@threepipe/webgi-plugins` at the same revision.
 The [Cloud build](https://files.threepipe.org/a/3c497133749b7158/source.txt) contains each package's UMD index.js, dependencies.txt and license in core/ and webgi/ respectively. Update the folder in load-scripts.js as a pair.
 
-GLBs use metres, Y up, with the default views defined in `viewer.js`. Keep the lamp's
-paint material named `Enamel` so the live material controls can find it.
+GLBs use metres, Y up, with the default views defined in `viewer.js`.
 
 - The [loading previews](https://files.threepipe.org/a/0fee07e669c8c81a/courtyard.webp)
   are transparent WebGI frames captured on an Apple M4 Pro. The desktop
   [wide view](https://files.threepipe.org/a/0fee07e669c8c81a/courtyard-wide.webp)
   adds 30% to the left of the frame. Capture both with the initial sun and camera
-  after the viewer settles. The other five use the default slider values in studios.js.
+  after the viewer settles. The [five new frames](https://files.threepipe.org/a/1bcb36813386477e/lamp.webp)
+  use the default control values in studios.js.
 - The [pagoda lake](https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) and
   [olive studio](https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) are AI-generated
-  background images, loaded on selection. Their scenery is static. The foreground
+  background images, as are the [coupe studio](https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp),
+  [copper studio](https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp) and
+  [lamp studio](https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp). Their scenery is static. The foreground
   meshes, material highlights and ground reflections are rendered by ThreePipe.
 - [`courtyard.glb`](https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb) is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)
@@ -37,21 +54,24 @@ paint material named `Enamel` so the live material controls can find it.
 - `studio.hdr` is a 256 × 128 copy of [Studio Small 03](https://polyhaven.com/a/studio_small_03)
   by Greg Zaal, [CC0](https://polyhaven.com/license), used only for the individual objects.
 - The five sample objects are bundled separately from the catalog. The homepage
-  displays their WebP previews and loads a GLB on selection. The second viewer
-  loads the lamp when it enters the viewport.
-- [Turntable views](https://files.threepipe.org/a/b3252bb01ac63830/coupe.webp)
+  displays their WebP previews and loads a GLB on selection. The photo booth moves
+  the whole viewport into the camera, keeping the same renderer and orbit. The
+  shutter reads the canvas after eight frames and composites it over solid paper
+  in the scene color. The last three JPEGs stay in component memory until
+  navigation. They are never sent to a server.
+- [Turntable views](https://files.threepipe.org/a/eeb200d34b5064bf/coupe.webp)
   were rendered from the same five models with the studio HDR. Each transparent WebP
   contains 16 angles in a four-by-four grid, ordered left to right, then top to bottom.
   Frames are 320 × 320 except for the coupe at 496 × 248. Keep the bottom edge
   aligned across frames so the reflection meets the object. The five sheets total
-  1.1 MB and load near the shelf when motion is enabled. Keep the single-frame
+  1.5 MB and load near the shelf when motion is enabled. Keep the single-frame
   previews for reduced motion, initial display and network failures.
 - The [Tweakpane Editor](https://files.threepipe.org/a/b5b9fa1633fcf0fe/tweakpane.webp)
   shows the repaired coupe in the studio. The [Catalog](https://files.threepipe.org/a/b5b9fa1633fcf0fe/catalog.webp)
   shows the public browse view. The same Cloud folder contains canvas captures of
   `ssgi-plugin`, `ssao-plugin` and `r3f-router-transitions-demo` for the Examples gallery.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)
-  shows the same lamp as the material workbench. Its link opens that GLB.
+  shows the original lamp. Its link opens the updated model.
 
 ## Rendering layers
 

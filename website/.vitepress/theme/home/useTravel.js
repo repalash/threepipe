@@ -1,6 +1,6 @@
 import {onBeforeUnmount, onMounted} from 'vue'
 
-// The shelf, workbench, screenshots and command follow the same scroll.
+// The shelf, camera, screenshots and command follow the same scroll.
 // Read every position before changing styles or moving the studio lights.
 const sections = new Map()
 let observer, listeners, motion, frame

@@ -26,7 +26,7 @@
 .homepage .controls select {appearance:auto}
 .homepage :is(button,select,input):disabled {cursor:default;opacity:.58}
 .homepage :focus-visible {outline:2px solid var(--gold);outline-offset:4px}
-.homepage :is(.hero,.tools,.start) {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:center}
+.homepage .hero {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:center}
 .homepage .stage {position:relative;display:flex;flex-direction:column}
 .homepage .stage:fullscreen {background:var(--studio,#0c0c0e)}
 .homepage .stage:fullscreen .viewport {flex:1}
@@ -39,18 +39,18 @@
     top:-74px;bottom:-44px;mask-image:linear-gradient(#000 calc(100% - 34px),transparent)
 }
 .homepage .atmosphere.courtyard {background:radial-gradient(ellipse 54% 75% at 68% 55%,#301e16,transparent 83%)}
-.homepage .atmosphere.lamp {background:radial-gradient(ellipse 44% 34% at 66% 75%,#9b3620 0,transparent 78%),radial-gradient(ellipse 70% 83% at 67% 44%,#531308,#160907 82%)}
-.homepage .atmosphere.coupe {background:radial-gradient(ellipse 72% 34% at 55% 70%,#ffffffc9,transparent),linear-gradient(169deg,#91a4b8,transparent 52%),linear-gradient(#cad7e2,#bdccd9 52%,#aabed0 65%,#c3ccd6)}
-.homepage .atmosphere.copper {background:radial-gradient(ellipse 70% 25% at 62% 77%,#f17a3a,transparent),linear-gradient(158deg,#7d2810,#ec7436 28%,#ffaf69 52%,#ae3a15 74%,#eb8644 91%)}
+.homepage .atmosphere.lamp {background:radial-gradient(ellipse 42% 40% at 67% 71%,rgb(185 72 27 / var(--level)),transparent 85%),#280906 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp) center/cover}
+.homepage .atmosphere.coupe {background:linear-gradient(90deg,#cddbea70,transparent 60%),#afc0d2 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp) center/cover}
+.homepage .atmosphere.copper {background:linear-gradient(105deg,#ffa869d9,transparent 70%),#e28350 url(https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp) center/cover}
 .homepage .atmosphere.olive {background:#d5d6b8 url(https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) 68% center/cover}
 .homepage .atmosphere.pagoda {background:#10182a url(https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) 68% center/cover}
-.homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--studio:#111c30}
+.homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--accent:#ffc197;--studio:#111c30}
 .homepage [data-scene=courtyard] {--secondary:#cdb7a3}
-.homepage [data-scene=coupe] {--studio:#afc0d2;--ink:#132433;--gold:#144977}
-.homepage [data-scene=olive] {--studio:#ced2aa;--ink:#16251a;--gold:#355424}
-.homepage [data-scene=copper] {--studio:#f58c4b;--ink:#301104;--gold:#541c07}
-.homepage [data-scene=lamp] {--studio:#30100c}
-.homepage [data-scene] :is(.shelf,.tools,.start,.products,footer) {--gold:#ffb642}
+.homepage [data-scene=coupe] {--accent:#a7d5ff;--studio:#afc0d2;--ink:#132433;--gold:#144977}
+.homepage [data-scene=olive] {--accent:#cdd788;--studio:#ced2aa;--ink:#16251a;--gold:#355424}
+.homepage [data-scene=copper] {--accent:#ff9963;--studio:#f58c4b;--ink:#301104;--gold:#541c07}
+.homepage [data-scene=lamp] {--accent:#ff8562;--studio:#30100c}
+.homepage [data-scene] :is(.shelf,.tools,.start,.products,footer) {--gold:var(--accent,#ffb642)}
 .homepage .wrap :is(header,.hero) {color:var(--ink,inherit)}
 .homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive]) :is(header,.hero) {
     --secondary:color-mix(in srgb,var(--ink) 74%,transparent);
@@ -80,7 +80,7 @@
 }
 .homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
-.homepage .viewport:not(.courtyard) :is(canvas,img) {mask-image:radial-gradient(ellipse 51% 49% at 50% 49%,#000 78%,transparent)}
+.homepage .viewport:not(.courtyard) :is(canvas,img) {mask-image:radial-gradient(ellipse 50% 65% at 50% 52%,#000 65%,transparent 100%),linear-gradient(#000 44%,transparent 70%)}
 .homepage canvas:active {cursor:grabbing}
 .homepage .viewport picture {position:absolute;inset:0;pointer-events:none}
 .homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;max-width:130%}
@@ -105,14 +105,14 @@
 .homepage .models {display:flex;gap:2%;margin-top:1.2em;position:relative}
 .homepage .models::before {
     content:'';position:absolute;inset:47% -6% -14%;pointer-events:none;
-    background:radial-gradient(ellipse 51% 35% at 50% 47%,#ea9a5030,transparent)
+    background:radial-gradient(ellipse 51% 35% at 50% 47%,color-mix(in srgb,var(--gold) 14%,transparent),transparent)
 }
 .homepage .models button {flex:1;min-width:0;position:relative}
 .homepage .sample {display:block;position:relative;height:clamp(120px,15vw,220px);margin-bottom:1.65em;isolation:isolate}
 .homepage .sample::before {
     content:'';position:absolute;inset:62% -26% -24%;pointer-events:none;
     background:radial-gradient(ellipse 36% 9% at 50% 56%,#000 16%,transparent 92%),
-        radial-gradient(ellipse 48% 46% at 50% 53%,#ffaf613a,transparent 87%);
+        radial-gradient(ellipse 48% 46% at 50% 53%,color-mix(in srgb,var(--gold) 22%,transparent),transparent 87%);
 }
 .homepage .models .coupe {flex:1.35}
 .homepage .models :is(.copper,.lamp) .sample {width:84%;margin-inline:auto}
@@ -208,7 +208,7 @@
     .homepage .compare span {font-size:11px;bottom:1%}
     .homepage .tuning {padding:0;grid-template-columns:auto 1fr;font-size:11px}
     .homepage .tuning input[type=range] {width:45px}
-    .homepage :is(.hero,.tools,.start) {grid-template-columns:1fr;gap:18px}
+    .homepage .hero {grid-template-columns:1fr;gap:18px}
     .homepage .controls,.homepage .light {gap:8px;font-size:12px}
     .homepage .controls svg {width:16px}
     .homepage .models {overflow-x:auto;gap:18px;scrollbar-width:thin;padding:10px 6px}
@@ -258,4 +258,47 @@
 }
 @media(max-width:380px) {
     .homepage .controls .layers span {display:none}
+}
+
+.homepage .models .courtyard {flex:1.27}
+.homepage .courtyard .sample img {mask-image:radial-gradient(ellipse 52% 62% at center,#000 73%,transparent);width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.homepage .atmosphere.pagoda {filter:brightness(calc(1.64 - var(--level)*.77)) saturate(calc(.64 + var(--level)*.48))}
+.homepage .atmosphere.lamp {filter:brightness(calc(.58 + var(--level)*.6))}
+.homepage .stage .viewport.coupe :is(canvas,img) {
+    mask-image:radial-gradient(ellipse 50% 53% at 50% 53%,#000 78%,transparent)
+}
+.homepage .stage .viewport.lamp :is(canvas,img) {
+    mask-image:radial-gradient(ellipse 50% 62% at 50% 50%,#000 67%,transparent),linear-gradient(#000 48%,transparent 66%)
+}
+.homepage .start {padding-block:4%;display:grid;grid-template-columns:15% 33% minmax(0,1fr);align-items:center;position:relative}
+.homepage .stamp svg {width:74%;stroke:none;overflow:visible;filter:drop-shadow(0 12px 26px #ff5c1929)}
+@media (prefers-reduced-motion:no-preference) {
+    .homepage .stamp use {transform-origin:center;transition:transform .48s var(--ease)}
+    .homepage .stamp use:first-of-type {translate:calc((var(--travel,1) - 1)*36%) calc((1 - var(--travel,1))*24%)}
+    .homepage .stamp use:last-of-type {translate:calc((1 - var(--travel,1))*47%) calc((var(--travel,1) - 1)*50%)}
+    .homepage .stamp:is(:hover,:focus-visible) use:first-of-type {transform:translateY(17%) rotate(8deg)}
+    .homepage .stamp:is(:hover,:focus-visible) use:last-of-type {transform:translateY(-17%) rotate(-8deg)}
+}
+@media(max-width:760px) {
+    .homepage .start {grid-template-columns:22% 1fr;row-gap:20px}
+    .homepage .start button {grid-column:1/-1}
+    .homepage .atmosphere:is(.lamp,.coupe,.copper,.olive,.pagoda) {background-size:100% 76%;background-position:center bottom;background-repeat:no-repeat}
+    .homepage .atmosphere::before {content:'';position:absolute;inset:0;background:linear-gradient(var(--studio) 25%,transparent 62%)}
+}
+.homepage .wrap .light output {white-space:nowrap}
+.homepage .light > svg {color:var(--gold);width:1.55em}
+@media (prefers-reduced-motion:no-preference) {
+    .homepage .atmosphere.lamp {transition:filter .22s}
+    .homepage .models button {translate:0 calc((var(--travel,.5) - .5)*-1.8em)}
+    .homepage .models button:nth-child(even) {translate:0 calc((var(--travel,.5) - .5)*1.8em)}
+}
+.homepage .tuning,.homepage .controls {position:relative}
+.homepage [data-scene=copper] .stage :is(.tuning,.controls) {--gold:#ffdb96;--studio:#471806;color:#fff4e5;text-shadow:0 1px 3px #571500}
+.homepage .atmosphere.copper::after {content:'';position:absolute;inset:65% 0 0;background:linear-gradient(transparent,#521b0ad9)}
+.homepage .stage .viewport.olive :is(canvas,img) {mask-image:radial-gradient(ellipse 50% 60% at 50% 48%,black 74%,transparent),linear-gradient(black 39%,transparent 63%)}
+.homepage .controls .light output {font-size:1em}
+@media (max-width:760px) {
+    .homepage .atmosphere.copper::after {inset:79% 0 0}
+    .homepage .atmosphere.coupe {background-size:100% 98%}
+    .homepage .atmosphere.coupe::before {background:linear-gradient(var(--studio) 35%,transparent 60%)}
 }

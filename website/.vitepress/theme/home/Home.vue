@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {modelUrl, renderPosters, studio} from './assets.js'
+import {modelUrl, posterUrl, renderPosters, studio} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -17,6 +17,27 @@ onMounted(() => {
     if (Object.hasOwn(studios, name)) selected.value = name
 })
 const stage = ref(null)
+const dock = ref(null)
+const shooting = ref(false)
+const zoom = ref(1)
+let observer
+function positionCamera() {
+    if (!dock.value || !stage.value) return
+    const frame = dock.value.getBoundingClientRect()
+    const hero = stage.value.getBoundingClientRect()
+    shooting.value = !running.value && !inspecting.value && !document.fullscreenElement &&
+        frame.top < innerHeight && hero.bottom < innerHeight - frame.top
+}
+onMounted(() => {
+    observer = new IntersectionObserver(positionCamera, {threshold: Array.from({length: 11}, (_, i) => i / 10)})
+    observer.observe(stage.value)
+    observer.observe(dock.value)
+    document.addEventListener('fullscreenchange', positionCamera)
+})
+onBeforeUnmount(() => {
+    observer?.disconnect()
+    document.removeEventListener('fullscreenchange', positionCamera)
+})
 const canvas = ref(null)
 const {app, status, inView} = useStage(canvas, selected)
 const running = ref(false)
@@ -39,7 +60,7 @@ const reading = computed(() => {
         const minutes = Math.round(720 + time.value * 450)
         return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0')
     }
-    if (control.value.endsWith('angle')) return Math.round((time.value - 0.5) * 180) + '°'
+    if (selected.value === 'coupe') return Math.round((time.value - 0.5) * 40) + '°'
     if (selected.value === 'copper') return time.value.toFixed(2)
     return Math.round(time.value * 100) + '%'
 })
@@ -49,14 +70,14 @@ const resolution = ref(100)
 const effects = ref({bounce: true, reflections: true, occlusion: true})
 const names = {bounce: 'Global illumination', reflections: 'Reflections', occlusion: 'Ambient occlusion'}
 const enabled = computed(() => Object.values(effects.value).some(Boolean))
-const comparing = computed(() => compare.value && enabled.value && !running.value && ready.value)
-const settings = computed(() => ({...effects.value, split: compare.value ? split.value / 100 : 0}))
+const comparing = computed(() => !shooting.value && compare.value && enabled.value && !running.value && ready.value)
+const settings = computed(() => ({...effects.value, split: !shooting.value && compare.value ? split.value / 100 : 0}))
 const menu = ref(false)
 const feedback = ref('')
 let feedbackTimer
 const command = 'npm create threepipe@latest'
 const canExpand = ref(false)
-const preview = computed(() => renderPosters + selected.value + '.webp')
+const preview = computed(() => posterUrl(selected.value))
 
 // Start at the current slider value. A full cycle runs dusk to noon and
 // back, easing at both ends, until paused or the visitor takes control.
@@ -77,7 +98,26 @@ function toggleCycle() {
     }
     cycleFrame = requestAnimationFrame(tick)
 }
-watch([inView, running, selected, inspecting], stopCycle)
+watch([inView, running, selected, inspecting, shooting], stopCycle)
+watch([shooting, zoom, ready], () => {
+    if (ready.value) app.value.setZoom(shooting.value ? zoom.value : 1)
+})
+watch([inspecting, running], positionCamera)
+const cycle = computed(() => selected.value === 'courtyard' || selected.value === 'pagoda')
+let brightness = studios.lamp.value
+let press
+function steer(event) {
+    if (selected.value !== 'coupe' || event.buttons || event.pointerType !== 'mouse' || running.value ||
+        shooting.value || !ready.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const box = event.currentTarget.getBoundingClientRect()
+    time.value = Math.max(0, Math.min(1, Math.round((event.clientX - box.left) / box.width * 100) / 100))
+}
+function tap(event) {
+    if (selected.value !== 'lamp' || running.value || !ready.value || !press ||
+        event.pointerId !== press.pointerId || Math.hypot(press.clientX - event.clientX, press.clientY - event.clientY) > 6) return
+    if (time.value) brightness = time.value
+    time.value = time.value ? 0 : brightness
+}
 onBeforeUnmount(() => {
     stopCycle()
     clearTimeout(feedbackTimer)
@@ -137,7 +177,7 @@ async function copy(event) {
 </script>
 
 <template>
-  <div class="homepage" @keydown.esc="menu = false">
+  <div id="top" class="homepage" @keydown.esc="menu = false">
     <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
       <header>
         <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
@@ -156,11 +196,13 @@ async function copy(event) {
       <main>
         <section class="hero" :class="{inspecting}" @keydown.esc="closeLayers">
           <Transition name="atmosphere">
-            <div :key="selected" class="atmosphere" :class="inspecting ? 'courtyard' : selected" aria-hidden="true"/>
+            <div :key="selected" class="atmosphere" :style="{'--level': time}" :class="inspecting ? 'courtyard' : selected" aria-hidden="true"/>
           </Transition>
-          <Benchmark :inert="inspecting" v-model:running="running" :label="assets[selected]" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
+          <Benchmark :inert="inspecting" v-model:running="running" :label="assets[selected]" :hint="studios[selected].hint" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage" :inert="inspecting">
-            <div class="viewport" :class="selected">
+            <div v-if="shooting" class="viewport" :class="selected"><img :src="preview" :alt="assets[selected]"></div>
+            <Teleport :to="dock || 'body'" :disabled="!shooting">
+            <div class="viewport" :class="selected" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
               <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
               <Transition name="poster">
                 <picture v-if="!ready" :key="selected">
@@ -177,13 +219,14 @@ async function copy(event) {
                 <input v-model.number="split" type="range" min="0" max="100" aria-label="Compare base rendering and WebGI" :aria-valuetext="split + '% base, ' + (100 - split) + '% WebGI'">
               </div>
             </div>
+            </Teleport>
             <div class="controls">
               <select v-model="selected" :disabled="running" aria-label="3D model">
                 <option v-for="(name, id) in assets" :key="id" :value="id">{{ name }}</option>
               </select>
               <template v-if="status !== 'error'">
                 <div class="light">
-                  <button v-if="selected === 'courtyard'" class="cycle" :disabled="running || !ready"
+                  <button v-if="cycle" class="cycle" :disabled="running || !ready"
                           :aria-label="playing ? 'Pause day cycle' : 'Play day cycle'"
                           :title="playing ? 'Pause day cycle' : 'Play day cycle'" @click="toggleCycle">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -192,6 +235,9 @@ async function copy(event) {
                       <path v-else d="M10 8v8l6-4z" fill="currentColor" stroke="none"/>
                     </svg>
                   </button>
+                  <svg v-else-if="selected === 'coupe'" viewBox="0 0 24 24" aria-hidden="true" :style="{transform:'rotate(' + (time - .5) * 210 + 'deg)'}">
+                    <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M2 11Q12 8 22 11M12 14v8M12 2v3"/>
+                  </svg>
                   <span v-else>{{ control }}</span>
                   <input v-model.number="time" :aria-label="control" :aria-valuetext="reading" @input="stopCycle" @pointerdown="stopCycle" :disabled="running || !ready" type="range" :min="selected === 'copper' ? .04 : 0" max="1" step=".01">
                   <output>{{ reading }}</output>
@@ -223,19 +269,21 @@ async function copy(event) {
 
         <section class="shelf">
           <div class="row">
-            <h2>Try a model</h2>
+            <h2>Pick a subject</h2>
             <a href="https://cloud.threepipe.org/catalog">Browse asset catalog<i class="out" aria-hidden="true"></i></a>
           </div>
-          <p>Select a model to explore it in the viewer.</p>
+          <p>Choose a scene, then frame it in the camera below.</p>
           <div ref="shelf" class="models">
-            <button v-for="id in Object.keys(assets).slice(1)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
-              <Turntable class="sample" :model="id" :pose="pose" mirror/>
+            <button v-for="id in Object.keys(assets)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
+              <span v-if="id === 'courtyard'" class="sample"><img :src="renderPosters + 'courtyard.webp'" alt=""></span>
+              <Turntable v-else class="sample" :model="id" :pose="pose" mirror/>
               {{ assets[id] }}
             </button>
           </div>
         </section>
 
-        <Tools :selected="selected" :name="assets[selected]"/>
+        <Tools id="photo" v-model:zoom="zoom" :selected="selected" :name="assets[selected]" :ready="ready" :app="app"
+               :active="shooting" :failed="status === 'error'" :poster="preview" @dock="dock = $event" @activate="shooting = true"/>
         <section class="products" aria-label="Explore ThreePipe">
           <a :href="'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl('lamp'))">
             <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/f9f398a3386c8910/editor.webp" alt="Studio lamp in the ThreePipe Editor"></div>
@@ -249,6 +297,19 @@ async function copy(event) {
           </a>
         </section>
         <section ref="start" class="start">
+          <a class="stamp" href="#top" aria-label="Back to the scene">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <defs>
+                <path id="sheet" d="M2 12 21 2Q24 .5 27 2L42 10Q45 11 47 11C39 16 39 22 33 24Q31 25 28 23L2 14Q.5 13 2 12"/>
+                <linearGradient id="amber" x2=".8" y2="1"><stop stop-color="#ff7630"/><stop offset="1" stop-color="#ffca00"/></linearGradient>
+                <linearGradient id="coral" x2=".65" y2="1"><stop stop-color="#ff9273"/><stop offset="1" stop-color="#ff3906"/></linearGradient>
+                <linearGradient id="rose" x2="1" y2=".6"><stop stop-color="#ff6974"/><stop offset=".6" stop-color="#ff8979"/><stop offset="1" stop-color="#ff494f"/></linearGradient>
+              </defs>
+              <use href="#sheet" y="20" fill="url(#amber)"/>
+              <use href="#sheet" y="10" fill="url(#coral)" opacity=".91"/>
+              <use href="#sheet" fill="url(#rose)" opacity=".92"/>
+            </svg>
+          </a>
           <div><h2>Start building</h2><a href="/guide/getting-started.html">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>
           <button aria-label="Copy project command" @click="copy">
             <code><span aria-hidden="true" class="prompt"></span>{{ command }}</code>

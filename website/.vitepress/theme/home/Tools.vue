@@ -1,168 +1,152 @@
 <script setup>
-import {ref, computed, watch} from 'vue'
-import {modelUrl, posterUrl, studio} from './assets.js'
-import {useStage} from './useStage.js'
+import {computed, nextTick, onMounted, ref} from 'vue'
+import {modelUrl} from './assets.js'
+import {studios} from './studios.js'
 import {useTravel} from './useTravel.js'
-import Turntable from './Turntable.vue'
 
-const props = defineProps({selected: String, name: String})
-const tools = [
-    {name: '3D Editor', text: 'Adjust materials, lights and animations.', icon: 'M12 2 2 7v10l10 5 10-5V7L12 2ZM2 7l10 5 10-5M12 12v10'},
-    {name: 'Catalog', text: 'Find models, materials and environments.', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'},
-    {name: 'Cloud', text: 'Host files and share permanent links.', icon: 'M6 19a5 5 0 0 1-.7-10A7 7 0 0 1 19 10a4.5 4.5 0 0 1-1 9Z'},
-    {name: 'Plugins', text: 'Extend the renderer.', icon: 'M12 2 2 7l10 5 10-5L12 2ZM2 12l10 5 10-5M2 17l10 5 10-5'},
-]
-const samples = {SheenChair: 'Sheen chair', GlassVaseFlowers: 'Glass vase', Lantern: 'Lantern'}
-const catalog = 'https://cloud.threepipe.org/catalog'
-const tab = ref(0)
-const canvas = ref(null)
-const panels = ref(null)
-const progress = ref(null)
-const pose = computed(() => progress.value == null ? null : Math.round(progress.value * 15))
-const finishes = {Vermilion: '#c51c0b', Porcelain: '#fff3db', Cobalt: '#2543aa', Sage: '#799587', Graphite: '#343338'}
-const color = ref('#c51c0b')
-const roughness = ref(0.2)
-const editor = 'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl('lamp'))
-const {app, status} = useStage(canvas, ref('lamp'), true, computed(() => tab.value === 0))
-watch([color, roughness, status], () => app.value?.setMaterial(color.value, roughness.value))
-
-useTravel(panels, value => { progress.value = value == null ? null : Math.round(value * 120) / 120 })
-watch([progress, status, tab], () => {
-    if (tab.value === 0 && status.value === 'ready') app.value.setStudioLight(progress.value ?? 0.5)
+const props = defineProps({
+    selected: String, name: String, poster: String, app: Object, active: Boolean, ready: Boolean, failed: Boolean,
 })
+const emit = defineEmits(['dock', 'activate'])
+const zoom = defineModel('zoom', {type: Number})
+const desk = ref(null)
+const screen = ref(null)
+const roll = ref([])
+const busy = ref(false)
+const message = ref('')
+const model = computed(() => modelUrl(props.selected))
+const editor = computed(() => 'https://editor.threepipe.org/?m=' + encodeURIComponent(model.value))
+let count = 0
 
-function navigate(event) {
-    const n = tools.length
-    const next = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -tab.value, End: n - 1 - tab.value}[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    tab.value = (tab.value + next + n) % n
-    event.currentTarget.querySelectorAll('button')[tab.value].focus({preventScroll: true})
+useTravel(desk)
+onMounted(() => emit('dock', screen.value))
+
+async function expose() {
+    if (!props.ready || busy.value) return
+    busy.value = true
+    message.value = ''
+    const subject = props.selected
+    try {
+        if (!props.active) {
+            emit('activate')
+            await nextTick()
+            await new Promise(requestAnimationFrame)
+        }
+        const url = await props.app.photograph()
+        const number = String(++count).padStart(2, '0')
+        roll.value = [{url, subject, number}, ...roll.value.slice(0, 2)]
+        message.value = 'Print ' + number + ' ready. Select a photo to save it.'
+    } catch {
+        message.value = 'Exposure interrupted. Try another shot.'
+    } finally {
+        busy.value = false
+    }
 }
 </script>
 
 <template>
-  <section class="tools" aria-label="ThreePipe tools">
-    <div class="choices" role="tablist" aria-label="Tools" :style="{'--index': tab}" @keydown="navigate">
-      <button v-for="(tool, i) in tools" :id="'tool-' + i" :key="tool.name" role="tab"
-              :aria-controls="'panel-' + i" :aria-selected="tab === i" :tabindex="tab === i ? 0 : -1" @click="tab = i">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="tool.icon"/></svg>
-        <strong>{{ tool.name }}</strong>
-        <span>{{ tool.text }}</span>
-      </button>
+  <section ref="desk" class="tools" aria-label="Photo booth">
+    <div class="notes">
+      <h2>Take the shot.</h2>
+      <p v-if="failed">Open the model in the editor to compose your shot.</p>
+      <p v-else>Drag to orbit {{ name === 'Copper' ? 'the copper sphere' : 'the ' + name.toLowerCase() }}. Zoom into a detail and press the red shutter.</p>
+      <a :href="editor" target="_blank" rel="noopener">Open in 3D Editor<i class="out" aria-hidden="true"/></a>
+      <a :href="model" download>Download GLB ↓</a>
+      <a href="https://cloud.threepipe.org/drive" target="_blank" rel="noopener">Host on Cloud<i class="out" aria-hidden="true"/></a>
     </div>
-    <div ref="panels" class="panels">
-      <div id="panel-0" role="tabpanel" aria-labelledby="tool-0" :inert="tab !== 0" class="panel workbench">
-        <div class="model">
-          <canvas ref="canvas" :class="{ready: status === 'ready'}" aria-label="Rotate the lamp"></canvas>
-          <img v-if="status !== 'ready'" :src="studio + 'lamp.webp'" alt="Mushroom lamp">
+    <div class="equipment">
+      <div class="camera">
+        <div class="cap" aria-hidden="true"><b>ThreePipe</b><i></i><span>TP–01</span></div>
+        <div ref="screen" class="finder" :style="{background: studios[selected].backdrop}" @pointerdown="!active && ready && emit('activate')">
+          <img v-if="!active" :src="poster" :alt="name" loading="lazy">
+          <span class="reticle" aria-hidden="true"></span>
+          <span v-if="busy" class="flash"></span>
         </div>
-        <div class="material">
-          <template v-if="status === 'ready'">
-            <label>Color <input v-model="color" type="color"></label>
-            <div class="finishes" role="group" aria-label="Enamel colors">
-              <button v-for="(hex, label) in finishes" :key="hex" :title="label" :aria-label="label" :aria-pressed="color === hex"
-                      :style="{'--finish': hex}" @click="color = hex"></button>
-            </div>
-            <label>Roughness <input v-model.number="roughness" type="range" step=".01" min=".04" max="1"> {{ roughness.toFixed(2) }}</label>
-          </template>
-          <p v-else>Mushroom lamp</p>
-          <a :href="editor" target="_blank" rel="noopener">Open editor<i class="out" aria-hidden="true"></i></a>
+        <div class="grip">
+          <button class="shutter" :disabled="!ready || busy" aria-label="Take photo" title="Take photo" @click="expose"></button>
+          <label>
+            <output>{{ zoom.toFixed(1) }}×</output>
+            <input v-model.number="zoom" aria-label="Lens zoom" :disabled="!ready || busy" type="range" min="1" max="2.5" step=".1">
+          </label>
         </div>
       </div>
-      <div id="panel-1" role="tabpanel" aria-labelledby="tool-1" :inert="tab !== 1" class="panel collection">
-        <div class="samples">
-          <a v-for="(label, id) in samples" :key="id" :href="catalog + '?a=khronos/' + id" target="_blank" rel="noopener">
-            <img loading="lazy" :src="'https://files.threepipe.org/p/samples/khronos/' + id + '/thumb-512.webp'" alt="">
-            {{ label }}
-          </a>
+      <div class="prints">
+        <div v-if="!roll.length" class="paper proof">
+          <img loading="lazy" :src="poster" :style="{background: studios[selected].backdrop}" alt="">
+          <span>{{ name }}</span>
         </div>
-        <a :href="catalog" target="_blank" rel="noopener">Browse catalog<i class="out" aria-hidden="true"></i></a>
-      </div>
-      <div id="panel-2" role="tabpanel" aria-labelledby="tool-2" :inert="tab !== 2" class="panel detail">
-        <img v-if="selected === 'courtyard'" :src="posterUrl(selected)" alt="">
-        <Turntable v-else :key="selected" :model="selected" :pose="pose"/>
-        <div>
-          <h2>{{ name }}</h2>
-          <p>Download this model and upload it to your drive to share a link.</p>
-          <a :href="modelUrl(selected)" download>Download GLB ↓</a>
-          <a href="https://cloud.threepipe.org/drive" target="_blank" rel="noopener">Open drive<i class="out" aria-hidden="true"></i></a>
-        </div>
-      </div>
-      <div id="panel-3" role="tabpanel" aria-labelledby="tool-3" :inert="tab !== 3" class="panel detail">
-        <Turntable model="copper" :pose="pose"/>
-        <div>
-          <h2>Plugins</h2>
-          <a href="/package/webgi-plugins.html">WebGI lighting<i class="out" aria-hidden="true"></i></a>
-          <a href="/guide/loading-files.html">Asset import<i class="out" aria-hidden="true"></i></a>
-          <a href="/guide/material-extension.html">Material extensions<i class="out" aria-hidden="true"></i></a>
-          <a href="/guide/threepipe-packages.html">All plugins<i class="out" aria-hidden="true"></i></a>
-        </div>
+        <a v-for="(photo, i) in roll" :key="photo.number" class="paper" :style="{'--order': i}"
+           :aria-label="'Save photo ' + photo.number + ' of ' + studios[photo.subject].name"
+           :href="photo.url" :download="'threepipe-' + photo.subject + '-' + photo.number + '.jpg'">
+          <img :src="photo.url" alt="">
+          <span>{{ photo.number }} / {{ studios[photo.subject].name }} <b>↓</b></span>
+        </a>
       </div>
     </div>
+    <p role="status">{{ message }}</p>
   </section>
 </template>
 
 <style scoped>
-.choices {display:grid;grid-auto-rows:1fr;position:relative}
-.choices::before {content:'';position:absolute;inset:0 auto auto 0;height:25%;width:2px;background:linear-gradient(transparent 6%,var(--gold) 24% 76%,transparent 94%);transform:translateY(calc(var(--index)*100%))}
-.choices button {display:grid;align-content:center;grid-template-columns:2.35em 1fr;gap:4px 0;text-align:left;padding:.95em 1.2em;color:#b1ada9}
-.choices button[aria-selected=true] {color:white}
-.choices button[aria-selected=true] svg {color:var(--gold)}
-.choices strong {font-size:1.22em;letter-spacing:-.025em;font-weight:600}
-.choices svg {width:1.4em;align-self:center}
-.choices span {grid-column:2;font-size:.94em}
-.choices [aria-selected=true] span {color:#cac6c2}
-/* All panels contribute to the grid's intrinsic size, even when inactive. */
-.panels {display:grid;min-width:0;isolation:isolate}
-.panel {grid-area:1/1;display:flex;align-items:center;position:relative;min-width:0;min-height:clamp(320px,29vw,450px)}
-.panel[inert] {opacity:0;pointer-events:none;visibility:hidden}
-.panel a {display:block;color:var(--gold);padding-block:.45em;width:fit-content}
-.panel a:hover {color:white}
-.workbench::before {content:'';position:absolute;inset:38% 0 0;background:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px);background-size:42px 30px;transform:perspective(140px) rotateX(58deg);mask-image:radial-gradient(ellipse,#000,transparent 68%);pointer-events:none}
-.model {position:relative;width:67%;aspect-ratio:1.32;background:radial-gradient(ellipse 50% 10% at 50% 89%,#fe842643,transparent)}
-.model canvas {mask-image:radial-gradient(ellipse 53% 52% at 50% 45%,#000 79%,transparent 100%)}
-.model img {position:absolute;height:85%;top:7%;left:50%;transform:translateX(-50%)}
-.material {flex:1;font-variant-numeric:tabular-nums}
-.material label {display:flex;justify-content:space-between;align-items:center;gap:.55em;flex-wrap:wrap;margin-bottom:1em}
-.material label:last-of-type {display:grid;grid-template-columns:minmax(0,1fr) 4ch}
-.material input[type=range] {grid-column:1;width:100%}
-.material input[type=color] {width:32px;height:28px;cursor:pointer}
-.finishes {display:flex;align-items:center;margin:-.65em 0 1.15em;max-width:210px}
-.finishes button {flex:1;min-width:0;display:grid;place-items:center;height:36px}
-.finishes button::before {content:'';width:clamp(16px,1.55vw,24px);aspect-ratio:1;border-radius:50%;background:var(--finish);box-shadow:inset 0 1px 2px #fff3}
-.finishes button[aria-pressed=true]::before {outline:1px solid #fff;outline-offset:3px}
-.detail {gap:6%}
-.detail > :is(img,.turntable) {width:44%;height:clamp(190px,20vw,300px);object-fit:contain}
-.detail p {max-width:32ch;margin:.75em 0}
-.collection {flex-direction:column;justify-content:center;gap:1em}
-.samples {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1em;width:100%}
-.samples a {width:100%;color:inherit;text-align:center}
-.samples img {width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:.7em}
-@media(max-width:760px){
-  .choices {grid-template-columns:repeat(4,minmax(0,1fr))}
-  .choices::before {inset:auto auto 0 0;width:25%;height:2px;background:var(--gold);transform:translateX(calc(var(--index)*100%))}
-  .choices button {grid-template-columns:1fr;justify-items:center;padding:12px 0;gap:7px}
-  .choices strong {font-size:.96em}
-  .choices span {display:none}
-  .panel {min-height:clamp(255px,50vw,340px)}
-  .model {width:58%}
-  .model img {max-width:100%;object-fit:contain}
-  .samples {gap:.6em;font-size:.86em}
-  .detail {gap:4%}
-  .detail > :is(img,.turntable) {width:40%;height:180px}
-  .material label:last-of-type {display:flex}
+.tools {position:relative;display:grid;align-items:center;grid-template-columns:28% minmax(0,1fr);isolation:isolate;padding:clamp(45px,8vw,124px) 0}
+.tools::before {content:'';position:absolute;inset:-5% -15%;z-index:-1;background:radial-gradient(ellipse 45% 51% at 62% 47%,color-mix(in srgb,var(--gold) 24%,#18181a) 0,#242323 45%,transparent 100%)}
+.notes h2 {font-size:clamp(30px,3.2vw,48px);letter-spacing:-.055em}
+.notes p {max-width:26ch;line-height:1.55;color:#c9c5c1;margin:.65em 8% 1.3em 0}
+.notes a {display:block;width:fit-content;padding:.36em 0}
+.notes a:first-of-type {color:var(--gold);font-weight:550}
+.notes a:hover {color:white}
+.equipment {display:flex;position:relative;align-items:center;container-type:inline-size;isolation:isolate}
+.camera {
+    width:65%;display:grid;grid-template-columns:1fr 21%;gap:1cqw 2cqw;
+    padding:0 1.4cqw 2.4cqw 2.8cqw;border-radius:3cqw 4cqw 4cqw 3cqw;
+    box-shadow:inset 0 0 0 .24cqw #141414, inset 0 -.5cqw .5cqw #000,0 .35cqw 0 #88847e,0 1.3cqw 0 #161514,0 3.3cqw 4cqw #000b;
+    background:linear-gradient(90deg,#ffffff17,transparent 15%,#0003 92%,#fff1),
+        radial-gradient(#484644 18%,transparent 45%) 0 0/.48cqw .45cqw,#21201e;
+    transform:rotate(-3deg)
+}
+.cap {position:relative;grid-column:1/-1;display:flex;align-items:center;gap:2cqw;height:6.5cqw;margin:0 -1.4cqw 1.4cqw -2.8cqw;padding:0 4cqw;border-radius:2.8cqw 3.7cqw .3cqw .3cqw;
+    background:linear-gradient(180deg,#dedad2,transparent 14%,#0002 86%,#645f57),linear-gradient(98deg,#746f69,#e8e5df 10%,#adaaa5 65%,#dfdbd5 90%,#746e69);box-shadow:0 .5cqw .5cqw #0007;color:#292725}
+.cap b {font-size:2.5cqw;font-weight:750;letter-spacing:-.06em}
+.cap span {font:600 1.5cqw monospace;letter-spacing:.12em;margin-left:auto}
+.cap i {height:1.7cqw;width:4cqw;transform:skew(-24deg);background:linear-gradient(90deg,#b32615 32%,#ed6b28 32% 66%,#ffbf36 66%)}
+.cap::before,.cap::after {content:'';position:absolute;bottom:100%;left:7%;width:16%;height:1.8cqw;border-radius:.45cqw .45cqw 0 0;background:repeating-linear-gradient(90deg,#181818 0 .21cqw,#69645e .27cqw .45cqw);box-shadow:inset 0 .25cqw #918b86,inset 0 -.38cqw #060605}
+.cap::after {left:77%;width:12%;height:1.4cqw}
+.finder {position:relative;aspect-ratio:1.4;min-width:0;overflow:hidden;border-radius:.6cqw;box-shadow:0 0 0 .92cqw #0a0909,0 .2cqw 0 1.1cqw #ffffff40}
+.finder > img {width:100%;height:100%;object-fit:contain}
+.finder :deep(.viewport) {position:absolute;inset:0}
+.homepage .finder :deep(.viewport canvas) {mask-image:none}
+.reticle,.flash {position:absolute;inset:0;pointer-events:none}
+.reticle {inset:7%;background:linear-gradient(#fffc,#fffc) center/1px 4% no-repeat,linear-gradient(#fffc,#fffc) center/3% 1px no-repeat}
+.reticle::before {content:'';position:absolute;inset:0;border:1px solid #fffc;mask-image:linear-gradient(90deg,black 5%,transparent 5% 95%,black 95%),linear-gradient(black 7%,transparent 7% 93%,black 93%);mask-composite:intersect}
+.grip {display:flex;flex-direction:column;justify-content:space-evenly;align-items:center}
+.shutter {width:max(34px,8.5cqw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 45% 36%,#fe734c,#e52c13 51%,#751003 70%);box-shadow:inset 0 .25cqw .4cqw #ffb997,0 .55cqw 0 #510b01,0 .42cqw 0 .67cqw #171513,0 .4cqw 0 .87cqw #9c9890,0 1.2cqw 1.2cqw .65cqw #090808}
+.shutter:hover {filter:brightness(1.15)}
+.shutter:active {transform:translateY(.5cqw);filter:brightness(.9)}
+.grip label {display:grid;justify-items:center;gap:1cqw;font:500 max(11px,1.65cqw) monospace}
+.grip input[type=range] {width:10cqw;min-width:36px;height:4.6cqw;appearance:none;border-radius:.55cqw;box-shadow:0 .2cqw #fff3,0 -.4cqw #090908;background:linear-gradient(90deg,#000b,transparent 40% 60%,#000a),repeating-linear-gradient(90deg,#171717 0 .28cqw,#999 .3cqw .58cqw)}
+.grip input::-webkit-slider-thumb {appearance:none;height:4.6cqw;width:.8cqw;background:#ffb749}
+.prints {position:absolute;width:31%;right:0;display:grid;align-items:center}
+.paper {--order:0;grid-area:1/1;display:block;position:relative;padding:5% 5% 8%;background:#f1ede1;box-shadow:0 1.4cqw 2cqw #0006,0 .16cqw .2cqw #0005;color:#312e29;transform:translate(calc(-5% * var(--order)),calc(-24% * var(--order))) rotate(calc(7deg - var(--order)*10deg));z-index:calc(4 - var(--order))}
+.paper img {width:100%;aspect-ratio:1.4;object-fit:contain}
+.paper span {display:flex;justify-content:space-between;align-items:center;font:500 max(10px,1.4cqw) monospace;margin-top:6%}
+.paper:hover,.paper:focus-visible {z-index:6;color:#9a260b}
+.paper b {font-size:1.5em}
+[role=status] {position:absolute;bottom:2%;right:0;color:#dfd8ce;font-size:.9em}
+@media(max-width:760px) {
+    .tools {grid-template-columns:1fr;gap:38px;padding:24px 0 66px}
+    .notes p {max-width:40ch;margin-bottom:.7em}
+    .notes a {display:inline-block;margin-right:1.1em;font-size:.92em}
+    .paper span {font-size:9px;line-height:1.1}
+    .grip {gap:8px}
+    .tools::before {inset:18% -30% 0}
 }
 @media(prefers-reduced-motion:no-preference) {
-  .choices::before {transition:transform .38s var(--ease)}
-  .panel {transition:opacity .35s ease .09s,transform .46s var(--ease) .06s}
-  .panel[inert] {transform:translateY(8px);transition:opacity .16s,visibility 0s .16s,transform .32s var(--ease)}
-  .workbench::before {background-position:0 calc(var(--travel,.5)*30px)}
-  .finishes button::before {transition:transform .24s var(--ease)}
-  .finishes button:hover::before {transform:scale(1.12)}
-  .samples a:first-child {translate:0 calc((var(--travel,.5) - .5)*22px)}
-  .samples a:last-child {translate:0 calc((.5 - var(--travel,.5))*22px)}
-  .samples img {transition:transform .4s var(--ease)}
-  .samples a:hover img {transform:translateY(-5px)}
+    .camera {transform:translateY(calc((.5 - var(--travel,.5))*14%)) rotate(calc(-3deg + (var(--travel,.5) - .5)*10deg))}
+    .proof {transform:translateY(calc((.5 - var(--travel,.5))*-46%)) rotate(calc(var(--travel,.5)*16deg))}
+    a.paper {transition:transform .5s var(--ease),scale .25s;animation:develop .75s var(--ease)}
+    a.paper:hover,a.paper:focus-visible {scale:1.08}
+    .flash {animation:expose .25s ease-out}
+    @keyframes expose {from {background:#fff9}}
+    @keyframes develop {from {translate:-70% 0;rotate:-12deg;filter:brightness(2.8) saturate(0)}}
 }
 </style>

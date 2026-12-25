@@ -1,7 +1,7 @@
 <script setup>
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 
-const props = defineProps({app: Object, label: String, ready: Boolean, enabled: Boolean, failed: Boolean})
+const props = defineProps({app: Object, label: String, hint: String, ready: Boolean, enabled: Boolean, failed: Boolean})
 const running = defineModel('running', {type: Boolean})
 const phase = ref('')
 const history = ref([])
@@ -110,7 +110,7 @@ function start() {
       <span v-else-if="label === 'Courtyard' && enabled" class="hint controls-hint">
         <span class="steer">Move to steer the sun · </span><span class="gust">Tap for wind · </span>Drag to orbit
       </span>
-      <span v-else class="hint">{{ enabled ? 'Drag the scene to sample new frames.' : 'Enable an effect to run a comparison.' }}</span>
+      <span v-else class="hint">{{ enabled ? hint : 'Enable an effect to run a comparison.' }}</span>
     </div>
     <div class="actions">
       <button v-if="running" class="primary" @click="finish()"><span class="stop"/> Stop test</button>
@@ -159,6 +159,6 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
   .chart {margin:auto}
   .actions {margin-top:1em}
   .hint {display:block;visibility:hidden;height:1.45em}
-  .controls-hint {visibility:visible}
+  .hint {visibility:visible}
 }
 </style>

@@ -3,7 +3,7 @@ import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {posterUrl} from './assets.js'
 
 const props = defineProps({model: String, pose: Number, mirror: Boolean})
-const sheets = 'https://files.threepipe.org/a/b3252bb01ac63830/'
+const sheets = 'https://files.threepipe.org/a/eeb200d34b5064bf/'
 const loaded = ref(false)
 const pointer = ref(null)
 const frame = ref(props.pose)
@@ -48,8 +48,8 @@ function scrub(event) {
   <span class="turntable" :class="{mirrored: mirror, wide: model === 'coupe'}" aria-hidden="true"
         @pointermove="scrub" @pointerleave="pointer = null" @pointercancel="pointer = null">
     <span v-for="i in mirror ? 2 : 1" :key="i" class="angle" :class="{reflection: i === 2}">
-      <img v-if="pose == null || !loaded" :src="posterUrl(model)" alt="">
-      <img v-if="pose != null" :key="model" :src="sheets + model + '.webp'" alt="" decoding="async"
+      <img v-if="pose == null || !loaded" loading="lazy" :src="posterUrl(model)" alt="">
+      <img v-if="pose != null" loading="lazy" :key="model" :src="sheets + model + '.webp'" alt="" decoding="async"
            class="sheet" :style="crop" :class="{loaded}" @load="loaded = true">
     </span>
   </span>
