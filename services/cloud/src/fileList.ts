@@ -21,6 +21,8 @@ import {FileKind, FolderSummary, kindOf, ListedFile, MadeBy, summarize} from './
 /** Files read for one summary (a build of all the examples has thousands), and for a page of a list. */
 const SUMMARY_FILES_MAX = 10_000
 const PAGE_FILES = 1000
+/** s, p and b folders per page of GET /api/v1/folders, newest first */
+const PAGE_FOLDERS = 500
 
 interface FolderFile extends ListedFile {url: string, kind: FileKind}
 
@@ -109,10 +111,16 @@ export function fileListRoutes(app: Hono<CloudEnv>) {
             return c.json(await assetFolders(c.env.CLOUD_BUCKET, after), 200, headers)
         }
         if (prefix) throw new HTTPException(400, {message: 'prefix is a, or none for s, p and b'})
+        // in pages, newest first: `after` is the `next` of the page before (`<created>|<path>` of its last folder)
+        const limit = Math.min(Math.max(Number(c.req.query('limit')) || PAGE_FOLDERS, 1), PAGE_FOLDERS)
+        const cut = after.indexOf('|'), created = cut < 0 ? '' : after.slice(0, cut), last = cut < 0 ? '' : after.slice(cut + 1)
+        if (after && (!created || !last)) throw new HTTPException(400, {message: 'after is the `next` of the page before'})
         const {results} = await c.env.PRIMARY_DB.prepare(`SELECT s.scope AS path, u.username AS owner, s.created FROM scopes s
-                LEFT JOIN users u ON u.id = s.owner_id WHERE s.scope NOT LIKE 'a/%' AND s.scope NOT LIKE 'd/%' ORDER BY s.created DESC, s.scope`)
-            .all<{path: string, owner: string | null, created: string}>()
-        return c.json({folders: results}, 200, headers)
+                LEFT JOIN users u ON u.id = s.owner_id WHERE s.scope NOT LIKE 'a/%' AND s.scope NOT LIKE 'd/%'
+                AND (?1 = '' OR s.created < ?1 OR (s.created = ?1 AND s.scope > ?2)) ORDER BY s.created DESC, s.scope LIMIT ?3`)
+            .bind(created, last, limit + 1).all<{path: string, owner: string | null, created: string}>()
+        const page = results.slice(0, limit), end = page[page.length - 1]
+        return c.json({folders: page, next: results.length > limit ? `${end.created}|${end.path}` : null}, 200, headers)
     })
 
     app.get('/api/v1/folders/summary/:path{.+}', async c => {
