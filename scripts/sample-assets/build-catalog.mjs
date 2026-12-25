@@ -1503,7 +1503,7 @@ async function* lists() {
             // a glTF already in our bucket (link): read where it is, like the bucket set. Not a file's (kind file): it is a
             // download, fetched below only to measure it, like any other linked file. Its path, not a query (an editor
             // page's ?m=scene.glb)
-            if (a.link && a.kind !== 'page' && a.kind !== 'file' && /\.(glb|gltf)$/i.test(new URL(a.url).pathname)) {
+            if (a.link && a.url && a.kind !== 'page' && a.kind !== 'file' && /\.(glb|gltf)$/i.test(new URL(a.url).pathname)) {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,

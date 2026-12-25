@@ -136,9 +136,9 @@ for (const [dir, frames] of sequences) {
     const key = `threepipe/${name}`
     for (const f of frames) keyOfId.set(f.id, key)
     use(first.project, key)
-    rowsFiles.push({...common(first), name, label: `${stem.replace(/-/g, ' ')} (${frames.length} frames)`, kind: 'image', url: first.url, link: true,
+    rowsFiles.push({...common(first), name, label: `${stem.replace(/-/g, ' ')} (${frames.length} frames)`, kind: 'image', link: true,
         tags: [...tagsOf(first), 'frames'],
-        frames: frames.map(f => ({url: f.url, size: f.size_bytes, ...f.image ? {width: f.image.width, height: f.image.height} : {}})),
+        frames: frames.map(f => f.url), fps: 24,
         metadata: meta(first, {archive: {kind: 'render-frame', sequence: dir, frames: frames.length,
             members: frames.map(f => ({id: f.id, sha256: f.sha256, file: f.file_name}))}})})
 }
