@@ -341,9 +341,9 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     })
     const eps = 1e-9
     const bestAspectError = (logAspect: number) => placements.reduce((m, p) => Math.min(m, Math.abs(p.logAspect - logAspect)), Infinity)
-    /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
     /** The height of a row inside its padding (v is laid over it), in UV units */
     const rowHeight = (r: HotspotRect) => Math.max(r.h - 2 * Math.min(padding, r.h / 2), eps)
+    /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
     const pickRow = (height: number, force: boolean, candidates = rows) => {
         const errors = candidates.map(i => Math.abs(Math.log(rowHeight(rects[i]) * worldH) - Math.log(Math.max(height, eps))))
         const best = Math.min(...errors)

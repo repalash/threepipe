@@ -332,7 +332,6 @@ uniform sampler2D projectedDecalAtlas;
         return projectors.length
     }
 
-    /** The visible projectors of the scene */
     /** The projectors of the scene: the visible ones (drawn), or all of them with `includeHidden` (to remove or save) */
     projectors(includeHidden = false): IObject3D[] {
         const list: IObject3D[] = []
