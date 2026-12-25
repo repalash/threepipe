@@ -11,11 +11,14 @@
 // toAsset() turns one into an asset, and assetProblems() checks it as the Worker does (the contract of 2026-12-14:
 // tmp/cloud-catalog-review/fix-contract.md), so a set is checked here before anything is written.
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
+import {fileView, FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
@@ -32,10 +35,12 @@ export const MARKED_STATUSES = ['broken', 'wip', 'hidden']
  *   preview_on      an animation's preview and live view play it on this model (any model with its `rig:` tag can)
  *   variant_of      the same asset in another form, look or copy
  *   generated_by    the generator or kit that builds it
- *   derived_from    a remix or a seed variant of it
+ *   derived_from    a remix or a seed variant of it; a port or conversion of it (code or data came from it: a generator
+ *                   from the library it ports, an asset from the game it was taken from)
+ *   based_on        made by its method or design, nothing copied (a generator from the paper or library it follows)
  *   optimized_from  an optimized copy of it
  */
-export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from']
+export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from', 'based_on']
 export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool']
 export const AUTHOR_KINDS = ['person', 'organisation', 'ai']
 /** Columns of an asset row that are copied as they are */
@@ -61,6 +66,9 @@ const TERMS = [
     // Japan's Public Data License 1.0 (compatible with CC BY 4.0: PLATEAU) and the Web3D Consortium's BSD-style licence
     // of its Savage examples (https://www.web3d.org/x3d/content/examples/license.html)
     [/^LicenseRef-(PDL-1\.0|Web3D-Savage)$/, {commercial: 1, attribution: 1}],
+    // NASA's images and media: not copyrighted, NASA asks to be credited and not to imply its endorsement
+    // (https://www.nasa.gov/nasa-brand-center/images-and-media/)
+    [/^LicenseRef-NASA-Media$/, {commercial: 1, attribution: 1}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],
@@ -256,6 +264,9 @@ export function toAsset(row, {keepCreated = false} = {}) {
         ...keepCreated && row.created ? {created: row.created} : {},
         ...keepCreated && row.id ? {id: row.id} : {},
     }
+    // a file's metadata.view from its default file's format, as the Worker writes it (one stored before FILE_VIEWS
+    // changed is replaced, not refused)
+    if (asset.kind === 'file' && files.length) asset.metadata = {...asset.metadata, view: fileView((files.find(f => f.is_default) ?? files[0]).format)}
     problems.push(...assetProblems(asset))
     return {id, asset, problems}
 }
@@ -347,7 +358,12 @@ export function assetProblems(a) {
         }
     }
     const files = a.files ?? []
-    if (files.length > 100) out.push('files: up to 100')
+    // an image sequence (metadata.frames) has a file per frame
+    const sequence = a.kind === 'image' && isObject(a.metadata?.frames)
+    if (files.length > (sequence ? FRAMES_MAX : 100)) out.push(`files: up to ${sequence ? FRAMES_MAX : 100}`)
+    // an image's and a file's formats, a sequence's frames (kind-files.mjs, as the Worker checks them)
+    const kindFiles = kindFilesProblem(a.kind, files, a.metadata)
+    if (kindFiles) out.push(kindFiles)
     for (const [i, f] of files.entries()) {
         if (!TOKEN.test(f.format ?? '')) out.push(`file ${i}: format ${f.format}`)
         if (f.variant !== undefined && !TOKEN.test(f.variant)) out.push(`file ${i}: variant ${f.variant}`)
@@ -358,9 +374,10 @@ export function assetProblems(a) {
     const defaults = files.filter(f => f.is_default)
     if (files.length && defaults.length !== 1) out.push(`${defaults.length} default files`)
     if (defaults[0] && defaults[0].url !== a.url) out.push(`the default file is not the url (${defaults[0].url})`)
-    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked
+    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked. Not the
+    // frames of a sequence: they are one image, its first frame the one a link gives
     const seen = new Map()
-    for (const f of files) {
+    for (const f of sequence ? [] : files) {
         if (!f.url) continue
         const k = [f.format, f.variant ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
         if (seen.has(k) && seen.get(k) !== f.url) out.push(`two files with the same format, variant, resolution and lod: ${seen.get(k)} and ${f.url}`)
@@ -403,10 +420,23 @@ export function fromTables(row, files, parts = []) {
 /* ---------- the API ---------- */
 
 /** The admin token: ADMIN_SERVICE_TOKEN from the environment or a .prod.vars / .dev.vars file. Never printed. */
-export function adminToken(tokenFile) {
+/**
+ * The admin token (ADMIN_SERVICE_TOKEN from the environment or --token-file); with `staff`, else a staff member's key
+ * (TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env, as cloud-upload reads it), which the cloud
+ * accepts for the catalog's own API (the writes, the purge). Not for the table API (selectAll, readAssets): a key gets
+ * 403 there, so the scripts that read or write the tables take the admin token only
+ */
+export function adminToken(tokenFile, {staff = false} = {}) {
     if (process.env.ADMIN_SERVICE_TOKEN) return process.env.ADMIN_SERVICE_TOKEN
-    if (!tokenFile) return undefined
-    return /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+    if (tokenFile) {
+        const admin = /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+        if (admin) return admin
+    }
+    if (!staff) return undefined
+    if (process.env.TP_CLOUD_KEY) return process.env.TP_CLOUD_KEY
+    const envFile = path.join(os.homedir(), '.config/threepipe-cloud/.env')
+    if (!fs.existsSync(envFile)) return undefined
+    return /^TP_CLOUD_KEY\s*=\s*(.+)$/m.exec(fs.readFileSync(envFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
 }
 
 async function call(url, init, what) {
@@ -447,8 +477,8 @@ export async function readAssets(api, token, where) {
     await Promise.all(Array.from({length: 8}, async() => {
         while (queue.length) {
             const r = queue.shift()
-            const path = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
-            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${path}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
+            const assetPath = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
+            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${assetPath}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
         }
     }))
     return rows.map(r => fromTables(r, read.get(r.key).files, read.get(r.key).parts ?? []))
@@ -492,21 +522,22 @@ export function withLinks(assets, links) {
 }
 /** The assets that have to be in one request (a cycle of links), by asset (withLinks) */
 const GROUP = new WeakMap()
-const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
+// the Worker's limits of one write (services/cloud/src/catalog.ts WRITE_MAX, STATEMENTS_MAX, FILES_PER_WRITE)
+const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100, BATCH_FILES = 4000
 
 /**
- * Requests of at most 100 assets and 800 statements each, in order; the assets of a cycle of links (withLinks) stay in
+ * Requests of at most 100 assets, 800 statements and 4,000 files each, in order; the assets of a cycle of links (withLinks) stay in
  * one request, and a cycle too big for one is an error before anything is written
  */
 export function writeBatches(assets) {
     const out = []
-    let cur = [], n = 0
+    let cur = [], n = 0, files = 0
     for (let i = 0; i < assets.length;) {
         const group = GROUP.get(assets[i]) ?? [assets[i]]
-        const s = group.reduce((t, a) => t + statementsOf(a), 0)
-        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
-        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS)) { out.push(cur); cur = []; n = 0 }
-        cur.push(...group); n += s
+        const s = group.reduce((t, a) => t + statementsOf(a), 0), f = group.reduce((t, a) => t + (a.files?.length ?? 0), 0)
+        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS || f > BATCH_FILES) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
+        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS || files + f > BATCH_FILES)) { out.push(cur); cur = []; n = 0; files = 0 }
+        cur.push(...group); n += s; files += f
         i += group.length
     }
     if (cur.length) out.push(cur)

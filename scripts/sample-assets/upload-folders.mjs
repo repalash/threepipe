@@ -27,12 +27,13 @@ const UPLOAD = path.join(import.meta.dirname, '../cloud-upload.mjs')
 const catalogFile = path.join(args.out, 'catalog.json')
 const catalog = fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8')) : {rows: []}
 
-// the a/ folders the rows use (their url and every file), each checked against its files on disk
+// the a/ folders the rows use (their url, every file, and a map set's maps: a material file names them in its own
+// folder), each checked against its files on disk
 const FOLDER = new RegExp(`^${FILES}/a/([0-9a-f]{${A_FOLDER_ID_HEX}})/`)
 const ids = new Set()
 for (const row of catalog.rows) {
     const files = JSON.parse(row.metadata ?? '{}').files ?? []
-    for (const url of [row.url, ...files.map(f => f.url)]) {
+    for (const url of [row.url, ...files.flatMap(f => [f.url, ...Object.values(f.map_urls ?? {})])]) {
         const m = url && FOLDER.exec(url)
         if (m) ids.add(m[1])
     }
@@ -73,7 +74,9 @@ if (!args['previews-only']) {
         if (++done % 50 === 0 || done === ids.size) console.log(`  ${done} of ${ids.size} folders`)
     }
 }
-if (!args['folders-only'] && fs.existsSync(previews)) {
+// an empty previews folder (nothing rendered yet: a/ folders first, for the render page to load): nothing to upload
+const anyPreview = fs.existsSync(previews) && fs.readdirSync(previews, {recursive: true}).some(f => fs.statSync(path.join(previews, String(f))).isFile())
+if (!args['folders-only'] && anyPreview) {
     // previews: thumbnails, videos, the sources' images and the parts' texture thumbnails; they can be redone
     console.log(upload(previews, 'p/samples/').split('\n').slice(-3).join('\n'))
 }
