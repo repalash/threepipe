@@ -8,6 +8,9 @@ const here = import.meta.dirname
 const COMMANDS = {
     'catalog': ['build-catalog.mjs', 'build catalog.json (and the copies of third-party files) from the sources and lists, locally'],
     'render': ['render-catalog.mjs', 'render each row\'s previews (stills, turntable videos), on a browser with a real GPU'],
+    'examples-list': ['examples-list.mjs', 'list the threepipe examples as page rows (lists/examples.json), and check their pages on threepipe.org'],
+    'render-examples': ['render-examples.mjs', 'render each example\'s still and video from its capture recipe, and write its row (catalog.json)'],
+    'examples-sheet': ['examples-sheet.mjs', 'a contact sheet of the examples\' previews (stills, video frames, what each render found), to look at'],
     'render-hdris': ['render-hdris.mjs', 'render environment previews as Poly Haven\'s look (panorama, four spheres), on a GPU browser'],
     'hdri-views': ['hdri-views.mjs', 'flat views of an HDRI from its pixels (panorama band, tiny planet, sky with the sun), no GPU'],
     'hevc-batch': ['hevc-batch.mjs', 'make the Safari videos (HEVC with alpha) of rendered assets on a Mac, in batches'],

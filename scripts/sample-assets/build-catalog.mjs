@@ -1425,6 +1425,8 @@ const markersOf = a => {
 async function* lists() {
     for (const listFile of fs.readdirSync(LISTS).filter(f => f.endsWith('.json') && (!args.list || f === args.list || f === args.list + '.json')).sort()) {
         const list = JSON.parse(fs.readFileSync(path.join(LISTS, listFile), 'utf8'))
+        // a list whose rows another script makes (`builder`: examples.json, by render-examples.mjs)
+        if (list.builder) continue
         for (const a of list.assets) {
             if (a.manifest) { // a catalog-shaped manifest published by another session or tool: its rows, as they are
                 yield* manifestRows(a, list)
