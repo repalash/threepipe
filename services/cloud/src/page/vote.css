@@ -1,0 +1,32 @@
+/* The voting page (/catalog/vote): on the shared look of /ui.css. Everything fits one screen, so a vote never needs a scroll. */
+.vote { display: flex; flex-direction: column; gap: 14px; height: 100vh; height: 100dvh; padding: 20px 24px 14px; box-sizing: border-box; min-width: 0; background: var(--canvas) }
+.vote header { text-align: center }
+.vote h1 { font-size: 20px; margin: 0 0 4px }
+.vote p { margin: 0 0 10px; color: var(--muted); font-size: 12px }
+.vote .kinds { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center }
+.vote .kinds button { box-shadow: none; color: var(--muted) }
+.vote .kinds button[aria-pressed="true"] { background: var(--selected); color: var(--fg) }
+.pair { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+.pick { position: relative; height: auto; min-width: 0; min-height: 0; padding: 0; border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); cursor: pointer }
+.pick:hover { background: var(--bg); box-shadow: 0 0 0 2px var(--accent) }
+.pick.on { box-shadow: 0 0 0 3px var(--accent) }
+.pick img, .pick video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.pick video { opacity: 0 }
+.pick.playing { background: #000 } /* the turntables' own background */
+.pick.playing video { opacity: 1 }
+.pick.playing img { opacity: 0 }
+.pick .key { position: absolute; left: 10px; bottom: 10px; padding: 2px 8px; border-radius: 6px; background: var(--field); color: var(--muted); font-size: 12px }
+.pair .empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--muted) }
+.pair .empty button { margin-top: 10px }
+.vote .acts { display: flex; gap: 8px; justify-content: center }
+.vote .acts button { height: 34px; padding: 0 16px; font-size: 12px }
+.vote footer { display: flex; justify-content: space-between; gap: 12px; min-height: 16px; color: var(--muted); font-size: 11px }
+.vote footer span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pair.wait .pick { opacity: .5; pointer-events: none }
+@media (max-width: 760px) {
+    .vote { height: calc(100dvh - 48px); padding: 12px; gap: 10px }
+    .vote p { display: none }
+    .pair { grid-template-columns: none; grid-template-rows: 1fr 1fr; gap: 10px }
+    .pick .key { display: none }
+    .vote .acts button { flex: 1; height: 44px }
+}

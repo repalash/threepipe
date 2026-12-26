@@ -138,6 +138,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `DELETE /api/v1/catalog/assets/<source>/<name>` | admin token, or a staff or admin key | removes the asset with its files, tags, parts and its links both ways, in one batch |
 | `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
 | `GET /api/v1/assets/<source>/<name>/<name>.<format>?variant&res&lod&version` | anyone, keys too | the same with the extension, for loaders. Another path under `<source>/<name>/` is a file next to the default one of a model, material or animation (a GLB's textures): a 302 into that file's folder, not counted |
+| `GET /api/v1/catalog/pair?kind=`, `POST /api/v1/catalog/votes` `{ticket, winner}` | anyone (votes: same origin) | two assets of a kind to compare → `{pair, ticket, voted}`; a vote on them: `a`, `b`, `bad` or `skip` → `{voted}` (below, How the catalog is ranked) |
+| `/catalog/vote` | anyone | which one of two looks better: the page that votes |
 | `POST /api/v1/catalog/events` | the /catalog page (same origin) | `{events: [{type, asset, place?, list?, position?}]}` → 204: what is seen, opened, downloaded, copied and shared (below, How assets are used) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
@@ -166,6 +168,7 @@ of the production catalog (5,897 assets, 2026-12-07; the parts and source querie
 | Query | Index |
 |---|---|
 | a list by name, with `kind` / `source` / neither (and each next page) | (`kind`, `status`, `name`, `key`) / (`source`, `status`, `name`, `key`) / (`status`, `name`, `key`), in order: a page stops after `limit` rows |
+| a list by rank (`order=best`), with `kind` / `source` / neither | the same three with `rank` in place of `name`, in order |
 | a list by created, with `kind` | (`kind`, `status`, `created`, `key`), in order |
 | by created with `source`, or by size or triangles | the index of the filters, then the matching rows sorted |
 | `tag`, `not_tag` | the list's index, each row checked against the tag's assets from (`tag`, `asset`) of `threepipe_asset_tags` |
@@ -203,6 +206,25 @@ The nightly run reads Analytics Engine with the secret `ANALYTICS_TOKEN`, an acc
 Analytics: Read. Without it the events are still written and nothing is added up. Set within three months of the first
 event, nothing is lost. Locally there is no Analytics Engine: `npm test` runs a stand-in (`test/analyticsServer.mjs`) and
 starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/scheduled`.
+
+## How the catalog is ranked
+
+`order=best` sorts by `threepipe_assets.rank`, against the other assets of a kind: 0 is an average one. A nightly run
+(`src/votes.ts` `scoreCatalog`, after the counts above; the model: `src/ranking.ts`) makes it of two scores:
+
+- **Looks**, from the votes on `/catalog/vote`: two assets that are alike, which one is better. A Bradley-Terry model, so the
+  order of the votes doesn't matter. An asset's score is what the votes say of its source, tags, triangles and size, plus
+  its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
+- **Useful**, from three months of use: how often those who saw it took it, against the average, and on how many sites it is.
+
+`rank` is looks plus half of useful. With no votes and no use every rank is 0.
+
+A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
+replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are
+`VOTES_DAILY` (`src/limits.ts`). `threepipe_asset_votes` keeps no IP: an anonymous voter is a keyed hash of the day and the IP.
+
+The run's log line (`catalog_scores`) has `accuracy` per kind: how often the model says the winner of votes kept out of it
+(one in ten), where 0.5 is a coin's. A rank that changed is written without touching the asset's `updated` date.
 
 ## Projects and reports
 

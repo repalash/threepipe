@@ -128,6 +128,10 @@ export const REPORTS_DAILY = {
     fileBytes: 20 * GB,
 }
 
+// ---- votes on the catalog's assets (src/votes.ts) ----
+/** Votes in 24 hours, by who votes: anonymous ones per IP address (a school or an office shares one). */
+export const VOTES_DAILY: Record<'staff' | 'user' | 'anon', number> = {staff: 5000, user: 1000, anon: 300}
+
 // ---- per user ----
 /** A user's row of user_limits (set by an admin): each one set replaces the role's limit. */
 export interface UserLimits {

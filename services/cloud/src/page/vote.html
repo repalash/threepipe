@@ -1,0 +1,36 @@
+<!-- The voting page of the catalog (/catalog/vote, src/catalogPage.ts): two assets, which one looks better. Its API: src/votes.ts.
+     Look: /ui.css and /catalog/vote.css. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which one looks better? · threepipe catalog</title>
+<meta name="description" content="Pick the better one of two 3D models, materials or environments, and help rank the threepipe catalog.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/catalog/vote.css">
+<script src="/ui.js" defer></script>
+<script src="/catalog/vote.js" defer></script>
+</head>
+<body>
+<div id="login" class="center" hidden></div>
+<div id="app" class="frame">
+  <nav id="side"></nav>
+  <main class="vote">
+    <header>
+      <h1>Which one looks better?</h1>
+      <p>Judge the look: shape, materials, detail. Your votes decide what the catalog shows first.</p>
+      <div class="kinds" id="kinds" role="group" aria-label="What to compare"></div>
+    </header>
+    <div class="pair" id="pair" aria-live="polite"></div>
+    <div class="acts" id="acts">
+      <button type="button" data-vote="bad" title="Both are bad (down arrow)">Both bad</button>
+      <button type="button" data-vote="skip" title="Can't compare (space)">Can't compare</button>
+    </div>
+    <footer><span id="count"></span><span id="last"></span></footer>
+  </main>
+  <aside id="panel"></aside>
+</div>
+</body>
+</html>
