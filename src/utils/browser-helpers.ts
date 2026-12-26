@@ -5,7 +5,7 @@ export type {Serializer} from 'ts-browser-helpers'
 
 export {PointerDragHelper} from 'ts-browser-helpers'
 export {JSUndoManager} from 'ts-browser-helpers'
-export type {JSUndoManagerCommand2, JSUndoManagerCommand, JSUndoManagerOptions, JSUndoManagerCommand1} from 'ts-browser-helpers'
+export type {JSUndoManagerCommand2, JSUndoManagerCommand, JSUndoManagerOptions, JSUndoManagerCommand1, JSUndoManagerChangeEvent} from 'ts-browser-helpers'
 export {Damper} from 'ts-browser-helpers'
 export {SimpleEventDispatcher} from 'ts-browser-helpers'
 
@@ -30,7 +30,7 @@ export {pathJoin, getUrlQueryParam, setUrlQueryParam, remoteWorkerURL} from 'ts-
 export {css, glsl, html, svgUrl} from 'ts-browser-helpers'
 export {Serialization} from 'ts-browser-helpers'
 export {FnCaller} from 'ts-browser-helpers'
-export {windowDialogWrapper, type IDialogWrapper, type IDialogToastOptions, type IDialogToastAction, type DialogToastKind} from 'ts-browser-helpers'
+export {windowDialogWrapper, type IDialogWrapper, type IDialogToast, type IDialogToastOptions, type IDialogToastAction, type DialogToastKind} from 'ts-browser-helpers'
 export {htmlDialogWrapper} from 'ts-browser-helpers'
 export {equalsPrimitive, copyPrimitive, clonePrimitive, type PrimitiveValObject, type PrimitiveVal} from 'ts-browser-helpers'
 export {recordUndoCommand, setValueUndoCommand} from 'ts-browser-helpers'
