@@ -18,8 +18,8 @@
 .homepage .menu {display:none}
 /* touch: header links and buttons at least 40 px to tap (they were 20 px tall text) */
 @media (pointer:coarse) {
-    .homepage header nav a,.homepage .menu,.homepage .github {display:inline-flex;align-items:center;justify-content:center;min-height:40px}
-    .homepage .menu,.homepage .github {min-width:40px}
+    .homepage header nav a,.homepage .github {display:inline-flex;align-items:center;justify-content:center;min-height:40px}
+    .homepage .menu,.homepage .github {min-width:40px;min-height:40px} /* the menu keeps its display: phones only */
 }
 .homepage .primary {display:inline-block;background:#fff4e6;color:#16110c;font-weight:550;padding:.68em 1.22em;border-radius:.5em}
 .homepage header .primary {padding:.54em 1em}
