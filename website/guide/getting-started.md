@@ -61,7 +61,7 @@ await viewer.load(
 
 </DocScene>
 
-[Open in playground](https://threepipe.org/examples/#studio-lamp/) · [Browse sample assets](./asset-catalog.md) · [Viewer API](./viewer-api.md)
+[Open in playground](/examples/#studio-lamp/){target="_self"} · [Browse sample assets](./asset-catalog.md) · [Viewer API](./viewer-api.md)
 
 ## What you need
 

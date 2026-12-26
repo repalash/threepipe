@@ -186,9 +186,9 @@ async function copy(event) {
       <header>
         <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">threepipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
-          <a href="/guide/introduction.html">Docs</a>
-          <a href="https://threepipe.org/examples/">Examples</a>
-          <a href="https://threepipe.org/docs/">API</a>
+          <a href="/guide/getting-started.html">Docs</a>
+          <a href="/examples/" target="_self">Examples</a>
+          <a href="/docs/" target="_self">API</a>
           <a href="https://cloud.threepipe.org/catalog">Catalog</a>
           <a href="https://cloud.threepipe.org/drive">Cloud</a>
           <a href="https://editor.threepipe.org/">Editor<i class="out" aria-hidden="true"></i></a>
@@ -325,7 +325,7 @@ async function copy(event) {
       </main>
       <footer>
         <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">threepipe</a>
-        <a href="https://threepipe.org/docs/">API Reference</a>
+        <a href="/docs/" target="_self">API Reference</a>
         <a href="/guide/core-plugins.html">Plugins</a>
         <a href="https://3dviewer.xyz/">3D Viewer<i class="out" aria-hidden="true"></i></a>
         <a href="https://github.com/repalash/threepipe">GitHub<i class="out" aria-hidden="true"></i></a>

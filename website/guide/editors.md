@@ -8,6 +8,10 @@ next:
     link: './features'
 ---
 
+<script setup>
+import {editorShot, editorUrl, shots, tweakpaneEditorUrl} from '../.vitepress/theme/home/assets.js'
+</script>
+
 # Editors in threepipe
 
 Choose an editor for the task. Both read the viewer and plugin `uiConfig`, so the controls follow the plugins you install.
@@ -16,17 +20,17 @@ Choose an editor for the task. Both read the viewer and plugin `uiConfig`, so th
 
 Open the coupe and drag to see it from the side. In **Viewer**, change **Environment Rotation**. Watch the strip of light move from the hood to the door while the car stays still.
 
-[![Silver coupe and render controls in the Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr)
+<p><a :href="tweakpaneEditorUrl('coupe')" target="_self"><img :src="shots + 'tweakpane.webp'" alt="Silver coupe and render controls in the Tweakpane Editor"></a></p>
 
-[Open the coupe](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr) · [Add Tweakpane to your viewer](https://threepipe.org/examples/#tweakpane-editor/)
+<p><a :href="tweakpaneEditorUrl('coupe')" target="_self">Open the coupe</a> · <a href="/examples/#tweakpane-editor/" target="_self">Add Tweakpane to your viewer</a></p>
 
 ## threepipe Editor
 
 For a complete scene, use the [threepipe Editor](https://editor.threepipe.org/). The scene tree and property panels let you move between objects, materials, lights and cameras.
 
-[![Studio lamp in the standalone threepipe Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb)
+<p><a :href="editorUrl('lamp')"><img :src="editorShot" alt="Studio lamp in the standalone threepipe Editor"></a></p>
 
-1. Drop in a GLB or [start with the studio lamp](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb).
+1. Drop in a GLB or <a :href="editorUrl('lamp')">start with the studio lamp</a>.
 2. Set the lighting, choose a camera view and adjust the post-processing plugins.
 3. Export a GLB with the scene settings. Load it into a viewer with the same plugins to restore the setup.
 

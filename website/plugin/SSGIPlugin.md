@@ -19,7 +19,7 @@ Slide to compare indirect light and contact shadows. Drag to orbit.
 
 <DocScene asset="courtyard" />
 
-[Open the Sponza example](https://threepipe.org/examples/#ssgi-plugin/) · [API reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
+[Open the Sponza example](/examples/#ssgi-plugin/){target="_self"} · [API reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
 
 Watch the underside of the steps and the patch of floor beside the red wall. The lights and shadows stay the same on both sides. SSGI samples the visible scene to estimate how much light bounces onto nearby surfaces and how much the surrounding geometry blocks.
 

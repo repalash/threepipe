@@ -15,8 +15,9 @@ export default defineConfig({
     // https://vitepress.dev/reference/default-theme-config
     nav: [
       { text: 'Docs', link: '/guide/getting-started', activeMatch: '^/(guide|plugin|package|notes)/' },
-      { text: 'Examples', link: 'https://threepipe.org/examples/' },
-      { text: 'API', link: 'https://threepipe.org/docs/' },
+      // the examples and the API reference are built beside the site (scripts/build-site.sh): same origin, not the SPA
+      { text: 'Examples', link: '/examples/', target: '_self' },
+      { text: 'API', link: '/docs/', target: '_self' },
       { text: 'Catalog', link: 'https://cloud.threepipe.org/catalog' },
       { text: 'Cloud', link: 'https://cloud.threepipe.org/drive' },
       { text: 'Editor', link: 'https://editor.threepipe.org/' }
