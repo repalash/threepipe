@@ -19,7 +19,7 @@ include the coupe with cabin, lamps and window glass, and the rebuilt olive tree
   A damped impulse moves the crown. The pot and gravel stay still.
 - Copper roughness affects the hammered surface independently of the milled base.
 
-The viewer loads a matched pair of ThreePipe and WebGI builds from [99e385cb6](https://github.com/repalash/threepipe/commit/99e385cb603c95d145e6bdee0821e799f7a0d60a).
+The viewer loads a matched pair of threepipe and WebGI builds from [99e385cb6](https://github.com/repalash/threepipe/commit/99e385cb603c95d145e6bdee0821e799f7a0d60a).
 Use `npm run build` and `npm run build --workspace=@threepipe/webgi-plugins` at the same revision.
 The [Cloud build](https://files.threepipe.org/a/3c497133749b7158/source.txt) contains each package's UMD index.js, dependencies.txt and license in core/ and webgi/ respectively. Update the folder in load-scripts.js as a pair.
 
@@ -36,7 +36,7 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   background images, as are the [coupe studio](https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp),
   [copper studio](https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp) and
   [lamp studio](https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp). Their scenery is static. The foreground
-  meshes, material highlights and ground reflections are rendered by ThreePipe.
+  meshes, material highlights and ground reflections are rendered by threepipe.
 - [`courtyard.glb`](https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb) is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)
   by Rob Tuytel, [CC0](https://polyhaven.com/license). The GLB contains four `KHR_lights_punctual` spots, two wall washers, a tree uplight

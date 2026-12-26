@@ -2,7 +2,7 @@ import {defineConfig} from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "ThreePipe",
+  title: "threepipe",
   appearance: {initialValue: 'dark'},
   description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
   sitemap: {
@@ -26,9 +26,9 @@ export default defineConfig({
       {
         text: 'Introduction', collapsed: false,
         items: [
-          {text: 'What is Threepipe?', link: 'guide/introduction'},
+          {text: 'What is threepipe?', link: 'guide/introduction'},
           {text: 'Getting Started', link: 'guide/getting-started'},
-          {text: 'Threepipe Editors', link: 'guide/editors'},
+          {text: 'threepipe Editors', link: 'guide/editors'},
           {text: 'Features', link: 'guide/features'},
           {text: 'Viewer API', link: 'guide/viewer-api'},
           {text: 'Core Plugins', link: 'guide/core-plugins'},

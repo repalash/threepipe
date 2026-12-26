@@ -13,7 +13,7 @@ const viewpoints = {
     coupe: [0.8, 0.061, 1],
 }
 
-// The same ThreePipe + WebGI build used by the live examples in the plugin docs.
+// The same threepipe + WebGI build used by the live examples in the plugin docs.
 export async function createViewer(canvas, {editor = false} = {}) {
     await loadThreepipeWebgi()
     const {ThreeViewer, DirectionalLight2, HemisphereLight2, GBufferPlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe

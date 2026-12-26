@@ -340,7 +340,7 @@ function showCode(open) {
     if (open) edit(selected)
 }
 function title(item) {
-    document.title = item.label + ' · ThreePipe'
+    document.title = item.label + ' · threepipe'
     $('#title').textContent = item.label
     iframe.title = item.label
     $('#standalone').hidden = !!item.custom
@@ -363,7 +363,7 @@ function route() {
         editing = null
         iframe.removeAttribute('srcdoc')
         iframe.removeAttribute('src')
-        document.title = 'ThreePipe Examples'
+        document.title = 'threepipe Examples'
         input.value = new URLSearchParams(location.search).get('q') || ''
         render()
         gallery.scrollTop = scroll

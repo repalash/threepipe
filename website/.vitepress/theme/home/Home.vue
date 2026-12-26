@@ -180,7 +180,7 @@ async function copy(event) {
   <div id="top" class="homepage" @keydown.esc="menu = false">
     <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
       <header>
-        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
+        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">threepipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
           <a href="/guide/introduction.html">Docs</a>
           <a href="https://threepipe.org/examples/">Examples</a>
@@ -284,14 +284,14 @@ async function copy(event) {
 
         <Tools id="photo" v-model:zoom="zoom" :selected="selected" :name="assets[selected]" :ready="ready" :app="app"
                :active="shooting" :failed="status === 'error'" :poster="preview" @dock="dock = $event" @activate="shooting = true"/>
-        <section class="products" aria-label="Explore ThreePipe">
+        <section class="products" aria-label="Explore threepipe">
           <a :href="'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl('lamp'))">
-            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/f9f398a3386c8910/editor.webp" alt="Studio lamp in the ThreePipe Editor"></div>
+            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/f9f398a3386c8910/editor.webp" alt="Studio lamp in the threepipe Editor"></div>
             <h2>3D Editor<i class="out" aria-hidden="true"></i></h2>
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp" alt="The ThreePipe Cloud asset catalog"></div>
+            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" src="https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp" alt="The threepipe Cloud asset catalog"></div>
             <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
             <p>Find models, environments and materials with licenses and credits.</p>
           </a>
@@ -319,7 +319,7 @@ async function copy(event) {
         </section>
       </main>
       <footer>
-        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">ThreePipe</a>
+        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">threepipe</a>
         <a href="https://threepipe.org/docs/">API Reference</a>
         <a href="/guide/core-plugins.html">Plugins</a>
         <a href="https://3dviewer.xyz/">3D Viewer<i class="out" aria-hidden="true"></i></a>

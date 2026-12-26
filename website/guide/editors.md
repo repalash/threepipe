@@ -8,7 +8,7 @@ next:
     link: './features'
 ---
 
-# Editors in ThreePipe
+# Editors in threepipe
 
 Choose an editor for the task. Both read the viewer and plugin `uiConfig`, so the controls follow the plugins you install.
 
@@ -20,11 +20,11 @@ Open the coupe and drag to see it from the side. In **Viewer**, change **Environ
 
 [Open the coupe](https://threepipe.org/examples/tweakpane-editor/?m=https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb&env=https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr) · [Add Tweakpane to your viewer](https://threepipe.org/examples/#tweakpane-editor/)
 
-## ThreePipe Editor
+## threepipe Editor
 
-For a complete scene, use the [ThreePipe Editor](https://editor.threepipe.org/). The scene tree and property panels let you move between objects, materials, lights and cameras.
+For a complete scene, use the [threepipe Editor](https://editor.threepipe.org/). The scene tree and property panels let you move between objects, materials, lights and cameras.
 
-[![Studio lamp in the standalone ThreePipe Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb)
+[![Studio lamp in the standalone threepipe Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb)
 
 1. Drop in a GLB or [start with the studio lamp](https://editor.threepipe.org/?m=https://files.threepipe.org/a/db7d18dc4fac0e5a/lamp.glb).
 2. Set the lighting, choose a camera view and adjust the post-processing plugins.

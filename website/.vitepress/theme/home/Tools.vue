@@ -56,7 +56,7 @@ async function expose() {
     </div>
     <div class="equipment">
       <div class="camera">
-        <div class="cap" aria-hidden="true"><b>ThreePipe</b><i></i><span>TP–01</span></div>
+        <div class="cap" aria-hidden="true"><b>threepipe</b><i></i><span>TP–01</span></div>
         <div ref="screen" class="finder" :style="{background: studios[selected].backdrop}" @pointerdown="!active && ready && emit('activate')">
           <img v-if="!active" :src="poster" :alt="name" loading="lazy">
           <span class="reticle" aria-hidden="true"></span>

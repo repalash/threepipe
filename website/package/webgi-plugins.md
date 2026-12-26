@@ -16,7 +16,7 @@ pageClass: webgi-plugins-page
 
 # @threepipe/webgi-plugins
 
-WebGI adds global illumination, reflections and post-processing to a [ThreePipe viewer](../guide/introduction). Rotate the watch and toggle reflections to see which highlights move with the camera.
+WebGI adds global illumination, reflections and post-processing to a [threepipe viewer](../guide/introduction). Rotate the watch and toggle reflections to see which highlights move with the camera.
 
 [Compare effects](#basic-rendering) · [Tune global illumination](../plugin/SSGIPlugin.md) · [Install WebGI](#quickstart)
 

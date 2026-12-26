@@ -19,7 +19,7 @@
     "entryPoints": [
         "src/index.ts"
     ],
-    "name": "ThreePipe",
+    "name": "threepipe",
     "customCss": "scripts/typedoc/api.css",
     "customJs": "scripts/typedoc/api.js",
     "navigationLinks": {

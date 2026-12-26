@@ -78,7 +78,7 @@ function start() {
     <div class="headings">
       <div :inert="!!phase">
       <h1>3D for the web.<br><span>In real time.</span></h1>
-      <p>ThreePipe is an open-source toolkit for three.js. Explore real-time lighting with <a href="/package/webgi-plugins.html">WebGI</a>.</p>
+      <p>threepipe is an open-source toolkit for three.js. Explore real-time lighting with <a href="/package/webgi-plugins.html">WebGI</a>.</p>
       </div>
       <div :inert="!phase">
       <small role="status">{{ running ? 'Testing · ' + phase : 'Benchmark complete' }}</small>
