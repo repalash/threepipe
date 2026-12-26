@@ -929,35 +929,12 @@ async function makeViewer(a, token, stage) {
     if (a.format === 'acgzip' || a.format === 'phmatgltf' || extraModel) extra = extra || await import('@threepipe/plugins-extra-importers')
     if (token !== stageToken) return false
     const T = tp
-    if (!viewer) {
-        const canvas = document.createElement('canvas')
-        // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
-        viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
-        // the decoders from this Worker (the import map), not their CDN defaults
-        T.DRACOLoader2.DRACO_LIBRARY_PATH = import.meta.resolve('@samples/draco/')
-        T.KTX2LoadPlugin.TRANSCODER_LIBRARY_PATH = import.meta.resolve('@samples/basis/')
-        T.GLTFMeshOptDecodePlugin.DECODER_URL = import.meta.resolve('@samples/meshopt-decoder')
-        viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin])
-        viewer.scene.backgroundColor = null
-        studio.setupCatalogEffects(viewer)
-        // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
-        // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it. Always,
-        // not only when the catalog says a file is meshopt-compressed: a file can be without saying so (25 KB, kept a year)
-        const v = viewer
-        await meshoptDecoder()
-        v.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
-        // the open asset's download, on its stage's bar
-        v.assetManager.importer.addEventListener('importFile', e => {
-            const bar = el('progress')
-            if (bar && e.state === 'downloading' && e.progress != null) bar.style.width = Math.round(e.progress * 100) + '%'
-        })
-        // what every asset starts from: resetViewer puts it back
-        viewerBase = baselineOf(v)
-        if (token !== stageToken) return false
-    } else {
-        await viewerReset
-        if (token !== stageToken) return false
-    }
+    // made once, and shared: a switch of asset while it is being made waits for it (parkViewer, resetViewer)
+    viewerReady ??= createViewer(T)
+    const v = await viewerReady
+    if (!v || v !== viewer) return false // disposed meanwhile (the panel closed)
+    await viewerReset
+    if (token !== stageToken || v !== viewer) return false
     viewer.canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
     stage.appendChild(viewer.canvas)
     viewer.enabled = true
@@ -975,7 +952,34 @@ async function makeViewer(a, token, stage) {
     if (clips) { clips.autoplayOnLoadForce = !playList(a).length; clips.loopAnimations = true }
     return true
 }
-let viewerBase = null, viewerReset = null
+let viewerBase = null, viewerReset = null, viewerReady = null
+/** The viewer with the catalog's plugins and effects, and its baseline (baselineOf); null when disposed while made */
+async function createViewer(T) {
+    const canvas = document.createElement('canvas')
+    // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
+    const v = viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
+    // the decoders from this Worker (the import map), not their CDN defaults
+    T.DRACOLoader2.DRACO_LIBRARY_PATH = import.meta.resolve('@samples/draco/')
+    T.KTX2LoadPlugin.TRANSCODER_LIBRARY_PATH = import.meta.resolve('@samples/basis/')
+    T.GLTFMeshOptDecodePlugin.DECODER_URL = import.meta.resolve('@samples/meshopt-decoder')
+    v.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin])
+    v.scene.backgroundColor = null
+    studio.setupCatalogEffects(v)
+    // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
+    // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it. Always,
+    // not only when the catalog says a file is meshopt-compressed: a file can be without saying so (25 KB, kept a year)
+    await meshoptDecoder()
+    if (viewer !== v) return null
+    v.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
+    // the open asset's download, on its stage's bar
+    v.assetManager.importer.addEventListener('importFile', e => {
+        const bar = el('progress')
+        if (bar && e.state === 'downloading' && e.progress != null) bar.style.width = Math.round(e.progress * 100) + '%'
+    })
+    // what every asset starts from: resetViewer puts it back
+    viewerBase = baselineOf(v)
+    return v
+}
 /** The scene's settings a saved file's config can change (RootScene's serialized ones, besides its maps and objects) */
 const SCENE_SETTINGS = ['backgroundColor', 'backgroundIntensity', 'backgroundBlurriness', 'backgroundTonemap', 'environmentIntensity',
     'environmentRotation', 'backgroundRotation', 'fixedEnvMapDirection']
@@ -1026,10 +1030,19 @@ async function resetViewer(v, base) {
  * viewer.load for the open asset (token): imported first, added to the scene only while it is still the open one. The
  * viewer is reused, so a download of an asset closed meanwhile must not add its model to the next one's scene
  */
+const loading = new Map() // url → loads of it in flight
 async function loadFor(token, url, options) {
     // every result, as viewer.load (AssetManager.addAsset): a zip can hold several models, and all of them are added
-    const v = viewer, imported = await v.assetManager.importer.import(url, options)
-    if (token !== stageToken || v !== viewer || !imported) return undefined
+    const v = viewer
+    loading.set(url, (loading.get(url) || 0) + 1)
+    let imported
+    try { imported = await v.assetManager.importer.import(url, options) } finally { loading.set(url, loading.get(url) - 1) }
+    if (token !== stageToken || v !== viewer || !imported) {
+        // never added, so no scene clear frees it: dispose it (which also drops the importer's cached copy), unless
+        // the asset was opened again and a load of the same file shares these results
+        if (!loading.get(url)) for (const r of [imported].flat()) if (r && !r.isTexture && r.parent == null) r.dispose?.()
+        return undefined
+    }
     return (await v.assetManager.loadImported(imported, options))?.[0]
 }
 /** viewer.setEnvironmentMap for the open asset: the map is set only while it is still the open one (see loadFor) */
@@ -1050,7 +1063,9 @@ function parkViewer() {
     const v = viewer
     v.enabled = false
     v.canvas.remove()
-    viewerReset = resetViewer(v, viewerBase).catch(e => { console.error(e); if (viewer === v) closeViewerOnly() })
+    // still being made: reset once it is (it has its baseline then)
+    viewerReset = Promise.resolve(viewerReady).then(made => made === v && resetViewer(v, viewerBase))
+        .catch(e => { console.error(e); if (viewer === v) closeViewerOnly() })
 }
 /** The meshopt decoder, imported once (from the import map) and ready: GLTFMeshOptDecodePlugin uses window.MeshoptDecoder */
 async function meshoptDecoder() {
@@ -1715,7 +1730,7 @@ function materialBar() {
 }
 /** Disposes the viewer: a failed view, or the panel closed */
 function closeViewerOnly() {
-    if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null; viewerBase = viewerReset = null }
+    if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null; viewerBase = viewerReset = viewerReady = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
 /** Ends the open asset's view; the viewer stays for the next one (parkViewer) */
