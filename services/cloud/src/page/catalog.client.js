@@ -1531,13 +1531,14 @@ async function startPage(a, token, stage) {
  *   parent.postMessage({threepipe: 'game', type: 'choice', shown: ['<source>/<name>', …], picked: '<source>/<name>'}, '*')
  */
 let play = null
-const PLAY_MIN = 60, ASK_AFTER = 30
+// seconds; a game left open for longer than an hour says no more (however often the tab is left in between)
+const PLAY_MIN = 60, ASK_AFTER = 30, PLAY_MAX = 3600
 /** A play is a minute, or a round the game says has ended; less is leaving it: one or the other */
 const played = p => p.seconds >= PLAY_MIN || p.seconds > 0 && p.rounds > 0
 function startPlay(a, frame) {
     endPlay()
     play = {id: a.r.source + '/' + a.r.name, label: a.r.label, frame, seconds: 0, sent: 0, said: null, rounds: 0}
-    play.timer = setInterval(() => { if (!document.hidden && (play.said ?? document.activeElement === frame)) play.seconds++ }, 1000)
+    play.timer = setInterval(() => { if (play.seconds < PLAY_MAX && !document.hidden && (play.said ?? document.activeElement === frame)) play.seconds++ }, 1000)
 }
 /** Reports the seconds played since the last time: when the tab is left (it may not come back) and at the end */
 function reportPlay() {
