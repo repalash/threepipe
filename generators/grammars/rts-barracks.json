@@ -162,8 +162,10 @@
    "bevel": 0.06,
    "segments": 2,
    "lift": 0.25,
-   "eave": 1.6,
-   "variants": 1
+   "eave": 2.2,
+   "variants": 1,
+   "binding": 3,
+   "bindingZone": 0.2
   },
   "Turf": {
    "gen": "thatch",
@@ -176,8 +178,10 @@
    "bevel": 0.05,
    "segments": 1,
    "lift": 0.12,
-   "eave": 1.4,
-   "variants": 1
+   "eave": 2.2,
+   "variants": 1,
+   "binding": 3,
+   "bindingZone": 0.2
   },
   "Tiles": {
    "gen": "tiles",

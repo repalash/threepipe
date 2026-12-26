@@ -328,21 +328,22 @@ Opening(ww, s) --> when(max(s == 1, s == 2 && rand() > Wear * 0.7)): Split(X) { 
                  | else: Split(X) { ~1: NIL | ww: Window | ~1: NIL }
 Opening_1(ww, s) --> Split(Z) { 0.03: Glass | ~1: Shutter }
 Window     --> FrameWin
-FramePane  --> Split(Z) { 0.02: Glass | 0.03: NIL | ~1: Window_1 }
+// (the glass deep in its reveal: the lights and the sill stand well in front of it)
+FramePane  --> Split(Z) { 0.02: Glass | min(0.09, scope.z * 0.45): NIL | ~1: Window_1 }
 WinFrameOf --> Window_1
 // A cased window on a solid wall: a stone or timber surround standing off the wall (jambs, a head), a sill that
 // sticks out, and in its reveal the glass set back behind mullions and a transom (a four- or six-light casement)
 CasedWin(w)  --> Split(X) { 0.09: Casing(w) | ~1: CasedMid(w) | 0.09: Casing(w) }
 CasedMid(w)  --> Split(Y) { 0.08: CasedSill(w) | ~1: CasedCore | 0.06: Casing(w) }
-CasedCore    --> Split(Z) { 0.02: Glass | 0.05: NIL | 0.05: WinFrameOf | ~1: NIL }
-CasedSill(w) --> Translate(-0.08, 0, 0) Size(scope.x + 0.16, scope.y, scope.z + 0.06) Sill(w)
+CasedCore    --> Split(Z) { 0.02: Glass | min(0.1, scope.z * 0.4): NIL | min(0.05, scope.z * 0.25): WinFrameOf | ~1: NIL }
+CasedSill(w) --> Translate(-0.09, -0.02, 0) Size(scope.x + 0.18, scope.y + 0.02, scope.z + 0.1) Sill(w)
 Casing(w)    --> when(w >= 2): Mat("Ashlar") I("Casing")
                | else: Mat("Timber") I("Casing")
 Sill(w)      --> when(w >= 2): Mat("Ashlar") I("Sill")
                | else: Mat("Timber") I("Sill")
 // a framed wall's window: its glass set back behind the lights, a timber sill under it
-FrameWin     --> Split(Y) { 0.07: FrameSill | ~1: FramePane }
-FrameSill    --> Translate(-0.06, 0, 0) Size(scope.x + 0.12, scope.y, scope.z + 0.05) Mat("Timber") I("Sill")
+FrameWin     --> Split(Y) { 0.08: FrameSill | ~1: FramePane }
+FrameSill    --> Translate(-0.08, -0.02, 0) Size(scope.x + 0.16, scope.y + 0.02, scope.z + 0.09) Mat("Timber") I("Sill")
 
 // (the Guild Age glazes them: leaded lights)
 Window_1 --> when(Age >= 2): Mat("Timber") I("WinLights")

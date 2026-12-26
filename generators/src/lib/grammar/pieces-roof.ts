@@ -98,6 +98,10 @@ export interface ThatchParams {
     lift: number
     /** the eave's layer, thicker by this factor (its round nose) */
     eave: number
+    /** liggers: rods binding the thatch across the slope near the ridge (a bound top, as a thatcher pins it), how many */
+    binding?: number
+    /** how far down from the ridge the liggers go (a fraction of the slope) */
+    bindingZone?: number
     /** the waver's wavelength along the eave */
     wave: number
     bevel: number
@@ -156,5 +160,15 @@ export function thatch(size: V3, p: ThatchParams, seed: number, shape?: PieceSha
         })
     })
     b.addBox([-sx / 2, -sy / 2, zb], [sx / 2, sy / 2, zf - lift - t], {grain: 1})
+    // the liggers: round rods lying on the top layers across the slope (in the lift's room over the surface, inside
+    // the piece's depth), evenly down the bound zone under the ridge, a little short of the ends
+    const n = Math.max(0, Math.round(p.binding ?? 0))
+    if (n) {
+        const zone = Math.min(Math.max(p.bindingZone ?? 0.22, 0.05), 0.9) * sy, r = Math.min(0.026, Math.max(lift * 0.5, 0.012))
+        for (let k = 0; k < n; k++) {
+            const y = sy / 2 - zone * (k + 0.6) / n
+            b.addBox([-sx / 2 + 0.04, y - r, zf - 2 * r], [sx / 2 - 0.04, y + r, zf], {radius: r * 0.95, segments: 2, grain: 1})
+        }
+    }
     return b.finish()
 }

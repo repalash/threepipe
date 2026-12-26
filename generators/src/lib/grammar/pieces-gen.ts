@@ -68,6 +68,7 @@ export const PIECE_GENERATORS = {
     thatch: {build: thatch, depth: 0.38, params: {
         layer: num(0.4, 0.02, 5), length: num(0.9, 0.02, 10), thickness: num(0.16, 0.005, 2), ragged: num(0.12, 0, 2),
         lift: num(0.3, 0, 1), eave: num(1.5, 1, 3), wave: num(1, 0.05, 20), bevel: num(0.07, 0, 1), segments: int(3, 1, 8),
+        binding: int(0, 0, 8), bindingZone: num(0.22, 0.05, 0.9),
     }},
     frame: {build: frame, depth: 0.18, params: {
         post: num(0.16, 0.01, 5), beam: num(0.15, 0.01, 5), spacing: num(1.2, 0.05, 50), rails: int(1, 0, 16),

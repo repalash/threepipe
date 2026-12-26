@@ -186,9 +186,11 @@
    "wave": 4,
    "bevel": 0.08,
    "lift": 0.25,
-   "eave": 1.6,
+   "eave": 2.2,
    "variants": 2,
-   "segments": 2
+   "segments": 2,
+   "binding": 3,
+   "bindingZone": 0.2
   },
   "Turf": {
    "gen": "thatch",
@@ -200,9 +202,11 @@
    "wave": 4,
    "bevel": 0.065,
    "lift": 0.12,
-   "eave": 1.4,
+   "eave": 2.2,
    "variants": 2,
-   "segments": 2
+   "segments": 2,
+   "binding": 3,
+   "bindingZone": 0.2
   },
   "Shingles": {
    "gen": "tiles",

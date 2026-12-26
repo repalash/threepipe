@@ -171,8 +171,10 @@
    "bevel": 0.07,
    "segments": 2,
    "lift": 0.25,
-   "eave": 1.6,
-   "variants": 2
+   "eave": 2.2,
+   "variants": 2,
+   "binding": 3,
+   "bindingZone": 0.2
   },
   "Tiles": {
    "gen": "tiles",
@@ -209,8 +211,10 @@
    "bevel": 0.06,
    "segments": 2,
    "lift": 0.12,
-   "eave": 1.4,
-   "variants": 2
+   "eave": 2.2,
+   "variants": 2,
+   "binding": 3,
+   "bindingZone": 0.2
   },
   "WallCut": {
    "gen": "stones",
