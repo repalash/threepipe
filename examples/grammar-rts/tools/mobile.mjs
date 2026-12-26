@@ -153,7 +153,9 @@ if (spot) {
         setTimeout(step, 30)
     }), pts)
 }
-check(await page.waitForFunction(n => [...window.__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm').length > n, farms0, {timeout: 30000}).then(() => true, () => false), 'one finger drew a field')
+const drew = await page.waitForFunction(n => [...window.__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm').length > n, farms0, {timeout: 30000}).then(() => true, () => false)
+if (!drew) log('   field: spot', JSON.stringify(spot), 'placing', await ev(() => JSON.stringify(window.__game.input.placing)), 'tip', await ev(() => document.getElementById('gc-drawtip')?.textContent ?? ''))
+check(drew, 'one finger drew a field')
 await wait(1500)
 await shot('field')
 // ── Deselecting: the Deselect button, a two-finger tap, a tap on the selected one again
