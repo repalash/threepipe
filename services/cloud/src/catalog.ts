@@ -63,13 +63,15 @@ const PART = ['asset', 'kind', 'name', 'role', 'width', 'height', 'thumb_url', '
 const JSON_COLUMNS = new Set(['authors', 'tags', 'files_main', 'metadata', 'map_urls'])
 
 /**
- * The sort orders: the SQL value and its direction. A missing size or triangle count sorts last either way. `name` and
- * `created` read an index in order; size and triangles sort the rows the filters give.
+ * The sort orders: the SQL value and its direction. A missing size or triangle count sorts last either way. `name`,
+ * `created` and `best` read an index in order; size and triangles sort the rows the filters give.
  */
 const ORDERS: Record<string, {expr: string, desc: boolean}> = {
     'name': {expr: 'name', desc: false}, '-name': {expr: 'name', desc: true},
     'created': {expr: 'created', desc: false}, '-created': {expr: 'created', desc: true},
     'size': {expr: 'IFNULL(size, 9007199254740991)', desc: false}, '-size': {expr: 'IFNULL(size, -1)', desc: true},
+    // the rank of the nightly run (src/votes.ts), best first: it has one direction
+    'best': {expr: 'rank', desc: true},
     'triangles': {expr: 'IFNULL(triangles, 9007199254740991)', desc: false}, '-triangles': {expr: 'IFNULL(triangles, -1)', desc: true},
 }
 
@@ -591,6 +593,8 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             db.prepare('DELETE FROM threepipe_asset_tags WHERE asset = ?').bind(key),
             db.prepare('DELETE FROM threepipe_asset_parts WHERE asset = ?').bind(key),
             db.prepare('DELETE FROM threepipe_asset_links WHERE from_asset = ? OR to_asset = ?').bind(key, key),
+            // its votes and use stay: they are history, and count again if it comes back
+            db.prepare('DELETE FROM threepipe_asset_scores WHERE asset = ?').bind(key),
         ])
         if (!asset.meta.changes) throw new HTTPException(404, {message: 'no such asset'})
         auditCatalog(c, by, 'delete', [key])

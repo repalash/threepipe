@@ -96,7 +96,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 | `key` | one asset by `<source>/<name>`; repeat it for several (up to 100) |
 | `q` | text in the label or the name, a whole tag, or a facet's value (`q=gothic` finds `style:gothic`) |
 | `status` | `ok` (the default), `wip` or `broken` (below); `hidden`, `pending` and `all` for threepipe's admins |
-| `order` | `name` (the default), `created`, `size`, `triangles`; a `-` first for largest or newest first: `-created` |
+| `order` | `name` (the default), `best` (best first: people's votes and how much an asset is used, updated every night), `created`, `size`, `triangles`; a `-` first for largest or newest first: `-created` |
 | `limit` | cards per page, up to 100 (50 without it) |
 | `cursor` | the `next` of the page before: the page after it. `next` is `null` on the last page |
 | `count` | `1` adds `total`, how many assets match |

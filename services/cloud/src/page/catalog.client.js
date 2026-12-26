@@ -400,7 +400,7 @@ filtersNode.className = 'side-filters'
 filtersNode.setAttribute('role', 'group')
 filtersNode.setAttribute('aria-label', 'Filters')
 UI.sideSection(filtersNode)
-const ORDERS = [['', 'Name'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
+const ORDERS = [['', 'Name'], ['best', 'Best'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
 /** the facets shown (scripts/sample-assets/facets.mjs), in this order; the open ones (rig:, kit:) are too many to list */
 const FACET_ORDER = ['category', 'style', 'setting', 'era', 'size', 'material', 'palette']
 const SHOWN = 8

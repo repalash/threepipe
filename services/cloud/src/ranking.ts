@@ -1,0 +1,130 @@
+/**
+ * The catalog's ranking (src/votes.ts reads and writes it): how good an asset looks, from votes between two of them, and how
+ * useful it is, from its use (threepipe_asset_daily). Pure functions, no Worker API (test/ranking.test.mjs).
+ *
+ * Looks is a Bradley-Terry model: the chance that `a` is picked over `b` is σ(score a − score b). A score has two parts:
+ *   what is known of the asset (its source, tags, triangles…): a weight per feature, learned from every vote
+ *   its own: from the votes on it, pulled to 0 (OWN_PRIOR), so it moves as votes come in
+ * so an asset nobody voted on is placed by what its votes say of the ones like it. Unlike Elo, the order of the votes
+ * doesn't matter. Each kind has its own model, as votes are always between two of a kind. 0 is an average asset.
+ */
+
+/** A vote: `a` or `b` is better, both are `bad` (each loses to an average asset), or they can't be compared (`skip`, not used) */
+export type Winner = 'a' | 'b' | 'bad' | 'skip'
+export const WINNERS: readonly string[] = ['a', 'b', 'bad', 'skip']
+export interface Vote {a: string, b: string, winner: Winner, who: string}
+export interface Looks {score: number, /** how unsure the asset's own part is: 1 with no votes, towards 0 */ unsure: number, votes: number}
+
+/** What a vote counts by who gave it: staff know the catalog, and anyone can send an anonymous one again */
+export const VOTE_WEIGHT: Record<string, number> = {staff: 2, user: 1, anon: 0.25}
+
+/** An asset's features: what it shares with others. A source or a tag few assets have says nothing of the others */
+export interface AssetFacts {key: string, source: string, tags: string[], triangles: number | null, size: number | null, video: boolean}
+const TAG_MIN = 20
+export function featuresOf(assets: AssetFacts[]): Map<string, number[]> {
+    const names = (a: AssetFacts) => ['source:' + a.source, ...new Set(a.tags.map(t => 'tag:' + t)), ...a.video ? ['video'] : [],
+        ...a.triangles ? ['triangles:' + Math.round(Math.log10(a.triangles) * 2)] : [], ...a.size ? ['size:' + Math.round(Math.log10(a.size))] : []]
+    const uses = new Map<string, number>()
+    for (const a of assets) for (const n of names(a)) uses.set(n, (uses.get(n) ?? 0) + 1)
+    const ids = new Map<string, number>()
+    for (const [n, count] of uses) if (count >= TAG_MIN && count < assets.length) ids.set(n, ids.size)
+    return new Map(assets.map(a => [a.key, names(a).flatMap(n => ids.get(n) ?? [])]))
+}
+
+const OWN_PRIOR = 1.2, FEATURE_PRIOR = 1, STEPS = 200, RATE = 0.05
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
+
+/** Adam, the usual gradient ascent with a rate per value */
+class Values {
+    readonly v: Float64Array
+    readonly g: Float64Array
+    private readonly _m: Float64Array
+    private readonly _s: Float64Array
+    private readonly _prior: number
+    constructor(n: number, prior: number) { this._prior = prior; this.v = new Float64Array(n); this.g = new Float64Array(n); this._m = new Float64Array(n); this._s = new Float64Array(n) }
+    step(t: number) {
+        for (let i = 0; i < this.v.length; i++) {
+            const g = this.g[i] - this._prior * this.v[i]
+            this._m[i] = 0.9 * this._m[i] + 0.1 * g
+            this._s[i] = 0.99 * this._s[i] + 0.01 * g * g
+            this.v[i] += RATE * (this._m[i] / (1 - 0.9 ** t)) / (Math.sqrt(this._s[i] / (1 - 0.99 ** t)) + 1e-8)
+            this.g[i] = 0
+        }
+    }
+}
+
+/** The looks of every asset of `features` (one kind), from the votes between them; votes on others are left out */
+export function fitLooks(features: Map<string, number[]>, votes: Vote[]): Map<string, Looks> {
+    const own = new Map<string, number>()
+    const id = (k: string) => { let i = own.get(k); if (i === undefined) own.set(k, i = own.size); return i }
+    // [asset, the other or -1 (an average one), 1 when the first won, weight]
+    const games: [number, number, number, number][] = []
+    for (const v of votes) {
+        if (v.winner === 'skip' || v.a === v.b || !features.has(v.a) || !features.has(v.b)) continue
+        const a = id(v.a), b = id(v.b), w = VOTE_WEIGHT[v.who] ?? VOTE_WEIGHT.anon
+        if (v.winner === 'bad') games.push([a, -1, 0, w], [b, -1, 0, w]); else games.push([a, b, v.winner === 'a' ? 1 : 0, w])
+    }
+    const keys = [...own.keys()], feats = keys.map(k => features.get(k)!)
+    let count = 0
+    for (const f of features.values()) for (const i of f) if (i >= count) count = i + 1
+    const u = new Values(keys.length, OWN_PRIOR), w = new Values(count, FEATURE_PRIOR), score = new Float64Array(keys.length)
+    const known = (f: number[]) => { let s = 0; for (const i of f) s += w.v[i]; return s }
+    if (games.length) for (let t = 1; t <= STEPS; t++) {
+        for (let i = 0; i < keys.length; i++) score[i] = u.v[i] + known(feats[i])
+        // the gradient per asset, then its features' (each asset once, however many votes it has)
+        for (const [a, b, won, weight] of games) {
+            const e = weight * (won - sigmoid(score[a] - (b < 0 ? 0 : score[b])))
+            u.g[a] += e
+            if (b >= 0) u.g[b] -= e
+        }
+        for (let i = 0; i < keys.length; i++) for (const f of feats[i]) w.g[f] += u.g[i]
+        u.step(t); w.step(t)
+    }
+    const info = new Float64Array(keys.length).fill(OWN_PRIOR), n = new Uint32Array(keys.length)
+    for (let i = 0; i < keys.length; i++) score[i] = u.v[i] + known(feats[i])
+    for (const [a, b, , weight] of games) {
+        const p = sigmoid(score[a] - (b < 0 ? 0 : score[b])), h = weight * p * (1 - p)
+        info[a] += h; n[a]++
+        if (b >= 0) { info[b] += h; n[b]++ }
+    }
+    return new Map([...features].map(([k, f]) => {
+        const i = own.get(k)
+        return [k, i === undefined ? {score: known(f), unsure: 1, votes: 0} : {score: score[i], unsure: Math.sqrt(OWN_PRIOR / info[i]), votes: n[i]}]
+    }))
+}
+
+/**
+ * How often the model says the winner of votes it hasn't seen (one in ten, kept out): 0.5 is a coin's, 1 always.
+ * undefined with too few votes to say.
+ */
+export function heldOutAccuracy(features: Map<string, number[]>, votes: Vote[], min = 50): number | undefined {
+    const played = votes.filter(v => (v.winner === 'a' || v.winner === 'b') && features.has(v.a) && features.has(v.b))
+    const out = played.filter((_, i) => i % 10 === 0)
+    if (out.length < min) return undefined
+    const looks = fitLooks(features, votes.filter(v => !out.includes(v)))
+    return out.filter(v => (looks.get(v.a)!.score > looks.get(v.b)!.score) === (v.winner === 'a')).length / out.length
+}
+
+/** An asset's use over the last months: visitors per event, link hits, and the sites that use it */
+export interface Use {seen: number, live: number, downloads: number, copies: number, shares: number, link_hits: number, script_hits: number, sites: number}
+/** Visitors who saw a card before its own rate counts as much as the average one */
+const SEEN_PRIOR = 50
+
+/**
+ * How useful each asset is, 0 for an average one: how often who saw it then took it (opened it live, copied, shared or
+ * downloaded it) against the average, so an old or well-placed asset has no head start, and on how many sites it is used
+ * (each doubling counts the same; the hits of one busy site count little).
+ */
+export function usefulness(use: Map<string, Use>): Map<string, number> {
+    const taken = (x: Use) => x.downloads + x.copies + 0.5 * x.shares + 0.25 * x.live
+    let seen = 0, took = 0
+    for (const x of use.values()) { seen += x.seen; took += Math.min(taken(x), x.seen) }
+    const average = seen ? took / seen : 0
+    return new Map([...use].map(([k, x]) => {
+        const rate = average ? Math.log((Math.min(taken(x), x.seen) + SEEN_PRIOR * average) / (x.seen + SEEN_PRIOR) / average) : 0
+        return [k, Math.max(-1.5, Math.min(1.5, rate)) + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]
+    }))
+}
+
+/** What the list sorts by (order=best): looks first, then use; to three places, so a night that changes nothing writes nothing */
+export const rankOf = (looks: number, useful: number) => Math.round((looks + 0.5 * useful) * 1000) / 1000
