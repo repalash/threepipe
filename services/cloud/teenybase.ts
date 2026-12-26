@@ -599,7 +599,7 @@ export default {
         // night from Analytics Engine, which keeps three months (src/catalogEvents.ts). From the /catalog page, the number of
         // visitors (without staff and bots) who: saw its card (seen), opened its panel (opened), its live view or page
         // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals),
-        // liked it (likes). Of a game (a page): played it a minute or a whole round (plays) and for how long, all together (play_seconds),
+        // liked it (likes). Of a game (a page): played it a minute or a whole round (plays: players, not rounds) and for how long, all of them together (play_seconds),
         // left it before that (quits), said after it that they would play again or not (again, not_again).
         // link_hits: the requests to its asset link (/api/v1/assets/<source>/<name>) from browsers, without our own sites;
         // script_hits: those from apps, scripts and agents. Bots are in neither.

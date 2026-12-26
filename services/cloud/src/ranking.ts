@@ -113,7 +113,7 @@ export function heldOutAccuracy(features: Map<string, number[]>, votes: Vote[], 
 /** An asset's use over the last months: visitors per event, link hits, and the sites that use it */
 export interface Use {seen: number, live: number, downloads: number, copies: number, shares: number, likes: number, link_hits: number, script_hits: number, sites: number,
     plays: number, quits: number, play_seconds: number, again: number, not_again: number}
-/** Plays of a game before its own numbers count as much as the average game's */
+/** Players of a game before its own numbers count as much as the average game's */
 const PLAYS_PRIOR = 10
 /** Visitors who saw a card before its own rate counts as much as the average one */
 const SEEN_PRIOR = 50
@@ -129,8 +129,8 @@ export function usefulness(use: Map<string, Use>): Map<string, number> {
     return new Map([...use].map(([k, x]) => [k, taken.get(k)! + (fun.get(k) ?? 0) + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]))
 }
 /**
- * How much the games are enjoyed, 0 for an average one: how long a play lasts, how few leave in the first minute, and how
- * many would play again. The time as a log and one part of three: a short game is not a bad one. Assets nobody played: none.
+ * How much the games are enjoyed, 0 for an average one: how long a player plays in a day (all of their plays: who
+ * comes back for more enjoys it more), how few leave in the first minute, and how many would play again. The time as a log and one part of three: a short game is not a bad one. Assets nobody played: none.
  */
 export function enjoyment(use: Map<string, Use>): Map<string, number> {
     const games = [...use].filter(([, x]) => x.plays + x.quits > 0)

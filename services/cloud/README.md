@@ -219,7 +219,7 @@ starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/schedule
   its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
 - **Liked**, from three months of likes: how often those who saw it liked it, against the average.
 - **Useful**, from three months of use: how often those who saw it took it, against the average, and on how many sites it is.
-  A game (a page with the tag `game`) also has how it is enjoyed: how long a play lasts, how few leave in the first minute,
+  A game (a page with the tag `game`) also has how it is enjoyed: how long a player plays in a day, how few leave in the first minute,
   and how many say they would play again.
 
 `rank` is looks plus half of each of the other two. With no votes and no use every rank is 0.
