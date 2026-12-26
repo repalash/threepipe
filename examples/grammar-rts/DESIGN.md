@@ -39,6 +39,23 @@ flicker fix, waterfront light and haze, European trees, card bushes, painterly f
    path, well and shrubs (the palisade only where defence matters). Then the side-by-side again
    (/tmp/compare.cjs pattern: the cottage editor https://files.threepipe.org/s/cottage-meadow-01/ and the game at
    its closest camera: RtsCamera.minDistance 16).
+   What the improved cottage is (read 2026-12-26, extracted to /tmp/cmsrc; its work/LICENSE is **Apache-2.0**, not
+   MIT: credit it so): `work/cottage.js` is a RuntimeGeneratorPlugin module that derives `work/cottage.cga` with the
+   same interpreter, builds the terminals with `work/pieces.json`, then runs three JS stages on the result:
+   `details.js` (fitting), `garden.js` (a continuous lawn, site-aware scatter, trees, individual pavers: it drops the
+   grammar's Tree/Shrub/Tuft/lawn/cobble terminals and replaces them) and `materials.js` (its palette, with
+   `weatherExtension`). Its `.cga` differs from the repo's `generators/grammars/cottage.cga` in a few rules: RidgeW
+   0.86, a shrub corner when the tree cell is under 4.4 m, a stone sill under every casement, a capped eave overhang
+   (`min(Eave, WallH · min(x, z) / (8 · RoofH))`), a taller ground-floor tier, the door nearer the head beam, the
+   ridge roll. Plan: (a) bring those rule changes into the repo's cottage.cga and its pieces into cottage.json;
+   (b) give build-grammars.mjs (generators/) a way to attach post stages to a grammar module (the garden and details
+   stages as engine-side TS in generators/src, fed the terminals; this is generator work, not threepipe core), or
+   express the garden in the grammar if that is enough; (c) write rts-house.cga as the wrapper: map the game's
+   params, add the banner, SmokeCap, Glass names, the Age looks (Hearth: the cottage as is; Kiln: tiled roof, brick
+   chimney; Guild/Crown: the existing rts-house storeys until the shared architecture system arrives), the palisade
+   only on defensive variants; (d) keep `tests/unit/grammar-rts/grammars-*.test.ts` green (banner size, lot bounds,
+   one ground, SmokeCap) and the triangle budget per house (the cottage's grass and tree meshes are heavy: use the
+   game's own meadow cards and trees instead in the town).
 2. **People** from the Meadow port's figures (port-life.js: lofted period clothes, knees, elbows) through the skinned
    crowd technique (view/crowd.ts: bake clips into the bone texture; one draw per figure type); Kenney figures stay
    the fallback.
