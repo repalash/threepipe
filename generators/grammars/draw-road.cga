@@ -1,0 +1,13 @@
+// @label Drawn road
+// @doc One module of a road drawn along a stroke (examples/grammar-draw): a cobbled carriageway between two kerbs of
+// dressed stone, a strip of verge grass beyond each
+// @credit threepipe (MIT); materials: Poly Haven (CC0)
+// @lot 2 x 4
+// @seed 1
+// @param width 0.5..8 step 0.05 "Length (m)"
+// @param depth 2..8 step 0.1 "Width (m)"
+
+Lot     --> Split(Z) { 0.35: Verge | 0.25: Kerb | ~1: Way | 0.25: Kerb | 0.35: Verge }
+Way     --> Extrude(0.06) Mat("Cobbles") I("Way")
+Kerb    --> Extrude(0.14) Mat("WallStone") I("Kerb")
+Verge   --> Extrude(0.03) Mat("Grass") I("Verge")

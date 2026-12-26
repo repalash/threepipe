@@ -9,7 +9,7 @@ import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D}
 import {
     buildObject, type GenPieceCache, genPiecePlacement, type GenPieceSpec, type GrammarCatalogMaterialData, grammarInterpreter,
     grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, parseGrammarRegistry, parseGrammarText,
-    type GrammarWeatherData, type PieceSpec, piecePlacements, scopeNew, weatherExtension,
+    type GrammarWeatherData, type PieceSpec, piecePlacements, scopeFromFootprint, scopeNew, weatherExtension,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
 
@@ -21,7 +21,7 @@ Roof   --> Taper(0.75) I("RoofMesh")
 `
 
 /** The parameter names the lot and the generic module take: an attr may not have them */
-const RESERVED = ['width', 'depth', 'root', 'grammar', 'registry']
+const RESERVED = ['width', 'depth', 'footprint', 'root', 'grammar', 'registry']
 
 /** A step for a value: a tenth of its order of magnitude (3.4 → 0.1, 0.3 → 0.01, 25 → 1) */
 function stepFor(v: number): number {
@@ -49,6 +49,27 @@ function lotParam(label: string, value: number, spec?: GrammarText['params'][str
     return {...p, min: value / 4, max: value * 4, step: value < 5 ? 0.1 : 0.5}
 }
 
+/**
+ * The lot's polygon parameter: JSON `[[x, z], …]` in metres (either winding), empty for the rectangle of width × depth.
+ * With one, the lot is the polygon (its bounds the width and depth) and the object is not centred: the points are
+ * where it stands in the object's own frame.
+ */
+const footprintParam: GeneratorParam = {
+    type: 'string', default: '', label: 'Footprint', group: 'shape',
+    doc: 'The lot as a polygon: JSON [[x, z], …] in metres (either winding; at least 3 points, simple); empty for the width × depth rectangle',
+}
+
+/** The lot's polygon from the parameter (undefined for none), checked: a bad one throws */
+export function parseFootprintParam(value: unknown): [number, number][] | undefined {
+    if (value === undefined || value === null || value === '') return undefined
+    const pts = typeof value === 'string' ? JSON.parse(value) : value
+    if (!Array.isArray(pts) || pts.length === 0) return undefined
+    if (!pts.every(p => Array.isArray(p) && p.length >= 2 && typeof p[0] === 'number' && typeof p[1] === 'number')) {
+        throw new Error('grammar: the footprint is JSON [[x, z], …] of numbers')
+    }
+    return pts.map(p => [p[0], p[1]])
+}
+
 /** What a grammar module adds to the plugin's `generator` export (name and the rest; params and seed are made) */
 export interface GrammarModuleInfo {
     name: string
@@ -68,6 +89,7 @@ export function grammarParams(grammar: GrammarText): Record<string, GeneratorPar
     const [w, d] = grammar.lot ?? [16, 16]
     params.width = lotParam('Width', w, grammar.params.width)
     params.depth = lotParam('Depth', d, grammar.params.depth)
+    params.footprint = footprintParam
     return params
 }
 
@@ -204,7 +226,7 @@ async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undef
 
 /**
  * Builds a grammar into an object: an interpreter with every attr from its slider, derived on a lot of width × depth
- * (centred on the origin), meshed by buildObject with the registry's materials and its kit pieces (each drawn as
+ * (centred on the origin), or on the `footprint` polygon (where its points are, the width and depth its bounds), meshed by buildObject with the registry's materials and its kit pieces (each drawn as
  * InstancedMeshes over all its placements, fitted to their scopes by pieces.ts). The grammar's styles are not
  * selected here: a style is a preset (grammarModule), applied to the sliders.
  */
@@ -215,8 +237,10 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const interp = grammarInterpreter(grammar)
     if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
-    const width = params.width, depth = params.depth
-    const model = interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), root)
+    const footprint = parseFootprintParam(params.footprint)
+    const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
+    const width = lot.size[0], depth = lot.size[2]
+    const model = interp.derive(lot, root)
     const {registry, material: plain} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])), catalogMaterials)
     // a plain material (a colour), weathered, shared by the builds as the catalog ones are: one per threepipe and
     // spec, kept on the GPU (a new one per build made the renderer set up its programs again: ~50 ms a rebuild)
@@ -247,9 +271,10 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
             return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
         },
     })
-    object.position.set(-width / 2, 0, -depth / 2)
+    // a rectangle is centred; a polygon stands where its points are
+    if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
     const attrs = Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
-    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
+    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
         materials: Object.fromEntries(Object.entries(data.materials ?? {}).flatMap(([id, m]) => isCatalogMaterial(m) ? [[id, m.catalog]] : []))}}
 }
 
@@ -295,6 +320,7 @@ export const generator: GeneratorInfo = {
         root: {type: 'string', default: 'Lot', label: 'Root rule', doc: 'The rule the lot starts from', group: 'shape'},
         width: lotParam('Width', 16),
         depth: lotParam('Depth', 16),
+        footprint: footprintParam,
     },
     extras: {tags: ['grammar', 'building'], credit: 'Default grammar: symbios-shape\'s simple_building example (MIT, TheJanusStream)'},
 }

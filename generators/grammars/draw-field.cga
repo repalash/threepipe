@@ -1,0 +1,24 @@
+// @label Drawn field
+// @doc A field drawn as an island (examples/grammar-draw): a headland of grass round its outline, ploughed ridges
+// with a crop on them inside, the ridges every 1.2 m across it (clipped to the outline); Growth from bare soil to ripe
+// @credit threepipe (MIT); materials: Poly Haven (CC0)
+// @lot 12 x 8
+// @seed 1
+// @param width 2..80 step 0.5 "Width"
+// @param depth 2..80 step 0.5 "Depth"
+// @param Growth 0..1 step 0.05 "Growth"
+
+attr Growth = 0.7
+
+// (the headland a ring round the outline: an inset of the drawn polygon, its border grass)
+Lot      --> Offset(-0.6) { Inside: Rows | Border: Headland }
+Headland --> Extrude(0.04) Mat("Grass") I("Headland")
+Rows     --> Repeat(Z, 1.2) { Row }
+Row      --> Split(Z) { 0.35: Furrow | ~1: Ridge }
+Furrow   --> Extrude(0.02) Mat("Earth") I("Furrow")
+Ridge    --> Extrude(0.16) Split(Y) { ~1: RidgeSoil | 0.001: Crops }
+RidgeSoil --> Mat("Earth") I("RidgeSoil")
+Crops    --> when(Growth > 0.15): Repeat(X, 0.55) { Crop }
+           | else: NIL
+Crop     --> Split(X) { ~1: NIL | 0.35: CropTuft | ~1: NIL }
+CropTuft --> Size(scope.x, 0.25 + 0.6 * Growth, scope.z) Mat("Crop") I("Tuft")

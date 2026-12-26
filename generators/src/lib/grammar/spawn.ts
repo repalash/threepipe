@@ -11,7 +11,7 @@
 
 import type {Interpreter} from './interpreter.js'
 import type {MassProperties, ShapeModel, SnapPlane as ModelSnapPlane, Terminal} from './model.js'
-import {buildProfiledMeshWith, type MeshData} from './mesh.js'
+import {buildFootprintMesh, buildProfiledMeshWith, type MeshData} from './mesh.js'
 import {f32Bits, type MeshCacheKey, profileKeyFromProfile, type ShapeMeshCache} from './cache.js'
 import type {ShapeRegistry} from './registry.js'
 import type {Scope} from './scope.js'
@@ -173,12 +173,19 @@ export function spawnModel<S, M>(model: ShapeModel, registry: SpawnRegistry<S, M
         const matId = terminal.material?.id
         const stretchUvs = registry.shouldStretchUvs(terminal.mesh_id, matId)
         const roundSegments = registry.roundSegmentsFor(terminal.mesh_id, matId)
+        // a footprint (threepipe's) with a box or taper profile: the prism of its polygon (round segments do not apply)
+        const fp = terminal.scope.footprint
+        const profile = terminal.face_profile
+        const footprint = fp && (profile === 'Rectangle' || 'Taper' in profile) ? fp : undefined
         const meshKey: MeshCacheKey = {
-            profile: profileKeyFromProfile(terminal.face_profile),
+            profile: profileKeyFromProfile(profile),
             size_x_bits: f32Bits(size[0]), size_y_bits: f32Bits(size[1]), size_z_bits: f32Bits(size[2]),
-            stretch_uvs: stretchUvs, round_segments: roundSegments,
+            stretch_uvs: stretchUvs, round_segments: footprint ? 0 : roundSegments,
         }
-        const mesh = cache.getOrInsertWith(meshKey, () => buildProfiledMeshWith(terminal.face_profile, size, stretchUvs, roundSegments))
+        if (footprint) meshKey.footprint = footprint.map(p => [f32Bits(p[0]), f32Bits(p[1])])
+        const mesh = cache.getOrInsertWith(meshKey, () => footprint
+            ? buildFootprintMesh(footprint, profile === 'Rectangle' ? 0 : (profile as {Taper: number}).Taper, size, stretchUvs)
+            : buildProfiledMeshWith(profile, size, stretchUvs, roundSegments))
         const resolved = registry.resolveMaterial(matId)
         let material: SpawnMaterial<M>
         if (resolved !== undefined) material = {kind: 'registry', material: resolved}

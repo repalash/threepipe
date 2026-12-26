@@ -1,0 +1,31 @@
+{
+ "materials": {
+  "Grass": {
+   "catalog": "poly-haven/sparse_grass",
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "scale": 2,
+   "color": "#6b7a45",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
+  },
+  "Earth": {
+   "catalog": "poly-haven/dirt_floor",
+   "url": "https://files.threepipe.org/a/46cd4267c287a763/dirt_floor.pmat",
+   "scale": 2.07,
+   "color": "#7a6a55"
+  },
+  "Crop": {
+   "color": "#5a8a32",
+   "roughness": 0.8
+  }
+ },
+ "pieces": {
+  "Tuft": {
+   "gen": "tuft",
+   "blades": 14,
+   "lean": 0.55
+  }
+ }
+}

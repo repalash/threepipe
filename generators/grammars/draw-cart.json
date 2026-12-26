@@ -1,0 +1,38 @@
+{
+ "materials": {
+  "Slate": {
+   "catalog": "sharetextures/dark-olive-slate",
+   "url": "https://files.threepipe.org/a/7434433edcfa5146/dark_olive_slate.pmat",
+   "scale": 1,
+   "color": "#3d4140",
+   "weather": {
+    "soot": 0.8,
+    "sootFrom": 0
+   }
+  },
+  "Glass": {
+   "color": "#1e2428",
+   "roughness": 0.12
+  },
+  "Iron": {
+   "color": "#3a3a3c",
+   "roughness": 0.55,
+   "metalness": 0.6
+  },
+  "PaintRed": {
+   "color": "#c4482e",
+   "roughness": 0.42
+  },
+  "PaintGreen": {
+   "color": "#3f8a52",
+   "roughness": 0.42
+  },
+  "PaintBlue": {
+   "color": "#5a86c4",
+   "roughness": 0.42
+  }
+ },
+ "meshes": {
+  "Wheel": "round"
+ }
+}

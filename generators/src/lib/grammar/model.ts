@@ -7,7 +7,7 @@ import {
     type DMat3, type DVec2, mat3FromColsArray, mat3FromDiagonal, mat3FromQuat, mat3Mul, mat3Transpose, type Quat,
     quatMulVec3, type Vec3, vec3, vec3Add, vec3IsFinite,
 } from './math.js'
-import type {Scope} from './scope.js'
+import {type Scope, scopeFootprintLocal} from './scope.js'
 
 /**
  * The material a `Mat("...")` op stamps on terminals: an id renderers resolve to textures or shaders, and an
@@ -147,6 +147,7 @@ export function shapeModelIsEmpty(model: ShapeModel): boolean {
 //   Taper(t)   a frustum along local Y, its top scaled by (1 − t): mass and centroid, no inertia;
 //   Triangle   a vertical XY face extruded along Z;  Trapezoid  the same;
 //   Polygon    a horizontal XZ footprint extruded along Y.
+//   a scope's footprint (Scope.footprint, with a Rectangle profile): the same prism, of its polygon in metres.
 // Degenerate geometry (no volume, collinear points, non-finite values) gives `null`, not NaN-laden tensors.
 
 /** Rust's `f64::clamp`. */
@@ -161,6 +162,9 @@ function clampF64(v: number, lo: number, hi: number): number {
 export function computeMassProperties(scope: Scope, profile: FaceProfile, density: number): MassProperties | null {
     if (!Number.isFinite(density) || density <= 0) return null
     if (!vec3IsFinite(scope.size)) return null
+    // a scope with a footprint (threepipe's): the prism of its polygon (a taper has no closed form here)
+    if (scope.footprint && profile === 'Rectangle') return prismMassPropertiesXZ(scopeFootprintLocal(scope)!, scope, density)
+    if (scope.footprint && typeof profile !== 'string' && 'Taper' in profile) return null
     if (profile === 'Rectangle') return boxMassProperties(scope, density)
     if ('Taper' in profile) return taperMassProperties(scope, profile.Taper, density)
     if ('Triangle' in profile) {

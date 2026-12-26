@@ -1,0 +1,37 @@
+// @label Drawn carriage
+// @doc One carriage of a train drawn along a stroke (examples/grammar-draw): a painted body on an underframe, a row of
+// windows between pillars down each side, a curved-looking roof of two steps, wheels every 1.6 m under it, a
+// coupling at each end; the seed picks the paint
+// @credit threepipe (MIT); materials: ShareTextures (CC0)
+// @lot 5 x 2.4
+// @seed 1
+// @param width 2..12 step 0.05 "Length (m)"
+// @param depth 1.6..3.2 step 0.05 "Width (m)"
+// @param First 0..1 step 1 "The front carriage"
+
+attr First = 0
+
+const WheelR = 0.42
+
+Lot        --> Extrude(3) Split(Y) { 0.001: Running | ~1: Carriage }
+Running    --> Split(X) { 0.25: Coupling | ~1: Bogies | 0.25: Coupling }
+Bogies     --> Repeat(X, scope.x / max(2, rint(scope.x / 1.6))) { WheelPair }
+WheelPair  --> Split(X) { ~1: NIL | 0.24: WheelAxle | ~1: NIL }
+WheelAxle  --> Split(Z) { 0.16: Wheel | ~1: NIL | 0.16: Wheel }
+Wheel      --> Translate(0, WheelR, 0) Rotate(0.70711, 0.70711, 0, 0) Size(scope.x * 0 + WheelR * 2, 0.16, WheelR * 2) Mat("Iron") I("Wheel")
+Coupling   --> Translate(0, 0.45, scope.z / 2 - 0.1) Size(scope.x, 0.18, 0.2) Mat("Iron") I("Coupling")
+Carriage   --> Translate(0, 0.55, 0) Size(scope.x, 0, scope.z) Split(X) { 0.12: NIL | ~1: Car | 0.12: NIL }
+Car        --> Extrude(2.4) Split(Y) { 0.35: Frame | 1.55: Body | 0.5: RoofBand }
+Frame      --> Translate(0.1, 0, 0.12) Size(scope.x - 0.2, scope.y, scope.z - 0.24) Mat("Iron") I("Frame")
+Body       --> Comp(Faces) { Front: Side | Back: Side | Left: EndFace | Right: EndFace | Top: NIL | Bottom: NIL }
+Side       --> Split(Y) { 0.55: Panel | ~1: WinRow | 0.2: Panel }
+WinRow     --> Repeat(X, scope.x / max(1, rint(scope.x / 1.1))) { WinBay }
+WinBay     --> Split(X) { 0.18: Panel | ~1: Pane | 0.18: Panel }
+Pane       --> Extrude(0.02) Mat("Glass") I("Pane")
+Panel      --> Extrude(0.06) PaintPick
+PaintPick  --> 34% Mat("PaintRed") I("Panel") | 33% Mat("PaintGreen") I("Panel") | 33% Mat("PaintBlue") I("Panel")
+EndFace    --> Split(Y) { 0.5: Panel | ~1: EndWin | 0.15: Panel }
+EndWin     --> Split(X) { ~1: Panel | 0.7: Pane | ~1: Panel }
+RoofBand   --> Split(Y) { 0.25: RoofLow | ~1: RoofHigh }
+RoofLow    --> Translate(-0.05, 0, -0.08) Size(scope.x + 0.1, scope.y, scope.z + 0.16) Mat("Slate") I("RoofLow")
+RoofHigh   --> Translate(0.2, 0, 0.35) Size(scope.x - 0.4, scope.y, scope.z - 0.7) Mat("Slate") I("RoofHigh")

@@ -393,3 +393,100 @@ export function earClip(verts: V2[]): [number, number, number][] {
     if (active.length === 3) tris.push([active[0], active[1], active[2]])
     return tris
 }
+
+/**
+ * The mesh of a scope's footprint (threepipe's, not bevy_symbios_shape's; `Scope.footprint`, points `[u, w]` in
+ * normalized [0, 1]², counter-clockwise seen from above), in the unit box like the others: a prism of the polygon
+ * (`size.y` > 0), its caps ear-clipped and a flat quad per edge, or with `taperIn` > 0 a frustum of it (the top
+ * scaled to the polygon's centroid, a pyramid at 1: the sides then triangles, no top); a flat polygon at y = 0 seen
+ * from both sides when `size.y` is 0. UVs in metres (or [0, 1] stretched): the caps planar (U along X, V along Z, as
+ * `buildTaperedCuboid`'s top), the sides U around the perimeter (so a texture runs on round a curved outline), V from
+ * the top (0) down. Normals flat per face; tangents along U (the caps' X, each side's edge). Fewer than 3 points or no
+ * cap triangles: the box.
+ */
+export function buildFootprintMesh(fp: readonly (readonly [number, number])[], taperIn: number, size: V3, stretchUvs: boolean): MeshData {
+    if (fp.length < 3) return buildTaperedCuboid(taperIn, size, stretchUvs)
+    // the caps' triangles: the ear-clipper takes counter-clockwise points in its plane, (u, −w) here
+    const tris = earClip(fp.map(([u, w]) => [f(u), f(-w)] as V2))
+    if (tris.length === 0) return buildTaperedCuboid(taperIn, size, stretchUvs)
+    const n = fp.length
+    const sx = Math.abs(size[0]), sy = Math.abs(size[1]), sz = Math.abs(size[2])
+    const [cw, cd] = stretchUvs ? [1, 1] : [sx, sz]
+    const positions: V3[] = [], normals: V3[] = [], uvs: V2[] = [], tangents: [number, number, number, number][] = [], indices: number[] = []
+    const cap = (y: number, up: boolean, ring: V2[]) => {
+        const base = positions.length
+        for (const [u, w] of ring) {
+            positions.push([f(u - 0.5), y, f(w - 0.5)])
+            normals.push([0, up ? 1 : -1, 0])
+            uvs.push([f(u * cw), f(w * cd)])
+            tangents.push([1, 0, 0, up ? -1 : 1])
+        }
+        for (const [a, b, c] of tris) indices.push(...up ? [base + a, base + b, base + c] : [base + a, base + c, base + b])
+    }
+    const ring: V2[] = fp.map(([u, w]) => [u, w])
+    if (!(sy > 0)) {
+        cap(0, true, ring)
+        cap(0, false, ring)
+        return meshData(positions, normals, uvs, tangents, indices)
+    }
+    const taper = clamp(taperIn, 0, 1)
+    const scale = 1 - taper
+    const apex = scale <= 1e-5
+    // the area centroid, for the taper's top
+    let a2 = 0, cx = 0, cz = 0
+    for (let i = 0; i < n; i++) {
+        const [u0, w0] = fp[i], [u1, w1] = fp[(i + 1) % n]
+        const cr = u0 * w1 - u1 * w0
+        a2 += cr
+        cx += (u0 + u1) * cr
+        cz += (w0 + w1) * cr
+    }
+    const [mu, mw] = Math.abs(a2) > 1e-12 ? [cx / (3 * a2), cz / (3 * a2)] : [0.5, 0.5]
+    const top: V2[] = ring.map(([u, w]) => [mu + (u - mu) * scale, mw + (w - mw) * scale])
+    cap(-0.5, false, ring)
+    if (!apex) cap(0.5, true, top)
+    // the sides: U the perimeter run in metres, each side planar
+    const world = (u: number, y: number, w: number): V3 => [u * sx, y * sy, w * sz]
+    let run = 0
+    let perimeter = 0
+    for (let i = 0; i < n; i++) {
+        const [u0, w0] = fp[i], [u1, w1] = fp[(i + 1) % n]
+        perimeter += Math.hypot((u1 - u0) * sx, (w1 - w0) * sz)
+    }
+    for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n
+        const b0 = ring[i], b1 = ring[j], t0 = top[i], t1 = top[j]
+        const p0: V3 = [b0[0] - 0.5, -0.5, b0[1] - 0.5], p1: V3 = [b1[0] - 0.5, -0.5, b1[1] - 0.5]
+        const q0: V3 = [t0[0] - 0.5, 0.5, t0[1] - 0.5], q1: V3 = [t1[0] - 0.5, 0.5, t1[1] - 0.5]
+        const w0 = world(b0[0], 0, b0[1]), w1 = world(b1[0], 0, b1[1])
+        const len = Math.hypot(w1[0] - w0[0], w1[2] - w0[2])
+        if (len <= 1e-12) continue
+        // the edge's direction in metres, for U along it; the slant height for V
+        const ex = (w1[0] - w0[0]) / len, ez = (w1[2] - w0[2]) / len
+        const along = (p: V2) => {
+            const q = world(p[0], 0, p[1])
+            return (q[0] - w0[0]) * ex + (q[2] - w0[2]) * ez
+        }
+        const mid = world((t0[0] + t1[0]) / 2, 1, (t0[1] + t1[1]) / 2), mid0 = world((b0[0] + b1[0]) / 2, 0, (b0[1] + b1[1]) / 2)
+        const slant = Math.hypot(mid[0] - mid0[0], mid[1] - mid0[1], mid[2] - mid0[2])
+        const uScale = stretchUvs ? (perimeter > 0 ? 1 / perimeter : 0) : 1
+        const vMax = stretchUvs ? 1 : slant
+        const normal = normalizeOrZero(cross3(sub3(p1, p0), sub3(q0, p0)))
+        // the tangent: the edge's direction in the unit box
+        const tan = normalizeOrZero(sub3(p1, p0))
+        const base = positions.length
+        const corners: [V3, number, number][] = apex
+            ? [[p0, run, vMax], [p1, run + len, vMax], [q0, run + along(t0), 0]]
+            : [[p0, run, vMax], [p1, run + len, vMax], [q1, run + along(t1), 0], [q0, run + along(t0), 0]]
+        for (const [p, u, v] of corners) {
+            positions.push([f(p[0]), f(p[1]), f(p[2])])
+            normals.push(normal)
+            uvs.push([f(u * uScale), f(v)])
+            tangents.push([tan[0], tan[1], tan[2], -1])
+        }
+        if (apex) indices.push(base, base + 1, base + 2)
+        else indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
+        run += len
+    }
+    return meshData(positions, normals, uvs, tangents, indices)
+}
