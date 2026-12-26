@@ -2,7 +2,7 @@ import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, hex, hmacSha256, jsonBody, logError, randomCode, requestSender} from './env'
 import {CATALOG_TAG} from './cache'
-import {isStaffUser} from './rateLimit'
+import {assertScope, requireUser} from './auth'
 import {VOTES_DAILY} from './limits'
 import {AssetFacts, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
@@ -35,7 +35,12 @@ const sign = async(env: CloudflareBindings, body: string) => base64url(await hma
 async function voterOf(c: Context<CloudEnv>): Promise<{voter: string, who: 'staff' | 'user' | 'anon'}> {
     // the session's user, read by the rate limit before every route (src/rateLimit.ts limitApi)
     const auth = c.get('$db').auth
-    if (auth?.uid && auth.cid === 'users') return {voter: 'u:' + auth.uid, who: await isStaffUser(c, auth.uid) ? 'staff' : 'user'}
+    if (auth?.uid && auth.cid === 'users') {
+        // the account itself: a blocked one, or a key of a deleted access link, is refused
+        const user = await requireUser(c)
+        assertScope(user)
+        return {voter: 'u:' + user.id, who: user.role === 'member' ? 'user' : 'staff'}
+    }
     // without the browser: the same person with another one is the same voter
     const day = new Date().toISOString().slice(0, 10)
     return {voter: 'd:' + hex(await hmacSha256(secretOf(c.env), ['catalog-voter', day, requestSender(c.req.raw)].join('\n'))).slice(0, 24), who: 'anon'}
@@ -143,6 +148,13 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
             SUM(link_hits) AS link_hits, SUM(script_hits) AS script_hits, (SELECT COUNT(*) FROM threepipe_asset_domains o WHERE o.asset = d.asset) AS sites
         FROM threepipe_asset_daily d WHERE day >= date('now', '-90 days') GROUP BY d.asset`).all<Use & {asset: string}>()).results.map(r => [r.asset, r]))
     const kinds = (await db.prepare('SELECT DISTINCT kind FROM threepipe_assets').all<{kind: string}>()).results
+    const old = new Set<string>()
+    for (let after = '';;) {
+        const page = (await db.prepare('SELECT asset FROM threepipe_asset_scores WHERE asset > ? ORDER BY asset LIMIT ?').bind(after, READ_ROWS).all<{asset: string}>()).results
+        for (const r of page) old.add(r.asset)
+        if (page.length < READ_ROWS) break
+        after = page[page.length - 1].asset
+    }
     const result = {votes: votes.length, assets: 0, ranked: 0, accuracy: {} as Record<string, number>}
     for (const {kind} of kinds) {
         const facts: (AssetFacts & {rank: number})[] = []
@@ -163,12 +175,15 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
             if (rank !== f.rank) ranks.push({asset: f.key, rank})
             if (l.votes || useful.has(f.key)) scores.push({asset: f.key, looks: round(l.score), unsure: round(l.unsure), votes: l.votes, liked: round(likes), useful: round(u)})
         }
+        for (const s of scores) old.delete(s.asset as string)
         for (const rows of chunks(ranks)) await db.prepare('UPDATE threepipe_assets SET rank = j.value ->> \'rank\' FROM json_each(?) j WHERE threepipe_assets.key = j.value ->> \'asset\'').bind(JSON.stringify(rows)).run()
         for (const rows of chunks(scores)) await db.prepare(`INSERT INTO threepipe_asset_scores (id, asset, looks, unsure, votes, liked, useful)
                 SELECT lower(hex(randomblob(12))), j.value ->> 'asset', j.value ->> 'looks', j.value ->> 'unsure', j.value ->> 'votes', j.value ->> 'liked', j.value ->> 'useful' FROM json_each(?) j WHERE true
                 ON CONFLICT (asset) DO UPDATE SET looks = excluded.looks, unsure = excluded.unsure, votes = excluded.votes, liked = excluded.liked, useful = excluded.useful`).bind(JSON.stringify(rows)).run()
         result.assets += facts.length; result.ranked += ranks.length
     }
+    // an asset with no votes or use any more, or no longer listed: it would keep its last score
+    for (const rows of chunks([...old])) await db.prepare('DELETE FROM threepipe_asset_scores WHERE asset IN (SELECT value FROM json_each(?))').bind(JSON.stringify(rows)).run()
     return result
 }
 
