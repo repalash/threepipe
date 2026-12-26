@@ -1016,9 +1016,10 @@ async function resetViewer(v, base) {
  * viewer is reused, so a download of an asset closed meanwhile must not add its model to the next one's scene
  */
 async function loadFor(token, url, options) {
-    const v = viewer, imported = await v.import(url, options)
-    if (token !== stageToken || v !== viewer) return undefined
-    return v.assetManager.loadImported(imported, options)
+    // every result, as viewer.load (AssetManager.addAsset): a zip can hold several models, and all of them are added
+    const v = viewer, imported = await v.assetManager.importer.import(url, options)
+    if (token !== stageToken || v !== viewer || !imported) return undefined
+    return (await v.assetManager.loadImported(imported, options))?.[0]
 }
 /** viewer.setEnvironmentMap for the open asset: the map is set only while it is still the open one (see loadFor) */
 async function environmentFor(token, url, {setBackground = false, ...options} = {}) {
