@@ -55,7 +55,7 @@ window.dispatchEvent(new CustomEvent('${ev}'))
             const done = () => {
                 window.removeEventListener(ev, done)
                 s.removeEventListener('error', fail)
-                s.removeEventListener('securitypolicyviolation', fail)
+                s.removeEventListener('securitypolicyviolation', blocked)
                 res()
             }
             const fail = () => {
@@ -65,9 +65,11 @@ window.dispatchEvent(new CustomEvent('${ev}'))
                 this._initializing = undefined
                 rej(new Error('GLTFMeshOptDecodePlugin: could not load the meshopt decoder from ' + GLTFMeshOptDecodePlugin.DECODER_URL))
             }
+            // a Content-Security-Policy without 'unsafe-inline' blocks the script. A report-only policy reports it, and runs it
+            const blocked = (e: Event) => (e as SecurityPolicyViolationEvent).disposition !== 'report' && fail()
             window.addEventListener(ev, done)
             s.addEventListener('error', fail) // the module or the decoder could not be fetched
-            s.addEventListener('securitypolicyviolation', fail) // a Content-Security-Policy without 'unsafe-inline' blocks the script
+            s.addEventListener('securitypolicyviolation', blocked)
             this.rootNode.appendChild(s)
             this._script = s
         })

@@ -147,7 +147,18 @@ describe('GLTFMeshOptDecodePlugin.initialize', {timeout}, () => {
         const {head, scripts} = page()
         const plugin = new tp.GLTFMeshOptDecodePlugin(false, head)
         const a = plugin.initialize()
-        scripts[0].dispatchEvent(new Event('securitypolicyviolation'))
+        scripts[0].dispatchEvent(Object.assign(new Event('securitypolicyviolation'), {disposition: 'enforce'}))
         await expect(a).rejects.toThrow(/could not load the meshopt decoder/)
+    })
+
+    test('a report-only Content-Security-Policy runs the script: it waits for the decoder', async() => {
+        const {head, scripts, run} = page()
+        const plugin = new tp.GLTFMeshOptDecodePlugin(false, head)
+        const a = plugin.initialize()
+        scripts[0].dispatchEvent(Object.assign(new Event('securitypolicyviolation'), {disposition: 'report'}))
+        expect(scripts[0].remove).not.toHaveBeenCalled()
+        run(scripts[0])
+        await a
+        expect(plugin.initialized).toBe(true)
     })
 })
