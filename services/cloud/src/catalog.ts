@@ -4,9 +4,10 @@ import {base64url, CloudEnv, jsonBody} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
+import {callerOf, linkSite} from './catalogStats'
 import {
     ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
-    fileView, FRAMES_MAX, kindFilesProblem, LinkFile, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, VARIANT,
+    fileView, FRAMES_MAX, kindFilesProblem, LinkFile, linkPath, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SIBLING_KINDS, siblingUrl, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, urlExtension, VARIANT,
 } from './catalogRules'
 
 export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PART_KINDS} from './catalogRules'
@@ -32,6 +33,8 @@ export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PAR
  *   DELETE /api/v1/catalog/assets/<source>/<name>     staff or admin (or the admin token): removes an asset with its files, tags, parts and links
  *   POST   /api/v1/catalog/purge                      staff or admin (or the admin token): purges the cached catalog responses (once after a batch of writes)
  *   GET    /api/v1/assets/<source>/<name>[?format&variant&res&lod&version] → 302 to the asset's file, wherever it is (a stable link)
+ *   GET    /api/v1/assets/<source>/<name>/<name>.<format>  → the same, with the extension loaders pick by; under the same
+ *                                                     folder, the files next to the default one (a GLB's textures)
  *
  * Every public response, errors too, is built by catalogJson(): the edge cache (the `catalog` cache tag, purged on write)
  * and the anonymous read rate limit (PUBLIC_DB_RL) attach there. Errors have one shape everywhere in the API (teenybase's):
@@ -359,51 +362,74 @@ function assetParams(c: Context<CloudEnv>) {
 const LINK_TTL = 300
 /** How long a data centre keeps an asset link's miss (no such asset or file): each one is still counted */
 const LINK_MISS_TTL = 60
-/** What a data centre keeps of an asset link: the URL, or why there is none */
-type LinkPick = {url: string} | {miss: 'asset'} | {miss: 'file', files: Record<string, unknown>[]}
+/** What a data centre keeps of an asset link: the URL (`sibling`: of a file next to the asset's, not the asset), or why there is none */
+type LinkPick = {url: string, sibling?: true} | {miss: 'asset'} | {miss: 'file', files: Record<string, unknown>[]}
 
 export function catalogRoutes(app: Hono<CloudEnv>) {
     /**
      * A stable link to an asset's file: a 302 to it where it is (files.threepipe.org, samples.threepipe.org or its
      * source), so the link keeps working when the file moves, e.g. when threepipe starts hosting a file it links to.
      * The default file, or the one that matches `format`, `variant`, `res` (resolution), `lod` and `version` (pickFile:
-     * the latest version when none is asked); a 404 lists the files. Every request runs the Worker (neither the redirect
-     * nor a 404 is stored at the edge) and is counted, hits and misses (ASSET_HITS, Workers Analytics Engine: which assets
-     * and files are asked for); the pick is kept LINK_TTL seconds (a miss LINK_MISS_TTL) in the data centre's cache.
+     * the latest version when none is asked); a 404 lists the files.
+     *
+     * With a path (linkPath): `<name>.<format>` is the file, so a loader finds its extension; any other path is a file next
+     * to the default one, since a loader resolves a GLB's or a glTF's relative files against the link, not against where it
+     * redirects. Relative URLs have no query, so only the default file's folder is reached this way.
+     *
+     * Every request runs the Worker (neither the redirect nor a 404 is stored at the edge) and is counted, hits and misses
+     * (ASSET_HITS, Workers Analytics Engine: which assets and files are asked for, and the site that asks: linkSite), but
+     * the files next to an asset's, which are part of a load already counted; the pick is kept LINK_TTL seconds (a miss
+     * LINK_MISS_TTL) in the data centre's cache.
      */
-    app.get('/api/v1/assets/:source/:name', async c => {
-        const {key} = assetParams(c)
+    const assetLink = async(c: Context<CloudEnv>) => {
+        const {key, name} = assetParams(c)
+        const path = c.req.param('path') ?? ''
         const want: FileWant = {format: c.req.query('format') || '', variant: c.req.query('variant') || '', res: c.req.query('res') || '',
             lod: c.req.query('lod') || '', version: c.req.query('version') || ''}
         if ([want.format, want.variant, want.res, want.version].some(v => v.length > 40) || want.lod && !/^\d{1,2}$/.test(want.lod))
             throw bad('format, variant, res, version: text; lod: a number')
         const cache = (globalThis as any).caches?.default as Cache | undefined
         // a key on this zone's own host (the Cache API keeps only those), never served: the Worker reads it
-        const cacheKey = new Request(new URL(`/_asset-links/${encodeURI(key)}?${new URLSearchParams({...want})}`, c.req.url))
+        const cacheKey = new Request(new URL(`/_asset-links/${encodeURI(key)}?${new URLSearchParams({...want, ...path ? {path} : {}})}`, c.req.url))
         let pick = await cache?.match(cacheKey).then(r => r?.json<LinkPick>()).catch(() => undefined)
         if (!pick) {
             const db = c.env.PRIMARY_DB
             // a pending asset has no link yet: the pick is shared by everyone in the data centre
-            const [asset, files] = await db.batch([db.prepare(`SELECT url FROM threepipe_assets WHERE key = ? AND status != '${PENDING}'`).bind(key),
+            const [asset, files] = await db.batch([db.prepare(`SELECT kind, url FROM threepipe_assets WHERE key = ? AND status != '${PENDING}'`).bind(key),
                 db.prepare('SELECT format, variant, version, resolution, lod, url, is_default FROM threepipe_asset_files WHERE asset = ? ORDER BY rowid').bind(key)])
-            const a = asset.results[0] as {url: string} | undefined
-            const list = files.results as unknown as LinkFile[]
-            const nothingAsked = !want.format && !want.variant && !want.res && !want.lod && !want.version
-            const url = !a ? undefined : nothingAsked ? list.find(f => f.is_default && f.url)?.url ?? a.url : pickFile(list, want)?.url ?? undefined
-            pick = url ? {url} : !a ? {miss: 'asset'} : {miss: 'file', files: list.filter(f => f.url).map(f => ({format: f.format,
+            const a = asset.results[0] as {kind: string, url: string} | undefined
+            const rows = files.results as unknown as LinkFile[]
+            // an asset without files is its url alone
+            const list = rows.length || !a ? rows : [{format: urlExtension(a.url), variant: null, version: null, resolution: null, lod: null, url: a.url, is_default: 1}]
+            const def = a && (list.find(f => f.is_default && f.url)?.url ?? a.url)
+            const asked = a && path ? linkPath(name, path, list) : undefined
+            if (a && def && asked && 'sibling' in asked) {
+                const url = SIBLING_KINDS.includes(a.kind) ? siblingUrl(def, asked.sibling) : undefined
+                if (url) pick = {url, sibling: true}
+            } else if (a) {
+                // the format of the path, unless the query asks for one
+                const wanted = asked && 'format' in asked && !want.format ? {...want, format: asked.format} : want
+                const nothingAsked = !wanted.format && !wanted.variant && !wanted.res && !wanted.lod && !wanted.version
+                const url = nothingAsked ? def : pickFile(list, wanted)?.url ?? undefined
+                if (url) pick = {url}
+            }
+            pick ??= !a ? {miss: 'asset'} : {miss: 'file', files: list.filter(f => f.url).map(f => ({format: f.format,
                 ...f.variant ? {variant: f.variant} : {}, ...f.version ? {version: f.version} : {}, res: f.resolution, lod: f.lod}))}
             // tagged: a catalog write's purge (or POST /api/v1/catalog/purge) drops the pick too
             c.executionCtx.waitUntil(cache?.put(cacheKey, new Response(JSON.stringify(pick), {headers: {'content-type': 'application/json',
                 'cache-control': `max-age=${'url' in pick ? LINK_TTL : LINK_MISS_TTL}`, 'cache-tag': CATALOG_TAG}})) ?? Promise.resolve())
         }
         const result = 'url' in pick ? 'ok' : pick.miss === 'asset' ? 'no-asset' : 'no-file'
-        c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
-            blobs: [key, want.format, want.res, want.lod, String((c.req.raw as any).cf?.country ?? ''), want.variant, want.version, result], doubles: [1]})
+        if (!('url' in pick && pick.sibling)) c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
+            blobs: [key, want.format, want.res, want.lod, String((c.req.raw as any).cf?.country ?? ''), want.variant, want.version, result,
+                linkSite(c.req.raw.headers), callerOf(c.req.header('user-agent'))], doubles: [1]})
         if ('url' in pick) return c.body(null, 302, {location: pick.url, 'cache-control': `public, max-age=${LINK_TTL}`, 'cloudflare-cdn-cache-control': 'no-store', 'access-control-allow-origin': '*'})
         // a miss is never stored (at the edge it would not be counted): {code, message, data}, the API's error shape
         return c.body(JSON.stringify({code: 404, message: pick.miss === 'asset' ? 'no such asset' : 'no such file', data: pick.miss === 'file' ? {files: pick.files} : {}}), 404,
             {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'cloudflare-cdn-cache-control': 'no-store', 'access-control-allow-origin': '*'})
-    })
+    }
+    app.get('/api/v1/assets/:source/:name', assetLink)
+    app.get('/api/v1/assets/:source/:name/:path{.+}', assetLink)
 
     /**
      * Purges the catalog responses from the edge cache. Writes with the admin token don't purge each request (the

@@ -1,6 +1,7 @@
 // Renames a source (who made the assets) in the catalog tables, keeping everything else of its assets (previews, counts,
-// metadata, files, tags, parts) as it is: writes the assets and links under the new name, then deletes the old rows,
-// files, tags, parts and links. The files keep their URLs.
+// metadata, files, tags, parts, how much they were used) as it is: writes the assets and links under the new name, moves
+// their use to it, then deletes the old rows, files, tags, parts and links. The files keep their URLs. Use since the last
+// nightly run is not in the tables yet and is lost (services/cloud/README.md, How assets are used): best run after one.
 //
 //   npm run assets -- rename-source --from <old> --to <new> [--api <url>] [--token-file <file>] [--apply] [--purge]
 //
@@ -46,6 +47,9 @@ const failures = await writeAssets(args.api, token, assets.map(a => ({...a, sour
 if (failures.length) throw new Error(`nothing deleted, writing failed:\n${failures.map(f => f.message).join('\n')}`)
 const newLinks = uniqueLinks.map(l => ({...Object.fromEntries(LINK_COLUMNS.map(c => [c, l[c]])), from_asset: rename(l.from_asset), to_asset: rename(l.to_asset)}))
 for (let i = 0; i < newLinks.length; i += 24) await call('threepipe_asset_links', 'insert', {values: newLinks.slice(i, i + 24), or: 'REPLACE'})
+// a source is once in a key, before its slash. REPLACE: an asset of the new name that was deleted may have left a row
+for (const table of ['threepipe_asset_daily', 'threepipe_asset_domains'])
+    await call(table, 'update', {where: `asset ~ ${prefix}`, set: {asset: `replace(asset, ${q(args.from + '/')}, ${q(args.to + '/')})`}, or: 'REPLACE'})
 await call('threepipe_asset_links', 'delete', {where: `from_asset ~ ${prefix} | to_asset ~ ${prefix}`})
 await call('threepipe_asset_files', 'delete', {where: `asset ~ ${prefix}`})
 await call('threepipe_asset_tags', 'delete', {where: `asset ~ ${prefix}`})

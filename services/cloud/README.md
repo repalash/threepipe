@@ -137,6 +137,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/catalog/assets` `{assets: [...]}` | admin token, or a staff or admin key | up to 100 assets with their files (up to 4,000 in all: an image sequence has up to 1,000; split a larger write), tags and parts (up to 500), in one D1 batch: a new asset (with the `id` sent, if any), or its row updated (id and created stay) and its files, tags and parts replaced; `links: [{relation, asset}]` replaces its outgoing links (left as they are without it; the asset must exist or be in the request); derives `key`, `files_main` and the tag rows. Checked as `src/catalogRules.ts` says (a generator's module and chunks in a `GENERATOR_FOLDERS` folder of the files host); a 400 names the field |
 | `DELETE /api/v1/catalog/assets/<source>/<name>` | admin token, or a staff or admin key | removes the asset with its files, tags, parts and its links both ways, in one batch |
 | `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
+| `GET /api/v1/assets/<source>/<name>/<name>.<format>?variant&res&lod&version` | anyone, keys too | the same with the extension, for loaders. Another path under `<source>/<name>/` is a file next to the default one of a model, material or animation (a GLB's textures): a 302 into that file's folder, not counted |
+| `POST /api/v1/catalog/events` | the /catalog page (same origin) | `{events: [{type, asset, place?, list?, position?}]}` → 204: what is seen, opened, downloaded, copied and shared (below, How assets are used) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
 | `PUT /api/v1/buckets/<samples\|e2e>/<path>` + `x-content-sha256` | staff | write-once upload to the samples / e2e snapshot bucket (R2 serves them on `SAMPLES_URL` / `E2E_URL`); e2e paths are `blobs/<sha256><ext>` |
@@ -179,6 +181,28 @@ of the production catalog (5,897 assets, 2026-12-07; the parts and source querie
 
 Responses are built by `catalogJson()` (`src/catalog.ts`): `public, max-age=60` and any origin. The edge cache (the `catalog`
 cache tag, purged after a write) and the anonymous read rate limit attach there.
+
+## How assets are used
+
+Counted for the catalog's ranking (`src/catalogStats.ts` the rules, `src/catalogEvents.ts` the Worker's part):
+
+1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared and
+   opened from a shared link (`?ref=share`), a few seconds later in one request, to the dataset `threepipe_asset_events`
+   (Workers Analytics Engine). Each asset link writes to `threepipe_asset_hits`, with the host name of the site it is on.
+2. Every night (`triggers` in `wrangler.jsonc`, 02:23 UTC) the days that are not in D1 yet are added up into
+   `threepipe_asset_daily` (a row per asset and day: visitors per event, link hits from browsers, and apart from apps, scripts and agents) and `threepipe_asset_domains` (a row per
+   asset and site). Analytics Engine keeps three months; D1 keeps these. A day can run again, and a night that failed is made
+   up by the next (15 days a night). Both tables are admin-only: the admin panel or the admin token.
+
+Not counted: staff, bots (by their User-Agent), browsers that send Global Privacy Control, links on `threepipe.org` and local
+addresses, and link hits from before a request's caller was recorded (nothing tells a bot's from a person's). No cookie is set and no IP is stored: a visitor is a hash of the day, the IP and the browser, keyed with
+`REPORTS_RATE_SECRET`, so nobody is followed from one day to the next. A count is of visitors in a day; adding up days counts
+someone who came on two of them twice.
+
+The nightly run reads Analytics Engine with the secret `ANALYTICS_TOKEN`, an account API token with one permission, Account
+Analytics: Read. Without it the events are still written and nothing is added up. Set within three months of the first
+event, nothing is lost. Locally there is no Analytics Engine: `npm test` runs a stand-in (`test/analyticsServer.mjs`) and
+starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/scheduled`.
 
 ## Projects and reports
 

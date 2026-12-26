@@ -20,3 +20,8 @@ RESPOND_WITH_ERRORS=true
 DEV_LOGIN=true
 # empty: files are served under /_files/ on localhost (production: files.threepipe.org, wrangler.jsonc)
 FILES_HOST=
+# reads Analytics Engine for the catalog's nightly counts (src/catalogEvents.ts): an account API token with Account Analytics, Read.
+# Empty: nothing is added up
+ANALYTICS_TOKEN=e2e-analytics
+# a stand-in for its SQL API, which `teeny dev` doesn't have (scripts/e2e.sh runs one)
+ANALYTICS_SQL_URL=http://127.0.0.1:8799/

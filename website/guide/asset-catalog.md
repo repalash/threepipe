@@ -200,24 +200,32 @@ Load a file with `fileExtension: file.load_as ?? file.format`. A zip (`format: '
 
 #### Stable links
 
-`https://cloud.threepipe.org/api/v1/assets/<source>/<name>` redirects (302) to the asset's default file, wherever it is
-(threepipe's buckets or the source). Use it when you want a link that keeps working if the file moves, for example when
+`https://cloud.threepipe.org/api/v1/assets/<source>/<name>/<name>.<format>` redirects (302) to the asset's file, wherever it
+is (threepipe's buckets or the source); without the last part, to its default file. Use it when you want a link that keeps working if the file moves, for example when
 threepipe starts hosting a file it links to today. `format`, `variant`, `res`, `lod` and `version` pick another file
 (any of them left out: the plain file, the default's resolution, lod 0, the latest version); a 404 lists the files
 there are in `data.files`:
 
 ```ts
-await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset?format=exr&res=2k', {fileExtension: 'exr'})
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator?lod=1', {fileExtension: 'glb'})
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, a GLB
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet/DamagedHelmet.glb')
+await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset/venice_sunset.exr?res=2k')
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator/alligator.glb?lod=1')
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, no extension
 ```
 
-The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It suits a file that
-holds everything (a GLB, an HDR or EXR, a zip): a glTF whose `.bin` and textures are files next to it (Khronos' glTF
-versions, Poly Haven's material glTFs) loads them relative to the URL it was given, the link's, so load those from
-the file's own `url`. It works anonymously
-and with an access key. Each request through a link is counted, misses too (which assets and files are used: the
-most used are the ones threepipe will host), so prefer the file's own `url` in a loop that loads it often.
+The last part is the asset's name and a format it has a file in, not the file's own name (which may change when the file
+moves), so a loader finds the extension. Pass `fileExtension` when the file has a `load_as`, or for the link without the
+last part.
+
+A loader reads the files next to a model (the textures of Kenney's GLBs, a glTF's `.bin`) relative to the link, and
+`…/<source>/<name>/Textures/colormap.png` redirects to them in the folder of the default file. That needs the last part of
+the link: from `…/assets/<source>/<name>` alone they are not found, and the model has no textures. Load from the file's own
+`url`: a file in another folder than the default one that has files next to it (Khronos' glTF versions of a GLB), and Poly
+Haven's material glTFs (`load_as: phmatgltf`), whose loader knows them by their URL.
+
+It works anonymously and with an access key. Each request through a link is counted, misses too, with the host name of the
+site it comes from, never the page (which assets are used, and on how many sites: for the catalog's ranking, and to choose
+the files threepipe will host), so prefer the file's own `url` in a loop that loads it often.
 
 ### Authors
 
@@ -388,7 +396,7 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
 - **Files** (`kind=file`): anything else, to download: code, docs, data, zips, video, audio. Its `format` is the
   extension of its url; `metadata.view` says how a browser shows it, set by the catalog from the format: `text` (code,
   data and html as text, never run), `markdown`, `pdf`, `video`, `audio`, or `download` (a browser can't show it: a zip,
-  a `.blend`). Download it from its `url`, or by its stable link `https://cloud.threepipe.org/api/v1/assets/<source>/<name>`.
+  a `.blend`). Download it from its `url`, or by its stable link (above).
   The formats and views are listed in `scripts/sample-assets/kind-files.mjs`.
 - **Microsoft Rocketbox** (`source=microsoft-rocketbox`, MIT): 115 avatars and 25 animals (`kind=model`, tags `avatar`,
   `animal`) and 471 animations made on the avatars' two Biped rigs (tags `rig:rocketbox-female`, `rig:rocketbox-male`,

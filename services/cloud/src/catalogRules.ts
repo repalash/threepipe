@@ -325,3 +325,37 @@ export function pickFile(files: LinkFile[], want: FileWant): LinkFile | undefine
         return a.i - b.i
     })[0].f
 }
+
+/** A URL's extension, lower case */
+export const urlExtension = (u: string) => (u.split(/[?#]/)[0].split('/').pop()!.split('.').slice(1).pop() ?? '').toLowerCase()
+
+/** The kinds whose default file may load others next to it (a GLB's textures, a glTF's buffers, a tileset's tiles) */
+export const SIBLING_KINDS: readonly string[] = ['model', 'material', 'animation']
+
+/**
+ * What the path after an asset link's `<source>/<name>/` asks for:
+ * - `<name>.<format>` (`…/khronos/DamagedHelmet/DamagedHelmet.glb`), a format the asset has a file in: that file. The
+ *   asset's name and not its file's, which changes when the file moves (its URL may have a hash);
+ * - anything else: a file next to the default one, which its loader asks for relative to the link (`Textures/colormap.png`).
+ */
+export function linkPath(name: string, path: string, files: {format: string, url: string | null}[]): {format: string} | {sibling: string} {
+    const format = [...new Set(files.filter(f => f.url).map(f => f.format))].find(f => path === linkFileName(name, f))
+    return format ? {format} : {sibling: path}
+}
+/** The file name an asset link ends with: the asset's name and the format, once (a name like `cottage.zip` has it already) */
+export const linkFileName = (name: string, format: string) => name.toLowerCase().endsWith('.' + format) ? name : `${name}.${format}`
+
+/**
+ * The URL of a file next to an asset's default file, for {@link linkPath}'s `sibling`; undefined when it is not one: it
+ * stays in that file's folder (no `..`, no other host), as an asset link never redirects anywhere the catalog doesn't name.
+ */
+export function siblingUrl(defaultUrl: string, path: string): string | undefined {
+    if (path.length > 500 || path.includes('\\') || [...path].some(ch => ch < ' ') || path.split('/').some(s => !s || s === '.' || s === '..')) return undefined
+    try {
+        const file = new URL(defaultUrl)
+        file.search = file.hash = ''
+        const folder = file.href.slice(0, file.href.lastIndexOf('/') + 1)
+        const url = new URL(folder + path.split('/').map(encodeURIComponent).join('/')).href
+        return url.startsWith(folder) && url.length > folder.length ? url : undefined
+    } catch { return undefined }
+}
