@@ -127,7 +127,10 @@ describe('the economy', () => {
         expect(w.gatherRate(0, 'tree')).toBeCloseTo(base * 1.15)
         w.players[1].techs.fellingaxes = true
         expect(w.gatherRate(1, 'tree')).toBeCloseTo(base * 1.15)
-        expect(w.gatherRate(1, 'farm')).toBeCloseTo(w.gatherRate(0, 'farm') * 1.15)
+        expect(w.gatherRate(1, 'farm')).toBeCloseTo(w.gatherRate(0, 'farm') * 1.1)
+        // the Fellmark hunt and fish faster
+        expect(w.gatherRate(0, 'deer')).toBeCloseTo(w.gatherRate(1, 'deer') * 1.3)
+        expect(w.gatherRate(0, 'fish')).toBeCloseTo(w.gatherRate(1, 'fish') * 1.3)
     })
 
     test('a field: built, farmed by two, reseeded for 40 wood when it runs out', () => {

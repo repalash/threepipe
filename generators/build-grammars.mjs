@@ -16,9 +16,26 @@ export function grammarNames() {
     return readdirSync(grammars).filter(f => f.endsWith('.cga')).map(f => f.slice(0, -4)).sort()
 }
 
-/** The text and registry of a grammar */
+/**
+ * The text and registry of a grammar. A registry with `"palette": "<name>"` gets the materials of
+ * grammars/palettes/<name>.json that its text names (any quoted id: `Mat("Tile")`, or an id passed to a rule that sets
+ * it), so a family of grammars (the rts-* buildings) shares one spec per material id: one material instance in the page
+ * (the engine's caches are by spec) and one batch per material and chunk in a batched town. The registry's own
+ * `materials` may add ids, not redefine the palette's.
+ */
 export function readGrammar(name) {
-    return {text: readFileSync(join(grammars, name + '.cga'), 'utf8'), registry: JSON.parse(readFileSync(join(grammars, name + '.json'), 'utf8'))}
+    const text = readFileSync(join(grammars, name + '.cga'), 'utf8')
+    const registry = JSON.parse(readFileSync(join(grammars, name + '.json'), 'utf8'))
+    if (registry.palette) {
+        const palette = JSON.parse(readFileSync(join(grammars, 'palettes', registry.palette + '.json'), 'utf8')).materials
+        const own = registry.materials ?? {}
+        const clash = Object.keys(own).filter(id => id in palette)
+        if (clash.length) throw new Error(`generators/grammars/${name}.json: ${clash.join(', ')} redefine the ${registry.palette} palette's materials`)
+        const named = new Set([...text.matchAll(/"([A-Za-z][A-Za-z0-9_]*)"/g)].map(m => m[1]))
+        registry.materials = {...Object.fromEntries(Object.entries(palette).filter(([id]) => named.has(id))), ...own}
+        delete registry.palette
+    }
+    return {text, registry}
 }
 
 /** The module of a grammar; `engine` is the specifier of model-grammar.js (`./model-grammar.js` beside it) */

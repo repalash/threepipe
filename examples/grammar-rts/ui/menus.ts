@@ -213,7 +213,7 @@ export class Menus {
         this._show(`<h2>Settings</h2><div class="grid">
             <label>Graphics (a slow machine: Low, or <code>?quality=low</code> in the address)<select data-s="quality"><option value="low">Low (faster)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
             ${rng('lodDistance', 'Detail distance (m from the view\'s centre)', 20, 200, 10)}
-            ${chk('shadows', 'Shadows')}${chk('ssao', 'Ambient occlusion')}${chk('dayNight', 'Day and night')}${chk('edgePan', 'Pan at the screen\'s edge')}
+            ${chk('shadows', 'Shadows')}${chk('ssao', 'Ambient occlusion')}${chk('dayNight', 'Day and night')}${chk('edgePan', 'Pan at the screen\'s edge')}${chk('batching', 'Batched buildings (fewer draw calls; from the next match)')}
             ${rng('volume', 'Volume', 0, 1, 0.05)}${rng('effects', 'Effects', 0, 1, 0.05)}${rng('music', 'Ambience', 0, 1, 0.05)}
             </div><div class="row"><button data-go="goBack">Back</button></div>`)
         const q = this.el.querySelector<HTMLSelectElement>('[data-s="quality"]')!

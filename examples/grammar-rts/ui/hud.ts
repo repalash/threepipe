@@ -146,6 +146,24 @@ export class Hud {
 
     // ── Notices
 
+    /**
+     * The notices' column: under the top bar (its height changes with the screen), left of the guide, above the idle
+     * button and the controls hint; the oldest are dropped when it is full, so a notice never covers the interface
+     */
+    private _placeNotices() {
+        const top = this._top.getBoundingClientRect(), idle = (this.el.querySelector('#gc-idle') as HTMLElement).getBoundingClientRect()
+        const guide = document.getElementById('gc-tutorial')?.getBoundingClientRect()
+        const hint = document.getElementById('gc-controls-hint')?.getBoundingClientRect()
+        const y0 = Math.round(top.bottom + 10)
+        const y1 = Math.min(idle.top, hint?.top ?? idle.top) - 10
+        const el = this._noticesEl
+        el.style.top = y0 + 'px'
+        el.style.maxHeight = Math.max(40, y1 - y0) + 'px'
+        el.style.maxWidth = Math.max(200, Math.min(420, (guide ? guide.left : window.innerWidth) - 24)) + 'px'
+        // what does not fit goes, the oldest first (they are added at the top)
+        while (el.children.length > 1 && el.scrollHeight > el.clientHeight + 1) el.lastElementChild!.remove()
+    }
+
     private _showNotice(n: Notice) {
         // (Backspace goes to the newest first again)
         if (n.x !== undefined) this._lastNotice = -1
@@ -547,6 +565,7 @@ export class Hud {
         if (now - this._lastDraw < 200) return
         this._lastDraw = now
         this._renderTop()
+        this._placeNotices()
         this._refreshActions()
         this._renderPanel(this._input.selected())
         this._drawMinimap()

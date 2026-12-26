@@ -80,12 +80,16 @@ check(await ev(() => __game.world.players[0].age) === 1, 'the Kiln Age reached')
 // 6. the horn from the overview (nothing selected): its button, then the all-clear
 await page.keyboard.press('Escape')
 await page.waitForTimeout(700)
+// (found again if the panel changes under it: a slow frame can apply the Escape after the button was found)
 const clickAct = async label => {
-    const i = await ev(l => [...document.querySelectorAll('#gc-actions .act')].findIndex((_b, k) => __game.hud?._actions?.[k]?.label.startsWith(l)), label)
-    if (i < 0) return false
-    await page.click(`#gc-actions .act[data-i="${i}"]`)
-    return true
+    for (let k = 0; k < 4; k++) {
+        const i = await ev(l => [...document.querySelectorAll('#gc-actions .act')].findIndex((_b, j) => __game.hud?._actions?.[j]?.label.startsWith(l)), label)
+        if (i < 0) { await page.waitForTimeout(1000); continue }
+        if (await page.click(`#gc-actions .act[data-i="${i}"]`, {timeout: 8000}).then(() => true, () => false)) return true
+    }
+    return false
 }
+await poll(() => __game.input.selection.size === 0)
 check(await clickAct('Sound the horn'), 'the horn button in the overview')
 await ev(() => __game.world.run(30))
 check(await ev(() => [...__game.world.buildings.values()].some(b => b.owner === 0 && b.garrison.length > 0)), 'Folk sheltering')
@@ -130,7 +134,21 @@ check(await poll(f => [...__game.world.units.values()].some(u => u.owner === 0 &
 log('attacking', await ev(f => [...__game.world.units.values()].filter(u => u.owner === 0 && u.order?.kind === 'attack' && u.order.target === f).length, ids.foe), 'markers', await ev(() => __game.game.fx._markerList.length))
 await ev(() => __game.world.run(20))
 check(!(await ev(f => __game.world.units.has(f), ids.foe)), 'the enemy dead')
-// 9. Escape twice: clear the selection, then the pause menu
+// 9. many notices at once: none covers the top bar, the idle button, the controls hint or the bottom panel
+await ev(() => { for (let i = 0; i < 10; i++) __game.game.notice(`Notice ${i}: a field built near the eastern woods`, i % 3 ? 'info' : 'good', 10, 10) })
+await page.waitForTimeout(1200)
+const overlaps = await ev(() => {
+    const r = el => el?.getBoundingClientRect()
+    const ui = ['gc-top', 'gc-idle', 'gc-controls-hint', 'gc-bottom', 'gc-tutorial'].map(id => [id, r(document.getElementById(id))]).filter(([, b]) => b && b.width)
+    const hit = []
+    for (const n of document.querySelectorAll('#gc-notices .notice')) {
+        const a = n.getBoundingClientRect()
+        for (const [id, b] of ui) if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) hit.push(id)
+    }
+    return {shown: document.querySelectorAll('#gc-notices .notice').length, hit}
+})
+check(overlaps.hit.length === 0 && overlaps.shown > 0, `notices (${overlaps.shown} shown) cover no interface ${JSON.stringify(overlaps.hit)}`)
+// 10. Escape twice: clear the selection, then the pause menu
 await page.keyboard.press('Escape')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(500)

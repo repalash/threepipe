@@ -31,10 +31,10 @@ export interface Settings {
     music: number
     effects: number
     lodDistance: number
-    /** buildings drawn as one BatchedMesh per material and chunk (fewer draw calls; experimental) */
+    /** buildings drawn as one BatchedMesh per material and chunk (fewer draw calls; from the next match) */
     batching?: boolean
 }
-export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60}
+export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60, batching: true}
 
 /** A notice for the page (the HUD shows them) */
 export interface Notice {text: string, kind: 'info' | 'alert' | 'good' | 'hint', x?: number, z?: number, t: number}

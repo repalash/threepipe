@@ -118,6 +118,9 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         return
     }
 
+    // fallow fields sown again (40 wood): their farmers stood idle by them for the rest of the match
+    for (const b of mine) if (b.type === 'farm' && b.done && b.food <= 0 && me.res.wood >= 40) { w.command({c: 'reseed', p, building: b.id}) }
+
     // ── Villagers
     const vilTarget = tune.villagers[me.age]
     const hallQueue = hall?.queue.filter(j => j.kind === 'unit').length ?? 0
@@ -281,6 +284,10 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         const counters = pickUnits(w, p, s)
         // what the next age needs is kept back while saving (unless the enemy is at the gate)
         const keep: Cost = saving && !underThreat ? reserveFor(w, p, plan, count) : {}
+        // a town short of its Folk keeps their food back, and a fallow field's seed (soldiers bought with the last food
+        // starved two towns that had lost their villagers: neither could grow back, and the war went on for an hour)
+        if (folk.length < vilTarget * 0.85) keep.food = Math.max(keep.food ?? 0, 60)
+        if (mine.some(b => b.type === 'farm' && b.done && b.food <= 0)) keep.wood = Math.max(keep.wood ?? 0, 45)
         const affordable = (t: UnitType) => RESOURCES.every(r => me.res[r] - (UNITS[t].cost[r] ?? 0) >= (keep[r] ?? 0))
         for (const b of mine) {
             if (!b.done || !BUILDINGS[b.type].trains || b.type === 'hall' || b.queue.length >= 2) continue

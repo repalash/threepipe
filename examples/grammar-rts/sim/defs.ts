@@ -19,16 +19,18 @@ export interface FolkDef {
     /** gather rate factors by resource (farms count as food) */
     gather: Partial<Record<Res, number>>
     farmBonus: number
+    /** hunting and fishing (deer, fish) rate factor */
+    hunt?: number
     houseWood: number
     hewerHp: number
     towerRange: number
     marketFee: number
 }
 export const FOLK: Record<FolkId, FolkDef> = {
-    meadow: {id: 'meadow', name: 'Meadowfolk of Ambry', short: 'Meadowfolk', culture: 0, blurb: 'Timber, plaster and thatch. Fields yield 15% more; Homesteads cost less wood.',
-        gather: {}, farmBonus: 1.15, houseWood: 0.8, hewerHp: 1, towerRange: 0, marketFee: 0},
-    fell: {id: 'fell', name: 'Fellmark Clans', short: 'Fellmark', culture: 1, blurb: 'Logs, rough stone and turf. Woodcutters work 15% faster; Hewers are 15% tougher.',
-        gather: {wood: 1.15}, farmBonus: 1, houseWood: 1, hewerHp: 1.15, towerRange: 0, marketFee: 0},
+    meadow: {id: 'meadow', name: 'Meadowfolk of Ambry', short: 'Meadowfolk', culture: 0, blurb: 'Timber, plaster and thatch. Farmers work 10% faster; Homesteads cost less wood.',
+        gather: {}, farmBonus: 1.1, houseWood: 0.8, hewerHp: 1, towerRange: 0, marketFee: 0},
+    fell: {id: 'fell', name: 'Fellmark Clans', short: 'Fellmark', culture: 1, blurb: 'Logs, rough stone and turf. Woodcutters 15% and hunters and fishers 30% faster; Hewers are 15% tougher.',
+        gather: {wood: 1.15}, farmBonus: 1, hunt: 1.3, houseWood: 1, hewerHp: 1.15, towerRange: 0, marketFee: 0},
     sun: {id: 'sun', name: 'Sunreach Leagues', short: 'Sunreach', culture: 2, blurb: 'Stone, ochre plaster and hipped tile roofs. Masons and miners 15% faster; towers reach further; better trade.',
         gather: {stone: 1.15, ore: 1.15}, farmBonus: 1, houseWood: 1, hewerHp: 1, towerRange: 2, marketFee: -0.08},
 }

@@ -617,6 +617,7 @@ export class World {
         let r = GATHER_RATE[what]
         const res: Res = what === 'farm' ? 'food' : NODE_RES[what]
         r *= f.gather[res] ?? 1
+        if (what === 'deer' || what === 'fish') r *= f.hunt ?? 1
         if (what === 'farm') {
             r *= f.farmBonus
             if (this.has(p, 'heavyplough')) r *= 1.15

@@ -6,14 +6,13 @@
  * Node with grammarModule as tests/unit/grammar-rts/probe.test.ts does).
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {readGrammar} from '../../../generators/build-grammars.mjs'
 import {grammarModule} from '../../../generators/src/model-grammar.js'
 import {grammarInterpreter, type GrammarText, parseGrammarText, scopeNew, type ShapeModel} from '../../../generators/src/lib/grammar/index.js'
 
 const NAMES = ['rts-barracks', 'rts-range', 'rts-stable', 'rts-workshop']
-const dir = join(import.meta.dirname, '../../../generators/grammars/')
-const read = (name: string) => ({text: readFileSync(dir + name + '.cga', 'utf8'), registry: JSON.parse(readFileSync(dir + name + '.json', 'utf8'))})
+// (through the build's reader: it merges the rts palette's materials)
+const read = (name: string) => readGrammar(name)
 const grammars = Object.fromEntries(NAMES.map(n => [n, parseGrammarText(read(n).text)])) as Record<string, GrammarText>
 
 /** A grammar's model at attr values (the declared ones, then `attrs`) on its lot (or `lot`), as the module derives it */

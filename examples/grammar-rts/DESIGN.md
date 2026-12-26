@@ -2,7 +2,46 @@
 
 ## Status
 
-**Pass 3 (balance, the camera and the walls, batching, Meadow assets)** — 2026-12-25
+**Pass 4 (one material palette, batching on, ground cover, notices, balance)** — 2026-12-26
+
+- **One material palette** for the rts grammars: generators/grammars/palettes/rts.json, one spec per id (83 ids; it
+  was 109 distinct specs, 20 ids with 2–3 accidental variants: Tile, Slate, Copper, Gold, Earth, Paving…; the most
+  used spec of each kept, the cased windows' Glass for all). A registry with `"palette": "rts"` gets, at the build
+  (generators/build-grammars.mjs `readGrammar`, used by the build and the tests alike), the palette's materials its
+  text names; its own `materials` may not redefine them (the build fails). tests/unit/grammar-rts/palette.test.ts
+  checks it.
+- **Batching on by default** (Settings: "Batched buildings"; `?batch=0` turns it off). Headless counts (SwiftShader,
+  seed 7, 14 simulated minutes, the default zoom; the AI's town differs a little between runs):
+
+  | | draw calls | batches (drawn) |
+  | --- | --- | --- |
+  | pass 3, `?quality=low`, unbatched (55 buildings) | 1,094 | – |
+  | pass 3, `?quality=low`, batched (55) | 470 | 409 (247) |
+  | pass 4, `?quality=low`, unbatched (59) | 1,222 | – |
+  | pass 4, `?quality=low`, batched (55) | 483 | 388 (261) |
+  | pass 4, default quality, batched (55) | 462 | 390 (239) |
+
+  The palette cut the batches only ~5%: a batch is a material (and vertex layout and shadow casting) in a 48 m
+  chunk, and a town's chunk holds ~40 of the 83 materials, so the batches are materials × chunks. The default
+  quality's unbatched run snapshot caught the town still building (50 pools shown), so it is not in the table.
+  Checked batched: the fog, the weathering (bc809481e), selection and hover, rebuilds and foundations (the tutorial
+  and smoke runs play with it on), the far boxes.
+- **Ground cover**: the cards were black on the GPU: a double-sided material turns a back face's normal down, so the
+  back of every card was unlit. Now both windings, front faces only, normals up; the atlas's transparent texels take
+  their neighbours' colours (no dark fringe in the mips).
+- **Picking** a resource now goes along its body (foot to top), not its middle only: a right-click at a tree's foot
+  had fallen on the tile in front of it and become a move (the tutorial's run found it).
+- **Smoke run** checks notices: ten at once, none over the top bar, the idle button, the controls hint, the bottom
+  panel or the guide.
+- **Notices**: their column sits under the top bar (measured each frame), left of the guide, above the idle button
+  and the controls hint, the oldest dropped when it is full: a notice never covers the interface.
+- **Balance**: the Meadowfolk's fields 15% → farmers 10% faster; the Fellmark hunt and fish 30% faster; the AI keeps
+  food back for Folk when short of them and wood for a fallow field, and sows fallow fields again (their farmers stood
+  idle by them: two towns starved, neither could grow back). 20 matches (meadow–fell both ways on 8 seeds, sun–sun on
+  4): 19 end, in 26.0–47.5 min, median 30.5 (31.0 counting the unfinished one as 50); 1 has no winner at 50
+  (meadow–fell seed 17: the Meadowfolk lost 79 Folk to raids and had food for none, 650 wood unspent: the market's
+  wood-into-food trade is the next lever). The Meadowfolk win 8, the Fellmark 7 (was 11–4); seat 0 wins 12, seat 1 7.
+
 
 New in pass 3:
 - **Balance**: Normal vs Normal, 112 tiles, outlaws on, 24 matches (3 folk pairings × seeds 3, 5, 7, 9, 11, 14, 17,

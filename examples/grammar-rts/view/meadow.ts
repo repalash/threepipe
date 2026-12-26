@@ -27,7 +27,9 @@ function crossed(u0: number, u1: number): BufferGeometry {
         uv.push(u0, 0, u1, 0, u1, 1, u0, 1)
         // lit from above (the cards' own normals make one side dark)
         for (let i = 0; i < 4; i++) n.push(0, 1, 0)
-        idx.push(b, b + 1, b + 2, b, b + 2, b + 3)
+        // both windings (front faces only: a double-sided material turns the back face's normal down, and the cards'
+        // backs went black under the sun)
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2)
     }
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(p, 3))
@@ -97,7 +99,7 @@ export class MeadowView {
             const list = spots[i]
             if (!list.length) return
             // (a muted tint, as the port's: the cards' own colours are bright for a lawn seen from above)
-            const material = new PhysicalMaterial({map, color: i ? '#e2e8cc' : '#d2dcb0', alphaTest: i ? 0.58 : 0.72, side: 2, roughness: 0.95, metalness: 0})
+            const material = new PhysicalMaterial({map, color: i ? '#e2e8cc' : '#d2dcb0', alphaTest: i ? 0.58 : 0.72, side: 0, roughness: 0.95, metalness: 0})
             material.name = i ? 'MeadowBloom' : 'MeadowGrass'
             ;(material as any).registerMaterialExtensions?.([EXTENSION])
             this._fog.apply(material)

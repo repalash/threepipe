@@ -5,18 +5,17 @@
  * each building keeps the game's budget (examples/grammar-rts/GRAMMARS.md: triangles, meshes, a warm build).
  */
 import {describe, expect, test} from 'vitest'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {readGrammar} from '../../../generators/build-grammars.mjs'
 import {grammarModule} from '../../../generators/src/model-grammar.js'
 import {grammarInterpreter, parseGrammarText, quatMulVec3, scopeNew, type ShapeModel, type Terminal} from '../../../generators/src/lib/grammar/index.js'
 import {PIECE_GENERATORS} from '../../../generators/src/lib/grammar/pieces-gen.js'
 import {canon} from '../grammar/canon.js'
 
-const dir = join(import.meta.dirname, '../../../generators/grammars/')
 const NAMES = ['rts-lumber', 'rts-quarry', 'rts-smithy', 'rts-tower', 'rts-wall', 'rts-gate', 'rts-monument'] as const
 const files = new Map<string, {text: string, registry: any}>()
 const read = (name: string) => {
-    if (!files.has(name)) files.set(name, {text: readFileSync(dir + name + '.cga', 'utf8'), registry: JSON.parse(readFileSync(dir + name + '.json', 'utf8'))})
+    // (through the build's reader: it merges the rts palette's materials)
+    if (!files.has(name)) files.set(name, readGrammar(name))
     return files.get(name)!
 }
 

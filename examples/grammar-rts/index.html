@@ -102,7 +102,7 @@
         #gc-boxbtn { position: absolute; left: 86px; bottom: 232px; font-size: 20px; padding: 6px 9px; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; display: none; }
         #gc-boxbtn.on { border-color: var(--accent); background: #fff6e2; }
         @media (pointer: coarse) { #gc-boxbtn { display: block; } } #gc-idle.none { border-color: var(--edge); opacity: 0.7; }
-        #gc-notices { position: absolute; top: 58px; left: 12px; display: flex; flex-direction: column; gap: 5px; max-width: 420px; pointer-events: none; }
+        #gc-notices { position: absolute; top: 64px; left: 12px; display: flex; flex-direction: column; gap: 5px; max-width: 420px; overflow: hidden; pointer-events: none; }
         #gc-notices .notice { pointer-events: auto; background: var(--panel); border-left: 4px solid var(--ink2); padding: 6px 12px; border-radius: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
             animation: gcIn .25s ease-out; transition: opacity .9s; }
         #gc-notices .notice.alert { border-color: var(--bad); font-weight: 600; } #gc-notices .notice.good { border-color: var(--good); }
