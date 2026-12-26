@@ -85,6 +85,7 @@
     "build-site": "bash ./scripts/build-site.sh",
     "generate-example-env": "node ./scripts/generate-example-env.mjs",
     "brand:icons": "node scripts/brand-icons.mjs",
+    "home:thumbnails": "node scripts/home-thumbnails.mjs",
     "compile:esm": "vite build --config vite.lib.config.js"
   },
   "workspaces": [

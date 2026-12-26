@@ -14,7 +14,7 @@ const folderOf = (url: string) => /files\.threepipe\.org\/a\/([0-9a-f]{16})\//.e
 
 const names = ['courtyard', 'lamp', 'coupe', 'pagoda', 'olive', 'copper']
 const known = new Set([
-    assets.studio, assets.renderPosters, assets.turntableSheets, assets.shots, assets.editorShot, assets.models,
+    assets.studio, assets.renderPosters, assets.thumbnails, assets.shots, assets.editorShot, assets.models,
     ...names.map(assets.sourceModelUrl), ...Object.values(assets.backdrops),
 ].map(folderOf))
 
@@ -37,7 +37,7 @@ describe('site asset URLs', () => {
         const files = [
             'examples/_index/gallery.mjs', 'examples/studio-lamp/script.ts', 'examples/studio-reflections/script.ts',
             'website/guide/getting-started.md', 'website/guide/editors.md', 'website/plugin/SSGIPlugin.md',
-            'website/.vitepress/theme/home/Home.vue', 'website/.vitepress/theme/home/Turntable.vue',
+            'website/.vitepress/theme/home/Home.vue',
             'website/.vitepress/theme/home/viewer.js', 'website/.vitepress/theme/home/docViewer.js',
             'website/.vitepress/theme/components/DocScene.vue', 'website/.vitepress/theme/home/home.css',
         ]

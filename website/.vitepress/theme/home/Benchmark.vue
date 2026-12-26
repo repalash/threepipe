@@ -80,6 +80,12 @@ function start() {
       <div :inert="!!phase">
       <h1>3D for the web.<br><span>In real time.</span></h1>
       <p>threepipe is an open-source toolkit for three.js. Explore real-time lighting with <a :href="withBase('/package/webgi-plugins.html')">WebGI</a>.</p>
+      <div class="cta">
+        <a class="primary" :href="withBase('/guide/getting-started.html')">Get started</a>
+        <a class="secondary" :href="withBase('/examples/')" target="_self">Examples</a>
+        <a class="secondary" href="https://editor.threepipe.org/">Editor<i class="out" aria-hidden="true"></i></a>
+      </div>
+      <a class="agent" :href="withBase('/guide/getting-started.html#start-with-an-agent')">Build with an agent<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
       </div>
       <div :inert="!phase">
       <small role="status">{{ running ? 'Testing · ' + phase : 'Benchmark complete' }}</small>
@@ -114,10 +120,10 @@ function start() {
       <span v-else class="hint">{{ enabled ? hint : 'Enable an effect to run a comparison.' }}</span>
     </div>
     <div class="actions">
-      <button v-if="running" class="primary" @click="finish()"><span class="stop"/> Stop test</button>
-      <button v-else-if="!failed" class="primary" :disabled="!ready || !enabled" @click="start"><span class="play"/> {{ phase ? 'Run again' : 'Run benchmark' }}</button>
+      <button v-if="running" @click="finish()"><span class="stop"/>Stop test</button>
+      <button v-else-if="!failed" :disabled="!ready || !enabled" @click="start"><span class="play"/>{{ phase ? 'Run again' : 'Run benchmark' }}</button>
       <button v-if="phase && !running" @click="phase = ''">Close</button>
-      <a v-else :href="withBase('/plugin/SSGIPlugin.html#basic-setup')">&lt; / &gt; &nbsp; View code</a>
+      <a v-else :href="withBase('/plugin/SSGIPlugin.html#basic-setup')"><svg class="code" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg>View code</a>
     </div>
   </div>
 </template>
@@ -132,7 +138,24 @@ h1 span {color:var(--secondary,#aaa5a3)}
 p {color:var(--body,#dedbdd);font-size:clamp(16px,1.4vw,20px);max-width:32ch;margin:1.15em 0;text-wrap:pretty}
 small {display:block;margin-bottom:1em;color:var(--gold)}
 .legend,.actions,.readout,.units {display:flex;align-items:center;gap:clamp(12px,2vw,28px);flex-wrap:wrap}
-.actions {margin-top:1.55em}
+.actions {margin-top:.9em;gap:.4em 1.4em;font-size:.92em}
+/* the page's calls to action: one primary, two secondary */
+.cta {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:1.4em}
+.cta a {display:inline-flex;align-items:center;min-height:44px;padding:0 1.15em;border-radius:.5em;font-weight:550}
+.secondary {border:1px solid color-mix(in srgb,currentColor 32%,transparent);color:inherit}
+.secondary:is(:hover,:focus-visible) {border-color:var(--gold)}
+/* a narrow copy column (tablets, small laptops): the primary on its own row, the two secondary under it */
+@media (min-width:761px) and (max-width:1100px) {
+  .cta {display:grid;grid-template-columns:1fr 1fr;max-width:19em}
+  .cta .primary {grid-column:1/-1}
+  .cta a {justify-content:center}
+}
+.agent {display:inline-flex;align-items:center;gap:.25em;min-height:40px;margin-top:.5em;font-size:.92em;color:var(--quiet,#aca8a4)}
+.agent svg {width:1em;stroke:currentColor;fill:none;stroke-width:2}
+/* the benchmark and its code: tools of the scene, text buttons */
+.actions :is(button,a) {display:inline-flex;align-items:center;gap:.55em;min-height:40px;color:inherit}
+.actions :is(button,a):is(:hover,:focus-visible) {color:var(--gold)}
+.actions .code {width:1.25em;stroke:currentColor;fill:none;stroke-width:1.8}
 .chart {max-width:345px;width:91%;font-size:13px;font-variant-numeric:tabular-nums;text-align:left}
 .readout {gap:.7em}
 .readout strong {color:var(--gold);font-weight:500}
@@ -144,8 +167,8 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
 .legend span::before, small::before {content:"";display:inline-block;width:7px;height:7px;background:#bfbcc1;margin-right:7px;border-radius:50%}
 .legend span:last-child::before,small::before {background:var(--gold)}
 .hint {color:var(--quiet,#a7a3a0);font-size:12px}
-.intro svg {width:100%;height:clamp(32px,3.7vw,60px);stroke:none;margin:.2em 0}
-.play,.stop {display:inline-block;margin-right:.65em}
+.chart > svg {width:100%;height:clamp(32px,3.7vw,60px);stroke:none;margin:.2em 0}
+.play,.stop {display:inline-block}
 .play {border:solid transparent;border-width:.41em 0 .41em .68em;border-left-color:currentColor}
 .stop {width:.75em;height:.75em;background:currentColor}
 @media (hover:none), (prefers-reduced-motion:reduce) {
@@ -156,7 +179,9 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
 }
 @media(max-width:760px) {
   .intro {margin:1.25rem auto 0;text-align:center}
-  .legend,.actions {justify-content:center}
+  .legend,.actions,.cta {justify-content:center}
+  .cta {gap:8px}
+  .cta a {padding:0 1em}
   p {margin:.8em auto}
   .chart {margin:auto}
   .actions {margin-top:1em}

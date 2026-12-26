@@ -15,7 +15,8 @@
 .homepage .brand img {width:1.45em}
 .homepage nav {margin:auto}
 .homepage .github {font-size:22px;display:flex}
-.homepage .menu {display:none}
+.homepage .menu {display:none;padding:8px;margin-right:-8px;color:inherit}
+.homepage .menu svg {width:24px;display:block;stroke-width:1.8;stroke-linecap:round}
 /* touch: header links and buttons at least 40 px to tap (they were 20 px tall text) */
 @media (pointer:coarse) {
     .homepage header nav a,.homepage .github {display:inline-flex;align-items:center;justify-content:center;min-height:40px}
@@ -28,8 +29,7 @@
 .homepage .primary:hover {background:var(--gold);color:black}
 .homepage .out {display:inline-block;position:relative;width:.6em;height:.6em;margin-left:.42em;border-top:1.5px solid;border-right:1.5px solid}
 .homepage .out::before {content:"";position:absolute;right:0;top:0;width:130%;height:1.5px;transform-origin:top right;transform:rotate(-45deg);background:currentColor}
-.homepage .controls select {appearance:auto}
-.homepage :is(button,select,input):disabled {cursor:default;opacity:.58}
+.homepage :is(button,input):disabled {cursor:default;opacity:.58}
 .homepage :focus-visible {outline:2px solid var(--gold);outline-offset:4px}
 .homepage .hero {display:grid;grid-template-columns:35% minmax(0,1fr);align-items:center}
 .homepage .stage {position:relative;display:flex;flex-direction:column}
@@ -55,7 +55,7 @@
 .homepage [data-scene=olive] {--accent:#cdd788;--studio:#ced2aa;--ink:#16251a;--gold:#355424}
 .homepage [data-scene=copper] {--accent:#ff9963;--studio:#f58c4b;--ink:#301104;--gold:#541c07}
 .homepage [data-scene=lamp] {--accent:#ff8562;--studio:#30100c}
-.homepage [data-scene] :is(.shelf,.tools,.start,.products,footer) {--gold:var(--accent,#ffb642)}
+.homepage [data-scene] :is(.tools,.start,.products,footer) {--gold:var(--accent,#ffb642)}
 .homepage .wrap :is(header,.hero) {color:var(--ink,inherit)}
 .homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive]) :is(header,.hero) {
     --secondary:color-mix(in srgb,var(--ink) 74%,transparent);
@@ -65,7 +65,6 @@
 .homepage [data-scene] .primary {background:var(--ink,#fff4e6);color:var(--studio,#16110c)}
 .homepage [data-scene=lamp] .primary,.homepage [data-scene=pagoda] .primary {color:#16110c}
 .homepage [data-scene] .primary:hover {background:var(--gold);color:var(--studio,#16110c)}
-.homepage .controls option {color:white}
 .homepage .controls .light {gap:.65em;font-size:.9em}
 .homepage .light span {white-space:nowrap}
 .homepage .light output {font-variant-numeric:tabular-nums;min-width:4.2em;text-align:right}
@@ -83,16 +82,39 @@
     .homepage .atmosphere-enter-active,.homepage .atmosphere-leave-active {transition:opacity .48s var(--ease)}
     .homepage .atmosphere-enter-from,.homepage .atmosphere-leave-to {opacity:0}
 }
-.homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y}
+.homepage canvas {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab}
+/* Before the viewer starts the page scrolls over the stage; then OrbitControls sets touch-action: none (inline) for
+   one-finger orbit and pinch zoom. */
+.homepage canvas:not(.ready) {touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
 .homepage .viewport:not(.courtyard) :is(canvas,img) {mask-image:radial-gradient(ellipse 50% 65% at 50% 52%,#000 65%,transparent 100%),linear-gradient(#000 44%,transparent 70%)}
 .homepage canvas:active {cursor:grabbing}
 .homepage .viewport picture {position:absolute;inset:0;pointer-events:none}
-.homepage .viewport .start-3d {position:absolute;z-index:2;left:50%;bottom:12%;transform:translateX(-50%);padding:9px 18px;border-radius:9px;background:#0d0d10c4;color:white;font:inherit;font-size:14px;backdrop-filter:blur(6px)}
 .homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;max-width:130%}
 .homepage .controls {justify-content:space-between;gap:1em;padding:0 4% 3px;position:relative}
-.homepage .controls button,.homepage .controls select {display:flex;align-items:center;gap:.7em;min-height:42px;background:none;color:inherit;cursor:pointer}
-.homepage option {background:#181819}
+/* The models: one tap each, a thumbnail and (selected) its name. A rail along the stage's right edge on desktop, a row
+   under it on phones and tablets. */
+.homepage .subjects {display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:4px 0 8px;position:relative;z-index:1}
+.homepage .subjects button {
+    display:flex;align-items:center;flex-direction:row-reverse;height:48px;padding:2px;border-radius:24px;color:inherit;cursor:pointer;
+    background:color-mix(in srgb,var(--studio,#0c0c0e) 42%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 16%,transparent)
+}
+.homepage .subjects img {width:44px;height:44px;border-radius:50%;object-fit:contain;flex:none}
+.homepage .subjects span {max-width:0;overflow:hidden;white-space:nowrap;opacity:0;font-size:.9em}
+.homepage .subjects button:is(:hover,:focus-visible) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 60%,transparent)}
+.homepage .subjects [aria-pressed=true] {color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold);background:color-mix(in srgb,var(--studio,#0c0c0e) 62%,transparent)}
+.homepage .subjects [aria-pressed=true] span {max-width:10em;opacity:1;padding:0 6px 0 16px}
+@media (prefers-reduced-motion:no-preference) {
+    .homepage .subjects button {transition:box-shadow .2s,background-color .2s,color .2s}
+    .homepage .subjects span {transition:max-width .35s var(--ease),opacity .25s,padding .35s var(--ease)}
+}
+@media (max-width:560px) {
+    .homepage .subjects {gap:6px;flex-wrap:nowrap}
+    .homepage .subjects button {height:46px;flex:0 1 46px;min-width:0}
+    .homepage .subjects img {width:42px;height:42px}
+    .homepage .subjects [aria-pressed=true] span {max-width:0;opacity:0;padding:0}
+}
+.homepage .controls button {display:flex;align-items:center;gap:.7em;min-height:42px;background:none;color:inherit;cursor:pointer}
 .homepage svg {width:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round}
 .homepage .light {flex:1;max-width:43%;gap:1em}
 .homepage input[type=range] {accent-color:var(--gold);height:16px;cursor:pointer;min-width:0;width:100%}
@@ -106,24 +128,9 @@
 .homepage [aria-checked=true] span::before {transform:translateX(16px)}
 .homepage h2 {font-size:clamp(22px,2.4vw,34px);letter-spacing:-.04em;line-height:1.3;font-weight:600;margin-bottom:.25em}
 .homepage .row {justify-content:space-between}
-.homepage .shelf,.homepage .tools,.homepage .products,.homepage .start {margin-top:clamp(36px,4vw,64px)}
-.homepage .shelf p,.homepage .products p,.homepage .detail p {color:#c2bec0}
-.homepage .models {display:flex;gap:2%;margin-top:1.2em;position:relative}
-.homepage .models::before {
-    content:'';position:absolute;inset:47% -6% -14%;pointer-events:none;
-    background:radial-gradient(ellipse 51% 35% at 50% 47%,color-mix(in srgb,var(--gold) 14%,transparent),transparent)
-}
-.homepage .models button {flex:1;min-width:0;position:relative}
-.homepage .sample {display:block;position:relative;height:clamp(120px,15vw,220px);margin-bottom:1.65em;isolation:isolate}
-.homepage .sample::before {
-    content:'';position:absolute;inset:62% -26% -24%;pointer-events:none;
-    background:radial-gradient(ellipse 36% 9% at 50% 56%,#000 16%,transparent 92%),
-        radial-gradient(ellipse 48% 46% at 50% 53%,color-mix(in srgb,var(--gold) 22%,transparent),transparent 87%);
-}
-.homepage .models .coupe {flex:1.35}
-.homepage .models :is(.copper,.lamp) .sample {width:84%;margin-inline:auto}
-.homepage .models button:is(:hover,:focus-visible) {color:var(--gold)}
-.homepage .models button[aria-pressed=true],.homepage .start a {color:var(--gold)}
+.homepage .tools,.homepage .products,.homepage .start {margin-top:clamp(36px,4vw,64px)}
+.homepage .products p,.homepage .detail p {color:#c2bec0}
+.homepage .start a {color:var(--gold)}
 .homepage .start button {display:flex;justify-content:space-between;align-items:center;background:#ffffff0d;padding:1.1em 1.4em;border-radius:10px}
 .homepage .start code {display:flex;align-items:center;gap:.95em;white-space:nowrap}
 .homepage .start [role=status] {font-size:.8em;color:var(--gold)}
@@ -150,11 +157,13 @@
 .homepage .compare span {position:absolute;bottom:3%;font-size:.88em;color:#f8ede0;text-shadow:0 1px 4px #000}
 .homepage .compare span:first-child {left:5%}
 .homepage .compare span:nth-child(2) {right:5%}
-.homepage .divider {position:absolute;left:var(--position);top:0;bottom:0;width:1px;background:linear-gradient(transparent,#fff9 15%,#fff9 85%,transparent)}
+/* The split: a 48 px wide handle down its whole height, dragged with any pointer (the canvas doesn't orbit under it);
+   the range input under it is for the keyboard and screen readers. */
+.homepage .divider {position:absolute;left:var(--position);top:0;bottom:0;width:48px;translate:-50% 0;pointer-events:auto;touch-action:none;cursor:ew-resize}
+.homepage .divider::before {content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:linear-gradient(transparent,#fff9 15%,#fff9 85%,transparent)}
 .homepage .divider svg {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34px;background:#fff6e9;color:#222;border-radius:50%;padding:6px;box-shadow:0 2px 16px #0006}
-.homepage .compare input[type=range] {position:absolute;top:50%;left:-22px;translate:0 -50%;width:calc(100% + 44px);height:44px;appearance:none;opacity:0;touch-action:none;pointer-events:none;cursor:ew-resize}
-.homepage .compare input::-webkit-slider-thumb {pointer-events:auto;appearance:none;width:44px;height:44px}
-.homepage .compare input::-moz-range-thumb {pointer-events:auto;width:44px;height:44px;border:0}
+.homepage .divider:active svg {transform:translate(-50%,-50%) scale(1.12)}
+.homepage .compare input[type=range] {position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none}
 .homepage .compare:focus-within svg {box-shadow:0 0 0 3px var(--gold)}
 .homepage .tuning {display:flex;align-items:center;justify-content:space-between;gap:.6em 1.1em;padding:0 4%;font-size:clamp(12px,1vw,14px);flex-wrap:wrap}
 .homepage .tuning :is(button,label) {display:flex;align-items:center;gap:.5em;min-height:34px}
@@ -172,10 +181,6 @@
     .homepage .compare {animation:fade-in .3s ease}
     .homepage .poster-enter-active,.homepage .poster-leave-active,.homepage canvas {transition:opacity .28s}
     .homepage .poster-enter-from,.homepage .poster-leave-to {opacity:0}
-    .homepage .models::before {translate:calc((var(--travel,.5) - .5)*24%) 0}
-    .homepage .models button {transition:color .25s}
-    .homepage .sample::before {transition:opacity .25s;opacity:.67}
-    .homepage .models button:is(:hover,:focus-visible,[aria-pressed=true]) .sample::before {opacity:1}
     .homepage .capture img {
         --pan:var(--travel,0);
         object-position:50% calc(var(--pan)*100%);
@@ -213,11 +218,11 @@
 @media(max-width:760px){
     .homepage .wrap {width:90%}
     .homepage header {height:60px;gap:14px}
-    .homepage header .primary {margin-left:auto;font-size:.9em}
     .homepage nav:not(.open) {display:none}
     .homepage nav {position:absolute;top:100%;left:-6%;right:-6%;background:#141416;padding:20px;box-shadow:0 20px 40px #0007}
     .homepage nav.open {display:flex;justify-content:center;flex-wrap:wrap}
-    .homepage .menu {display:block}
+    .homepage .menu {display:block;margin-left:auto}
+    .homepage header .primary {display:none} /* the hero's Get started is just below */
     .homepage .products {grid-template-columns:1fr;gap:30px}
     .homepage .capture {margin-bottom:1em}
     .homepage .divider svg {width:28px}
@@ -227,9 +232,6 @@
     .homepage .hero {grid-template-columns:1fr;gap:18px}
     .homepage .controls,.homepage .light {gap:8px;font-size:12px}
     .homepage .controls svg {width:16px}
-    .homepage .models {overflow-x:auto;gap:18px;scrollbar-width:thin;padding:10px 6px}
-    .homepage .models button {min-width:118px}
-    .homepage .models .coupe {min-width:150px}
     .homepage .row a {font-size:.91em}
     .homepage footer {flex-wrap:wrap;gap:12px 18px}
     .homepage footer .brand {flex-basis:100%}
@@ -256,10 +258,15 @@
 }
 
 .homepage .inspecting > [inert] {visibility:hidden}
+/* phones: the layers take the hero's place at their own height. The stage keeps its size (the capture reads the canvas
+   at it), out of the flow; the copy above goes. */
+@media(max-width:760px) {
+    .homepage .hero.inspecting > .intro {display:none}
+    .homepage .hero.inspecting > .stage {position:absolute;inset:0 0 auto}
+}
 .homepage .controls .layers {gap:.4em}
 .homepage .layers svg {width:1.15em}
 .homepage .stage:fullscreen .layers {display:none}
-.homepage .controls select {max-width:25%}
 @media(max-width:1250px) {
     .homepage .controls {gap:.65em;font-size:.9em}
     .homepage .controls .light {gap:.48em}
@@ -269,15 +276,12 @@
 @media(max-width:960px) {
     .homepage .controls {flex-wrap:wrap;gap:0 .42em}
     .homepage .controls .light {order:1;flex-basis:100%;max-width:none;min-height:42px}
-    .homepage .controls select {max-width:40%}
     .homepage .controls .layers span {display:inline}
 }
 @media(max-width:380px) {
     .homepage .controls .layers span {display:none}
 }
 
-.homepage .models .courtyard {flex:1.27}
-.homepage .courtyard .sample img {mask-image:radial-gradient(ellipse 52% 62% at center,#000 73%,transparent);width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .homepage .atmosphere.pagoda {filter:brightness(calc(1.64 - var(--level)*.77)) saturate(calc(.64 + var(--level)*.48))}
 .homepage .atmosphere.lamp {filter:brightness(calc(.58 + var(--level)*.6))}
 .homepage .stage .viewport.coupe :is(canvas,img) {
@@ -305,8 +309,6 @@
 .homepage .light > svg {color:var(--gold);width:1.55em}
 @media (prefers-reduced-motion:no-preference) {
     .homepage .atmosphere.lamp {transition:filter .22s}
-    .homepage .models button {translate:0 calc((var(--travel,.5) - .5)*-1.8em)}
-    .homepage .models button:nth-child(even) {translate:0 calc((var(--travel,.5) - .5)*1.8em)}
 }
 .homepage .tuning,.homepage .controls {position:relative}
 .homepage [data-scene=copper] .stage :is(.tuning,.controls) {--gold:#ffdb96;--studio:#471806;color:#fff4e5;text-shadow:0 1px 3px #571500}
@@ -320,7 +322,12 @@
 }
 @media(min-width:961px) {
     /* the stage and its controls fit the screen together (a laptop's 1366x680 too): choose and see the result at once */
-    .homepage .hero .stage:not(:fullscreen) .viewport {height:min(48.7vw,744px,100svh - 170px);margin-top:max(-2vw,-30px);aspect-ratio:auto}
+    .homepage .hero .stage {--view:min(48.7vw,744px,100svh - 170px);--lift:max(-2vw,-30px)}
+    .homepage .hero .stage:not(:fullscreen) .viewport {height:var(--view);margin-top:var(--lift);aspect-ratio:auto}
+    .homepage .subjects {position:absolute;right:0;top:var(--lift);height:var(--view);margin:0;flex-direction:column;align-items:flex-end;justify-content:center}
+    .homepage .stage:fullscreen .subjects {top:0;height:100%;right:16px}
+    .homepage .subjects button {backdrop-filter:blur(8px)}
+    .homepage .subjects button:hover span {max-width:10em;opacity:1;padding:0 6px 0 16px}
     .homepage .stage:not(:fullscreen) .viewport.coupe {margin-inline:-14% -11%;width:125%}
     /* Keep the whole silhouette opaque. Taper the bottom corners where
        the live reflector meets the photographic floor. */
@@ -347,7 +354,7 @@
     .homepage .hero .controls {font-size:clamp(14px,1.39vw,21px);margin-bottom:.9em}
     .homepage .hero .controls,.homepage .hero .tuning {padding-inline:0}
     .homepage .hero .stage:not(:fullscreen) :is(.controls,.tuning) {margin-left:-25%}
-    .homepage .hero :is(.controls,.tuning,.actions) :is(select,button) {font-size:inherit}
+    .homepage .hero :is(.controls,.tuning,.actions) button {font-size:inherit}
     .homepage .hero .controls .light {max-width:46%}
     .homepage .hero .tuning svg {width:1.12em;height:1.12em}
     .homepage .hero .intro {justify-self:start}

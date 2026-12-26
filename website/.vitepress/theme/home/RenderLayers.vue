@@ -1,5 +1,6 @@
 <script setup>
 import {onBeforeUnmount, onMounted, ref} from 'vue'
+import {withBase} from 'vitepress'
 
 const props = defineProps({app: {type: Object, required: true}})
 const emit = defineEmits(['close'])
@@ -9,9 +10,13 @@ const selected = ref(1)
 const separation = ref(82)
 const failed = ref(false)
 const close = ref(null)
+const section = ref(null)
 const capture = new AbortController()
 
 onMounted(async() => {
+    // On a phone the layers replace the copy and the stage at their own height (home.css): keep them in view, with the
+    // canvas the capture renders (the viewer pauses off screen).
+    section.value.scrollIntoView({block: 'nearest', behavior: 'instant'})
     close.value.focus({preventScroll: true})
     try {
         images.value = await props.app.inspect(capture.signal)
@@ -33,7 +38,7 @@ function select(index) {
 </script>
 
 <template>
-  <section class="inspection" aria-label="Inside the render">
+  <section ref="section" class="inspection" aria-label="Inside the render">
     <div class="analysis">
       <h2>Inside the render.</h2>
       <p v-if="!images.length" role="status">{{ failed ? 'Frame interrupted. Return to the scene and try again.' : 'Capturing one view with three lighting settings…' }}</p>
@@ -48,8 +53,8 @@ function select(index) {
         </label>
       </template>
       <div class="actions">
-        <button ref="close" class="primary" @click="emit('close')">Reassemble</button>
-        <a href="/plugin/SSGIPlugin.html#basic-setup">&lt; / &gt; &nbsp; View code</a>
+        <button ref="close" class="primary" @click="emit('close')">Back</button>
+        <a :href="withBase('/plugin/SSGIPlugin.html#basic-setup')"><svg class="code" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg>View code</a>
       </div>
     </div>
     <div class="stack" :class="{flat: !separation}" :style="{'--gap': separation / 100}">
@@ -68,6 +73,8 @@ function select(index) {
 .analysis h2 {font-size:clamp(26px,3vw,46px);letter-spacing:-.055em;line-height:1.05}
 .analysis p {margin:1em 0;color:#ccc7c4;max-width:35ch;font-size:.96em}
 .pass,label,.actions {display:flex;align-items:center;gap:1em}
+.actions a {display:inline-flex;align-items:center;gap:.55em;min-height:40px}
+.actions .code {width:1.25em}
 .pass {width:100%;padding:.42em .8em .42em .42em;border-radius:.6em;text-align:left}
 .pass[aria-pressed=true] {color:var(--gold);background:linear-gradient(90deg,#ffae3524,transparent)}
 .pass img {width:21%;aspect-ratio:1.4;border-radius:5px;background:#181719}
@@ -93,7 +100,8 @@ label output {min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
     @keyframes separate {from {transform:rotateX(64deg) rotateZ(-35deg)}}
 }
 @media(max-width:760px) {
-    .inspection {grid-template-columns:1fr;align-content:center;justify-items:center}
+    /* in the page's flow, as tall as its content (Home hides the scene it replaces, home.css) */
+    .inspection {position:relative;grid-template-columns:1fr;justify-items:center;gap:.4em;padding-bottom:1.5em}
     .analysis {width:100%;max-width:27em}
     .analysis p {margin:.6em 0}
     .stack {width:min(100%,460px);grid-row:1}

@@ -4,14 +4,12 @@ import {modelUrl} from './assets.js'
 // Don't download the lesson until it's near the viewport. Keep the
 // static previews usable on devices without WebGL or with a blocked CDN.
 // lesson: the getting-started scene, a plain ThreeViewer (docViewer.js) that waits for the visitor to stop scrolling.
-// deferred(): checked when mounted; when true the viewer waits for begin() (the visitor asks for 3D), with the
-// poster shown until then.
-export function useStage(canvas, asset, lesson = false, active = ref(true), deferred = () => false) {
+// The viewer starts after the page has loaded (its images first), and the poster stays until its first frame.
+export function useStage(canvas, asset, lesson = false, active = ref(true)) {
     const app = shallowRef(null)
     const status = ref('loading')
     const inView = ref(false)
-    const waiting = ref(false)
-    let observer, disposed = false, visible = false, started = false
+    let observer, disposed = false, visible = false, started = false, loaded = false
     let revision = 0
 
     async function load() {
@@ -29,7 +27,7 @@ export function useStage(canvas, asset, lesson = false, active = ref(true), defe
     }
 
     async function start() {
-        if (!inView.value || started || disposed || waiting.value) return
+        if (!inView.value || !loaded || started || disposed) return
         started = true
         try {
             const instance = lesson ?
@@ -59,8 +57,8 @@ export function useStage(canvas, asset, lesson = false, active = ref(true), defe
         else start()
     }
 
-    function begin() {
-        waiting.value = false
+    function pageLoaded() {
+        loaded = true
         syncVisibility()
     }
 
@@ -74,7 +72,8 @@ export function useStage(canvas, asset, lesson = false, active = ref(true), defe
     }
 
     onMounted(() => {
-        waiting.value = deferred()
+        if (document.readyState === 'complete') loaded = true
+        else window.addEventListener('load', pageLoaded, {once: true})
         document.addEventListener('visibilitychange', syncVisibility)
         canvas.value.addEventListener('webglcontextlost', contextLost)
         canvas.value.addEventListener('webglcontextrestored', contextRestored)
@@ -91,11 +90,12 @@ export function useStage(canvas, asset, lesson = false, active = ref(true), defe
         disposed = true
         clearTimeout(pending)
         window.removeEventListener('scroll', waitForScroll)
+        window.removeEventListener('load', pageLoaded)
         observer?.disconnect()
         document.removeEventListener('visibilitychange', syncVisibility)
         canvas.value?.removeEventListener('webglcontextlost', contextLost)
         canvas.value?.removeEventListener('webglcontextrestored', contextRestored)
         app.value?.dispose()
     })
-    return {app, status, inView, waiting, begin}
+    return {app, status, inView}
 }

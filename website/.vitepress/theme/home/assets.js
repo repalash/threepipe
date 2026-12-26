@@ -8,8 +8,8 @@ const files = 'https://files.threepipe.org/a/'
 export const studio = files + 'db7d18dc4fac0e5a/'
 /** WebGI captures shown while a model loads (and the wide courtyard behind the copy) */
 export const renderPosters = files + '938e90205b60a7c4/'
-/** 16-view turntable sheets for the shelf and the examples gallery */
-export const turntableSheets = files + 'a3e3e406fe611fb9/'
+/** The hero's model buttons: each loading preview trimmed to a 128 px square (`npm run home:thumbnails`) */
+export const thumbnails = files + '7bd2491cc5671267/'
 /** Screenshots of the Tweakpane Editor, the Catalog and docs pages */
 export const shots = files + '0a1a6ff82d6c2a98/'
 /** The standalone Editor with the studio lamp */

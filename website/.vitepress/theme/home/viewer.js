@@ -23,9 +23,12 @@ export async function createViewer(canvas) {
     const viewer = new ThreeViewer({
         canvas,
         rgbm: false, // keep the alpha channel for compositing against the page
+        // The device's pixel ratio, up to 2: phones (3x screens) looked pixelated at the 1.5 they were capped at.
         renderScale: 'auto',
-        // Phones have 3x screens and mobile GPUs: GI runs at the main resolution, so cap it lower there.
-        maxRenderScale: matchMedia('(pointer: coarse), (max-width: 760px)').matches ? 1.5 : 2,
+        maxRenderScale: 2,
+        // Edges stay smooth while the scene moves (the studios animate, so the SSAA samples of a still frame don't
+        // build up). The GBuffer and the effects keep rendering without it.
+        msaa: true,
         cacheImportedAssets: false,
         plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, VelocityBufferPlugin, ssr, gi],
     })
@@ -135,8 +138,16 @@ export async function createViewer(canvas) {
     const camera = scene.mainCamera
     viewer.renderEnabled = false // don't run post-processing on the empty canvas
     scene.backgroundColor = null
-    Object.assign(camera.controls, {enablePan: false, enableZoom: false, rotateSpeed: 0.6, minDistance: 0})
-    canvas.style.touchAction = 'pan-y'
+    Object.assign(camera.controls, {enablePan: false, enableZoom: false, rotateSpeed: 0.6})
+    // Touch: one finger orbits and two pinch to zoom. OrbitControls sets touch-action: none on the canvas and captures
+    // the pointer, so the page doesn't scroll under the fingers (it still scrolls from outside the canvas).
+    // A mouse wheel scrolls the page: zoom is turned on only for a touch, before OrbitControls handles it.
+    canvas.addEventListener('pointerdown', event => {
+        camera.controls.enableZoom = event.pointerType === 'touch'
+    }, {capture: true, passive: true})
+    canvas.addEventListener('wheel', () => {
+        camera.controls.enableZoom = false
+    }, {capture: true, passive: true})
     const sky = scene.addObject(new HemisphereLight2(0xfff8ec, 0xe0b8a2), {addToRoot: true})
     const sun = scene.addObject(new DirectionalLight2(0xffedd2), {addToRoot: true})
     sun.shadow.mapSize.set(2048, 2048)
@@ -284,9 +295,14 @@ export async function createViewer(canvas) {
         // Include the floor between the camera and model. Clipping at the
         // model bounds cuts a horizontal line across low-angle reflections.
         const radius = size.length() * 0.55 + bounds.getCenter(new Vector3()).distanceTo(camera.target)
+        // A pinch moves the camera between these, never into the model (outside its bounding sphere); near and far
+        // cover the whole range. The courtyard's walls close the view: no farther there.
+        camera.controls.minDistance = Math.min(eye.length(), Math.max(eye.length() * 0.6, radius))
+        camera.controls.maxDistance = eye.length() * (courtyard ? 1 : 1.5)
+        const closest = camera.controls.minDistance
         camera.autoNearFar = false
-        camera.near = Math.max(0.01, Math.min(eye.length() * 0.1, eye.length() - radius))
-        camera.far = eye.length() + radius * 3
+        camera.near = Math.max(0.01, Math.min(closest * 0.1, closest - radius))
+        camera.far = camera.controls.maxDistance + radius * 3
         if (direction) camera.position.copy(direction.setLength(eye.length())).add(camera.target)
         else camera.position.copy(eye).applyAxisAngle(up, weather?.yaw || 0).add(camera.target)
         camera.lookAt(camera.target)

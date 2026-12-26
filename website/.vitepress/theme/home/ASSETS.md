@@ -85,13 +85,9 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   shutter reads the canvas after eight frames and composites it over solid paper
   in the scene color. The last three JPEGs stay in component memory until
   navigation. They are never sent to a server.
-- [Turntable views](https://files.threepipe.org/a/a3e3e406fe611fb9/coupe.webp)
-  were rendered from the same five models with the studio HDR. Each transparent WebP
-  contains 16 angles in a four-by-four grid, ordered left to right, then top to bottom.
-  Frames are 320 × 320 except for the coupe at 496 × 248. Keep the bottom edge
-  aligned across frames so the reflection meets the object. The five sheets total
-  1.2 MB and load near the shelf when motion is enabled. Keep the single-frame
-  previews for reduced motion, initial display and network failures.
+- The [model buttons' thumbnails](https://files.threepipe.org/a/7bd2491cc5671267/coupe.webp) are the loading previews
+  trimmed to the subject in a 128 px square (`npm run home:thumbnails`, 24 KB for the six), so the hero's buttons
+  don't load the full previews.
 - The [Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)
   shows the new coupe in the studio. The [Catalog](https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp)
   shows the public browse view. The same Cloud folder holds captures of `ssgi-plugin`, `ssao-plugin` and
@@ -107,7 +103,7 @@ ground reflections. The next capture adds SSGI and the last enables screen-space
 reflections. Since SSR is inline, the top two plates show absolute differences
 of the displayed RGB values multiplied by six, including any postprocessing and
 sampling differences. They cannot be summed to reconstruct linear radiance.
-Reassemble restores the live viewer with the previous effect settings.
+Back restores the live viewer with the previous effect settings.
 
 The homepage uses three GI rays on the first frame after an update and six
 during progressive refinement and layer inspection. The tutorial keeps its

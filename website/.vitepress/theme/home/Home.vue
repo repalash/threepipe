@@ -1,13 +1,12 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots} from './assets.js'
+import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots, thumbnails} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
 import RenderLayers from './RenderLayers.vue'
 import Tools from './Tools.vue'
-import Turntable from './Turntable.vue'
 import {useTravel} from './useTravel.js'
 import {features} from './features.js'
 
@@ -41,11 +40,8 @@ onBeforeUnmount(() => {
     document.removeEventListener('fullscreenchange', positionCamera)
 })
 const canvas = ref(null)
-// Phones and tablets show the WebGI capture first and load the viewer (about 1 MB of scripts, the model and the
-// HDR) when the visitor asks for it: the first load stays a page of images on a cellular connection, and the GPU
-// work starts only for visitors who want to interact.
-const {app, status, inView, waiting, begin} = useStage(canvas, selected, false, undefined,
-    () => matchMedia('(pointer: coarse)').matches)
+// Every device starts the viewer once the page has loaded; the WebGI capture shows until its first frame.
+const {app, status, inView} = useStage(canvas, selected)
 const running = ref(false)
 const inspecting = ref(false)
 const layerButton = ref(null)
@@ -53,7 +49,10 @@ const layerButton = ref(null)
 function closeLayers() {
     if (!inspecting.value) return
     inspecting.value = false
-    nextTick(() => layerButton.value?.focus({preventScroll: true}))
+    nextTick(() => {
+        stage.value?.scrollIntoView({block: 'nearest', behavior: 'instant'}) // back from the layers' place on a phone
+        layerButton.value?.focus({preventScroll: true})
+    })
 }
 const ready = computed(() => status.value === 'ready')
 const time = computed({
@@ -134,14 +133,9 @@ watch([time, ready], ([value, loaded]) => { if (loaded) app.value.setTime(value)
 watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
 watch(resolution, value => app.value?.setResolution(value))
 
-const shelf = ref(null)
-const pose = ref(null)
 const editorPreview = ref(null)
 const catalogPreview = ref(null)
 const start = ref(null)
-useTravel(shelf, progress => {
-    pose.value = progress == null ? null : Math.round(progress * 15)
-})
 useTravel(editorPreview)
 useTravel(catalogPreview)
 useTravel(start)
@@ -155,12 +149,15 @@ function inspect(event) {
     el.style.setProperty('--y', (event.clientY - rect.top) / rect.height * 100 + '%')
 }
 
-function choose(id) {
-    inspecting.value = false
-    selected.value = id
-    const box = stage.value.getBoundingClientRect()
-    if (box.top >= 0 && box.bottom <= innerHeight) return
-    stage.value.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
+// The split handle follows the pointer it captured (a finger or the mouse), anywhere along its height.
+function grabSplit(event) {
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragSplit(event)
+}
+function dragSplit(event) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const box = event.currentTarget.parentElement.getBoundingClientRect()
+    split.value = Math.round(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * 100)
 }
 
 async function expand() {
@@ -197,7 +194,9 @@ async function copy(event) {
         </nav>
         <a class="github" href="https://github.com/repalash/threepipe" aria-label="GitHub"><span class="vpi-social-github"/></a>
         <a class="primary" :href="withBase('/guide/getting-started.html')">Get started<i class="out" aria-hidden="true"></i></a>
-        <button class="menu" :aria-expanded="menu" aria-controls="navigation" @click="menu = !menu">{{ menu ? 'Close' : 'Menu' }}</button>
+        <button class="menu" :aria-expanded="menu" aria-controls="navigation" :aria-label="menu ? 'Close menu' : 'Open menu'" @click="menu = !menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path v-if="menu" d="m6 6 12 12M18 6 6 18"/><path v-else d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
       </header>
       <main>
         <section class="hero" :class="{inspecting}" @keydown.esc="closeLayers">
@@ -210,7 +209,6 @@ async function copy(event) {
             <Teleport :to="dock || 'body'" :disabled="!shooting">
             <div class="viewport" :class="selected" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
               <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
-              <button v-if="waiting" class="start-3d" @click="begin">View in 3D</button>
               <Transition name="poster">
                 <picture v-if="!ready" :key="selected">
                   <source v-if="selected === 'courtyard'" media="(min-width:961px)" :srcset="renderPosters + 'courtyard-wide.webp'">
@@ -220,17 +218,20 @@ async function copy(event) {
               <div v-if="comparing" class="compare" :style="{'--position': split + '%'}">
                 <span v-show="split > 19">Base</span>
                 <span v-show="split < 81">WebGI</span>
-                <div class="divider">
+                <div class="divider" @pointerdown.stop="grabSplit" @pointermove="dragSplit">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5m6-10 5 5-5 5"/></svg>
                 </div>
                 <input v-model.number="split" type="range" min="0" max="100" aria-label="Compare base rendering and WebGI" :aria-valuetext="split + '% base, ' + (100 - split) + '% WebGI'">
               </div>
             </div>
             </Teleport>
+            <div class="subjects" role="group" aria-label="3D model">
+              <button v-for="(name, id) in assets" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" :title="name" @click="selected = id">
+                <img :src="thumbnails + id + '.webp'" alt="" width="64" height="64" decoding="async">
+                <span>{{ name }}</span>
+              </button>
+            </div>
             <div class="controls">
-              <select v-model="selected" :disabled="running" aria-label="3D model">
-                <option v-for="(name, id) in assets" :key="id" :value="id">{{ name }}</option>
-              </select>
               <template v-if="status !== 'error'">
                 <div class="light">
                   <button v-if="cycle" class="cycle" :disabled="running || !ready"
@@ -272,21 +273,6 @@ async function copy(event) {
             </div>
           </div>
           <RenderLayers v-if="inspecting" :app="app" @close="closeLayers"/>
-        </section>
-
-        <section class="shelf">
-          <div class="row">
-            <h2>Pick a subject</h2>
-            <a href="https://cloud.threepipe.org/catalog">Browse asset catalog<i class="out" aria-hidden="true"></i></a>
-          </div>
-          <p>Choose a scene, then frame it in the camera below.</p>
-          <div ref="shelf" class="models">
-            <button v-for="id in Object.keys(assets)" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" @click="choose(id)">
-              <span v-if="id === 'courtyard'" class="sample"><img :src="renderPosters + 'courtyard.webp'" alt=""></span>
-              <Turntable v-else class="sample" :model="id" :pose="pose" mirror/>
-              {{ assets[id] }}
-            </button>
-          </div>
         </section>
 
         <Tools id="photo" v-model:zoom="zoom" :selected="selected" :name="assets[selected]" :ready="ready" :app="app"
