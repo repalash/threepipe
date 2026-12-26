@@ -389,19 +389,33 @@ const heart = (id, cls) => '<span class="' + cls + (likes.has(id) ? ' liked' : '
 function drawHearts() {
     document.querySelectorAll('[data-like]').forEach(x => { const on = likes.has(x.dataset.like); x.classList.toggle('liked', on); x.setAttribute('aria-pressed', on) })
 }
-// the likes are known (the account's are read); and the account's changes, one after the other, so the last press wins
-let likesReady = Promise.resolve(), likesSaved = Promise.resolve()
+let likesReady = Promise.resolve() // done once the account's likes are read
+// what the account has, and its saves, one after the other
+let accountLikes = new Set(), saving = Promise.resolve()
+const setLike = (id, on) => { if (on) likes.add(id); else likes.delete(id); drawHearts() }
+/** Makes the account as the heart is now, however often it was pressed; when that fails, the heart as the account is */
+async function saveLike(id) {
+    const on = likes.has(id)
+    if (on === accountLikes.has(id)) return
+    try {
+        await likesCall('/' + assetPath(id), on ? 'PUT' : 'DELETE')
+        if (on) accountLikes.add(id); else accountLikes.delete(id)
+    } catch (e) {
+        // pressed again meanwhile: that press has its own save
+        if (likes.has(id) !== on) return
+        setLike(id, !on); toast(e.message, true)
+    }
+}
 async function toggleLike(id) {
     // what the press meant, by the heart as it was: the account's likes may still be on their way
     const on = !likes.has(id)
     await likesReady
     if (likes.has(id) === on) return
     if (on && !account && likes.size >= LOCAL_LIKES) { toast('Sign in to like more than ' + LOCAL_LIKES + ' assets', true); return }
-    const set = value => { if (value) likes.add(id); else likes.delete(id); drawHearts() }
-    set(on)
+    setLike(id, on)
     if (on) report('like', id)
     if (!account) { keepLikes([...likes]); return }
-    likesSaved = likesSaved.then(() => likesCall('/' + assetPath(id), on ? 'PUT' : 'DELETE')).catch(e => { set(!on); toast(e.message, true) })
+    saving = saving.then(() => saveLike(id))
 }
 /** The account's likes, with those this browser kept before the sign-in */
 async function readLikes() {
@@ -409,7 +423,7 @@ async function readLikes() {
     const kept = localLikes()
     const full = kept.length ? (await likesCall('', 'POST', {assets: kept})).full : false
     const {items} = await likesCall('', 'GET')
-    likes = new Set(items); account = true
+    likes = new Set(items); accountLikes = new Set(items); account = true
     // those a full account did not take stay in the browser
     const left = full ? kept.filter(k => !likes.has(k)) : []
     keepLikes(left)
