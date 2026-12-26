@@ -79,6 +79,11 @@ const FLAT_DIRECTION = [1, 1.8, 1.5]
 // Parts named in ballHide (material or node names, comma separated) are hidden (a floor, a second variant)
 // environment: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
 const exposureParam = query.get('exposure') ?? undefined
+// a model's own environment (its row's metadata.environment: a research scene's HDR, its intensity scale), around it and
+// behind it, instead of the studio's
+const ownEnvironment = query.get('env') ?? undefined
+const ownEnvironmentIntensity = parseFloat(query.get('envIntensity') ?? '1') || 1
+const ownEnvironmentBackground = query.get('envBackground') !== '0'
 /** The preview exposure of an HDRI from its log-average luminance (Reinhard's key, 0.18: the median of Poly Haven's HDRIs, which look right at exposure 1) */
 function autoExposure(texture: any) {
     const data = texture?.image?.data
@@ -345,6 +350,13 @@ async function render() {
         if (tonemap) tonemap.tonemapBackground = true
         previewExposure = exposureParam === 'auto' ? autoExposure(env) : parseFloat(exposureParam ?? '1') || 1
         if (tonemap) tonemap.exposure = previewExposure
+    } else if (ownEnvironment) {
+        const env = await viewer.setEnvironmentMap(ownEnvironment, {setBackground: ownEnvironmentBackground})
+        if (!env) throw new Error('the model\'s environment did not load')
+        // the intensity scales the light (a renderer's light units: PBRT's scale 6 for transparent-machines); the
+        // background is the image as it was captured (scaled too, a sky turns white)
+        viewer.scene.environmentIntensity = ownEnvironmentIntensity
+        if (ownEnvironmentBackground && tonemap) tonemap.tonemapBackground = true
     } else await viewer.setEnvironmentMap(ENVIRONMENT)
     const rendererName = () => {
         const gl = viewer.renderManager.webglRenderer.getContext()
