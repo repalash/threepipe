@@ -867,7 +867,7 @@ OWN=$(for i in $(seq 10 29); do printf '"%s":{"links":[{"asset":"%s/small","site
 D1=$(date -u -d '-3 days' +%F); D2=$(date -u -d yesterday +%F); D3=$(date -u +%F)
 stats() { echo "$1" > "$TMP/analytics.json"; curl -s -o /dev/null -w '%{http_code}' "$A/cdn-cgi/handler/scheduled"; }
 rows() { curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/$1/select?limit=100" ; }
-DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"type\":\"like\",\"n\":\"3\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"caller\":\"browser\",\"n\":\"70\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"script\",\"n\":\"6\"}]}"
+DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"type\":\"like\",\"n\":\"3\"},{\"asset\":\"$S/small\",\"type\":\"play\",\"n\":\"2\",\"seconds\":\"340\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"caller\":\"browser\",\"n\":\"70\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"script\",\"n\":\"6\"}]}"
 DAY2="\"$D2\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"browser\",\"n\":\"1\"}]}"
 node test/analyticsServer.mjs 8799 "$TMP/analytics.json" e2e-analytics & AE=$!
 sleep 1
@@ -878,8 +878,8 @@ python3 - "$TMP/daily.json" "$TMP/domains.json" "$S" "$D1" "$D2" <<'PY' && ok "t
 import json, sys
 daily, domains = [(lambda d: d if isinstance(d, list) else d['items'])(json.load(open(f))) for f in sys.argv[1:3]]
 s, d1, d2 = sys.argv[3:]
-got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits'], r['script_hits'], r['likes']) for r in daily if r['asset'].startswith(s + '/'))
-assert got == [(s + '/small', d1, 9, 2, 5, 6, 3), (s + '/small', d2, 0, 0, 3, 0, 0)], got
+got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits'], r['script_hits'], r['likes'], r['plays'], r['play_seconds']) for r in daily if r['asset'].startswith(s + '/'))
+assert got == [(s + '/small', d1, 9, 2, 5, 6, 3, 2, 340), (s + '/small', d2, 0, 0, 3, 0, 0, 0, 0)], got
 got = [(r['asset'], r['domain'], r['first_day'], r['last_day'], r['hits']) for r in domains if r['asset'].startswith(s + '/')]
 assert got == [(s + '/small', 'shop.example.com', d1, d2, 7)], got
 PY
@@ -895,6 +895,13 @@ P=$(pair); TK=$(echo "$P" | j "['ticket']")
   && ok "votes: a second vote on a pair replaces the first" || bad "votes: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 400)"
 [ "$(vote "$TK" a https://example.com)" = "403" ] && [ "$(vote "x$TK" a)" = "400" ] && [ "$(vote "nope" a)" = "400" ] && [ "$(vote "$TK" c)" = "400" ] && ok "votes: another origin 403; a made-up ticket or winner 400" || bad "votes: refusals"
 [ "$(vote "$(pair | j "['ticket']")" bad "$A" "Authorization: Bearer $ADMIN_TOKEN")" = "200" ] && ! rows threepipe_asset_votes | grep -qE '"voter":"(127|::1)' && ok "votes: no IP in a vote" || bad "votes: voter: $(rows threepipe_asset_votes | head -c 300)"
+# a choice in a game of ours: the picked asset beats the others, only among the assets the game says it uses
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"page\",\"source\":\"threepipe\",\"name\":\"$S-game\",\"label\":\"G\",\"url\":\"https://example.com/g.html\",\"attribution\":0,\"tags\":[\"game\"],\"files\":[{\"format\":\"html\",\"url\":\"https://example.com/g.html\",\"is_default\":true}],\"links\":[{\"relation\":\"uses\",\"asset\":\"$S/small\"},{\"relation\":\"uses\",\"asset\":\"$S/big\"}]}]}" "$A/api/v1/catalog/assets"
+choice() { curl -s -o "$TMP/choice.json" -w '%{http_code}' -X POST -H "Origin: ${3:-$A}" -H 'content-type: application/json' -d "{\"game\":\"threepipe/$S-game\",\"shown\":$1,\"picked\":\"$2\"}" "$A/api/v1/catalog/choices"; }
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+[ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/big")" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['asset_a'], d[0]['winner'], d[0]['origin']")" = "$S/big a game:threepipe/$S-game" ] \
+  && [ "$(choice "[\"$S/small\",\"$S/external\"]" "$S/small")" = "400" ] && [ "$(choice "[\"$S/small\"]" "$S/small")" = "400" ] && [ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/x")" = "400" ] && [ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/big" https://example.com)" = "403" ] \
+  && ok "choices: a pick in a game is a vote, only between the assets it uses" || bad "choices: $(cat "$TMP/choice.json") $(rows threepipe_asset_votes | head -c 300)"
 UPD=$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")
 admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
 for i in 1 2 3 4 5 6; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:e2e$i\",\"who\":\"user\",\"asset_a\":\"$S/big\",\"asset_b\":\"$S/small\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done
@@ -908,6 +915,10 @@ admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; ad
 ROLE1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/users/select?where=$(enc "id == '$UID1'")&select=role" | j "[0]['role'] or 'member'")
 [ "$(admin users/update "{\"where\":\"id == '$UID1'\",\"setValues\":{\"role\":\"blocked\"}}")" = "200" ] && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TOK")" = "403" ] && admin users/update "{\"where\":\"id == '$UID1'\",\"setValues\":{\"role\":\"$ROLE1\"}}" > /dev/null \
   && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TOK")" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['who']")" != "anon" ] && ok "votes: a blocked account can't vote" || bad "votes: blocked: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 300)"
+# the crowd's share, told after the vote: of the pair that comes, the first has won three votes
+P=$(pair); PA=$(echo "$P" | j "['pair'][0]['key']"); PB=$(echo "$P" | j "['pair'][1]['key']"); TK=$(echo "$P" | j "['ticket']")
+[ "$(vote "$TK" b)" = "200" ] && ! grep -q crowd "$TMP/vote.json" && for i in 1 2 3; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:crowd$i\",\"who\":\"user\",\"asset_a\":\"$PA\",\"asset_b\":\"$PB\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done; stats '{}' > /dev/null
+[ "$(vote "$TK" b)" = "200" ] && python3 -c "import json,sys;sys.exit(0 if 0.5 < json.load(open(sys.argv[1])).get('crowd', 0) < 1 else 1)" "$TMP/vote.json" && ok "votes: how the crowd picks, told after the vote, once both have three" || bad "crowd: $(cat "$TMP/vote.json")"
 [ "$(code "$A/catalog/vote")" = "200" ] && curl -s -D - -o /dev/null "$A/catalog/vote" | grep -qi "script-src 'self' https://static.cloudflareinsights.com;" && [ "$(code "$A/catalog/vote.js")" = "200" ] && ok "the voting page: scripts from this origin only" || bad "voting page"
 # likes: the signed-in user's own list
 lk() { curl -s -o "$TMP/like.json" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOK" ${3:+-H 'content-type: application/json' -d "$3"} "$A/api/v1/catalog/likes$2"; }

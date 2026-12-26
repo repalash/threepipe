@@ -7,7 +7,7 @@ import {isStaffUser} from './rateLimit'
 /**
  * How the catalog's assets are used (for its ranking; the rules: src/catalogStats.ts):
  *
- *   POST /api/v1/catalog/events {events: [{type, asset, place?, list?, position?}]} → 204. The /catalog page's own reports
+ *   POST /api/v1/catalog/events {events: [{type, asset, place?, list?, position?, seconds?}]} → 204. The /catalog page's own reports
  *        (this origin only), each a data point of ASSET_EVENTS (Workers Analytics Engine, kept three months)
  *   rollCatalogStats, every night (wrangler.jsonc `triggers`): the days since the last one, from ASSET_EVENTS and ASSET_HITS
  *        (the asset links, src/catalog.ts), into threepipe_asset_daily and threepipe_asset_domains (D1, kept)
@@ -38,7 +38,7 @@ export function catalogEventRoutes(app: Hono<CloudEnv>) {
             const who = !uid ? '' : await isStaffUser(c, uid) ? 'staff' : 'user'
             const visitor = await visitorOf(c), country = String((c.req.raw as any).cf?.country ?? '')
             for (const e of events) c.env.ASSET_EVENTS?.writeDataPoint({indexes: [e.asset.slice(0, 96)],
-                blobs: [e.asset, e.type, visitor, who, e.place, e.list, country], doubles: [1, e.position]})
+                blobs: [e.asset, e.type, visitor, who, e.place, e.list, country], doubles: [1, e.position, e.seconds]})
         }
         return c.body(null, 204, {'cache-control': 'no-store'})
     })
@@ -85,8 +85,8 @@ export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()
     for (const day of [...days].sort()) {
         if (written.length === DAYS_PER_RUN) break
         const when = between(day, dayOf(Date.parse(day) + DAY_MS))
-        const events = await query<{asset: string, type: string, n: string}>(env,
-            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n FROM threepipe_asset_events WHERE ${when} AND ${counted.threepipe_asset_events} GROUP BY asset, type ORDER BY asset, type`)
+        const events = await query<{asset: string, type: string, n: string, seconds: string}>(env,
+            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n, sum(_sample_interval * double3) AS seconds FROM threepipe_asset_events WHERE ${when} AND ${counted.threepipe_asset_events} GROUP BY asset, type ORDER BY asset, type`)
         const links = await query<{asset: string, site: string, caller: string, n: string}>(env,
             `SELECT blob1 AS asset, blob9 AS site, blob10 AS caller, sum(_sample_interval) AS n FROM threepipe_asset_hits WHERE ${when} AND ${counted.threepipe_asset_hits} GROUP BY asset, site, caller ORDER BY asset, site, caller`)
         const {daily, domains} = dayRows(events, links)

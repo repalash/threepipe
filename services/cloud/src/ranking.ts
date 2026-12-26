@@ -12,11 +12,16 @@
 /** A vote: `a` or `b` is better, both are `bad` (each loses to an average asset), or they can't be compared (`skip`, not used) */
 export type Winner = 'a' | 'b' | 'bad' | 'skip'
 export const WINNERS: readonly string[] = ['a', 'b', 'bad', 'skip']
-export interface Vote {a: string, b: string, winner: Winner, who: string}
+export interface Vote {a: string, b: string, winner: Winner, who: string, origin?: string}
 export interface Looks {score: number, /** how unsure the asset's own part is: 1 with no votes, towards 0 */ unsure: number, votes: number}
 
 /** What a vote counts by who gave it: staff know the catalog, and anyone can send an anonymous one again */
 export const VOTE_WEIGHT: Record<string, number> = {staff: 2, user: 1, anon: 0.25}
+
+/** A pick in a game counts half: what is fun to play with is not all of how it looks */
+const weightOf = (v: Vote) => (VOTE_WEIGHT[v.who] ?? VOTE_WEIGHT.anon) * (v.origin?.startsWith('game:') ? 0.5 : 1)
+/** The share of people the model says pick `a` over `b`, of two looks */
+export const crowdOf = (a: number, b: number) => sigmoid(a - b)
 
 /** An asset's features: what it shares with others. A source or a tag few assets have says nothing of the others */
 export interface AssetFacts {key: string, source: string, tags: string[], triangles: number | null, size: number | null, video: boolean}
@@ -61,7 +66,7 @@ export function fitLooks(features: Map<string, number[]>, votes: Vote[]): Map<st
     const games: [number, number, number, number][] = []
     for (const v of votes) {
         if (v.winner === 'skip' || v.a === v.b || !features.has(v.a) || !features.has(v.b)) continue
-        const a = id(v.a), b = id(v.b), w = VOTE_WEIGHT[v.who] ?? VOTE_WEIGHT.anon
+        const a = id(v.a), b = id(v.b), w = weightOf(v)
         if (v.winner === 'bad') games.push([a, -1, 0, w], [b, -1, 0, w]); else games.push([a, b, v.winner === 'a' ? 1 : 0, w])
     }
     const keys = [...own.keys()], feats = keys.map(k => features.get(k)!)
@@ -106,7 +111,10 @@ export function heldOutAccuracy(features: Map<string, number[]>, votes: Vote[], 
 }
 
 /** An asset's use over the last months: visitors per event, link hits, and the sites that use it */
-export interface Use {seen: number, live: number, downloads: number, copies: number, shares: number, likes: number, link_hits: number, script_hits: number, sites: number}
+export interface Use {seen: number, live: number, downloads: number, copies: number, shares: number, likes: number, link_hits: number, script_hits: number, sites: number,
+    plays: number, quits: number, play_seconds: number, again: number, not_again: number}
+/** Plays of a game before its own numbers count as much as the average game's */
+const PLAYS_PRIOR = 10
 /** Visitors who saw a card before its own rate counts as much as the average one */
 const SEEN_PRIOR = 50
 
@@ -117,8 +125,25 @@ const SEEN_PRIOR = 50
  */
 export function usefulness(use: Map<string, Use>): Map<string, number> {
     const taken = rates(use, x => x.downloads + x.copies + 0.5 * x.shares + 0.25 * x.live)
-    return new Map([...use].map(([k, x]) => [k, taken.get(k)! + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]))
+    const fun = enjoyment(use)
+    return new Map([...use].map(([k, x]) => [k, taken.get(k)! + (fun.get(k) ?? 0) + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]))
 }
+/**
+ * How much the games are enjoyed, 0 for an average one: how long a play lasts, how few leave in the first minute, and how
+ * many would play again. The time as a log and one part of three: a short game is not a bad one. Assets nobody played: none.
+ */
+export function enjoyment(use: Map<string, Use>): Map<string, number> {
+    const games = [...use].filter(([, x]) => x.plays + x.quits > 0)
+    const sum = (f: (x: Use) => number) => games.reduce((s, [, x]) => s + f(x), 0)
+    // a share or a mean, pulled to that of all games by PLAYS_PRIOR plays
+    const near = (part: number, of: number, all: number) => (part + PLAYS_PRIOR * all) / (of + PLAYS_PRIOR)
+    const plays = sum(x => x.plays) || 1, starts = sum(x => x.plays + x.quits) || 1, said = sum(x => x.again + x.not_again)
+    const time = sum(x => x.play_seconds) / plays, left = sum(x => x.quits) / starts, again = said ? sum(x => x.again) / said : 0.5
+    const limit = (x: number) => Math.max(-1, Math.min(1, x))
+    return new Map(games.map(([k, x]) => [k, (time ? limit(Math.log(near(x.play_seconds, x.plays, time) / time)) : 0) * 0.5
+        + limit(2 * (left - near(x.quits, x.plays + x.quits, left))) + limit(2 * (near(x.again, x.again + x.not_again, again) - again))]))
+}
+
 /** How much each asset is liked by who saw it, 0 for an average one */
 export const liking = (use: Map<string, Use>) => rates(use, x => x.likes)
 

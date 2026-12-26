@@ -1515,7 +1515,58 @@ async function startPage(a, token, stage) {
     frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms allow-pointer-lock' + (own ? '' : ' allow-same-origin'))
     frame.setAttribute('referrerpolicy', 'no-referrer')
     stage.appendChild(frame)
+    if ((a.r.tags || []).includes('game')) startPlay(a, frame)
 }
+
+/* ---------- playing a game in its frame: for how long, and whether again ---------- */
+/**
+ * The game being played: its seconds count while the tab is seen and the person is in the frame, or, for a game that says
+ * so itself, between its `start` and `stop`. A game talks to the page with
+ *   parent.postMessage({threepipe: 'game', type: 'start' | 'stop'}, '*')
+ *   parent.postMessage({threepipe: 'game', type: 'choice', shown: ['<source>/<name>', …], picked: '<source>/<name>'}, '*')
+ */
+let play = null
+const PLAY_MIN = 60, ASK_AFTER = 30
+/** A play is a minute, or a round the game says has ended; less is leaving it: one or the other */
+const played = p => p.seconds >= PLAY_MIN || p.seconds > 0 && p.said === false
+function startPlay(a, frame) {
+    endPlay()
+    play = {id: a.r.source + '/' + a.r.name, label: a.r.label, frame, seconds: 0, sent: 0, said: null}
+    play.timer = setInterval(() => { if (!document.hidden && (play.said ?? document.activeElement === frame)) play.seconds++ }, 1000)
+}
+/** Reports the seconds played since the last time: when the tab is left (it may not come back) and at the end */
+function reportPlay() {
+    if (!play || !played(play) || play.seconds === play.sent) return
+    report('play', play.id, {seconds: play.seconds - play.sent})
+    play.sent = play.seconds
+}
+function endPlay() {
+    if (!play) return
+    const {id, label, seconds} = play, enough = played(play)
+    clearInterval(play.timer); reportPlay(); play = null
+    if (seconds > 0 && !enough) report('quit', id)
+    if (enough || seconds >= ASK_AFTER) askAgain(id, label)
+}
+function askAgain(id, label) {
+    el('again')?.remove()
+    const box = document.createElement('div')
+    box.id = 'again'; box.setAttribute('role', 'status')
+    box.innerHTML = '<span>Would you play ' + esc(label) + ' again?</span><button type="button" data-again="again">Yes</button><button type="button" data-again="not_again">No</button>'
+    box.addEventListener('click', e => { const t = e.target.closest('[data-again]'); if (t) { report(t.dataset.again, id); box.remove() } })
+    document.body.appendChild(box)
+    setTimeout(() => box.remove(), 15000)
+}
+window.addEventListener('message', e => {
+    // only the game's own frame: its origin says nothing (a sandboxed page has none)
+    if (!play || e.source !== play.frame.contentWindow || e.data?.threepipe !== 'game') return
+    const {type, shown, picked} = e.data
+    if (type === 'start' || type === 'stop') play.said = type === 'start'
+    else if (type === 'choice' && Array.isArray(shown) && !navigator.globalPrivacyControl)
+        fetch(API + 'choices', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({game: play.id, shown: shown.slice(0, 6).map(String), picked: String(picked)})}).catch(() => undefined)
+})
+// before the reports of the page are sent (sendReports)
+document.addEventListener('visibilitychange', () => { if (document.hidden) reportPlay() }, true)
+window.addEventListener('pagehide', () => { reportPlay(); if (play?.seconds > 0 && !played(play)) report('quit', play.id) }, true)
 /** Shows the material on a shape in the studio of the stills: the shader ball, its cloth, or a generated shape on its floor */
 async function showShape(shape, token) {
     if (!viewer || !mat) return
@@ -1629,7 +1680,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null; closeViewerOnly() }
+function closeStage() { endPlay(); stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null; closeViewerOnly() }
 
 /**
  * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips

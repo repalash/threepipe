@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, usefulness} from '../src/ranking.ts'
+import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, usefulness} from '../src/ranking.ts'
 
 // the same numbers on every run
 const random = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
@@ -72,13 +72,19 @@ test('heldOutAccuracy: better than a coin on votes that follow something, unknow
 })
 
 test('usefulness: rates, not totals; sites, not hits', () => {
-    const none = {seen: 0, live: 0, downloads: 0, copies: 0, shares: 0, likes: 0, link_hits: 0, script_hits: 0, sites: 0}
+    const none = {seen: 0, live: 0, downloads: 0, copies: 0, shares: 0, likes: 0, link_hits: 0, script_hits: 0, sites: 0, plays: 0, quits: 0, play_seconds: 0, again: 0, not_again: 0}
     const u = usefulness(new Map([['old', {...none, seen: 10000, downloads: 300}], ['good', {...none, seen: 400, downloads: 60}], ['lucky', {...none, seen: 3, downloads: 2}],
         ['busy', {...none, link_hits: 100000, sites: 1}], ['many', {...none, link_hits: 200, sites: 30}]]))
     assert.ok(u.get('good') > u.get('old'), 'a better rate beats more downloads')
     assert.ok(u.get('good') > u.get('lucky'), 'two of three visitors is luck')
     assert.ok(u.get('many') > u.get('busy'), 'thirty sites beat one busy one')
     assert.deepEqual([...usefulness(new Map([['x', none]])).values()], [0])
+    const g = enjoyment(new Map([['short', {...none, plays: 200, quits: 20, play_seconds: 200 * 120, again: 90, not_again: 10}], ['long', {...none, plays: 200, quits: 150, play_seconds: 200 * 900, again: 10, not_again: 90}],
+        ['once', {...none, plays: 1, play_seconds: 3600, again: 1}], ['chair', none]]))
+    assert.ok(g.get('short') > g.get('long'), 'a short game people stay in and would play again beats a long one they leave')
+    assert.ok(g.get('short') > g.get('once'), 'one long play says little')
+    assert.equal(g.has('chair'), false)
+    assert.equal(crowdOf(1, 1), 0.5)
     const l = liking(new Map([['many', {...none, seen: 5000, likes: 100}], ['loved', {...none, seen: 300, likes: 60}], ['new', {...none, seen: 1, likes: 1}]]))
     assert.ok(l.get('loved') > l.get('many') && l.get('loved') > l.get('new'), 'a better rate beats more likes, and one of one')
     assert.equal(rankOf(1.23456, 0.2, 0.5), 1.585)

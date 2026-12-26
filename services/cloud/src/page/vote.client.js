@@ -7,6 +7,12 @@ const KINDS = [['model', 'Models'], ['material', 'Materials'], ['environment', '
 const KEYS = {ArrowLeft: 'a', ArrowRight: 'b', ArrowDown: 'bad', ' ': 'skip'}
 const wanted = new URLSearchParams(location.search).get('kind')
 let kind = KINDS.some(([k]) => k === wanted) ? wanted : 'model'
+// voting for what you find better, or guessing which one most people pick, for points
+const MODES = {
+    vote: {name: 'Vote', title: 'Which one looks better?', text: 'Judge the look: shape, materials, detail. Your votes decide what the catalog shows first.'},
+    guess: {name: 'Guess the favourite', title: 'Which one do most people pick?', text: 'Guess what others would choose. Each right guess in a row is worth one point more than the last.'},
+}
+let mode = new URLSearchParams(location.search).get('mode') === 'guess' ? 'guess' : 'vote', points = 0, streak = 0
 // the pair shown, and the next one, asked for early so that it is there when the vote is given
 let shown = null, next = null, busy = false, token = 0
 
@@ -55,12 +61,13 @@ async function vote(winner) {
     const p = shown
     el('pair').querySelector('[data-vote="' + winner + '"]')?.classList.add('on')
     try {
-        const r = await fetch('/api/v1/catalog/votes', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({ticket: p.ticket, winner})})
+        const r = await fetch('/api/v1/catalog/votes', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({ticket: p.ticket, winner, guess: mode === 'guess'})})
         const j = await r.json().catch(() => ({}))
         // an hour-old pair is not an error to show: the next one comes
         if (!r.ok && r.status !== 410) throw new Error(j.message || 'HTTP ' + r.status)
         const link = x => '<a href="/catalog?a=' + esc(encodeURIComponent(x.key)) + '" target="_blank" rel="noopener">' + esc(x.label) + '</a>'
         el('last').innerHTML = 'Last: ' + p.pair.map(link).join(' and ')
+        if (mode === 'guess' && r.ok && (winner === 'a' || winner === 'b')) await reveal(winner, j.crowd)
         await load()
         if (r.ok) count(j.voted)
     } catch (e) {
@@ -68,17 +75,40 @@ async function vote(winner) {
         toast(e.message, true)
     } finally { busy = false }
 }
+/** How the crowd picks, on both, for a moment */
+async function reveal(winner, crowd) {
+    const note = (id, text) => { const x = el('pair').querySelector('[data-vote="' + id + '"]'); if (x) x.insertAdjacentHTML('beforeend', '<span class="crowd">' + esc(text) + '</span>') }
+    if (crowd === undefined) { note(winner, 'One of the first to compare these: +1'); points++ } else {
+        const right = crowd === 0.5 || (crowd > 0.5) === (winner === 'a')
+        streak = right ? streak + 1 : 0
+        points += streak
+        note('a', Math.round(crowd * 100) + '%'); note('b', Math.round((1 - crowd) * 100) + '%')
+        el('pair').querySelector('[data-vote="' + winner + '"]')?.classList.add(right ? 'right' : 'wrong')
+    }
+    drawPoints()
+    await new Promise(r => setTimeout(r, 1100))
+}
+const drawPoints = () => { el('points').textContent = mode === 'guess' ? points + (points === 1 ? ' point' : ' points') + (streak > 1 ? ' · ' + streak + ' in a row' : '') : '' }
+function drawMode() {
+    el('title').textContent = MODES[mode].title; el('text').textContent = MODES[mode].text
+    document.title = MODES[mode].title + ' · threepipe catalog'
+    el('modes').innerHTML = Object.entries(MODES).map(([k, m]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (k === mode) + '">' + m.name + '</button>').join('') + '<span id="points"></span>'
+    drawPoints()
+}
+const writeUrl = () => history.replaceState(null, '', '/catalog/vote?kind=' + kind + (mode === 'guess' ? '&mode=guess' : ''))
 function drawKinds() {
     el('kinds').innerHTML = KINDS.map(([k, label]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (k === kind) + '">' + label + '</button>').join('')
 }
 document.addEventListener('click', e => {
-    const t = e.target.closest('[data-vote],[data-kind],[data-retry],[data-sign-in]')
+    const t = e.target.closest('[data-vote],[data-kind],[data-mode],[data-retry],[data-sign-in]')
     if (!t) return
     if (t.dataset.vote) vote(t.dataset.vote)
     else if (t.dataset.kind && t.dataset.kind !== kind) {
         kind = t.dataset.kind; next = null
-        history.replaceState(null, '', '/catalog/vote?kind=' + kind)
-        drawKinds(); load()
+        writeUrl(); drawKinds(); load()
+    } else if (t.dataset.mode) {
+        mode = t.dataset.mode; points = streak = 0
+        writeUrl(); drawMode()
     } else if (t.hasAttribute('data-retry')) load()
     else if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -95,6 +125,6 @@ document.addEventListener('keydown', e => {
 el('pair').addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && i.dataset.small && i.src !== i.dataset.small) i.src = i.dataset.small }, true)
 el('pair').addEventListener('playing', e => e.target.closest('.pick')?.classList.add('playing'), true)
 
-drawKinds()
+drawMode(); drawKinds()
 UI.side('vote', '', false, true)
 load()

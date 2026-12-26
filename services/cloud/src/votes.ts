@@ -4,14 +4,16 @@ import {base64url, CloudEnv, hex, hmacSha256, jsonBody, logError, randomCode, re
 import {CATALOG_TAG} from './cache'
 import {assertScope, requireUser} from './auth'
 import {VOTES_DAILY} from './limits'
-import {AssetFacts, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
+import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
 /**
  * Votes on the catalog's assets, two at a time, and the ranking made of them and of the assets' use (the model:
  * src/ranking.ts). The page: /catalog/vote (src/catalogPage.ts).
  *
  *   GET  /api/v1/catalog/pair?kind=model   → {pair: [card, card], ticket, voted}: two assets of a kind that are alike
- *   POST /api/v1/catalog/votes {ticket, winner} → {voted}: `a`, `b`, `bad` (both) or `skip` (can't compare)
+ *   POST /api/v1/catalog/votes {ticket, winner, guess?} → {voted, crowd?}: `a`, `b`, `bad` (both) or `skip` (can't compare).
+ *        `guess`: the voter said which one most people pick; `crowd`: the share the model gives `a`, when both have votes
+ *   POST /api/v1/catalog/choices {game, shown: [key], picked} → {counted}: what a player picked in a game of ours
  *   scoreCatalog, every night (wrangler.jsonc `triggers`) → threepipe_asset_scores and threepipe_assets.rank (order=best)
  *
  * Anyone votes, from this origin only. A vote needs the ticket of a pair we gave (signed, an hour), so nobody can send
@@ -22,6 +24,8 @@ const VOTE_KINDS = ['model', 'material', 'environment', 'texture', 'image']
 const TICKET_MS = 60 * 60 * 1000
 /** Assets drawn for a side of a pair, of which one is taken */
 const DRAWS = 6
+/** Votes an asset has before its share of the crowd is told, and assets in one choice of a game */
+const CROWD_VOTES = 3, SHOWN_MAX = 6
 const CARD = 'a.key, a.kind, a.source, a.label, a.tags, a.thumb_url, a.video_url, a.triangles, a.size, a.rank'
 
 interface Card {key: string, kind: string, source: string, label: string, tags: string, thumb_url: string, video_url: string | null, triangles: number | null, size: number | null, rank: number, votes: number | null}
@@ -108,7 +112,7 @@ export function voteRoutes(app: Hono<CloudEnv>) {
     })
     app.post('/api/v1/catalog/votes', async c => {
         if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'votes come from /catalog/vote'})
-        const {ticket, winner} = await jsonBody<{ticket: string, winner: string}>(c)
+        const {ticket, winner, guess} = await jsonBody<{ticket: string, winner: string, guess: boolean}>(c)
         const [body, signature] = String(ticket ?? '').split('.')
         if (!WINNERS.includes(String(winner))) throw new HTTPException(400, {message: `winner: one of ${WINNERS.join(', ')}`})
         if (!body || signature !== await sign(c.env, body)) throw new HTTPException(400, {message: 'ticket: not one of a pair from /api/v1/catalog/pair'})
@@ -118,11 +122,39 @@ export function voteRoutes(app: Hono<CloudEnv>) {
         const n = (await db.prepare(votedSql).bind(voter).first<{n: number}>())?.n ?? 0
         if (n >= VOTES_DAILY[who]) throw new HTTPException(429, {message: 'that is all the votes for a day: thank you'})
         // the same two the other way round are the same pair
-        const [replaced] = await db.batch([
+        const [replaced, , scores] = await db.batch([
             db.prepare('DELETE FROM threepipe_asset_votes WHERE voter = ?1 AND ((asset_a = ?2 AND asset_b = ?3) OR (asset_a = ?3 AND asset_b = ?2))').bind(voter, a, b),
-            db.prepare('INSERT INTO threepipe_asset_votes (id, voter, who, asset_a, asset_b, winner, origin) VALUES (?, ?, ?, ?, ?, ?, \'vote\')').bind(randomCode(16), voter, who, a, b, winner),
+            db.prepare('INSERT INTO threepipe_asset_votes (id, voter, who, asset_a, asset_b, winner, origin) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(randomCode(16), voter, who, a, b, winner, guess === true ? 'guess' : 'vote'),
+            db.prepare('SELECT asset, looks FROM threepipe_asset_scores WHERE asset IN (?, ?) AND votes >= ?').bind(a, b, CROWD_VOTES),
         ])
-        return c.json({voted: n + 1 - replaced.meta.changes}, 200, noStore)
+        // after the vote, so it can't sway it
+        const looks = new Map((scores.results as {asset: string, looks: number}[]).map(r => [r.asset, r.looks]))
+        const crowd = looks.size === 2 ? {crowd: Math.round(crowdOf(looks.get(a)!, looks.get(b)!) * 100) / 100} : {}
+        return c.json({voted: n + 1 - replaced.meta.changes, ...crowd}, 200, noStore)
+    })
+    /**
+     * A choice between assets inside a game: the one picked beats each of the others. Only a game of ours (a page of the
+     * source threepipe), sent by the /catalog page it runs in, and only between assets the catalog says it uses (its
+     * `uses` links): it has no ticket, as the game chose what to show.
+     */
+    app.post('/api/v1/catalog/choices', async c => {
+        if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'only the /catalog page sends these'})
+        const {game, shown, picked} = await jsonBody<{game: string, shown: string[], picked: string}>(c)
+        const keys = Array.isArray(shown) ? [...new Set(shown.map(String))] : []
+        if (keys.length < 2 || keys.length > SHOWN_MAX || !keys.includes(String(picked))) throw new HTTPException(400, {message: `shown: 2 to ${SHOWN_MAX} assets, picked one of them`})
+        const db = c.env.PRIMARY_DB, {voter, who} = await voterOf(c)
+        const [known, count] = await db.batch<{n: number}>([
+            db.prepare(`SELECT COUNT(*) AS n FROM threepipe_asset_links l JOIN threepipe_assets g ON g.key = l.from_asset JOIN threepipe_assets a ON a.key = l.to_asset
+                WHERE l.from_asset = ?1 AND g.kind = 'page' AND g.source = 'threepipe' AND g.status = 'ok' AND a.status = 'ok' AND l.relation = 'uses' AND l.to_asset IN (SELECT value FROM json_each(?2))`).bind(String(game), JSON.stringify(keys)),
+            db.prepare(votedSql).bind(voter),
+        ])
+        if (known.results[0].n !== keys.length) throw new HTTPException(400, {message: 'game: not a game of threepipe that uses these assets'})
+        if (count.results[0].n + keys.length > VOTES_DAILY[who]) return c.json({counted: false}, 200, noStore)
+        await db.batch(keys.filter(k => k !== picked).flatMap(k => [
+            db.prepare('DELETE FROM threepipe_asset_votes WHERE voter = ?1 AND ((asset_a = ?2 AND asset_b = ?3) OR (asset_a = ?3 AND asset_b = ?2))').bind(voter, picked, k),
+            db.prepare('INSERT INTO threepipe_asset_votes (id, voter, who, asset_a, asset_b, winner, origin) VALUES (?, ?, ?, ?, ?, \'a\', ?)').bind(randomCode(16), voter, who, picked, k, `game:${game}`),
+        ]))
+        return c.json({counted: true}, 200, noStore)
     })
 }
 
@@ -138,13 +170,14 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
     const db = env.PRIMARY_DB
     const votes: (Vote & {rowid: number})[] = []
     for (let before = Number.MAX_SAFE_INTEGER; votes.length < VOTES_USED;) {
-        const page = (await db.prepare('SELECT rowid, asset_a AS a, asset_b AS b, winner, who FROM threepipe_asset_votes WHERE rowid < ? ORDER BY rowid DESC LIMIT ?')
-            .bind(before, READ_ROWS).all<{rowid: number, a: string, b: string, winner: Winner, who: string}>()).results
+        const page = (await db.prepare('SELECT rowid, asset_a AS a, asset_b AS b, winner, who, origin FROM threepipe_asset_votes WHERE rowid < ? ORDER BY rowid DESC LIMIT ?')
+            .bind(before, READ_ROWS).all<{rowid: number, a: string, b: string, winner: Winner, who: string, origin: string}>()).results
         votes.push(...page)
         if (page.length < READ_ROWS) break
         before = page[page.length - 1].rowid
     }
-    const use = new Map((await db.prepare(`SELECT d.asset, SUM(seen) AS seen, SUM(live) AS live, SUM(downloads) AS downloads, SUM(copies) AS copies, SUM(shares) AS shares, SUM(likes) AS likes,
+    const use = new Map((await db.prepare(`SELECT d.asset, SUM(seen) AS seen, SUM(live) AS live, SUM(downloads) AS downloads, SUM(copies) AS copies, SUM(shares) AS shares, SUM(likes) AS likes, SUM(plays) AS plays, SUM(quits) AS quits,
+            SUM(play_seconds) AS play_seconds, SUM(again) AS again, SUM(not_again) AS not_again,
             SUM(link_hits) AS link_hits, SUM(script_hits) AS script_hits, (SELECT COUNT(*) FROM threepipe_asset_domains o WHERE o.asset = d.asset) AS sites
         FROM threepipe_asset_daily d WHERE day >= date('now', '-90 days') GROUP BY d.asset`).all<Use & {asset: string}>()).results.map(r => [r.asset, r]))
     const kinds = (await db.prepare('SELECT DISTINCT kind FROM threepipe_assets').all<{kind: string}>()).results
