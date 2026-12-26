@@ -4,6 +4,9 @@ import {heightAt} from './sim/map.js'
 import {type Entity, faceRot, lineTiles, type Unit} from './sim/world.js'
 import type {Game} from './game.js'
 import {UnitsView} from './view/units.js'
+import {Outliner, type P2, PaintGrid} from '../grammar-draw/outline.js'
+import {spinePath, WALL_SPINE} from '../grammar-draw/spine.js'
+import type {DrawCheck} from './sim/world.js'
 
 // Mouse, keyboard and touch: select (click, shift-click, box, double-click for all of a type on screen), command
 // (right-click: move, gather, attack, build, repair, rally; shift queues), place buildings (a ghost that shows where it
@@ -13,12 +16,45 @@ import {UnitsView} from './view/units.js'
 
 export interface Placing {type: BuildingType, rot: number, from?: [number, number], manual?: boolean}
 
+/**
+ * A drawing with the placement tool (the grammar-draw example's strokes, examples/grammar-draw): a field or a house lot
+ * painted as an island (its outline snapped and filleted; its tiles those inside it), a wall along a stroke (snapped to
+ * the 8 directions, its tiles along the path); checked by the world's rules as it is drawn
+ */
+interface Drawing {
+    type: BuildingType
+    points: P2[]
+    grid?: PaintGrid
+    cells: number[]
+    outline?: P2[]
+    path?: [number, number][]
+    check?: DrawCheck
+    moved: boolean
+}
+
+/** Whether a point is inside a polygon (even-odd) */
+function inside(p: P2, poly: P2[]) {
+    let c = false
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i], b = poly[j]
+        if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c
+    }
+    return c
+}
+
+/** The lots' brush (m) */
+const BRUSH = 2.4
+
 const HOVER = new Color('#e8e4d8'), GREEN = new Color('#7be07b'), RED = new Color('#ff5a4a'), YELLOW = new Color('#ffd24a'), WHITE = new Color('#ffffff'), BLUE = new Color('#7ab8ff')
 
 export class Input {
     selection = new Set<number>()
     groups = new Map<number, number[]>()
     placing: Placing | null = null
+    /** a drawing under way (a drag with the placement tool) */
+    drawing: Drawing | null = null
+    private _outliner = new Outliner({directions: 8, turnCost: 4.5, fillet: 0.6, minArea: 4, step: 0.25})
+    private _drawTip = Object.assign(document.createElement('div'), {id: 'gc-drawtip'})
     /** the next left click is an attack-move (A) */
     attackMove = false
     hover: Entity | undefined
@@ -275,15 +311,116 @@ export class Input {
         this.onChange()
     }
 
+    /** A drawing's next point: the island painted (or the stroke extended), its outline, tiles and check again */
+    private _drawTo(e: PointerEvent) {
+        const dr = this.drawing!, d = this._down!
+        if (!dr.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 6) return
+        dr.moved = true
+        const p = this.groundAt(e.clientX, e.clientY)
+        if (!p) return
+        const q: P2 = [p.x, p.z], last = dr.points[dr.points.length - 1]
+        if (Math.hypot(q[0] - last[0], q[1] - last[1]) < 0.3) return
+        dr.points.push(q)
+        const w = this.world, me = this._game.me
+        if (dr.type === 'wall') {
+            // the stroke snapped to the 8 directions, its tiles along it in order
+            const {path} = spinePath(dr.points, WALL_SPINE)
+            const tiles: [number, number][] = [], seen = new Set<number>()
+            for (let k = 0; k < path.length - 1; k++) {
+                for (const [tx, tz] of lineTiles(Math.floor(path[k][0] / TILE), Math.floor(path[k][1] / TILE), Math.floor(path[k + 1][0] / TILE), Math.floor(path[k + 1][1] / TILE))) {
+                    const i = tz * w.map.w + tx
+                    if (!seen.has(i)) { seen.add(i); tiles.push([tx, tz]) }
+                }
+            }
+            dr.path = tiles
+            dr.check = w.checkWall(me, tiles)
+        } else {
+            if (!dr.grid) {
+                // a window of 80 m round where the drawing began, half-metre cells
+                dr.grid = new PaintGrid(160, 160, 0.5, dr.points[0][0] - 40, dr.points[0][1] - 40)
+                dr.grid.stamp(dr.points[0], dr.points[0], BRUSH)
+            }
+            dr.grid.stamp(last, q, BRUSH)
+            const islands = this._outliner.islands(dr.grid)
+            const is = islands.reduce<typeof islands[number] | undefined>((a, b) => !a || b.area > a.area ? b : a, undefined)
+            if (!is) { dr.cells = []; dr.outline = undefined; dr.check = undefined; return }
+            dr.outline = is.outline
+            // its tiles: those whose centre is inside the outline
+            const cells: number[] = []
+            const b = is.bounds
+            for (let tz = Math.floor(b.z0 / TILE); tz <= Math.floor(b.z1 / TILE); tz++) for (let tx = Math.floor(b.x0 / TILE); tx <= Math.floor(b.x1 / TILE); tx++) {
+                if (tx < 0 || tz < 0 || tx >= w.map.w || tz >= w.map.h) continue
+                if (inside([(tx + 0.5) * TILE, (tz + 0.5) * TILE], is.outline)) cells.push(tz * w.map.w + tx)
+            }
+            dr.cells = cells
+            dr.check = w.checkLot(me, dr.type as 'farm' | 'house', cells)
+        }
+        this._showDrawTip(e.clientX, e.clientY)
+    }
+
+    private _showDrawTip(x: number, y: number) {
+        const dr = this.drawing
+        const el = this._drawTip
+        if (!el.isConnected) {
+            Object.assign(el.style, {position: 'fixed', zIndex: '20', pointerEvents: 'none', padding: '4px 9px', borderRadius: '6px', font: '12px/1.4 system-ui, sans-serif',
+                background: 'rgba(30, 26, 20, 0.85)', color: '#f2e8d2', whiteSpace: 'nowrap'})
+            document.body.appendChild(el)
+        }
+        if (!dr?.check) { el.style.display = 'none'; return }
+        const c = dr.check, cost = Object.entries(c.cost).map(([r, n]) => `${n} ${r}`).join(', ')
+        const what = dr.type === 'wall' ? `Wall · ${c.tiles} pieces` : dr.type === 'farm' ? `Field · ${c.tiles} tiles` : `Homestead lot · ${c.rect ? `${c.rect[2]} × ${c.rect[3]}` : '–'} tiles`
+        el.innerHTML = `${what} · ${cost || 'free'}${c.ok ? (c.reason ? ` <span style="color:#ffd24a">(${c.reason}: some skipped)</span>` : '') : ` <span style="color:#ff8a7a">${c.reason}</span>`}`
+        el.style.display = 'block'
+        el.style.left = x + 16 + 'px'
+        el.style.top = y + 14 + 'px'
+    }
+
+    /** A drawing let go: its command if it passes (else why not) */
+    private _finishDrawing(shift: boolean) {
+        const dr = this.drawing!, g = this._game, w = this.world
+        this.drawing = null
+        this._drawTip.style.display = 'none'
+        if (this.placing) this.placing.from = undefined
+        const builders = this.selectedUnits().filter(u => u.type === 'folk').map(u => u.id)
+        if (!dr.check?.ok) { g.notice(dr.check?.reason ?? 'Draw a larger shape', 'info'); g.audio?.play('error'); return }
+        if (dr.type === 'wall') w.command({c: 'wall', p: g.me, ids: builders, from: dr.path![0], to: dr.path![dr.path!.length - 1], path: dr.path, queue: shift})
+        else w.command({c: 'lot', p: g.me, ids: builders, type: dr.type as 'farm' | 'house', cells: dr.cells, outline: dr.type === 'farm' ? dr.outline!.map(([x, z]) => [x, z] as [number, number]) : undefined, queue: shift})
+        g.audio?.play('place')
+        if (!shift) this.placing = null
+        this.onChange()
+    }
+
     /** The ghost each frame: the footprint where the building would go, green where it fits, red where not */
     updateGhost() {
         const g = this._game, fx = g.fx
         fx.ghost.visible = false
         if (this._preview) this._preview.visible = false
         if (!this.placing || this._pointer.x < 0) return
+        const w = this.world
+        if (this.drawing?.moved) {
+            // a drawing: its tiles (the house's rectangle brighter), green when it passes, red when not
+            const dr = this.drawing, colour = dr.check?.ok ? GREEN : RED
+            const tiles = dr.type === 'wall' ? (dr.path ?? []).map(([x, z]) => z * w.map.w + x) : dr.cells
+            for (const i of tiles) {
+                const tx = i % w.map.w, tz = (i - tx) / w.map.w
+                const y = heightAt(w.map, (tx + 0.5) * TILE, (tz + 0.5) * TILE)
+                fx.frame(fx.ghostEdge, tx * TILE + 0.15, tz * TILE + 0.15, (tx + 1) * TILE - 0.15, (tz + 1) * TILE - 0.15, y + 0.12, colour, dr.type === 'wall' ? 0.3 : 0.12)
+            }
+            const r = dr.check?.rect
+            if (r) fx.frame(fx.ghostEdge, r[0] * TILE, r[1] * TILE, (r[0] + r[2]) * TILE, (r[1] + r[3]) * TILE, heightAt(w.map, (r[0] + r[2] / 2) * TILE, (r[1] + r[3] / 2) * TILE) + 0.2, colour, 0.3)
+            // the drawn outline
+            // (dots every half metre along it)
+            if (dr.outline) for (let k = 0; k < dr.outline.length; k++) {
+                const a = dr.outline[k], b = dr.outline[(k + 1) % dr.outline.length], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
+                for (let j = 0; j < n; j++) {
+                    const x = a[0] + (b[0] - a[0]) * j / n, z = a[1] + (b[1] - a[1]) * j / n
+                    fx.ring(x, heightAt(w.map, x, z) + 0.2, z, 0.14, WHITE)
+                }
+            }
+            return
+        }
         const p = this.groundAt(this._pointer.x, this._pointer.y)
         if (!p) return
-        const w = this.world
         const type = this.placing.type
         if (type === 'wall' || this.placing.from) {
             const t1: [number, number] = [Math.floor(p.x / TILE), Math.floor(p.z / TILE)]
@@ -395,9 +532,12 @@ export class Input {
         const panning = e.button === 1 || (e.button === 0 && g.camera.keys.has(' '))
         const rotating = e.button === 0 && e.altKey
         this._down = {x: e.clientX, y: e.clientY, button: e.button, t: performance.now(), panning, rotating}
-        if (e.button === 0 && this.placing?.type === 'wall' && !panning && !rotating) {
+        if (e.button === 0 && this.placing && !panning && !rotating && ['wall', 'farm', 'house'].includes(this.placing.type)) {
             const p = this.groundAt(e.clientX, e.clientY)
-            if (p) this.placing.from = [Math.floor(p.x / TILE), Math.floor(p.z / TILE)]
+            if (p) {
+                if (this.placing.type === 'wall') this.placing.from = [Math.floor(p.x / TILE), Math.floor(p.z / TILE)]
+                this.drawing = {type: this.placing.type, points: [[p.x, p.z]], cells: [], moved: false}
+            }
         }
     }
 
@@ -407,6 +547,7 @@ export class Input {
         const d = this._down
         if (d) {
             if (d.panning) { this._game.camera.panPixels(e.movementX, e.movementY); return }
+            if (this.drawing && d.button === 0) { this._drawTo(e); return }
             if (d.rotating) { this._game.camera.rotate(-e.movementX * 0.006); return }
             if (d.button === 0 && !this.placing && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
                 const s = this._boxEl.style
@@ -445,6 +586,12 @@ export class Input {
             return
         }
         if (d.button !== 0) return
+        if (this.placing && this.drawing?.moved) {
+            this._finishDrawing(e.shiftKey)
+            return
+        }
+        this.drawing = null
+        this._drawTip.style.display = 'none'
         if (this.placing) {
             if (this.placing.type === 'wall' && this.placing.from) {
                 const p = this.groundAt(e.clientX, e.clientY)

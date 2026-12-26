@@ -95,3 +95,83 @@ test('grammar-rts: the tutorial starts on a first visit, skips and ends', async(
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('gablecrown.guide') ?? '{}').seen)).toBe(true)
     expect(errors).toEqual([])
 })
+
+// The placement tool draws (the grammar-draw strokes in the game): a field painted with the mouse takes its own tiles
+// and outline and costs by its area; a wall drawn along a stroke becomes its pieces; the Folk go to build them.
+test('grammar-rts: a field and a wall drawn with the mouse', async({page}) => {
+    const errors: string[] = []
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    page.on('pageerror', e => errors.push(e.message))
+    await page.goto('/examples/grammar-rts/?start=1&seed=7&size=96&quality=low&ssao=0&shadows=0')
+    await page.waitForFunction(() => (window as any).__game?.ready, null, {timeout: 480_000, polling: 1000})
+    const ev = <T>(f: (a: any) => T, a?: any) => page.evaluate(f as any, a) as Promise<T>
+    const frames = () => ev(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await ev(() => Object.assign((window as any).__game.world.players[0].res, {food: 3000, wood: 3000, stone: 1000, ore: 1000}))
+    const at = await ev(() => {
+        const g = (window as any).__game, w = g.world, h = [...w.buildings.values()].find((b: any) => b.owner === 0 && b.type === 'hall') as any
+        for (let r = 6; r < 16; r++) for (const [dx, dz] of [[r, -3], [-r - 7, -3], [-3, r], [-3, -r - 7]]) {
+            const x = h.tx + dx, z = h.tz + dz, cells: number[] = []
+            for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) cells.push((z + j) * w.map.w + x + i)
+            if (w.checkLot(0, 'farm', cells).ok) return [x, z]
+        }
+        return null
+    })
+    expect(at).not.toBeNull()
+    const [x0, z0] = at!
+    const screen = (x: number, z: number) => ev(([a, b]) => { const g = (window as any).__game; return g.screenOf(a, g.heightAt(a, b), b) as [number, number] }, [x, z])
+    const select = async() => {
+        const id = await ev(() => { const g = (window as any).__game; const v = [...g.world.units.values()].find((u: any) => u.owner === 0 && u.type === 'folk' && u.inside === undefined) as any; g.camera(v.x, v.z, 40); return v.id })
+        await frames()
+        const p = await ev(i => (window as any).__game.screenOf(i), id) as [number, number]
+        await page.mouse.click(p[0], p[1])
+        await page.waitForFunction(() => (window as any).__game.input.selection.size > 0, null, {timeout: 30_000})
+    }
+    // a field: B, F, back and forth over 7 × 7 tiles
+    await select()
+    await page.keyboard.press('b')
+    await page.keyboard.press('f')
+    await page.waitForFunction(() => (window as any).__game.input.placing?.type === 'farm', null, {timeout: 30_000})
+    await ev(([x, z]) => (window as any).__game.camera((x + 3.5) * 2, (z + 3.5) * 2, 40), [x0, z0])
+    await frames()
+    const wood = await ev(() => (window as any).__game.world.players[0].res.wood)
+    let p = await screen((x0 + 1) * 2, (z0 + 1) * 2)
+    await page.mouse.move(p[0], p[1])
+    await page.mouse.down()
+    for (let k = 0; k < 6; k++) for (const x of k % 2 ? [(x0 + 6) * 2, (x0 + 1) * 2] : [(x0 + 1) * 2, (x0 + 6) * 2]) {
+        p = await screen(x, (z0 + 1) * 2 + k * 2.2)
+        await page.mouse.move(p[0], p[1], {steps: 8})
+    }
+    await page.mouse.up()
+    await page.waitForFunction(() => [...(window as any).__game.world.buildings.values()].some((b: any) => b.owner === 0 && b.type === 'farm' && b.cells), null, {timeout: 60_000})
+    const field = await ev(() => { const f = [...(window as any).__game.world.buildings.values()].find((b: any) => b.owner === 0 && b.type === 'farm' && b.cells) as any; return {cells: f.cells.length, outline: f.outline.length, paid: f.paid.wood} })
+    expect(field.cells).toBeGreaterThan(16)
+    expect(field.outline).toBeGreaterThanOrEqual(4)
+    expect(await ev(() => (window as any).__game.world.players[0].res.wood)).toBe(wood - field.paid)
+    // a wall along an L stroke: B, W
+    await select()
+    await page.keyboard.press('b')
+    await page.keyboard.press('w')
+    await page.waitForFunction(() => (window as any).__game.input.placing?.type === 'wall', null, {timeout: 30_000})
+    // (a line where the whole L may go: 6 tiles one way, 5 the other)
+    const [wx, wz] = await ev(() => {
+        const w = (window as any).__game.world, h = [...w.buildings.values()].find((b: any) => b.owner === 0 && b.type === 'hall') as any
+        for (let r = 4; r < 20; r++) for (const [dx, dz] of [[r, -8], [-r - 7, -8], [-8, r], [-8, -r - 6], [r, r], [-r - 7, -r - 6]]) {
+            const x = h.tx + dx, z = h.tz + dz, path: [number, number][] = []
+            for (let i = 0; i <= 6; i++) path.push([x + i, z])
+            for (let j = 1; j <= 5; j++) path.push([x + 6, z + j])
+            const c = w.checkWall(0, path)
+            if (c.ok && c.tiles === path.length) return [x * 2 + 1, z * 2 + 1]
+        }
+        return [x0 * 2 - 6, z0 * 2 - 4]
+    }) as [number, number]
+    await ev(([x, z]) => (window as any).__game.camera(x + 6, z + 4, 40), [wx, wz])
+    await frames()
+    const walls = await ev(() => [...(window as any).__game.world.buildings.values()].filter((b: any) => b.owner === 0 && b.type === 'wall').length)
+    p = await screen(wx, wz)
+    await page.mouse.move(p[0], p[1])
+    await page.mouse.down()
+    for (const [x, z] of [[wx + 6, wz + 0.2], [wx + 12, wz - 0.2], [wx + 12.2, wz + 5], [wx + 12, wz + 10]]) { p = await screen(x, z); await page.mouse.move(p[0], p[1], {steps: 10}) }
+    await page.mouse.up()
+    await page.waitForFunction(n => [...(window as any).__game.world.buildings.values()].filter((b: any) => b.owner === 0 && b.type === 'wall').length > n + 4, walls, {timeout: 60_000})
+    expect(errors).toEqual([])
+})

@@ -2,6 +2,34 @@
 
 ## Status
 
+**Pass 5 (drawing with the placement tool)** — 2026-12-26
+
+The placement tool draws, as examples/grammar-draw does (its outline.ts and spine.ts, imported):
+- **A field**: B, F, then drag to paint it, any shape. The painted island's outline is snapped to 8 directions and
+  filleted. Its tiles are those whose centre is inside it. The field takes those tiles alone (an L's notch stays
+  free), and its outline is the lot's footprint: rts-farm with `Drawn = 1` insets it (the straight skeleton), puts its
+  rows inside, clipped to it, and a low wall along each edge. Its food and farmers go by its area (two on a standard
+  6 × 6, more on a larger one).
+- **A homestead's lot**: B, E, then drag to paint it. The lot is the largest rectangle in the painted tiles (no
+  longer than twice its width; the maximal-rectangle scan); rts-house builds on it as on any lot (4–10 tiles a side).
+  rts-house clipped to a free outline broke on 4 of 24 derivations (its splits overrun the narrow pieces), so a
+  house takes the rectangle and a field the outline.
+- **A wall**: B, W, then drag along the line. The stroke is snapped to the 8 directions (the spine's Viterbi pass),
+  each stretch rasterized to tiles, and each tile becomes a wall piece. The Folk build them in order.
+- **Costs and rules** (sim/world.ts `checkLot`, `checkWall`, `DRAWN`):
+  - cost by size against the standard building's (a field by its tiles against 6 × 6, a lot by its rectangle against
+    5 × 5, a wall a piece each), rounded up;
+  - no tile over a building or a resource, on water or rock, near the map's edge, unexplored (the fog), or outside the
+    territory (within 9 tiles of one's buildings, 16 of a hall);
+  - sizes: a field 16–100 tiles with each side of its bounds 5–12 tiles (the grammar's 9–24 m), a lot 16–64 tiles
+    with each side 4–10, a wall at most 60 pieces at once;
+  - a foundation taken down before any work on it gives back what it cost (every building's, drawn or clicked).
+- While drawing, the tiles show green or red, the outline as dots, and a label at the cursor with the size, the cost
+  and why not. A click (no drag) still places the standard building. Drawn fields are saved and loaded with their
+  tiles and outline.
+- Tests: tests/unit/grammar-rts/draw.test.ts (costs, sizes, rules, refunds, the largest rectangle, save/load); the
+  smoke and tutorial runs draw a field and a wall with the mouse (tools/draw-input.mjs); an e2e test does the same.
+
 **Pass 4 (one material palette, batching on, ground cover, notices, balance)** — 2026-12-26
 
 - **One material palette** for the rts grammars: generators/grammars/palettes/rts.json, one spec per id (83 ids; it

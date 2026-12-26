@@ -1,9 +1,11 @@
 // The guide played through with real input in headless Chromium, from a fresh page (nothing in storage): the title's
 // "New here? Play the tutorial", then every step done with the mouse and keys (the camera placed by the debug handle
 // so a target is on the screen, and the world run on while a Muster Yard is built), the mark on each target checked,
-// the controls card (?), then from the pause menu "Show the tutorial" skipped step by step and ended.
+// a field and a wall drawn with the mouse after it, the controls card (?), then from the pause menu "Show the
+// tutorial" skipped step by step and ended.
 // node examples/grammar-rts/tools/tutorial.mjs   (a server on 5179; BASE overrides). Exits 1 if a step fails.
 import {chromium} from 'playwright'
+import {drawField, drawWall, fieldSpot, wallSpot} from './draw-input.mjs'
 
 const base = process.env.BASE ?? 'http://127.0.0.1:5179/'
 const browser = await chromium.launch({args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']})
@@ -196,6 +198,21 @@ log('  hints queued during the guide', queued)
 if (queued.length) expect(await page.waitForFunction(() => document.querySelectorAll('#gc-notices .notice.hint').length > 0, null, {timeout: 30000}).then(() => true, () => false), 'the queued hints show after the guide')
 log('finished; hints shown', await ev(() => [...document.querySelectorAll('#gc-notices .notice.hint')].map(n => n.textContent.slice(0, 40))), 'hints seen', await ev(() => __game.hints.seen))
 // the controls card
+// after the guide: a field and a wall drawn with the mouse (the placement tool's drawing)
+await ev(() => Object.assign(__game.world.players[0].res, {food: 3000, wood: 3000, stone: 1000, ore: 1000}))
+const fieldAt = await fieldSpot(page)
+expect(!!fieldAt, 'a free spot for a drawn field')
+const farms0 = await ev(() => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm' && b.cells).length)
+const drawnField = await drawField(page, fieldAt)
+log('drawn field', JSON.stringify(drawnField))
+expect(await page.waitForFunction(n => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm' && b.cells).length > n, farms0, {timeout: 60000}).then(() => true, () => false), 'the drawn field placed')
+const walls0 = await ev(() => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'wall').length)
+const wallAt = await wallSpot(page)
+expect(!!wallAt, 'a free line for a wall')
+const drawnWall = await drawWall(page, wallAt ?? [fieldAt[0] * 2 - 6, fieldAt[1] * 2 - 6])
+log('drawn wall', JSON.stringify(drawnWall))
+expect(await page.waitForFunction(n => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'wall').length > n + 4, walls0, {timeout: 60000}).then(() => true, () => false), 'the drawn wall placed')
+await page.keyboard.press('Escape')
 await page.keyboard.press('?'); await wait(200)
 expect(await ev(() => __game.controls.open), '? opens the controls')
 await page.keyboard.press('?'); await wait(200)

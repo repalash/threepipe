@@ -41,7 +41,7 @@ interface View {
     smoke: Vector3[]
     lastShown: number
     /** the parameters it was last built with as seen (an enemy's building out of sight keeps how it looked) */
-    params?: Record<string, number>
+    params?: Record<string, number | string>
     /** destroyed out of sight: it stands in the player's memory until they see the place again */
     ghost?: boolean
     /** the far version: a box per piece (matrices), its colour, its height */
@@ -106,8 +106,15 @@ export class BuildingsView {
         _fog.apply(this._farMaterial)
     }
 
-    paramsOf(b: Building) {
-        return {...this._world.grammarParams(b), Grass: this._grassOf(b), width: this._lot(b)[0], depth: this._lot(b)[1]}
+    paramsOf(b: Building): Record<string, number | string> {
+        const params: Record<string, number | string> = {...this._world.grammarParams(b), Grass: this._grassOf(b), width: this._lot(b)[0], depth: this._lot(b)[1]}
+        // a drawn field: its outline the lot's footprint, round the building's place (the module builds where the points
+        // are; the building's matrix puts that place in the world), its fence along it
+        if (b.outline) {
+            params.Drawn = 1
+            params.footprint = JSON.stringify(b.outline.map(([x, z]) => [Math.round((x - b.x) * 1000) / 1000, Math.round((z - b.z) * 1000) / 1000]))
+        }
+        return params
     }
 
     /** Fewer grass tufts in a busy town (the houses round it) and at low quality: the yards wear with the traffic */
@@ -150,9 +157,10 @@ export class BuildingsView {
         return pr
     }
 
+    /** The lot in metres, in the grammar's frame (before the building's turn): its own size (a drawn lot's) */
     private _lot(b: Building): [number, number] {
-        const [w, h] = BUILDINGS[b.type].size
         if (b.type === 'gate') return [6, 2]
+        const [w, h] = b.rot % 2 ? [b.h, b.w] : [b.w, b.h]
         return [w * TILE, h * TILE]
     }
 

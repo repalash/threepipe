@@ -201,6 +201,8 @@ async function init() {
         },
         get input() { return input },
         get hud() { return hud },
+        /** The ground's height at a world point (for scripted strokes) */
+        heightAt: (x: number, z: number) => game ? heightAt(game.world.map, x, z) : 0,
         get guide() { return tutorial },
         get hints() { return hints },
         get controls() { return controls },

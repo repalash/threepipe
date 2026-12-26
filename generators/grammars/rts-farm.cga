@@ -13,6 +13,7 @@
 // @param Stone 0..1 step 0.05 "Local stone"
 // @param Grass 0..2 step 0.1 "Grass tufts (per m²)"
 // @param Growth 0..1 step 0.05 "Crop growth (0 tilled earth, 1 ripe)"
+// @param Drawn 0..1 step 1 "A drawn field (its lot a drawn outline: the fence follows it)"
 attr Age = 0
 attr Level = 0
 attr Wear = 0.2
@@ -21,6 +22,7 @@ attr Culture = 0
 attr Stone = 0.3
 attr Grass = 0.5
 attr Growth = 0.5
+attr Drawn = 0
 style Lowland { Culture = 0 }
 style Northern { Culture = 1 }
 style Southern { Culture = 2 }
@@ -34,7 +36,12 @@ const Head = 2.2
 Lot        --> Extrude(20) Split(Y) { 0.03: Ground | ~1: Above }
 Ground     --> Mat("Grass") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Site
-Site       --> Split(Z) { Edge: FrontEdge | ~1: SiteMid | Edge: Fence(1) }
+Site       --> when(Drawn == 1): Offset(-Edge) { Inside: FieldArea | Border: DrawnFence }
+             | else: Split(Z) { Edge: FrontEdge | ~1: SiteMid | Edge: Fence(1) }
+// a drawn field's fence: a strip along each edge of its outline (the inset's border), a low wall of field stone, with
+// its gaps when battered (a drawn outline has no front for a gate: its rows are open at the gaps)
+DrawnFence --> when(rand() < (Wear - 0.4) * 0.9): FenceGap
+             | else: Label("fence-wall") Extrude(0.8) Mat("FieldStone") I("FieldWall")
 SiteMid    --> Split(X) { Edge: Fence(2) | ~1: FieldArea | Edge: Fence(3) }
 FrontEdge  --> Split(X) { ~1: Fence(0) | min(GateW, scope.x * 0.3): Gate | min(Head - GateW + 1.2, scope.x * 0.1): Fence(0) }
 

@@ -162,6 +162,11 @@ export interface Building {
     litAt?: number
     /** the units sheltering inside */
     garrison: number[]
+    /** a drawn field: the tiles it covers (in its bounds), and its outline (world metres, counter-clockwise) */
+    cells?: number[]
+    outline?: [number, number][]
+    /** what its foundation cost (refunded if it is taken down before any work on it) */
+    paid?: Cost
 }
 
 export interface ResourceNode {
@@ -243,7 +248,9 @@ export type Command =
     | {c: 'gather', p: number, ids: number[], target: number, queue?: boolean}
     | {c: 'attack', p: number, ids: number[], target: number, queue?: boolean}
     | {c: 'build', p: number, ids: number[], type: BuildingType, tx: number, tz: number, rot?: number, queue?: boolean}
-    | {c: 'wall', p: number, ids: number[], from: [number, number], to: [number, number], queue?: boolean}
+    | {c: 'wall', p: number, ids: number[], from: [number, number], to: [number, number], queue?: boolean, path?: [number, number][]}
+    /** a drawn lot: a field on the tiles of a drawn island (its outline the field's), or a house on the largest rectangle in them */
+    | {c: 'lot', p: number, ids: number[], type: 'farm' | 'house', cells: number[], outline?: [number, number][], queue?: boolean}
     | {c: 'help', p: number, ids: number[], target: number, queue?: boolean}
     | {c: 'train', p: number, building: number, unit: UnitType, n?: number}
     | {c: 'research', p: number, building: number, tech: TechId}
@@ -262,6 +269,44 @@ export type Command =
 
 /** The result of a placement check: whether it fits, and why not */
 export interface PlaceCheck {ok: boolean, reason?: string, tiles?: [number, number, number, number]}
+
+/** A drawn item's check: whether it can go there, why not, what it costs; a house's rectangle (tx, tz, w, h) */
+export interface DrawCheck {ok: boolean, reason?: string, cost: Cost, tiles: number, rect?: [number, number, number, number]}
+
+/** The drawn lots' sizes, in tiles: a field's area and the side of its bounds (its grammar's 9–24 m), a house's rectangle */
+export const DRAWN = {
+    farm: {min: 16, max: 100, side: [5, 12] as [number, number]},
+    house: {min: 16, max: 64, side: [4, 10] as [number, number]},
+    wall: {max: 60},
+    /** a player's territory: within this many tiles of its buildings (a hall's: further) */
+    reach: 9, hallReach: 16,
+}
+
+/** The largest rectangle of tiles in a set (the maximal-rectangle scan over histograms, rows of the set's bounds) */
+export function largestRect(cells: number[], mapW: number): [number, number, number, number] | undefined {
+    if (!cells.length) return undefined
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+    for (const i of cells) { const x = i % mapW, z = (i - x) / mapW; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) }
+    const W = x1 - x0 + 1, set = new Set(cells), hgt = new Array<number>(W).fill(0)
+    let best: [number, number, number, number] | undefined, area = 0, room = 0
+    for (let z = z0; z <= z1; z++) {
+        for (let x = 0; x < W; x++) hgt[x] = set.has(z * mapW + x0 + x) ? hgt[x] + 1 : 0
+        // the largest rectangle under the histogram (a stack of rising bars)
+        const st: number[] = []
+        for (let x = 0; x <= W; x++) {
+            const hh = x < W ? hgt[x] : 0
+            while (st.length && hgt[st[st.length - 1]] >= hh) {
+                const top = st.pop()!, h0 = hgt[top], left = st.length ? st[st.length - 1] + 1 : 0, w = x - left
+                // (a lot no longer than twice its width: a house's yard, not a lane)
+                const ww = Math.min(w, h0 * 2), zz = Math.min(h0, w * 2)
+                // (an equal one with more room round it: centred in the room)
+                if (ww * zz > area || (ww * zz === area && w * h0 > room)) { area = ww * zz; room = w * h0; best = [x0 + left + Math.floor((w - ww) / 2), z - h0 + 1 + Math.floor((h0 - zz) / 2), ww, zz] }
+            }
+            st.push(x)
+        }
+    }
+    return best
+}
 
 const SPATIAL = 8
 const LANTERN_TIME = 480
@@ -409,8 +454,8 @@ export class World {
     }
 
     /** Whether a building of `type` fits at (tx, tz) for `owner` */
-    canPlace(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, ignoreFog = false): PlaceCheck {
-        const [w, h] = this.footprint(type, rot)
+    canPlace(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, ignoreFog = false, size?: [number, number]): PlaceCheck {
+        const [w, h] = size ?? this.footprint(type, rot)
         const m = this.map
         if (tx < 1 || tz < 1 || tx + w > m.w - 1 || tz + h > m.h - 1) return {ok: false, reason: 'Too close to the edge'}
         const p = this.players[owner]
@@ -433,11 +478,13 @@ export class World {
     }
 
     /** Places a building (a foundation, or done at once): flattens its ground, blocks its tiles */
-    placeBuilding(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, done = false): Building | null {
-        const check = this.canPlace(owner, type, tx, tz, rot, true)
-        if (!check.ok) return null
+    placeBuilding(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, done = false, size?: [number, number], cells?: number[], outline?: [number, number][]): Building | null {
+        if (!cells) {
+            const check = this.canPlace(owner, type, tx, tz, rot, true, size)
+            if (!check.ok) return null
+        }
         const def = BUILDINGS[type]
-        const [w, h] = this.footprint(type, rot)
+        const [w, h] = size ?? this.footprint(type, rot)
         const ring = type === 'wall' || type === 'gate' ? 0 : type === 'farm' ? 1 : 2
         const y = flatten(this.map, tx, tz, w, h, ring)
         this.flattens.push([tx, tz, w, h, y, ring])
@@ -446,18 +493,19 @@ export class World {
             hp: 0, maxHp: def.hp, done, progress: done ? 1 : 0, queue: [], rally: null, level: 0, stone: 0,
             seed: (this.rng.next() * 1e6) | 0, builtAt: this.time, hitAt: -99, cooldown: 0, food: 0, ripen: 0, links: [0, 0, 0, 0], garrison: [],
         }
+        if (cells) { b.cells = cells.slice().sort((p, q) => p - q); b.outline = outline }
         b.maxHp = this.buildingMaxHp(b)
         b.hp = done ? b.maxHp : Math.max(1, b.maxHp * 0.1)
         // local stone: stone and ore outcrops within 14 tiles
         let stones = 0
         for (const n of this.nodes.values()) if ((n.type === 'stone' || n.type === 'ore') && Math.abs(n.tx - tx - w / 2) < 14 && Math.abs(n.tz - tz - h / 2) < 14) stones++
         b.stone = Math.min(1, stones / 8)
-        if (type === 'farm') { b.food = this.farmFood(owner); b.ripen = done ? 1 : 0 }
+        if (type === 'farm') { b.food = this.farmFood(owner, b); b.ripen = done ? 1 : 0 }
         this.entities.set(b.id, b)
         this.buildings.set(b.id, b)
         const walk = type === 'farm'
-        for (let z = tz; z < tz + h; z++) for (let x = tx; x < tx + w; x++) {
-            const i = z * this.map.w + x
+        const tiles = b.cells ?? Array.from({length: w * h}, (_, k) => (tz + Math.floor(k / w)) * this.map.w + tx + k % w)
+        for (const i of tiles) {
             this.occupied[i] = b.id
             if (!walk) this.grid.block[i] |= BLOCK_BUILDING
             if (type === 'gate') this.grid.gate[i] = owner
@@ -531,8 +579,9 @@ export class World {
     insertBuilding(b: Building) {
         this.entities.set(b.id, b)
         this.buildings.set(b.id, b)
-        for (let z = b.tz; z < b.tz + b.h; z++) for (let x = b.tx; x < b.tx + b.w; x++) {
-            const i = z * this.map.w + x
+        // (a drawn field: its own tiles)
+        const tiles = b.cells ?? Array.from({length: b.w * b.h}, (_, k) => (b.tz + Math.floor(k / b.w)) * this.map.w + b.tx + k % b.w)
+        for (const i of tiles) {
             this.occupied[i] = b.id
             if (b.type !== 'farm') this.grid.block[i] |= BLOCK_BUILDING
             if (b.type === 'gate') this.grid.gate[i] = b.owner
@@ -633,8 +682,96 @@ export class World {
         return r
     }
 
-    farmFood(p: number) {
-        return FARM_FOOD + (this.has(p, 'heavyplough') ? 75 : 0) + (this.has(p, 'croprotation') ? 125 : 0)
+    /** A field's food: by its area against the standard field's (a drawn field holds more or less) */
+    farmFood(p: number, b?: Building) {
+        return Math.round((FARM_FOOD + (this.has(p, 'heavyplough') ? 75 : 0) + (this.has(p, 'croprotation') ? 125 : 0)) * this.fieldShare(b))
+    }
+
+    /** A field's area against the standard field's (1 for a standard one) */
+    fieldShare(b?: Building) {
+        if (!b?.cells) return 1
+        const [w, h] = BUILDINGS.farm.size
+        return b.cells.length / (w * h)
+    }
+
+    /** How many may farm a field: two on a standard one, more on a large drawn one */
+    farmWorkers(b: Building) {
+        return Math.max(1, Math.round(FARM_WORKERS * this.fieldShare(b)))
+    }
+
+    /** Whether a tile is within the player's territory: near its buildings (a hall's reach further) */
+    inTerritory(p: number, i: number) {
+        const x = i % this.map.w, z = (i - x) / this.map.w
+        for (const b of this.buildings.values()) {
+            if (b.owner !== p) continue
+            const r = b.type === 'hall' ? DRAWN.hallReach : DRAWN.reach
+            const dx = Math.max(b.tx - x, 0, x - (b.tx + b.w - 1)), dz = Math.max(b.tz - z, 0, z - (b.tz + b.h - 1))
+            if (dx * dx + dz * dz <= r * r) return true
+        }
+        return false
+    }
+
+    /** A tile a drawn item may take: on the map, dry and not steep, free, explored, in the player's territory (why not, or '') */
+    private _drawTile(p: number, i: number, ignoreFog = false): string {
+        const m = this.map, x = i % m.w, z = (i - x) / m.w
+        if (x < 1 || z < 1 || x >= m.w - 1 || z >= m.h - 1) return 'Too close to the edge'
+        const g = m.ground[i]
+        if (g === Ground.Water || g === Ground.Ford) return 'Water'
+        if (g === Ground.Rock) return 'Too steep'
+        if (this.occupied[i] || this.nodeAt[i] || (this.grid.block[i] & BLOCK_NODE)) return 'Over a building or a resource'
+        if (!ignoreFog && !this.players[p].explored[i]) return 'Unexplored'
+        if (!this.inTerritory(p, i)) return 'Outside your territory'
+        return ''
+    }
+
+    /**
+     * A drawn field or house lot: its tiles' rules (each free, dry, explored, in territory), its size (a field's area and
+     * bounds, a house's largest rectangle), its cost (by area against the standard building's: wood a tile)
+     */
+    checkLot(p: number, type: 'farm' | 'house', cells: number[], ignoreFog = false): DrawCheck {
+        const def = BUILDINGS[type], [sw, sh] = def.size
+        const rule = DRAWN[type]
+        let tiles = cells.length, rect: [number, number, number, number] | undefined
+        if (type === 'house') {
+            rect = largestRect(cells, this.map.w)
+            tiles = rect ? rect[2] * rect[3] : 0
+        }
+        // (whole resources: rounded up)
+        const cost = ceilCost(scaleCost(this.costOf(p, type), tiles / (sw * sh)))
+        const fail = (reason: string): DrawCheck => ({ok: false, reason, cost, tiles, rect})
+        if (!this.buildable(p, type)) return fail(`Needs the ${AGES[def.age].name}`)
+        if (tiles < rule.min) return fail(`Too small: ${tiles} tiles, at least ${rule.min}`)
+        if (tiles > rule.max) return fail(`Too large: ${tiles} tiles, at most ${rule.max}`)
+        if (type === 'farm') {
+            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+            for (const i of cells) { const x = i % this.map.w, z = (i - x) / this.map.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) }
+            const w = x1 - x0 + 1, h = z1 - z0 + 1
+            if (Math.min(w, h) < rule.side[0]) return fail('Too narrow')
+            if (Math.max(w, h) > rule.side[1]) return fail('Too long')
+        } else if (rect && (Math.min(rect[2], rect[3]) < rule.side[0] || Math.max(rect[2], rect[3]) > rule.side[1])) return fail(Math.min(rect[2], rect[3]) < rule.side[0] ? 'Too narrow' : 'Too long')
+        const check = rect ? Array.from({length: rect[2] * rect[3]}, (_, k) => (rect![1] + Math.floor(k / rect![2])) * this.map.w + rect![0] + k % rect![2]) : cells
+        for (const i of check) { const why = this._drawTile(p, i, ignoreFog); if (why) return fail(why) }
+        if (!this.canAfford(p, cost)) return fail('Not enough resources')
+        return {ok: true, cost, tiles, rect}
+    }
+
+    /** A drawn wall's tiles: those it may take (the rest skipped, their reasons), and their cost */
+    checkWall(p: number, path: [number, number][], ignoreFog = false): DrawCheck & {take: [number, number][]} {
+        const take: [number, number][] = [], seen = new Set<number>()
+        let reason: string | undefined
+        for (const [x, z] of path) {
+            const i = z * this.map.w + x
+            if (seen.has(i)) continue
+            seen.add(i)
+            const why = this._drawTile(p, i, ignoreFog) || (this.canPlace(p, 'wall', x, z, 0, ignoreFog).ok ? '' : 'The ground is too uneven')
+            if (why) { reason ??= why; continue }
+            if (take.length >= DRAWN.wall.max) { reason = `At most ${DRAWN.wall.max} wall tiles at once`; break }
+            take.push([x, z])
+        }
+        const cost = scaleCost(this.costOf(p, 'wall'), take.length)
+        if (!take.length) return {ok: false, reason: reason ?? 'Nothing to build', cost, tiles: 0, take}
+        if (!this.canAfford(p, cost)) return {ok: false, reason: 'Not enough resources', cost, tiles: take.length, take}
+        return {ok: true, reason, cost, tiles: take.length, take}
     }
 
     costOf(p: number, type: BuildingType): Cost {
@@ -698,11 +835,46 @@ export class World {
             const b = this.placeBuilding(c.p, c.type, c.tx, c.tz, c.rot ?? 0)
             if (!b) break
             this._pay(c.p, cost)
+            b.paid = cost
+            for (const u of builders) this._give(u, {kind: 'build', target: b.id}, !!c.queue)
+            break
+        }
+        case 'lot': {
+            const builders = this._own(c.p, c.ids).filter(u => u.type === 'folk')
+            const check = this.checkLot(c.p, c.type, c.cells)
+            if (!check.ok) break
+            const b = c.type === 'house'
+                ? this.placeBuilding(c.p, 'house', check.rect![0], check.rect![1], 0, false, [check.rect![2], check.rect![3]])
+                : (() => {
+                    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+                    for (const i of c.cells) { const x = i % this.map.w, z = (i - x) / this.map.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) }
+                    return this.placeBuilding(c.p, 'farm', x0, z0, 0, false, [x1 - x0 + 1, z1 - z0 + 1], c.cells, c.outline)
+                })()
+            if (!b) break
+            this._pay(c.p, check.cost)
+            b.paid = check.cost
+            if (b.type === 'farm') b.food = this.farmFood(c.p, b)
             for (const u of builders) this._give(u, {kind: 'build', target: b.id}, !!c.queue)
             break
         }
         case 'wall': {
             const builders = this._own(c.p, c.ids).filter(u => u.type === 'folk')
+            if (c.path) {
+                // a drawn wall: its tiles in order, each a wall piece (the Folk build them one after another)
+                const check = this.checkWall(c.p, c.path)
+                if (!check.ok) break
+                let first = true
+                for (const [tx, tz] of check.take) {
+                    const b = this.placeBuilding(c.p, 'wall', tx, tz)
+                    if (!b) continue
+                    const one = this.costOf(c.p, 'wall')
+                    this._pay(c.p, one)
+                    b.paid = one
+                    for (const u of builders) this._give(u, {kind: 'build', target: b.id}, !first || !!c.queue)
+                    first = false
+                }
+                break
+            }
             const tiles = lineTiles(c.from[0], c.from[1], c.to[0], c.to[1]).slice(0, 40)
             let first = true
             for (const [tx, tz] of tiles) {
@@ -760,7 +932,11 @@ export class World {
                 const e = this.entities.get(id)
                 if (!e || e.kind === 'node' || e.owner !== c.p) continue
                 if (e.kind === 'unit') this._kill(e, -1)
-                else this._removeBuilding(e, true)
+                else {
+                    // a foundation nobody has worked on: what it cost back (an erased drawing, a misplaced lot)
+                    if (!e.done && e.progress <= 0 && e.paid) for (const [r, n] of Object.entries(e.paid) as [Res, number][]) this.players[c.p].res[r] += n
+                    this._removeBuilding(e, true)
+                }
             }
             break
         }
@@ -1072,7 +1248,7 @@ export class World {
             u.hp = Math.min(m, u.hp + (id === 'bloodlines' ? 20 : m * 0.13))
         }
         if (id === 'hoardings') for (const o of this.buildings.values()) if (o.owner === p.id && o.type === 'tower') { const old = o.maxHp; o.maxHp = this.buildingMaxHp(o); o.hp *= o.maxHp / old }
-        if (id === 'heavyplough' || id === 'croprotation') for (const o of this.buildings.values()) if (o.owner === p.id && o.type === 'farm') o.food += id === 'heavyplough' ? 75 : 125
+        if (id === 'heavyplough' || id === 'croprotation') for (const o of this.buildings.values()) if (o.owner === p.id && o.type === 'farm') o.food += Math.round((id === 'heavyplough' ? 75 : 125) * this.fieldShare(o))
         this.updateLevels(p.id)
     }
 
@@ -1081,7 +1257,7 @@ export class World {
         b.progress = 1
         b.builtAt = this.time
         const p = this.players[b.owner]
-        if (b.type === 'farm') { b.food = this.farmFood(b.owner); b.ripen = 0 }
+        if (b.type === 'farm') { b.food = this.farmFood(b.owner, b); b.ripen = 0 }
         if (b.type === 'monument') { b.litAt = this.time; this.events.push({e: 'lit', id: b.id, owner: b.owner}) }
         if (b.type === 'hall') p.hallLostAt = undefined
         if (!silent) { p.stats.built++; this.events.push({e: 'built', id: b.id, type: b.type, owner: b.owner}) }
@@ -1111,7 +1287,7 @@ export class World {
         const cost = {wood: 40}
         if (!this.canAfford(b.owner, cost)) return false
         this._pay(b.owner, cost)
-        b.food = this.farmFood(b.owner)
+        b.food = this.farmFood(b.owner, b)
         b.ripen = 0
         this.events.push({e: 'reseed', id: b.id, owner: b.owner})
         return true
@@ -1511,10 +1687,10 @@ export class World {
             // a field: two farmers at most (the first two to be sent stay: by id); inside it
             const inside0 = u.x > t.tx * TILE && u.x < (t.tx + t.w) * TILE && u.z > t.tz * TILE && u.z < (t.tz + t.h) * TILE
             const workers = this.farmers(t, u)
-            if (workers >= FARM_WORKERS && !inside0) {
+            if (workers >= this.farmWorkers(t) && !inside0) {
                 let before = 0
                 for (const f of this.units.values()) if (f !== u && f.id < u.id && f.order?.kind === 'gather' && f.order.target === t.id) before++
-                if (before >= FARM_WORKERS) {
+                if (before >= this.farmWorkers(t)) {
                     const other = this._findFarm(u)
                     if (other) return this._setOrder(u, {kind: 'gather', target: other.id})
                     return this._next(u)
@@ -1592,7 +1768,7 @@ export class World {
         let best: Building | undefined, bd = Infinity
         for (const b of this.buildings.values()) {
             if (b.owner !== u.owner || b.type !== 'farm' || !b.done) continue
-            if (this.farmers(b, u) >= FARM_WORKERS) continue
+            if (this.farmers(b, u) >= this.farmWorkers(b)) continue
             const d = Math.hypot(b.x - u.x, b.z - u.z)
             if (d < bd && d < 40) { bd = d; best = b }
         }
@@ -2001,7 +2177,7 @@ export class World {
             Age: age, Level: b.level, Wear: Number(wear.toFixed(2)), Wealth: p?.wealth ?? 0.25, Culture: FOLK[p?.folk ?? 'meadow'].culture,
             Stone: Math.round(b.stone * 4) / 4,
         }
-        if (b.type === 'farm') params.Growth = b.done ? Math.round(Math.min(b.ripen, b.food / this.farmFood(b.owner)) * 5) / 5 : 0
+        if (b.type === 'farm') params.Growth = b.done ? Math.round(Math.min(b.ripen, b.food / this.farmFood(b.owner, b)) * 5) / 5 : 0
         if (b.type === 'wall') { params.N = b.links[0]; params.E = b.links[1]; params.S = b.links[2]; params.W = b.links[3] }
         return params
     }
@@ -2015,6 +2191,12 @@ export function faceRot(bx: number, bz: number, tx: number, tz: number): number 
 }
 
 const cellKey = (x: number, z: number) => Math.floor(z / SPATIAL) * 4096 + Math.floor(x / SPATIAL)
+
+export function ceilCost(c: Cost): Cost {
+    const out: Cost = {}
+    for (const r of RESOURCES) if (c[r]) out[r] = Math.ceil(c[r]! - 1e-9)
+    return out
+}
 
 export function scaleCost(c: Cost, k: number): Cost {
     const out: Cost = {}

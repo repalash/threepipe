@@ -5,6 +5,7 @@
 // world did at each step and any console errors; exits 1 if a step did not happen.
 // node examples/grammar-rts/tools/smoke.mjs   (the dev server on 5179; BASE overrides)
 import {chromium} from 'playwright'
+import {drawField, drawWall, fieldSpot, wallSpot} from './draw-input.mjs'
 
 const base = process.env.BASE ?? 'http://127.0.0.1:5179/'
 const browser = await chromium.launch({args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']})
@@ -101,11 +102,15 @@ await ev(() => __game.world.run(5))
 check(await ev(() => ![...__game.world.buildings.values()].some(b => b.owner === 0 && b.garrison.length > 0)), 'all out again')
 log('sheltering after', await ev(() => [...__game.world.buildings.values()].filter(b => b.owner === 0).reduce((n, b) => n + b.garrison.length, 0)))
 // 7. hover a Folk: the hovered entity
-const f1 = await ev(() => { const v = [...__game.world.units.values()].find(u => u.owner === 0 && u.type === 'folk' && u.inside === undefined); return __game.screenOf(v.id) })
-await page.mouse.move(f1[0] + 2, f1[1] + 2, {steps: 3})
-await page.waitForTimeout(400)
-await page.mouse.move(f1[0], f1[1], {steps: 2})
-await page.waitForTimeout(400)
+// (a Folk that stands still: one walking moves off the point between the slow frames; the pointer follows it anyway)
+const hoverId = await ev(() => { const fs = [...__game.world.units.values()].filter(u => u.owner === 0 && u.type === 'folk' && u.inside === undefined); const v = fs.find(u => !u.path || u.pathI * 2 >= u.path.length) ?? fs[0]; __game.camera(v.x, v.z, 40); return v.id })
+await ev(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+// (the hover is taken on every other move: a few moves over it)
+for (let k = 0; k < 8; k++) {
+    const f1 = await ev(id => __game.screenOf(id), hoverId)
+    await page.mouse.move(f1[0] + (k % 2 ? 2 : -2), f1[1] + (k % 3) - 1, {steps: 2})
+    await page.waitForTimeout(150)
+}
 check(await poll(() => __game.input.hover?.type === 'folk'), 'hover over a Folk')
 // 8. soldiers against an enemy: six Pikewards and a raider of the other side near the hall, select by box, right-click
 const ids = await ev(() => {
@@ -134,6 +139,27 @@ check(await poll(f => [...__game.world.units.values()].some(u => u.owner === 0 &
 log('attacking', await ev(f => [...__game.world.units.values()].filter(u => u.owner === 0 && u.order?.kind === 'attack' && u.order.target === f).length, ids.foe), 'markers', await ev(() => __game.game.fx._markerList.length))
 await ev(() => __game.world.run(20))
 check(!(await ev(f => __game.world.units.has(f), ids.foe)), 'the enemy dead')
+// 8b. drawing: a field painted with the mouse (B, F, a drag over the ground) and a wall drawn along a stroke (B, W)
+await ev(() => Object.assign(__game.world.players[0].res, {food: 3000, wood: 3000, stone: 1000, ore: 1000}))
+const fieldAt = await fieldSpot(page, 6)
+check(!!fieldAt, 'a free spot for a field')
+if (fieldAt) {
+    const farms0 = await ev(() => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm' && b.cells).length)
+    const wood0 = await ev(() => __game.world.players[0].res.wood)
+    const drawnField = await drawField(page, fieldAt, 6)
+    log('  drawn field', JSON.stringify(drawnField))
+    check(await poll(n => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm' && b.cells).length > n, farms0), 'the drawn field placed')
+    const field = await ev(() => { const f = [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm' && b.cells).pop(); return {cells: f?.cells.length, outline: f?.outline?.length, paid: f?.paid?.wood} })
+    log('  field', JSON.stringify(field), 'wood', wood0, '→', await ev(() => __game.world.players[0].res.wood))
+    check(field.cells > 16 && field.outline >= 4 && field.paid > 0, 'the field has its own tiles and outline, and was paid for by its area')
+    const walls0 = await ev(() => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'wall').length)
+    const wallAt = await wallSpot(page)
+    check(!!wallAt, 'a free line for a wall')
+    const drawnWall = await drawWall(page, wallAt ?? [fieldAt[0] * 2 - 6, fieldAt[1] * 2 - 6])
+    log('  drawn wall', JSON.stringify(drawnWall))
+    check(await poll(n => [...__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'wall').length > n + 4, walls0), 'the drawn wall placed: its pieces along the stroke')
+    await page.keyboard.press('Escape')
+}
 // 9. many notices at once: none covers the top bar, the idle button, the controls hint or the bottom panel
 await ev(() => { for (let i = 0; i < 10; i++) __game.game.notice(`Notice ${i}: a field built near the eastern woods`, i % 3 ? 'info' : 'good', 10, 10) })
 await page.waitForTimeout(1200)

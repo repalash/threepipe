@@ -206,7 +206,11 @@ export class Hud {
         const place = (t: BuildingType): Action => {
             const d = BUILDINGS[t], cost = w.costOf(me, t)
             const ageOk = w.buildable(me, t)
-            return {key: d.hotkey.toLowerCase(), icon: t, label: d.name, cost, blurb: d.blurb, enabled: ageOk && w.canAfford(me, cost),
+            // (the drawn ones: a field or a homestead's lot painted any shape, a wall along a stroke; their cost by the size)
+            const drawn = t === 'farm' ? ' Click to place one, or drag to paint a field of any shape (its cost by its area).'
+                : t === 'house' ? ' Click to place one, or drag to paint its lot (the largest rectangle in it; its cost by its area).'
+                    : t === 'wall' ? ' Drag along the line it should follow (snapped to 8 directions; a piece\'s cost each).' : ''
+            return {key: d.hotkey.toLowerCase(), icon: t, label: d.name, cost, blurb: d.blurb + drawn, enabled: ageOk && w.canAfford(me, cost),
                 reason: !ageOk ? (d.age > p.age ? `Needs the ${AGES[d.age].name}` : 'Only one') : !w.canAfford(me, cost) ? 'Not enough resources' : undefined,
                 run: () => { this._input.startPlacing(t); this._page = 'main' }, active: this._input.placing?.type === t}
         }
