@@ -156,3 +156,50 @@ test('the ray noise follows renderManager.stableNoise: fixed while moving with i
     expect(seed(rm(false, 0, 100))).not.toBe(seed(rm(false, 0, 101)))
     expect(seed(rm(false, 0, 4096 + 7))).toBe(7)
 })
+
+test('prefiltered roughness: a define for the pass and the materials, the blur chain of the last frame in its uniforms', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, true)
+    expect(pass.material.defines.SSR_PREFILTERED).toBe('0')
+    pass.prefilteredRoughness = true
+    expect(pass.material.defines.SSR_PREFILTERED).toBe('1')
+    expect(pass.materialExtension.extraDefines.SSR_PREFILTERED()).toBe('1')
+    for (const k of ['tLastFrameBlur', 'ssrBlurStepVariance', 'ssrBlurMaxLod', 'ssrBlurScale'])
+        expect(pass.materialExtension.extraUniforms[k]).toBe(pass.material.uniforms[k])
+    pass.prefilteredBlurScale = 0.75
+    expect(pass.material.uniforms.ssrBlurScale.value).toBe(0.75)
+
+    // blur chain is rendered for inline too
+    const chain = {texture: {mipmaps: new Array(11)}}
+    const blur = {render: vi.fn(() => chain), stepVariance: 1.3, dispose: vi.fn()}
+    ;(pass as any).blurPass = blur
+    const lastFrame = {}
+    pass.lastFrameTarget = () => lastFrame
+    pass.render({renderManager: {}}, undefined, undefined, 0, false)
+    expect(blur.render).toHaveBeenCalledWith(expect.anything(), lastFrame)
+    expect(pass.material.uniforms.tLastFrameBlur.value).toBe(chain.texture)
+    expect(pass.material.uniforms.ssrBlurStepVariance.value).toBe(1.3)
+    expect(pass.material.uniforms.ssrBlurMaxLod.value).toBe(10)
+    // no chain
+    pass.lastFrameTarget = () => undefined
+    pass.render({renderManager: {}}, undefined, undefined, 0, false)
+    expect(pass.material.uniforms.ssrBlurMaxLod.value).toBe(-1)
+})
+
+test('denoiser: spatial false skips the reflection prefilter and the a-trous filter, and keeps the temporal filter', () => {
+    const d = new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser
+    const rm = {
+        renderer: {extensions: {has: () => true}, capabilities: {isWebGL2: true}},
+        createTarget: () => new tp.WebGLRenderTarget(4, 4, {count: 2}),
+        blit: vi.fn(), frameCount: 1, totalFrameCount: 1,
+    }
+    const camera = new tp.PerspectiveCamera2()
+    const passes = [d.prefilterPass, d.temporalPass, d.atrousPass]
+    const spies = passes.map(p => vi.spyOn(p, 'render').mockImplementation(() => undefined))
+    d.reflectionData = new tp.Texture()
+    const raw = new tp.WebGLRenderTarget(4, 4, {count: 2}), output = new tp.WebGLRenderTarget(4, 4)
+    const renderer = {renderManager: rm, getRenderTarget: () => null, setRenderTarget: vi.fn()}
+    d.render(renderer, raw, output, new tp.Texture(), camera, false)
+    expect(spies.map(s => s.mock.calls.length)).toEqual([1, 1, d.spatialIterations])
+    d.render(renderer, raw, output, new tp.Texture(), camera, false, false)
+    expect(spies.map(s => s.mock.calls.length)).toEqual([1, 2, d.spatialIterations])
+})

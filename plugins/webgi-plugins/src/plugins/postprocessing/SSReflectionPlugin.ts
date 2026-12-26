@@ -17,6 +17,7 @@ import {
     LinearSRGBColorSpace,
     matDefine,
     matDefineBool,
+    TransmissionBlurPass,
     MaterialExtension,
     Matrix3,
     Matrix4,
@@ -222,6 +223,7 @@ export class SSReflectionPlugin
         const pass = new SSReflectionPluginPass(this.passId, ()=>this.target, this.inlineShaderRayTrace, this.sizeMultiplier)
         pass.rawTarget = ()=>this.rawTarget
         pass.rawFullTarget = ()=>this.rawFullTarget
+        pass.lastFrameTarget = ()=>this._viewer?.getPlugin(ProgressivePlugin)?.target
         pass.normalDepthTexture = ()=>this._viewer?.renderManager.gbufferTarget?.texture
         return pass
     }
@@ -316,6 +318,7 @@ varying vec2 vSsrRoughnessUv;
     onRemove(viewer: ThreeViewer): void {
         this._pass?.denoiser.dispose(viewer.renderManager)
         this._pass?.upsamplePass?.dispose()
+        this._pass?.blurPass?.dispose()
         this._disposeTarget()
         viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         return super.onRemove(viewer)
@@ -458,6 +461,36 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @matDefineBool('SSR_MASK_FRONT_RAYS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
         maskFrontRays = true
 
+    /**
+     * Trace one mirror ray and read the hit from a blurred mip chain of the last frame, based on roughness.
+     * No noise, so the trace pass only runs the temporal denoiser.
+     */
+    @uiToggle('Prefiltered roughness')
+    @serialize()
+    @matDefineBool('SSR_PREFILTERED', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
+        prefilteredRoughness = false
+
+    /**
+     * Blur size relative to the reflection lobe on screen, for {@link prefilteredRoughness}
+     */
+    @uiSlider('Prefiltered blur scale', [0, 2], 0.01)
+    @serialize() @uniform({propKey: 'ssrBlurScale'}) prefilteredBlurScale = 0.5
+
+    readonly blurPass?: TransmissionBlurPass
+    lastFrameTarget?: ValOrFunc<WebGLRenderTarget|undefined>
+
+    // ssrBlurMaxLod is -1 when there is no chain, the shader reads the last frame directly then
+    private _updateBlur(renderer: IWebGLRenderer) {
+        const source = getOrCall(this.lastFrameTarget)
+        if (!this.blurPass) (this as {blurPass?: TransmissionBlurPass}).blurPass = new TransmissionBlurPass(renderer.renderManager)
+        const blur = this.blurPass!
+        const target = source ? blur.render(renderer, source) : undefined
+        const u = this.uniforms
+        u.tLastFrameBlur.value = target?.texture ?? null
+        u.ssrBlurStepVariance.value = blur.stepVariance
+        u.ssrBlurMaxLod.value = target ? Math.max(0, (target.texture.mipmaps?.length ?? 1) - 1) : -1
+    }
+
     @uiSlider('Mask front rays factor', [-1, 1], 0.01, (that: SSReflectionPluginPass)=>({hidden: () => !that.maskFrontRays}))
     @serialize() @uniform() maskFrontFactor = -0.2
     public readonly passId: IPassID
@@ -494,6 +527,10 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
             },
             uniforms: {
                 tLastFrame: {value: null}, // set in progressive plugin
+                tLastFrameBlur: {value: null}, // set in render
+                ssrBlurStepVariance: {value: 1},
+                ssrBlurMaxLod: {value: 0},
+                ssrBlurScale: {value: 0.5},
                 // TODO required?
                 screenSize: {value: new Vector2(0, 0)}, // set in ExtendedRenderMaterial
                 currentFrameCount: {value: 0}, // set in RenderManager
@@ -592,6 +629,10 @@ ${ssrUpsample}`,
                 frameCount: this.material.uniforms.frameCount,
                 currentFrameCount: this.material.uniforms.currentFrameCount,
                 ssrFrameIndex: this.material.uniforms.ssrFrameIndex,
+                tLastFrameBlur: this.material.uniforms.tLastFrameBlur,
+                ssrBlurStepVariance: this.material.uniforms.ssrBlurStepVariance,
+                ssrBlurMaxLod: this.material.uniforms.ssrBlurMaxLod,
+                ssrBlurScale: this.material.uniforms.ssrBlurScale,
                 projection: this.material.uniforms.projection,
                 cameraPositionWorld: this.material.uniforms.cameraPositionWorld,
                 cameraNearFar: this.material.uniforms.cameraNearFar,
@@ -611,7 +652,9 @@ ${ssrUpsample}`,
 
     render(renderer: IWebGLRenderer, _writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
         this.needsSwap = false
-        if (!this.enabled || this._traceInline) return
+        if (!this.enabled) return
+        if (this.prefilteredRoughness) this._updateBlur(renderer)
+        if (this._traceInline) return
         const rm = renderer.renderManager
         const target = getOrCall(this.target)
         const raw = getOrCall(this.rawTarget)
@@ -654,9 +697,9 @@ ${ssrUpsample}`,
             input = rawFull
         }
 
-        // Denoise into the target that the materials read.
+        // Denoise into the target that the materials read. Only temporal with prefiltered roughness
         this.denoiser.reflectionData = input.textures[1]
-        this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0)
+        this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0, !this.prefilteredRoughness)
     }
 
     // Frees the history of cameras that did not render in the last cycle (see _viewCycles).
@@ -697,6 +740,7 @@ ${ssrUpsample}`,
             ['SSR_STEP_COUNT']: ()=>this.material.defines.SSR_STEP_COUNT,
             ['SSR_RAY_COUNT']: ()=>this.material.defines.SSR_RAY_COUNT,
             ['SSR_RAY_BLEND_MAX']: ()=>this.material.defines.SSR_RAY_BLEND_MAX,
+            ['SSR_PREFILTERED']: ()=>this.material.defines.SSR_PREFILTERED,
             ['SSR_LOW_QUALITY_FRAMES']: ()=>this.material.defines.SSR_LOW_QUALITY_FRAMES,
             // SSR_INLINE is set per material in onObjectRender
             ['SSR_MASK_FRONT_RAYS']: ()=>this.material.defines.SSR_MASK_FRONT_RAYS,
