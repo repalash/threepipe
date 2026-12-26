@@ -1,6 +1,6 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots, studio} from './assets.js'
+import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots, studio} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -200,7 +200,7 @@ async function copy(event) {
       <main>
         <section class="hero" :class="{inspecting}" @keydown.esc="closeLayers">
           <Transition name="atmosphere">
-            <div :key="selected" class="atmosphere" :style="{'--level': time}" :class="inspecting ? 'courtyard' : selected" aria-hidden="true"/>
+            <div :key="selected" class="atmosphere" :style="{'--level': time, '--backdrop': backdrops[selected] ? 'url(' + backdrops[selected] + ')' : undefined}" :class="inspecting ? 'courtyard' : selected" aria-hidden="true"/>
           </Transition>
           <Benchmark :inert="inspecting" v-model:running="running" :label="assets[selected]" :hint="studios[selected].hint" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage" :inert="inspecting">

@@ -15,13 +15,18 @@ const folderOf = (url: string) => /files\.threepipe\.org\/a\/([0-9a-f]{16})\//.e
 const names = ['courtyard', 'lamp', 'coupe', 'pagoda', 'olive', 'copper']
 const known = new Set([
     assets.studio, assets.renderPosters, assets.turntableSheets, assets.shots, assets.editorShot, assets.models,
-    ...names.map(assets.sourceModelUrl),
+    ...names.map(assets.sourceModelUrl), ...Object.values(assets.backdrops),
 ].map(folderOf))
 
 describe('site asset URLs', () => {
     it('assets.js names whole folders', () => {
         expect(known.has(undefined)).toBe(false)
         for (const name of names) expect(assets.modelUrl(name)).toBe(assets.models + name + '.glb')
+    })
+
+    it('home.css takes the backdrops from assets.js (--backdrop), not URLs of its own', () => {
+        expect(read('website/.vitepress/theme/home/home.css')).not.toMatch(/files\.threepipe\.org/)
+        expect(Object.keys(assets.backdrops).sort()).toEqual(['copper', 'coupe', 'lamp', 'olive', 'pagoda'])
     })
 
     it('the examples gallery keeps the same folders', () => {
@@ -38,7 +43,7 @@ describe('site asset URLs', () => {
             'website/guide/getting-started.md', 'website/guide/editors.md', 'website/plugin/SSGIPlugin.md',
             'website/.vitepress/theme/home/Home.vue', 'website/.vitepress/theme/home/Turntable.vue',
             'website/.vitepress/theme/home/viewer.js', 'website/.vitepress/theme/home/docViewer.js',
-            'website/.vitepress/theme/components/DocScene.vue',
+            'website/.vitepress/theme/components/DocScene.vue', 'website/.vitepress/theme/home/home.css',
         ]
         for (const file of files) {
             for (const [url] of read(file).matchAll(/https:\/\/files\.threepipe\.org\/a\/[0-9a-f]{16}\/[^'"`)\s]*/g)) {

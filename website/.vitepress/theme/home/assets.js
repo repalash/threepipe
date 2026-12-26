@@ -17,6 +17,14 @@ export const editorShot = files + 'f9f398a3386c8910/editor.webp'
 /** The six homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */
 export const models = files + '18e9c5361d2bc3ea/'
 export const environmentUrl = studio + 'studio.hdr'
+/** The AI-generated backdrops behind the studio subjects (home.css reads them as --backdrop) */
+export const backdrops = {
+    lamp: files + '463c7eb105e0bb4f/set2.webp',
+    coupe: files + '463c7eb105e0bb4f/set0.webp',
+    copper: files + '463c7eb105e0bb4f/set1.webp',
+    olive: files + '3049714fc40af2f0/olive.webp',
+    pagoda: files + '3049714fc40af2f0/pagoda.webp',
+}
 
 export function modelUrl(name) {
     return models + name + '.glb'
