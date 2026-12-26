@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Euler, GLTFMaterialExtrasExtension, Group, Matrix4, Mesh, PerspectiveCamera2, PhysicalMaterial, RootScene, ThreeSerialization, ThreeViewer} from 'threepipe'
+import {Euler, type EulerOrder, GLTFMaterialExtrasExtension, Group, Matrix4, Mesh, PerspectiveCamera2, PhysicalMaterial, RootScene, ThreeSerialization, ThreeViewer} from 'threepipe'
 
 // three.js r184 (#33077) applies environment rotations in another order. Files saved before keep their look.
 
@@ -7,7 +7,7 @@ const angles = [0.4, 1.1, -0.6] as const
 const euler = (order = 'XYZ', [x, y, z]: readonly number[] = angles) => ({isEuler: true, x, y, z, order})
 
 /** The matrix of the shaders in r183 and before (WebGLMaterials: the negated angles) */
-const before = (x: number, y: number, z: number) => new Matrix4().makeRotationFromEuler(new Euler(-x, -y, -z))
+const before = (x: number, y: number, z: number, order?: EulerOrder) => new Matrix4().makeRotationFromEuler(new Euler(-x, -y, -z, order))
 /** and from r184 (the inverse of the rotation) */
 const now = (e: Euler) => new Matrix4().makeRotationFromEuler(e).transpose()
 const expectSame = (a: Matrix4, b: Matrix4) => a.elements.forEach((v, i) => expect(v).toBeCloseTo(b.elements[i], 10))
@@ -47,6 +47,13 @@ describe('environment rotations of files from before three.js r184', () => {
         expect(order({...old, scene: {environmentRotation: euler('XYZ', [0, 1.5, 0])}})).toBe('XYZ')
         expect(order({...old, scene: {environmentRotation: euler('ZYX')}})).toBe('ZYX')
         expect(order({...old, scene: {}})).toBe('XYZ')
+    })
+
+    test('the other orders of an old file keep their orientation too', () => {
+        for (const order of ['YXZ', 'ZXY', 'XZY', 'YZX'] as const) {
+            const scene = loadScene({version: '0.7.0', metadata: {version: 2}, scene: {environmentRotation: euler(order)}})
+            expectSame(now(scene.environmentRotation), before(...angles, order))
+        }
     })
 
     test('a scene that was loaded from an old file is saved with its orientation', () => {

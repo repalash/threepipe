@@ -1,6 +1,6 @@
 # @threepipe/plugin-cloud Changelog
 
-## [0.2.0-r187.1] - 2026-12-05
+## [0.2.0-r187.1] - 2026-12-26
 
 Was 0.1.0-r187.1 (not published), which sorts below the released 0.1.0.
 

@@ -4,7 +4,7 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
-## [0.4.0-r187.1] - 2026-12-15
+## [0.4.0-r187.1] - 2026-12-26
 
 Was 0.3.0-r187.1 (not published), which sorts below the released 0.3.0.
 

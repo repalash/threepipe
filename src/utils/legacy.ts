@@ -80,9 +80,10 @@ export function isLegacyEnvRotationGLTF(json: any): boolean {
 }
 
 /**
- * The order that gives a rotation saved before three.js r184 the orientation it had then. It is only another one for the
- * default order `XYZ` with more than one axis: a `ZYX` is from webgi, which keeps the old orientation this way itself.
+ * The order that gives a rotation saved before three.js r184 the orientation it had then: the reverse one, which matters
+ * only with more than one axis. A `ZYX` stays: it is from webgi, which keeps the old orientation this way itself.
  */
 export function legacyEnvRotationOrder(x = 0, y = 0, z = 0, order: EulerOrder = 'XYZ'): EulerOrder {
-    return order === 'XYZ' && [x, y, z].filter(Boolean).length > 1 ? 'ZYX' : order
+    if (order === 'ZYX' || [x, y, z].filter(Boolean).length < 2) return order
+    return order.split('').reverse().join('') as EulerOrder
 }
