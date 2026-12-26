@@ -16,7 +16,8 @@
 // The same bytes as a catalog row or a file of the vehicle grammar (lists/vehicle-grammar.json) are that row: `uses`.
 // MIT; repalash the author, Codex (OpenAI) the tool; license_check unchecked with OpenAI's terms as evidence.
 //
-//   npm run assets -- model-grammars [--from <catalog.json>] [--kit <models.json>] [--cards <catalog cards.json>] [--vehicles <inventory.json>]
+//   npm run assets -- model-grammars [--from <catalog.json>] [--kit <models.json>] [--cards <catalog cards.json>]
+// (run vehicle-grammar first: the vehicle grammar's rows come from its list)
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,13 +29,12 @@ const ROOT = 'https://files.threepipe.org/p/model-grammars/'
 const {values: args} = parseArgs({options: {
     from: {type: 'string', default: ROOT + 'catalog.json'},
     kit: {type: 'string', default: ROOT + 'releases/pier-kit-001/models.json'},
-    vehicles: {type: 'string', default: ROOT + 'managed-vehicle-grammar/inventory.json'},
     cards: {type: 'string'},
     cache: {type: 'string', default: '/tmp/batches/model-grammars/cache'},
 }})
 const UA = {'user-agent': 'threepipe-asset-catalog (https://threepipe.org)'}
 const read = async f => /^https?:/.test(f) ? (await fetch(f, {headers: UA})).json() : JSON.parse(fs.readFileSync(f, 'utf8'))
-const cat = await read(args.from), kit = await read(args.kit), vehicles = await read(args.vehicles)
+const cat = await read(args.from), kit = await read(args.kit)
 fs.mkdirSync(args.cache, {recursive: true})
 
 const AUTHORS = [{name: 'repalash', role: 'author', kind: 'person', url: 'https://github.com/repalash'},
@@ -53,7 +53,8 @@ if (fs.existsSync(vlist)) for (const a of JSON.parse(fs.readFileSync(vlist, 'utf
     for (const f of a.metadata?.vehicle_grammar?.files ?? (a.metadata?.vehicle_grammar?.sha256 ? [{sha256: a.metadata.vehicle_grammar.sha256}] : [])) known.set(f.sha256, `${a.source}/${a.name}`)
 const cards = args.cards ? JSON.parse(fs.readFileSync(args.cards, 'utf8')) : []
 const sizes = new Set(cat.assets.map(a => a.size)), shas = new Set(cat.assets.map(a => a.sha256))
-for (const c of cards.filter(c => sizes.has(c.size) && c.url)) {
+for (const card of cards.filter(x => sizes.has(x.size) && x.url)) {
+    const c = card
     const file = path.join(args.cache, 'card-' + crypto.createHash('sha256').update(c.url).digest('hex').slice(0, 16))
     if (!fs.existsSync(file)) {
         const r = await fetch(c.url, {headers: UA}).catch(() => undefined)

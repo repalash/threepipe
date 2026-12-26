@@ -41,7 +41,6 @@ const LICENSE_CHECK = {state: 'unchecked', candidates: ['MIT'], evidence: [
     {url: 'https://openai.com/policies/row-terms-of-use/', says: 'OpenAI Terms of Use, Ownership of content: "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output."'},
 ], note: 'made with Codex in Palash\'s work: MIT, the owner\'s decision (2026-12-25); the tool\'s terms are the evidence. Third-party code in the release sources keeps its own licence (the LICENSE-* files)'}
 const slug = s => String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '')
-const token = s => slug(s).replace(/_/g, '-').replace(/[^a-z0-9.+-]/g, '-').slice(0, 40).replace(/[-.]+$/, '')
 const verOrder = (a, b) => a.localeCompare(b, 'en', {numeric: true})
 
 // ---- what isn't a row ----
@@ -55,7 +54,8 @@ const aliases = inv.artifacts.filter(a => a.aliasOf)
 const cards = args.cards ? JSON.parse(fs.readFileSync(args.cards, 'utf8')) : []
 const bySize = new Set(inv.artifacts.map(a => a.bytes))
 const catalogSha = new Map()
-for (const c of cards.filter(c => bySize.has(c.size) && c.url)) {
+for (const card of cards.filter(x => bySize.has(x.size) && x.url)) {
+    const c = card
     const file = path.join(args.cache, 'card-' + crypto.createHash('sha256').update(c.url).digest('hex').slice(0, 16))
     if (!fs.existsSync(file)) {
         const r = await fetch(c.url, {headers: UA}).catch(() => undefined)
@@ -94,7 +94,6 @@ const rowOfSha = new Map() // sha256 → key (the first file with those bytes)
 const keyOfPath = new Map()
 const names = new Set()
 const nameFor = base => { let n = `vehicle-grammar-${slug(base)}`.slice(0, 150); for (let i = 2; names.has(n); i++) n = `vehicle-grammar-${slug(base)}-${i}`; names.add(n); return n }
-const sameAs = new Map() // key → catalog keys its bytes are (uses)
 
 const canonical = inv.artifacts.filter(a => !a.aliasOf && !isPiece(a) && !isTexture(a))
 const glbs = canonical.filter(a => a.type === 'glb')
