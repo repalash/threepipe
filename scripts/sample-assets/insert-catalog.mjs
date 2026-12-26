@@ -20,6 +20,7 @@
 // asset that isn't written fails its request, and the run lists what is left to rerun.
 // A link row's page (kind link: a store, a forum, a vendor's site) that answers 401, 403 or 429 to the HEAD (a bot wall) is
 // counted as there: people open it, no app loads it; files and previews are never let off.
+// --host-limit N (with --remote): at most N requests at once to one host, for a host that limits scripts (Hugging Face).
 // --purge: purges the catalog's cached responses at the edge once at the end (the edge cache's endpoint).
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
 import fs from 'node:fs'
@@ -33,6 +34,8 @@ const {values: args} = parseArgs({options: {
     'token-file': {type: 'string'},
     apply: {type: 'boolean', default: false},
     remote: {type: 'boolean', default: false},
+    // --remote: at most this many HEADs at once to one host (a host that limits scripts: Hugging Face answers a burst with 429)
+    'host-limit': {type: 'string'},
     purge: {type: 'boolean', default: false},
 }})
 
@@ -93,7 +96,15 @@ async function pool(items, n, fn) {
 }
 const missing = new Map() // url → what it answered
 if (args.remote) {
+    // one host's requests at most --host-limit at a time (the others go on meanwhile)
+    const limit = args['host-limit'] ? parseInt(args['host-limit']) : Infinity, busy = new Map()
+    const slot = async host => { while ((busy.get(host) ?? 0) >= limit) await new Promise(r => setTimeout(r, 50)); busy.set(host, (busy.get(host) ?? 0) + 1) }
     const check = async url => {
+        const host = new URL(url).hostname
+        await slot(host)
+        try { return await checkOnce(url) } finally { busy.set(host, busy.get(host) - 1) }
+    }
+    const checkOnce = async url => {
         let answer
         for (let attempt = 0; attempt < 4; attempt++) {
             if (attempt) await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
