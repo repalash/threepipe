@@ -14,30 +14,44 @@ const cube = 'M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10'
 
 // Keep the same link inventory for local builds and the published examples.
 // Only curated entries get artwork. The rest stay searchable as compact rows.
+// Each cover credits the asset it shows with its catalog row's credit line (as the catalog's own covers): a capture of
+// the example (shot), a homepage render (studio) or, with neither, the row's still. A row's still is used only when its
+// licence allows commercial use; a capture is the example's own render and is shown with the credit of its model.
 const covers = new Map([
-    ['ssgi-plugin', 'shots/ssgi.webp'],
-    ['studio-reflections', 'home/coupe.webp'],
-    ['studio-lamp', 'home/lamp.webp'],
-    ['glass-gallery', 'GlassVaseFlowers'],
-    ['gltf-khr-material-variants-plugin', 'MaterialsVariantsShoe'],
-    ['gltf-load', 'ChronographWatch'],
-    ['bloom-plugin', 'DamagedHelmet'],
-    ['transmission-plugin', 'MosquitoInAmber'],
-    ['tweakpane-editor', 'shots/tweakpane.webp'],
-    ['ssao-plugin', 'shots/ssao.webp'],
-    ['r3f-router-transitions-demo', 'shots/router.webp'],
+    ['ssgi-plugin', {shot: 'ssgi.webp', asset: 'khronos/Sponza'}],
+    ['studio-reflections', {studio: 'coupe.webp', asset: 'threepipe/home-coupe'}],
+    ['studio-lamp', {studio: 'lamp.webp', asset: 'threepipe/home-lamp'}],
+    ['glass-gallery', {asset: 'khronos/GlassVaseFlowers'}],
+    ['gltf-khr-material-variants-plugin', {asset: 'khronos/MaterialsVariantsShoe'}],
+    ['gltf-load', {asset: 'khronos/ChronographWatch'}],
+    ['transmission-plugin', {asset: 'khronos/MosquitoInAmber'}],
+    ['tweakpane-editor', {shot: 'tweakpane.webp', asset: 'threepipe/home-coupe'}],
+    ['ssao-plugin', {shot: 'ssao.webp', asset: 'threejs/kira'}],
+    ['r3f-router-transitions-demo', {shot: 'router.webp', asset: 'khronos/DamagedHelmet'}],
 ])
-const previews = new Map()
-async function catalogPreview(name) {
-    const response = await fetch('https://cloud.threepipe.org/api/v1/catalog/assets/khronos/' + name)
-    if (!response.ok) throw new Error('No catalog entry for ' + name)
+// The folders of website/.vitepress/theme/home/assets.js (renderPosters, turntableSheets, shots). This page is deployed
+// without the website sources, so it keeps copies: tests/unit/site-assets.test.ts checks they are the same.
+const files = 'https://files.threepipe.org/a/'
+const renderPosters = files + '938e90205b60a7c4/'
+const turntableSheets = files + 'a3e3e406fe611fb9/'
+const shots = files + '0a1a6ff82d6c2a98/'
+const rows = new Map()
+async function catalogRow(key) {
+    const response = await fetch('https://cloud.threepipe.org/api/v1/catalog/assets/' + key)
+    if (!response.ok) throw new Error('No catalog entry for ' + key)
     const asset = await response.json()
-    if (!asset.thumb_url || !asset.license || !asset.commercial) return null
+    if (!asset.license) return null
     return asset
+}
+function creditOf(asset) {
+    // one name per author (a row lists a person once per role), without the tools (Blender, threepipe)
+    const names = [...new Set((asset.authors || []).filter(a => a.role !== 'tool').map(a => a.name))].join(', ')
+    if (asset.attribution && !names) return null
+    return [names, asset.license].filter(Boolean).join(' · ')
 }
 
 function addPreview(card, link, slug) {
-    const source = covers.get(slug)
+    const cover = covers.get(slug)
     const preview = document.createElement('div')
     preview.className = 'preview'
     preview.innerHTML = icon(cube)
@@ -54,69 +68,70 @@ function addPreview(card, link, slug) {
     image.onerror = fallback
     image.onload = () => preview.querySelector('svg')?.remove()
     preview.append(image)
-    if (source.startsWith('home/')) {
-        image.className = 'studio'
-        const file = source.slice(5)
-        image.src = 'https://files.threepipe.org/a/938e90205b60a7c4/' + file
-        // Load the 16-view sheet on first interaction, never on a touch scroll.
-        const motion = matchMedia('(prefers-reduced-motion: no-preference)')
-        const turn = document.createElement('span')
-        turn.className = 'turn ' + slug
-        const sheet = new Image()
-        sheet.onload = () => {
-            turn.style.backgroundImage = 'url(' + sheet.src + ')'
-            turn.classList.add('ready')
-        }
-        link.onpointermove = event => {
-            if (!motion.matches || event.pointerType !== 'mouse') return
-            const box = preview.getBoundingClientRect()
-            const frame = Math.max(0, Math.min(15, Math.round(15 * (event.clientX - box.left) / box.width)))
-            if (!turn.parentNode) {
-                if (!sheet.src) sheet.src = 'https://files.threepipe.org/a/a3e3e406fe611fb9/' + file
-                preview.append(turn)
-            }
-            turn.style.backgroundPosition = (frame % 4 * 100 / 3) + '% ' + (Math.floor(frame / 4) * 100 / 3) + '%'
-        }
-        link.onpointerleave = () => turn.remove()
-        return
-    }
-    if (source.startsWith('shots/')) {
-        image.src = 'https://files.threepipe.org/a/0a1a6ff82d6c2a98/' + source.slice(6)
-        return
-    }
-    if (!previews.has(source)) previews.set(source, catalogPreview(source).catch(() => null))
-    previews.get(source).then(asset => {
-        if (!asset) return fallback()
+    if (!rows.has(cover.asset)) rows.set(cover.asset, catalogRow(cover.asset).catch(() => null))
+    rows.get(cover.asset).then(asset => {
+        const text = asset && creditOf(asset)
+        // no cover without its credit, and a row's own still only when it may be used commercially
+        if (!text || !cover.shot && !cover.studio && !(asset.commercial && asset.thumb_url)) return fallback()
         const credit = document.createElement('a')
-        const names = (asset.authors || []).map(a => a.name).join(', ')
-        if (asset.attribution && !names) return fallback()
-        credit.textContent = [names, asset.license].filter(Boolean).join(' · ')
-        credit.title = asset.label + ' — ' + credit.textContent
-        credit.href = asset.source_url || 'https://cloud.threepipe.org/catalog'
+        credit.textContent = text
+        credit.title = asset.label + ' — ' + text
+        credit.href = asset.source_url || 'https://cloud.threepipe.org/catalog?a=' + encodeURIComponent(cover.asset)
         credit.className = 'credit'
         credit.target = '_blank'
         credit.rel = 'noopener'
         card.append(credit)
-        image.className = 'catalog'
-        image.src = asset.thumb_url
-        if (!asset.video_url || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-        const video = document.createElement('video')
-        video.muted = video.loop = video.playsInline = true
-        const stop = () => {
-            video.pause()
-            video.remove()
-            video.removeAttribute('src')
-            video.load()
-        }
-        link.onpointerenter = event => {
-            if (event.pointerType !== 'mouse') return
-            video.src = asset.video_url
-            preview.append(video)
-            video.play().catch(() => video.remove())
-        }
-        link.onpointerleave = stop
-        link.onclick = stop
+        if (cover.studio) studioPreview(preview, link, slug, image, cover.studio)
+        else if (cover.shot) image.src = shots + cover.shot
+        else catalogPreview(preview, link, image, asset)
     })
+}
+
+function studioPreview(preview, link, slug, image, file) {
+    image.className = 'studio'
+    image.src = renderPosters + file
+    // Load the 16-view sheet on first interaction, never on a touch scroll.
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)')
+    const turn = document.createElement('span')
+    turn.className = 'turn ' + slug
+    const sheet = new Image()
+    sheet.onload = () => {
+        turn.style.backgroundImage = 'url(' + sheet.src + ')'
+        turn.classList.add('ready')
+    }
+    link.onpointermove = event => {
+        if (!motion.matches || event.pointerType !== 'mouse') return
+        const box = preview.getBoundingClientRect()
+        const frame = Math.max(0, Math.min(15, Math.round(15 * (event.clientX - box.left) / box.width)))
+        if (!turn.parentNode) {
+            if (!sheet.src) sheet.src = turntableSheets + file
+            preview.append(turn)
+        }
+        turn.style.backgroundPosition = (frame % 4 * 100 / 3) + '% ' + (Math.floor(frame / 4) * 100 / 3) + '%'
+    }
+    link.onpointerleave = () => turn.remove()
+}
+
+function catalogPreview(preview, link, image, asset) {
+    image.className = 'catalog'
+    image.src = asset.thumb_url
+    if (!asset.video_url || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const video = document.createElement('video')
+    video.muted = video.loop = video.playsInline = true
+    const stop = () => {
+        video.pause()
+        video.remove()
+        video.removeAttribute('src')
+        video.load()
+    }
+    link.onpointerenter = event => {
+        if (event.pointerType !== 'mouse') return
+        video.src = asset.video_url
+        preview.append(video)
+        video.play().catch(() => video.remove())
+    }
+    link.onpointerleave = stop
+    link.onclick = stop
 }
 
 // Opaque previews on files.threepipe.org cannot read localStorage.
@@ -293,7 +308,7 @@ async function initEditor() {
     const {setupCodeEditor} = await import('./editor/setup.mjs')
     await Promise.all([
         script('https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js'),
-        script('https://cdn.jsdelivr.net/npm/js-untar@2.0.0/build/dist/untar.js'),
+        script('https://cdn.jsdelivr.net/npm/js-untar@2.0.0/build/dist/untar.min.js'),
     ])
     await script('https://unpkg.com/monaco-editor@0.52.2/min/vs/loader.js')
     await Promise.all([
