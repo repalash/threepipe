@@ -63,6 +63,30 @@ await viewer.load(
 
 [Open in playground](../examples/#studio-lamp/){target="_self"} · [Browse sample assets](./asset-catalog.md) · [Viewer API](./viewer-api.md)
 
+## Start with an agent
+
+Working with a coding agent (Claude Code, Codex, Cursor and others)? Paste this prompt and describe your project at the end:
+
+<div class="agent-prompt">
+
+```text
+Build this with threepipe, a 3D web framework built on three.js (npm install threepipe).
+Read https://threepipe.org/llms.txt and https://threepipe.org/examples/llms.txt first.
+Find the examples closest to what I want (https://threepipe.org/examples/), read their source and use the same plugins and APIs instead of writing them again in plain three.js.
+For models, environments and materials, query the sample asset catalog (https://cloud.threepipe.org/api/v1/catalog/summary, guide: https://threepipe.org/guide/asset-catalog.html) and check each asset's licence.
+
+What I want:
+```
+
+</div>
+
+Where an agent finds what it needs:
+
+- [threepipe.org/llms.txt](https://threepipe.org/llms.txt): the guide, the API reference, the source and the catalog, in one short file.
+- [threepipe.org/examples/llms.txt](https://threepipe.org/examples/llms.txt): how to get any example's source and the list of all examples. Every example page links to it, and its tab on the left edge has a **Copy agent prompt** button for that example.
+- The source: [github.com/repalash/threepipe](https://github.com/repalash/threepipe) (`git clone --depth 1 https://github.com/repalash/threepipe`), or `src/` in the npm package. Each example is a folder in `examples/`.
+- The [sample asset catalog](./asset-catalog.md): an API with no key, to find models, environments and materials by kind, tags, licence or size.
+
 ## What you need
 
 - A 3D Model (GLTF, GLB, OBJ, FBX, etc). Optionally, the model, scene, and plugins can be configured, compressed and exported using the [Threepipe Editor](https://editor.threepipe.org) or [Tweakpane Editor](https://threepipe.org/examples/tweakpane-editor/). Here is a sample model with configured settings - [classic-watch.glb](https://samples.threepipe.org/demos/classic-watch.glb)
