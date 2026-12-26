@@ -72,7 +72,11 @@ async function fromRepo(name) {
     const src = path.join(ROOT, 'examples', name)
     if (!fs.existsSync(path.join(src, 'index.html'))) throw new Error(`examples/${name}: no such example`)
     const ts = createRequire(import.meta.url)('typescript')
-    const transpile = code => ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: false}}).outputText
+    // the examples' own build settings (examples/tsconfig.build.json, as npm run build-examples compiles them): legacy
+    // decorators (threepipe's @uniform, @bindToValue), their target and modules
+    const config = path.join(ROOT, 'examples/tsconfig.build.json')
+    const {options} = ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, ts.sys, path.dirname(config))
+    const transpile = code => ts.transpileModule(code, {compilerOptions: {...options, noEmit: false, declaration: false, sourceMap: false}}).outputText
     // the released version of each package the import map names by the repo's build
     const latest = new Map()
     const released = async pkg => {

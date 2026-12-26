@@ -97,5 +97,6 @@ node('render-examples.mjs', '--out', args.out, '--list', 'showcase', '--only', a
 if (!args['no-render']) node('upload-folders.mjs', '--out', args.out, '--previews-only', '--apply')
 
 // 5. the row
-node('insert-catalog.mjs', '--out', args.out, '--remote', ...args['no-insert'] ? [] : ['--apply'])
-if (args['no-insert']) console.log(`not written (--no-insert): npm run assets -- insert --out ${args.out} --remote --apply`)
+// a write doesn't purge the catalog's cached answers (a day at the edge): --purge, once, so the new row shows now
+node('insert-catalog.mjs', '--out', args.out, '--remote', ...args['no-insert'] ? [] : ['--apply', '--purge'])
+if (args['no-insert']) console.log(`not written (--no-insert): npm run assets -- insert --out ${args.out} --remote --apply --purge`)
