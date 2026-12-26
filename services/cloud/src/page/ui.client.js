@@ -115,7 +115,8 @@ const UI = (() => {
             // one request when nobody is signed in: the projects only after the account answers
             me = me || await getJson('/api/v1/me')
             signedIn(true)
-            projects = projects || await getJson('/api/v1/projects').then(j => j.projects || [])
+            // a new account without a handle is signed in too, but may not ask for projects yet (src/handle.ts HANDLE_FREE)
+            projects = projects || (me.handle_pending ? [] : await getJson('/api/v1/projects').then(j => j.projects || []))
         } catch (e) {
             me = null; projects = null
             if (!/HTTP 5/.test(e.message)) signedIn(false)

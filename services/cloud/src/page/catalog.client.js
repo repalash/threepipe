@@ -389,14 +389,19 @@ const heart = (id, cls) => '<span class="' + cls + (likes.has(id) ? ' liked' : '
 function drawHearts() {
     document.querySelectorAll('[data-like]').forEach(x => { const on = likes.has(x.dataset.like); x.classList.toggle('liked', on); x.setAttribute('aria-pressed', on) })
 }
+// the likes are known (the account's are read); and the account's changes, one after the other, so the last press wins
+let likesReady = Promise.resolve(), likesSaved = Promise.resolve()
 async function toggleLike(id) {
+    // what the press meant, by the heart as it was: the account's likes may still be on their way
     const on = !likes.has(id)
+    await likesReady
+    if (likes.has(id) === on) return
     if (on && !account && likes.size >= LOCAL_LIKES) { toast('Sign in to like more than ' + LOCAL_LIKES + ' assets', true); return }
     const set = value => { if (value) likes.add(id); else likes.delete(id); drawHearts() }
     set(on)
     if (on) report('like', id)
     if (!account) { keepLikes([...likes]); return }
-    try { await likesCall('/' + assetPath(id), on ? 'PUT' : 'DELETE') } catch (e) { set(!on); toast(e.message, true) }
+    likesSaved = likesSaved.then(() => likesCall('/' + assetPath(id), on ? 'PUT' : 'DELETE')).catch(e => { set(!on); toast(e.message, true) })
 }
 /** The account's likes, with those this browser kept before the sign-in */
 async function readLikes() {
@@ -1935,7 +1940,7 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 readUrl()
 // a shared link (its ref=share) says so once: the address bar's own link doesn't
 if (S.a && new URLSearchParams(location.search).get('ref') === 'share') { openedFrom = 'share'; writeUrl(false) }
-UI.side('catalog', '', false, true).then(readLikes).catch(e => toast('Could not read your likes (' + e.message + ')', true))
+likesReady = UI.side('catalog', '', false, true).then(readLikes).catch(e => toast('Could not read your likes (' + e.message + ')', true))
 draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()
