@@ -377,8 +377,9 @@ export default {
             ...baseFields,
             // the viewer that shows it (src/catalog.ts CATALOG_KINDS): model (a 3D view: meshes, worlds, point clouds, splats, 3D
             // tiles), material (on a shader ball), environment (lights a scene: hdr, exr, jpg, png, webp), texture (an image),
-            // page (an html or md page). Any format can be in any kind: the format only picks the loader. What it is (a world, a
-            // test, a generator) is a tag
+            // page (an html or md page), animation, link, image (a picture shown as itself, or a sequence of frames), file
+            // (anything else, to download). Any format can be in any kind: the format only picks the loader (an image's and a
+            // file's: scripts/sample-assets/kind-files.mjs). What it is (a world, a test, a generator) is a tag
             {name: 'kind', type: 'text', sqlType: 'text', notNull: true},
             // who made it: threepipe (our own assets), poly-haven, ambientcg, khronos, ... (src/catalog.ts CATALOG_SOURCES).
             // `set_name` before 2026-12-10: the deploy renames the column (lastName), keeping its values
