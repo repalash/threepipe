@@ -8,8 +8,17 @@ export default defineConfig({
   sitemap: {
     hostname: 'https://threepipe.org',
   },
+  // the threepipe logo's icons (website/public, made by npm run brand:icons)
+  head: [
+    ['link', {rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml'}],
+    ['link', {rel: 'icon', href: '/favicon.ico', sizes: '48x48'}],
+    ['link', {rel: 'icon', href: '/favicon-32x32.png', sizes: '32x32', type: 'image/png'}],
+    ['link', {rel: 'icon', href: '/favicon-16x16.png', sizes: '16x16', type: 'image/png'}],
+    ['link', {rel: 'apple-touch-icon', href: '/apple-touch-icon.png'}],
+    ['link', {rel: 'manifest', href: '/site.webmanifest'}],
+  ],
   themeConfig: {
-    logo: 'https://files.threepipe.org/a/db7d18dc4fac0e5a/threepipe.svg',
+    logo: '/logo.svg',
     outline: {level: 'deep', label: 'Outline'},
 
     // https://vitepress.dev/reference/default-theme-config

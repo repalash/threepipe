@@ -32,7 +32,8 @@ node composes with the node's own transform. The uncompressed exports stay in
 [a/91c98bcdd5ad51e0](https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb) (the five subjects) and
 [a/f513896ff66bb167](https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb) (the courtyard): the getting-started
 snippet and the studio examples load them with a plain viewer. The [studio folder](https://files.threepipe.org/a/db7d18dc4fac0e5a/)
-supplies the logo and HDR. Retain these bindings when re-exporting:
+supplies the HDR. The logo and the icons are website/public/logo.svg and its favicons, made from threepipe's
+drawing (src/plugins/interaction/loaders/logo.ts) by `npm run brand:icons`. Retain these bindings when re-exporting:
 
 - Coupe steering rotates the Port and Starboard groups about front kingpins
   at (±0.722, 0.332, 1.223) m, with a wheelbase of 2.44 m. The two beams and

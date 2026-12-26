@@ -28,7 +28,7 @@ body {
 .container { padding-inline: clamp(1rem, 2vw, 2rem); }
 .tsd-page-toolbar { background: var(--color-background); }
 .tsd-toolbar-contents > .title {
-    background: url("https://files.threepipe.org/a/db7d18dc4fac0e5a/threepipe.svg") left center / 26px no-repeat;
+    background: url("/logo.svg") left center / 26px no-repeat;
     padding-left: 34px;
     font-size: 1.125rem;
     letter-spacing: -.045em;

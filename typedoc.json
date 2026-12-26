@@ -21,6 +21,7 @@
     ],
     "name": "threepipe",
     "customCss": "scripts/typedoc/api.css",
+    "favicon": "website/public/favicon.svg",
     "customJs": "scripts/typedoc/api.js",
     "navigationLinks": {
         "Docs": "/guide/getting-started.html",

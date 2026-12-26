@@ -1,6 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots, studio} from './assets.js'
+import {withBase} from 'vitepress'
+import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -184,7 +185,7 @@ async function copy(event) {
   <div id="top" class="homepage" @keydown.esc="menu = false">
     <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
       <header>
-        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">threepipe</a>
+        <a class="brand" href="/"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
           <a href="/guide/getting-started.html">Docs</a>
           <a href="/examples/" target="_self">Examples</a>
@@ -324,7 +325,7 @@ async function copy(event) {
         </section>
       </main>
       <footer>
-        <a class="brand" href="/"><img :src="studio + 'threepipe.svg'" alt="">threepipe</a>
+        <a class="brand" href="/"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
         <a href="/docs/" target="_self">API Reference</a>
         <a href="/guide/core-plugins.html">Plugins</a>
         <a href="https://3dviewer.xyz/">3D Viewer<i class="out" aria-hidden="true"></i></a>

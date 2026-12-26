@@ -4,7 +4,7 @@
 // checks that they name the same files. The examples gallery takes its pictures from the catalog's example rows.
 const files = 'https://files.threepipe.org/a/'
 
-/** The studio HDR, the logo and other shared files */
+/** The studio HDR (the logo in this folder is the old mark: the site's is website/public/logo.svg) */
 export const studio = files + 'db7d18dc4fac0e5a/'
 /** WebGI captures shown while a model loads (and the wide courtyard behind the copy) */
 export const renderPosters = files + '938e90205b60a7c4/'
