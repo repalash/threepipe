@@ -61,6 +61,15 @@ describe('the drawn grammars', () => {
         // and on a plain rectangle lot
         expect(count(derive('draw-house', {}, 12, 9), 'PlinthFace')).toBe(4)
     })
+    test('a house\'s wing (an arm of a drawn house): three quarters of a storey, no yard, walls and a roof; lower than the house', () => {
+        const arm: [number, number][] = [[0, 0], [8, 0], [8, 3.2], [0, 3.2]]
+        const wing = derive('draw-house', {Storeys: 0.75, Yard: 0}, 0, 0, 1, arm), house = derive('draw-house', {Storeys: 1, Yard: 0}, 0, 0, 1, arm)
+        expect(count(wing, 'PlinthFace')).toBe(4)
+        expect(count(wing, 'Yard')).toBe(0)
+        expect(count(wing, 'Roof')).toBeGreaterThanOrEqual(2)
+        const top = (m: ShapeModel, id: string) => Math.max(...m.terminals.filter(t => t.mesh_id === id).map(t => t.scope.position[1]))
+        expect(top(wing, 'Roof')).toBeLessThan(top(house, 'Roof') - 0.5)
+    })
     test('a road: kerbs and verges each side of the way', () => {
         const m = derive('draw-road', {}, 2, 4)
         expect(count(m, 'Kerb')).toBe(2)
