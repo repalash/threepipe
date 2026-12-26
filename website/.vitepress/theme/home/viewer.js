@@ -32,41 +32,46 @@ export async function createViewer(canvas) {
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
     ground.bakedShadows = false
     ground.groundReflection = true
-    // The shadow catcher normally makes unshadowed pixels transparent.
-    // Keep the reflected image there too, fading only at the floor perimeter.
-    ground.material.registerMaterialExtensions([{
-        shaderExtender(shader) {
-            shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
-                #ifdef USE_UV
-                    float radius = length(vUv - 0.5);
-                    gl_FragColor.a = opacity * (1.0 - smoothstep(0.13, 0.38, radius));
-                #endif
-                #include <tonemapping_fragment>
-            `)
-        },
-        isCompatible: () => true,
-    }])
+    // A see-through floor that keeps its reflection everywhere, fading out only at its perimeter.
+    // With baked shadows, setGround also turns off the baker's shadow catcher and its own vignette.
+    ground.edgeFade = true
+    ground.edgeFadeStart = 0.26
+    ground.edgeFadeEnd = 0.76
 
-    const water = {value: 0}
-    ground.material.registerMaterialExtensions([{
-        priority: -10,
-        extraUniforms: {lakeWave: water},
-        computeCacheKey: () => exhibit === 'pagoda' ? 'lake' : 'floor',
-        shaderExtender(shader) {
-            if (exhibit !== 'pagoda') return
-            // Perturb both the central reflection sample and the blur taps.
-            shader.fragmentShader = 'uniform float lakeWave;\n' + shader.fragmentShader
-                .replace(/float mip\s*=\s*getSpecularMIPLevel/, `
-                    float ring = length(vUv - .5);
-                    float phase = 800. * ring + 15. * lakeWave;
-                    float slope = sin(phase) * lakeWave * .003 + .002 * sin(vUv.y * 1360. + 2. * sin(vUv.x * 75.));
-                    vec2 lakeUV = vRefUv.xy + vRefUv.w * vec2(.25, 1.) * slope;
-                    float mip = getSpecularMIPLevel`)
-                .replace('vRefUv.xy/vRefUv.w', 'lakeUV/vRefUv.w')
-                .replace(/ofs\s*=\s*vRefUv.xy\s*\+/, 'ofs = lakeUV +')
+    // The pagoda's lake: concentric ripples in a normal map bend the floor's reflection
+    // (AdvancedGroundPlugin.reflectionDistortion). studioMotion sets water.value as a tap's ripple dies down.
+    let lake
+    const water = {
+        set value(ripple) {
+            if (!lake || ground.material.normalMap !== lake) return
+            ground.material.normalScale.setScalar(0.11 * ripple)
+            // Scale the rings about the centre, so the wavefronts travel outwards as the ripple settles.
+            lake.repeat.setScalar(1 + 0.094 * ripple)
+            viewer.setDirty()
         },
-        isCompatible: () => true,
-    }])
+    }
+    function lakeNormals() {
+        const {DataTexture, LinearFilter, LinearMipmapLinearFilter} = window.threepipe
+        const size = 512, data = new Uint8Array(size * size * 4)
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            // A height of sin(800 r): its slope is radial, 800 cos(800 r), normalised here and scaled by normalScale.
+            const u = (x + 0.5) / size - 0.5, v = (y + 0.5) / size - 0.5, r = Math.hypot(u, v)
+            const slope = Math.cos(800 * r) / r
+            const nx = -slope * u, ny = -slope * v, length = Math.hypot(nx, ny, 1)
+            const i = 4 * (y * size + x)
+            data[i] = 255 * (0.5 + 0.5 * nx / length)
+            data[i + 1] = 255 * (0.5 + 0.5 * ny / length)
+            data[i + 2] = 255 * (0.5 + 0.5 / length)
+            data[i + 3] = 255
+        }
+        const texture = new DataTexture(data, size, size)
+        texture.center.set(0.5, 0.5)
+        texture.minFilter = LinearMipmapLinearFilter
+        texture.magFilter = LinearFilter
+        texture.generateMipmaps = true
+        texture.needsUpdate = true
+        return texture
+    }
 
     function setGround(size, room) {
         const span = Math.max(size.x, size.y, size.z)
@@ -78,17 +83,25 @@ export async function createViewer(canvas) {
         if (ground.bakedShadows) {
             ground.shadowBaker.maxFrameNumber = 32
             ground.shadowBaker.smoothShadow = true
+            // The shadow only darkens the floor. Its reflection stays, and edgeFade does the vignette.
+            ground.shadowBaker.shadowCatcher = false
+            ground.shadowBaker.alphaVignette = false
         }
+        ground.reflectionDistortion = exhibit === 'pagoda' ? 1 : 0
         const floor = ground.material
         // Reuse the courtyard limestone. Its normal and color textures share
         // the paving mesh's UV scale, so give the larger floor its own repeat.
         const stone = room && model.getObjectByName('Paving')?.material
         for (const key of ['map', 'normalMap']) {
-            floor[key]?.dispose()
+            if (floor[key] !== lake) floor[key]?.dispose()
             floor[key] = stone ? stone[key].clone() : null
             floor[key]?.repeat.setScalar(7)
         }
         floor.normalScale.setScalar(0.28)
+        if (exhibit === 'pagoda') {
+            floor.normalMap = lake ??= lakeNormals()
+            water.value = 0
+        }
         floor.transparent = true
         floor.opacity = room ? 0.9 : exhibit === 'pagoda' ? 0.96 : exhibit === 'coupe' ? 0.93 : 0.66
         floor.color.set(studios[exhibit].floor)
@@ -475,7 +488,8 @@ export async function createViewer(canvas) {
             spots.clear()
             emitters.clear()
             ground.material.map?.dispose()
-            ground.material.normalMap?.dispose()
+            if (ground.material.normalMap !== lake) ground.material.normalMap?.dispose()
+            lake?.dispose()
             viewer.dispose()
         },
     }
