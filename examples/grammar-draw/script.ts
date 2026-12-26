@@ -119,9 +119,11 @@ async function init() {
     const remember = () => { undo.push(snapshot()); if (undo.length > 60) undo.shift(); redo.length = 0; renderTools() }
 
     // ── The scene's groups: what is built (exported), the outlines (not)
+    // (the design is the scene's model: with it in the model root the loading screen minimizes to a small indicator
+    // for every load after the first, as its minimizeOnSceneObjectLoad does, instead of covering the scene)
     const built = new Object3D()
     built.name = 'Drawn design'
-    viewer.scene.addObject(built, {addToRoot: true})
+    viewer.scene.addObject(built)
     const overlay = new Object3D()
     overlay.name = 'Outlines'
     overlay.userData.userSelectable = false

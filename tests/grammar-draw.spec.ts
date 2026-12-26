@@ -47,12 +47,22 @@ test('grammar-draw: strokes become islands and spines, built by their grammars, 
     await page.getByRole('button', {name: /Redo/}).click()
     s = await page.evaluate(() => (window as any).__draw.settled())
     expect(s.pieces).toBe(before)
-    // raise over the island: it is built again in two parts
+    // raise over the island: it is built again in two parts, and while it builds the loading screen does not cover the
+    // scene (it is hidden, or minimized to its small indicator)
+    const overlay = page.evaluate(() => new Promise<number>(resolve => {
+        let covered = 0
+        const t = setInterval(() => {
+            const el = document.getElementById('assetManagerLoadingScreen')
+            if (el && el.style.display !== 'none' && el.style.opacity !== '0' && !el.classList.contains('minimizedLoadingScreen')) covered++
+        }, 30)
+        setTimeout(() => { clearInterval(t); resolve(covered) }, 6000)
+    }))
     // (over the island's left third)
     const b = island.bounds, zm = (b.z0 + b.z1) / 2
     await page.evaluate(([x, z]) => (window as any).__draw.stroke([[x + 1.5, z - 1], [x + 3, z + 1]], {tool: 'raise', brush: 2}), [b.x0, zm])
     s = await page.evaluate(() => (window as any).__draw.settled())
     expect(s.pieces).toBeGreaterThan(before)
+    expect(await overlay).toBe(0)
     expect(await page.evaluate(() => (window as any).__draw.exportGlb())).toBeGreaterThan(10_000)
     expect(errors).toEqual([])
 })
