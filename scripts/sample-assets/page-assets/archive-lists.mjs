@@ -116,7 +116,8 @@ for (const a of inv.assets) {
     const key = `threepipe/${name}`
     keyOfId.set(a.id, key)
     use(a.project, key)
-    const ext = a.extension.slice(1).toLowerCase()
+    // a file with no extension (Flatlands' `page` template): the format its MIME type names
+    const ext = a.extension.slice(1).toLowerCase() || {'text/plain': 'txt', 'text/html': 'html', 'application/json': 'json'}[a.mime_type] || 'bin'
     const label = a.file_name.replace(/\.[^.]+$/, '')
     const entry = {...common(a), name, label, kind, url: a.url, link: true, metadata: meta(a)}
     // a file read only to show it (a .blend, a zip, a video): not fetched, its size the inventory's
