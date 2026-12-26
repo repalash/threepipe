@@ -505,8 +505,13 @@ function newList() {
     cardObserver.disconnect(); inView.forEach(clearTimeout); inView.clear(); cardsSeen.clear()
     listId = Math.random().toString(36).slice(2, 10)
 }
-/** Watches the cards of a container (a texture inside a model is a part, not an asset's card) */
-const watchCards = node => node?.querySelectorAll('.sample[data-a]:not(.part)').forEach(x => cardObserver.observe(x))
+// every card drawn, wherever it is (a texture inside a model is a part, not an asset's card)
+new MutationObserver(records => {
+    for (const node of records.flatMap(r => [...r.addedNodes])) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue
+        for (const x of [node, ...node.querySelectorAll('.sample')]) if (x.matches('.sample[data-a]:not(.part)')) cardObserver.observe(x)
+    }
+}).observe(el('content'), {childList: true, subtree: true})
 
 /* ---------- the front page ---------- */
 // each row: its list's query, and the view of See all
@@ -532,12 +537,11 @@ async function drawHome() {
         + '</div>'
     const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
         .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
-    featured.then(rows => { if (token === homeToken && el('featured')) { el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join(''); watchCards(el('featured')) } })
+    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
         .catch(() => { if (el('featured')) el('featured').remove() })
     ROWS.forEach((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
         el('row' + i).innerHTML = items.map(x => card(x)).join('')
-        watchCards(el('row' + i))
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
     }).catch(() => { const x = el('row' + i); if (x) x.closest('.row').remove() }))
 }
@@ -579,7 +583,6 @@ async function more() {
         if (first) grid.total = total
         grid.started = true; grid.next = next; grid.shown += items.length
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
-        watchCards(el('grid')) // one watched before stays once; one already seen isn't reported again
         el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
         // the Textures tab: more texture assets on a button, so the textures inside models and materials below stay in reach
         el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''

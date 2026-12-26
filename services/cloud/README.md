@@ -190,12 +190,12 @@ Counted for the catalog's ranking (`src/catalogStats.ts` the rules, `src/catalog
    opened from a shared link (`?ref=share`), a few seconds later in one request, to the dataset `threepipe_asset_events`
    (Workers Analytics Engine). Each asset link writes to `threepipe_asset_hits`, with the host name of the site it is on.
 2. Every night (`triggers` in `wrangler.jsonc`, 02:23 UTC) the days that are not in D1 yet are added up into
-   `threepipe_asset_daily` (a row per asset and day: visitors per event, link hits) and `threepipe_asset_domains` (a row per
+   `threepipe_asset_daily` (a row per asset and day: visitors per event, link hits from browsers, and apart from apps, scripts and agents) and `threepipe_asset_domains` (a row per
    asset and site). Analytics Engine keeps three months; D1 keeps these. A day can run again, and a night that failed is made
    up by the next (15 days a night). Both tables are admin-only: the admin panel or the admin token.
 
-Not counted: staff, bots (by their User-Agent), browsers that send Global Privacy Control, and links on `threepipe.org` and
-local addresses. No cookie is set and no IP is stored: a visitor is a hash of the day, the IP and the browser, keyed with
+Not counted: staff, bots (by their User-Agent), browsers that send Global Privacy Control, links on `threepipe.org` and local
+addresses, and link hits from before a request's caller was recorded (nothing tells a bot's from a person's). No cookie is set and no IP is stored: a visitor is a hash of the day, the IP and the browser, keyed with
 `REPORTS_RATE_SECRET`, so nobody is followed from one day to the next. A count is of visitors in a day; adding up days counts
 someone who came on two of them twice.
 

@@ -591,7 +591,8 @@ export default {
         // night from Analytics Engine, which keeps three months (src/catalogEvents.ts). From the /catalog page, the number of
         // visitors (without staff and bots) who: saw its card (seen), opened its panel (opened), its live view or page
         // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals).
-        // link_hits: the requests to its asset link (/api/v1/assets/<source>/<name>), without our own sites and bots.
+        // link_hits: the requests to its asset link (/api/v1/assets/<source>/<name>) from browsers, without our own sites;
+        // script_hits: those from apps, scripts and agents. Bots are in neither.
         // Admin-only: read in the admin panel or with the admin token.
         name: 'threepipe_asset_daily',
         autoSetUid: true,
@@ -599,7 +600,7 @@ export default {
             baseFields[0],
             {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
             {name: 'day', type: 'text', sqlType: 'text', notNull: true}, // 2026-12-26
-            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'link_hits'] as const)
+            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'link_hits', 'script_hits'] as const)
                 .map(name => ({name, type: 'integer' as const, sqlType: 'integer' as const, notNull: true, default: sqlValue(0)})),
         ],
         indexes: [

@@ -61,17 +61,17 @@ export function linkSite(headers: {get(name: string): string | null}): string {
 export const ownSite = (site: string) => /(^|\.)threepipe\.org$/.test(site) || /(^|\.)(localhost|local|test|internal)$/.test(site)
     || /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01])|169\.254)(\.\d{1,3})+$/.test(site) || site.startsWith('[') || site === '0.0.0.0'
 
-/** The columns of threepipe_asset_daily that are counts */
-export const DAILY_COUNTS = [...Object.values(EVENT_COLUMNS), 'link_hits'] as const
+/** The columns of threepipe_asset_daily that are counts: the events, and the requests of the asset's link from browsers and from scripts (callerOf) */
+export const DAILY_COUNTS = [...Object.values(EVENT_COLUMNS), 'link_hits', 'script_hits'] as const
 export type DailyRow = {asset: string} & Record<typeof DAILY_COUNTS[number], number>
 export interface DomainRow {asset: string, domain: string, hits: number}
 
 /**
  * A day's rows from what Analytics Engine answers (its numbers may be text): the visitors of each asset and event, and the
- * requests of each asset's link from each site. Ours are left out; requests with no site (an app, a script) are hits
- * without a domain.
+ * requests of each asset's link from each site and caller. Ours are left out. A browser's request with no site (a page that
+ * hides it) is a hit without a domain; a script's or an app's is counted apart, and its site, if it says one, is not kept.
  */
-export function dayRows(events: {asset: string, type: string, n: number | string}[], links: {asset: string, site: string, n: number | string}[]): {daily: DailyRow[], domains: DomainRow[]} {
+export function dayRows(events: {asset: string, type: string, n: number | string}[], links: {asset: string, site: string, caller: string, n: number | string}[]): {daily: DailyRow[], domains: DomainRow[]} {
     const daily = new Map<string, DailyRow>(), domains: DomainRow[] = []
     const row = (asset: string) => {
         let r = daily.get(asset)
@@ -82,8 +82,9 @@ export function dayRows(events: {asset: string, type: string, n: number | string
     for (const l of links) {
         const hits = Math.round(Number(l.n))
         if (ownSite(l.site) || !(hits > 0)) continue
-        row(l.asset).link_hits += hits
-        if (l.site) domains.push({asset: l.asset, domain: l.site, hits})
+        const browser = l.caller === 'browser'
+        row(l.asset)[browser ? 'link_hits' : 'script_hits'] += hits
+        if (browser && l.site) domains.push({asset: l.asset, domain: l.site, hits})
     }
     return {daily: [...daily.values()], domains}
 }

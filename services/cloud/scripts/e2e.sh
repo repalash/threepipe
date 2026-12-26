@@ -862,25 +862,33 @@ ev() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Origin: ${2:-$A}" -H '
   && [ "$(ev 'not json')" = "400" ] && [ "$(ev '{"events":3}')" = "400" ] && [ "$(ev "$(printf '%040000d' 0)")" = "400" ] && ok "catalog events: 204; another origin 403; a bad or large body 400" || bad "catalog events"
 # the local database stays between runs: the days an earlier one added up would not be added up again
 for t in daily domains; do [ "$(admin threepipe_asset_$t/delete "{\"where\":\"asset != ''\"}")" = "200" ] || bad "fixture: clear threepipe_asset_$t"; done
+# 20 days of our own site only, and hits from before a request's caller was recorded: no rows, and they don't hold up D1
+OWN=$(for i in $(seq 10 29); do printf '"%s":{"links":[{"asset":"%s/small","site":"threepipe.org","caller":"browser","n":"4"},{"asset":"%s/small","site":"","caller":"","n":"8"}]},' "$(date -u -d "-$i days" +%F)" "$S" "$S"; done)
 D1=$(date -u -d '-3 days' +%F); D2=$(date -u -d yesterday +%F); D3=$(date -u +%F)
 stats() { echo "$1" > "$TMP/analytics.json"; curl -s -o /dev/null -w '%{http_code}' "$A/cdn-cgi/handler/scheduled"; }
 rows() { curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/$1/select?limit=100" ; }
-DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"n\":\"70\"}]}"
-DAY2="\"$D2\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"site\":\"\",\"n\":\"1\"}]}"
+DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"caller\":\"browser\",\"n\":\"70\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"script\",\"n\":\"6\"}]}"
+DAY2="\"$D2\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"browser\",\"n\":\"1\"}]}"
 node test/analyticsServer.mjs 8799 "$TMP/analytics.json" e2e-analytics & AE=$!
 sleep 1
-stats "{$DAY1}" > /dev/null; stats "{$DAY1,$DAY2,\"$D3\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"n\":\"99\"}]}}" > /dev/null; stats "{$DAY1,$DAY2}" > /dev/null
+stats "{$OWN$DAY1}" > /dev/null; stats "{$OWN$DAY1,$DAY2,\"$D3\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"99\"}]}}" > /dev/null; stats "{$DAY1,$DAY2}" > /dev/null
 kill $AE
 rows threepipe_asset_daily > "$TMP/daily.json"; rows threepipe_asset_domains > "$TMP/domains.json"
-python3 - "$TMP/daily.json" "$TMP/domains.json" "$S" "$D1" "$D2" <<'PY' && ok "the nightly run: each day once however often it runs, not today, no made-up asset, not our own sites" || bad "nightly run: $(head -c 600 "$TMP/daily.json") $(head -c 400 "$TMP/domains.json") $(grep -i 'catalog.stats' "$TMP/dev.log" | tail -3)"
+python3 - "$TMP/daily.json" "$TMP/domains.json" "$S" "$D1" "$D2" <<'PY' && ok "the nightly run: each day once however often it runs, not today, no made-up asset, not our own sites, however many days have only those" || bad "nightly run: $(head -c 600 "$TMP/daily.json") $(head -c 400 "$TMP/domains.json") $(grep -i 'catalog.stats' "$TMP/dev.log" | tail -3)"
 import json, sys
 daily, domains = [(lambda d: d if isinstance(d, list) else d['items'])(json.load(open(f))) for f in sys.argv[1:3]]
 s, d1, d2 = sys.argv[3:]
-got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits']) for r in daily if r['asset'].startswith(s + '/'))
-assert got == [(s + '/small', d1, 9, 2, 5), (s + '/small', d2, 0, 0, 3)], got
+got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits'], r['script_hits']) for r in daily if r['asset'].startswith(s + '/'))
+assert got == [(s + '/small', d1, 9, 2, 5, 6), (s + '/small', d2, 0, 0, 3, 0)], got
 got = [(r['asset'], r['domain'], r['first_day'], r['last_day'], r['hits']) for r in domains if r['asset'].startswith(s + '/')]
 assert got == [(s + '/small', 'shop.example.com', d1, d2, 7)], got
 PY
+# a renamed source keeps how much its assets were used
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"model\",\"source\":\"old-$S\",\"name\":\"a\",\"label\":\"A\",\"url\":\"https://example.com/a.glb\",\"attribution\":1,\"tags\":[],\"files\":[{\"format\":\"glb\",\"url\":\"https://example.com/a.glb\",\"is_default\":true}]}]}" "$A/api/v1/catalog/assets"
+admin threepipe_asset_daily/insert "{\"values\":{\"asset\":\"old-$S/a\",\"day\":\"$D1\",\"seen\":4}}" > /dev/null; admin threepipe_asset_domains/insert "{\"values\":{\"asset\":\"old-$S/a\",\"domain\":\"x.com\",\"first_day\":\"$D1\",\"last_day\":\"$D1\",\"hits\":2}}" > /dev/null
+RN=$(node ../../scripts/sample-assets/assets.mjs rename-source --from "old-$S" --to "new-$S" --api "$A" --token-file .dev.vars --apply 2>&1)
+moved() { rows "$1" | python3 -c "import json,sys;print(sorted(r['asset'] for r in json.load(sys.stdin) if r['asset'].endswith('-$S/a')))"; }
+[ "$(moved threepipe_asset_daily)" = "['new-$S/a']" ] && [ "$(moved threepipe_asset_domains)" = "['new-$S/a']" ] && ok "rename-source: an asset's use moves with it" || bad "rename-source: $(moved threepipe_asset_daily) $(moved threepipe_asset_domains) $RN"
 [ "$(code "$A/api/v1/table/threepipe_asset_daily/select")" != "200" ] || [ "$(curl -s "$A/api/v1/table/threepipe_asset_daily/select" | tr -d ' \n')" = "[]" ] && ok "the counts are not public" || bad "asset counts are public"
 # paging: one at a time, by name and by size from largest, every asset once
 for order in name -size; do

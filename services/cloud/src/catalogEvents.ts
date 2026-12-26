@@ -44,7 +44,7 @@ export function catalogEventRoutes(app: Hono<CloudEnv>) {
     })
 }
 
-/** Days Analytics Engine still has (it keeps three months), and the most one run adds up: a run that is behind goes on the next night */
+/** Days Analytics Engine still has (it keeps three months), and the most one run writes: a run that is behind goes on the next night */
 const DAYS_KEPT = 89, DAYS_PER_RUN = 15
 const QUERY_ROWS = 10_000, WRITE_ROWS = 500
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -66,25 +66,29 @@ async function query<T>(env: CloudflareBindings, sql: string): Promise<T[]> {
 /**
  * Adds up the days until yesterday (UTC) that are not in threepipe_asset_daily yet, oldest first. A day can run again: its
  * counts are written over, and a domain's hits are added only for a day after its last one. The last day written runs
- * again each time, as the run that wrote it may have stopped half way.
+ * again each time, as the run that wrote it may have stopped half way. A day that leaves no row (only our own sites, or
+ * assets that are gone) doesn't use up the run: it can't be told from a day not run yet, so it would hold back the days
+ * after it every night.
+ * → the days written
  */
 export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()): Promise<string[]> {
     const db = env.PRIMARY_DB
     const last = (await db.prepare('SELECT MAX(day) AS day FROM threepipe_asset_daily').first<{day: string | null}>())?.day ?? ''
     const from = [last, dayOf(now - DAYS_KEPT * DAY_MS)].sort()[1], today = dayOf(now)
     const between = (a: string, b: string) => `timestamp >= toDateTime('${a} 00:00:00') AND timestamp < toDateTime('${b} 00:00:00')`
-    const days = new Set<string>()
-    // a day with nothing in it is skipped, so a quiet stretch never holds the next days back
-    for (const dataset of ['threepipe_asset_events', 'threepipe_asset_hits']) {
-        for (const r of await query<{day: string}>(env, `SELECT formatDateTime(timestamp, '%Y-%m-%d') AS day, count() AS n FROM ${dataset} WHERE ${between(from, today)} GROUP BY day ORDER BY day`)) days.add(r.day)
+    // what counts of each dataset. A link hit from before it had its caller (blob10) could be a bot's or our own site's
+    const counted = {threepipe_asset_events: 'blob4 != \'staff\'', threepipe_asset_hits: 'blob8 = \'ok\' AND blob10 IN (\'browser\', \'script\')'}
+    const days = new Set<string>(), written: string[] = []
+    for (const [dataset, where] of Object.entries(counted)) {
+        for (const r of await query<{day: string}>(env, `SELECT formatDateTime(timestamp, '%Y-%m-%d') AS day, count() AS n FROM ${dataset} WHERE ${between(from, today)} AND ${where} GROUP BY day ORDER BY day`)) days.add(r.day)
     }
-    const run = [...days].sort().slice(0, DAYS_PER_RUN)
-    for (const day of run) {
+    for (const day of [...days].sort()) {
+        if (written.length === DAYS_PER_RUN) break
         const when = between(day, dayOf(Date.parse(day) + DAY_MS))
         const events = await query<{asset: string, type: string, n: string}>(env,
-            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n FROM threepipe_asset_events WHERE ${when} AND blob4 != 'staff' GROUP BY asset, type ORDER BY asset, type`)
-        const links = await query<{asset: string, site: string, n: string}>(env,
-            `SELECT blob1 AS asset, blob9 AS site, sum(_sample_interval) AS n FROM threepipe_asset_hits WHERE ${when} AND blob8 = 'ok' AND blob10 != 'bot' GROUP BY asset, site ORDER BY asset, site`)
+            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n FROM threepipe_asset_events WHERE ${when} AND ${counted.threepipe_asset_events} GROUP BY asset, type ORDER BY asset, type`)
+        const links = await query<{asset: string, site: string, caller: string, n: string}>(env,
+            `SELECT blob1 AS asset, blob9 AS site, blob10 AS caller, sum(_sample_interval) AS n FROM threepipe_asset_hits WHERE ${when} AND ${counted.threepipe_asset_hits} GROUP BY asset, site, caller ORDER BY asset, site, caller`)
         const {daily, domains} = dayRows(events, links)
         // joined to the catalog: a name nobody has (a made-up event, a deleted asset) leaves no row
         const addDomains = chunks(domains).map(rows => db.prepare(`INSERT INTO threepipe_asset_domains (id, asset, domain, first_day, last_day, hits)
@@ -94,9 +98,12 @@ export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()
                 SELECT lower(hex(randomblob(12))), a.key, ?2, ${DAILY_COUNTS.map(k => `j.value ->> '${k}'`).join(', ')} FROM json_each(?1) j JOIN threepipe_assets a ON a.key = j.value ->> 'asset' WHERE true
                 ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}`).bind(JSON.stringify(rows), day))
         // the domains first: a day counts as written by its rows in threepipe_asset_daily
-        for (const s of [...addDomains, ...setDaily]) await s.run()
+        for (const s of addDomains) await s.run()
+        let rows = 0
+        for (const s of setDaily) rows += (await s.run()).meta.changes
+        if (rows) written.push(day)
     }
-    return run
+    return written
 }
 const chunks = <T>(rows: T[]) => Array.from({length: Math.ceil(rows.length / WRITE_ROWS)}, (_, i) => rows.slice(i * WRITE_ROWS, (i + 1) * WRITE_ROWS))
 
