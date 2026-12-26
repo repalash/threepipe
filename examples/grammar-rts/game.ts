@@ -1,5 +1,5 @@
 import {
-    Color, DirectionalLight2, HemisphereLight2, type Material, PCFSoftShadowMap, type RuntimeGeneratorPlugin, SSAOPlugin, type ThreeViewer, Vector3,
+    Color, DirectionalLight2, FogExp2, HemisphereLight2, type Material, PCFSoftShadowMap, type RuntimeGeneratorPlugin, SSAOPlugin, type ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
 import {createAi} from './sim/ai.js'
 import {BUILDINGS, DT, TECHS, TICK_RATE, TILE, UNITS} from './sim/defs.js'
@@ -15,6 +15,7 @@ import {NatureView} from './view/nature.js'
 import {MeadowView} from './view/meadow.js'
 import {TerrainView} from './view/terrain.js'
 import {UnitsView} from './view/units.js'
+import {TOUCH} from './ui/touch.js'
 
 // A match on the page: the simulation (sim/world.ts) stepped at its fixed rate times the game speed, and its views
 // (terrain, nature, buildings from grammars, units, effects, fog) drawn between its ticks. Lighting follows a day:
@@ -59,6 +60,8 @@ export class Game {
     camera!: RtsCamera
     sun!: DirectionalLight2
     fill!: HemisphereLight2
+    private _c1 = new Color()
+    private _c2 = new Color()
     notices: Notice[] = []
     onNotice: (n: Notice) => void = () => {}
     /** each world event, as the view takes it (the guide and the hints listen) */
@@ -97,6 +100,8 @@ export class Game {
         v.scene.addObject(this.terrain.mesh, {addToRoot: true})
         v.scene.addObject(this.terrain.water, {addToRoot: true})
         this.nature = new NatureView(v, w, this.fog)
+        // (a phone below high quality too: the European trees double the town's triangles)
+        this.nature.light = this.settings.quality === 'low' || (TOUCH && this.settings.quality !== 'high')
         this.meadow = new MeadowView(v, w, this.fog)
         v.scene.addObject(this.nature.root, {addToRoot: true})
         this.units = new UnitsView(v, w, this.fog, () => this.me)
@@ -121,11 +126,14 @@ export class Game {
         this.sun.shadowMapSize.setScalar(this.settings.quality === 'high' ? 4096 : 2048)
         this.sun.shadowNear = 1
         this.sun.shadowFar = 260
-        this.sun.shadow.bias = -0.0005
-        this.sun.shadow.normalBias = 0.05
+        this.sun.shadow.bias = -0.00023
+        this.sun.shadow.normalBias = 0.039
         v.scene.addObject(this.sun, {addToRoot: true})
-        this.fill = new HemisphereLight2('#dbe6ff', '#6e6046', 0.35)
+        // the sky's and the ground's light (the Meadow waterfront's balance: a strong hemisphere, the sun over it)
+        this.fill = new HemisphereLight2('#d5e6ff', '#c6ad90', 1.36)
         v.scene.addObject(this.fill, {addToRoot: true})
+        // the air: distance haze in the fog's colour (its density follows the zoom, _light)
+        v.scene.fog = new FogExp2(0xabb9c5, 0.0022)
         v.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
 
         const me = w.players[this.me]
@@ -309,22 +317,37 @@ export class Game {
         const elev = sunElev * (1 - night) + moonElev * night
         const az = (1 - night) * (dayT * Math.PI * 0.9 + 0.5) + night * (nightT * Math.PI * 0.6 + 2.2)
         const dir = new Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev)).normalize()
+        // the shadow's frustum round the view, and its centre snapped to the shadow map's texels in the light's frame:
+        // a centre that slid with every pan moved the map's grid under the town, and its edges crawled and shimmered
+        const frustum = Math.round(Math.min(170, cam.distance * 1.5 + 30) / 10) * 10
+        const texel = 2 * frustum / this.sun.shadowMapSize.x
         const target = new Vector3(cam.x, this.camera.groundAt(cam.x, cam.z), cam.z)
+        const right = new Vector3().crossVectors(dir, new Vector3(0, 1, 0)).normalize(), up = new Vector3().crossVectors(right, dir)
+        const u = Math.round(target.dot(right) / texel) * texel, w = Math.round(target.dot(up) / texel) * texel, f = target.dot(dir)
+        target.copy(right).multiplyScalar(u).addScaledVector(up, w).addScaledVector(dir, f)
         this.sun.position.copy(target).addScaledVector(dir, 120)
         this.sun.lookAt(target)
-        this.sun.shadowFrustum = Math.min(170, cam.distance * 1.5 + 30)
-        // warm low sun; cool, still bright moonlight (the town reads at night)
-        const warm = Math.max(0, 1 - Math.sin(sunElev) * 1.7) * (1 - night)
-        const c = new Color(0xfff1dc).lerp(new Color(0xffb070), warm * 0.75).lerp(new Color(0x9db4ff), night)
-        this.sun.color.copy(c)
-        this.sun.intensity = 3.3 * (1 - night) + 1.5 * night
-        // a sky and ground fill: soft by day, stronger and blue at night
-        this.fill.color.set('#dbe6ff').lerp(new Color('#7f97d6'), night)
-        this.fill.groundColor.set('#6e6046').lerp(new Color('#2a3146'), night)
-        this.fill.intensity = 0.35 + night * 0.85
-        this.viewer.scene.environmentIntensity = 0.62 - night * 0.2
-        const bg = new Color('#c8d4de').lerp(new Color('#e8c49a'), warm * 0.45).lerp(new Color('#33405f'), night)
-        this.viewer.scene.setBackgroundColor('#' + bg.getHexString())
+        if (this.sun.shadowFrustum !== frustum) this.sun.shadowFrustum = frustum
+        // the light's colours through the day (the Meadow waterfront's ramps, its light2: day, the golden hour, night):
+        // the gold peaks with the sun just over the horizon
+        const gold = Math.exp(-Math.abs(Math.sin(sunElev) - 0.18) * 4.9) * (1 - night)
+        const tone = (out: Color, day: number, dusk: number, nightC: number) => out.set(day).lerp(this._c1.set(dusk), gold).lerp(this._c2.set(nightC), night)
+        tone(this.sun.color, 0xffe4bf, 0xff9948, 0x96bcff)
+        this.sun.intensity = Math.max(1.2, 5.81 - 2.21 * gold - 5.32 * night) * 0.72
+        tone(this.fill.color, 0xd5e6ff, 0xa8beec, 0x95b3df)
+        tone(this.fill.groundColor, 0xc6ad90, 0xe19261, 0x777185)
+        this.fill.intensity = 1.36 * (1 - 0.55 * night - 0.24 * gold) * 0.62
+        this.viewer.scene.environmentIntensity = 0.32 - night * 0.14
+        // the haze: its colour with the light, thinner as the view closes in (distance-adapted, as the waterfront)
+        const fog = this.viewer.scene.fog as FogExp2 | null
+        if (fog) {
+            tone(fog.color, 0xabb9c5, 0xe7a975, 0x344d71)
+            const d = cam.distance
+            fog.density = 0.0042 / (1 + d * 0.006 + d * d * 4e-6)
+        }
+        this.viewer.scene.setBackgroundColor('#' + (fog ? fog.color.getHexString() : 'c8d4de'))
+        const tm = this.viewer.getPlugin(TonemapPlugin)
+        if (tm) { const e = Math.round((1.05 + night * 0.46) * 100) / 100; if (tm.exposure !== e) tm.exposure = e }
         // windows glow only in the night (none by day)
         const lit = Math.round(Math.pow(night, 1.5) * 10) / 10
         if (lit !== this._glassLit) {

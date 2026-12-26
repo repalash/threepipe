@@ -1,0 +1,139 @@
+// teenybase config — your schema, auth, and access rules in one file.
+// Save → builds and updates preview immediately.
+// Commit → executes @migration.sql against the database.
+//
+// Imports from 'teenybase':
+//   sql, sqlValue             — SQL expressions for defaults/triggers/actions (NOT for runtime queries)
+//   tableField(name, type, sqlType, options) — field helper
+//   baseFields                — scaffolds id (UUID PK), created, updated
+//   createdTrigger            — prevents overwriting created timestamp
+//   updatedTrigger            — auto-updates updated timestamp on write
+//
+// Field types: text, number, integer, bool, email, url, date, json, file, relation, select, editor
+// Field options: { notNull, unique, default: sql`...`, check, foreignKey: {table, column, onDelete}, noSelect, noInsert, noUpdate }
+//
+// Rule expressions: auth.uid, auth.role, auth.email, auth.verified, column names, new.col (create/update)
+// Operators: == != > < >= <= ~ (LIKE) !~ (NOT LIKE) & (AND) | (OR)
+// 'true' = allow all, null/omitted = deny all (secure by default)
+
+import { sql, tableField, baseFields, createdTrigger, updatedTrigger } from 'teenybase'
+
+const users = {
+  name: 'users',
+  autoSetUid: true,
+  fields: [
+    ...baseFields,
+    tableField('username', 'text', 'text', { notNull: true, unique: true, usage: 'auth_username' }),
+    tableField('email', 'text', 'text', { notNull: true, unique: true, usage: 'auth_email', noUpdate: true }),
+    tableField('email_verified', 'bool', 'boolean', { notNull: true, default: sql`0`, usage: 'auth_email_verified', noInsert: true, noUpdate: true }),
+    tableField('password', 'text', 'text', { notNull: true, usage: 'auth_password', noSelect: true }),
+    tableField('password_salt', 'text', 'text', { notNull: true, usage: 'auth_password_salt', noSelect: true, noInsert: true, noUpdate: true }),
+    tableField('name', 'text', 'text', { notNull: true, usage: 'auth_name' }),
+    tableField('role', 'text', 'text', { default: sql`'user'`, usage: 'auth_audience' }),
+    // Or use the authFields preset for all standard auth fields: ...authFields,
+  ],
+  extensions: [
+    {
+      name: 'auth',
+      passwordType: 'sha256',
+      jwtSecret: '$JWT_SECRET_USERS',
+      jwtTokenDuration: 3 * 60 * 60,
+      maxTokenRefresh: 4,
+    },
+    {
+      name: 'rules',
+      // Sign-up is open; a user can only read and change their own row. A table without a rules extension denies
+      // every non-admin request, including password sign-up.
+      listRule: 'auth.uid == id',
+      viewRule: 'auth.uid == id',
+      createRule: 'true',
+      updateRule: 'auth.uid == id',
+      deleteRule: 'auth.uid == id',
+    },
+  ],
+  triggers: [createdTrigger, updatedTrigger],
+}
+
+// Example table with access rules and foreign key.
+// Public can read published posts; only the owner can create/edit/delete.
+const posts = {
+  name: 'posts',
+  autoSetUid: true,
+  fields: [
+    ...baseFields,
+    tableField('owner_id', 'text', 'text', { notNull: true, foreignKey: { table: 'users', column: 'id' } }),
+    tableField('title', 'text', 'text', { notNull: true }),
+    tableField('body', 'text', 'text', {}),
+    tableField('published', 'bool', 'boolean', { default: sql`0` }),
+  ],
+  indexes: [{ fields: ['owner_id'] }],
+  extensions: [
+    {
+      name: 'rules',
+      listRule: 'published == true | (auth.uid != null & owner_id == auth.uid)',
+      viewRule: 'published == true | (auth.uid != null & owner_id == auth.uid)',
+      createRule: 'auth.uid != null & owner_id == auth.uid',
+      updateRule: 'auth.uid != null & owner_id == auth.uid',
+      deleteRule: 'auth.uid != null & owner_id == auth.uid',
+    },
+  ],
+  triggers: [createdTrigger, updatedTrigger],
+}
+
+// Gablecrown's saves in the cloud. No account: the game makes a random player key, kept on the device (and shown so
+// another device can use it); the table keeps only its SHA-256 (owner), so a leaked table gives no key. Every read
+// and write goes through worker.ts's /saves routes, which hash the key and bind owner themselves: the table has no
+// rules, so the CRUD API refuses everyone but admins. A save's data is the game's save code (its JSON gzipped and
+// base64: a long match is well under the 1.5 MB limit); twelve slots a player.
+const saves = {
+  name: 'saves',
+  autoSetUid: true,
+  fields: [
+    ...baseFields,
+    tableField('owner', 'text', 'text', { notNull: true, check: sql`length(owner) = 64` }),
+    tableField('slot', 'text', 'text', { notNull: true, check: sql`length(slot) BETWEEN 1 AND 24 AND slot NOT GLOB '*[^A-Za-z0-9_-]*'` }),
+    tableField('name', 'text', 'text', { notNull: true, default: sql`''`, check: sql`length(name) <= 120` }),
+    tableField('data', 'text', 'text', { notNull: true, check: sql`length(data) BETWEEN 2 AND 1500000` }),
+    tableField('version', 'text', 'text', { notNull: true, default: sql`''`, check: sql`length(version) <= 40` }),
+    tableField('size', 'integer', 'integer', { notNull: true, default: sql`0` }),
+  ],
+  indexes: [{ fields: ['owner', 'slot'], unique: true }],
+  triggers: [createdTrigger, updatedTrigger],
+}
+
+// Static files (HTML, JS, CSS, images, 3D models, ...) served at their own path.
+// worker.ts serves the file whose `path` matches the URL: /app.js → path 'app.js'.
+// Anyone can read. With no create/update/delete rules, only admins can write:
+// upload with the PocketUI editor login (see agents.md "Static files") or in PocketUI.
+const assets = {
+  name: 'assets',
+  autoSetUid: true,
+  r2Base: 'assets',
+  fields: [
+    ...baseFields,
+    // URL path without the leading slash: letters, digits, . _ - ~ @ + and /, no empty,
+    // "." or ".." segments. Same rule worker.ts uses to look files up.
+    tableField('path', 'text', 'text', {
+      notNull: true,
+      unique: true,
+      check: sql`length(path) BETWEEN 1 AND 255 AND path NOT GLOB '*[^A-Za-z0-9._~@+/-]*' AND path NOT GLOB '/*' AND path NOT GLOB '*/' AND path NOT GLOB '*//*' AND ('/' || path || '/') NOT GLOB '*/./*' AND ('/' || path || '/') NOT GLOB '*/../*'`,
+    }),
+    tableField('file', 'file', 'text', { notNull: true }),
+  ],
+  extensions: [
+    {
+      name: 'rules',
+      listRule: 'true',
+      viewRule: 'true',
+    },
+  ],
+  triggers: [createdTrigger, updatedTrigger],
+}
+
+export default {
+  appName: 'Gablecrown',
+  appUrl: 'http://localhost:8787',
+  jwtSecret: '$JWT_SECRET_MAIN',
+  tables: [users, posts, assets, saves],
+  // Optional: authCookie, email, authProviders, actions — see config-reference.md
+}

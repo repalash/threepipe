@@ -26,6 +26,9 @@ const MODELS: Record<string, string> = {
     knight: KENNEY + '9af55d07df669e70/character-knight.glb',
     raider: KENNEY + '9bdf20822bcdb374/character-raider.glb',
     maleE: KENNEY + 'c78dab35f412402f/character-male-e.glb',
+    maleB: KENNEY + 'a96ecd16c9b93931/character-male-b.glb',
+    maleD: KENNEY + 'c42de7d4de1379cb/character-male-d.glb',
+    femaleC: KENNEY + 'd48c25a6588ad449/character-female-c.glb',
 }
 const ITEMS: Record<string, string> = {
     sword: KENNEY + 'e5bbb3030c4bdebc/weapon-sword.glb',
@@ -187,7 +190,7 @@ const WHITE = new Color(1, 1, 1)
 /** What each unit type looks like */
 interface Look {models: string[], right?: string, left?: string, mount?: 'horse', engine?: 'ram' | 'caster'}
 const LOOKS: Record<UnitType, Look> = {
-    folk: {models: ['worker', 'maleA', 'femaleA', 'maleC', 'femaleD']},
+    folk: {models: ['worker', 'maleA', 'femaleA', 'maleC', 'femaleD', 'maleB', 'femaleC', 'maleD']},
     pathfinder: {models: ['maleE'], mount: 'horse'},
     hewer: {models: ['soldier'], right: 'sword', left: 'shieldRound'},
     pikeward: {models: ['raider'], right: 'spear', left: 'shieldRect'},

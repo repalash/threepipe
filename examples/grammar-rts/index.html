@@ -121,7 +121,7 @@
         #gc-top .age { background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 6px; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 4px; }
         #gc-panel .goal { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 1px dashed transparent; border-radius: 5px; padding: 3px 5px; margin: 3px 0; line-height: 1.35; }
         #gc-panel .goal:hover { border-color: var(--edge); }
-        #gc-panel .goal .miss { color: var(--bad); white-space: nowrap; }
+        #gc-panel .goal .miss { color: var(--bad); }
         #gc-panel .goal.advance { display: flex; align-items: center; gap: 8px; border: 1.5px solid #d8962c; padding: 6px 10px; font-size: 15px; }
         #gc-panel .goal.advance svg { font-size: 24px; } #gc-panel .goal.advance span { margin-left: auto; }
         #gc-panel .goal .bar { display: block; height: 6px; margin-top: 4px; background: rgba(0, 0, 0, 0.12); border-radius: 3px; overflow: hidden; } #gc-panel .goal .bar i { display: block; height: 100%; background: var(--accent); }
@@ -129,6 +129,7 @@
         #gc-menu textarea { display: block; width: 100%; box-sizing: border-box; height: 96px; margin: 8px 0; font: 11px/1.3 ui-monospace, monospace; word-break: break-all;
             user-select: text; -webkit-user-select: text; touch-action: manipulation; background: #fffaf0; color: var(--ink); border: 1px solid var(--edge); border-radius: 4px; }
         #gc-menu textarea[hidden] { display: none; }
+        #gc-menu .keybox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge); }
         #gc-menu .status { min-height: 1.2em; font-size: 13px; color: var(--ink2); } #gc-menu .status.error { color: var(--bad); font-weight: 600; }
         /* a touch screen: the box and reset-view buttons; under each action's icon its word */
         @media (pointer: coarse) {

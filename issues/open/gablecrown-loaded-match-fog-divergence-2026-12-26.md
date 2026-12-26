@@ -1,6 +1,6 @@
 # Gablecrown: a match loaded from a save file once diverged from the same save run headless (explored fog only)
 
-Status: open, not reproduced since. Found 2026-12-26 by the e2e test "a save downloads as a file and loads back
+Status: closed (a race in the e2e's wait for the loaded match; 6/6 clean after the fix, see the update). Found 2026-12-26 by the e2e test "a save downloads as a file and loads back
 from it, playing on alike" (tests/grammar-rts.spec.ts).
 
 ## What happened
@@ -35,3 +35,18 @@ Rerun the e2e with `--repeat-each 10` or more and two or three workers, and log 
 - the updateVision calls with their ticks.
 
 Do not weaken the assertion: this is a real divergence until shown otherwise.
+
+## Update (same day): a second failure, and a race in the test
+
+A second failure turned up in the e2e run with `--workers 2`, and this time the whole state differed. The live match
+was consistently about 3 ticks ahead of the headless one: cooldowns −96.3 against −96.0, a queue's `t` 15.6 against
+15.3, units further along. The `tick` counter was the same on both sides.
+
+The e2e waited for `__game.ready && __game.world.tick >= saved.tick`. That is already true of the match before the
+load, which stands at the saved tick while the file is read. It can also be true of a match that has only half
+started. tools/mobile.mjs and tools/save-out.mjs also wait for the menu to close and never failed. The e2e now
+waits for a world that is not the one before the load, and for the menu to be closed.
+
+If the repeats stay clean, close this as a test race. If not, the divergence is real; investigate from the logs.
+
+Result: with the fixed wait, `--repeat-each 6 --workers 3` passed 6 of 6.

@@ -200,9 +200,12 @@ test('grammar-rts: a save downloads as a file and loads back from it, playing on
     let [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#gc-menu [data-go="loadFile"]').click()])
     await chooser.setFiles(wrong)
     await expect(page.locator('#gc-menu-status')).toContainText('newer version of Gablecrown')
+    // (the match loaded from the file, not the one before it: that one stands at the saved tick too until the file is
+    // read, and the check once read it, or a match half started, as "the loaded one")
+    await page.evaluate(() => { (window as any).__before = (window as any).__game.world })
     ;[chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#gc-menu [data-go="loadFile"]').click()])
     await chooser.setFiles(file)
-    await page.waitForFunction(t => (window as any).__game?.ready && (window as any).__game.world.tick >= t, saved.tick, {timeout: 480_000, polling: 500})
+    await page.waitForFunction(t => { const g = (window as any).__game; return g?.ready && g.world !== (window as any).__before && g.world.tick >= t && document.getElementById('gc-menu')!.style.display === 'none' }, saved.tick, {timeout: 480_000, polling: 500})
     await page.evaluate(() => (window as any).__game.pause(true))
     const strip = (d: any) => { const o = JSON.parse(JSON.stringify(d)); delete o.savedAt; delete o.kind; return o }
     const cur = await page.evaluate(() => (window as any).__game.saveData())

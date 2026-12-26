@@ -35,8 +35,10 @@ interface View {
     insts: Inst[]
     /** pieces shown up to this height above the base (Infinity: all) */
     reveal: number
-    /** the reveal animating up to the full height (a rebuild) */
+    /** the reveal animating up to the full height (a rebuild into a new age or level) */
     rising: number
+    /** the age and level it was last built in: a rebuild rises again only when they change */
+    look?: string
     height: number
     smoke: Vector3[]
     lastShown: number
@@ -165,6 +167,9 @@ export class BuildingsView {
     }
 
     /** Asks for a building to be (re)built when its parameters changed */
+    /** the params whose change queued a rebuild, counted (the visual check reads them) */
+    changed: Record<string, number> = {}
+
     touch(b: Building) {
         let v = this._views.get(b.id)
         const seen = this.sees(b)
@@ -183,6 +188,8 @@ export class BuildingsView {
         v.params = this.paramsOf(b)
         const key = JSON.stringify(v.params)
         if (key !== v.key) {
+            // (why it rebuilds: the params that changed, counted for the visual check)
+            if (v.key) for (const [k, val] of Object.entries(v.params)) if (JSON.parse(v.key)[k] !== val) this.changed[k] = (this.changed[k] ?? 0) + 1
             v.key = key
             this._queue.add(b.id)
         }
@@ -371,7 +378,12 @@ export class BuildingsView {
         v.height = height + 0.5
         v.smoke = smoke
         v.far = this._farOf(insts, b, chunk)
-        if (!first && b.done) v.rising = 0
+        // a new age or level rises again (the town rebuilding itself); the small changes (wear, wealth, stone, the
+        // grass round it, a field's growth) are swapped in place: their rising made the whole town blink each time a
+        // house rose nearby or the wealth stepped
+        const look = `${params.Age}|${params.Level}|${b.type}`
+        if (!first && b.done && v.look !== undefined && v.look !== look) v.rising = 0
+        v.look = look
         this._setParts(v, insts)
         v.insts = insts
         this.onRebuilt(b, first)

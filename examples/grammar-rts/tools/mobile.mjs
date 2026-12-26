@@ -193,7 +193,12 @@ check(await sel() > 0 && await page.locator('#gc-deselect').isVisible(), 'with a
 await page.locator('#gc-deselect').tap()
 check(await sel() === 0, 'the Deselect button clears the selection')
 fq = await selectFolk()
-await touch([[[cx - 40, cy + 20], [cx - 40, cy + 20]], [[cx + 40, cy + 20], [cx + 40, cy + 20]]], 1, 0)
+// (both fingers down and up in one go: software GL's slow frames stretch timers past the two-finger tap's 350 ms)
+await ev(([x, y]) => {
+    const c = document.getElementById('mcanvas')
+    const fire = (type, id, px) => c.dispatchEvent(new PointerEvent(type, {pointerId: id, pointerType: 'touch', isPrimary: id === 61, clientX: px, clientY: y, bubbles: true, button: 0, buttons: type === 'pointerup' ? 0 : 1}))
+    fire('pointerdown', 61, x - 40); fire('pointerdown', 62, x + 40); fire('pointerup', 62, x + 40); fire('pointerup', 61, x - 40)
+}, [cx, cy + 20])
 await wait(200)
 check(await sel() === 0, 'a two-finger tap clears the selection')
 fq = await selectFolk()

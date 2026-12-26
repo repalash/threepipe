@@ -1,6 +1,6 @@
 import {AGES, BUILDINGS, FOLK, FOLK_IDS, type FolkId, TEAM_COLOURS} from '../sim/defs.js'
 import {MAP_KINDS, type MapKind} from '../sim/map.js'
-import {readSaveFile, saveCode, saveCodeText, type SaveData, saveFileName, saveFileText} from '../sim/save.js'
+import {readSaveFile, SAVE_VERSION, saveCode, saveCodeText, type SaveData, saveFileName, saveFileText} from '../sim/save.js'
 import type {AiLevel, GameOptions, Victory, World} from '../sim/world.js'
 import type {Settings} from '../game.js'
 import {NATURE_ASSETS} from '../view/nature.js'
@@ -8,6 +8,7 @@ import {UNIT_CREDITS} from '../view/units.js'
 import {icon} from './icons.js'
 import {persistent, readJson, writeJson} from '../storage.js'
 import {guideSeen} from './tutorial.js'
+import {CLOUD_SLOTS, cloudGet, cloudKey, cloudList, cloudPut, type CloudSave, ensureKey, keepKeyInAddress, keyKept, useKey} from './cloud.js'
 
 // The screens round a match: the title (over a live match of two computer players), a new game's choices, the pause
 // menu, saves (three slots and an autosave in the page's storage: storage.ts), settings, how to play, credits, the end of a match with
@@ -243,7 +244,8 @@ export class Menus {
     saveMenu() {
         this._show(`<h2>Save</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page. <b>Download save</b> keeps it as a file.</p>'}<div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}
             <button data-go="downloadSave">Save to a file<small>Files on a phone, Downloads on a computer; Load save from file plays it on</small></button>
-            <button data-go="copySaveCode">Copy save code<small>The match as text to paste anywhere; Load → Paste save code plays it on</small></button></div>
+            <button data-go="copySaveCode">Copy save code<small>The match as text to paste anywhere; Load → Paste save code plays it on</small></button>
+            <button data-go="cloudSaveMenu">Save to cloud<small>Online, on any device with your save key</small></button></div>
             <textarea id="gc-savecode" readonly hidden></textarea>
             <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
@@ -257,13 +259,133 @@ export class Menus {
     loadMenu() {
         this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}
             <button data-go="loadFile">Load save from file<small>A save made with Save to a file</small></button>
-            <button data-go="pasteMenu">Paste save code<small>A code made with Copy save code</small></button></div>
+            <button data-go="pasteMenu">Paste save code<small>A code made with Copy save code</small></button>
+            <button data-go="cloudLoadMenu">Load from cloud<small>The saves of your save key</small></button></div>
             <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const d = readSave(b.dataset.slot!)
             if (d) this.onLoad(d)
         }
+    }
+
+    // ── Cloud saves (cloud.ts): three slots and the autosave, under the player's save key
+
+    /** A cloud save's line: its name and when */
+    private _cloudInfo(c?: CloudSave) {
+        return c ? `${c.name || 'a save'} · ${new Date(c.updated.replace(' ', 'T') + 'Z').toLocaleString()} · ${Math.round(c.size / 1024)} kB` : 'empty'
+    }
+
+    /** The key's box: show it, use another, keep it in the address where the page keeps nothing */
+    private _keyHtml() {
+        const k = cloudKey()
+        return `<div class="keybox"><p class="dim small">${k ? `Your saves are under your <b>save key</b>. Use it on another device to load them${keyKept() ? '' : '; <b>this page cannot remember it</b>: show it and keep it, or keep it in the address'}.` : 'Your first cloud save makes a <b>save key</b>: it is what finds your saves again, here or on another device.'}</p>
+            <div class="row">${k ? '<button data-go="showKey">Show my save key</button>' : ''}<button data-go="useKeyMenu">Use a save key</button>${k && !keyKept() ? '<button data-go="keyToAddress">Keep it in the address</button>' : ''}</div>
+            <textarea id="gc-keybox" readonly hidden></textarea></div>`
+    }
+
+    showKey() {
+        const box = this.el.querySelector<HTMLTextAreaElement>('#gc-keybox')
+        const k = cloudKey()
+        if (!box || !k) return
+        box.hidden = false
+        box.value = k
+        box.select()
+        copyText(k, box).then(ok => this._status(ok ? 'Copied your save key. Keep it private: it opens your saves.' : 'Your save key is selected above: copy it and keep it private.'))
+    }
+
+    keyToAddress() {
+        keepKeyInAddress()
+        this._status('Your save key is in the page\'s address now: bookmark the page to keep it (and do not share that link).')
+    }
+
+    useKeyMenu() {
+        const back = this._back
+        this._show(`<h2>Use a save key</h2><p class="dim small">The save key from another device (Show my save key there). Your saves here will be those of that key.</p>
+            <textarea id="gc-usekey" placeholder="32 or more letters and digits"></textarea>
+            <div class="row"><button data-go="goBack">Back</button><button class="primary" data-go="applyKey">Use this key</button></div>
+            <p class="status" id="gc-menu-status"></p>`)
+        this._back = back
+    }
+
+    async applyKey() {
+        const t = this.el.querySelector<HTMLTextAreaElement>('#gc-usekey')?.value ?? ''
+        if (!useKey(t)) { this._status('That is not a save key (32 to 64 letters, digits, - or _).', true); return }
+        try {
+            const list = await cloudList(cloudKey()!)
+            this._status(`Using that key: ${list.length ? `${list.length} cloud save${list.length > 1 ? 's' : ''} found` : 'no saves under it yet'}.`)
+        } catch (e) {
+            this._status('Key kept. ' + (e as Error).message, true)
+        }
+    }
+
+    async cloudSaveMenu() {
+        const back = this._back
+        const k = cloudKey()
+        this._show(`<h2>Save to cloud</h2><div class="col">${CLOUD_SLOTS.map((s, i) => `<button data-cloud="${s}">Cloud slot ${i + 1}<small>${k ? 'reading…' : 'empty'}</small></button>`).join('')}</div>
+            ${this._keyHtml()}<p class="status" id="gc-menu-status"></p>
+            <div class="row"><button data-go="goBack">Back</button></div>`)
+        this._back = back
+        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud]')) b.onclick = () => this._cloudSave(b)
+        if (k) this._fillCloud(k)
+    }
+
+    private async _fillCloud(k: string) {
+        try {
+            const list = await cloudList(k)
+            for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud]')) {
+                const c = list.find(x => x.slot === b.dataset.cloud)
+                b.querySelector('small')!.textContent = this._cloudInfo(c)
+                if (b.dataset.load !== undefined) b.disabled = !c
+            }
+            return list
+        } catch (e) {
+            for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud] small')) b.textContent = '?'
+            this._status((e as Error).message, true)
+            return null
+        }
+    }
+
+    private async _cloudSave(b: HTMLButtonElement) {
+        const d = this.onDownload()
+        if (!d) { this._status('No match to save.', true); return }
+        const k = ensureKey()
+        const me = d.players.find(p => !p.ai), t = Math.floor(d.tick / 10)
+        const name = `${me?.name ?? '?'} · ${AGES[me?.age ?? 0].short} Age · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
+        this._status('Saving to the cloud…')
+        try {
+            const c = await cloudPut(k, b.dataset.cloud!, name, await saveCode(saveFileText(d)), 'save' + SAVE_VERSION)
+            b.querySelector('small')!.textContent = this._cloudInfo(c)
+            this._status(`Saved to the cloud (${Math.round(c.size / 1024)} kB).${keyKept() ? '' : ' This page cannot remember your save key: Show my save key and keep it.'}`)
+            // the key's buttons, now that there is one
+            const kb = this.el.querySelector('.keybox')
+            if (kb) kb.outerHTML = this._keyHtml()
+            for (const x of this.el.querySelectorAll<HTMLButtonElement>('.keybox [data-go]')) x.onclick = () => (this as any)[x.dataset.go!]()
+        } catch (e) {
+            this._status('Not saved to the cloud: ' + (e as Error).message, true)
+        }
+    }
+
+    async cloudLoadMenu() {
+        const back = this._back
+        const k = cloudKey()
+        this._show(`<h2>Load from cloud</h2><div class="col">${['auto', ...CLOUD_SLOTS].map((s, i) => `<button data-cloud="${s}" data-load disabled>${s === 'auto' ? 'Cloud autosave' : 'Cloud slot ' + i}<small>${k ? 'reading…' : 'empty'}</small></button>`).join('')}</div>
+            ${this._keyHtml()}<p class="status" id="gc-menu-status"></p>
+            <div class="row"><button data-go="goBack">Back</button></div>`)
+        this._back = back
+        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud]')) b.onclick = async() => {
+            this._status('Loading from the cloud…')
+            try {
+                const c = await cloudGet(cloudKey()!, b.dataset.cloud!)
+                const r = readSaveFile(await saveCodeText(c.data ?? ''))
+                if (!r.ok) { this._status(r.why, true); return }
+                this.onLoad(r.data)
+            } catch (e) {
+                this._status('Not loaded: ' + (e as Error).message, true)
+            }
+        }
+        if (k) await this._fillCloud(k)
+        else this._status('No save key here yet: save to the cloud first, or Use a save key from another device.')
     }
 
     goBack() {
@@ -460,7 +582,7 @@ export class Menus {
     }
 
     credits() {
-        const trees = [...NATURE_ASSETS.trees, ...NATURE_ASSETS.stone, ...NATURE_ASSETS.ore, ...NATURE_ASSETS.berry].map(a => a.key.split('/')[1]).join(', ')
+        const trees = [...NATURE_ASSETS.trees, ...NATURE_ASSETS.lightTrees, ...NATURE_ASSETS.stone, ...NATURE_ASSETS.ore, ...NATURE_ASSETS.berry].map(a => a.key.split('/')[1]).join(', ')
         this._show(`<h2>Credits</h2><div class="help">
             <p><b>Gablecrown</b>: an original game made with <a href="https://threepipe.org" target="_blank">threepipe</a>. Its buildings are shape grammars (generators/grammars, the CGA dialect of symbios-shape, MIT, TheJanusStream; meshed as bevy_symbios_shape, MIT) built live by RuntimeGeneratorPlugin.</p>
             <p><b>Characters, weapons and shields:</b> ${UNIT_CREDITS}. Horses, deer and siege engines: procedural.</p>

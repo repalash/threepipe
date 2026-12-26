@@ -2,6 +2,47 @@
 
 ## Status
 
+**Pass 8 (visual testing, flicker, light and air, trees, cloud saves)** — 2026-12-26
+
+- **Visual testing on the GPU** (the Mac's browser, ANGLE Metal, Apple M4 Pro): tools/visual.mjs plays a fixed match
+  (seed 7, the player played by the computer for a few minutes), takes four shots (the hall and a house close, the
+  town at 58 and 120 m) and reads back frames after each render in the page. Flicker is a pixel that changes and comes
+  back (A, B, A) between frames; a pop is a large share of the frame changing at once. It writes results.json, a
+  contact sheet with a heat map per shot, and the worst growth frames. tools/clips.mjs records short mp4s (the camera,
+  a house rising, a fight) on the GPU.
+- **The flicker found**: with the town standing still there is none (0.000-0.003 % of pixels: the units). While it
+  grows, buildings were rebuilt 49-227 times a burst, and every rebuild of a standing building restarted its rising
+  animation: the building vanished and grew back. The rebuilds' causes, counted: the player's Wealth 296, a field's
+  Growth 183, the Age 118, Wear 85, Level 30, the Grass round a house 26. Now only a new age or level rises again; the
+  rest swap in place (view/buildings.ts `look`). Also the sun's shadow centre slid with every pan (its texel grid moved
+  under the town and the edges crawled): it is snapped to the shadow map's texels in the light's frame, the frustum
+  in 10 m steps.
+- **Light and air from the Meadow waterfront** (its `light2`: verified in its source): the sun, sky and ground
+  colours ramp day → golden hour → night (sun #ffe4bf → #ff9948 → #96bcff, sky #d5e6ff → #a8beec → #95b3df, ground
+  #c6ad90 → #e19261 → #777185), a strong hemisphere under the sun, the environment map turned down (0.32), distance
+  haze (FogExp2 in the light's colour, #abb9c5 by day, thinner as the view closes in), exposure 1.05 + 0.46 at night
+  (TonemapPlugin), shadow bias −0.00023 and normal bias 0.039. The house project's stronger SSAO (intensity .7,
+  11 samples) was tried and left out: its per-frame noise showed as speckle flicker on a still town (0.02 % of the
+  pixels, against 0.000 with the defaults), since the game draws every frame without accumulating.
+- **Trees**: the European treegen species (English oak, European beech, silver birch, Scots pine, MIT) in place of
+  the American post and black oaks, downy birch and black spruce; 4-6 thousand triangles each against 2-3 thousand,
+  so low quality and phones below high keep the lighter set. On the GPU: 60 fps, ~320-350 draw calls, 4.6 M
+  triangles in a five-minute town (2.6 M before). **Folk**: three more Kenney characters for variety.
+- **Cloud saves** (teenyapp.com project "gablecrown"; Palash claims it): a `saves` table (owner = the SHA-256 of
+  the player's key, slot, name, data = the save code, version, size; unique per owner and slot; at most 1.5 MB, 12
+  slots a key; no table rules, so the CRUD API refuses everyone) and four worker routes (`/saves/list`, `get`,
+  `put`, `delete`: POST JSON with the key, CORS for any origin, the sandboxed preview's `Origin: null` included). No
+  account: a random key (24 bytes, base64url) made at the first cloud save, kept in the page's storage; the sandboxed
+  preview has none, so its menus say so and offer **Keep it in the address** (`#savekey=…`). **Show my save key** /
+  **Use a save key** move it to another device. Save to cloud (three slots), Load from cloud (and the cloud
+  autosave), a cloud autosave every three minutes once there is a key, and words for each failure (offline, refused,
+  a timeout). tools/cloud-saves.mjs checks it end to end against the live service from the sandboxed preview and a
+  desktop page (save, list, load the same match back, a second device with the key, a wrong key, offline).
+- **Next** (not done in this pass): water (the waterfront's mirror, waves and glint), wind on the trees and their
+  LODs by distance, the Kenney Castle Kit siege engines and carts, animals from the catalog (the skinned horse needs a
+  path besides the one-bone-a-vertex bake: a structural change to ask first), the rts-* grammars toward the house
+  project's detail, and the shared architecture system when it is published (examples/grammar-rts/ARCHITECTURE-PLAN.md).
+
 **Pass 7 (phones, second round: saves, cancel, the next age, icons, touch)** — 2026-12-26
 
 From Palash's iPhone play of the pass 6 snapshot.

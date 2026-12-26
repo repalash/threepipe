@@ -4,7 +4,8 @@ import {Audio} from './audio.js'
 import {DEFAULT_SETTINGS, Game, type Settings} from './game.js'
 import {Input} from './input.js'
 import {createAi} from './sim/ai.js'
-import {loadWorld, type SaveData, saveWorld} from './sim/save.js'
+import {loadWorld, SAVE_VERSION, saveCode, type SaveData, saveFileText, saveWorld} from './sim/save.js'
+import {cloudKey, cloudPut} from './ui/cloud.js'
 import type {Command, GameOptions} from './sim/world.js'
 import {Hud} from './ui/hud.js'
 import {gameOptions, Menus, type NewGame, readSave, writeSave} from './ui/menus.js'
@@ -48,6 +49,9 @@ async function init() {
     viewer.scene.mainCamera.updateProjectionMatrix()
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(e => console.warn('environment', e))
     viewer.scene.environmentIntensity = 0.62
+    // (the house project's stronger ambient occlusion, intensity .7 with 11 samples, was tried and left out: its noise
+    // changes every frame, and a game that draws every frame without accumulating showed it as speckle flicker,
+    // 0.02 % of the pixels on a still town against 0.000 with the defaults: tools/visual.mjs)
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
 
@@ -82,6 +86,7 @@ async function init() {
     const menus = new Menus(settings)
     let game: Game | null = null, hud: Hud | null = null, input: Input | null = null, tutorial: Guide | null = null, hints: Hints | null = null, controls: ControlsCard | null = null
     let autosaveAt = 0
+    let cloudSaveAt = 0, cloudSaving = false, cloudFailed = false
 
     const stop = () => {
         hud?.dispose(); input?.dispose(); tutorial?.dispose(); controls?.dispose(); game?.dispose()
@@ -96,6 +101,8 @@ async function init() {
         const g = new Game(viewer, generators, options, settings, audio, mode.demo || mode.watch)
         g.attract = !!mode.demo
         game = g
+        // (the autosaves count from this match's time: a long match before left them waiting for its time)
+        autosaveAt = cloudSaveAt = g.world.time
         await g.start()
         if (game !== g) return
         audio.listener = () => ({x: g.camera.x, z: g.camera.z, d: g.camera.distance})
@@ -180,6 +187,18 @@ async function init() {
         if (!game.demo && game.world.time - autosaveAt > 120 && game.world.winner === null) {
             autosaveAt = game.world.time
             writeSave('auto', game.save())
+        }
+        // the cloud autosave every three minutes of play, once the player has a save key (their first cloud save made
+        // it, or Use a save key), when online; a failure said once until one works again
+        if (!game.demo && cloudKey() && navigator.onLine !== false && game.world.winner === null && game.world.time - cloudSaveAt > 180 && !cloudSaving) {
+            cloudSaveAt = game.world.time
+            cloudSaving = true
+            const g = game, d = g.save(), me = d.players.find(p => !p.ai), t = Math.floor(d.tick / 10)
+            saveCode(saveFileText(d))
+                .then(code => cloudPut(cloudKey()!, 'auto', `${me?.name ?? '?'} · autosave · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, code, 'save' + SAVE_VERSION))
+                .then(() => { if (cloudFailed) g.notice('Cloud autosave works again.', 'info'); cloudFailed = false })
+                .catch(e => { if (!cloudFailed) g.notice('Cloud autosave failed: ' + (e as Error).message + ' (it tries again in three minutes)', 'alert'); cloudFailed = true })
+                .finally(() => { cloudSaving = false })
         }
     })
 

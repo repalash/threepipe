@@ -15,6 +15,15 @@ import {ChunkedInstances, modelParts, type Part} from './instances.js'
 
 export const NATURE_ASSETS = {
     trees: [
+        // European species (the land of a northern medieval valley; the American oaks and spruce before): oak and beech
+        // in the lowland, birch at the edges, pine on the heights
+        {key: 'treegen/english-oak-young', url: 'https://files.threepipe.org/a/84152352f6437d33/english-oak-young-lod2.glb', height: 8},
+        {key: 'treegen/european-beech-young', url: 'https://files.threepipe.org/a/89fdac3443ecbea9/european-beech-young-lod2.glb', height: 9},
+        {key: 'treegen/silver-birch-young', url: 'https://files.threepipe.org/a/acdc16f611649d6e/silver-birch-young-lod2.glb', height: 8.5},
+        {key: 'treegen/scots-pine-young', url: 'https://files.threepipe.org/a/6087efa2db4c1722/scots-pine-young-lod2.glb', height: 10},
+    ],
+    /** the lighter trees (2-3 thousand triangles each, against 4-6 thousand): low quality (a phone, a slow machine) */
+    lightTrees: [
         {key: 'treegen/post-oak-young', url: 'https://files.threepipe.org/a/87d38fe402339fb9/post-oak-young-lod2.glb', height: 7.5},
         {key: 'treegen/black-oak-young', url: 'https://files.threepipe.org/a/15fb8385333a2508/black-oak-young-lod2.glb', height: 8.5},
         {key: 'treegen/downy-birch-young', url: 'https://files.threepipe.org/a/ccd3e9a601f89110/downy-birch-young-lod2.glb', height: 8},
@@ -54,6 +63,9 @@ export class NatureView {
         this.root.name = 'Nature'
     }
 
+    /** the lighter trees (low quality) */
+    light = false
+
     async load() {
         const load = async(list: {url: string, height: number}[]) => Promise.all(list.map(async a => {
             try {
@@ -66,7 +78,7 @@ export class NatureView {
                 return [] as Part[]
             }
         }))
-        const [trees, stones, ores, berries] = await Promise.all([load(NATURE_ASSETS.trees), load(NATURE_ASSETS.stone), load(NATURE_ASSETS.ore), load(NATURE_ASSETS.berry)])
+        const [trees, stones, ores, berries] = await Promise.all([load(this.light ? NATURE_ASSETS.lightTrees : NATURE_ASSETS.trees), load(NATURE_ASSETS.stone), load(NATURE_ASSETS.ore), load(NATURE_ASSETS.berry)])
         this._trees = trees.map(p => new ChunkedInstances(this.root, p))
         this._stones = stones.map(p => new ChunkedInstances(this.root, p))
         this._ores = ores.map(p => new ChunkedInstances(this.root, p, {colours: true}))
