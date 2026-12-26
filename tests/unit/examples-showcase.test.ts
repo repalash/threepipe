@@ -100,6 +100,11 @@ describe('the showcase list', () => {
         expect(again.list.assets[0]).toMatchObject({label: 'Popmotion, again', url: 'https://files.threepipe.org/a/0000000000000003/index.html'})
     })
 
+    it('refuses a slug another source has: the slug picks the one row add-example renders and writes', () => {
+        const first = upsertEntry({assets: []}, entry('https://files.threepipe.org/a/0000000000000001/'))
+        expect(() => upsertEntry(first.list, {...entry('https://files.threepipe.org/a/0000000000000002/'), source: 'someone'})).toThrow(/is threepipe\/example-popmotion-forked's/)
+    })
+
     it('refuses the name of an example in the repo', () => {
         expect(() => upsertEntry({assets: []}, entry('https://x/'), new Set(['threepipe/example-popmotion-forked']))).toThrow(/an example in the repo/)
     })

@@ -140,12 +140,16 @@ export function showcaseEntry(o, folderUrl) {
 
 /**
  * The list with this entry added, or in place of the one of the same source and name (a rerun updates the example):
- * {list, updated}. A name a repo example has is refused (`repoNames`: the names of lists/examples.json)
+ * {list, updated}. A name a repo example has is refused (`repoNames`: the names of lists/examples.json), and a slug another
+ * source's showcase has (the slug picks the example to render and write)
  */
 export function upsertEntry(list, entry, repoNames = new Set()) {
     const key = `${entry.source}/${entry.name}`
     if (repoNames.has(key)) throw new Error(`${key} is an example in the repo (examples/${entry.slug}): pick another --name`)
     const assets = [...list.assets ?? []]
+    // the slug is a showcase's id (render-examples' --only, add-example's one row): one source has it
+    const other = assets.find(a => a.slug === entry.slug && a.source !== entry.source)
+    if (other) throw new Error(`the name ${entry.slug} is ${other.source}/${other.name}'s: pick another --name`)
     const i = assets.findIndex(a => `${a.source}/${a.name}` === key)
     if (i >= 0) assets[i] = entry
     else assets.push(entry)
