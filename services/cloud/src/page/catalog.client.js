@@ -978,6 +978,7 @@ const copyOf = value => value?.clone ? value.clone() : value
 /**
  * The viewer as made, before any asset: its plugins' settings (the material studio changes tonemapping, ambient
  * occlusion and contact shadows), the scene's settings, the objects at the scene's root, the shadow map and the camera
+ * (serialized: with its controls mode and the controls' settings, which a saved file's camera sets)
  */
 function baselineOf(v) {
     const cam = v.scene.mainCamera
@@ -987,6 +988,7 @@ function baselineOf(v) {
         scene: Object.fromEntries(SCENE_SETTINGS.map(k => [k, copyOf(v.scene[k])])),
         children: new Set(v.scene.children),
         shadowMap: {enabled: v.renderManager.renderer.shadowMap.enabled, type: v.renderManager.renderer.shadowMap.type},
+        cameraJson: cam.toJSON(),
         camera: {position: cam.position.clone(), target: cam.target.clone(), fov: cam.fov, zoom: cam.zoom, near: cam.near, far: cam.far,
             autoNearFar: cam.autoNearFar, minNearPlane: cam.minNearPlane, maxFarPlane: cam.maxFarPlane},
     }
@@ -995,6 +997,8 @@ function baselineOf(v) {
 async function resetViewer(v, base) {
     v.getPlugin(tp.GLTFAnimationPlugin)?.stopAnimation?.()
     v.scene.disposeSceneModels()
+    // a saved scene's clips on the model root (RootScene.loadModelRoot): the root stays, its clips must not
+    v.scene.modelRoot.animations = []
     // added at the root, beside the model root: the material studio's key light target
     for (const o of [...v.scene.children]) if (!base.children.has(o)) o.removeFromParent()
     Object.assign(v.scene, {environment: null, background: null})
@@ -1006,6 +1010,8 @@ async function resetViewer(v, base) {
     Object.assign(v.renderManager.renderer.shadowMap, base.shadowMap)
     for (const [plugin, json] of base.plugins) await plugin.fromJSON(json)
     const cam = v.scene.mainCamera, c = base.camera
+    // its controls mode and their settings (rotation, zoom, limits) as made, then the rest of its view
+    cam.fromJSON(base.cameraJson)
     cam.position.copy(c.position); cam.target.copy(c.target)
     Object.assign(cam, {fov: c.fov, zoom: c.zoom, near: c.near, far: c.far, autoNearFar: c.autoNearFar, minNearPlane: c.minNearPlane, maxFarPlane: c.maxFarPlane})
     cam.setDirty()
