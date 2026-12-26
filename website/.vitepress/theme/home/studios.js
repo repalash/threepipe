@@ -9,7 +9,7 @@ export const studios = {
 }
 
 export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
-    const {SpotLight2, Vector3} = window.threepipe
+    const {SpotLight2, Vector3, Quaternion} = window.threepipe
     const {scene} = viewer
     const lamp = name === 'lamp', coupe = name === 'coupe', pagoda = name === 'pagoda'
     const olive = name === 'olive', copper = name === 'copper'
@@ -18,6 +18,7 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     const wheels = [], branches = [], lights = []
     const origin = new Vector3()
     const up = new Vector3(0, 1, 0)
+    const steer = new Quaternion()
     const shade = model.getObjectByName('Opal')?.material
     const glass = model.getObjectByName('Fluted_lamp')?.material
     const lanterns = pagoda ? ['Paper', 'Shoji1', 'Shoji2', 'Silk'].map(id => model.getObjectByName(id).material) : []
@@ -31,8 +32,10 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
         if (part.morphTargetInfluences) branches.push(part)
         if (/^(Port|Starboard)/.test(part.name)) {
             // The axle is in model coordinates. Rotate around the kingpin, not the scene origin.
+            // Compose with the node's own transform: the compressed file keeps each mesh's bounds there.
             const side = part.name.startsWith('Port') ? 1 : -1
-            wheels.push({part, side, pivot: new Vector3(side * 0.722, 0.332, 1.223)})
+            wheels.push({part, side, pivot: new Vector3(side * 0.722, 0.332, 1.223),
+                position: part.position.clone(), quaternion: part.quaternion.clone()})
         }
     })
     if (lamp || coupe) {
@@ -94,10 +97,11 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             })
         } else if (coupe) {
             const turn = Math.tan((value - 0.5) * Math.PI / 4.5)
-            for (const {part, side, pivot} of wheels) {
+            for (const {part, side, pivot, position, quaternion} of wheels) {
                 const angle = Math.atan(turn / (1 - side * 0.722 * turn / 2.44))
-                part.rotation.y = angle
-                part.position.copy(pivot).sub(origin.copy(pivot).applyAxisAngle(up, angle))
+                steer.setFromAxisAngle(up, angle)
+                part.quaternion.copy(quaternion).premultiply(steer)
+                part.position.copy(origin.copy(position).sub(pivot).applyQuaternion(steer).add(pivot))
             }
             viewer.renderManager.resetShadows()
         } else if (copper) {

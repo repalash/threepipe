@@ -1,7 +1,7 @@
 import {captureLayers} from './layers.js'
 import {studioMotion, studios} from './studios.js'
 import {courtyardMotion} from './courtyard.js'
-import {studio as assets} from './assets.js'
+import {environmentUrl} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
 
 const viewpoints = {
@@ -16,7 +16,7 @@ const viewpoints = {
 // The same threepipe + WebGI build used by the live examples in the plugin docs.
 export async function createViewer(canvas, {editor = false} = {}) {
     await loadThreepipeWebgi()
-    const {ThreeViewer, DirectionalLight2, HemisphereLight2, GBufferPlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
+    const {ThreeViewer, DirectionalLight2, HemisphereLight2, GBufferPlugin, GLTFMeshOptDecodePlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
     const {BloomPlugin, VelocityBufferPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
     const gi = editor ? null : new SSGIPlugin()
     const ssr = editor ? null : new SSReflectionPlugin()
@@ -26,7 +26,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         renderScale: 'auto',
         maxRenderScale: 2,
         cacheImportedAssets: false,
-        plugins: [new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, ...(gi ? [VelocityBufferPlugin, ssr, gi] : [])],
+        plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, ...(gi ? [VelocityBufferPlugin, ssr, gi] : [])],
     })
     const {scene} = viewer
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
@@ -298,9 +298,12 @@ export async function createViewer(canvas, {editor = false} = {}) {
         const room = name === 'courtyard'
         // A reflection map for the metallic catalog assets. Keep it out of the initial courtyard download.
         if (!room && !studio) {
-            studio = viewer.import(assets + 'studio.hdr')
+            studio = viewer.import(environmentUrl)
                 .catch(error => console.warn('Could not load studio lighting', error))
         }
+        // The models are meshopt-compressed. GLTFLoader2 reads window.MeshoptDecoder when it parses, so wait for the
+        // decoder the plugin started loading with the viewer.
+        await viewer.getPlugin(GLTFMeshOptDecodePlugin).initialize()
         const [next, environment] = await Promise.all([viewer.import(url), room ? null : studio])
         if (disposed || id !== revision) {
             next?.dispose()

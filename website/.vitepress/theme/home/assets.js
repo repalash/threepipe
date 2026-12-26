@@ -1,13 +1,37 @@
-// Immutable set of homepage models, lighting and previews. See ASSETS.md.
-export const studio = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/'
+// Immutable threepipe cloud folders of the homepage and the guides: models, lighting, previews and screenshots.
+// Every page imports its URLs from here (ASSETS.md says what each file is). The examples (examples/_index/gallery.mjs,
+// examples/studio-*) are deployed without the website sources, so they keep their own copies of these URLs;
+// tests/unit/site-assets.test.ts checks that they name the same files.
+const files = 'https://files.threepipe.org/a/'
 
-export const renderPosters = 'https://files.threepipe.org/a/938e90205b60a7c4/'
-const subjects = 'https://files.threepipe.org/a/91c98bcdd5ad51e0/'
+/** The studio HDR, the logo and other shared files */
+export const studio = files + 'db7d18dc4fac0e5a/'
+/** WebGI captures shown while a model loads (and the wide courtyard behind the copy) */
+export const renderPosters = files + '938e90205b60a7c4/'
+/** 16-view turntable sheets for the shelf and the examples gallery */
+export const turntableSheets = files + 'a3e3e406fe611fb9/'
+/** Screenshots of the Tweakpane Editor, the Catalog and docs pages */
+export const shots = files + '0a1a6ff82d6c2a98/'
+/** The standalone Editor with the studio lamp */
+export const editorShot = files + 'f9f398a3386c8910/editor.webp'
+/** The six homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */
+export const models = files + '18e9c5361d2bc3ea/'
+export const environmentUrl = studio + 'studio.hdr'
+
 export function modelUrl(name) {
-    if (name === 'courtyard') return 'https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb'
-    return subjects + name + '.glb'
+    return models + name + '.glb'
 }
 
 export function posterUrl(name) {
     return renderPosters + name + '.webp'
+}
+
+/** The Tweakpane Editor example with a homepage model in the studio lighting */
+export function tweakpaneEditorUrl(name, base = '/examples/') {
+    return base + 'tweakpane-editor/?m=' + modelUrl(name) + '&env=' + environmentUrl
+}
+
+/** The standalone threepipe Editor with a homepage model */
+export function editorUrl(name) {
+    return 'https://editor.threepipe.org/?m=' + encodeURIComponent(modelUrl(name))
 }
