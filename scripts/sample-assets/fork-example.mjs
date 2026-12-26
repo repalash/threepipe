@@ -5,8 +5,8 @@
 // - A showcase of the catalog (`threepipe/example-<slug>`, any page row whose code is an a/ folder): its a/ folder's files,
 //   as they are (the folder's list needs a staff key, TP_CLOUD_KEY).
 // - An example of the repo (`examples/<folder>`, or just the folder's name): its files, made to run on their own, as a
-//   showcase must: the TypeScript as JavaScript (types stripped), the repo's builds in the import map and the scripts'
-//   src (../../dist, ../../plugins/<name>/dist) as the latest release of each package on jsDelivr, the shared files of
+//   showcase must: the TypeScript as JavaScript (types stripped), the repo's builds (../../dist, ../../plugins/<name>/dist:
+//   in the import map, a script's src or an import) as the latest release of each package on jsDelivr, the shared files of
 //   examples/examples-utils it uses copied next to it.
 // Writes fork.json in <dir>: what it was forked from (add-example reads it for --fork-of). Then edit, and
 //   npm run assets -- add-example <dir> --name <slug> --label "…" --category "…"
@@ -96,6 +96,14 @@ async function fromRepo(name) {
         return `https://cdn.jsdelivr.net/npm/${pkg}@${version}/dist/${file}`
     }
     const notes = []
+    /** Every quoted path to the repo's build in a page or a script, pinned (pin) */
+    const pinAll = async(text, rel) => {
+        for (const m of [...text.matchAll(/(['"])((?:\.\/)?\.\.\/\.\.\/(?:dist|plugins\/[^/'"]+\/dist)\/[^'"]+)\1/g)]) {
+            const to = await pin(m[2], `${rel}: ${m[2]}`)
+            if (to !== m[2]) text = text.replace(m[0], m[1] + to + m[1])
+        }
+        return text
+    }
     // examples-utils/<file> the copy uses, followed through their own relative imports
     const utils = new Set()
     const useUtils = text => {
@@ -107,24 +115,22 @@ async function fromRepo(name) {
         const rel = path.relative(`examples/${name}`, f)
         let text = fs.readFileSync(path.join(ROOT, f), 'utf8')
         if (rel === 'capture.json') { write(rel, text); continue }
-        if (/\.ts$/.test(rel) && !rel.endsWith('.d.ts')) { write(rel.replace(/\.ts$/, '.js'), useUtils(transpile(text))); continue }
+        if (/\.ts$/.test(rel) && !rel.endsWith('.d.ts')) { write(rel.replace(/\.ts$/, '.js'), useUtils(await pinAll(transpile(text), rel))); continue }
         if (/\.d\.ts$/.test(rel)) continue
         if (/\.(tsx|jsx|vue|svelte)$/.test(rel)) notes.push(`${rel} is copied as it is: a browser runs it only with the build or loader the page has`)
         if (/\.html?$/.test(rel)) {
             text = text.replace(/data-scripts="[^"]*"/g, m => m.replace(/\.ts\b/g, '.js').replace(/(\.\/script\.js);\1/, '$1'))
             text = text.replaceAll('href="../llms.txt"', 'href="https://threepipe.org/examples/llms.txt"')
-            // the repo's builds (in the import map, or a script's src: html-js-sample's UMD build) as released packages on jsDelivr
+            // the repo's builds in the import map as released packages on jsDelivr
             const maps = [...text.matchAll(/(<script type="importmap">)([\s\S]*?)(<\/script>)/g)]
             for (const m of maps) {
                 const map = JSON.parse(m[2])
                 for (const [k, v] of Object.entries(map.imports ?? {})) map.imports[k] = await pin(v, k)
                 text = text.replace(m[0], `${m[1]}\n${JSON.stringify(map, null, 4)}\n${m[3]}`)
             }
-            for (const m of [...text.matchAll(/(<script\b[^>]*\bsrc=")([^"]+)(")/g)]) {
-                const to = await pin(m[2], 'a script')
-                if (to !== m[2]) text = text.replace(m[0], m[1] + to + m[3])
-            }
         }
+        // a script's src (html-js-sample's UMD build), an inline module's or a script's import (react-js-sample)
+        if (/\.(html?|m?js|jsx)$/.test(rel)) text = await pinAll(text, rel)
         write(rel, /\.(html?|m?js|jsx)$/.test(rel) ? useUtils(text) : text)
     }
     for (const u of utils) {
