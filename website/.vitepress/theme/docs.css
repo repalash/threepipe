@@ -31,6 +31,12 @@
 .VPNavBar .content-body > :is(.social-links,.appearance,.extra)::before {display:none}
 .VPNavBar .content-body > :is(.social-links,.appearance,.extra) {margin-left:6px;padding-left:4px}
 .VPSidebar .group + .group {border:0;margin-top:10px}
+/* VitePress sticks the sidebar's curtain at -64px (its own nav height; sticky offsets count from inside the sidebar's
+   nav-height padding): with this 52px nav the curtain sat 12px too high, and items scrolled under the logo showed */
+@media (min-width:960px) {.VPSidebar .curtain {top:calc(var(--vp-nav-height) * -1)}}
+/* the page-load bar (vitepress-plugin-nprogress) reads --vp-c-brand, which VitePress 1 no longer has: it was clear */
+#nprogress .bar {background:var(--vp-c-brand-1)}
+#nprogress .peg {box-shadow:0 0 10px var(--vp-c-brand-1),0 0 5px var(--vp-c-brand-1)}
 .VPSidebar .VPSidebarItem .text {overflow-wrap:anywhere;line-height:1.45}
 .VPSidebar .VPSidebarItem .item {padding:5px 8px;border-radius:6px}
 .VPSidebar .VPSidebarItem .item:has(> a):hover {background:var(--vp-c-default-soft)}
@@ -71,7 +77,9 @@
 /* Dock the local menu and outline in the header, keeping the native
    dropdowns and their outside-click/focus handling. */
 @media (max-width:1279px) {
-    .VPNav {position:sticky;top:0}
+    /* .Layout: VitePress's own .VPNav rule (scoped, so stronger) kept it in the flow, and it scrolled away under the
+       docked menu and outline buttons; the reading line went with it */
+    .Layout .VPNav {position:sticky;top:0}
     .Layout .VPLocalNav.has-sidebar {
         position:fixed;top:0;left:0;z-index:calc(var(--vp-z-index-nav) + 1);
         background:none;border:0;padding:0;pointer-events:none;
@@ -121,6 +129,7 @@
             content: '';
             position: absolute;
             inset: auto 0 0;
+            z-index: 2; /* over the nav bar and its divider */
             height: 2px;
             pointer-events: none;
             background: var(--vp-c-brand-1);
