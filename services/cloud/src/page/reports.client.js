@@ -147,7 +147,7 @@ function renderList() {
     if (!el('filters')) return
     renderFilters()
     let h
-    if (!S.reps) h = '<div class="empty"><span>' + (S.repsErr ? '<span class="err">Could not read the reports: ' + esc(S.repsErr) + '</span>' : 'Reading the reports…') + '</span></div>'
+    if (!S.reps) h = S.repsErr ? '<div class="empty"><span class="err">Could not read the reports: ' + esc(S.repsErr) + '</span></div>' : UI.wait('Loading the reports')
     else {
         h = S.reps.rows.length
             ? '<table class="list"><colgroup><col><col class="w90"><col class="w200 hide-sm hide-panel"><col class="w160"></colgroup><thead><tr><th>Report</th><th>Type</th><th class="hide-sm hide-panel"></th><th>Status</th></tr></thead><tbody>' + S.reps.rows.map(repRow).join('') + '</tbody></table>'
@@ -203,7 +203,7 @@ async function repLoad() {
             const b = await api(base() + '/' + encodeURIComponent(r.id) + '/image')
             if (S.rep !== r) return
             r.img = URL.createObjectURL(b); drawReport()
-        } catch (e) { /* the image box says it is missing */ }
+        } catch (e) { if (S.rep === r) { r.imgErr = true; drawReport() } }
     }
 }
 /* the panel closes or shows another report: the image URL goes */
@@ -213,7 +213,7 @@ function drawReport() {
     if (!r) { if (S.settings) drawSettings(); else el('panel').innerHTML = ''; markRow(); return }
     const row = r.row || {}, rep = r.report || {}, gone = !!row.deleted_at
     let h = '<div class="ph"><h2>Report ' + esc(r.id) + (row.created_at ? '<span class="sub">Sent ' + esc(stamp(row.created_at)) + '</span>' : '') + '</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
-    if (r.busy) { el('panel').innerHTML = h + '<div class="sec"><div class="sb pad muted">Reading the report…</div></div>'; return }
+    if (r.busy) { el('panel').innerHTML = h + UI.wait('Loading the report', true); return }
     if (r.err) { el('panel').innerHTML = h + '<div class="sec"><div class="sb pad err">Could not read the report: ' + esc(r.err) + '</div></div>'; return }
     h += '<div class="sec"><div class="sb pad"><div class="acts-row">' + repTypePill(row.type) + repStatusPill(row.status) + repOriginPill(row.origin) + '</div></div></div>'
     if (gone) {
@@ -231,7 +231,7 @@ function drawReport() {
         + kv('Surface', row.surface) + kv('Route', rep.route) + kv('Site', row.origin) + kv('Signed-in sender', row.user_id ? 'yes (user id ' + row.user_id + ')' : 'no'))
     const c = rep.cause && typeof rep.cause === 'object' ? rep.cause : {}
     if (c.kind) h += box('Cause', kv('Kind', c.kind) + kv('File type', c.ext ? '.' + c.ext : '') + kv('Message', c.message) + kv('Top frame', c.frame))
-    h += box('Screenshot', r.img ? '<img class="shot" alt="The screenshot the sender attached" src="' + esc(r.img) + '">' : '<p class="note">' + (row.has_image ? 'Reading the screenshot…' : 'No screenshot came with this report.') + '</p>')
+    h += box('Screenshot', r.img ? '<img class="shot" alt="The screenshot the sender attached" src="' + esc(r.img) + '">' : row.has_image && !r.imgErr ? UI.wait('Loading the screenshot', true) : row.has_image ? '<p class="note">The screenshot could not be read.</p>' : '<p class="note">No screenshot came with this report.</p>')
     h += box('Files', r.files.length ? r.files.map(f => '<div class="kv w"><b>' + esc(f.name || '(name removed)') + '</b><span>' + esc(UI.bytes(f.size)) + ' · ' + esc(f.state)
         + (f.state === 'done' ? ' <button class="ghost" data-file="' + Number(f.idx) + '">' + icon('download') + 'Download</button>' : '') + '</span></div>').join('') : '<p class="note">No files came with this report.</p>', true, r.files.length)
     const log = Array.isArray(rep.log) ? rep.log : []
@@ -263,7 +263,7 @@ const ROLE_LABEL = {owner: 'Owner', manager: 'Manager', reader: 'Reader'}
 function drawSettings() {
     const st = S.settings
     let h = '<div class="ph"><h2>Settings<span class="sub">' + esc(S.project) + '</span></h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
-    if (st.busy) { el('panel').innerHTML = h + '<div class="sec"><div class="sb pad muted">Reading…</div></div>'; return }
+    if (st.busy) { el('panel').innerHTML = h + UI.wait('Loading the project', true); return }
     if (st.err) { el('panel').innerHTML = h + '<div class="sec"><div class="sb pad err">' + esc(st.err) + '</div></div>'; return }
     const p = st.project, manager = p.role === 'manager'
     h += box('Project', manager

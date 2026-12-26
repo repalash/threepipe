@@ -6,10 +6,11 @@ import raceTrack from './raceTrack.css?inline'
 import handwriting from './handwriting.css?inline'
 import logo from './logo.css?inline'
 import {logoSvg} from './logo'
-import {Logo3D} from './logo3d'
+import {showLogo3D} from './logo3d'
 import type {LoadingScreenPlugin} from '../LoadingScreenPlugin'
 
 export {logoPresets, type LogoPreset} from './logo'
+export {showLogo3D} from './logo3d'
 
 /**
  * A loader of the {@link LoadingScreenPlugin}: what it shows over the text while files load.
@@ -40,24 +41,8 @@ export const loadingScreenLoaders: LoadingScreenLoader[] = [{
     html: (_, {look, is3D}) => `<div class="loadingScreenLogo" data-look="${escapeHtml(JSON.stringify([is3D, look.shape, look.material]))}">${logoSvg(look.colors)}</div>`,
     start: (element, plugin) => {
         if (!plugin.is3D) return () => { return }
-        // The svg is there at once. The 3D logo takes some time to start: only a load that goes on gets it, and while the
-        // page has nothing else to do, so it does not make a load longer
-        let logo3d: Logo3D | undefined, stopped = false
-        const idle = globalThis.requestIdleCallback ?? setTimeout
-        const timer = setTimeout(() => idle(() => {
-            if (stopped || plugin.progress >= 1) return
-            try {
-                logo3d = new Logo3D(element.firstElementChild as HTMLElement, () => plugin.progress, plugin.look)
-                logo3d.start().catch(e => console.warn('LoadingScreenPlugin: no 3D logo', e))
-            } catch (e) {
-                console.warn('LoadingScreenPlugin: no 3D logo', e) // no WebGL: the svg stays
-            }
-        }), 400)
-        return () => {
-            stopped = true
-            clearTimeout(timer)
-            logo3d?.dispose()
-        }
+        // the svg is there at once
+        return showLogo3D(element.firstElementChild as HTMLElement, () => plugin.progress, plugin.look)
     },
 }, {
     name: 'Progress bar',

@@ -27,7 +27,7 @@ async function load() {
 const when = s => s ? '<span title="' + esc(stamp(s)) + '">' + esc(short(s)) + '</span>' : '<span class="muted">Never</span>'
 const revoke = l => '<button class="danger" data-revoke="' + esc(idOf(l.id)) + '">Revoke</button>'
 function render() {
-    if (!S.links) { el('list').innerHTML = '<div class="empty"><p class="err">' + esc(S.err || 'Reading…') + '</p></div>'; return }
+    if (!S.links) { el('list').innerHTML = S.err ? '<div class="empty"><p class="err">' + esc(S.err) + '</p></div>' : UI.wait('Loading your links'); return }
     const apps = S.links.filter(l => l.app), agents = S.links.filter(l => !l.app)
     const appRows = apps.map(l => '<tr><td><div class="name"><span class="ft">' + icon('grid') + '</span><div><div class="t">' + esc(l.app) + '</div>'
         + '<div class="s">' + (l.app_owner ? 'Served by @' + esc(l.app_owner) : 'On your computer') + '</div></div></div></td>'

@@ -186,6 +186,17 @@ table.list { width: 100%; border-collapse: collapse; table-layout: fixed }
 .w80 { width: 80px } .w90 { width: 90px } .w96 { width: 96px } .w110 { width: 110px } .w130 { width: 130px } .w160 { width: 160px } .w200 { width: 200px }
 .more { display: flex; justify-content: center; padding: 12px }
 
+/* the loading state (UI.wait): one logo in place of the content. It comes after a moment, so a quick answer never shows it */
+.wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: min(56vh, 440px); padding: 24px; color: var(--muted); font-size: 12px; text-align: center;
+    animation: wait-in .3s .25s both }
+.wait img { width: 96px; aspect-ratio: 1 }
+.wait.small { min-height: 0; gap: 8px; font-size: 11px }
+.wait.small img { width: 36px }
+/* a signed-in page before its first answer: neither the page nor the sign-in card is there yet */
+#boot { min-height: 100vh }
+body:has(#app:not([hidden])) #boot, body:has(#login:not([hidden])) #boot { display: none }
+@keyframes wait-in { from { opacity: 0 } }
+
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 64px 24px; color: var(--muted) }
 .empty .big { width: 48px; height: 48px; border-radius: 12px; background: var(--field); display: grid; place-items: center; color: var(--faint) }
 .empty .big svg { width: 24px; height: 24px }
@@ -287,7 +298,7 @@ dialog .row button { height: 28px; padding: 0 12px }
 }
 .toast.error { background: var(--danger); color: #fff }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px) } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none } details.sec > summary::before { transition: none } }
+@media (prefers-reduced-motion: reduce) { .toast, .wait { animation: none } details.sec > summary::before { transition: none } }
 
 /* ---------- narrow screens: the side bar on top, the panel over the list ---------- */
 @media (max-width: 760px) {

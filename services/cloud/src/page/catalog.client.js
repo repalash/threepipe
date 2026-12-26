@@ -436,7 +436,18 @@ function card(r, big) {
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
 }
-const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
+// a picture fades in when it is there; until then its card has the outline of the logo (catalog.css). An error ends it too
+for (const type of ['load', 'error']) document.addEventListener(type, e => { if (e.target.tagName === 'IMG') e.target.closest('.sample .img')?.classList.add('has') }, true)
+/** The most a list waits for its pictures, in ms: then it comes without the late ones */
+const PICTURES_WAIT = 1500
+/** Resolves when the pictures of a node that are on the first screen are there (or failed), or after PICTURES_WAIT */
+function picturesOf(node) {
+    const first = [...node.querySelectorAll('.sample .img img')].filter(i => i.getBoundingClientRect().top < innerHeight)
+    const there = first.map(i => { i.loading = 'eager'; return i.complete ? undefined : new Promise(f => { i.addEventListener('load', f, {once: true}); i.addEventListener('error', f, {once: true}) }) })
+    return Promise.race([Promise.all(there), new Promise(f => setTimeout(f, PICTURES_WAIT))])
+}
+/** Cards come one after another, the first ones: `--n` is the place of each (catalog.css) */
+const inOrder = cards => cards.forEach((c, i) => c.style.setProperty('--n', Math.min(i, 14)))
 
 /* ---------- the front page ---------- */
 // each row: its list's query, and the view of See all
@@ -456,19 +467,31 @@ async function drawHome() {
     el('content').innerHTML = '<div class="home">'
         + '<div class="hero"><h1>Catalog</h1><p>' + esc(total + HERO) + '</p>'
         + '<div class="acts"><code>await viewer.load(url)</code><a class="btn ghost" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener">' + icon('open') + 'Catalog API</a></div></div>'
-        + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
+        + '<div id="homewait">' + UI.wait('Loading the catalog') + '</div><div class="held" id="homebody"><div class="featured" id="featured"></div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
-            + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span></div>'.repeat(8) + '</div></section>').join('')
-        + '</div>'
+            + '<div class="strip" id="row' + i + '"></div></section>').join('')
+        + '</div></div>'
     const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
         .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
-    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
+    const top = featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
         .catch(() => { if (el('featured')) el('featured').remove() })
-    ROWS.forEach((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
+    const rows = ROWS.map((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
         el('row' + i).innerHTML = items.map(x => card(x)).join('')
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
     }).catch(() => { const x = el('row' + i); if (x) x.closest('.row').remove() }))
+    // the front page comes as one, when its first screen is there: the featured assets and the first row. The other rows
+    // are further down, each one there when it has its cards (catalog.css)
+    await Promise.all([top, rows[0]])
+    if (token !== homeToken || !el('homebody')) return
+    // nothing on the first screen: the rows that did come, or the error
+    if (!el('homebody').querySelector('.sample')) await Promise.all(rows)
+    if (token !== homeToken || !el('homebody')) return
+    if (!el('homebody').querySelector('.sample')) { el('homewait').innerHTML = '<div class="empty"><p class="err">Could not read the catalog.</p><button data-home>Try again</button></div>'; return }
+    await picturesOf(el('homebody'))
+    if (token !== homeToken || !el('homebody')) return
+    inOrder([...el('homebody').querySelectorAll('.sample')])
+    el('homewait').remove(); el('homebody').classList.remove('held')
 }
 
 /* ---------- the results ---------- */
@@ -498,8 +521,8 @@ async function more() {
     const token = grid.token
     let landed = false
     grid.loading = true
-    // placeholders only while a page loads
-    if (el('more')) el('more').innerHTML = skeletons(grid.started ? (phone.matches ? 2 : 5) : (phone.matches ? 4 : 10))
+    // the first page: the logo in place of the list. The next ones: a small one at its end
+    if (el('more')) el('more').innerHTML = grid.started ? UI.wait('', true) : UI.wait('Loading ' + KINDS.find(([k]) => k === S.kind)[1].toLowerCase())
     try {
         // the first page also counts the matches
         const first = !grid.started
@@ -507,7 +530,12 @@ async function more() {
         if (token !== grid.token) return
         if (first) grid.total = total
         grid.started = true; grid.next = next; grid.shown += items.length
-        el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
+        // the first page waits for its pictures, laid out but not shown, so the cards come with them
+        const page = document.createElement('div')
+        page.className = first ? 'grid held' : 'grid'; page.innerHTML = items.map(x => card(x)).join('')
+        if (first) { el('grid').after(page); await picturesOf(page); page.remove(); if (token !== grid.token) return }
+        const cards = [...page.children]
+        inOrder(cards); el('grid').append(...cards)
         el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
         // the Textures tab: more texture assets on a button, so the textures inside models and materials below stay in reach
         el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
@@ -541,7 +569,7 @@ function partCard(p) {
 async function moreParts(token) {
     if (token !== grid.token) return
     if (!partsPage.started || partsPage.token !== token) partsPage = {next: null, started: false, token}
-    el('pmore').innerHTML = skeletons(phone.matches ? 2 : 5)
+    el('pmore').innerHTML = UI.wait('', true)
     try {
         const first = !partsPage.started
         // the page's filters, on each texture's model: its source, licence and tags
@@ -773,14 +801,17 @@ async function startStage() {
     const token = ++stageToken, a = stageFor
     const stage = el('stage'); if (!stage || !a) return
     const over = el('over'), progress = el('progress')
+    // the logo until the live view is there: in the middle, then in the corner of the asset's still. The 3D one once threepipe is loaded
+    const wait = stageWait(stage, a.V.threepipe ? 'Loading the 3D viewer' : 'Loading')
+    if (over) over.hidden = true
     try {
         if (a.V.threepipe) {
-            if (over) over.innerHTML = '<span class="note">Loading threepipe…</span>'
             if (!await makeViewer(a, token, stage, progress)) return
-            if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.size ?? a.r.size)) + '…</span>'
-        } else if (over) over.innerHTML = '<span class="note">Loading…</span>'
+            wait.live('Loading ' + size(a.size ?? a.r.size))
+        }
         await a.V.start(a, token, stage)
         if (token !== stageToken) return
+        wait.done()
         stage.querySelectorAll(':scope > img:not(.live), :scope > video.pv, :scope > .ftile:not(.keep)').forEach(x => x.remove())
         if (over) over.remove()
         if (progress) progress.remove()
@@ -788,8 +819,38 @@ async function startStage() {
     } catch (e) {
         if (token !== stageToken) return
         console.error(e)
+        wait.stop()
+        if (over) over.hidden = false
         if (over) over.innerHTML = '<span class="note err">Could not open it here (' + esc(String(e.message || e).slice(0, 120)) + ').</span>'
         closeViewerOnly()
+    }
+}
+/** The loading state of the stage. `live`: in 3D, with the progress of the download; `done`: it settles and fades out; `stop`: it goes at once */
+let stopWait = null
+function stageWait(stage, text) {
+    stopWait?.()
+    stage.insertAdjacentHTML('beforeend', '<div class="stage-wait">' + UI.wait(text) + '</div>')
+    const node = stage.lastElementChild, logo = document.createElement('span')
+    let stopLogo = null, ended = false
+    const stop = () => { stopLogo?.(); node.remove(); if (stopWait === stop) stopWait = null }
+    stopWait = stop
+    // the canvas goes over the svg, in its place (catalog.css)
+    logo.className = 'lg'; node.querySelector('img').replaceWith(logo); logo.innerHTML = '<img src="/loader.svg" alt="">'
+    // the still (or the turntable that plays) looks like the live view already: it stays in sight
+    const still = stage.querySelector(':scope > video.pv, :scope > img'), corner = () => node.classList.add('corner')
+    if (still?.tagName === 'VIDEO' || still?.complete && still.naturalWidth) corner()
+    else still?.addEventListener('load', corner, {once: true})
+    return {
+        live(label) {
+            node.querySelector('.wait > span:last-child').textContent = label
+            const bar = el('progress'), start = performance.now()
+            // the download is most of it; the rest is reading the file. It never stands still: before the first bytes, and
+            // for a file of unknown size, it moves slowly up to a third
+            const progress = () => ended ? 1 : Math.max((parseFloat(bar?.style.width) || 0) / 100 * .9, .33 * (1 - Math.exp((start - performance.now()) / 3000)))
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) stopLogo = tp.showLogo3D(logo, progress, undefined, 100)
+        },
+        done() { ended = true; node.classList.add('done'); setTimeout(stop, 700) },
+        stop,
     }
 }
 /** The 3D viewer of the model, material and environment viewers, with the effects of the catalog's stills; false when another asset opened meanwhile */
@@ -1494,7 +1555,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null; closeViewerOnly() }
+function closeStage() { stageToken++; stopWait?.(); stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null; closeViewerOnly() }
 
 /**
  * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips
@@ -1590,7 +1651,7 @@ document.addEventListener('click', e => {
         }
         return
     }
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-home],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -1609,6 +1670,7 @@ document.addEventListener('click', e => {
     else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], ...ROWS[+t.dataset.see].see}, true)
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: []}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
+    else if (t.hasAttribute('data-home')) drawHome()
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.preview) showPreview(t.dataset.preview)
     else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))

@@ -170,7 +170,7 @@ function render() {
     el('fstatus').textContent = unread ? 'reading what is in them: ' + (all.length - unread) + ' / ' + all.length : ''
     let h
     if (S.err) h = '<div class="empty"><span class="err">' + esc(S.err === 'the list of files is for staff' ? 'The list of files is for threepipe staff.' : 'Could not read the files: ' + S.err) + '</span></div>'
-    else if (!S.folders || S.where === 'a' && S.assetsBusy && !S.assets.length) h = '<div class="empty"><span>Reading the list…</span></div>'
+    else if (!S.folders || S.where === 'a' && S.assetsBusy && !S.assets.length) h = UI.wait('Loading the files')
     else {
         const list = visible(), some = list.slice(0, S.rows)
         h = !list.length ? '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing found</b><span>' + (unread && S.kind ? 'Still reading what is in the folders.' : 'No upload fits the search and the filters.') + '</span></div>'
@@ -223,7 +223,7 @@ function drawPanel() {
     if (!f) { el('panel').innerHTML = ''; return }
     const s = f.summary
     let h = '<div class="ph"><h2>' + esc(titleOf(f)) + '<span class="sub">' + esc(f.path) + '</span></h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
-    if (s === undefined) h += '<div class="sec"><div class="sb pad muted">Reading the folder…</div></div>'
+    if (s === undefined) h += UI.wait('Loading the folder', true)
     else if (!s) h += '<div class="sec"><div class="sb pad muted">' + (s === null ? 'There are no files here: they were deleted, or never uploaded.' : 'The folder could not be read: reload the list to try again.') + '</div></div>'
     else {
         const url = openUrl(f)
@@ -248,7 +248,7 @@ function fileRows(shut) {
     const err = S.filesErr ? '<div class="sec"><div class="sb pad"><span class="err">Could not read ' + (S.files ? 'more of ' : '') + 'the files: ' + esc(S.filesErr) + '</span></div></div>' : ''
     const more = label => '<div class="more"><button data-more-files>' + label + '</button></div>'
     if (!S.files && err) return err + more('Try again')
-    if (!S.files) return '<div class="sec"><div class="sb pad muted">Reading the files…</div></div>'
+    if (!S.files) return UI.wait('Loading the files', true)
     const isShot = x => SHOWN_IMAGES.test(x.path) && x.size <= PANEL_IMAGE_BYTES
     const shot = x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '"><img loading="lazy" decoding="async" alt="' + esc(x.path) + '" src="' + esc(x.url) + '"></a>'
     const line = x => '<div class="frow">' + icon((KINDS[x.kind] || KINDS.other)[1]) + '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.path) + '">' + esc(x.path) + '</a>' + (x.by && x.by.note ? '<span class="n note" title="' + esc(x.by.note) + '">' + esc(x.by.note) + '</span>' : '') + '<span class="n">' + esc(bytes(x.size)) + '</span></div>'

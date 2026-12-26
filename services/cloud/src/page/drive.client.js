@@ -33,7 +33,7 @@ async function load() {
 }
 function render() {
     const d = S.data
-    if (!d) { el('crumbs').innerHTML = '<a data-go="">Drive</a>'; el('list').innerHTML = '<div class="empty"><p class="err">' + esc(S.err || 'Reading…') + '</p></div>'; return }
+    if (!d) { el('crumbs').innerHTML = '<a data-go="">Drive</a>'; el('list').innerHTML = S.err ? '<div class="empty"><p class="err">' + esc(S.err) + '</p></div>' : UI.wait('Loading your drive'); return }
     el('crumbs').innerHTML = '<a data-go="">Drive</a>' + d.path.map(f => '<span class="sep">/</span><a data-go="' + esc(idOf(f.id)) + '">' + esc(f.name) + '</a>').join('')
     if (!d.folders.length && !d.items.length) {
         el('list').innerHTML = '<div class="empty"><span class="big">' + icon('upload') + '</span><b>' + (d.path.length ? 'This folder is empty' : 'Your drive is empty') + '</b>'
@@ -129,7 +129,7 @@ function pickFolder(title) {
     let at = '', path = []
     const draw = async d => {
         const box = d.querySelector('.picker'), crumbs = d.querySelector('[data-where]')
-        box.innerHTML = '<div class="none">Reading…</div>'
+        box.innerHTML = UI.wait('', true)
         try {
             const j = await api('?folder=' + encodeURIComponent(at)); path = j.path
             crumbs.textContent = '/' + path.map(f => f.name).join('/')

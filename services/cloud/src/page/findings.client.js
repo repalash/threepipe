@@ -156,7 +156,7 @@ function render() {
         + '<label class="check"><input type="checkbox" data-deleted' + (S.deleted ? ' checked' : '') + '>Show deleted</label>'
     let h
     if (S.err) h = '<div class="empty"><span class="err">' + esc(S.err === 'findings are for staff' ? 'Findings are for threepipe staff.' : 'Could not read the findings: ' + S.err) + '</span></div>'
-    else if (!S.files) h = '<div class="empty"><span>Reading the list…</span></div>'
+    else if (!S.files) h = UI.wait('Loading the findings')
     else {
         const list = sorted(S.files.filter(f => matches(f, ws)), ws)
         h = list.length
@@ -183,7 +183,7 @@ function drawFile() {
     if (f.deleted) h += '<div class="sec"><div class="sb pad muted">The file was deleted; its URL answers 410.</div></div>'
     else if (!f.text) h += '<div class="sec"><div class="sb pad muted">Not a text file: open it.</div></div>'
     else if (!t && S.errors.has(f.path)) h += '<div class="sec"><div class="sb pad"><p class="err">Could not read the text: ' + esc(S.errors.get(f.path)) + '</p><span class="muted">Open the file to read it.</span></div></div>'
-    else if (!t) h += '<div class="sec"><div class="sb pad muted">Reading the text…</div></div>'
+    else if (!t) h += UI.wait('Loading the text', true)
     else h += '<div class="sec"><div class="sb"><pre class="doc">' + marked(t.text, ws) + '</pre></div></div>'
     el('panel').innerHTML = h
     markRow()
