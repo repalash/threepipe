@@ -9,19 +9,15 @@ import {ASSET_CACHE, FILES_BROWSER_CACHE, FILES_EDGE_CACHE, MARKDOWN_RENDER_BYTE
 import {scopeTag} from './cache'
 import {checkLimits, clientIp} from './rateLimit'
 
-const HTML_SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock allow-presentation'
-/**
- * Types a browser shows without running anything (a PDF viewer does not work sandboxed); every other type gets the
- * sandbox. A `+xml` type is not passive whatever its top-level type (`model/x3d+xml`): browsers parse it as XML, which can run scripts.
- */
-const PASSIVE = /^(?:image\/(?:png|jpeg|gif|webp|avif|x-icon|ktx2)|(?:video|audio|font|model)\/(?![\w.+-]*\+xml)[\w.+-]+|application\/(?:pdf|json|wasm|zip|octet-stream)|text\/(?:javascript|css|plain|markdown))\s*(?:;|$)/
 
 /**
  * Serves the cloud bucket on FILES_HOST (or under /_files/ on the API host when FILES_HOST is not set): one R2 read per
  * request, no database. Owner, deletion and visibility are read from the object's metadata (an `expires` left on a
  * share from before shares stopped expiring is ignored).
- * Everything but passive types (HTML, SVG, XHTML, a type given at upload) gets a sandbox CSP: its scripts run in an
- * opaque origin, away from the API host's sessions. A .md file opened in a browser renders to a page that runs no script
+ * No sandbox (Palash, 2026-12-26): pages run in the files host's own origin, with storage that lasts (a game's saves were
+ * lost twice in the sandbox's opaque origin, where a download also opened as a blob:null page on iOS). They are on
+ * another host than the API, whose session cookie is host-only (tp_cloud_auth), so they don't reach it. Every page on
+ * the files host shares one origin: its storage is shared by all of them. A .md file opened in a browser renders to a page that runs no script
  * (src/markdown.js, from ij-share); curl and agents get the file as it is, and `?raw=1` shows it raw in a browser. A video
  * opened in a browser gets a player page the same way (src/video.js); its <video> reads the file, which takes one Range
  * ({@link readFile}).
@@ -135,7 +131,6 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     // browser keeps them a minute, and must not show the bytes a <video> loaded when the file is opened.
     if (paged(key)) headers.set('vary', 'Accept, Sec-Fetch-Dest')
     if (key.startsWith('d/')) headers.set('referrer-policy', 'no-referrer') // the item id and the signature are the secret part of the URL
-    if (!PASSIVE.test((headers.get('content-type') || '').toLowerCase())) headers.set('content-security-policy', HTML_SANDBOX)
     // R2 answers a failed precondition without a body: If-None-Match/If-Modified-Since → 304, If-Match/If-Unmodified-Since → 412
     if (!('body' in obj)) return new Response(null, {status: file.failed ?? (c.req.header('if-match') || c.req.header('if-unmodified-since') ? 412 : 304), headers})
     if (range) {

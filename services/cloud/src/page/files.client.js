@@ -211,9 +211,13 @@ const madeBy = b => {
     const v = [b.agent, b.link_name && 'link: ' + b.link_name].filter(Boolean).map(esc).concat(s ? [s] : []).join(' · ')
     return v ? '<div class="kv"><b>Made by</b><span>' + v + '</span></div>' : ''
 }
+/** Whether a URL is on this page's own origin (the files host is another one, but locally it is /_files here) */
+const sameOrigin = url => { try { return new URL(url, location.href).origin === location.origin } catch (e) { return true } }
 function stage(f) {
     const s = f.summary, url = openUrl(f)
-    if (S.live) return '<div class="stage"><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock" allow="fullscreen" title="' + esc(titleOf(f)) + '" src="' + esc(url) + '"></iframe></div>'
+    // its own origin for its scripts and storage (the files host), except a page on this page's origin (locally, /_files):
+    // that one gets none, so it can't reach this page or its session
+    if (S.live) return '<div class="stage"><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock' + (sameOrigin(url) ? '' : ' allow-same-origin') + '" allow="fullscreen" title="' + esc(titleOf(f)) + '" src="' + esc(url) + '"></iframe></div>'
     if (s.entry_kind === 'video') return '<div class="stage"><video controls preload="metadata" src="' + esc(url) + '"></video></div>'
     const button = s.entry_kind === 'page' ? '<button data-live>' + icon('play') + 'Run it here</button>' : ''
     return s.thumb ? '<div class="stage"><img alt="" src="' + esc(urlOf(f, s.thumb)) + '"></div>' + button : button

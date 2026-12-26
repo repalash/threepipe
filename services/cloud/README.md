@@ -303,7 +303,7 @@ is developed can save to the user's drive. There is nothing to register: the app
    `tp_cloud_folder` is its id; the user may rename or move it) and below, or the whole drive (`*`). The grant is an
    `access_links` row; deleting it revokes the app, and a new approval finds the same folder again.
 
-Pages on the files host run sandboxed (no cookies or storage), so the app gets the key again on each load:
+Every page on the files host shares one origin, and with it its storage, so an app keeps the key in memory only (never in localStorage, where another upload could read it) and gets it again on each load:
 
 ```js
 const p = new URLSearchParams(location.hash.slice(1))
@@ -316,7 +316,8 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 ## How files are stored and served
 
 - R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
-  R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
+  R2 read and never touches D1 (`src/files.ts`). Pages run in the files host's own origin, with no sandbox, so their storage
+  lasts; the API host's session cookie is host-only, out of their reach. Every page there shares that one origin and its storage.
   Who made a file is there too (`src/uploads.ts` madeBy): the access link it came through (`link`, `link_name`) and the
   optional headers `x-upload-agent`, `x-upload-session` and `x-upload-note` (`npm run cloud:upload` sends them from
   `TP_UPLOAD_*`, in Claude Code the agent and session by default); staff see it on `/files`, the files host never sends it.
