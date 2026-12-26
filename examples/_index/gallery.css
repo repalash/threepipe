@@ -1,18 +1,47 @@
 :root {
-    color-scheme: dark;
-    --background-color: #0e0e10;
-    --surface: #1b1b1f;
-    --text-color: #f6f6f7;
-    --muted: #a5a5ae;
-    --accent: #ffb940;
-    --tab-activeBackground: #131315;
+    /* light, or .dark on the root: the docs' choice (localStorage vitepress-theme-appearance, see index.html) */
+    color-scheme: light;
+    --background-color: #ffffff;
+    --surface: #f2f2f4;
+    --text-color: #18181b;
+    --strong: #000000;
+    --nav-text: #3c3c43;
+    --sidebar-text: #3c3c43;
+    --muted: #6b6b76;
+    --accent: #995000;
+    --accent-soft: #e6941518;
+    --divider: #0000000f;
+    --kbd: #0000000a;
+    --scrollbar: #c2c2c8;
+    --placeholder: radial-gradient(ellipse at 50% 95%, #eadfd6, #f1eff0 50%, #f6f6f7 89%);
+    --placeholder-icon: #9a9aa3;
+    --tab-activeBackground: #fafafa;
     --tab-inactiveBackground: var(--surface);
     --foreground-active: var(--accent);
-    --luminosity-hover: #ffffff0e;
+    --luminosity-hover: #0000000a;
     --header: 52px;
     font: 14px/1.5 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: var(--text-color);
     background: var(--background-color);
+}
+:root.dark {
+    color-scheme: dark;
+    --background-color: #0e0e10;
+    --surface: #1b1b1f;
+    --text-color: #f6f6f7;
+    --strong: #ffffff;
+    --nav-text: #c7c7cd;
+    --sidebar-text: #c2c2c9;
+    --muted: #a5a5ae;
+    --accent: #ffb940;
+    --accent-soft: #ffb94016;
+    --divider: #ffffff0b;
+    --kbd: #ffffff0a;
+    --scrollbar: #404047;
+    --placeholder: radial-gradient(ellipse at 50% 95%, #534338, #201e1f 50%, #111113 89%);
+    --placeholder-icon: #85858f;
+    --tab-activeBackground: #131315;
+    --luminosity-hover: #ffffff0e;
 }
 body { margin: 0 }
 [hidden] { display: none !important }
@@ -51,24 +80,26 @@ header {
     grid-column: 1/-1;
     padding: 0 24px;
     gap: 22px;
-    box-shadow: inset 0 -1px #ffffff0b;
-    color: #c7c7cd;
+    box-shadow: inset 0 -1px var(--divider);
+    color: var(--nav-text);
 }
-.brand { gap: 8px; color: white; font-size: 18px; font-weight: 700; letter-spacing: -.05em; margin-right: 18px }
+.brand { gap: 8px; color: var(--strong); font-size: 18px; font-weight: 700; letter-spacing: -.05em; margin-right: 18px }
 nav { gap: 26px; height: 100% }
 nav a { height: 100% }
-nav a:hover, .github:hover { color: white }
+nav a:hover, .github:hover, .theme:hover { color: var(--strong) }
 nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 .search { gap: 7px; background: var(--surface); padding: 6px 8px; border-radius: 7px; margin-left: auto; color: var(--muted) }
-.search input { width: 145px; font-size: 13px; cursor: text; color: white; min-width: 0 }
+.search input { width: 145px; font-size: 13px; cursor: text; color: var(--strong); min-width: 0 }
 .search input::placeholder { color: var(--muted) }
 .search:focus-within { outline: 1px solid var(--accent) }
 .search input:focus-visible { outline: none }
-.search kbd { font-size: 11px; padding: 0 5px; border-radius: 4px; background: #ffffff0a }
+.search kbd { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--kbd) }
 .github { fill: currentColor }
+.theme { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 -6px; border-radius: 6px }
+.theme:hover { background: var(--luminosity-hover) }
 
-.sidebar, #gallery { overflow: auto; scrollbar-width: thin; scrollbar-color: #404047 transparent }
-.sidebar { padding: 20px 12px 20px 14px; color: #c2c2c9 }
+.sidebar, #gallery { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent }
+.sidebar { padding: 20px 12px 20px 14px; color: var(--sidebar-text) }
 #filters button, .docs-link {
     display: flex;
     align-items: center;
@@ -78,7 +109,7 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
     text-align: left;
     padding: 8px 10px;
 }
-#filters button[aria-pressed=true] { color: var(--accent); background: #ffb94016 }
+#filters button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
 #filters button:hover, .docs-link:hover { background: var(--luminosity-hover) }
 #filters h2 { margin: 24px 10px 6px; font-size: 12px; color: var(--muted); font-weight: 500 }
 .docs-link { font-size: 13px; color: var(--muted); margin-top: 16px }
@@ -89,12 +120,12 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 .preview {
     position: relative;
     aspect-ratio: 1.71;
-    background: radial-gradient(ellipse at 50% 95%, #534338, #201e1f 50%, #111113 89%);
+    background: var(--placeholder);
     overflow: hidden;
     border-radius: inherit;
     display: grid;
     place-items: center;
-    color: #85858f;
+    color: var(--placeholder-icon);
 }
 .preview svg { position: absolute }
 .preview img, .preview video { width: 100%; height: 100%; object-fit: cover; position: absolute; transition: transform .45s ease }
@@ -123,7 +154,7 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 .example-actions button, .play-heading :is(button,a) { display: grid; place-items: center; height: 34px; width: 34px; border-radius: 6px }
 .example-actions button:hover, .play-heading :is(button,a):hover { background: var(--luminosity-hover); color: var(--accent) }
 .example-actions button[aria-pressed=true] svg { fill: var(--accent); color: var(--accent) }
-.credit { position: absolute; top: 9px; left: 9px; background: #111c; padding: 3px 6px; border-radius: 5px; font-size: 11px; max-width: 80%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.credit { position: absolute; top: 9px; left: 9px; background: #111c; color: #f6f6f7; padding: 3px 6px; border-radius: 5px; font-size: 11px; max-width: 80%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
 .credit:hover { text-decoration: underline }
 #results .custom strong { margin-right: 62px }
 #empty { margin-top: 28px; color: var(--muted) }

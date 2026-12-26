@@ -106,7 +106,8 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             roundedSelection: false,
             scrollBeyondLastLine: false,
             readOnly: false,
-            theme: 'tp-dark',
+            // the page's light or dark (the root's .dark, see examples/index.html), and again when it changes
+            theme: document.documentElement.classList.contains('dark') ? 'tp-dark' : 'tp-light',
             padding: {top: 14, bottom: 14},
             lineNumbersMinChars: 3,
             // theme: darkMode ? "dark-plus" : "light-plus",

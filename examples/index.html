@@ -5,6 +5,15 @@
     <title>threepipe Examples</title>
     <link rel="help" type="text/plain" href="./llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+        // the docs' light / dark choice (VitePress: localStorage vitepress-theme-appearance, 'auto' or none: the system's),
+        // before the first paint. The switch in the header changes it (gallery.mjs)
+        try {
+            const choice = localStorage.getItem('vitepress-theme-appearance') || 'auto'
+            const dark = choice === 'dark' || choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches
+            document.documentElement.classList.toggle('dark', dark)
+        } catch { document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches) }
+    </script>
     <link rel="stylesheet" href="./_index/editor/editor.css">
     <link rel="stylesheet" href="./_index/gallery.css">
     <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -30,6 +39,7 @@
             <input id="filterInput" type="search" aria-label="Search examples" autocomplete="off" placeholder="Search examples">
             <kbd id="match-count" aria-live="polite">/</kbd>
         </label>
+        <button class="theme" id="theme" type="button"></button>
         <a class="github" href="https://github.com/repalash/threepipe" aria-label="View on GitHub">
             <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px"
                              width="20" height="20" viewBox="0 0 24 24"

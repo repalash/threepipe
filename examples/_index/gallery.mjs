@@ -85,6 +85,40 @@ function addPreview(card, link, item) {
     link.onclick = stop
 }
 
+// Light, dark or the system's: the docs' choice, in the key VitePress keeps it in (the site and /examples/ share an
+// origin), so a choice in either carries over. 'auto' (or none) follows the system, as VitePress's appearance: true.
+const APPEARANCE = 'vitepress-theme-appearance'
+const system = matchMedia('(prefers-color-scheme: dark)')
+const THEMES = {
+    auto: ['System theme', 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18'],
+    light: ['Light theme', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],
+    dark: ['Dark theme', 'M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z'],
+}
+let appearance = 'auto'
+try { appearance = THEMES[localStorage.getItem(APPEARANCE)] ? localStorage.getItem(APPEARANCE) : 'auto' } catch { /* a sandboxed preview */ }
+function applyTheme() {
+    const dark = appearance === 'dark' || appearance === 'auto' && system.matches
+    document.documentElement.classList.toggle('dark', dark)
+    window.monaco?.editor.setTheme(dark ? 'tp-dark' : 'tp-light')
+    const [label, path] = THEMES[appearance], button = $('#theme')
+    button.innerHTML = icon(path)
+    button.title = label + ' (click to change)'
+    button.setAttribute('aria-label', label + ', click for the next one')
+}
+$('#theme').onclick = () => {
+    appearance = {auto: 'light', light: 'dark', dark: 'auto'}[appearance]
+    try { localStorage.setItem(APPEARANCE, appearance) } catch { /* kept for this page only */ }
+    applyTheme()
+}
+system.addEventListener('change', applyTheme)
+// another tab of the docs or the gallery changed it
+window.addEventListener('storage', e => {
+    if (e.key !== APPEARANCE) return
+    appearance = THEMES[e.newValue] ? e.newValue : 'auto'
+    applyTheme()
+})
+applyTheme()
+
 // Opaque previews on files.threepipe.org cannot read localStorage.
 const memory = new Map()
 function read(key) {
