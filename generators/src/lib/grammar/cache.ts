@@ -40,6 +40,8 @@ export interface MeshCacheKey {
     stretch_uvs: boolean
     /** 0: a box section; ≥ 3: an elliptical prism of that many segments */
     round_segments: number
+    /** A scope's footprint polygon (threepipe's, `buildFootprintMesh`): its points as f32 bit patterns; absent for none */
+    footprint?: [number, number][]
 }
 
 /** `MeshCacheKey::boxed`: the box-section key */
@@ -49,7 +51,9 @@ export function meshCacheKeyBoxed(profile: ProfileKey, size: readonly [number, n
 
 /** A string equal for equal keys (`Eq` + `Hash`) */
 export function meshCacheKeyString(key: MeshCacheKey): string {
-    return JSON.stringify([key.profile, key.size_x_bits, key.size_y_bits, key.size_z_bits, key.stretch_uvs, key.round_segments])
+    const k: unknown[] = [key.profile, key.size_x_bits, key.size_y_bits, key.size_z_bits, key.stretch_uvs, key.round_segments]
+    if (key.footprint) k.push(key.footprint)
+    return JSON.stringify(k)
 }
 
 /** The default entry ceiling (`DEFAULT_MESH_CACHE_CAPACITY`) */

@@ -134,6 +134,21 @@ ages the catalog has `poly-haven/clay_roof_tiles_02` (2.5 m). The tree and shrub
   A rule's arguments are evaluated where the rule is called, before its shapes exist: in `Repeat(X, 2) { Bay(split.i) }`
   every tile gets its parent's `split.i`. Read a tile's index in the tile's own rule and pass it on from there
   (`Bay --> Split(X) { 0.2: Post | ~1: Body(split.i, split.n) }`), as the cottage does.
+- **Polygon lots** (`src/lib/grammar/footprint.ts`, `roof-footprint.ts`, `skeleton.ts`, threepipe's own, not in
+  symbios-shape): a lot can be a drawn polygon instead of a rectangle. The modules' `footprint` parameter is JSON
+  `[[x, z], …]` in metres (either winding; empty is the width × depth rectangle); the lot is then the polygon, its
+  bounds the width and depth, and the object stands where the points are (not centred). In code,
+  `interpreter.derive(scopeFromFootprint(points), 'Lot')`. The scope carries the polygon (`Scope.footprint`,
+  normalized like the `Polygon` profile, so `Size` and `Scale` stretch it) and the ops follow it: `Extrude` makes the
+  prism; `Comp(Faces)` gives `Top` and `Bottom` as footprints (so `Top: RoofTop` with `RoofTop --> Roof(Hip, 30)`
+  works) and a side per edge, a wall face like a box's (`Front`, `Back`, `Left`, `Right` by the nearest direction,
+  `Side` all, `split.i` the edge); `Split(X|Z)`, `Repeat` and `SplitArea` clip the polygon to each slot (a slot
+  through two arms gets two pieces, an empty one none); `Offset(-d)` insets by the straight skeleton (`Inside`, none
+  when it collapses; `Border` a strip per edge) and `Offset(+d)` outsets by the miter; `Roof` builds hips, valleys,
+  gables (where a wing's end allows one), mansards, sheds and flat roofs over any simple polygon from its straight
+  skeleton (a port of kendzi-straight-skeleton, by way of StraightSkeletonNet and straight-skeleton 1.x: BSD-3,
+  Apache-2.0, MIT); a terminal meshes as the polygon's prism. A box lot is as before (a rectangle's `Offset` on the
+  lot itself still needs a face, as upstream).
 - **Kit pieces** (`src/lib/grammar/pieces.ts`): bevy_symbios_shape places a registered scene with the terminal's
   transform alone (the scope's centroid, rotation, and its size as the scale), assuming the scene is unit-scale, as
   its own meshes are (the unit box [−0.5, 0.5]³). A piece's model is put into that box: `stretch` (the default) maps

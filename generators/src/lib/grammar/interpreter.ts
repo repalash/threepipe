@@ -21,10 +21,14 @@ import {
     axisVec, edgeDescs, faceDescs, findAttachRule, findCarveRule, findEdgeRule, findFaceRule, findOffsetRule,
     mirrorProfile, type ResolvedSize, resolveSplitSizes, sliceScope,
 } from './comp.js'
+import {
+    cleanPolygon, footprintEdges, footprintFaces, offsetFootprint, pointInPolygon, slicePieces, subBoxPieces,
+} from './footprint.js'
 import {registerScopeSnapPlanes, scopeInsideTerminal, scopeObbOverlapsTerminal, scopeTouchesTerminal, snapSplitBoundaries} from './query.js'
 import {fnv1a, forkState, Pcg64, splitmix64, u64} from './rng.js'
 import {applyRoof, type ResolvedRoofCase} from './roof.js'
-import {type Scope, scopeNew, scopeValidate} from './scope.js'
+import {applyFootprintRoof, footprintRoofRun} from './roof-footprint.js'
+import {footprintIsRectangle, footprintScope, type Scope, scopeFootprintLocal, scopeNew, scopeValidate} from './scope.js'
 import {
     clampF64, evalIn, MAX_DEPTH, MAX_QUEUE, MAX_SCATTER_POINTS, MAX_SPLIT_CHILDREN, MAX_TERMINALS, maxF64, minF64,
     selectVariant, type WorkItem, WorkQueue,
@@ -188,7 +192,9 @@ export class Interpreter {
 
     /**
      * Derives the model from `rootScope` and `rootRule`: a breadth-first queue expands rules until every branch ends
-     * in `I(mesh)` or an unknown rule (an implicit terminal). Throws a `ShapeError`.
+     * in `I(mesh)` or an unknown rule (an implicit terminal). Throws a `ShapeError`. A root scope with a `footprint`
+     * (`scopeFromFootprint`: a lot drawn as a polygon) derives on that polygon: the ops keep, clip and decompose it
+     * (Scope, footprint.ts).
      */
     derive(rootScope: Scope, rootRule: string): ShapeModel {
         scopeValidate(rootScope)
@@ -211,7 +217,7 @@ export class Interpreter {
             if (!def) {
                 // An unknown rule is an implicit I(rule_name) terminal
                 if (model.terminals.length >= this.max_terminals) throw new ShapeError('CapacityOverflow')
-                const profile = item.face_profile_override ?? taperToProfile(item.taper)
+                const profile = item.face_profile_override ?? taperProfile(item.scope, item.taper)
                 model.terminals.push(makeTerminal(item.scope, item.rule, profile, item.material, item.label))
                 continue
             }
@@ -340,6 +346,17 @@ export class Interpreter {
                 for (const [selector, localOff, size] of parts) {
                     const c = findCarveRule(selector, cases)
                     if (!c) continue
+                    if (scope.footprint) {
+                        // a footprint: each part's piece of the polygon (none where the part misses it)
+                        const pieces = subBoxPieces(scope, localOff, size)
+                        if (pieces.length === 0) continue
+                        const args = evArgs(c.rule)
+                        for (const s of pieces) {
+                            scopeValidate(s)
+                            queue.pushBack(child(s, c.rule, args))
+                        }
+                        continue
+                    }
                     const s = scopeNew(vec3Add(scope.position, quatMulVec3(scope.rotation, localOff)), scope.rotation, size)
                     scopeValidate(s)
                     queue.pushBack(child(s, c.rule, evArgs(c.rule)))
@@ -402,6 +419,25 @@ export class Interpreter {
                 if (nF < 0) throw new ShapeError('InvalidNumericValue')
                 const n = Math.min(Math.floor(nF), MAX_SCATTER_POINTS)
                 if (queue.length + n > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
+                if (scope.footprint) {
+                    // a footprint: the points drawn as for its box, those outside the polygon dropped (the draws are
+                    // the box's, so a point keeps its place as the polygon changes), the rest numbered in order
+                    const local = scopeFootprintLocal(scope)!
+                    const kept: Vec3[] = []
+                    for (let i = 0; i < n; i++) {
+                        const px = rng.randomF64() * scope.size[0]
+                        const py = op.Scatter.volume ? rng.randomF64() * scope.size[1] : scope.size[1]
+                        const pz = rng.randomF64() * scope.size[2]
+                        if (pointInPolygon(px, pz, local)) kept.push([px, py, pz])
+                    }
+                    for (let i = 0; i < kept.length; i++) {
+                        const s = scopeNew(vec3Add(scope.position, quatMulVec3(scope.rotation, kept[i])), scope.rotation, VEC3_ZERO)
+                        scopeValidate(s)
+                        const args = evArgs(op.Scatter.rule)
+                        queue.pushBack(child(s, op.Scatter.rule, args, {split_i: i, split_n: kept.length}))
+                    }
+                    return
+                }
                 for (let i = 0; i < n; i++) {
                     const px = rng.randomF64() * scope.size[0]
                     const py = op.Scatter.volume ? rng.randomF64() * scope.size[1] : scope.size[1]
@@ -435,6 +471,32 @@ export class Interpreter {
                 // ── Branching: Offset. A negative distance insets; a positive one outsets
                 const distance = ev(op.Offset.distance)
                 if (distance === 0) throw new ShapeError('InvalidNumericValue')
+                // a horizontal rectangle (a lot: size.y 0, its area in XZ) is offset in its plane as the footprint of its
+                // rectangle: upstream's box Offset works in a face's XY and failed on it (an inset beyond its zero Y);
+                // a face (size.z 0) keeps the box Offset below
+                const flatLot = !scope.footprint && Math.abs(scope.size[1]) < 1e-9 && scope.size[0] > 1e-9 && scope.size[2] > 1e-9
+                const fp = flatLot ? footprintScope(scope, cleanPolygon([[0, 0], [scope.size[0], 0], [scope.size[0], scope.size[2]], [0, scope.size[2]]]), 0, 0) : scope
+                if (fp?.footprint) {
+                    // a footprint: in its plane, by its polygon (offsetFootprint); the border pieces numbered by edge
+                    if (!Number.isFinite(distance)) throw new ShapeError('InvalidNumericValue')
+                    const {inside: ins, border: bor, edges} = offsetFootprint(fp, distance)
+                    if (queue.length + ins.length + bor.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
+                    const insideRule = findOffsetRule('Inside', op.Offset.cases)
+                    if (insideRule) {
+                        for (const s of ins) {
+                            scopeValidate(s)
+                            queue.pushBack(child(s, insideRule, evArgs(insideRule)))
+                        }
+                    }
+                    const borderRule = findOffsetRule('Border', op.Offset.cases)
+                    if (borderRule) {
+                        for (const b of bor) {
+                            scopeValidate(b.scope)
+                            queue.pushBack(child(b.scope, borderRule, evArgs(borderRule), {split_i: b.edge, split_n: edges}))
+                        }
+                    }
+                    return
+                }
                 const inset = -distance
                 const [sx, sy] = scope.size
                 const insideW = sx - 2 * inset
@@ -476,7 +538,9 @@ export class Interpreter {
                 if (spec.height !== undefined) {
                     const h = ev(spec.height)
                     if (h <= 0) throw new ShapeError('InvalidNumericValue')
-                    const run = spec.roof_type === 'Shed' ? maxF64(scope.size[2], 1e-9) : maxF64(minF64(scope.size[0], scope.size[2]) / 2, 1e-9)
+                    // a polygon footprint: its longest run, the straight skeleton's deepest point
+                    const run = scope.footprint && !footprintIsRectangle(scope.footprint) ? maxF64(footprintRoofRun(scope, spec.roof_type), 1e-9)
+                        : spec.roof_type === 'Shed' ? maxF64(scope.size[2], 1e-9) : maxF64(minF64(scope.size[0], scope.size[2]) / 2, 1e-9)
                     pitch = libm.atan(h / run) * (180 / Math.PI)
                 } else pitch = ev(spec.pitch)
                 const secondaryPitch = spec.secondary_pitch !== undefined ? ev(spec.secondary_pitch) : null
@@ -490,8 +554,14 @@ export class Interpreter {
                 }
                 const resolved: ResolvedRoofCase[] = []
                 for (const c of cases) resolved.push({selector: c.selector, name: c.rule.name, args: evArgs(c.rule)})
-                applyRoof(config, resolved, scope, depth, material, {queue, model, maxTerminals: this.max_terminals},
-                    splitI, splitN, rngState, spec.ridge_axis, label)
+                const target = {queue, model, maxTerminals: this.max_terminals}
+                // a footprint: roof-footprint.ts (a rectangle's but Flat as the box's, from its box)
+                if (scope.footprint && (config.roof_type === 'Flat' || !footprintIsRectangle(scope.footprint))) {
+                    applyFootprintRoof(config, resolved, scope, depth, material, target, splitI, splitN, rngState, label)
+                    return
+                }
+                const box = scope.footprint ? scopeNew(scope.position, scope.rotation, scope.size) : scope
+                applyRoof(config, resolved, box, depth, material, target, splitI, splitN, rngState, spec.ridge_axis, label)
                 return
             } else if ('Attach' in op) {
                 // ── Branching: Attach: a flat scope at the same corner, its Y along the world axis
@@ -528,6 +598,18 @@ export class Interpreter {
                 if (queue.length + slots.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
                 let offset = 0
                 for (let i = 0; i < slots.length; i++) {
+                    if (scope.footprint) {
+                        // a footprint: the slab's pieces of its polygon (the areas are the box's)
+                        const pieces = slicePieces(scope, axis, offset, sizes[i])
+                        const args = pieces.length ? evArgs(slots[i].rule) : []
+                        if (queue.length + pieces.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
+                        for (const s of pieces) {
+                            scopeValidate(s)
+                            queue.pushBack(child(s, slots[i].rule, args, {split_i: i, split_n: slots.length}))
+                        }
+                        offset += sizes[i]
+                        continue
+                    }
                     const s = sliceScope(scope, axis, offset, sizes[i])
                     scopeValidate(s)
                     const args = evArgs(slots[i].rule)
@@ -589,6 +671,19 @@ export class Interpreter {
                     let offset = 0
                     for (let i = 0; i < placed.length; i++) {
                         const actual = placed[i] * scale
+                        if (scope.footprint) {
+                            // a footprint: the tile's pieces of its polygon; tiles off it are dropped (the others
+                            // keep their index in the row)
+                            const pieces = slicePieces(scope, axis, offset, actual)
+                            const args = pieces.length ? evArgs(rule) : []
+                            if (queue.length + pieces.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
+                            for (const s of pieces) {
+                                scopeValidate(s)
+                                queue.pushBack(child(s, rule, args, {split_i: i, split_n: placed.length}))
+                            }
+                            offset += actual
+                            continue
+                        }
                         const s = sliceScope(scope, axis, offset, actual)
                         scopeValidate(s)
                         // The arguments are evaluated per tile: `Bay(rand(0, 3))` rolls once per tile
@@ -601,7 +696,7 @@ export class Interpreter {
             } else if ('Comp' in op) {
                 const target = op.Comp
                 if ('Edges' in target) {
-                    const descs = edgeDescs(scope.size)
+                    const descs = scope.footprint ? footprintEdges(scope) : edgeDescs(scope.size)
                     if (queue.length + descs.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
                     for (const [cls, origin, dir, len] of descs) {
                         const rule = findEdgeRule(cls, target.Edges)
@@ -613,6 +708,19 @@ export class Interpreter {
                         const s = scopeNew(pos, rot, [len, 0, 0])
                         scopeValidate(s)
                         queue.pushBack(child(s, rule, evArgs(rule)))
+                    }
+                    return
+                }
+                if (scope.footprint) {
+                    // a footprint prism: Bottom and Top footprints, a side per edge numbered by it (footprintFaces)
+                    const faces = footprintFaces(scope)
+                    if (queue.length + faces.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
+                    for (const f of faces) {
+                        const rule = findFaceRule(f.selector, target.Faces)
+                        if (!rule) continue
+                        scopeValidate(f.scope)
+                        const over = f.side !== undefined ? {split_i: f.side, split_n: f.sides!} : {}
+                        queue.pushBack(child(f.scope, rule, evArgs(rule), over))
                     }
                     return
                 }
@@ -630,7 +738,7 @@ export class Interpreter {
             } else if ('I' in op) {
                 // ── Terminal: a mesh instance
                 if (model.terminals.length >= this.max_terminals) throw new ShapeError('CapacityOverflow')
-                const profile = takeProfile() ?? taperToProfile(taper)
+                const profile = takeProfile() ?? taperProfile(scope, taper)
                 model.terminals.push(makeTerminal(scope, op.I, profile, material, label))
                 return
             } else if ('Rule' in op) {
@@ -725,14 +833,35 @@ export class Interpreter {
         if (queue.length + flat.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
         let offset = 0
         for (let i = 0; i < flat.length; i++) {
+            const slot = flat[i][0]
+            if (scope.footprint) {
+                // a footprint: the slot's pieces of its polygon (along Y, the slot keeps it); none: the slot is dropped
+                const pieces = slicePieces(scope, axis, offset, sizes[i])
+                const args = pieces.length ? evArgs(slot.rule) : []
+                if (queue.length + pieces.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
+                for (const s of pieces) {
+                    scopeValidate(s)
+                    queue.pushBack(child(s, slot.rule, args, {split_i: i, split_n: flat.length}))
+                }
+                offset += sizes[i]
+                continue
+            }
             const s = sliceScope(scope, axis, offset, sizes[i])
             scopeValidate(s)
-            const slot = flat[i][0]
             const args = evArgs(slot.rule)
             queue.pushBack(child(s, slot.rule, args, {split_i: i, split_n: flat.length}))
             offset += sizes[i]
         }
     }
+}
+
+/**
+ * The profile of a terminal's taper: `taperToProfile`'s, but a footprint keeps a `Taper` up to 1 (a pyramid over its
+ * polygon), where a box's full taper is a `Triangle`.
+ */
+function taperProfile(scope: Scope, taper: number): FaceProfile {
+    if (scope.footprint && taper > 0) return {Taper: Math.min(taper, 1)}
+    return taperToProfile(taper)
 }
 
 /** A terminal with its label (left out when there is none, as serde skips it). */
