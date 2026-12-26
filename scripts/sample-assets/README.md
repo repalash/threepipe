@@ -138,8 +138,8 @@ Each file of an asset is a row of `threepipe_asset_files`, the default one first
   `map_urls` (a map set's images), `size`, `triangles`, `width`, `height`, `label`; anything else in its `metadata`
   (`entry` of a zip, `count`).
 
-Two files of an asset must differ in format, variant, resolution or lod: that is what the asset link
-`/api/v1/assets/<source>/<name>?format&variant&res&lod` picks a file by. The checks (below) refuse a set where they
+Two files of an asset must differ in format, variant, version, resolution or lod: that is what the asset link
+`/api/v1/assets/<source>/<name>?format&variant&res&lod&version` picks a file by (a version: a release's copy of the file). The checks (below) refuse a set where they
 don't.
 
 ### Blender files (`source: "blender"`: `lists/blender-demos.json`, `lists/preview-objects.json`)

@@ -1469,7 +1469,7 @@ async function* lists() {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, authors: a.authors, source_url: a.source_url ?? a.url, links: a.links ?? [], changes: a.changes ?? null,
                     ...a.relations?.length ? {relations: a.relations} : {}, url: a.url, markers: markersOf(a), unread: true, size: a.size ?? null,
-                    files: [{default: true, format: a.format ?? extensionOf(a.url), url: a.url, ...a.size ? {size: a.size} : {}}, ...a.alt_files ?? []],
+                    files: [{default: true, format: a.format ?? extensionOf(a.url), url: a.url, ...a.size ? {size: a.size} : {}, ...a.default_file}, ...a.alt_files ?? []],
                     extra: {...a.metadata ?? {}, ...a.license_note ? {license_note: a.license_note} : {}},
                     ...a.thumb ? {remoteImages: [{url: a.thumb, label: 'cover'}]} : {},
                     // `cover`: the source's own picture of it (NVIDIA's SimReady render), our thumbnails made from it
@@ -1511,6 +1511,8 @@ async function* lists() {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
                     links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file: a.url, linked: true, markers: markersOf(a),
+                    // the default file's own fields (its version, lod, variant: a release's copy among its versions)
+                    ...a.default_file ? {default_file: a.default_file} : {},
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }
@@ -1552,6 +1554,9 @@ async function* lists() {
                 links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file, extra, sourceZip: a.copy === 'entry' ? undefined : sourceZip, tileset: a.crawl === 'tileset',
                 // other files the entry links (other sizes of the same image): after its default file (addOther, m.files)
                 ...(a.other_files ? {files: a.other_files} : {}),
+                // or, linked, its other files (the versions of a release's file); the default file's own fields
+                ...(a.link && a.alt_files ? {files: a.alt_files} : {}),
+                ...a.default_file ? {default_file: a.default_file} : {},
                 // a GLB whose images are files next to it (`files`): copied with them, as a glTF's
                 ...(a.files?.length && /\.glb$/i.test(file) ? {several: true} : {}),
                 // a texture and an image are their own picture: their thumbnails are made from it (sourceThumbnail; a
@@ -1738,7 +1743,7 @@ function addOther(m, fields) {
     const frameSize = rel => fs.statSync(path.join(srcDir, rel)).size
     const file = {default: true, format: zipped ? 'zip' : format === 'tileset' ? 'json' : format, url, size: m.frames ? frameSize(root) : size, ...format === 'tileset' ? {load_as: 'tileset'} : {},
         ...zipped ? {zip: true, entry: m.sourceZip ? path.relative(path.join(path.dirname(m.sourceZip), 'unzipped'), m.file) : root} : {},
-        ...all.length > 1 && !m.frames ? {count: all.length} : {}}
+        ...all.length > 1 && !m.frames ? {count: all.length} : {}, ...m.default_file}
     const metadata = {
         // a .splat file is 32 bytes per splat (position, scale, colour, rotation)
         ...format === 'splat' ? {splats: Math.floor(fs.statSync(m.file).size / 32)} : {},
@@ -2165,6 +2170,7 @@ for (const [group, list] of Object.entries(groups)) {
         delete fields.hosting
         delete fields.relations
         delete fields.unread // a linked file not fetched (lists): read below from m
+        delete fields.default_file // its default file's fields: read below from m
         try {
             if (m.fromManifest) {
                 rows.push(manifestRow(m, fields))
@@ -2275,7 +2281,7 @@ for (const [group, list] of Object.entries(groups)) {
             })
             const triangles = sceneTriangles(root)
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
-            const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
+            const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles, ...m.default_file}, ...m.files ?? []]
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
             if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()

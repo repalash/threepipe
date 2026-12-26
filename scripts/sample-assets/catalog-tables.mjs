@@ -371,13 +371,13 @@ export function assetProblems(a) {
     const defaults = files.filter(f => f.is_default)
     if (files.length && defaults.length !== 1) out.push(`${defaults.length} default files`)
     if (defaults[0] && defaults[0].url !== a.url) out.push(`the default file is not the url (${defaults[0].url})`)
-    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked. Not the
-    // frames of a sequence: they are one image, its first frame the one a link gives
+    // two files a stable link can't tell apart (format, variant, version, resolution, lod: what /api/v1/assets/<key> picks
+    // by): the second can't be picked. Not the frames of a sequence: they are one image, its first frame the one a link gives
     const seen = new Map()
     for (const f of sequence ? [] : files) {
         if (!f.url) continue
-        const k = [f.format, f.variant ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
-        if (seen.has(k) && seen.get(k) !== f.url) out.push(`two files with the same format, variant, resolution and lod: ${seen.get(k)} and ${f.url}`)
+        const k = [f.format, f.variant ?? '', f.version ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
+        if (seen.has(k) && seen.get(k) !== f.url) out.push(`two files with the same format, variant, version, resolution and lod: ${seen.get(k)} and ${f.url}`)
         seen.set(k, f.url)
     }
     for (const p of a.parts ?? []) if (p.thumb_url !== undefined && p.thumb_url !== null && !isUrl(p.thumb_url)) out.push(`part ${p.name}: thumb_url`)
