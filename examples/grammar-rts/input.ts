@@ -1,4 +1,5 @@
 import {Color, type Object3D, Vector2, Vector3} from 'threepipe'
+import {TOUCH} from './ui/touch.js'
 import {BUILDINGS, type BuildingType, TILE, UNITS} from './sim/defs.js'
 import {heightAt} from './sim/map.js'
 import {type Entity, faceRot, lineTiles, type Unit} from './sim/world.js'
@@ -14,7 +15,11 @@ import type {DrawCheck} from './sim/world.js'
 // (middle- or space-drag pans, Alt-drag turns), and on a touch screen: drag pans, tap selects, a long press commands,
 // two fingers zoom and turn.
 
-export interface Placing {type: BuildingType, rot: number, from?: [number, number], manual?: boolean}
+export interface Placing {
+    type: BuildingType, rot: number, from?: [number, number], manual?: boolean
+    /** on a touch screen: where a tap put the preview (screen point), waiting for ✓ (or a second tap on it) */
+    pending?: {x: number, y: number}
+}
 
 /**
  * A drawing with the placement tool (the grammar-draw example's strokes, examples/grammar-draw): a field or a house lot
@@ -68,7 +73,7 @@ export class Input {
     private _touches = new Map<number, {x: number, y: number}>()
     private _touchStart: {x: number, y: number, t: number, moved: boolean} | null = null
     private _longPress: ReturnType<typeof setTimeout> | null = null
-    private _pinch: {d: number, a: number, cx: number, cy: number} | null = null
+    private _pinch: {d: number, a: number, cx: number, cy: number, twist: number, turning: boolean} | null = null
     private _pointer = new Vector2(-1, -1)
     boxMode = false
     private _preview?: Object3D
@@ -396,6 +401,9 @@ export class Input {
         fx.ghost.visible = false
         if (this._preview) this._preview.visible = false
         if (!this.placing || this._pointer.x < 0) return
+        // a touch screen has no hover: the preview stands where a tap put it, and none before
+        if (TOUCH && !this.placing.pending && !this.drawing?.moved) return
+        const at = TOUCH && this.placing.pending ? this.placing.pending : this._pointer
         const w = this.world
         if (this.drawing?.moved) {
             // a drawing: its tiles (the house's rectangle brighter), green when it passes, red when not
@@ -419,7 +427,7 @@ export class Input {
             }
             return
         }
-        const p = this.groundAt(this._pointer.x, this._pointer.y)
+        const p = this.groundAt(at.x, at.y)
         if (!p) return
         const type = this.placing.type
         if (type === 'wall' || this.placing.from) {
@@ -472,6 +480,8 @@ export class Input {
     /** Selection rings, bars and outlines each frame */
     drawSelection(alpha: number) {
         const g = this._game, fx = g.fx, w = this.world
+        // a move being dragged from the selection (touch): where it will go
+        if (this._orderDrag?.to) { const q = this._orderDrag.to; fx.ring(q.x, q.y, q.z, 1.4, GREEN); fx.ring(q.x, q.y, q.z, 0.5, GREEN) }
         for (const e of this.selected()) {
             const own = e.kind !== 'node' && e.owner === g.me
             const enemy = e.kind !== 'node' && w.enemies(g.me, e.owner)
@@ -580,8 +590,7 @@ export class Input {
         if (!d || d.panning || d.rotating) return
         const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6
         if (d.button === 2) {
-            if (this.placing) { this.placing = null; this.onChange(); return }
-            if (this.attackMove) { this.attackMove = false; return }
+            if (this.placing || this.attackMove) { this.cancelPlacing(); return }
             this.command(e.clientX, e.clientY, e.shiftKey)
             return
         }
@@ -621,32 +630,64 @@ export class Input {
         this.select([t.id], e.shiftKey && t.kind === 'unit' && t.owner === this._game.me)
     }
 
-    // ── Touch: one finger pans (or draws a box in box mode), a tap selects, a long press commands; two fingers zoom, turn
+    // ── Touch (DESIGN.md, Touch): one finger pans (the ground under it follows it, and glides on after a flick), draws a
+    // box in box mode, draws a field, lot or wall while placing one; a tap selects, a long press commands; two fingers
+    // pinch (zoom round the point between them), twist (turn, past a dead zone so a pan does not turn) and move
+    // together (pan); a quick two-finger tap clears the selection; a double tap on open ground centres the view there
+
+    /** how long a press is a long press (a command), ms */
+    static LONG_PRESS = 380
+    /** the twist (radians) before two fingers turn the view */
+    static TWIST_DEAD = 0.16
+    private _samples: {t: number, dt: number, x: number, z: number}[] = []
+    private _twoTap: {t: number, moved: boolean} | null = null
+    private _lastTap = {t: 0, x: 0, y: 0}
+    /** a move order dragged from the selection (touch): where the finger is on the ground */
+    private _orderDrag: {to?: Vector3} | null = null
+
+    /** The view's matrices as the camera is now (after a move within an event: the next ground point reads them) */
+    private _syncCamera() {
+        this._game.camera.apply()
+        this._game.viewer.scene.mainCamera.updateMatrixWorld()
+    }
 
     private _touchDown(e: PointerEvent) {
         this._touches.set(e.pointerId, {x: e.clientX, y: e.clientY})
+        this._game.camera.hold()
         if (this._touches.size === 1) {
             this._touchStart = {x: e.clientX, y: e.clientY, t: performance.now(), moved: false}
+            this._samples = []
+            this._twoTap = null
+            // a drag that starts on one of the selected units is a move order (to where it ends), not a pan
+            this._orderDrag = null
+            if (!this.placing && !this.boxMode) {
+                const t = this.pick(e.clientX, e.clientY)
+                if (t && t.kind === 'unit' && this.selection.has(t.id) && t.owner === this._game.me) this._orderDrag = {}
+            }
             // placing a field, a lot or a wall: one finger draws it (a tap still places the standard one)
             if (this.placing && ['wall', 'farm', 'house'].includes(this.placing.type)) {
                 const p = this.groundAt(e.clientX, e.clientY)
                 if (p) this.drawing = {type: this.placing.type, points: [[p.x, p.z]], cells: [], moved: false}
             }
             this._longPress = setTimeout(() => {
-                if (this._touchStart && !this._touchStart.moved) {
+                if (this._touchStart && !this._touchStart.moved && this._touches.size === 1) {
                     this._touchStart = null
+                    this.drawing = null
                     if (this.placing) this._place(e.clientX, e.clientY, false)
                     else this.command(e.clientX, e.clientY, false)
                     navigator.vibrate?.(20)
                 }
-            }, 480)
+            }, Input.LONG_PRESS)
         } else if (this._touches.size === 2) {
             if (this._longPress) clearTimeout(this._longPress)
+            // (a two-finger tap: both down within a moment, up soon, not moved)
+            this._twoTap = this._touchStart && performance.now() - this._touchStart.t < 250 && !this._touchStart.moved ? {t: performance.now(), moved: false} : null
             this._touchStart = null
             this.drawing = null
+            this._orderDrag = null
             this._drawTip.style.display = 'none'
             const [a, b] = [...this._touches.values()]
-            this._pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2}
+            this._pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, twist: 0, turning: false}
         }
     }
 
@@ -655,20 +696,43 @@ export class Input {
         if (!prev) return
         const dx = e.clientX - prev.x, dy = e.clientY - prev.y
         this._touches.set(e.pointerId, {x: e.clientX, y: e.clientY})
+        const cam = this._game.camera
         if (this._touches.size === 2 && this._pinch) {
+            const pin = this._pinch
             const [a, b] = [...this._touches.values()]
             const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2
-            // two fingers: their spread zooms, their twist turns, their middle's move pans
-            this._game.camera.zoomBy(this._pinch.d / Math.max(1, d))
-            this._game.camera.rotate(ang - this._pinch.a)
-            this._game.camera.panPixels(cx - this._pinch.cx, cy - this._pinch.cy)
-            this._pinch = {d, a: ang, cx, cy}
+            if (this._twoTap && (Math.abs(d - pin.d) > 8 || Math.hypot(cx - pin.cx, cy - pin.cy) > 8)) this._twoTap.moved = true
+            // the ground under the fingers' middle before; zoom and turn round it; then the middle's move pans, so the
+            // same ground stays under the fingers
+            const g0 = this.groundAt(pin.cx, pin.cy)
+            let da = ang - pin.a
+            if (da > Math.PI) da -= Math.PI * 2
+            if (da < -Math.PI) da += Math.PI * 2
+            pin.twist += da
+            if (!pin.turning && Math.abs(pin.twist) > Input.TWIST_DEAD) pin.turning = true
+            if (g0) {
+                cam.zoomAt(pin.d / Math.max(1, d), g0.x, g0.z)
+                if (pin.turning) cam.rotateAt(da, g0.x, g0.z)
+                this._syncCamera()
+                const g1 = this.groundAt(cx, cy)
+                if (g1) { cam.panWorld(g0.x - g1.x, g0.z - g1.z); this._syncCamera() }
+            } else {
+                cam.zoomBy(pin.d / Math.max(1, d))
+                if (pin.turning) cam.rotate(da)
+                cam.panPixels(cx - pin.cx, cy - pin.cy)
+            }
+            Object.assign(pin, {d, a: ang, cx, cy})
             return
         }
         if (this._touchStart && Math.hypot(e.clientX - this._touchStart.x, e.clientY - this._touchStart.y) > 10) this._touchStart.moved = true
         if (this.drawing && this._touchStart) {
             if (this._touchStart.moved && this._longPress) clearTimeout(this._longPress)
             this._drawTo(e, this._touchStart)
+            return
+        }
+        if (this._orderDrag && this._touchStart) {
+            if (this._touchStart.moved && this._longPress) clearTimeout(this._longPress)
+            this._orderDrag.to = this.groundAt(e.clientX, e.clientY) ?? undefined
             return
         }
         if (this._touchStart?.moved || !this._touchStart) {
@@ -679,14 +743,32 @@ export class Input {
                 s.top = Math.min(this._touchStart.y, e.clientY) + 'px'
                 s.width = Math.abs(e.clientX - this._touchStart.x) + 'px'
                 s.height = Math.abs(e.clientY - this._touchStart.y) + 'px'
-            } else this._game.camera.panPixels(dx, dy)
+            } else if (this._touches.size === 1) {
+                // the ground under the finger follows it (its speed kept for the glide)
+                const g0 = this.groundAt(prev.x, prev.y), g1 = this.groundAt(e.clientX, e.clientY)
+                if (g0 && g1 && Math.hypot(g0.x - g1.x, g0.z - g1.z) < cam.distance) {
+                    cam.panWorld(g0.x - g1.x, g0.z - g1.z)
+                    this._syncCamera()
+                    const now = performance.now(), last = this._samples[this._samples.length - 1]
+                    this._samples.push({t: now, dt: Math.min(100, now - (last?.t ?? this._touchStart!.t)), x: g0.x - g1.x, z: g0.z - g1.z})
+                    while (this._samples.length > 6) this._samples.shift()
+                } else cam.panPixels(dx, dy)
+            }
         }
     }
 
     private _touchUp(e: PointerEvent) {
+        const wasTwo = this._touches.size === 2
         this._touches.delete(e.pointerId)
         if (this._longPress) clearTimeout(this._longPress)
         if (this._touches.size < 2) this._pinch = null
+        // a two-finger tap: the selection cleared (as the Deselect button), or a placement cancelled
+        if (wasTwo && this._twoTap) {
+            const tt = this._twoTap
+            this._twoTap = null
+            if (!tt.moved && performance.now() - tt.t < 350) { this.back(); navigator.vibrate?.(10) }
+            return
+        }
         const s = this._touchStart
         this._touchStart = null
         this._boxEl.style.display = 'none'
@@ -696,17 +778,88 @@ export class Input {
             this.drawing = null
             this._drawTip.style.display = 'none'
         }
+        const od = this._orderDrag
+        this._orderDrag = null
+        if (od && s.moved) { this.command(e.clientX, e.clientY, false); return }
         if (s.moved) {
-            if (this.boxMode) { this._boxSelect(s.x, s.y, e.clientX, e.clientY, false); this.boxMode = false; this.onChange() }
+            if (this.boxMode) { this._boxSelect(s.x, s.y, e.clientX, e.clientY, false); this.boxMode = false; this.onChange(); return }
+            // a flick: the view glides on at the ground's speed over the last moves (a finger that stopped before lifting:
+            // none)
+            const now = performance.now(), sm = this._samples.filter(q => now - q.t < 200)
+            if (sm.length && now - sm[sm.length - 1].t < 80) {
+                const span = Math.max(16, sm.reduce((a, q) => a + q.dt, 0)) / 1000
+                this._game.camera.fling(sm.reduce((a, q) => a + q.x, 0) / span, sm.reduce((a, q) => a + q.z, 0) / span)
+            }
             return
         }
-        // a tap
-        if (this.placing) return this._place(e.clientX, e.clientY, false)
-        const t = this.pick(e.clientX, e.clientY)
+        this._tap(e.clientX, e.clientY)
+    }
+
+    /**
+     * A tap (one finger, not moved, not long), DESIGN.md Touch: while placing, the preview there (a second tap on it,
+     * or ✓, places it); with units selected, a tap on a target (a resource, an enemy, a site to build or mend) orders
+     * them to it; a tap on one of yours selects it (on the selected one, lets it go); a tap on open ground deselects
+     * (a move is a long press there, or a drag from the selection). A double tap: all of a kind on the screen, or on
+     * open ground the view centred there
+     */
+    private _tap(x: number, y: number) {
+        if (this.placing) {
+            const pend = this.placing.pending
+            if (pend && Math.hypot(x - pend.x, y - pend.y) < 34) { this.confirmPlacing(); return }
+            this.placing.pending = {x, y}
+            this._pointer.set(x, y)
+            this.onChange()
+            return
+        }
+        if (this.attackMove) { this.command(x, y, false); return }
+        const now = performance.now()
+        const double = now - this._lastTap.t < 320 && Math.hypot(x - this._lastTap.x, y - this._lastTap.y) < 30
+        this._lastTap = {t: double ? 0 : now, x, y}
+        const t = this.pick(x, y)
+        const me = this._game.me
+        const mine = !!t && t.kind !== 'node' && t.owner === me
+        if (double && mine) { this._selectType(t!.type, false); return }
+        if (double && !mine) { const p = this.groundAt(x, y); if (p) this._game.camera.lookAt(p.x, p.z); return }
         const sel = this.selectedUnits()
-        if (sel.length && t && (t.kind === 'node' || t.owner !== this._game.me || (t.kind === 'building' && (!t.done || t.hp < t.maxHp)))) return this.command(e.clientX, e.clientY, false)
-        if (!t && sel.length) return this.command(e.clientX, e.clientY, false)
+        // a target for the selected: an order
+        if (sel.length && t && (t.kind === 'node' || t.owner !== me || (t.kind === 'building' && (!t.done || t.hp < t.maxHp)))) return this.command(x, y, false)
+        // the selected again: let go (from a group, that one)
+        if (t && this.selection.has(t.id)) {
+            this.selection.delete(t.id)
+            this.onChange()
+            return
+        }
         this.select(t ? [t.id] : [])
+    }
+
+    /** A touch placement's preview placed (the ✓ button, a second tap on it) */
+    confirmPlacing() {
+        const pend = this.placing?.pending
+        if (!pend) return false
+        this.placing!.pending = undefined
+        this._place(pend.x, pend.y, false)
+        this.onChange()
+        return true
+    }
+
+    /**
+     * Back, as a phone's back: a placement or an attack-move cancelled, else a box mode left, else the selection
+     * cleared (the Cancel and Deselect buttons, a two-finger tap, Esc)
+     */
+    back(): 'placing' | 'box' | 'selection' | null {
+        if (this.placing || this.attackMove || this.drawing) { this.cancelPlacing(); return 'placing' }
+        if (this.boxMode) { this.boxMode = false; this.onChange(); return 'box' }
+        if (this.selection.size) { this.select([]); return 'selection' }
+        return null
+    }
+
+    /** The placement (or drawing, or attack-move) given up: nothing was paid yet, nothing is kept */
+    cancelPlacing() {
+        this.placing = null
+        this.drawing = null
+        this.attackMove = false
+        this._drawTip.style.display = 'none'
+        this.onChange()
     }
 
     // ── Keys
@@ -739,7 +892,7 @@ export class Input {
         }
         if (k === 'r' && this.placing) { this.placing.rot = (this.placing.rot + 1) % 4; this.placing.manual = true; return }
         if (k === 'escape') {
-            if (this.placing || this.attackMove) { this.placing = null; this.attackMove = false; this.onChange(); return }
+            if (this.placing || this.attackMove) { this.cancelPlacing(); return }
         }
     }
 

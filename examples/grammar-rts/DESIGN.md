@@ -2,6 +2,72 @@
 
 ## Status
 
+**Pass 7 (phones, second round: saves, cancel, the next age, icons, touch)** — 2026-12-26
+
+From Palash's iPhone play of the pass 6 snapshot.
+- **Saves as files**: the pause menu's *Download save* gives the match as a JSON file (a slot's data marked
+  `kind: "gablecrown-save"`, a Blob link: iOS Safari saves it to Files); *Load save from file* (title, Load, a file
+  input) checks it first (sim/save.ts `readSaveFile`: not JSON, another program's, another version, a part missing,
+  each said in words). The page served sandboxed keeps slots in memory only, so a file is how a match outlasts it.
+  tools/mobile.mjs downloads one, loads it back and runs both two minutes on: alike to the last unit.
+- **Cancel**: while placing (or drawing, or an attack-move) a Cancel button stands above the panels (Esc and the right
+  button as before). Nothing is paid until a building is placed; a foundation cancelled before any work is now paid
+  back in full (before: three quarters), three quarters of the rest after.
+- **The next age**: `World.ageStatus` (cost short, buildings of this age standing and missing, the hall, queued,
+  ready). With nothing selected the goal says exactly what is missing ("350 food (you have 120)", "build a Granary,
+  Sawpit, Quarry Lodge or Muster Yard (1 of 2)") and a tap opens the Hearthhall; when all is there it is a glowing
+  *Advance to the Kiln Age* button with its cost (a tap starts it), the age chip at the top glows too (a tap opens the
+  hall), the hall's Advance action glows, and a hint says where it is once per age. The panel is redrawn only when its
+  content changes (a redraw between press and release lost the tap).
+- **Icons**: each building and unit its own silhouette, each action its own sign (ui/icons.ts; tests/unit/grammar-rts/
+  icons.test.ts: none alike, none missing). On a touch screen a word under each action's icon; a press held a quarter
+  second shows the tooltip (name, cost, one line, why it cannot act) without acting; a tap on one that cannot act shows
+  why. Tooltips everywhere give one line and the cost.
+- **No page zoom**: `touch-action: none` on the page and the HUD (the menus pan-y, the top bar pan-x), and iOS's
+  gesture events and a double tap's zoom stopped in script.ts (iOS ignores `user-scalable=no`).
+
+**Touch** (the scheme; Palash: with a Folk selected every tap on the ground moved it, so there was no way to let go).
+How other games do it (researched from their manuals, store pages and reviews; links below):
+- *Rome: Total War* (iOS, Feral's manual): a tap on an unselected unit adds it, on a selected one removes it, **on the
+  terrain or sky cancels the selection**; a **drag from the selection draws its move**; a drag on the landscape pans,
+  pinch zooms, a two-finger twist turns round the point between the fingers; a double tap on a unit flies to it; a
+  three-finger swipe is Escape.
+- *Total War: Empire* (Feral): select by a tap; moves and attacks by a tap on the destination or target; after an
+  order **the next tap deselects** (an option); drags, pinches and twists pan, zoom and turn.
+- *Company of Heroes* (iOS): a press on the squad opens a command wheel; the game slows while it is open.
+- *Iron Marines*: a double tap selects a unit and those near; they stay selected until a single tap on a unit; a drag after the double tap sends them all there.
+- *Clash of Clans* (Supercell): attacks start with no troop selected, "so you won't accidentally deploy a troop when
+  touching the map". *Townscaper*: undo. *Kingdom Two Crowns*: a patch stopped coins dropping "without the ruler's
+  consent", and players ask for a way to cancel. (That Clash's new buildings wait for a ✓ rests on forum posts only,
+  not an official page: not relied on.)
+- The conflict they all settle: a tap on the ground cannot be both "move there" and "let go". The Total War games
+  make it "let go" (or make deselecting automatic after an order) and give the move to a drag from the units or a tap
+  on a target; Clash and Kingdom took accidental touches that spend or commit out of the game.
+
+Gablecrown's scheme, from that: a **tap on one of yours** selects it, on the selected one lets it go; a **tap on open
+ground deselects** (no order); a **tap on a target** (a tree, a rock, berries, an enemy, a site to build or mend)
+orders the selected to it; a **move** is a press held on open ground (380 ms, a buzz) or a **drag from the selected**
+to the spot (a ring shows where); **Deselect** stands above the panels with a selection, and a **two-finger tap** is
+back (cancels a placement, leaves box mode, clears the selection). A **double tap** on one of yours selects all of its
+kind on the screen, on open ground looks there. **Placing** on a phone: a tap shows the building there (no hover on
+a touch screen), **✓ Place here** or a second tap on it places it, **Cancel** gives up; a drag paints a field, lot or
+wall as before. **Camera**: one finger drags the ground under it (it glides on after a flick; a finger down stops it),
+pinch zooms round the point between the fingers, a twist turns round it past a dead zone (0.16 rad: a two-finger pan
+does not turn), the compass button resets the turn and zoom, and the view stays over the map. The guide's touch steps
+teach it (a touch-only "Move, and let go" step; ✓ in the building steps); the controls card and How to play have a
+touch table.
+
+Sources: [Rome: Total War manual (Feral, totalwar.com)](https://r2enc.totalwar.com/en/manual/single-player/0005_enc_page_help_keyboard_shortcuts) ·
+[Total War: Empire mobile (Feral)](https://feralinteractive.com/en/games/empiremobile/android-ios/building-an-empire) ·
+[Company of Heroes iOS FAQ (Feral)](https://feralinteractive.com/en/faqs/companyofheroes/1.0.2/ios) ·
+[Company of Heroes iPad controls (Pocket Gamer)](https://www.pocketgamer.com/company-of-heroes/feral-interactive-reveal-more-details-on-how-company-of-heroes-for-ipad-will-con) ·
+[Iron Marines guide (Pocket Gamer)](https://www.pocketgamer.com/iron-marines/iron-marines-tips-and-tricks-a-beginners-guide-to-successful-space-ops) ·
+[Clash of Clans quality-of-life notes (Supercell)](https://supercell.com/en/games/clashofclans/blog/news/upcoming-quality-of-life-improvements) ·
+[Kingdom Two Crowns (App Store)](https://apps.apple.com/app/id1477991646) ·
+[Townscaper on Android (Android Police)](https://www.androidpolice.com/townscaper-is-a-charming-citybuilder-and-one-of-the-best-sandbox-games-on-android/) ·
+[Bad North guide (148Apps)](https://www.148apps.com/bad-north-jotunn-edition/bad-north-jotunn-edition-guide/) ·
+[Warcraft Rumble overview (Blizzard)](https://news.blizzard.com/en-us/article/23785121/warcraft-rumbletm-gameplay-overview).
+
 **Pass 6 (phones)** — 2026-12-26
 
 On an iPhone the game was hard to use and the hall showed as a white rectangle. Now:

@@ -1,6 +1,6 @@
 import {AGES, BUILDINGS, FOLK, FOLK_IDS, type FolkId, TEAM_COLOURS} from '../sim/defs.js'
 import {MAP_KINDS, type MapKind} from '../sim/map.js'
-import type {SaveData} from '../sim/save.js'
+import {readSaveFile, type SaveData, saveFileName, saveFileText} from '../sim/save.js'
 import type {AiLevel, GameOptions, Victory, World} from '../sim/world.js'
 import type {Settings} from '../game.js'
 import {NATURE_ASSETS} from '../view/nature.js'
@@ -34,6 +34,21 @@ const slotInfo = (slot: string) => {
     return `${me?.name ?? '?'} · ${AGES[me?.age ?? 0].short} Age · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${new Date(d.savedAt).toLocaleString()}`
 }
 
+/**
+ * A text as a downloaded file: a Blob through a link with `download` (iOS Safari saves it to Files, asking first); the
+ * link's URL kept a minute (Safari reads it after the click returns)
+ */
+export function downloadText(name: string, text: string, type = 'application/json') {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([text], {type}))
+    a.download = name
+    a.rel = 'noopener'
+    a.style.display = 'none'
+    document.body.appendChild(a)
+    a.click()
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 60000)
+}
+
 export function gameOptions(n: NewGame): GameOptions {
     const others = FOLK_IDS.filter(f => f !== n.folk)
     const names = ['Ashwick', 'Carrow Fen', 'Dunmere', 'Holloway']
@@ -53,6 +68,8 @@ export class Menus {
     onResume: () => void = () => {}
     onQuit: () => void = () => {}
     onSave: (slot: string) => boolean = () => false
+    /** the match as it is now, for Download save (null without one) */
+    onDownload: () => SaveData | null = () => null
     onSettings: (s: Settings) => void = () => {}
     /** the pause menu's Show the guide: the guide again, in this match */
     onGuide: () => void = () => {}
@@ -95,10 +112,11 @@ export class Menus {
                 <button class="${guideSeen() ? 'primary' : ''}" data-go="newGame">New game</button>
                 ${auto ? '<button data-go="continueAuto">Continue</button>' : ''}
                 <button data-go="loadMenu">Load</button>
+                <button data-go="loadFile">Load save from file</button>
                 <button data-go="settingsMenu">Settings</button>
                 <button data-go="help">How to play</button>
                 <button data-go="credits">Credits</button>
-            </div>
+            </div><p class="status" id="gc-menu-status"></p>
             <p class="dim small">A settlement and strategy game whose every building is a shape grammar: towns that grow, rebuild themselves age by age, and wear their battles.</p>
             <p class="dim small">A slow computer? Settings → Graphics: Low, or open the page with <code>?quality=low</code>.</p>`, 'title')
         this.el.insertAdjacentHTML('beforeend', `<div class="title-foot">${this.matchBehind ? 'Behind: two towns of the Emberfold, played by the computer · ' : ''}made with threepipe</div>`)
@@ -152,12 +170,13 @@ export class Menus {
         this._show(`<h2>Paused</h2><div class="col">
             <button class="primary" data-go="resume">Resume</button>
             <button data-go="saveMenu">Save</button>
+            <button data-go="downloadSave">Download save (a file)</button>
             <button data-go="loadMenu">Load</button>
             <button data-go="settingsMenu">Settings</button>
             <button data-go="help">How to play</button>
             <button data-go="showGuide">Show the tutorial</button>
             <button data-go="resign">Yield the match</button>
-            <button data-go="quit">Quit to the title</button></div>`)
+            <button data-go="quit">Quit to the title</button></div><p class="status" id="gc-menu-status"></p>`)
         this._back = () => this.pause()
     }
 
@@ -185,7 +204,9 @@ export class Menus {
     }
 
     saveMenu() {
-        this._show(`<h2>Save</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}</div>
+        this._show(`<h2>Save</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page. <b>Download save</b> keeps it as a file.</p>'}<div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}
+            <button data-go="downloadSave">Download save (a file)<small>Keeps the match on this device; Load save from file plays it on</small></button></div>
+            <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const ok = this.onSave(b.dataset.slot!)
@@ -194,7 +215,9 @@ export class Menus {
     }
 
     loadMenu() {
-        this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}</div>
+        this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}
+            <button data-go="loadFile">Load save from file<small>A save downloaded with Download save</small></button></div>
+            <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const d = readSave(b.dataset.slot!)
@@ -204,6 +227,57 @@ export class Menus {
 
     goBack() {
         this._back()
+    }
+
+    /** A line under the menu's buttons (an error in red) */
+    private _status(text: string, error = false) {
+        const el = this.el.querySelector<HTMLElement>('#gc-menu-status')
+        if (!el) { if (error) alert(text); return }
+        el.textContent = text
+        el.classList.toggle('error', error)
+    }
+
+    /** Download save: the match as a JSON file (the same data as a slot) */
+    downloadSave() {
+        const d = this.onDownload()
+        if (!d) { this._status('No match to save.', true); return }
+        const name = saveFileName(d)
+        try {
+            downloadText(name, saveFileText(d))
+            this._status(`Saved as ${name} (your Downloads, or Files on a phone).`)
+        } catch (e) {
+            this._status('Could not download the save: ' + (e as Error).message, true)
+        }
+    }
+
+    /** Load save from file: a file picker (an input the page keeps, so a phone's picker can find it), checked first */
+    loadFile() {
+        let input = document.getElementById('gc-loadfile') as HTMLInputElement | null
+        if (!input) {
+            input = Object.assign(document.createElement('input'), {type: 'file', id: 'gc-loadfile', accept: '.json,application/json,text/plain'})
+            input.style.display = 'none'
+            document.body.appendChild(input)
+        }
+        input.value = ''
+        input.onchange = async() => {
+            const f = input!.files?.[0]
+            if (!f) return
+            let text: string
+            try {
+                text = await f.text()
+            } catch (e) {
+                this._status(`Could not read ${f.name}: ${(e as Error).message}`, true)
+                return
+            }
+            const r = readSaveFile(text)
+            if (!r.ok) { this._status(`${f.name}: ${r.why}`, true); return }
+            try {
+                this.onLoad(r.data)
+            } catch (e) {
+                this._status(`${f.name} could not be loaded: ${(e as Error).message}`, true)
+            }
+        }
+        input.click()
     }
 
     settingsMenu() {
@@ -242,7 +316,7 @@ export class Menus {
             <tr><td>Groups</td><td>Ctrl+1..9 to set, 1..9 to select, twice to look</td></tr>
             <tr><td>Other</td><td>. next idle Folk · H the hall · Backspace the last alert · X stop · Delete dismiss · P pause · [ ] speed · Esc menu</td></tr>
             <tr><td>Slow?</td><td>Settings → Graphics: Low (no shadows, no ambient occlusion, lower resolution), a shorter Detail distance; or open the page with <code>?quality=low</code></td></tr>
-            <tr><td>Touch</td><td>drag to pan, tap to select, tap the ground or a target to command, long-press to command, pinch to zoom and turn</td></tr>
+            <tr><td>Touch</td><td>drag: pan (a flick glides) · pinch: zoom · twist: turn · tap: select; tap it again, open ground, Deselect or a two-finger tap: let go · tap a target: work or fight · hold open ground or drag from the selected: move · building: tap a spot, then ✓ · hold a button: what it is</td></tr>
             </table></div><div class="row"><button data-go="goBack">Back</button></div>`)
     }
 

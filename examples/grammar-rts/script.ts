@@ -4,7 +4,7 @@ import {Audio} from './audio.js'
 import {DEFAULT_SETTINGS, Game, type Settings} from './game.js'
 import {Input} from './input.js'
 import {createAi} from './sim/ai.js'
-import type {SaveData} from './sim/save.js'
+import {loadWorld, type SaveData, saveWorld} from './sim/save.js'
 import type {Command, GameOptions} from './sim/world.js'
 import {Hud} from './ui/hud.js'
 import {gameOptions, Menus, type NewGame, readSave, writeSave} from './ui/menus.js'
@@ -19,6 +19,17 @@ import {readJson} from './storage.js'
 // URL options: ?start=1 starts a game at once (&seed=, &size=, &kind=vale|highlands|fens, &ai=easy|normal|hard,
 // &opponents=1..3, &folk=meadow|fell|sun, &victory=conquest|lantern); ?watch=1 a match of computer players with the map
 // shown; ?demo=0 no live match behind the title.
+
+// no page zoom in the game: iOS Safari ignores the viewport's user-scalable=no, so its pinch (gesture events) and a
+// double tap's zoom are stopped here as well as by touch-action (index.html); a double tap on a button still clicks
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), {passive: false})
+let lastTouchEnd = 0
+document.addEventListener('touchend', e => {
+    const now = performance.now()
+    if (now - lastTouchEnd < 320 && !(e.target as Element | null)?.closest?.('button, input, select, label, a, textarea')) e.preventDefault()
+    lastTouchEnd = now
+}, {passive: false})
+document.addEventListener('dblclick', e => e.preventDefault(), {passive: false})
 
 async function init() {
     const q = new URLSearchParams(location.search)
@@ -133,6 +144,7 @@ async function init() {
     menus.onResume = () => { if (game) game.paused = false }
     menus.onQuit = () => { title() }
     menus.onSave = slot => !!game && writeSave(slot, game.save())
+    menus.onDownload = () => game && !game.demo ? game.save() : null
     menus.onSettings = () => game?.applySettings()
     menus.onGuide = () => startGuide()
     menus.onResign = () => { if (game) { game.world.command({c: 'resign', p: game.me}); game.paused = false } }
@@ -202,6 +214,27 @@ async function init() {
         save(slot = '1') { return !!game && writeSave(slot, game.save()) },
         load(slot = '1') { const d = readSave(slot); return d ? play(d) : null },
         perf() { return game?.perf() },
+        /** The match as saved now (a slot's data, a save file's) */
+        saveData() { return game ? game.save() : null },
+        /**
+         * A save played on headless for `minutes` (a world of its own, no view): its state after, as a save without its
+         * time stamp (to compare with the match loaded from the same save and run as long)
+         */
+        runSave(d: SaveData, minutes: number) {
+            const w = loadWorld(JSON.parse(JSON.stringify(d)))
+            w.run(minutes * 60)
+            const out = saveWorld(w) as Partial<SaveData>
+            delete out.savedAt
+            return out
+        },
+        /** This match run on for `minutes` at once, then its state as runSave gives it */
+        runOn(minutes: number) {
+            if (!game) return null
+            game.world.run(minutes * 60)
+            const out = game.save() as Partial<SaveData>
+            delete out.savedAt
+            return out
+        },
         /** Where an entity (or a world point) is on the screen, in CSS pixels: for scripted clicks */
         screenOf(idOrX: number, y?: number, z?: number) {
             if (!game) return null

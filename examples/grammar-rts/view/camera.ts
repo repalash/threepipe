@@ -72,6 +72,59 @@ export class RtsCamera {
         this.goal.yaw += d
     }
 
+    // ── Touch: the view follows the fingers at once (no easing), and glides on after a flick
+
+    /** the glide after a flick (m/s on the ground), slowing */
+    private _fling = {x: 0, z: 0}
+
+    /** Moves the view by a ground offset at once (a finger's drag: the ground under it follows it) */
+    panWorld(dx: number, dz: number) {
+        this.goal.x += dx
+        this.goal.z += dz
+        this.x = this.goal.x
+        this.z = this.goal.z
+        this._clamp()
+    }
+
+    /** Zooms by `k` at once round a ground point (a pinch: the point between the fingers stays under them) */
+    zoomAt(k: number, gx: number, gz: number) {
+        const d0 = this.goal.distance, d1 = Math.min(this.maxDistance, Math.max(this.minDistance, d0 * k)), f = d1 / d0
+        this.goal.distance = this.distance = d1
+        this.goal.x = this.x = gx + (this.x - gx) * f
+        this.goal.z = this.z = gz + (this.z - gz) * f
+        this._clamp()
+    }
+
+    /** Turns by `d` radians at once round a ground point (a twist: the point between the fingers stays put) */
+    rotateAt(d: number, gx: number, gz: number) {
+        this.goal.yaw = this.yaw = this.yaw + d
+        // the view's centre turned round the point the other way (the ground turns with the fingers)
+        const c = Math.cos(-d), s = Math.sin(-d), ox = this.x - gx, oz = this.z - gz
+        this.goal.x = this.x = gx + ox * c - oz * s
+        this.goal.z = this.z = gz + ox * s + oz * c
+        this._clamp()
+    }
+
+    /** A flick's glide: the ground's velocity at the finger's lift (m/s) */
+    fling(vx: number, vz: number) {
+        const v = Math.hypot(vx, vz), max = 60 + this.distance * 2
+        const k = v > max ? max / v : 1
+        this._fling.x = vx * k
+        this._fling.z = vz * k
+    }
+
+    /** Stops a glide (a finger down) */
+    hold() {
+        this._fling.x = this._fling.z = 0
+    }
+
+    /** The default turn and zoom (the reset-view button), where it looks now */
+    reset() {
+        this.hold()
+        this.goal.yaw = Math.round((this.goal.yaw - Math.PI * 0.25) / (Math.PI * 2)) * Math.PI * 2 + Math.PI * 0.25
+        this.goal.distance = 58
+    }
+
     zoomBy(k: number) {
         this.goal.distance = Math.min(this.maxDistance, Math.max(this.minDistance, this.goal.distance * k))
     }
@@ -131,6 +184,16 @@ export class RtsCamera {
             const speed = (this.distance * 0.9 + 18) * dt * (keys.has('shift') ? 2 : 1)
             this.goal.x += mx / l * speed
             this.goal.z += mz / l * speed
+        }
+        if (this._fling.x || this._fling.z) {
+            this.goal.x += this._fling.x * dt
+            this.goal.z += this._fling.z * dt
+            this.x += this._fling.x * dt
+            this.z += this._fling.z * dt
+            const decay = Math.exp(-dt * 3.2)
+            this._fling.x *= decay
+            this._fling.z *= decay
+            if (Math.hypot(this._fling.x, this._fling.z) < 0.3) this.hold()
         }
         this._clamp()
         const k = 1 - Math.exp(-dt * 9)

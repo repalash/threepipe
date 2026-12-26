@@ -2,7 +2,9 @@
 // The title's tutorial in touch words; the HUD laid out for a narrow screen (the panel's text in a full row, the
 // actions inside the screen); an alert and the guide not overlapping; taps select, a long press commands; one finger
 // pans, two pinch, twist and pan (pointer events of type touch, as a finger gives); in the build menu one finger draws
-// a field. Screenshots in /tmp/mobile-*.png; console errors. node examples/grammar-rts/tools/mobile.mjs [webkit|chromium]
+// a field; deselecting (the button, a two-finger tap, the selected tapped again), a double tap centres, a flick glides,
+// reset view, the map's edge; Cancel while placing; labels and held-press tips; finding the Advance; a save downloaded
+// and loaded back from the file, playing on exactly as the original. Screenshots in /tmp/mobile-*.png; console errors. node examples/grammar-rts/tools/mobile.mjs [webkit|chromium]
 import {chromium, devices, webkit} from 'playwright'
 
 const base = process.env.BASE ?? 'http://127.0.0.1:9231/'
@@ -154,6 +156,188 @@ if (spot) {
 check(await page.waitForFunction(n => [...window.__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'farm').length > n, farms0, {timeout: 30000}).then(() => true, () => false), 'one finger drew a field')
 await wait(1500)
 await shot('field')
+// ── Deselecting: the Deselect button, a two-finger tap, a tap on the selected one again
+const sel = () => ev(() => window.__game.input.selection.size)
+const selectFolk = async() => {
+    // (a Folk away from the hall: a tap near the hall picks the hall)
+    const id = await ev(() => {
+        const g = window.__game, w = g.world, hall = [...w.buildings.values()].find(b => b.owner === 0 && b.type === 'hall')
+        g.input.select([])
+        const all = [...w.units.values()].filter(u => u.owner === 0 && u.type === 'folk' && u.inside === undefined)
+        const f = all.sort((a, b) => Math.hypot(b.x - hall.x, b.z - hall.z) - Math.hypot(a.x - hall.x, a.z - hall.z))[0]
+        g.camera(f.x, f.z, 30)
+        return f.id
+    })
+    await frames(); await wait(400)
+    const q = await ev(i => window.__game.screenOf(i), id)
+    await page.touchscreen.tap(q[0], q[1])
+    await page.waitForFunction(() => window.__game.input.selection.size > 0, null, {timeout: 15000}).catch(() => {})
+    return q
+}
+await ev(() => window.__game.input.cancelPlacing())
+// a tap on open ground with a Folk selected lets it go (no order: a move is a long press, or a drag from it)
+let fq = await selectFolk()
+let fid = await ev(() => [...window.__game.input.selection][0])
+const ord0 = await ev(id => JSON.stringify(window.__game.world.units.get(id)?.order ?? null), fid)
+const open = await ev(([x, y]) => { const i = window.__game.input; for (let k = 0; k < 40; k++) { const px = x + 60 + k * 7, py = y + 40 - k * 3; if (!i.pick(px, py) && i.groundAt(px, py)) return [px, py] } return null }, fq)
+await page.touchscreen.tap(open[0], open[1])
+await wait(400)
+check(await sel() === 0 && await ev(([id, o]) => JSON.stringify(window.__game.world.units.get(id)?.order ?? null) === o, [fid, ord0]), 'a tap on open ground deselects, and gives no order')
+// a drag from the selected Folk: a move to where it ends
+fq = await selectFolk()
+fid = await ev(() => [...window.__game.input.selection][0])
+await touch([[[fq[0], fq[1]], [fq[0] + 90, fq[1] + 50]]], 10, 0)
+check(await page.waitForFunction(id => window.__game.world.units.get(id)?.order?.kind === 'move', fid, {timeout: 10000}).then(() => true, () => false), 'a drag from the selected Folk sends it where the drag ends')
+fq = await selectFolk()
+check(await sel() > 0 && await page.locator('#gc-deselect').isVisible(), 'with a Folk selected: the Deselect button shows')
+await page.locator('#gc-deselect').tap()
+check(await sel() === 0, 'the Deselect button clears the selection')
+fq = await selectFolk()
+await touch([[[cx - 40, cy + 20], [cx - 40, cy + 20]], [[cx + 40, cy + 20], [cx + 40, cy + 20]]], 1, 0)
+await wait(200)
+check(await sel() === 0, 'a two-finger tap clears the selection')
+fq = await selectFolk()
+await wait(400)
+await page.touchscreen.tap(fq[0], fq[1])
+await wait(300)
+check(await sel() === 0, 'a tap on the selected Folk again lets it go')
+// a double tap on open ground centres the view there
+const ground = await ev(([w, h]) => {
+    const i = window.__game.input, c = document.querySelector('canvas')
+    for (let k = 0; k < 60; k++) { const x = w * (0.3 + (k % 6) * 0.1), y = h * (0.3 + Math.floor(k / 6) * 0.03); if (document.elementFromPoint(x, y) === c && !i.pick(x, y) && i.groundAt(x, y)) return [x, y] }
+    return [w / 2, h / 2]
+}, [vw, await ev(() => innerHeight)])
+const before = await cam()
+// (the two taps in one go: software GL's slow frames stretch timers past the double tap's 320 ms)
+await ev(([x, y]) => {
+    const c = document.querySelector('canvas')
+    const fire = (type, id) => c.dispatchEvent(new PointerEvent(type, {pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, button: 0, buttons: type === 'pointerup' ? 0 : 1}))
+    fire('pointerdown', 51); fire('pointerup', 51); fire('pointerdown', 52); fire('pointerup', 52)
+}, ground)
+await wait(300)
+const after = await cam()
+check(Math.hypot(after.x - before.x, after.z - before.z) > 3, `a double tap on open ground centres the view there (moved ${Math.hypot(after.x - before.x, after.z - before.z).toFixed(1)} m)`)
+// a flick glides on
+const g0 = await ev(() => { const c = window.__game.game.camera; return {x: c.x, z: c.z} })
+await touch([[[cx, cy], [cx - 160, cy]]], 4, 0)
+const gA = await ev(() => { const c = window.__game.game.camera; return {x: c.x, z: c.z} })
+await wait(700)
+const gB = await ev(() => { const c = window.__game.game.camera; return {x: c.x, z: c.z} })
+check(Math.hypot(gB.x - gA.x, gB.z - gA.z) > 1, `a flick glides on after the finger lifts (${Math.hypot(gA.x - g0.x, gA.z - g0.z).toFixed(1)} m dragged, ${Math.hypot(gB.x - gA.x, gB.z - gA.z).toFixed(1)} m glided)`)
+// the reset-view button: the default turn and zoom
+await page.locator('#gc-resetview').tap()
+await wait(1200)
+const rv = await cam()
+check(Math.abs(rv.d - 58) < 1 && Math.abs(((rv.yaw - Math.PI / 4) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)) < 0.01, `reset view: turn and zoom back (${rv.d.toFixed(1)} m, yaw ${rv.yaw.toFixed(2)})`)
+// the camera stays inside the map
+await ev(() => window.__game.game.camera.fling(-5000, -5000))
+await wait(1500)
+const edge = await ev(() => { const g = window.__game.game, c = g.camera; return {x: c.x, z: c.z, size: g.world.map.w * 2} })
+check(edge.x >= 0 && edge.z >= 0 && edge.x <= edge.size && edge.z <= edge.size, `a hard flick stops at the map's edge (${edge.x.toFixed(0)}, ${edge.z.toFixed(0)})`)
+
+// ── Cancelling a placement: the Cancel button, nothing paid
+await ev(() => { const g = window.__game, f = [...g.world.units.values()].find(u => u.owner === 0 && u.type === 'folk' && u.inside === undefined); g.input.select([f.id]); g.camera(f.x, f.z, 40) })
+await wait(500)
+const res0 = await ev(() => ({...window.__game.world.players[0].res}))
+check(await tapAct('Build (homes'), 'Build again')
+check(await tapAct('Homestead'), 'a Homestead to place')
+check(await page.locator('#gc-cancel').isVisible(), 'while placing: the Cancel button shows')
+await shot('placing')
+await page.locator('#gc-cancel').tap()
+await wait(300)
+check(await ev(() => !window.__game.input.placing) && !(await page.locator('#gc-cancel').isVisible()), 'Cancel ends the placement, and goes')
+check(JSON.stringify(await ev(() => ({...window.__game.world.players[0].res}))) === JSON.stringify(res0), 'nothing was paid')
+// placing on a phone: a tap shows it there, ✓ (or a second tap on it) places it
+check(await tapAct('Build (homes'), 'Build once more')
+check(await tapAct('Homestead'), 'a Homestead again')
+const houses0 = await ev(() => [...window.__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'house').length)
+const hspot = await ev(() => {
+    const g = window.__game, w = g.world, hall = [...w.buildings.values()].find(b => b.owner === 0 && b.type === 'hall')
+    for (let r = 5; r < 20; r++) for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (w.canPlace(0, 'house', hall.tx + dx, hall.tz + dz).ok) { const x = (hall.tx + dx + 1.5) * 2, z = (hall.tz + dz + 1.5) * 2; g.camera(x, z, 40); return [x, z] }
+    return null
+})
+await frames(); await wait(500)
+const hs = await ev(([x, z]) => window.__game.screenOf(x, window.__game.heightAt(x, z), z), hspot)
+await page.touchscreen.tap(hs[0], hs[1])
+await wait(400)
+check(await page.locator('#gc-confirm').isVisible() && await ev(() => !!window.__game.input.placing?.pending), 'a tap shows the Homestead there and a ✓ Place here')
+check(await ev(n => [...window.__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'house').length === n, houses0), 'nothing placed yet')
+await shot('confirm')
+await page.locator('#gc-confirm').tap()
+check(await page.waitForFunction(n => [...window.__game.world.buildings.values()].filter(b => b.owner === 0 && b.type === 'house').length > n, houses0, {timeout: 10000}).then(() => true, () => false), '✓ places it')
+
+// ── Labels and tips on touch: a word under each action, a held press shows its line and cost without acting
+const labels = await ev(() => [...document.querySelectorAll('#gc-actions .act .lbl')].map(l => ({t: l.textContent, shown: getComputedStyle(l).display !== 'none'})))
+check(labels.length > 2 && labels.every(l => l.shown && l.t.length > 0), `a word under each action (${labels.map(l => l.t).join(', ')})`)
+const stopBtn = await ev(() => { const i = window.__game.hud._actions.findIndex(a => a.label.startsWith('Stop')); const r = document.querySelector(`#gc-actions .act[data-i="${i}"]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })
+const orders0 = await ev(() => [...window.__game.input.selection].map(i => window.__game.world.units.get(i)?.order?.kind ?? 'none').join())
+await ev(([x, y]) => new Promise(r => {
+    const el = document.elementFromPoint(x, y)
+    const o = {pointerId: 40, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, button: 0}
+    el.dispatchEvent(new PointerEvent('pointerdown', o))
+    setTimeout(() => { el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: x, clientY: y})); r() }, 400)
+}), stopBtn)
+const tip = await ev(() => { const t = document.getElementById('gc-tip'); return {shown: t.style.display === 'block', text: t.textContent} })
+check(tip.shown && /Stop/.test(tip.text), `a held press shows the tip (${tip.text.slice(0, 60)})`)
+check(await ev(() => [...window.__game.input.selection].map(i => window.__game.world.units.get(i)?.order?.kind ?? 'none').join()) === orders0, 'and does not act')
+
+// ── Finding the Advance with nothing selected, as a new player would: the goal panel's glowing button
+await ev(() => window.__game.input.select([]))
+const statusBefore = await ev(() => { const st = window.__game.world.ageStatus(0); return st })
+await page.waitForFunction(() => document.querySelector('#gc-panel .goal'), null, {timeout: 8000}).catch(() => {})
+const goalText = await ev(() => document.querySelector('#gc-panel .goal')?.textContent ?? ('panel: ' + document.getElementById('gc-panel').innerHTML.slice(0, 200) + ' sel ' + window.__game.input.selection.size))
+log('  goal before:', goalText.replace(/\s+/g, ' ').slice(0, 160))
+check(/Next: the Kiln Age/.test(goalText) && (statusBefore.ready || /build a /.test(goalText) || /you have/.test(goalText)), 'the goal says what is missing (resources in numbers, buildings by name)')
+await ev(() => {
+    const g = window.__game, w = g.world, hall = [...w.buildings.values()].find(b => b.owner === 0 && b.type === 'hall')
+    w.players[0].res.food = 2000
+    let n = 0
+    for (const t of ['granary', 'lumber']) {
+        for (let r = 6; r < 40 && n < (t === 'granary' ? 1 : 2); r++) for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r]]) {
+            if (n >= (t === 'granary' ? 1 : 2)) break
+            if (w.canPlace(0, t, hall.tx + dx, hall.tz + dz, 0, true).ok && w.placeBuilding(0, t, hall.tx + dx, hall.tz + dz, 0, true)) n++
+        }
+    }
+})
+const ready = await page.waitForFunction(() => document.querySelector('#gc-panel .goal.advance.ready') && document.querySelector('#gc-top .age.ready'), null, {timeout: 15000}).then(() => true, () => false)
+check(ready, 'when it can start: a glowing "Advance to the Kiln Age" in the goal panel, and the age at the top glows')
+const hinted = await page.waitForFunction(() => [...document.querySelectorAll('#gc-notices .notice')].some(n => /advance to the Kiln Age/i.test(n.textContent)), null, {timeout: 15000}).then(() => true, () => false)
+check(hinted, 'a one-time hint says where the Advance is')
+await shot('advance')
+await page.locator('#gc-panel .goal.advance').tap()
+check(await page.waitForFunction(() => window.__game.world.ageStatus(0)?.queued, null, {timeout: 10000}).then(() => true, () => false), 'a tap on it starts the advance')
+
+// ── A save as a file: Download save, then Load save from file; the loaded match plays on exactly as the original
+await page.locator('#gc-top .menu').tap()
+await page.waitForSelector('#gc-menu [data-go="downloadSave"]', {timeout: 10000})
+const [download] = await Promise.all([page.waitForEvent('download', {timeout: 20000}), page.locator('#gc-menu [data-go="downloadSave"]').tap()])
+const file = `/tmp/mobile-${which}-save.json`
+await download.saveAs(file)
+const {readFileSync} = await import('node:fs')
+const saved = JSON.parse(readFileSync(file, 'utf8'))
+check(saved.kind === 'gablecrown-save' && saved.v === 1 && download.suggestedFilename().endsWith('.json'), `Download save gives ${download.suggestedFilename()} (${(readFileSync(file).length / 1024).toFixed(0)} kB)`)
+check(/Saved as/.test(await page.locator('#gc-menu-status').textContent()), 'and says where it went')
+// a wrong file is refused in words
+const {writeFileSync} = await import('node:fs')
+writeFileSync('/tmp/not-a-save.json', JSON.stringify({hello: 1}))
+await page.locator('#gc-menu [data-go="loadMenu"]').tap()
+let [chooser] = await Promise.all([page.waitForEvent('filechooser', {timeout: 10000}), page.locator('#gc-menu [data-go="loadFile"]').tap()])
+await chooser.setFiles('/tmp/not-a-save.json')
+await page.waitForFunction(() => /not a Gablecrown save/.test(document.getElementById('gc-menu-status')?.textContent ?? ''), null, {timeout: 10000}).catch(() => {})
+check(/not a Gablecrown save/.test(await page.locator('#gc-menu-status').textContent()), `a wrong file: "${(await page.locator('#gc-menu-status').textContent()).slice(0, 80)}"`)
+;[chooser] = await Promise.all([page.waitForEvent('filechooser', {timeout: 10000}), page.locator('#gc-menu [data-go="loadFile"]').tap()])
+await chooser.setFiles(file)
+await page.waitForFunction(t => window.__game?.ready && window.__game.world.tick >= t && document.getElementById('gc-menu').style.display === 'none', saved.tick, {timeout: 600000, polling: 500})
+await ev(() => window.__game.pause(true))
+const cur = await ev(() => window.__game.saveData())
+const strip = d => { const o = JSON.parse(JSON.stringify(d)); delete o.savedAt; delete o.kind; return o }
+// the file run on to where the loaded match is now must be it, and both run on two minutes must be alike
+const caught = await ev(([d, s]) => window.__game.runSave(d, s), [saved, (cur.tick - saved.tick) / 600])
+check(JSON.stringify(strip(caught)) === JSON.stringify(strip(cur)), `the loaded match is the saved one (${cur.tick - saved.tick} ticks on)`)
+const a2 = await ev(() => window.__game.runOn(2)), b2 = await ev(d => window.__game.runSave(d, 2), cur)
+check(JSON.stringify(strip(a2)) === JSON.stringify(strip(b2)), 'and plays on exactly as the original (two minutes, every unit and building alike)')
+await ev(() => window.__game.pause(false))
+
 log('errors', errors.slice(0, 10))
 log(failed ? `FAILED ${failed}` : 'ALL OK')
 await browser.close()

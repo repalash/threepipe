@@ -25,7 +25,13 @@
         }
         html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #1b2233; }
         #mcanvas { touch-action: none; display: block; }
-        body { user-select: none; -webkit-user-select: none; color: var(--ink); }
+        body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--ink); }
+        /* no page zoom in the game (a pinch or a double tap zoomed the whole page on a phone): no gestures on the page but
+           the game's own; a menu's card and the panel scroll up and down, the top bar sideways */
+        html, body, #gc-hud, #gc-hud button, #gc-menu, #gc-tutorial { touch-action: none; }
+        #gc-menu .card, #gc-panel, #gc-tutorial, #gc-controls { touch-action: pan-y; }
+        #gc-top { touch-action: pan-x; }
+        #gc-menu input, #gc-menu select { touch-action: manipulation; }
         svg { vertical-align: -0.15em; }
         button { font: inherit; color: inherit; cursor: pointer; }
 
@@ -101,7 +107,32 @@
         #gc-idle b { font-size: 15px; }
         #gc-boxbtn { position: absolute; left: 86px; bottom: 232px; font-size: 20px; padding: 6px 9px; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; display: none; }
         #gc-boxbtn.on { border-color: var(--accent); background: #fff6e2; }
-        @media (pointer: coarse) { #gc-boxbtn { display: block; } #gc-actions .act .k { display: none; } } #gc-idle.none { border-color: var(--edge); opacity: 0.7; }
+        #gc-resetview { position: absolute; left: 140px; bottom: 232px; font-size: 20px; padding: 6px 9px; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; display: none; }
+        /* while placing: Cancel, big, above the actions; with a selection on a touch screen: Deselect */
+        #gc-cancel, #gc-deselect { position: absolute; right: 12px; bottom: 232px; z-index: 6; display: none; align-items: center; gap: 6px; font-size: 22px; padding: 8px 14px;
+            background: var(--panel); border: 2px solid var(--bad); border-radius: 22px; color: var(--ink); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3); }
+        #gc-cancel b, #gc-deselect b { font-size: 15px; } #gc-deselect { border-color: var(--edge); }
+        #gc-confirm { position: absolute; right: 12px; bottom: 232px; z-index: 6; display: none; align-items: center; gap: 6px; font-size: 22px; padding: 8px 14px;
+            background: var(--panel); border: 2px solid var(--good); border-radius: 22px; color: var(--ink); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3); }
+        #gc-confirm b { font-size: 15px; }
+        /* the Advance when it can start: a glow that pulses (the goal panel's button, the age at the top, the hall's action) */
+        @keyframes gc-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 164, 52, 0.0), inset 0 0 0 2px #d8962c; } 50% { box-shadow: 0 0 0 6px rgba(232, 164, 52, 0.45), inset 0 0 0 2px #d8962c; } }
+        #gc-actions .act.ready, #gc-top .age.ready, #gc-panel .goal.ready { animation: gc-ready 1.4s ease-in-out infinite; background: #fff1cc; }
+        #gc-top .age { background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 6px; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 4px; }
+        #gc-panel .goal { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 1px dashed transparent; border-radius: 5px; padding: 3px 5px; margin: 3px 0; line-height: 1.35; }
+        #gc-panel .goal:hover { border-color: var(--edge); }
+        #gc-panel .goal .miss { color: var(--bad); white-space: nowrap; }
+        #gc-panel .goal.advance { display: flex; align-items: center; gap: 8px; border: 1.5px solid #d8962c; padding: 6px 10px; font-size: 15px; }
+        #gc-panel .goal.advance svg { font-size: 24px; } #gc-panel .goal.advance span { margin-left: auto; }
+        #gc-panel .goal .bar { display: block; height: 6px; margin-top: 4px; background: rgba(0, 0, 0, 0.12); border-radius: 3px; overflow: hidden; } #gc-panel .goal .bar i { display: block; height: 100%; background: var(--accent); }
+        #gc-actions .lbl { display: none; }
+        #gc-menu .status { min-height: 1.2em; font-size: 13px; color: var(--ink2); } #gc-menu .status.error { color: var(--bad); font-weight: 600; }
+        /* a touch screen: the box and reset-view buttons; under each action's icon its word */
+        @media (pointer: coarse) {
+            #gc-boxbtn, #gc-resetview { display: block; } #gc-actions .act .k { display: none; }
+            #gc-actions .act { flex-direction: column; gap: 1px; height: 56px !important; padding: 0; }
+            #gc-actions .act .ico { font-size: 26px; line-height: 1; } #gc-actions .lbl { display: block; font: 9px/1.05 system-ui, sans-serif; letter-spacing: -0.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; color: var(--ink2); }
+        } #gc-idle.none { border-color: var(--edge); opacity: 0.7; }
         #gc-notices { position: absolute; top: 64px; left: 12px; display: flex; flex-direction: column; gap: 5px; max-width: 420px; overflow: hidden; pointer-events: none; }
         #gc-notices .notice { pointer-events: auto; background: var(--panel); border-left: 4px solid var(--ink2); padding: 6px 12px; border-radius: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
             animation: gcIn .25s ease-out; transition: opacity .9s; }
@@ -187,10 +218,11 @@
             #gc-panel { order: -1; flex: 1 1 100%; max-width: none; min-height: 0; max-height: 96px; padding: 6px 10px; font-size: 12px; overflow-y: auto; }
             #gc-panel .big { font-size: 24px; } #gc-panel .hp.big { width: 90px; }
             #gc-mapbox, #gc-minimap { width: 108px; height: 108px; }
-            #gc-actions { flex: 1; width: auto; min-height: 0; grid-template-columns: repeat(auto-fill, 40px); gap: 5px; padding: 6px; }
-            #gc-actions .act { width: 40px; height: 40px; font-size: 20px; }
+            #gc-actions { flex: 1; width: auto; min-height: 0; grid-template-columns: repeat(auto-fill, 48px); gap: 4px; padding: 5px; }
+            #gc-actions .act { width: 48px; height: 48px; font-size: 24px; }
             #gc-top { left: 4px; right: 4px; transform: none; max-width: none; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; font-size: 11px; }
             #gc-idle, #gc-boxbtn { bottom: 236px; } #gc-controls-hint { bottom: 284px; }
+            #gc-cancel, #gc-deselect, #gc-confirm { font-size: 18px; padding: 6px 11px; } #gc-cancel b, #gc-deselect b, #gc-confirm b { font-size: 13px; }
             #gc-tutorial { left: 8px; right: 8px; width: auto; top: 46px; padding: 8px 10px; font-size: 13px; max-height: 38vh; overflow-y: auto; }
             #gc-tutorial .head b { font-size: 14px; }
             #gc-controls { font-size: 12px; max-height: 80vh; overflow-y: auto; }

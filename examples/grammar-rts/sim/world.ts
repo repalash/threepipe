@@ -271,6 +271,26 @@ export type Command =
 export interface PlaceCheck {ok: boolean, reason?: string, tiles?: [number, number, number, number]}
 
 /** A drawn item's check: whether it can go there, why not, what it costs; a house's rectangle (tx, tz, w, h) */
+/** World.ageStatus: the way to the next age */
+export interface AgeStatus {
+    next: number
+    tech: TechId
+    cost: Cost
+    /** the resources short of the cost */
+    short: {res: Res, need: number, have: number}[]
+    have: number
+    need: number
+    /** the counting types standing, and those not */
+    types: BuildingType[]
+    missing: BuildingType[]
+    /** the hall that leads the way (the one researching it, else the least busy) */
+    hall?: number
+    queued: boolean
+    /** how far, when queued (0..1) */
+    progress: number
+    ready: boolean
+}
+
 export interface DrawCheck {ok: boolean, reason?: string, cost: Cost, tiles: number, rect?: [number, number, number, number]}
 
 /** The drawn lots' sizes, in tiles: a field's area and the side of its bounds (its grammar's 9–24 m), a house's rectangle */
@@ -911,8 +931,13 @@ export class World {
             const b = this.buildings.get(c.building)
             if (!b || b.owner !== c.p) break
             if (c.index < 0) {
-                // a foundation: cancelled, three quarters paid back
-                if (!b.done) { this._pay(c.p, scaleCost(this.costOf(c.p, b.type), 0.75 * (1 - b.progress)), -1); this._removeBuilding(b, false) }
+                // a foundation: cancelled; all paid back before work began (a placement taken back), three quarters
+                // of what is left to build after
+                if (!b.done) {
+                    const paid = b.paid ?? this.costOf(c.p, b.type)
+                    this._pay(c.p, b.progress <= 0 ? paid : scaleCost(paid, 0.75 * (1 - b.progress)), -1)
+                    this._removeBuilding(b, false)
+                }
                 break
             }
             const job = b.queue[c.index]
@@ -989,6 +1014,32 @@ export class World {
         } else if (t.age > pl.age) return false
         if (t.needs && !pl.techs[t.needs]) return false
         return this.canAfford(p, t.cost)
+    }
+
+    /**
+     * Where a player stands on the way to the next age: its cost and what of it is short, the buildings that count
+     * (have / need, the types not standing yet), the hall that leads the way, whether it is under way (queued) and
+     * whether it can start now (ready). null at the last age
+     */
+    ageStatus(p: number): AgeStatus | null {
+        const pl = this.players[p]
+        if (pl.age >= AGES.length - 1) return null
+        const next = pl.age + 1, id = ('age' + next) as TechId, cost = AGES[next].cost
+        const prog = this.ageProgress(p)
+        const counting = (Object.keys(BUILDINGS) as BuildingType[]).filter(t => BUILDINGS[t].counts && BUILDINGS[t].age === pl.age)
+        const short = RESOURCES.filter(r => (cost[r] ?? 0) > pl.res[r]).map(r => ({res: r, need: cost[r]!, have: Math.floor(pl.res[r])}))
+        let hall: Building | undefined, queued: Building | undefined
+        for (const b of this.buildings.values()) {
+            if (b.owner !== p || b.type !== 'hall' || !b.done) continue
+            if (b.queue.some(j => j.id === id)) queued = b
+            if (!hall || b.queue.length < hall.queue.length) hall = b
+        }
+        const job = queued?.queue.find(j => j.id === id)
+        return {
+            next, tech: id, cost, short, have: prog.have, need: AGES[next].needs, types: prog.types, missing: counting.filter(t => !prog.types.includes(t)),
+            hall: (queued ?? hall)?.id, queued: !!queued, progress: job ? job.t / job.total : 0,
+            ready: !queued && !!hall && this.canResearch(p, hall, id),
+        }
     }
 
     /** The buildings that count for advancing: the distinct types of the current age the player has standing */

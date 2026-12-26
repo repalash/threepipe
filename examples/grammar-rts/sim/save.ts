@@ -94,3 +94,52 @@ export function loadWorld(d: SaveData): World {
     w.updateVision()
     return w
 }
+
+// ── A save as a file (the pause menu's and the title's Download and Load from file: a page served sandboxed keeps its
+// slots in memory only)
+
+/** What a save file says it is (beside the slot's data) */
+export const SAVE_FILE_KIND = 'gablecrown-save'
+
+/** A save as a file's text: the slot's data, marked as Gablecrown's */
+export function saveFileText(d: SaveData): string {
+    return JSON.stringify({kind: SAVE_FILE_KIND, ...d})
+}
+
+/** A file name for a save: the player, the age and the game time */
+export function saveFileName(d: SaveData): string {
+    const me = d.players.find(p => !p.ai), t = Math.floor(d.tick / 10)
+    const name = (me?.name ?? 'save').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'save'
+    return `gablecrown-${name}-${Math.floor(t / 60)}m${String(t % 60).padStart(2, '0')}s.json`
+}
+
+/**
+ * A file's text read as a save: the data, or why it is not one this game can load (not JSON, another program's file, a
+ * save of another version, a part missing), in words for the player
+ */
+export function readSaveFile(text: string): {ok: true, data: SaveData} | {ok: false, why: string} {
+    let o: any
+    try {
+        o = JSON.parse(text)
+    } catch {
+        return {ok: false, why: 'This file is not a Gablecrown save (it is not JSON).'}
+    }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {ok: false, why: 'This file is not a Gablecrown save.'}
+    if (o.kind !== undefined && o.kind !== SAVE_FILE_KIND) return {ok: false, why: `This file is not a Gablecrown save (it says "${String(o.kind).slice(0, 40)}").`}
+    if (typeof o.v !== 'number') return {ok: false, why: 'This file is not a Gablecrown save (no version in it).'}
+    if (o.v !== SAVE_VERSION) return {ok: false, why: `This save is from ${o.v > SAVE_VERSION ? 'a newer' : 'an older'} version of Gablecrown (save version ${o.v}; this game reads version ${SAVE_VERSION}).`}
+    const arrays = ['flattens', 'players', 'nodes', 'buildings', 'units', 'projectiles', 'ais'] as const
+    const lacking = [
+        ...!o.options || typeof o.options !== 'object' || !Array.isArray(o.options.players) || typeof o.options.seed !== 'number' ? ['options'] : [],
+        ...['tick', 'rng', 'nextId'].filter(k => typeof o[k] !== 'number'),
+        ...arrays.filter(k => !Array.isArray(o[k])),
+    ]
+    if (lacking.length) return {ok: false, why: `This save is damaged or incomplete (missing: ${lacking.join(', ')}).`}
+    // (the players as the options name them, and the outlaws' after them)
+    if (o.players.length < o.options.players.length || o.players.some((p: any) => !p || !Array.isArray(p.explored) || !p.res || typeof p.res !== 'object')) {
+        return {ok: false, why: 'This save is damaged (its players do not read).'}
+    }
+    const {kind, ...data} = o
+    void kind
+    return {ok: true, data: data as SaveData}
+}
