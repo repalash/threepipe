@@ -95,6 +95,7 @@ nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
 .search input:focus-visible { outline: none }
 .search kbd { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--kbd) }
 .github { fill: currentColor }
+@media (pointer: coarse) { .github, .theme { display: grid; place-items: center; min-width: 40px; min-height: 40px } }
 .theme { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 -6px; border-radius: 6px }
 .theme:hover { background: var(--luminosity-hover) }
 
