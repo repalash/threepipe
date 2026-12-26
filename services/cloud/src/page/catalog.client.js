@@ -489,16 +489,23 @@ const cardsSeen = new Set(), inView = new Map()
 function cardSeen(node) {
     cardObserver.unobserve(node); inView.delete(node)
     const asset = node.dataset.a
-    if (!node.isConnected || document.hidden || cardsSeen.has(asset)) return
+    if (!node.isConnected || cardsSeen.has(asset)) return
     cardsSeen.add(asset)
     report('seen', asset, {place: listPlace(), list: listId, position: [...node.parentElement.children].indexOf(node)})
 }
+/** Starts a card's second; in a hidden tab it only waits */
+function timeCard(node) {
+    clearTimeout(inView.get(node))
+    inView.set(node, document.hidden ? 0 : setTimeout(cardSeen, 1000, node))
+}
 const cardObserver = new IntersectionObserver(entries => {
     for (const {target, isIntersecting} of entries) {
-        clearTimeout(inView.get(target)); inView.delete(target)
-        if (isIntersecting) inView.set(target, setTimeout(cardSeen, 1000, target))
+        if (isIntersecting) timeCard(target)
+        else { clearTimeout(inView.get(target)); inView.delete(target) }
     }
 }, {threshold: 0.5})
+// a tab left stops the seconds of the cards in view, and starts them again when it is back
+document.addEventListener('visibilitychange', () => { for (const node of [...inView.keys()]) timeCard(node) })
 const listPlace = () => S.q ? 'search' : browsing() ? 'list' : 'home'
 /** Starts a new list: its cards can be seen again */
 function newList() {
