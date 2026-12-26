@@ -137,4 +137,16 @@ describe('ShadowMapBaker shadowCatcher', () => {
         b.alphaVignette = false
         expect(extend(b)).not.toContain('weight = pow(weight, 1.5)')
     })
+
+    it('in map mode the shadow darkens the colour, and only the catcher makes the rest transparent', () => {
+        const b = baker()
+        ;(b as any).groundMapMode = 'map'
+        const on = extend(b)
+        expect(on).toContain('diffuseColor.rgb *= groundShadow;')
+        expect(on).toContain('diffuseColor.a *= max(0., 1.-groundShadow) * transitionOpacity;')
+        b.shadowCatcher = false
+        const off = extend(b)
+        expect(off).toContain('diffuseColor.rgb *= groundShadow;')
+        expect(off).not.toContain('diffuseColor.a *=')
+    })
 })

@@ -333,7 +333,8 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
             {
                 label: 'Shadow Catcher',
                 type: 'checkbox',
-                hidden: ()=> !this._shadowBaker || !this._material || (this._material.transmission || 0) < 0.0001 && !this._material.transparent,
+                // alphaMap mode: the shadow is the alpha, always a catcher
+                hidden: ()=> !this._shadowBaker || this._shadowBaker.groundMapMode === 'alphaMap' || !this._material || (this._material.transmission || 0) < 0.0001 && !this._material.transparent,
                 property: ()=>[this._shadowBaker, 'shadowCatcher'],
                 limitedUi: true,
             },

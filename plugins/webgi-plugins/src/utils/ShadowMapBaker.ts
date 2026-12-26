@@ -177,6 +177,8 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
      * Shadow catcher: on a transparent (or transmissive) ground, the parts without a shadow become transparent, so only
      * the shadow shows over the page. Set to `false` to keep the material's opacity everywhere: the baked shadow then
      * only darkens the ground, and its reflections stay visible outside the shadow.
+     * For the `aoMap` and `map` {@link groundMapMode}s. In `alphaMap` mode the shadow is the ground's alpha, so it is
+     * always a shadow catcher.
      * See also `AdvancedGroundPlugin.edgeFade` to fade such a ground out at its edges.
      */
     @serialize()
@@ -469,7 +471,8 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
                 shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <map_fragment>',
                     shaderReplaceString(ShaderChunk.map_fragment,
                         'diffuseColor *= sampledDiffuseColor',
-                        'float groundShadow = mix(1., unpackRGBAToDepth(sampledDiffuseColor), transitionOpacity); diffuseColor.rgb *= groundShadow; diffuseColor.a *= max(0., 1.-groundShadow) * transitionOpacity;'
+                        'float groundShadow = mix(1., unpackRGBAToDepth(sampledDiffuseColor), transitionOpacity); diffuseColor.rgb *= groundShadow;'
+                        + (this.shadowCatcher ? ' diffuseColor.a *= max(0., 1.-groundShadow) * transitionOpacity;' : '')
                     ))
                 // material.materialObject.transparent = false
 

@@ -254,6 +254,8 @@ ground.shadowBaker.shadowCatcher = true  // Only the shadow shows (default)
 ground.shadowBaker.shadowCatcher = false // The whole ground keeps its opacity
 ```
 
+It applies to the `aoMap` (default) and `map` shadow map modes. In `alphaMap` mode the shadow is the ground's alpha, so that mode is always a shadow catcher.
+
 ### Edge Fade
 
 Fade a transparent ground out towards its edges, with or without baked shadows. The start and the end are distances from the centre as a fraction of half the ground's size (1 is the middle of an edge, 1.41 a corner):
