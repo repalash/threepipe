@@ -2,7 +2,15 @@ import {AnyOptions, IEventDispatcher} from 'ts-browser-helpers'
 import {IObject3D} from '../core'
 import {GLTFExporter2Options} from './export/GLTFExporter2'
 
-export type BlobExt = Blob&{ext:string, __buffer?: ArrayBufferLike}
+export type BlobExt = Blob&{
+    ext:string
+    __buffer?: ArrayBufferLike
+    /**
+     * Set when a compressed export (`compress: true`, `GLTFDracoExportPlugin`) could not be compressed, e.g. a mesh too
+     * large for the Draco encoder: the blob is then the uncompressed file, and this is the error message.
+     */
+    compressionError?: string
+}
 
 export interface IExportWriter {
     // parse(obj: any, options: AnyOptions): any;
@@ -25,6 +33,12 @@ export type ExportFileOptions = {
      * @default true
      */
     viewerConfig?: boolean,
+    /**
+     * Ask before the export of a model that may need more memory than the browser allows
+     * ({@link AssetExporter.memoryBudget}, {@link AssetExporter.confirmLargeExport}). `false` skips the check.
+     * @default true
+     */
+    memoryCheck?: boolean,
 
     [key: string]: any
 } & GLTFExporter2Options

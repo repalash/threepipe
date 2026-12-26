@@ -125,6 +125,7 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
 
         this.importer = new AssetImporter(!!viewer.getPlugin('debug'), cacheOptions)
         this.exporter = new AssetExporter()
+        this.exporter.confirmLargeExport = async(message) => !!await viewer.dialog.confirm(message)
         this.materials = new MaterialManager()
         this.viewer = viewer
         this.viewer.scene.addEventListener('addSceneObject', this._sceneUpdated)

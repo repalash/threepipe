@@ -10,6 +10,11 @@ All notable changes to this plugin will be documented in this file.
 
 - `GLTFDracoExportPlugin` keeps the material extensions of `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin` of `@threepipe/webgi-plugins` (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`)
 
+### Fixed
+
+- `GLTFDracoExporter`: the processors (the encryption, `encrypt: true`) run once, on the file that is returned. They also ran on the uncompressed file before it was compressed, so an encrypted Draco export took the time of both and the encryption limit applied to the uncompressed size. The uncompressed copy (`__uncompressed` on the blob) is no longer made
+- `GLTFDracoExporter`: a compression that fails returns the uncompressed file as before, now with `blob.compressionError`, and the next export loads a new encoder (`DRACOLoader2.resetEncoder()`): an encoder that aborted (e.g. out of memory) made every later export of the page uncompressed, without an error
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

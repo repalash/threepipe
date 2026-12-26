@@ -1,6 +1,7 @@
 import {serialize} from 'ts-browser-helpers'
 import {BlobExt, ExportFileOptions} from '../../assetmanager'
-import {AViewerPluginSync, ThreeViewer} from '../../viewer'
+import {AViewerPluginSync, ISerializedConfig, ThreeViewer} from '../../viewer'
+import {SerializationMetaType} from '../../utils'
 import {UiObjectConfig} from 'uiconfig.js'
 import {PickingPlugin} from '../interaction/PickingPlugin'
 
@@ -63,6 +64,17 @@ export class AssetExporterPlugin extends AViewerPluginSync {
         encryptKey: '',
         ignoreInvalidMorphTargetTracks: true,
         ignoreEmptyTextures: true,
+    }
+
+    /**
+     * The plugin's settings, without the encryption password (`exportOptions.encryptKey`): the settings are saved in the
+     * viewer config of every exported file, an unencrypted one too, and in presets.
+     * @param meta - see {@link AViewerPluginSync.toJSON}
+     */
+    toJSON(meta?: SerializationMetaType): ISerializedConfig {
+        const data = super.toJSON(meta) as ISerializedConfig&{exportOptions?: ExportAssetOptions}
+        if (data.exportOptions?.encryptKey) data.exportOptions = {...data.exportOptions, encryptKey: ''}
+        return data
     }
 
     async exportScene(options?: ExportAssetOptions): Promise<BlobExt | undefined> {

@@ -88,6 +88,16 @@ To export fbx files, `@threepipe/plugin-assimpjs` plugin can be used. Check out 
 
 :::
 
+### Large exports on iPhone and iPad
+
+Safari on an iPhone or an iPad reloads the page, with no error to catch, when the page needs more memory than it allows (about 1.5 to 2 GB, depending on the device). An export holds several copies of the scene at once: before the export of a model, `AssetExporter` estimates the memory it needs ([`estimateExportMemory`](https://threepipe.org/docs/functions/estimateExportMemory.html): the geometry and textures, about 3 times for a GLB, 5 times with Draco compression, once more with encryption). Over `memoryBudget` (1 GB on iOS, no limit elsewhere) it asks the user with `viewer.dialog.confirm` whether to go on; when they say no, nothing is exported (`undefined`).
+
+```typescript
+viewer.assetManager.exporter.memoryBudget = 1.5e9 // bytes; Infinity turns the check off
+viewer.assetManager.exporter.confirmLargeExport = async(message) => myDialog.ask(message) // your own dialog
+await viewer.exportScene({memoryCheck: false}) // no check for this export
+```
+
 ## Exporting Materials
 
 Export a material
