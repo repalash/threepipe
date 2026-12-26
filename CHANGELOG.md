@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `IMaterial.dispose(force?)` is now forwarded by all core material classes and `FSShadowMaterial`, so `userData.disposeOnIdle = false` is honored when disposing with `force: false` (e.g. shadow map bake materials no longer recompile every frame).
+
 ### Added
 
 - `UndoManagerPlugin.busyToast`: while an undo or redo step is still running after `busyToastDelay` ms (300), like a step that loads a file, a toast in the viewer's container says "Undoing…" or "Redoing…" ("Working…" for a step that `undoManager.execute()` runs), with how many more steps wait after it, and goes away when they are done. Steps that are done at once never show it. The toast has `source: 'UndoManagerPlugin'`, for an app that wraps `toast` to change or hide it. The text of the toast changes in place as the count goes down (`IDialogToast.update`); a toast without `update` is closed and shown again. Needs `ts-browser-helpers` 0.26.0 (the dependency is now `>=0.26.0`), with `JSUndoManager.pending` and a toast that can be closed and updated. threepipe exports the types `JSUndoManagerChangeEvent` (the event of the undo manager's change listeners) and `IDialogToast` (the toast that `toast()` returns). New example `undo-manager-plugin`: the undo stack, `pending`, `settled()`, the busy toast and every event while slow and fast steps are undone and redone; the docs of `UndoManagerPlugin` have a section on slow steps and the toast
