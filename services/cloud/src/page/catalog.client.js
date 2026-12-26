@@ -1001,6 +1001,23 @@ async function resetViewer(v, base) {
     cam.setDirty()
     v.setDirty()
 }
+/**
+ * viewer.load for the open asset (token): imported first, added to the scene only while it is still the open one. The
+ * viewer is reused, so a download of an asset closed meanwhile must not add its model to the next one's scene
+ */
+async function loadFor(token, url, options) {
+    const v = viewer, imported = await v.import(url, options)
+    if (token !== stageToken || v !== viewer) return undefined
+    return v.assetManager.loadImported(imported, options)
+}
+/** viewer.setEnvironmentMap for the open asset: the map is set only while it is still the open one (see loadFor) */
+async function environmentFor(token, url, {setBackground = false, ...options} = {}) {
+    const v = viewer, map = await v.import(url, options)
+    if (token !== stageToken || v !== viewer) return null
+    v.scene.environment = map || null
+    if (setBackground) v.scene.background = v.scene.environment
+    return v.scene.environment
+}
 /** Takes the viewer off the closed stage, cleared and paused, for the next asset */
 function parkViewer() {
     if (!viewer) return
@@ -1025,14 +1042,14 @@ async function startModel(a, token) {
     const env = a.m?.environment
     if (env && /^[\w.-]+\.(hdr|exr)$/i.test(env.file || '') && /^https:\/\//.test(a.url)) {
         const background = env.background !== false
-        await viewer.setEnvironmentMap(new URL(env.file, a.url).href, {setBackground: background})
+        await environmentFor(token, new URL(env.file, a.url).href, {setBackground: background})
         // another asset opened while the HDR loaded: \`viewer\` is its viewer now, leave its light alone
         if (token !== stageToken) return
         // the intensity scales the light; the background is the image as captured (scaled too, a sky turns white)
         viewer.scene.environmentIntensity = +env.intensity > 0 ? +env.intensity : 1
         const tonemap = background && viewer.getPlugin(T.TonemapPlugin)
         if (tonemap) tonemap.tonemapBackground = true
-    } else await viewer.setEnvironmentMap(STUDIO)
+    } else await environmentFor(token, STUDIO)
     if (token !== stageToken) return
     if (a.gen && T.RuntimeGeneratorPlugin) {
         // only the files pinned in the catalog run: each one hashed before the module is imported
@@ -1052,7 +1069,7 @@ async function startModel(a, token) {
         // only the folder of this module, whose files were just checked against their hashes
         plugin.trustedUrls = [new URL('./', a.gen.url).href]
         plugin.provided['@threepipe/webgi-plugins'] = webgi
-        const root = await v.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed, ...a.gen.params ? {params: a.gen.params} : {}})
+        const root = await loadFor(token, a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed, ...a.gen.params ? {params: a.gen.params} : {}})
         if (token !== stageToken) return
         if (!root) throw new Error('the generator did not load')
         const module = await plugin.module(a.gen.url)
@@ -1070,7 +1087,8 @@ async function startModel(a, token) {
     // the still's view (scripts/sample-assets render page): a saved file loads as it was saved, its camera set by the
     // file; any other view is in the file's coordinates, after centering and scaling
     const view = a.m.views && a.m.views[0] || null, saved = !!view?.saved
-    const model = await viewer.load(a.url, {...saved ? {} : {autoCenter: true, autoScale: true}, fileExtension: a.loadAs})
+    const model = await loadFor(token, a.url, {...saved ? {} : {autoCenter: true, autoScale: true}, fileExtension: a.loadAs})
+    if (token !== stageToken) return
     if (!model) throw new Error('the file did not load')
     if (token !== stageToken) return
     // not awaited: the promise ends with the clips, and they loop
@@ -1115,9 +1133,10 @@ function homeOf(cam) {
 }
 /** The material viewer: the material on the shader ball, in the studio of the stills */
 async function startMaterial(a, token) {
-    await viewer.setEnvironmentMap(STUDIO)
+    await environmentFor(token, STUDIO)
     if (token !== stageToken) return
-    const loaded = await viewer.load(a.url, {fileExtension: a.loadAs})
+    const loaded = await loadFor(token, a.url, {fileExtension: a.loadAs})
+    if (token !== stageToken) return
     const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
     if (!material?.isMaterial) throw new Error('the material did not load')
     if (token !== stageToken) return
@@ -1129,7 +1148,7 @@ async function startMaterial(a, token) {
 /** The environment viewer: the map lights two balls and stands behind them, as in the still */
 async function startEnvironment(a, token) {
     const T = tp
-    const env = await viewer.setEnvironmentMap(a.url, {setBackground: true, fileExtension: a.loadAs})
+    const env = await environmentFor(token, a.url, {setBackground: true, fileExtension: a.loadAs})
     if (token !== stageToken) return
     if (!env) throw new Error('the environment did not load')
     const tonemap = viewer.getPlugin(T.TonemapPlugin)
@@ -1149,7 +1168,7 @@ async function startEnvironment(a, token) {
  */
 let anim = null
 async function startAnimation(a, token) {
-    await viewer.setEnvironmentMap(STUDIO)
+    await environmentFor(token, STUDIO)
     if (token !== stageToken) return
     const [models, loaded] = await Promise.all([a.models ??= modelsForRig(a), viewer.import(a.url, {fileExtension: a.loadAs})])
     if (token !== stageToken) return
@@ -1565,7 +1584,7 @@ async function showShape(shape, token) {
     const T = tp, m = mat.material
     if (!mat.ball) {
         // the ball centred and scaled alone: its studio sweep is set aside meanwhile, then put back under it
-        const ball = await viewer.load(BALL)
+        const ball = await loadFor(token, BALL)
         if (token !== stageToken || !viewer) return
         if (!ball) throw new Error('the shader ball did not load')
         const sweep = studio.findSweep(ball), parent = sweep?.parent
@@ -1812,7 +1831,7 @@ document.addEventListener('click', e => {
         // the lighting chosen last wins: an earlier choice still downloading is not applied when it arrives (load does not
         // set it: only the check below does)
         const v = viewer, request = ++lightRequest, token = stageToken
-        v.load(light[2], {autoSetEnvironment: false}).then(env => {
+        v.import(light[2]).then(env => {
             // the viewer is reused: an asset opened meanwhile has its own light
             if (request !== lightRequest || token !== stageToken || v !== viewer || !env) return
             v.scene.environment = env
