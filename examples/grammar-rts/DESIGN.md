@@ -2,6 +2,53 @@
 
 ## Status
 
+## State and next steps (2026-12-26, for whoever continues)
+
+**Branch and worktree**: feat/grammar-rts in /Users/palash/Projects/threepipe/.claude/worktrees/grammar-rts (not
+pushed). feat/grammar-world (worktree grammar-world) holds examples/grammar-draw and the grammar engine; it is merged
+into feat/grammar-rts (last merge 6785886b2); grammar engine changes made on feat/grammar-rts since then
+(pieces-roof.ts thatch `binding`, model-grammar.ts material fallback) are on feat/grammar-rts only.
+
+**How to check** (npm scripts only; static server: `npm run test:e2e:serve -- -p 9231`, kill its node process after):
+- `npm run build:generators`, `npm run build-examples`, `npm run lint`,
+  `npm run test:unit -- tests/unit/grammar-rts tests/unit/grammar tests/unit/grammar-draw` (830 pass),
+  `TEST_PORT=9241 npm run test:e2e -- --grep "grammar-rts"` (5 tests; software GL is slow: --workers 2).
+- examples/grammar-rts/tools: `tutorial.mjs`, `smoke.mjs` (desktop, BASE=http://127.0.0.1:9231/),
+  `mobile.mjs webkit|chromium` (49 phone checks), `save-out.mjs webkit|chromium` (sandboxed save paths),
+  `cloud-saves.mjs` (live teenyapp service), `visual.mjs [out]` (GPU: the Mac browser at ~/.aibox/host/browser.url,
+  client /tmp/pw/node_modules/playwright 1.64; the game reached as http://9231.threepipe.aibox.localhost/; env
+  FRAMES, MINUTES, BURSTS; writes results.json, shots, a contact sheet), `clips.mjs` (GPU mp4s). One GPU client at a
+  time; keep `FRAMES` ≤ 24 (big read-backs closed the browser once).
+- Budgets to keep: still-scene flicker 0 (visual.mjs), 58-60 fps on the M4 Pro, ~270-340 draw calls, ~4.6-4.7 M
+  triangles in a two-minute town; phones: light trees below high quality, textures capped at 1024, no SSAO default.
+
+**Done** (passes 1-9 above): the game, tutorial, touch scheme, saves (slots, file, code, cloud on teenyapp.com
+"gablecrown": claim before 2026-12-27 08:57 UTC via ~/.config/teenyapp/gablecrown.json; backend source in cloud/),
+flicker fix, waterfront light and haze, European trees, card bushes, painterly fog edge, water, skinned horse crowd
+(view/crowd.ts), Kenney siege engines, bound thatch and deeper reveals.
+
+**Next, in this order** (approved by the coordinator):
+1. **Houses on the cottage grammar.** generators/grammars/cottage.cga/.json (same engine) and Palash's improved
+   version (MIT, data only, do not run): /tmp/dl/meadow/cm-source.zip → work/cottage.cga, pieces.json, variants.json,
+   details.js, garden.js, materials.js. Make rts-house (and the Hearth/Kiln homestead variants) a thin wrapper:
+   the game's params (Age, Level, Wealth, Wear, Culture, Stone, Grass, width/depth from the tile footprint, a drawn
+   lot's `footprint`) mapped onto the cottage's; keep the game's hooks: an owner-colour banner (material named
+   `Banner`, ≥ 1 × 0.6 m), `SmokeCap` on the chimney, `Glass` for night windows, nothing outside the lot but ≤ 0.5 m
+   overhang (tests/unit/grammar-rts/grammars-civic.test.ts checks these), construction by the view's height reveal,
+   damage through Wear. Keep plaster-and-timber walls, a saddle-rolled ridge, a brick chimney, a fenced garden with
+   path, well and shrubs (the palisade only where defence matters). Then the side-by-side again
+   (/tmp/compare.cjs pattern: the cottage editor https://files.threepipe.org/s/cottage-meadow-01/ and the game at
+   its closest camera: RtsCamera.minDistance 16).
+2. **People** from the Meadow port's figures (port-life.js: lofted period clothes, knees, elbows) through the skinned
+   crowd technique (view/crowd.ts: bake clips into the bone texture; one draw per figure type); Kenney figures stay
+   the fallback.
+3. **Siege engines as rts grammars** (planks, logs, frame, post pieces; catalog rough_wood, an iron, a rope
+   material), posed by the code in units.ts `_drawEngine` (wheels, ram, arm by node names).
+4. **Ground cover** (flowers, stones as meadow card kinds; mud and wear by paths and lots in the terrain splat),
+   **tree LODs** (treegen lod0/1/2 by distance per chunk) and **wind** (a sway extension like meadow.ts's).
+- Open smaller items: deer stay procedural (no animated catalog deer); the waterfront's planar mirror not ported;
+  an intermittent WebKit miss of the one-finger field draw (mobile.mjs logs its state when it happens).
+
 **Pass 9 (bushes, the fog's edge, water, the skinned horse, siege engines)** — 2026-12-26
 
 - **Bushes**: the grammars' round leaf crowns (yard shrubs, garden bushes, small trees: materials `Leaves*`) are
