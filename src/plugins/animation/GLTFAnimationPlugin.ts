@@ -636,20 +636,33 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         if (!this._viewer || !object) return
         const animation = this._animations.find(a => a.object === object)
         if (!animation) return
+        this._removeAnimation(animation)
+    }
 
+    /**
+     * Drops the entry of an object that is removed or has no clips anymore: stops its actions, frees them and their
+     * bindings in its mixer, and updates the duration (without playing again).
+     */
+    private _removeAnimation(animation: IObjectAnimation) {
         animation.mixer.stopAllAction()
+        animation.mixer.uncacheRoot(animation.mixer.getRoot())
 
         this._animations.splice(this._animations.indexOf(animation), 1)
+        this._onPropertyChange(false)
+        this.uiConfig?.uiRefresh?.(true, 'postFrame')
         this.dispatchEvent({type: 'removeAnimation', animation})
-
     }
 
     private _refreshAnimations(obj: IObject3D, root: IObject3D) {
         if (!this._viewer) return false
         const clips: AnimationClip[] = obj.animations
-        if (clips.length < 1) return false
-
         const known = this._animations.find(a => a.object === obj)
+        if (clips.length < 1) {
+            // its clips were cleared (the model root's, when the scene is cleared): its old actions go too
+            if (known) this._removeAnimation(known)
+            return false
+        }
+
         // every scene update (an object move too) comes here: nothing to do when the clips did not change
         if (known && known.clips.length === clips.length && known.clips.every((c, i) => c === clips[i])) return false
         const animation = known || {
@@ -722,7 +735,8 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
     }
 
     private _onPropertyChange(replay = true): void {
-        this._animationDuration = Math.max(...this._animations.map(({duration})=>duration)) * (this.loopAnimations ? this.loopRepetitions : 1)
+        this._animationDuration = this._animations.length ?
+            Math.max(...this._animations.map(({duration})=>duration)) * (this.loopAnimations ? this.loopRepetitions : 1) : 0
         if (this._animationState === 'playing' && replay !== false) {
             this.playAnimation()
         }

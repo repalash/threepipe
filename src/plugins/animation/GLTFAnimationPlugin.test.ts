@@ -49,6 +49,79 @@ describe('GLTFAnimationPlugin scene update', () => {
     })
 })
 
+describe('GLTFAnimationPlugin cleared clips', () => {
+    test('clearing the model root\'s clips drops its entry, its actions and their bindings', () => {
+        const root = new Object3D()
+        root.animations = [clip('a'), clip('b')]
+        const plugin = new GLTFAnimationPlugin() as any
+        plugin._viewer = fakeViewer(root)
+        const removed: any[] = []
+        plugin.addEventListener('removeAnimation', (e: any) => removed.push(e.animation))
+
+        plugin._sceneUpdate({})
+        const old = plugin.animations[0]
+        old.actions.forEach((a: any) => a.play()) // binds the tracks to the objects
+        expect(old.mixer.stats.actions.total).toBe(2)
+        expect(old.mixer.stats.bindings.total).toBe(1)
+        expect(plugin.animationDuration).toBe(Infinity) // loops for ever by default
+
+        // a viewer reused for the next scene: the scene is cleared, and the root's clips with it
+        root.animations = []
+        plugin._sceneUpdate({})
+        expect(plugin.animations).toEqual([])
+        expect(removed).toEqual([old])
+        expect(old.mixer.stats.actions.total).toBe(0)
+        expect(old.mixer.stats.bindings.total).toBe(0)
+        expect(plugin.animationDuration).toBe(0)
+
+        // more updates of the empty scene do nothing
+        plugin._sceneUpdate({})
+        expect(removed.length).toBe(1)
+
+        // the next scene's clips get a new entry, without the old actions
+        root.animations = [clip('c')]
+        plugin._sceneUpdate({})
+        expect(plugin.animations.length).toBe(1)
+        expect(plugin.animations[0]).not.toBe(old)
+        expect(plugin.animations[0].actions.map((a: any) => a.getClip().name)).toEqual(['c'])
+    })
+
+    test('a removed object\'s entry is dropped the same way, and the duration follows', () => {
+        const plugin = new GLTFAnimationPlugin() as any
+        plugin._viewer = fakeViewer(new Object3D())
+        const a = new Object3D(), b = new Object3D()
+        a.animations = [clip('a')]
+        b.animations = [new AnimationClip('b', 3, [new NumberKeyframeTrack('.position[x]', [0, 3], [0, 1])])]
+        plugin.loopAnimations = false
+        plugin._objectAdd({object: a})
+        plugin._objectAdd({object: b})
+        expect(plugin.animationDuration).toBe(3)
+        const entry = plugin.animations[1]
+        entry.actions[0].play()
+        plugin._objectRemove({object: b})
+        expect(plugin.animations.map((x: any) => x.object)).toEqual([a])
+        expect(entry.mixer.stats.actions.total).toBe(0)
+        expect(plugin.animationDuration).toBe(1)
+    })
+
+    test('clearing the clips while playing does not play again', () => {
+        const root = new Object3D()
+        root.animations = [clip('a')]
+        const plugin = new GLTFAnimationPlugin() as any
+        const viewer = fakeViewer(root)
+        viewer.setDirty = () => undefined
+        plugin._viewer = viewer
+        plugin.autoplayOnLoadForce = true
+        plugin._sceneUpdate({})
+        expect(plugin.animationState).toBe('playing')
+        const play = vi.spyOn(plugin, 'playAnimation')
+        root.animations = []
+        plugin._sceneUpdate({})
+        expect(play).not.toHaveBeenCalled()
+        expect(plugin.animations).toEqual([])
+    })
+})
+
 describe('GLTFAnimationPlugin converge-mode recording', () => {
     test('the recording step keeps the animation speed', () => {
         const root = new Object3D()
