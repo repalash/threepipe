@@ -12,7 +12,7 @@ import {LIKES_MAX} from './limits'
  *   GET    /api/v1/catalog/likes                    → {items: [key]}, the newest first
  *   PUT    /api/v1/catalog/likes/<source>/<name>    → {liked: true}; 404 for no such asset
  *   DELETE /api/v1/catalog/likes/<source>/<name>    → {liked: false}
- *   POST   /api/v1/catalog/likes {assets: [key]}    → {added}: several at once, those that exist
+ *   POST   /api/v1/catalog/likes {assets: [key]}    → {added, full}: several at once, those that exist, until the list is full
  *   GET    /api/v1/catalog/assets?liked=1           the list of them, with every filter and order (src/catalog.ts)
  */
 export const LIKED_SQL = 'key IN (SELECT asset FROM threepipe_asset_likes WHERE owner_id = ?)'
@@ -26,7 +26,8 @@ const keyOf = (c: Context<CloudEnv>) => {
 /** Likes the assets of a list that are there and not hidden, up to LIKES_MAX in all */
 const like = (c: Context<CloudEnv>, owner: string, keys: string[]) => c.env.PRIMARY_DB.prepare(`INSERT INTO threepipe_asset_likes (id, owner_id, asset)
         SELECT ?1 || '-' || j.key, ?2, a.key FROM json_each(?3) j JOIN threepipe_assets a ON a.key = j.value
-        WHERE a.status IN ('ok', 'wip') AND (SELECT COUNT(*) FROM threepipe_asset_likes WHERE owner_id = ?2) < ?4
+        WHERE a.status IN ('ok', 'wip') AND NOT EXISTS (SELECT 1 FROM threepipe_asset_likes l WHERE l.owner_id = ?2 AND l.asset = a.key)
+        LIMIT max(0, ?4 - (SELECT COUNT(*) FROM threepipe_asset_likes WHERE owner_id = ?2))
         ON CONFLICT (owner_id, asset) DO NOTHING`).bind(randomCode(12), owner, JSON.stringify(keys), LIKES_MAX).run()
 
 export function likeRoutes(app: Hono<CloudEnv>) {
@@ -38,7 +39,9 @@ export function likeRoutes(app: Hono<CloudEnv>) {
     app.post('/api/v1/catalog/likes', async c => {
         const owner = await me(c), {assets} = await jsonBody<{assets: unknown[]}>(c)
         if (!Array.isArray(assets) || assets.length > 100) throw new HTTPException(400, {message: 'assets: up to 100 keys, <source>/<name>'})
-        return c.json({added: (await like(c, owner, assets.map(String))).meta.changes}, 200, noStore)
+        const added = (await like(c, owner, assets.map(String))).meta.changes
+        const row = await c.env.PRIMARY_DB.prepare('SELECT COUNT(*) AS n FROM threepipe_asset_likes WHERE owner_id = ?').bind(owner).first<{n: number}>()
+        return c.json({added, full: (row?.n ?? 0) >= LIKES_MAX}, 200, noStore)
     })
     app.put('/api/v1/catalog/likes/:source/:name', async c => {
         const owner = await me(c), key = keyOf(c)
