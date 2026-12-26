@@ -1,0 +1,25 @@
+.loadingScreenRing {
+    display: block;
+    width: 72px;
+    height: 72px;
+}
+.loadingScreenRing circle {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 6;
+    stroke-opacity: 0.15;
+}
+.loadingScreenRing .loadingScreenRingLine {
+    stroke-opacity: 1;
+    stroke-dasharray: 1;
+    stroke-dashoffset: calc(1 - var(--loading-progress));
+    transform: rotate(-90deg);
+    transform-origin: center;
+}
+.loadingScreenRing text {
+    fill: currentColor;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+    dominant-baseline: central;
+}

@@ -1,3 +1,9 @@
+/* The progress of the load, 0 to 1. Registered as a number, so the transition below smooths it for every loader. */
+@property --loading-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 #assetManagerLoadingScreen {
   z-index: 50;
   position: absolute;
@@ -15,7 +21,7 @@
   align-items: center;
   flex-direction: column;
   opacity: 1;
-  transition: opacity 0.5s ease-in-out, min-width 0.5s, min-height 0.5s, bottom 0.5s, right 0.5s;
+  transition: opacity 0.5s ease-in-out, min-width 0.5s, min-height 0.5s, bottom 0.5s, right 0.5s, --loading-progress 0.3s ease-out;
   overflow: hidden;
   background: transparent;
   background-blend-mode: luminosity;
@@ -24,6 +30,11 @@
   --b-blur: 24px;
   backdrop-filter: blur(var(--b-blur));
   pointer-events: none;
+}
+/* the logo and the text go first, so they are not seen over the scene */
+.hidingLoadingScreen > * {
+  opacity: 0;
+  transition: opacity 0.15s;
 }
 #assetManagerLoadingScreen::before {
   content: "";
@@ -39,9 +50,6 @@
 #assetManagerLoadingScreenContent {
   padding-top: 0.5rem;
 }
-.loadingScreenProcessState {
-  font-weight: bold;
-}
 #assetManagerLoadingScreen.minimizedLoadingScreen {
   top: unset;
   left: unset;
@@ -56,30 +64,47 @@
   padding: 1.5rem;
   border-radius: 0.5rem;
 }
+/* The height is fixed and the rows go over it, so the logo, the loader and the text stay in place for any number of rows.
+   The width is fixed too: names start at its left edge and the status ends at its right one, so the list is as wide on
+   both sides of the center for any names, and does not move when they change. */
 .loadingScreenFilesElement {
-  min-height: 4rem;
+  height: 4rem;
+  flex-shrink: 0;
   padding: 1rem;
+  width: 24rem;
   max-width: 100%;
   box-sizing: border-box;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }
-/* One line per file. The name column has a min-content width of 0, so a long name does not widen the screen or wrap
-   on a narrow one: it is truncated with an ellipsis, and the state and progress stay visible. */
+/* Only names: no right edge to align to, so the list is as wide as the names. */
+.loadingScreenFilesElement:not(:has(.loadingScreenFileStatus)) {
+  width: auto;
+}
 .loadingScreenFileEntry {
-  display: grid;
-  grid-template-columns: auto minmax(0, auto) auto;
-  justify-content: start;
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
   white-space: pre;
 }
-.loadingScreenFileState {
-  grid-column: 1;
-}
 .loadingScreenFileName {
-  grid-column: 2;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.loadingScreenFileProgress {
-  grid-column: 3;
+.loadingScreenFileStatus {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.loadingScreenFileProgress + .loadingScreenProcessState {
+  margin-left: 0.75em;
+}
+.loadingScreenLogoElement:not(:empty) {
+  /* the most the image takes, so nothing moves when it has loaded */
+  min-height: 5rem;
+  display: flex;
+  align-items: center;
 }
 .loadingScreenLogoElement {
   margin-bottom: 0.5rem;
@@ -92,6 +117,12 @@
   max-width: 100%;
   object-fit: contain;
 }
+.loadingScreenLogoElement svg {
+  height: 5rem;
+}
+.loadingScreenLogoElement .loadingScreenLogoTrack {
+  display: none;
+}
 .loadingScreenLogoImage {
   width: max-content;
   height: max-content;
@@ -100,10 +131,10 @@
   display: none;
 }
 .minimizedLoadingScreen .loadingScreenFilesElement {
-  min-height: 0;
+  height: auto;
+  padding: 0;
 }
-.minimizedLoadingScreen .loadingScreenLogoElement {
-  min-height: 0;
+.minimizedLoadingScreen .loadingScreenLogoElement:not(:empty) {
   display: none;
 }
 .minimizedLoadingScreen #assetManagerLoadingScreenContent {

@@ -24,7 +24,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, SSAAPlugin, TemporalAAPlugin, BloomPlugin, PickingPlugin, OutlinePlugin, SSContactShadowsPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Chrome'}), SSAAPlugin, TemporalAAPlugin, BloomPlugin, PickingPlugin, OutlinePlugin, SSContactShadowsPlugin],
     })
 
     const anisotropy = viewer.addPluginSync(AnisotropyPlugin)

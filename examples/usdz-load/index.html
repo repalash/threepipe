@@ -18,6 +18,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #1d1f24; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;

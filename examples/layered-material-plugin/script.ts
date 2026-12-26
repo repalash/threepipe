@@ -16,7 +16,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin, ContactShadowGroundPlugin, LayeredMaterialPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Cardboard'}), ContactShadowGroundPlugin, LayeredMaterialPlugin],
     })
     viewer.scene.backgroundColor = new Color('#dfe3e6')
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

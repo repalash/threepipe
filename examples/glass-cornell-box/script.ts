@@ -50,7 +50,7 @@ async function init() {
         renderScale: 'auto',
         // GBufferPlugin: the depth of the opaque scene, for the depth-aware blur and the refraction models
         // SSAAPlugin: jittered frames that add up to a smooth image while the camera is still (with ProgressivePlugin)
-        plugins: [LoadingScreenPlugin, GBufferPlugin, ProgressivePlugin, SSAAPlugin, new ThreeGpuPathTracerPlugin(false)],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), GBufferPlugin, ProgressivePlugin, SSAAPlugin, new ThreeGpuPathTracerPlugin(false)],
     })
     // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
     const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))

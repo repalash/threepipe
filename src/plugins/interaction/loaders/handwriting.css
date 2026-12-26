@@ -1,0 +1,27 @@
+/* The text is the loader, so it is not shown again under it. Only in its own loading screen: a page can have more viewers. */
+#assetManagerLoadingScreen:has(.loadingScreenHandwriting) #assetManagerLoadingScreenContent {
+    display: none;
+}
+.loadingScreenHandwriting {
+    display: block;
+    height: 80px;
+    max-width: 90vw;
+    overflow: visible;
+    font: 44px "Snell Roundhand", "Segoe Script", "Brush Script MT", "Dancing Script", cursive;
+    text-anchor: middle;
+}
+/* --at: 0 to 1 while the pen is on this letter, --i of --n. The outline is drawn, then it is filled. */
+.loadingScreenHandwriting tspan {
+    --at: clamp(0, var(--loading-progress) * var(--n) - var(--i), 1);
+    fill: currentColor;
+    fill-opacity: calc(var(--at) * 3 - 2);
+    stroke: currentColor;
+    stroke-width: 1;
+    /* longer than the outline of a letter, with a gap that no outline reaches: the next dash would show too early */
+    stroke-dasharray: 280 2000;
+    stroke-dashoffset: calc((1 - var(--at)) * 280);
+}
+.loadingScreenHandwriting .loadingScreenHandwritingGuide {
+    fill: currentColor;
+    fill-opacity: 0.12;
+}

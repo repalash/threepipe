@@ -70,7 +70,7 @@ DRACOLoader2.SetDecoderJsString(draco_decoder) // this sets DRACOLoader2.Library
 
 ### Core 
 
-- `LoadingScreenPlugin.LS_DEFAULT_LOGO` - The default logo image used in the loading screen plugin. 
+- `LoadingScreenPlugin.LS_DEFAULT_LOGO` - The logo image used in the loading screen plugin when it is changed. The default one is drawn by the plugin and not loaded (versions before 0.8.0 load it).
   - Default: `https://threepipe.org/logo.svg`
 
 ### Samples

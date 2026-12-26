@@ -1,0 +1,37 @@
+.loadingScreenTrack {
+    display: block;
+    width: 260px;
+    max-width: 80vw;
+    overflow: visible;
+}
+.loadingScreenTrack path {
+    fill: none;
+    stroke-linejoin: round;
+}
+.loadingScreenTrackRoad {
+    stroke: currentColor;
+    stroke-opacity: 0.15;
+    stroke-width: 16;
+}
+.loadingScreenTrackLine {
+    stroke: #e5383b;
+    stroke-width: 4;
+    stroke-dasharray: 1;
+    stroke-dashoffset: calc(1 - var(--loading-progress));
+}
+.loadingScreenTrackStart {
+    stroke: currentColor;
+    stroke-width: 4;
+    stroke-dasharray: 3;
+}
+.loadingScreenTrackCar {
+    offset-distance: calc(var(--loading-progress) * 100%);
+    offset-rotate: auto;
+}
+.loadingScreenTrackCar g {
+    animation: loadingScreenTrackCar 0.25s ease-in-out infinite alternate;
+}
+@keyframes loadingScreenTrackCar {
+    from { transform: translateY(-0.6px); }
+    to { transform: translateY(0.6px); }
+}
