@@ -1,10 +1,11 @@
 import {
-    BatchedMesh, BoxGeometry, type BufferGeometry, Color, type IObject3D, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, type Mesh, Object3D,
+    BatchedMesh, BoxGeometry, type BufferGeometry, Color, type IObject3D, InstancedBufferAttribute, type ITexture, InstancedMesh, type Material, Matrix4, type Mesh, Object3D,
     PhysicalMaterial, type RuntimeGeneratorPlugin, SRGBColorSpace, type Texture, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {BUILDINGS, TEAM_COLOURS, TILE} from '../sim/defs.js'
 import type {Building, World} from '../sim/world.js'
 import type {WarFog} from './fog.js'
+import {bushGeometry, MEADOW_EXTENSION, WILD} from './meadow.js'
 
 // The buildings: each is its grammar module (generators/grammars/rts-*.cga) built by RuntimeGeneratorPlugin with the
 // parameters the game drives (World.grammarParams: Age, Level, Wear, Wealth, Culture, Stone, Growth, the wall's links)
@@ -352,7 +353,18 @@ export class BuildingsView {
             const mesh = o as unknown as Mesh
             if (!mesh.isMesh || !mesh.geometry) return
             let material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material
-            material = this._material(material, b.owner)
+            let geometry = mesh.geometry
+            // the grammars' round leaf crowns (yard shrubs, garden bushes, small trees) drawn as the meadow's card
+            // bushes: one shared geometry fitted into the crown's box, one swaying material a shade
+            let fit: Matrix4 | null = null
+            const bush = /^Leaves/.test(material.name) ? this._bush(material.name) : null
+            if (bush) {
+                if (!geometry.boundingBox) geometry.computeBoundingBox()
+                const bb = geometry.boundingBox!, size = bb.getSize(new Vector3())
+                fit = new Matrix4().makeTranslation((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2).multiply(new Matrix4().makeScale(size.x * 1.15, size.y * 1.1, size.z * 1.15))
+                geometry = bush.geometry
+                material = bush.material
+            } else material = this._material(material, b.owner)
             const local = new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld)
             const inst = mesh as unknown as InstancedMesh
             const n = inst.isInstancedMesh ? inst.count : 1
@@ -361,6 +373,7 @@ export class BuildingsView {
             for (let i = 0; i < n; i++) {
                 if (inst.isInstancedMesh) inst.getMatrixAt(i, this._m)
                 else this._m.identity()
+                if (fit) this._m.multiply(fit)
                 this._m.premultiply(local).premultiply(world)
                 this._m.toArray(matrices, i * 16)
                 const y = this._m.elements[13] - b.y
@@ -368,12 +381,13 @@ export class BuildingsView {
                 height = Math.max(height, y)
                 if (ids[i] === 'SmokeCap' || mesh.name === 'SmokeCap') smoke.push(new Vector3(this._m.elements[12], this._m.elements[13] + 0.3, this._m.elements[14]))
             }
-            mesh.geometry.userData.disposeOnIdle = false
-            const pool = mesh.geometry.uuid + '|' + material.uuid + '|' + chunk
-            // small pieces cast no shadow (trims, frames, tufts: many draws in the shadow pass for shadows no one sees)
-            if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
-            const small = (mesh.geometry.boundingSphere?.radius ?? 1) * Math.max(Math.hypot(local.elements[0], local.elements[1], local.elements[2]), 1) < 0.3
-            insts.push({pool, matrices, ys, geometry: mesh.geometry, material, chunk, shadows: !small && !/Tuft|Crop|Glass/.test(material.name)})
+            geometry.userData.disposeOnIdle = false
+            const pool = geometry.uuid + '|' + material.uuid + '|' + chunk
+            // small pieces cast no shadow (trims, frames, tufts: many draws in the shadow pass for shadows no one sees),
+            // nor the card bushes (an alpha-cut card's shadow would be its whole rectangle)
+            if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+            const small = (geometry.boundingSphere?.radius ?? 1) * Math.max(Math.hypot(local.elements[0], local.elements[1], local.elements[2]), 1) < 0.3
+            insts.push({pool, matrices, ys, geometry, material, chunk, shadows: !small && !bush && !/Tuft|Crop|Glass/.test(material.name)})
         })
         v.height = height + 0.5
         v.smoke = smoke
@@ -418,6 +432,29 @@ export class BuildingsView {
     }
 
     /** The material a building draws a piece with: its own, the owner's for banners; fogged; glass remembered */
+    /** The card bush's geometry and its materials by the crown's material (Leaves, LeavesDark…): made once */
+    private _bushes = new Map<string, {geometry: BufferGeometry, material: Material}>()
+    private _bushGeometry?: BufferGeometry
+    private _bushMap?: Promise<ITexture | undefined>
+    private _bush(name: string) {
+        let b = this._bushes.get(name)
+        if (b) return b
+        this._bushGeometry ??= bushGeometry()
+        this._bushGeometry.userData.disposeOnIdle = false
+        const dark = /Dark/.test(name)
+        const material = new PhysicalMaterial({color: dark ? '#b8c896' : '#dce6c0', alphaTest: 0.5, side: 0, roughness: 0.95, metalness: 0})
+        material.name = 'Bush ' + name
+        material.userData.disposeOnIdle = false
+        ;(material as any).registerMaterialExtensions?.([MEADOW_EXTENSION])
+        this._fog.apply(material)
+        // the atlas loads once (the meadow's): the bushes show their cards when it is in
+        this._bushMap ??= this._viewer.load<ITexture>(WILD).then(t => { if (t) { t.colorSpace = SRGBColorSpace; t.userData.disposeOnIdle = false } return t ?? undefined }).catch(() => undefined)
+        this._bushMap.then(t => { if (t) { material.map = t; material.needsUpdate = true; this._viewer.setDirty() } })
+        b = {geometry: this._bushGeometry, material}
+        this._bushes.set(name, b)
+        return b
+    }
+
     private _material(m: Material, owner: number): Material {
         if (m.name === 'Banner') {
             const colour = this._world.players[owner]?.colour ?? owner

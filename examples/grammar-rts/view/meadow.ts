@@ -14,7 +14,7 @@ import type {WarFog} from './fog.js'
 // The cards and the way they are drawn come from Palash's "Meadow" river port (port-wild.png's meadow grass and bloom,
 // port-kit.js: the alpha test with the pale fringe thinned, the sway by the instance's place). MIT.
 
-const WILD = new URL('../textures/wild.png', import.meta.url).href
+export const WILD = new URL('../textures/wild.png', import.meta.url).href
 
 /** a card pair (crossed at right angles) of width 1 and height 1 standing on y = 0, on a half of the atlas */
 function crossed(u0: number, u1: number): BufferGeometry {
@@ -40,7 +40,7 @@ function crossed(u0: number, u1: number): BufferGeometry {
 }
 
 const SWAY = {meadowTime: {value: 0}}
-const EXTENSION: MaterialExtension = {
+export const MEADOW_EXTENSION: MaterialExtension = {
     extraUniforms: SWAY,
     parsVertexSnippet: 'uniform float meadowTime;',
     shaderExtender: (shader: {vertexShader: string, fragmentShader: string}) => {
@@ -60,6 +60,33 @@ const EXTENSION: MaterialExtension = {
     },
     computeCacheKey: 'rts-meadow-1',
     isCompatible: () => true,
+}
+
+/**
+ * A bush of crossed cards (the meadow's flowering bush, the atlas's right half): three card pairs turned 60° apart
+ * and leaning out a little, in a unit box (x, z −0.5..0.5, y 0..1). The grammars' round "Crown" pieces of yards and
+ * gardens are drawn with it (view/buildings.ts), as the Meadow port draws its shrubs
+ */
+export function bushGeometry(): BufferGeometry {
+    const p: number[] = [], uv: number[] = [], n: number[] = [], idx: number[] = []
+    for (let k = 0; k < 3; k++) {
+        const a = k * Math.PI / 3, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5
+        // a lean outward (the top wider than the base), alternate sides
+        const lx = -Math.sin(a) * 0.12 * (k % 2 ? 1 : -1), lz = Math.cos(a) * 0.12 * (k % 2 ? 1 : -1)
+        const b = p.length / 3
+        p.push(-cx * 0.85, 0, -cz * 0.85, cx * 0.85, 0, cz * 0.85, cx + lx, 1, cz + lz, -cx + lx, 1, -cz + lz)
+        uv.push(0.5, 0, 1, 0, 1, 1, 0.5, 1)
+        for (let i = 0; i < 4; i++) n.push(0, 1, 0)
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2)
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(p, 3))
+    g.setAttribute('normal', new Float32BufferAttribute(n, 3))
+    g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    g.setIndex(idx)
+    g.computeBoundingBox()
+    g.computeBoundingSphere()
+    return g
 }
 
 export class MeadowView {
@@ -101,7 +128,7 @@ export class MeadowView {
             // (a muted tint, as the port's: the cards' own colours are bright for a lawn seen from above)
             const material = new PhysicalMaterial({map, color: i ? '#e2e8cc' : '#d2dcb0', alphaTest: i ? 0.58 : 0.72, side: 0, roughness: 0.95, metalness: 0})
             material.name = i ? 'MeadowBloom' : 'MeadowGrass'
-            ;(material as any).registerMaterialExtensions?.([EXTENSION])
+            ;(material as any).registerMaterialExtensions?.([MEADOW_EXTENSION])
             this._fog.apply(material)
             const mesh = new InstancedMesh(crossed(k.u[0], k.u[1]), material, list.length)
             mesh.name = material.name

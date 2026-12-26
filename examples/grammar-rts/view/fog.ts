@@ -3,7 +3,8 @@ import type {Player} from '../sim/world.js'
 
 // Fog of war on every material of the game (terrain, water, nature, buildings, units): a threepipe material extension
 // that reads a texture over the map (a texel a tile: 0 never seen, 0.5 seen before, 1 in sight) at the fragment's world
-// position and darkens it: black where unexplored, dimmed and a little grey where explored. One set of uniforms is
+// position: a parchment haze where unexplored (brushed by noise, nothing of what stands there showing), drained and
+// dimmed where explored but not in sight, soft at the edges. One set of uniforms is
 // shared by all materials, so one texture update fogs everything. The texture eases toward the player's vision, so
 // the fog's edge slides instead of jumping.
 
@@ -28,10 +29,29 @@ uniform vec3 warFogSize; // the map's size in metres (x, z), on (1) or off (0)
 const FRAGMENT = /* glsl */`
 if (warFogSize.z > 0.5) {
     vec2 fogUv = vFogWorld.xz / warFogSize.xy;
-    float fogV = texture2D(warFogMap, fogUv).r;
-    float fogLit = fogV < 0.5 ? fogV * 2.0 * 0.38 : 0.38 + (fogV - 0.5) * 2.0 * 0.62;
+    // (a few texels' blur: the tile grid's edge as a soft brushed border, not stairs)
+    vec2 fogTx = 1.0 / warFogSize.xy * 2.0;
+    float fogV = texture2D(warFogMap, fogUv).r * 0.4
+        + (texture2D(warFogMap, fogUv + vec2(fogTx.x, 0.0)).r + texture2D(warFogMap, fogUv - vec2(fogTx.x, 0.0)).r
+        + texture2D(warFogMap, fogUv + vec2(0.0, fogTx.y)).r + texture2D(warFogMap, fogUv - vec2(0.0, fogTx.y)).r) * 0.15;
+    // a painterly wash: value noise in the world (two octaves), so the edge and the haze have brush strokes
+    vec2 fogP = vFogWorld.xz * 0.045;
+    vec2 fogI = floor(fogP), fogF = fract(fogP);
+    vec2 fogS = fogF * fogF * (3.0 - 2.0 * fogF);
+    #define FOG_H(q) fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453)
+    float fogN = mix(mix(FOG_H(fogI), FOG_H(fogI + vec2(1.0, 0.0)), fogS.x), mix(FOG_H(fogI + vec2(0.0, 1.0)), FOG_H(fogI + vec2(1.0, 1.0)), fogS.x), fogS.y);
+    vec2 fogP2 = fogP * 2.7 + 3.1;
+    vec2 fogI2 = floor(fogP2), fogF2 = fract(fogP2), fogS2 = fogF2 * fogF2 * (3.0 - 2.0 * fogF2);
+    fogN = fogN * 0.65 + 0.35 * mix(mix(FOG_H(fogI2), FOG_H(fogI2 + vec2(1.0, 0.0)), fogS2.x), mix(FOG_H(fogI2 + vec2(0.0, 1.0)), FOG_H(fogI2 + vec2(1.0, 1.0)), fogS2.x), fogS2.y);
+    float fogEdge = fogV + (fogN - 0.5) * 0.18;
+    // seen before, not now: the colours drained toward a cool grey and dimmed (what was there, as remembered)
     vec3 fogGrey = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
-    gl_FragColor.rgb = mix(fogGrey, gl_FragColor.rgb, smoothstep(0.35, 0.9, fogV)) * fogLit;
+    vec3 fogMemory = mix(fogGrey * vec3(0.92, 0.96, 1.04), gl_FragColor.rgb, 0.18) * 0.62;
+    vec3 fogLitCol = mix(fogMemory, gl_FragColor.rgb, smoothstep(0.62, 0.92, fogEdge));
+    // never seen: a parchment haze over the land (none of what stands there shows through), darker in its depths,
+    // its brush strokes from the noise
+    vec3 fogHaze = mix(vec3(0.16, 0.14, 0.12), vec3(0.34, 0.30, 0.25), fogN) * (0.75 + 0.25 * smoothstep(0.0, 0.3, fogEdge));
+    gl_FragColor.rgb = mix(fogHaze, fogLitCol, smoothstep(0.12, 0.42, fogEdge));
 }
 `
 
