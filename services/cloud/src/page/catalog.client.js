@@ -633,10 +633,10 @@ const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' 
 let open = '' // the asset in the panel
 /** The page's own title (the server's, before an asset is opened) */
 const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
-// The inspector covers the grid without unmounting it. Dock it to compare the preview
-// with the list on desktop. The same canvas stays mounted when changing layout.
+// The panel opens docked beside the list, which stays usable; Expand turns it into the inspector over the grid, Dock
+// back. Phones always get the inspector. The same canvas stays mounted when changing layout.
 const panel = el('panel')
-let docked = false, returnTo = null
+let docked = true, returnTo = null
 function panelLayout() {
     const inspect = !docked || phone.matches
     panel.classList.toggle('inspect', inspect)
@@ -656,6 +656,7 @@ async function drawPanel() {
     panelLayout()
     if (!S.a) {
         closeStage()
+        closeViewerOnly() // no asset open: free the GPU
         panel.replaceChildren()
         open = ''
         document.title = CATALOG_TITLE
@@ -892,7 +893,7 @@ async function startStage() {
     try {
         if (a.V.threepipe) {
             if (over) over.innerHTML = '<span class="note">Loading threepipe…</span>'
-            if (!await makeViewer(a, token, stage, progress)) return
+            if (!await makeViewer(a, token, stage)) return
             if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.size ?? a.r.size)) + '…</span>'
         } else if (over) over.innerHTML = '<span class="note">Loading…</span>'
         await a.V.start(a, token, stage)
@@ -908,8 +909,13 @@ async function startStage() {
         closeViewerOnly()
     }
 }
-/** The 3D viewer of the model, material and environment viewers, with the effects of the catalog's stills; false when another asset opened meanwhile */
-async function makeViewer(a, token, stage, progress) {
+/**
+ * The 3D viewer of the model, material and environment viewers, with the effects of the catalog's stills; false when
+ * another asset opened meanwhile. One viewer serves every asset the panel shows: a switch of asset clears it
+ * (parkViewer, resetViewer) and its canvas moves into the new stage, so no second WebGL context is made. It is disposed
+ * when the panel closes, or when a view fails.
+ */
+async function makeViewer(a, token, stage) {
     tp = tp || await import('threepipe')
     // the effects and the material studio of the catalog's stills, so the live view looks like its still
     studio = studio || await import('material-studio')
@@ -917,39 +923,91 @@ async function makeViewer(a, token, stage, progress) {
     const extraModel = (a.V === VIEWERS.model || a.V === VIEWERS.animation) && (a.format === 'zip' || EXTRA_MODEL_FORMATS.includes(a.format))
     if (a.format === 'acgzip' || a.format === 'phmatgltf' || extraModel) extra = extra || await import('@threepipe/plugins-extra-importers')
     if (token !== stageToken) return false
-    const T = tp, canvas = document.createElement('canvas')
-    canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
-    stage.appendChild(canvas)
-    // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
-    viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
-    // the decoders from this Worker (the import map), not their CDN defaults
-    T.DRACOLoader2.DRACO_LIBRARY_PATH = import.meta.resolve('@samples/draco/')
-    T.KTX2LoadPlugin.TRANSCODER_LIBRARY_PATH = import.meta.resolve('@samples/basis/')
-    T.GLTFMeshOptDecodePlugin.DECODER_URL = import.meta.resolve('@samples/meshopt-decoder')
-    viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin])
-    viewer.scene.backgroundColor = null
-    studio.setupCatalogEffects(viewer)
+    const T = tp
+    if (!viewer) {
+        const canvas = document.createElement('canvas')
+        // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
+        viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
+        // the decoders from this Worker (the import map), not their CDN defaults
+        T.DRACOLoader2.DRACO_LIBRARY_PATH = import.meta.resolve('@samples/draco/')
+        T.KTX2LoadPlugin.TRANSCODER_LIBRARY_PATH = import.meta.resolve('@samples/basis/')
+        T.GLTFMeshOptDecodePlugin.DECODER_URL = import.meta.resolve('@samples/meshopt-decoder')
+        viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin])
+        viewer.scene.backgroundColor = null
+        studio.setupCatalogEffects(viewer)
+        // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
+        // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it. Always,
+        // not only when the catalog says a file is meshopt-compressed: a file can be without saying so (25 KB, kept a year)
+        const v = viewer
+        await meshoptDecoder()
+        v.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
+        // the open asset's download, on its stage's bar
+        v.assetManager.importer.addEventListener('importFile', e => {
+            const bar = el('progress')
+            if (bar && e.state === 'downloading' && e.progress != null) bar.style.width = Math.round(e.progress * 100) + '%'
+        })
+        // what every asset starts from: resetViewer puts it back
+        viewerBase = baselineOf(v)
+        if (token !== stageToken) return false
+    } else {
+        await viewerReset
+        if (token !== stageToken) return false
+    }
+    viewer.canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
+    stage.appendChild(viewer.canvas)
+    viewer.enabled = true
     // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
     // a model in a format of the extra importers, or zipped: all of them (the loaders the zip's files need)
     if (extraModel) viewer.addPluginsSync(extra.extraImportPlugins.filter(p => !viewer.getPlugin(p)))
     if (extra && (a.format === 'acgzip' || a.format === 'phmatgltf')) {
         const loader = a.format === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
         if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.format)
-        viewer.addPluginSync(loader)
+        if (!viewer.getPlugin(loader)) viewer.addPluginSync(loader)
     }
-    // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
-    // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it. Always,
-    // not only when the catalog says a file is meshopt-compressed: a file can be without saying so (25 KB, kept a year)
-    await meshoptDecoder()
-    // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
-    if (token !== stageToken) return false
-    viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
     // a model's clips play and loop, like its turntable: all of them, or the ones its still plays (metadata.play: the
     // catalog leaves out clips that move the same parts; startModel plays those once loaded)
     const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
     if (clips) { clips.autoplayOnLoadForce = !playList(a).length; clips.loopAnimations = true }
-    viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
     return true
+}
+let viewerBase = null, viewerReset = null
+/**
+ * The viewer as made, before any asset: its plugins' settings (the material studio changes tonemapping, ambient
+ * occlusion and contact shadows), the objects at the scene's root, the shadow map and the camera
+ */
+function baselineOf(v) {
+    const cam = v.scene.mainCamera
+    const plugins = [...new Set(Object.values(v.plugins))].filter(p => typeof p.toJSON === 'function' && typeof p.fromJSON === 'function')
+    return {
+        plugins: plugins.map(p => [p, p.toJSON()]),
+        children: new Set(v.scene.children),
+        shadowMap: {enabled: v.renderManager.renderer.shadowMap.enabled, type: v.renderManager.renderer.shadowMap.type},
+        camera: {position: cam.position.clone(), target: cam.target.clone(), fov: cam.fov, zoom: cam.zoom, near: cam.near, far: cam.far,
+            autoNearFar: cam.autoNearFar, minNearPlane: cam.minNearPlane, maxFarPlane: cam.maxFarPlane},
+    }
+}
+/** Clears what an asset put in the viewer and on it, for the next asset */
+async function resetViewer(v, base) {
+    v.getPlugin(tp.GLTFAnimationPlugin)?.stopAnimation?.()
+    v.scene.disposeSceneModels()
+    // added at the root, beside the model root: the material studio's key light target
+    for (const o of [...v.scene.children]) if (!base.children.has(o)) o.removeFromParent()
+    Object.assign(v.scene, {environment: null, background: null, backgroundColor: null, environmentIntensity: 1})
+    Object.assign(v.renderManager.renderer.shadowMap, base.shadowMap)
+    for (const [plugin, json] of base.plugins) await plugin.fromJSON(json)
+    const cam = v.scene.mainCamera, c = base.camera
+    cam.position.copy(c.position); cam.target.copy(c.target)
+    Object.assign(cam, {fov: c.fov, zoom: c.zoom, near: c.near, far: c.far, autoNearFar: c.autoNearFar, minNearPlane: c.minNearPlane, maxFarPlane: c.maxFarPlane})
+    cam.setDirty()
+    v.setDirty()
+}
+/** Takes the viewer off the closed stage, cleared and paused, for the next asset */
+function parkViewer() {
+    if (!viewer) return
+    const v = viewer
+    v.enabled = false
+    v.canvas.remove()
+    viewerReset = resetViewer(v, viewerBase).catch(e => { console.error(e); if (viewer === v) closeViewerOnly() })
 }
 /** The meshopt decoder, imported once (from the import map) and ready: GLTFMeshOptDecodePlugin uses window.MeshoptDecoder */
 async function meshoptDecoder() {
@@ -980,11 +1038,17 @@ async function startModel(a, token) {
         // only the files pinned in the catalog run: each one hashed before the module is imported
         await verifyGenerator(a.gen)
         if (token !== stageToken) return
-        // this stage's viewer: a switch of asset meanwhile disposes it and makes the next stage's
+        // the viewer of this stage; a switch of asset meanwhile changes stageToken (checked after each step)
         const v = viewer
         const webgi = await import('@threepipe/webgi-plugins')
         if (token !== stageToken) return
-        const plugin = v.addPluginSync(T.RuntimeGeneratorPlugin)
+        // the viewer is reused: the plugin and its listener are added once
+        let plugin = v.getPlugin(T.RuntimeGeneratorPlugin)
+        if (!plugin) {
+            plugin = v.addPluginSync(T.RuntimeGeneratorPlugin)
+            // a change of parameters can make it move or stop moving (a new result, the plugin's `generate`)
+            plugin.addEventListener('generate', e => { if (genState?.root === e.object) { genMotion(genState); genCode() } })
+        }
         // only the folder of this module, whose files were just checked against their hashes
         plugin.trustedUrls = [new URL('./', a.gen.url).href]
         plugin.provided['@threepipe/webgi-plugins'] = webgi
@@ -997,8 +1061,6 @@ async function startModel(a, token) {
         const defaults = Object.fromEntries(Object.entries(module.generator.params || {}).map(([k, p]) => [k, p.default]))
         // `start`: the asset's own parameters (a variant's recipe), where Reset goes back to
         genState = {plugin, root, info: module.generator, url: a.gen.url, defaults, start: {...root.userData.generator.params}}
-        // a change of parameters can make it move or stop moving (a new result, the plugin's `generate`)
-        plugin.addEventListener('generate', e => { if (genState?.root === e.object) { genMotion(genState); genCode() } })
         genMotion(genState)
         await frameLikeStill(T, 'model', root)
         modelHome = homeOf(viewer.scene.mainCamera)
@@ -1606,11 +1668,17 @@ function materialBar() {
         + (mat.material.displacementMap ? '<label class="muted exposure">Relief <input type="range" min="0" max="' + Math.max(0.2, (mat.displace || 0.05) * 4).toFixed(3) + '" step="0.001" value="' + (mat.material.displacementScale || 0) + '" data-relief aria-label="Relief (displacement)"></label>' : '')
         + '<span class="grow"></span>' + RESET()
 }
+/** Disposes the viewer: a failed view, or the panel closed */
 function closeViewerOnly() {
-    if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
+    if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null; viewerBase = viewerReset = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null; closeViewerOnly() }
+/** Ends the open asset's view; the viewer stays for the next one (parkViewer) */
+function closeStage() {
+    stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null
+    parkViewer()
+    el('stage')?.querySelectorAll(':scope > .live').forEach(x => x.remove())
+}
 
 /**
  * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips
@@ -1743,9 +1811,10 @@ document.addEventListener('click', e => {
         mat.light = light[0]
         // the lighting chosen last wins: an earlier choice still downloading is not applied when it arrives (load does not
         // set it: only the check below does)
-        const v = viewer, request = ++lightRequest
+        const v = viewer, request = ++lightRequest, token = stageToken
         v.load(light[2], {autoSetEnvironment: false}).then(env => {
-            if (request !== lightRequest || v !== viewer || !env) return
+            // the viewer is reused: an asset opened meanwhile has its own light
+            if (request !== lightRequest || token !== stageToken || v !== viewer || !env) return
             v.scene.environment = env
             if (stageFor) drawStageBar(stageFor)
         }, err => toast(String(err.message || err), true))
