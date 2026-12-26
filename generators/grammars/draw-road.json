@@ -1,0 +1,34 @@
+{
+ "materials": {
+  "Cobbles": {
+   "catalog": "poly-haven/cobblestone_floor_08",
+   "url": "https://files.threepipe.org/a/e73e72bfa6e55a53/cobblestone_floor_08.pmat",
+   "scale": 2,
+   "color": "#8a857c"
+  },
+  "WallStone": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#cfc6b6",
+   "color": "#8d877c",
+   "weather": {
+    "grime": 0.75,
+    "grimeHeight": 1.6,
+    "damp": 0.8,
+    "dampHeight": 0.75,
+    "vary": 0.35
+   }
+  },
+  "Grass": {
+   "catalog": "poly-haven/sparse_grass",
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "scale": 2,
+   "color": "#6b7a45",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
+  }
+ }
+}

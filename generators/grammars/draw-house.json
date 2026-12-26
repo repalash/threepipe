@@ -1,0 +1,184 @@
+{
+ "materials": {
+  "Grass": {
+   "catalog": "poly-haven/sparse_grass",
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "scale": 2,
+   "color": "#6b7a45",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
+  },
+  "WallStone": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "scale": 1.8,
+   "tint": "#cfc6b6",
+   "color": "#8d877c",
+   "weather": {
+    "grime": 0.75,
+    "grimeHeight": 1.6,
+    "damp": 0.8,
+    "dampHeight": 0.75,
+    "vary": 0.35
+   }
+  },
+  "Glass": {
+   "color": "#1e2428",
+   "roughness": 0.12
+  },
+  "Timber": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#7a6450",
+   "color": "#4a3a2c",
+   "weather": {
+    "grime": 0.55,
+    "grimeHeight": 1.3,
+    "edges": 0.7,
+    "vary": 0.2
+   }
+  },
+  "Door": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#8f6b48",
+   "color": "#6b4a2e",
+   "weather": {
+    "grime": 0.6,
+    "grimeHeight": 1.1,
+    "edges": 0.8
+   }
+  },
+  "PlasterWhite": {
+   "catalog": "poly-haven/white_plaster_02",
+   "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat",
+   "scale": 1,
+   "tint": "#f4ead6",
+   "color": "#e6dcc4",
+   "weather": {
+    "grime": 0.8,
+    "grimeHeight": 1.9,
+    "grimeColor": "#5b4a36",
+    "vary": 0.35,
+    "varyScale": 2.5
+   }
+  },
+  "PlasterOchre": {
+   "catalog": "poly-haven/white_plaster_02",
+   "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat",
+   "scale": 1,
+   "tint": "#e8c080",
+   "color": "#d8b070",
+   "weather": {
+    "grime": 0.8,
+    "grimeHeight": 1.9,
+    "grimeColor": "#5b4a36",
+    "vary": 0.35,
+    "varyScale": 2.5
+   }
+  },
+  "PlasterRose": {
+   "catalog": "poly-haven/white_plaster_02",
+   "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat",
+   "scale": 1,
+   "tint": "#eab4a4",
+   "color": "#d8a090",
+   "weather": {
+    "grime": 0.8,
+    "grimeHeight": 1.9,
+    "grimeColor": "#5b4a36",
+    "vary": 0.35,
+    "varyScale": 2.5
+   }
+  },
+  "PlasterBlue": {
+   "catalog": "poly-haven/white_plaster_02",
+   "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat",
+   "scale": 1,
+   "tint": "#bcd0dc",
+   "color": "#a8bcc8",
+   "weather": {
+    "grime": 0.8,
+    "grimeHeight": 1.9,
+    "grimeColor": "#5b4a36",
+    "vary": 0.35,
+    "varyScale": 2.5
+   }
+  },
+  "Thatch": {
+   "catalog": "poly-haven/reed_roof_03",
+   "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat",
+   "scale": 2.5,
+   "rotate": 90,
+   "color": "#b8a070",
+   "weather": {
+    "vary": 0.4,
+    "varyScale": 3
+   }
+  },
+  "Shingle": {
+   "catalog": "poly-haven/rough_wood",
+   "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+   "scale": 0.5,
+   "rotate": 90,
+   "tint": "#8c7a66",
+   "color": "#5a4838",
+   "weather": {
+    "vary": 0.45,
+    "varyScale": 2,
+    "edges": 0.5
+   }
+  },
+  "Slate": {
+   "catalog": "sharetextures/dark-olive-slate",
+   "url": "https://files.threepipe.org/a/7434433edcfa5146/dark_olive_slate.pmat",
+   "scale": 1,
+   "color": "#3d4140",
+   "weather": {
+    "soot": 0.8,
+    "sootFrom": 0
+   }
+  },
+  "PlasterGable": {
+   "catalog": "poly-haven/white_plaster_02",
+   "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat",
+   "scale": 1,
+   "tint": "#ece0c8",
+   "color": "#e0d4bc",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 2.5
+   }
+  }
+ },
+ "pieces": {
+  "WinFrame": {
+   "gen": "frame",
+   "post": 0.07,
+   "beam": 0.07,
+   "spacing": 0.4,
+   "rails": 1,
+   "braces": "none",
+   "bevel": 0.008,
+   "jitter": 0.002
+  },
+  "Door": {
+   "gen": "planks",
+   "axis": "y",
+   "width": 0.15,
+   "gap": 0.006,
+   "bevel": 0.006,
+   "jitterLength": 0.004,
+   "backing": 0.4
+  }
+ },
+ "meshes": {
+  "Glass": "stretch"
+ }
+}

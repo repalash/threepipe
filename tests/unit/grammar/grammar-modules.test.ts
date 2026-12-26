@@ -27,7 +27,8 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'house', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
+// (draw-*: the drawn things of examples/grammar-draw: a carriage, a field, a house on a drawn outline, a road and a wall module)
+const NAMES = ['cottage', 'detailed-villa', 'draw-cart', 'draw-field', 'draw-house', 'draw-road', 'draw-wall', 'facade-street', 'facade-street-kit', 'house', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -117,7 +118,7 @@ const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData a
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples and our five', () => {
+    test('are the four examples, our five and the five drawn things', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
@@ -156,9 +157,11 @@ describe('the grammar modules', () => {
             'cottage': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
             'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
             'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
+            'draw-cart': /^threepipe \(MIT\); materials: ShareTextures \(CC0\)$/, 'draw-wall': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/,
+            'draw-house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/, 'draw-field': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/, 'draw-road': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/,
         }
         expect(info.extras?.credit).toMatch(credits[name] ?? /MIT, TheJanusStream/)
-        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth'])
+        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
         expect(info.params.depth.default).toBe(grammar.lot![1])
@@ -390,7 +393,7 @@ describe('the generic module (model-grammar)', () => {
     test('builds a text and a registry; by default symbios-shape\'s simple building', async() => {
         const plugin = setup()
         const module = await plugin.module(trusted + 'model-grammar.mjs')
-        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth'])
+        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint'])
         const simple = await load(plugin, trusted + 'model-grammar.mjs')
         // 2 columns and a shop front, 6 windows on each of 2 floors, a roof
         expect(terminalsOf(simple)).toBe(16)

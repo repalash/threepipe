@@ -1,0 +1,33 @@
+// @label Drawn wall
+// @doc One module of a wall drawn along a stroke (examples/grammar-draw): a footing a little wider than the wall,
+// coursed field stone, a coping of flat stones; a post at the module's start or end where the wall begins, ends or
+// turns a corner (PostA, PostB)
+// @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0)
+// @lot 2 x 0.7
+// @seed 1
+// @param width 0.5..8 step 0.05 "Length (m)"
+// @param depth 0.4..1.5 step 0.05 "Thickness (m)"
+// @param WallH 0.6..4 step 0.1 "Height (m)"
+// @param PostA 0..1 step 1 "Post at the start"
+// @param PostB 0..1 step 1 "Post at the end"
+
+attr WallH = 1.5
+attr PostA = 0
+attr PostB = 0
+
+const PostW = 0.7
+
+Lot --> when(PostA == 1 && PostB == 1 && scope.x > 2 * PostW + 0.2): Split(X) { PostW: Post | ~1: Run | PostW: Post }
+      | when(PostA == 1 && scope.x > PostW + 0.2): Split(X) { PostW: Post | ~1: Run }
+      | when(PostB == 1 && scope.x > PostW + 0.2): Split(X) { ~1: Run | PostW: Post }
+      | else: Run
+
+Run      --> Extrude(WallH) Split(Y) { 0.3: Footing | ~1: Courses | 0.14: Coping }
+Footing  --> Translate(0, 0, -0.06) Size(scope.x, scope.y, scope.z + 0.12) Mat("WallStone") I("Footing")
+Courses  --> Mat("WallStone") I("Stones")
+Coping   --> Translate(0, 0, -0.05) Size(scope.x, scope.y, scope.z + 0.1) Mat("Slate") I("Coping")
+
+// a post: a pier a little higher than the wall, a cap
+Post     --> Translate(0, 0, -0.08) Size(scope.x, 0, scope.z + 0.16) Extrude(WallH + 0.35) Split(Y) { ~1: Pier | 0.18: PostCap }
+Pier     --> Mat("ChimneyStone") I("Pier")
+PostCap  --> Translate(-0.05, 0, -0.05) Size(scope.x + 0.1, scope.y, scope.z + 0.1) Mat("Slate") I("Cap")

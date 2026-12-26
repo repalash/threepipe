@@ -1,0 +1,68 @@
+// @label Drawn house
+// @doc A house or a cottage (Style) on any drawn outline (examples/grammar-draw): a polygon lot with a strip of yard round it, walls on
+// every edge of the outline (a stone plinth, plastered storeys with windows every 2.4 m, the door in the middle of
+// the first edge), a hipped or gabled roof from the outline's straight skeleton; the seed picks the plaster, the cover
+// and the roof's form. Storeys raises it (a drawn island's raised part)
+// @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0)
+// @lot 12 x 9
+// @seed 1
+// @param width 3..80 step 0.5 "Width"
+// @param depth 3..80 step 0.5 "Depth"
+// @param Storeys 1..4 step 1 "Storeys"
+// @param Yard 0..5 step 0.1 "Yard (m)"
+// @param Pitch 22..60 step 1 "Roof pitch (°)"
+// @param Style 0..1 step 1 "Style (house, cottage)"
+
+attr Storeys = 1
+attr Yard = 1.2
+attr Pitch = 38
+attr Style = 0
+
+const StoreyH = 2.7
+const Plinth = 0.45
+const BayW = 2.4
+
+Lot        --> when(Yard > 0.2): Offset(-Yard) { Inside: Body | Border: YardStrip }
+             | else: Body
+YardStrip  --> Extrude(0.02) Mat("Grass") I("Yard")
+
+// the plaster (m) and the cover (c), one for the whole house; a cottage is limewashed and thatched, its walls lower
+// (a piece of the inset too narrow for rooms: more yard)
+Body       --> when(min(scope.x, scope.z) < 2.4): Extrude(0.02) Mat("Grass") I("Yard")
+             | when(Style == 1): BodyOf(0, 0)
+             | else: BodyPick
+BodyPick   --> 25% BodyOf(0, 0) | 20% BodyOf(1, 1) | 20% BodyOf(2, 2) | 15% BodyOf(3, 0) | 20% BodyOf(0, 2)
+BodyOf(m, c) --> Extrude(Plinth + Storeys * (StoreyH - 0.35 * Style)) Comp(Faces) { Side: Facade(m) | Top: RoofTop(c) | Bottom: NIL }
+
+// a wall: the plinth, the storeys, each a row of bays; the first edge's middle bay on the ground floor is the door
+// (split.i read in each child's own rule: a call's arguments are the caller's)
+Facade(m)  --> FacadeAt(m, split.i)
+FacadeAt(m, e) --> Split(Y) { Plinth: PlinthBand | ~1: Floors(m, e) }
+PlinthBand --> Mat("WallStone") I("PlinthFace")
+Floors(m, e) --> Repeat(Y, scope.y / max(1, rint(scope.y / StoreyH))) { Floor(m, e) }
+Floor(m, e) --> FloorAt(m, e, split.i)
+FloorAt(m, e, f) --> Repeat(X, scope.x / max(1, rint(scope.x / BayW))) { Bay(m, e, f) }
+Bay(m, e, f) --> BayAt(m, e, f, split.i, split.n)
+BayAt(m, e, f, i, n) --> when(e == 0 && f == 0 && i == floor(n / 2) && scope.x > 1.4): DoorBay(m)
+                     | when(scope.x > 1.3): WinBay(m)
+                     | else: Plaster(m)
+WinBay(m)  --> Split(X) { ~1: Plaster(m) | 0.95: WinCol(m) | ~1: Plaster(m) }
+WinCol(m)  --> Split(Y) { min(0.85, scope.y * 0.32): Plaster(m) | min(1.2, scope.y * 0.5): Window | ~1: Plaster(m) }
+Window     --> Extrude(0.1) Split(Z) { 0.03: Glass | ~1: Frame }
+Glass      --> Mat("Glass") I("Glass")
+Frame      --> Mat("Timber") I("WinFrame")
+DoorBay(m) --> Split(X) { ~1: Plaster(m) | 1.1: DoorCol(m) | ~1: Plaster(m) }
+DoorCol(m) --> Split(Y) { min(2.1, scope.y * 0.85): Door | ~1: Plaster(m) }
+Door       --> Extrude(0.06) Mat("Door") I("Door")
+Plaster(m) --> when(m == 0): Mat("PlasterWhite") I("Wall")
+             | when(m == 1): Mat("PlasterOchre") I("Wall")
+             | when(m == 2): Mat("PlasterRose") I("Wall")
+             | else: Mat("PlasterBlue") I("Wall")
+
+// the roof: hipped or gabled (its gable ends plastered), thatch, shingles or slate
+RoofTop(c) --> 55% Roof(Hip, Pitch, overhang=0.4) { Slope: Cover(c) }
+             | 45% Roof(Gable, Pitch, overhang=0.4) { Slope: Cover(c) | GableEnd: GableWall }
+Cover(c)   --> when(c == 0): Mat("Thatch") I("Roof")
+             | when(c == 1): Mat("Shingle") I("Roof")
+             | else: Mat("Slate") I("Roof")
+GableWall  --> Mat("PlasterGable") I("Gable")
