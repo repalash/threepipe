@@ -173,6 +173,16 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
     @onChange(ShadowMapBaker.prototype._alphaVignetteChanged)
     alphaVignetteAxis = 'xy' // x or y or xy.
 
+    /**
+     * Shadow catcher: on a transparent (or transmissive) ground, the parts without a shadow become transparent, so only
+     * the shadow shows over the page. Set to `false` to keep the material's opacity everywhere: the baked shadow then
+     * only darkens the ground, and its reflections stay visible outside the shadow.
+     * See also `AdvancedGroundPlugin.edgeFade` to fade such a ground out at its edges.
+     */
+    @serialize()
+    @onChange(ShadowMapBaker.prototype._alphaVignetteChanged)
+    shadowCatcher = true
+
     private _groundMapModeChanged() {
         if (this._attachedMesh) {
             this.cleanupMaterial()
@@ -475,7 +485,7 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
 
             }
 
-            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <opaque_fragment>',
+            if (this.shadowCatcher) shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <opaque_fragment>',
                 glsl`#include <opaque_fragment>
                 #ifndef OPAQUE
                     #ifdef USE_AOMAP
@@ -517,7 +527,7 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
             }
         },
         computeCacheKey: ()=>{
-            return this.groundMapMode + '.' + this.alphaVignette + '.' + this.alphaVignetteAxis
+            return this.groundMapMode + '.' + this.alphaVignette + '.' + this.alphaVignetteAxis + '.' + this.shadowCatcher
         },
         onObjectRender: (_object, material) => {
             if (material.userData.gMapMode !== this.groundMapMode) {
