@@ -22,7 +22,7 @@ const HANDLE = /^[a-z][a-z0-9_-]{2,31}$/
 const RESERVED = /^(threepipe.*|admin|staff|root|api|www|cloud|files|support|help|null|undefined)$/
 
 /** Routes a user whose handle is pending may use: a vote or a like shows no name. */
-export const HANDLE_FREE = /^\/api\/v1\/(me|handle|sign-in-options|catalog\/(pair|votes|likes(\/[^/]+\/[^/]+)?))$/
+export const HANDLE_FREE = /^\/api\/v1\/(me|handle|sign-in-options|catalog\/(pair|votes|choices|likes(\/[^/]+\/[^/]+)?))$/
 
 /** The 403 of a user whose handle is pending; the pages show "Choose your handle" on it. */
 export class HandlePending extends HTTPException {

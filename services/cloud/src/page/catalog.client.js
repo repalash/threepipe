@@ -1528,10 +1528,10 @@ async function startPage(a, token, stage) {
 let play = null
 const PLAY_MIN = 60, ASK_AFTER = 30
 /** A play is a minute, or a round the game says has ended; less is leaving it: one or the other */
-const played = p => p.seconds >= PLAY_MIN || p.seconds > 0 && p.said === false
+const played = p => p.seconds >= PLAY_MIN || p.seconds > 0 && p.rounds > 0
 function startPlay(a, frame) {
     endPlay()
-    play = {id: a.r.source + '/' + a.r.name, label: a.r.label, frame, seconds: 0, sent: 0, said: null}
+    play = {id: a.r.source + '/' + a.r.name, label: a.r.label, frame, seconds: 0, sent: 0, said: null, rounds: 0}
     play.timer = setInterval(() => { if (!document.hidden && (play.said ?? document.activeElement === frame)) play.seconds++ }, 1000)
 }
 /** Reports the seconds played since the last time: when the tab is left (it may not come back) and at the end */
@@ -1560,7 +1560,11 @@ window.addEventListener('message', e => {
     // only the game's own frame: its origin says nothing (a sandboxed page has none)
     if (!play || e.source !== play.frame.contentWindow || e.data?.threepipe !== 'game') return
     const {type, shown, picked} = e.data
-    if (type === 'start' || type === 'stop') play.said = type === 'start'
+    if (type === 'start' || type === 'stop') {
+        // a round that ended stays one, whatever starts after it
+        if (type === 'stop' && play.said) play.rounds++
+        play.said = type === 'start'
+    }
     else if (type === 'choice' && Array.isArray(shown) && !navigator.globalPrivacyControl)
         fetch(API + 'choices', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({game: play.id, shown: shown.slice(0, 6).map(String), picked: String(picked)})}).catch(() => undefined)
 })
