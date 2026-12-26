@@ -244,6 +244,7 @@ export default defineConfig({
           {text: 'Tweakpane Editor Plugin', link: 'package/plugin-tweakpane-editor'},
           {text: 'Configurator Plugins', link: 'package/plugin-configurator'},
           {text: 'Geometry Generator Plugin', link: 'package/plugin-geometry-generator'},
+          {text: 'Mesh Kernel', link: 'package/mesh-kernel'},
           {text: 'glTF Transform Plugin', link: 'package/plugin-gltf-transform'},
           {text: 'Extra Importers Plugins', link: 'package/plugins-extra-importers'},
           {text: 'Network Plugin', link: 'package/plugin-network'},

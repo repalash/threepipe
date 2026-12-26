@@ -21,6 +21,7 @@ const alias = {
     '@threepipe/plugin-svg-renderer': path.resolve(import.meta.dirname, './plugins/svg-renderer/src/index.ts'),
     '@threepipe/plugin-tweakpane-editor': path.resolve(import.meta.dirname, './plugins/tweakpane-editor/src/index.ts'),
     '@threepipe/plugin-blend-importer': path.resolve(import.meta.dirname, './plugins/blend-importer/src/index.ts'),
+    '@threepipe/mesh-kernel': path.resolve(import.meta.dirname, './plugins/mesh-kernel/src/index.ts'),
     '@threepipe/plugins-extra-importers': path.resolve(import.meta.dirname, './plugins/extra-importers/src/index.ts'),
     '@threepipe/plugin-geometry-generator': path.resolve(import.meta.dirname, './plugins/geometry-generator/src/index.ts'),
     '@threepipe/plugin-gaussian-splatting': path.resolve(import.meta.dirname, './plugins/gaussian-splatting/src/index.ts'),

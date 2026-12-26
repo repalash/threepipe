@@ -2897,6 +2897,78 @@ test('transmission-plugin', async({page}, testInfo) => {
     expect(shaderErrors(), 'no shader errors').toEqual([])
 })
 
+test('mesh-kernel-playground', async({page}) => {
+    await expect(page).toHaveTitle('Mesh Kernel Playground')
+
+    const stats = async() => page.evaluate(() => {
+        const m = (window as any).kernel.mesh
+        return {verts: m.vertsNum, edges: m.edgesNum, faces: m.facesNum, problems: m.validate()}
+    })
+
+    // A cube is 8/12/6 and Euler-valid. If the kernel ever starts triangulating on the way in or
+    // out, this is the first thing that changes.
+    const cube = await stats()
+    expect(cube).toEqual({verts: 8, edges: 12, faces: 6, problems: []})
+    expect(cube.verts - cube.edges + cube.faces).toBe(2)
+
+    // the example card's buttons, by label
+    const labels: Record<string, string> = {
+        subdivide: 'Split every edge', triangulate: 'Split every face', dissolve: 'Dissolve an edge', poke: 'Poke faces (fan)',
+        roundtrip: 'Round trip through BMesh', reset: 'Reset', ngon: '12-gon', grid: 'Grid 4×4',
+    }
+    const op = async(name: string) => {
+        await page.getByRole('button', {name: labels[name], exact: true}).click()
+        await page.waitForTimeout(120)
+        return stats()
+    }
+
+    // SEMV on every edge: one new vertex per edge, faces unchanged, still closed.
+    const split = await op('subdivide')
+    expect(split.verts).toBe(cube.verts + cube.edges)
+    expect(split.edges).toBe(cube.edges * 2)
+    expect(split.faces).toBe(cube.faces)
+    expect(split.verts - split.edges + split.faces).toBe(2)
+    expect(split.problems).toEqual([])
+
+    // SFME once per face: each quad becomes two triangles, no new vertices.
+    await op('reset')
+    const triangulated = await op('triangulate')
+    expect(triangulated.verts).toBe(cube.verts)
+    expect(triangulated.faces).toBe(cube.faces * 2)
+    expect(triangulated.edges).toBe(cube.edges + cube.faces)
+    expect(triangulated.problems).toEqual([])
+
+    // JFKE on one manifold edge: two quads become one n-gon.
+    await op('reset')
+    const dissolved = await op('dissolve')
+    expect(dissolved.verts).toBe(cube.verts)
+    expect(dissolved.faces).toBe(cube.faces - 1)
+    expect(dissolved.edges).toBe(cube.edges - 1)
+    expect(dissolved.problems).toEqual([])
+
+    // The fan is built from repeated SFME, so like `triangulate` it adds no vertices - it cuts each
+    // quad down to triangles rather than adding a centre vertex.
+    await op('reset')
+    const poked = await op('poke')
+    expect(poked.verts).toBe(cube.verts)
+    expect(poked.faces).toBeGreaterThan(cube.faces)
+    expect(poked.problems).toEqual([])
+
+    // The array form and the linked form must agree in both directions.
+    await op('reset')
+    const roundTripped = await op('roundtrip')
+    expect(roundTripped).toEqual(cube)
+
+    const ngon = await op('ngon')
+    expect(ngon.faces).toBe(1)
+    expect(ngon.verts).toBe(12)
+    expect(ngon.problems).toEqual([])
+
+    const grid = await op('grid')
+    expect(grid.faces).toBe(16)
+    expect(grid.problems).toEqual([])
+})
+
 // Regression: inter-slot drag-drop of an image input must hand the destination the original
 // full-resolution Texture, not a wrapped 160px panel-preview thumbnail.
 //
