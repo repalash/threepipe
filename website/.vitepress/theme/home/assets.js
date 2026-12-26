@@ -22,6 +22,11 @@ export function modelUrl(name) {
     return models + name + '.glb'
 }
 
+/** The uncompressed exports, for snippets with a plain ThreeViewer (no GLTFMeshOptDecodePlugin) */
+export function sourceModelUrl(name) {
+    return files + (name === 'courtyard' ? 'f513896ff66bb167/' : '91c98bcdd5ad51e0/') + name + '.glb'
+}
+
 export function posterUrl(name) {
     return renderPosters + name + '.webp'
 }

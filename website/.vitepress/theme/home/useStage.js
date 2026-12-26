@@ -1,9 +1,10 @@
 import {onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {modelUrl} from './assets.js'
 
-// Don't download the editor demo until it's near the viewport. Keep the
+// Don't download the lesson until it's near the viewport. Keep the
 // static previews usable on devices without WebGL or with a blocked CDN.
-export function useStage(canvas, asset, editor = false, active = ref(true)) {
+// lesson: the getting-started scene, a plain ThreeViewer (docViewer.js) that waits for the visitor to stop scrolling.
+export function useStage(canvas, asset, lesson = false, active = ref(true)) {
     const app = shallowRef(null)
     const status = ref('loading')
     const inView = ref(false)
@@ -15,7 +16,7 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
         const id = ++revision
         status.value = 'loading'
         try {
-            await app.value.load(modelUrl(asset.value))
+            await app.value.load((app.value.modelUrl ?? modelUrl)(asset.value))
             if (!disposed && id === revision) status.value = 'ready'
         } catch (error) {
             if (disposed || id !== revision) return
@@ -28,9 +29,9 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
         if (!inView.value || started || disposed) return
         started = true
         try {
-            const {createViewer} = await import('./viewer.js')
-            if (disposed) return
-            const instance = await createViewer(canvas.value, {editor})
+            const instance = lesson ?
+                await (await import('./docViewer.js')).createDocViewer(canvas.value) :
+                await (await import('./viewer.js')).createViewer(canvas.value)
             if (disposed) return instance.dispose()
             app.value = instance
             syncVisibility()
@@ -51,13 +52,13 @@ export function useStage(canvas, asset, editor = false, active = ref(true)) {
     function syncVisibility() {
         inView.value = visible && active.value && !document.hidden
         app.value?.setActive(inView.value)
-        if (editor) waitForScroll()
+        if (lesson) waitForScroll()
         else start()
     }
 
     onMounted(() => {
         document.addEventListener('visibilitychange', syncVisibility)
-        if (editor) window.addEventListener('scroll', waitForScroll, {passive: true})
+        if (lesson) window.addEventListener('scroll', waitForScroll, {passive: true})
         observer = new IntersectionObserver(([entry]) => {
             visible = entry.isIntersecting
             syncVisibility()

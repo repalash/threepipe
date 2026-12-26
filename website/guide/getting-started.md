@@ -43,7 +43,7 @@ yarn create threepipe
 <DocScene asset="lamp">
 
 ```ts
-import { ThreeViewer, PhysicalMaterial } from 'threepipe'
+import { ThreeViewer } from 'threepipe'
 
 const viewer = new ThreeViewer({
   canvas: document.querySelector('canvas')!
@@ -54,7 +54,8 @@ await viewer.setEnvironmentMap(
   cdn + 'db7d18dc4fac0e5a/studio.hdr'
 )
 await viewer.load(
-  cdn + '91c98bcdd5ad51e0/lamp.glb'
+  cdn + '91c98bcdd5ad51e0/lamp.glb',
+  { autoCenter: true, autoScale: true }
 )
 ```
 

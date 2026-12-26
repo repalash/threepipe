@@ -28,6 +28,11 @@ export function loadScript(src, type) {
     return loaded[src]
 }
 
+// window.threepipe is set after this resolves.
+export function loadThreepipe() {
+    return loadScript(THREEPIPE_URL)
+}
+
 // window.threepipe and window['@threepipe/webgi-plugins'] are set after this resolves.
 export async function loadThreepipeWebgi() {
     // Fetch the paired bundles in parallel, preserving their execution order.

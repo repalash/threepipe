@@ -14,19 +14,19 @@ const viewpoints = {
 }
 
 // The same threepipe + WebGI build used by the live examples in the plugin docs.
-export async function createViewer(canvas, {editor = false} = {}) {
+export async function createViewer(canvas) {
     await loadThreepipeWebgi()
     const {ThreeViewer, DirectionalLight2, HemisphereLight2, GBufferPlugin, GLTFMeshOptDecodePlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
     const {BloomPlugin, VelocityBufferPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
-    const gi = editor ? null : new SSGIPlugin()
-    const ssr = editor ? null : new SSReflectionPlugin()
+    const gi = new SSGIPlugin()
+    const ssr = new SSReflectionPlugin()
     const viewer = new ThreeViewer({
         canvas,
         rgbm: false, // keep the alpha channel for compositing against the page
         renderScale: 'auto',
         maxRenderScale: 2,
         cacheImportedAssets: false,
-        plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, ...(gi ? [VelocityBufferPlugin, ssr, gi] : [])],
+        plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, VelocityBufferPlugin, ssr, gi],
     })
     const {scene} = viewer
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
@@ -74,7 +74,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         // Positive offsets lower the reflector. Keep it clear of coplanar faces.
         ground.yOffset = span * 0.0005
         ground.physicalReflections = true
-        ground.bakedShadows = editor || exhibit === 'coupe' || exhibit === 'olive'
+        ground.bakedShadows = exhibit === 'coupe' || exhibit === 'olive'
         if (ground.bakedShadows) {
             ground.shadowBaker.maxFrameNumber = 32
             ground.shadowBaker.smoothShadow = true
@@ -90,26 +90,24 @@ export async function createViewer(canvas, {editor = false} = {}) {
         }
         floor.normalScale.setScalar(0.28)
         floor.transparent = true
-        floor.opacity = editor ? 0.36 : room ? 0.9 : exhibit === 'pagoda' ? 0.96 : exhibit === 'coupe' ? 0.93 : 0.66
-        floor.color.set(editor ? 0x433831 : studios[exhibit].floor)
+        floor.opacity = room ? 0.9 : exhibit === 'pagoda' ? 0.96 : exhibit === 'coupe' ? 0.93 : 0.66
+        floor.color.set(studios[exhibit].floor)
         floor.metalness = room ? 0 : 0.07
         floor.roughness = room ? 0.34 : exhibit === 'olive' ? 0.56 : exhibit === 'coupe' ? 0.185 : 0.115
         floor.setDirty()
     }
 
-    if (gi) {
-        // Reproject indirect light only. Whole-frame TAA softened the silhouette
-        // and left trails behind the railings while orbiting.
-        viewer.renderManager.stableNoise = true
-        gi.pass.intensity = 1.1
-        gi.pass.rayCount = 6
-        gi.pass.stepCount = 12
-        gi.pass.denoiser.spatialIterations = 2
-        gi.pass.denoiser.maxHistory = 5
-        gi.pass.denoiser.historyOnStop = 1
-        gi.pass.denoiser.phiDepth = 0.6
-        gi.pass.denoiser.phiNormal = 128
-    }
+    // Reproject indirect light only. Whole-frame TAA softened the silhouette
+    // and left trails behind the railings while orbiting.
+    viewer.renderManager.stableNoise = true
+    gi.pass.intensity = 1.1
+    gi.pass.rayCount = 6
+    gi.pass.stepCount = 12
+    gi.pass.denoiser.spatialIterations = 2
+    gi.pass.denoiser.maxHistory = 5
+    gi.pass.denoiser.historyOnStop = 1
+    gi.pass.denoiser.phiDepth = 0.6
+    gi.pass.denoiser.phiNormal = 128
     const nativeScale = viewer.renderManager.renderScale
     function sizeReflection() {
         const source = ground.mesh.getRenderTarget()
@@ -141,11 +139,11 @@ export async function createViewer(canvas, {editor = false} = {}) {
         spots.clear()
         emitters.clear()
         backdrop = undefined
-        sun.castShadow = !editor
+        sun.castShadow = true
         sun.shadowFrustum = 13
         sun.shadow.normalBias = 0.008
         if (!courtyard) {
-            // Aimed by studioMotion for the studios and by setTime for the docs scene.
+            // studioMotion aims the sun of each studio.
             sun.color.set(0xffedd2)
             return
         }
@@ -176,7 +174,6 @@ export async function createViewer(canvas, {editor = false} = {}) {
     // Both inline passes read the same screen-space boundary. No second viewer
     // or snapshot is needed, so the two halves always share a camera and time.
     function applyEffects({bounce, reflections, occlusion, split}) {
-        if (!gi) return
         gi.enabled = bounce || occlusion
         ssr.enabled = reflections
         gi.pass.giEnabled = bounce
@@ -199,15 +196,8 @@ export async function createViewer(canvas, {editor = false} = {}) {
             spots.forEach((power, light) => { light.intensity = power * dimmer })
             emitters.forEach((strength, material) => { material.emissiveIntensity = strength * dimmer })
             viewer.renderManager.resetShadows()
-        } else if (exhibit && !editor) {
-            subject?.update(value)
         } else {
-            sky.intensity = 0.32
-            // DirectionalLight2 shines along its rotation (its target is a child at 0, 0, -1), not at a target point.
-            sun.position.set(-5, 6, -4)
-            sun.lookAt(0, 0, 0)
-            sun.intensity = 1 + day
-            scene.environmentIntensity = 0.47 + day * 0.55
+            subject?.update(value)
         }
         viewer.setDirty()
     }
@@ -218,14 +208,14 @@ export async function createViewer(canvas, {editor = false} = {}) {
     let revealFrame, inspecting, customRays
     // Moving frames have no accumulated samples. Keep the full-resolution
     // buffers and spend more rays as soon as progressive refinement begins.
-    if (gi) viewer.addEventListener('preRender', () => {
+    viewer.addEventListener('preRender', () => {
         gi.pass.rayCount = customRays ?? (viewer.renderManager.frameCount === 0 && !inspecting ? 3 : 6)
     })
     function stopReveal() {
         cancelAnimationFrame(revealFrame)
     }
     function reveal() {
-        if (editor || !motion.matches || !viewer.enabled) return
+        if (!motion.matches || !viewer.enabled) return
         const start = performance.now()
         function move(now) {
             const t = Math.min(1, (now - start) / 950)
@@ -266,7 +256,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         const height = size.y + width * Math.abs(eye.y)
         const distance = Math.max(width / aspect, height) / (2 * Math.tan(camera.fov * Math.PI / 360))
         // The coupe's long axis already contributes to the projected width.
-        const padding = courtyard ? 1.02 : editor ? 1.05 : 0.96
+        const padding = courtyard ? 1.02 : 0.96
         camera.controls.minPolarAngle = exhibit === 'coupe' ? Math.PI * 70 / 180 : 0
         if (exhibit === 'coupe') eye.setLength(Math.max(5.78, 8.54 / aspect))
         else if (exhibit === 'olive') eye.setLength(Math.max(2.28, 2.66 / aspect))
@@ -335,7 +325,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         if (name === 'olive') camera.target.set(0.073, 0.438, 0)
         if (name === 'copper' || name === 'lamp') camera.target.y *= 0.93
         prepareLights()
-        if (!room && !editor) subject = studioMotion(name, canvas, model, viewer, sky, sun, water)
+        if (!room) subject = studioMotion(name, canvas, model, viewer, sky, sun, water)
         subject?.pause(!motion.matches || !viewer.enabled || !!onFrame || !!inspecting)
         if (room) weather = courtyardMotion(canvas, model, sun, camera, viewer, motion)
         lastAspect = undefined
@@ -343,7 +333,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : exhibit === 'coupe' ? 0.13 : 0.05
         applyEffects(settings)
         eye.fromArray(viewpoints[name])
-        setTime(editor ? time : studios[name].value)
+        setTime(studios[name].value)
         fit()
         viewer.renderEnabled = true
         reveal()
@@ -396,12 +386,6 @@ export async function createViewer(canvas, {editor = false} = {}) {
             gi.pass.intensity = intensity
             customRays = rays
             viewer.setDirty()
-        },
-        setLamp(lit) {
-            const diffuser = model?.getObjectByName('Opal')?.material
-            if (!diffuser) return
-            diffuser.emissiveIntensity = lit ? 4.2 : 0
-            diffuser.setDirty()
         },
         setZoom(zoom) {
             camera.zoom = zoom
