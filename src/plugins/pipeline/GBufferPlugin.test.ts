@@ -4,7 +4,7 @@
  * material back after the pass. No WebGL: the pass's per-object hooks and the material's onBeforeRender are called
  * directly, with the parts of a renderer they use.
  */
-import {beforeAll, describe, expect, test} from 'vitest'
+import {beforeAll, describe, expect, test, vi} from 'vitest'
 import type {WebGLProgramParametersWithUniforms, WebGLRenderer} from 'three'
 import type {GBufferMaterial} from './GBufferMaterial'
 
@@ -464,5 +464,123 @@ describe('GBufferMaterial of fat lines', {timeout}, () => {
         // the G-buffer shader of meshes, which does not include common, still declares it
         expect(m.vertexShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
         expect(m.fragmentShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
+    })
+})
+
+describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
+    test('a variant draws the other side of its source material while backfaces is set', () => {
+        const {pass} = plugin()
+        const sideOf = (side: number, backfaces: boolean) => {
+            const o = mesh(opaque({side}))
+            const v = pass.preprocessObject(o)
+            v.backfaces = backfaces
+            const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+            v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            const s = v.side
+            v.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            v.backfaces = false
+            return s
+        }
+        expect(sideOf(tp.FrontSide, false)).toBe(tp.FrontSide)
+        expect(sideOf(tp.FrontSide, true)).toBe(tp.BackSide)
+        expect(sideOf(tp.DoubleSide, true)).toBe(tp.BackSide)
+        expect(sideOf(tp.BackSide, true)).toBe(tp.FrontSide)
+    })
+
+    test('a GBufferMaterial of several objects draws the other side of each, in every back-face draw', () => {
+        const {p, pass} = plugin()
+        const shared = new tp.GBufferMaterial(true)
+        const a = mesh(opaque({side: tp.FrontSide})), b = mesh(opaque({side: tp.FrontSide}))
+        a.customGBufferMaterial = shared
+        b.customGBufferMaterial = shared
+        p._drawingBackfaces = true
+        pass.preprocessObject(a)
+        pass.preprocessObject(b)
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        const sides: number[] = []
+        for (const o of [a, b, a, b]) {
+            shared.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            sides.push(shared.side)
+            shared.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        }
+        expect(sides).toEqual([tp.BackSide, tp.BackSide, tp.BackSide, tp.BackSide])
+        p._drawingBackfaces = false
+    })
+
+    test('with the depth of the front faces, a back-face draw compiles the test against it', () => {
+        const {pass} = plugin()
+        const o = mesh(opaque())
+        const v = pass.preprocessObject(o)
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        const front = new tp.Texture({width: 640, height: 480})
+        v.backfaces = true
+        v.frontDepth = front
+        v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        expect(v.defines.GBUFFER_BACKFACES).toBe(1)
+        expect(v.uniforms.tFrontDepth.value).toBe(front)
+        expect(v.uniforms.frontDepthSize.value.toArray()).toEqual([640, 480])
+        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('if(backZ<frontSqrt*frontSqrt*(1.0-2e-3)-frontSqrt*1.25e-4)discard;')
+        v.backfaces = false
+        v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        expect(v.defines.GBUFFER_BACKFACES).toBeUndefined()
+        expect(v.uniforms.tFrontDepth.value).toBe(null)
+    })
+
+    test('while a user asks, the pass renders again into the back-face target with the materials flipped; freed when nobody asks', () => {
+        const renders: {target: any, shared: boolean, variant: boolean, newVariant: boolean, front: boolean, custom: boolean}[] = []
+        let p: any, pass: any
+        const o = mesh(opaque())
+        // object with its own GBufferMaterial
+        const c = mesh(opaque())
+        c.customGBufferMaterial = new tp.GBufferMaterial(true)
+        const spy = vi.spyOn(tp.GBufferRenderPass.prototype, 'render').mockImplementation(function(this: any) {
+            const v = pass.preprocessObject(o)
+            const cm = pass.preprocessObject(c)
+            const fresh = pass.preprocessObject(mesh(opaque({normalMap: new tp.Texture(), side: renders.length ? tp.BackSide : tp.FrontSide})))
+            renders.push({target: typeof this.target === 'function' ? this.target() : this.target, shared: p.material.backfaces, variant: v.backfaces, newVariant: fresh.backfaces,
+                front: !!p.normalDepthTexture && v.frontDepth === p.normalDepthTexture && fresh.frontDepth === p.normalDepthTexture,
+                custom: cm === c.customGBufferMaterial && cm.backfaces && cm.frontDepth === p.normalDepthTexture})
+            pass.postprocessObject(o)
+            pass.postprocessObject(c)
+        })
+        try {
+            ({p, pass} = plugin())
+            pass.render({})
+            expect(renders.length).toBe(1)
+            expect(p.backfaceTarget).toBeUndefined()
+
+            p.requestBackfaces('a')
+            p.requestBackfaces('b')
+            renders.length = 0
+            pass.render({})
+            expect(renders.length).toBe(2)
+            expect(renders[0]).toEqual({target: p.target, shared: false, variant: false, newVariant: false, front: false, custom: false})
+            expect(renders[1].target).toBe(p.backfaceTarget)
+            expect(renders[1]).toMatchObject({shared: true, variant: true, newVariant: true, front: true, custom: true})
+            // separate variants for back faces
+            expect(p._backVariants.size).toBe(p._variants.size)
+            for (const v of p._backVariants.values()) expect(v.backfaces).toBe(true)
+            for (const v of p._backVariants.values()) expect([...p._variants.values()]).not.toContain(v)
+            expect(p.backfaceTexture).toBe(p.backfaceTarget.texture)
+            // not in the unpack extension
+            expect(Object.keys(p.unpackExtension.extraUniforms)).toEqual(['tNormalDepth', 'tGBufferFlags', 'tGBufferDepthTexture'])
+            expect(Object.keys(p.unpackExtension.extraDefines).some((k: string) => /BACKFACE/.test(k))).toBe(false)
+            // pass is restored
+            expect(pass.target()).toBe(p.target)
+            expect(p.material.backfaces).toBe(false)
+            for (const v of p._variants.values()) expect([v.backfaces, v.frontDepth]).toEqual([false, undefined])
+
+            p.requestBackfaces('a', false)
+            expect(p.rendersBackfaces).toBe(true)
+            p.requestBackfaces('b', false)
+            expect(p.rendersBackfaces).toBe(false)
+            expect(p.backfaceTarget).toBeUndefined()
+            expect(p._backVariants.size).toBe(0)
+            renders.length = 0
+            pass.render({})
+            expect(renders.length).toBe(1)
+        } finally {
+            spy.mockRestore()
+        }
     })
 })
