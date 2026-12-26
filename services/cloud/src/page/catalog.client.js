@@ -18,12 +18,6 @@ const sourceLabel = s => S.summary?.source_info?.[s]?.label || S.labels[s] || s
 const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(s)) + '</span>'
 // the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
 const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
-// Art direction for featured stills only. The Harbour export has black
-// vertex colors on its transmitting water. The lit cover uses a teal water
-// material. View in 3D and downloads always use the catalog file unchanged.
-const covers = new Map([
-    ['threepipe/tile_harbour', 'https://files.threepipe.org/a/7b7adaf37b9db332/harbour.webp'],
-])
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
 /**
  * The model formats the loaders of @threepipe/plugins-extra-importers register (extraImportPlugins; LDraw: .mpd only),
@@ -173,11 +167,13 @@ const extraCall = (...files) => files.some(f => f && (fileExt(f) === 'zip' || EX
    and reset, its buttons and panel sections (acts, sections), and the code that uses the asset (code, codeTitle). */
 const ORBIT = '<span class="muted orbit">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
 const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
-// Read the active setting (e.g. a saved scene), not a default taken from its thumbnail.
+// The slider shows the current exposure each time the bar is drawn (a light or a shape change draws it again). Reset
+// goes back to the exposure the asset opened with (a saved scene's own), taken at the first draw after it loaded:
+// a later draw must not make the visitor's setting the one Reset returns to.
 function exposureControl(a) {
     const tonemap = viewer.getPlugin(tp.TonemapPlugin)
     if (!tonemap) return ''
-    a.exposure = tonemap.exposure
+    a.exposure ??= tonemap.exposure
     const ev = Math.log2(tonemap.exposure || 1).toFixed(1)
     return '<label class="exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + ev + '" data-exposure aria-label="Exposure in stops">'
         + '<output>' + ev + ' EV</output></label>'
@@ -448,7 +444,7 @@ function alphaVideo(url) { // the turntable with alpha: it sits on the card in e
 }
 function card(r, big) {
     const id = assetId(r), V = viewerOf(r.kind), sub = V.meta(r)
-    const thumb = covers.get(id) || r.thumb_url
+    const thumb = r.thumb_url
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
         + '<span class="img">' + (thumb ? '<img src="' + esc(thumb) + '"' + (/thumb-512\./.test(thumb) ? ' srcset="' + esc(thumb) + ' 512w, ' + esc(thumb.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">'
             // no previews yet: an image is its own picture (an <img> runs no script, an SVG's neither), a file its format
@@ -473,6 +469,8 @@ const ROWS = [
 ]
 let homeToken = 0
 let rowObserver
+// each loaded shelf's ResizeObserver: draw() disconnects them with rowObserver, when it replaces the shelves
+const shelfObservers = []
 function drawHome() {
     const token = homeToken
     el('content').innerHTML = '<div class="home">'
@@ -515,7 +513,9 @@ function drawHome() {
                 render()
             }
             resize()
-            new ResizeObserver(resize).observe(strip)
+            const resizes = new ResizeObserver(resize)
+            resizes.observe(strip)
+            shelfObservers.push(resizes)
         } catch { row.remove() }
     }
     rowObserver = new IntersectionObserver((entries, observer) => {
@@ -621,6 +621,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) 
 
 function draw() {
     rowObserver?.disconnect()
+    for (const o of shelfObservers.splice(0)) o.disconnect()
     homeToken++
     drawToolbar()
     if (browsing()) drawResults(); else drawHome()
@@ -738,13 +739,12 @@ async function drawPanel() {
     ].filter(Boolean)
     const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
-    const cover = covers.get(id)
-    const thumb = cover || r.thumb_url?.replace('thumb-512', 'thumb-1024')
+    const thumb = r.thumb_url?.replace('thumb-512', 'thumb-1024')
     panel.innerHTML = '<div class="asset-view">'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
-        + (thumb ? '<img src="' + esc(thumb) + '" alt="' + (cover ? 'Studio render of ' + esc(r.label) : '') + '">' : r.kind === 'file' ? formatTile(r, 'big') : '')
+        + (thumb ? '<img src="' + esc(thumb) + '" alt="">' : r.kind === 'file' ? formatTile(r, 'big') : '')
         + '<div class="progress" id="progress"></div>'
-        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + (cover ? 'Studio render · ' : '')
+        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">'
             // a sequence: all of its frames
             + esc(r.kind === 'image' && m.frames ? size(pictureBytes(a)) + ' · ' + (m.frames.count || files.length) + ' frames' : size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         // a file a browser can't show here: what it is, and its download
