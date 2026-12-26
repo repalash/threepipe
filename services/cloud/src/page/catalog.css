@@ -218,3 +218,12 @@
     .strip .sample { scroll-snap-align: start }
     .stage, .stage.k-environment, .stage.k-page { aspect-ratio: 1 }
 }
+
+/* likes: a heart on a card (always on a liked one, else on hover or touch), and in the panel */
+.sample .heart { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--bg); color: var(--muted); box-shadow: var(--shadow); opacity: 0; transition: opacity .12s }
+.sample:hover .heart, .sample .heart:focus-visible, .sample .heart.liked { opacity: 1 }
+@media (hover: none) { .sample .heart { opacity: 1 } }
+.heart:hover, .heart.liked, .heart-btn.liked { color: var(--danger) }
+.heart.liked svg path, .heart-btn.liked svg path { fill: currentColor }
+.kinds .mylikes { gap: 5px }
+.kinds .mylikes .i { width: 13px; height: 13px }

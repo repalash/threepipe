@@ -139,6 +139,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
 | `GET /api/v1/assets/<source>/<name>/<name>.<format>?variant&res&lod&version` | anyone, keys too | the same with the extension, for loaders. Another path under `<source>/<name>/` is a file next to the default one of a model, material or animation (a GLB's textures): a 302 into that file's folder, not counted |
 | `GET /api/v1/catalog/pair?kind=`, `POST /api/v1/catalog/votes` `{ticket, winner}` | anyone (votes: same origin) | two assets of a kind to compare → `{pair, ticket, voted}`; a vote on them: `a`, `b`, `bad` or `skip` → `{voted}` (below, How the catalog is ranked) |
+| `GET /api/v1/catalog/likes`, `PUT` / `DELETE …/likes/<source>/<name>`, `POST …/likes` `{assets}` | signed in (session or key) | the assets you like → `{items: [key]}`; like one, take it back, or up to 100 at once. `GET /api/v1/catalog/assets?liked=1` lists them with every filter. Signed out, the page keeps up to 100 in the browser and sends them at the next sign-in |
 | `/catalog/vote` | anyone | which one of two looks better: the page that votes |
 | `POST /api/v1/catalog/events` | the /catalog page (same origin) | `{events: [{type, asset, place?, list?, position?}]}` → 204: what is seen, opened, downloaded, copied and shared (below, How assets are used) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
@@ -189,7 +190,7 @@ cache tag, purged after a write) and the anonymous read rate limit attach there.
 
 Counted for the catalog's ranking (`src/catalogStats.ts` the rules, `src/catalogEvents.ts` the Worker's part):
 
-1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared and
+1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared, liked and
    opened from a shared link (`?ref=share`), a few seconds later in one request, to the dataset `threepipe_asset_events`
    (Workers Analytics Engine). Each asset link writes to `threepipe_asset_hits`, with the host name of the site it is on.
 2. Every night (`triggers` in `wrangler.jsonc`, 02:23 UTC) the days that are not in D1 yet are added up into
@@ -210,14 +211,15 @@ starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/schedule
 ## How the catalog is ranked
 
 `order=best` sorts by `threepipe_assets.rank`, against the other assets of a kind: 0 is an average one. A nightly run
-(`src/votes.ts` `scoreCatalog`, after the counts above; the model: `src/ranking.ts`) makes it of two scores:
+(`src/votes.ts` `scoreCatalog`, after the counts above; the model: `src/ranking.ts`) makes it of three scores:
 
 - **Looks**, from the votes on `/catalog/vote`: two assets that are alike, which one is better. A Bradley-Terry model, so the
   order of the votes doesn't matter. An asset's score is what the votes say of its source, tags, triangles and size, plus
   its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
+- **Liked**, from three months of likes: how often those who saw it liked it, against the average.
 - **Useful**, from three months of use: how often those who saw it took it, against the average, and on how many sites it is.
 
-`rank` is looks plus half of useful. With no votes and no use every rank is 0.
+`rank` is looks plus half of each of the other two. With no votes and no use every rank is 0.
 
 A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
 replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are

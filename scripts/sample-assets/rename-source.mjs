@@ -48,7 +48,7 @@ if (failures.length) throw new Error(`nothing deleted, writing failed:\n${failur
 const newLinks = uniqueLinks.map(l => ({...Object.fromEntries(LINK_COLUMNS.map(c => [c, l[c]])), from_asset: rename(l.from_asset), to_asset: rename(l.to_asset)}))
 for (let i = 0; i < newLinks.length; i += 24) await call('threepipe_asset_links', 'insert', {values: newLinks.slice(i, i + 24), or: 'REPLACE'})
 // a source is once in a key, before its slash. REPLACE: an asset of the new name that was deleted may have left a row
-for (const [table, column] of [['threepipe_asset_daily', 'asset'], ['threepipe_asset_domains', 'asset'], ['threepipe_asset_scores', 'asset'], ['threepipe_asset_votes', 'asset_a'], ['threepipe_asset_votes', 'asset_b']])
+for (const [table, column] of [['threepipe_asset_daily', 'asset'], ['threepipe_asset_domains', 'asset'], ['threepipe_asset_scores', 'asset'], ['threepipe_asset_likes', 'asset'], ['threepipe_asset_votes', 'asset_a'], ['threepipe_asset_votes', 'asset_b']])
     await call(table, 'update', {where: `${column} ~ ${prefix}`, set: {[column]: `replace(${column}, ${q(args.from + '/')}, ${q(args.to + '/')})`}, or: 'REPLACE'})
 await call('threepipe_asset_links', 'delete', {where: `from_asset ~ ${prefix} | to_asset ~ ${prefix}`})
 await call('threepipe_asset_files', 'delete', {where: `asset ~ ${prefix}`})

@@ -354,8 +354,8 @@ const fileName = (u, r) => {
 /* ---------- the view, in the URL ---------- */
 // tag: the tags chosen, all of them apply
 // labels: the sources' labels the assets opened so far gave (before the summary has them all)
-const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], a: '', summary: null, labels: {}}
-const FILTERS = ['kind', 'q', 'source', 'license', 'order', 'tag']
+const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', a: '', summary: null, labels: {}}
+const FILTERS = ['kind', 'q', 'source', 'license', 'order', 'tag', 'likes'] // likes: '1', only what this person likes
 function readUrl() {
     const p = new URLSearchParams(location.search)
     for (const k of FILTERS) S[k] = k === 'tag' ? [...new Set(p.getAll('tag').map(t => t.slice(0, 100)).filter(Boolean))].slice(0, 8) : (p.get(k) || '').slice(0, 100)
@@ -369,13 +369,77 @@ function writeUrl(push) {
     const url = location.pathname + (p.toString() ? '?' + p : '')
     if (url !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
-const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length || S.order)
+const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length || S.order || S.likes)
 // the licence filter: the columns the catalog derives from each licence (commercial, attribution)
 const LICENCES = {free: {label: 'No conditions', params: {commercial: 1, attribution: 0}}, commercial: {label: 'Commercial use', params: {commercial: 1}}}
 /** The list's parameters for the view (status ok: the catalog's default) */
 function query() {
-    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params}
+    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params, ...S.likes ? likedQuery() : {}}
 }
+
+/* ---------- likes: with an account in it (src/likes.ts), else in this browser until the next sign-in ---------- */
+const LIKES_KEY = 'tp-catalog-likes', LOCAL_LIKES = 100 // a list by keys asks for up to 100
+const localLikes = () => { try { const l = JSON.parse(localStorage.getItem(LIKES_KEY) || '[]'); return Array.isArray(l) ? l.map(validId).filter(Boolean) : [] } catch (e) { return [] } }
+const keepLikes = list => { try { localStorage.setItem(LIKES_KEY, JSON.stringify(list)) } catch (e) { /* no storage */ } }
+let likes = new Set(localLikes()), account = false // whether they are the account's
+const likedQuery = () => account ? {liked: 1} : {key: likes.size ? [...likes] : 'none/none'}
+const likesCall = (path, method, body) => fetch(API + 'likes' + path, {method, credentials: 'same-origin', ...body ? {headers: {'content-type': 'application/json'}, body: JSON.stringify(body)} : {}})
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || 'HTTP ' + r.status); return j })
+const heart = (id, cls) => '<span class="' + cls + (likes.has(id) ? ' liked' : '') + '" role="button" tabindex="0" data-like="' + esc(id) + '" aria-pressed="' + likes.has(id) + '" aria-label="Like" title="Like">' + icon('heart') + '</span>'
+function drawHearts() {
+    document.querySelectorAll('[data-like]').forEach(x => { const on = likes.has(x.dataset.like); x.classList.toggle('liked', on); x.setAttribute('aria-pressed', on) })
+}
+let likesReady = Promise.resolve() // done once the account's likes are read
+// what the account has, and its saves, one after the other
+let accountLikes = new Set(), saving = Promise.resolve()
+const setLike = (id, on) => { if (on) likes.add(id); else likes.delete(id); drawHearts() }
+/** Makes the account as the heart is now, however often it was pressed; when that fails, the heart as the account is */
+async function saveLike(id) {
+    const on = likes.has(id)
+    if (on === accountLikes.has(id)) return
+    try {
+        await likesCall('/' + assetPath(id), on ? 'PUT' : 'DELETE')
+        if (on) accountLikes.add(id); else accountLikes.delete(id)
+    } catch (e) {
+        // pressed again meanwhile: that press has its own save
+        if (likes.has(id) !== on) return
+        setLike(id, !on); toast(e.message, true)
+    }
+}
+async function toggleLike(id) {
+    // what the press meant, by the heart as it was: the account's likes may still be on their way
+    const on = !likes.has(id)
+    await likesReady
+    if (likes.has(id) === on) return
+    if (on && !account && likes.size >= LOCAL_LIKES) { toast('Sign in to like more than ' + LOCAL_LIKES + ' assets', true); return }
+    setLike(id, on)
+    if (on) report('like', id)
+    if (!account) { keepLikes([...likes]); return }
+    saving = saving.then(() => saveLike(id))
+}
+/** The account's likes, with those this browser kept before the sign-in */
+async function readLikes() {
+    if (!UI.user()) return
+    const kept = localLikes()
+    const full = kept.length ? (await likesCall('', 'POST', {assets: kept})).full : false
+    const {items} = await likesCall('', 'GET')
+    likes = new Set(items); accountLikes = new Set(items); account = true
+    // those a full account did not take stay in the browser
+    const left = full ? kept.filter(k => !likes.has(k)) : []
+    keepLikes(left)
+    if (left.length) toast('Your list of likes is full: ' + left.length + ' from this browser are not in it', true)
+    drawHearts()
+    if (S.likes) draw()
+}
+// before the card's own click, which opens the asset
+document.addEventListener('click', e => {
+    const t = e.target.closest('[data-like]')
+    if (t) { e.preventDefault(); e.stopPropagation(); toggleLike(t.dataset.like) }
+}, true)
+document.addEventListener('keydown', e => {
+    const t = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-like]')
+    if (t) { e.preventDefault(); e.stopPropagation(); toggleLike(t.dataset.like) }
+}, true)
 
 /* ---------- toolbar ---------- */
 function drawToolbar() {
@@ -384,6 +448,7 @@ function drawToolbar() {
     el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key] || key === 'texture').map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
+        + '<button type="button" class="mylikes' + (S.likes ? ' on' : '') + '" data-likes aria-pressed="' + !!S.likes + '">' + icon('heart') + 'My likes</button>'
     const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
     el('source').innerHTML = '<option value="">All sources</option>' + sources.map(([s, n]) =>
         '<option value="' + esc(s) + '"' + (S.source === s ? ' selected' : '') + '>' + esc(sourceLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
@@ -477,7 +542,7 @@ function card(r, big) {
             : r.kind === 'image' && IMAGE_FORMATS.has(fileExt({url: r.url, format: r.files_main?.[0]?.format})) && safeUrl(r.url) ? '<img src="' + esc(r.url) + '" alt="" loading="lazy" decoding="async">'
             : r.kind === 'file' ? formatTile(r) : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
-        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + '</span>'
+        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
 }
@@ -566,17 +631,18 @@ async function drawResults() {
     grid = {next: null, started: false, total: 0, shown: 0, loading: false, token}
     // what narrows the list, each removable on its own (a tag on its own: data-untag)
     const chips = [S.q && ['data-unset="q"', esc('“' + S.q + '”')], ...S.tag.map(t => ['data-untag="' + esc(t) + '"', esc('#' + t)]),
-        S.source && ['data-unset="source"', sourceSpan(S.source)], S.license && ['data-unset="license"', esc(LICENCES[S.license].label)]].filter(Boolean)
+        S.likes && ['data-unset="likes"', 'My likes'], S.source && ['data-unset="source"', sourceSpan(S.source)], S.license && ['data-unset="license"', esc(LICENCES[S.license].label)]].filter(Boolean)
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
         + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + label + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
         + '<div class="grid" id="grid"></div><div id="more"></div>'
         // the Textures tab: the texture assets, then the textures inside the models (the catalog's parts), searched with q
-        + (S.kind === 'texture' ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
+        // (not in My likes: a like is of an asset, not of what is in its file)
+        + (S.kind === 'texture' && !S.likes ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
             + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
         + '<div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
-    if (S.kind === 'texture') moreParts(token)
+    if (S.kind === 'texture' && !S.likes) moreParts(token)
     await more()
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
 }
@@ -600,7 +666,8 @@ async function more() {
         el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
         landed = true
         // the Textures tab goes on with the textures inside models: no empty state for its assets
-        if (!grid.shown && S.kind !== 'texture') el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
+        if (!grid.shown && S.likes) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('heart') + '</span><b>Nothing here yet</b><span>Press the heart on an asset to keep it here.</span><button data-clear>Back to the catalog</button></div>'
+        else if (!grid.shown && S.kind !== 'texture') el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
         if (token === grid.token) el('more').innerHTML = '<div class="empty"><p class="err">Could not read the catalog (' + esc(e.message) + ').</p><button data-retry>Try again</button></div>'
     } finally { if (token === grid.token) grid.loading = false }
@@ -647,7 +714,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-pmore]')) 
 const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
 // the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
 const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' && entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
-document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more() })
+document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more(); else if (e.target.closest('[data-likes]')) go({likes: S.likes ? '' : '1', kind: '', tag: []}, true) })
 
 function draw() {
     newList()
@@ -753,6 +820,7 @@ async function drawPanel() {
         + (V.sections?.(r, gen) || '')
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
+        + heart(id, 'btn heart-btn')
         // the stable link (it redirects to the file wherever it is)
         + '<button data-copy="' + esc(linked(r, main).url) + '" data-report="copy" title="' + esc(linked(r, main).url) + '">' + icon('copy') + 'Copy file URL</button>'
         + '<button data-copy="' + esc(pageLink) + '" data-report="share" title="A link to this page">' + icon('link') + 'Share</button>'
@@ -1699,8 +1767,8 @@ document.addEventListener('click', e => {
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
     else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: phone.matches ? '' : S.a}, true)
-    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], ...ROWS[+t.dataset.see].see}, true)
-    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: []}, true)
+    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see}, true)
+    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: ''}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.preview) showPreview(t.dataset.preview)
@@ -1830,7 +1898,7 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 readUrl()
 // a shared link (its ref=share) says so once: the address bar's own link doesn't
 if (S.a && new URLSearchParams(location.search).get('ref') === 'share') { openedFrom = 'share'; writeUrl(false) }
-UI.side('catalog', '', false, true)
+likesReady = UI.side('catalog', '', false, true).then(readLikes).catch(e => toast('Could not read your likes (' + e.message + ')', true))
 draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()

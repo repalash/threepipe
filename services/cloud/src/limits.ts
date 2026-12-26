@@ -132,6 +132,9 @@ export const REPORTS_DAILY = {
 /** Votes in 24 hours, by who votes: anonymous ones per IP address (a school or an office shares one). */
 export const VOTES_DAILY: Record<'staff' | 'user' | 'anon', number> = {staff: 5000, user: 1000, anon: 300}
 
+/** Assets a user can like (src/likes.ts). */
+export const LIKES_MAX = 5000
+
 // ---- per user ----
 /** A user's row of user_limits (set by an admin): each one set replaces the role's limit. */
 export interface UserLimits {

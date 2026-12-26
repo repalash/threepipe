@@ -4,7 +4,7 @@ import {base64url, CloudEnv, hex, hmacSha256, jsonBody, logError, randomCode, re
 import {CATALOG_TAG} from './cache'
 import {assertScope, requireUser} from './auth'
 import {VOTES_DAILY} from './limits'
-import {AssetFacts, featuresOf, fitLooks, heldOutAccuracy, rankOf, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
+import {AssetFacts, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
 /**
  * Votes on the catalog's assets, two at a time, and the ranking made of them and of the assets' use (the model:
@@ -144,7 +144,7 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
         if (page.length < READ_ROWS) break
         before = page[page.length - 1].rowid
     }
-    const use = new Map((await db.prepare(`SELECT d.asset, SUM(seen) AS seen, SUM(live) AS live, SUM(downloads) AS downloads, SUM(copies) AS copies, SUM(shares) AS shares,
+    const use = new Map((await db.prepare(`SELECT d.asset, SUM(seen) AS seen, SUM(live) AS live, SUM(downloads) AS downloads, SUM(copies) AS copies, SUM(shares) AS shares, SUM(likes) AS likes,
             SUM(link_hits) AS link_hits, SUM(script_hits) AS script_hits, (SELECT COUNT(*) FROM threepipe_asset_domains o WHERE o.asset = d.asset) AS sites
         FROM threepipe_asset_daily d WHERE day >= date('now', '-90 days') GROUP BY d.asset`).all<Use & {asset: string}>()).results.map(r => [r.asset, r]))
     const kinds = (await db.prepare('SELECT DISTINCT kind FROM threepipe_assets').all<{kind: string}>()).results
@@ -166,20 +166,20 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
             after = page[page.length - 1].key
         }
         const features = featuresOf(facts), looks = fitLooks(features, votes)
-        const useful = usefulness(new Map(facts.flatMap(f => use.has(f.key) ? [[f.key, use.get(f.key)!] as const] : [])))
+        const used = new Map(facts.flatMap(f => use.has(f.key) ? [[f.key, use.get(f.key)!] as const] : [])), useful = usefulness(used), liked = liking(used)
         const accuracy = heldOutAccuracy(features, votes)
         if (accuracy !== undefined) result.accuracy[kind] = Math.round(accuracy * 100) / 100
         const ranks: {asset: string, rank: number}[] = [], scores: Record<string, unknown>[] = []
         for (const f of facts) {
-            const l = looks.get(f.key)!, u = useful.get(f.key) ?? 0, rank = rankOf(l.score, u)
+            const l = looks.get(f.key)!, u = useful.get(f.key) ?? 0, likes = liked.get(f.key) ?? 0, rank = rankOf(l.score, likes, u)
             if (rank !== f.rank) ranks.push({asset: f.key, rank})
-            if (l.votes || useful.has(f.key)) scores.push({asset: f.key, looks: rankOf(l.score, 0), unsure: rankOf(l.unsure, 0), votes: l.votes, useful: rankOf(u, 0)})
+            if (l.votes || useful.has(f.key)) scores.push({asset: f.key, looks: round(l.score), unsure: round(l.unsure), votes: l.votes, liked: round(likes), useful: round(u)})
         }
         for (const s of scores) old.delete(s.asset as string)
         for (const rows of chunks(ranks)) await db.prepare('UPDATE threepipe_assets SET rank = j.value ->> \'rank\' FROM json_each(?) j WHERE threepipe_assets.key = j.value ->> \'asset\'').bind(JSON.stringify(rows)).run()
-        for (const rows of chunks(scores)) await db.prepare(`INSERT INTO threepipe_asset_scores (id, asset, looks, unsure, votes, useful)
-                SELECT lower(hex(randomblob(12))), j.value ->> 'asset', j.value ->> 'looks', j.value ->> 'unsure', j.value ->> 'votes', j.value ->> 'useful' FROM json_each(?) j WHERE true
-                ON CONFLICT (asset) DO UPDATE SET looks = excluded.looks, unsure = excluded.unsure, votes = excluded.votes, useful = excluded.useful`).bind(JSON.stringify(rows)).run()
+        for (const rows of chunks(scores)) await db.prepare(`INSERT INTO threepipe_asset_scores (id, asset, looks, unsure, votes, liked, useful)
+                SELECT lower(hex(randomblob(12))), j.value ->> 'asset', j.value ->> 'looks', j.value ->> 'unsure', j.value ->> 'votes', j.value ->> 'liked', j.value ->> 'useful' FROM json_each(?) j WHERE true
+                ON CONFLICT (asset) DO UPDATE SET looks = excluded.looks, unsure = excluded.unsure, votes = excluded.votes, liked = excluded.liked, useful = excluded.useful`).bind(JSON.stringify(rows)).run()
         result.assets += facts.length; result.ranked += ranks.length
     }
     // an asset with no votes or use any more, or no longer listed: it would keep its last score
