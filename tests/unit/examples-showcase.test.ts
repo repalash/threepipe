@@ -87,6 +87,7 @@ describe('the showcase list', () => {
             relations: [['derived_from', 'threepipe/example-popmotion-plugin']],
         })
         expect(() => showcaseEntry({slug: 'Not A Slug', label: 'x', category: 'y'}, 'https://x/')).toThrow(/a slug/)
+        expect(() => showcaseEntry({slug: 'example-demo', label: 'x', category: 'y'}, 'https://x/')).toThrow(/without "example-"/)
     })
 
     it('adds an entry, and a rerun with the same name replaces it (the new a/ folder)', () => {

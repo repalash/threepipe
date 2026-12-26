@@ -125,6 +125,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,70}$/
  */
 export function showcaseEntry(o, folderUrl) {
     if (!SLUG.test(o.slug ?? '')) throw new Error(`--name ${o.slug}: a slug (a-z, 0-9, -)`)
+    // the row is example-<slug>, and --only takes either (render-examples strips the prefix): a slug never has it
+    if (o.slug.startsWith('example-')) throw new Error(`--name ${o.slug}: without "example-" (the row's name adds it: example-${o.slug.slice(8)})`)
     if (!o.label) throw new Error('--label is needed')
     if (!o.category) throw new Error('--category is needed')
     const page = `${folderUrl}index.html`
