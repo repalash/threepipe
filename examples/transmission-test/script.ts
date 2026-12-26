@@ -7,6 +7,7 @@ import {
     Mesh,
     PhysicalMaterial,
     PlaneGeometry,
+    ProgressivePlugin,
     SphereGeometry,
     SRGBColorSpace,
     ThreeViewer,
@@ -29,7 +30,8 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false,
-        plugins: [LoadingScreenPlugin, GBufferPlugin],
+        // ProgressivePlugin: frames keep coming while the camera is still, so the denoised rough glass converges
+        plugins: [LoadingScreenPlugin, GBufferPlugin, ProgressivePlugin],
     })
     // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
     const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))

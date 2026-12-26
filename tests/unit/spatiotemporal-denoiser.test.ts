@@ -1,7 +1,8 @@
 /**
- * One SpatioTemporalDenoiser, in threepipe: TransmissionPlugin's denoise pass and webgi-plugins' SSGI and SSR passes
- * use the same class (they had two copies). The surface it follows is the normalDepth texture given to render(): each
- * pass that reads depth and normals declares tNormalDepth itself, without the G-buffer's material extension. No WebGL.
+ * One SpatioTemporalDenoiser, in threepipe: webgi-plugins' SSGI and SSR passes use the same class (they had two copies);
+ * TransmissionPlugin's rough glass uses TransmissionRayDenoiser, with a history for each camera as it has. The surface
+ * it follows is the normalDepth texture given to render(): each pass that reads depth and normals declares tNormalDepth
+ * itself, without the G-buffer's material extension. No WebGL.
  */
 import {beforeAll, expect, test} from 'vitest'
 
@@ -13,17 +14,45 @@ beforeAll(async() => {
     SSReflectionPluginPass = (await import('../../plugins/webgi-plugins/src/plugins/postprocessing/SSReflectionPlugin')).SSReflectionPluginPass
 }, 60_000)
 
-test('TransmissionPlugin, SSGI and SSR use threepipe\'s SpatioTemporalDenoiser', async() => {
+test('SSGI and SSR use threepipe\'s SpatioTemporalDenoiser, TransmissionPlugin the ray denoiser', async() => {
     const {TransmissionDenoisePass} = await import('../../src/plugins/rendering/transmission/TransmissionDenoisePass')
     const renderManager = {createTarget: () => undefined, disposeTarget: () => undefined}
-    const transmission = new TransmissionDenoisePass(renderManager as any).denoiser
-    expect(transmission).toBeInstanceOf(tp.SpatioTemporalDenoiser)
-    // the per-channel anti-lag for the glass, sampled at every pixel; not for the sparse SSGI signal
-    expect(transmission.channelAntiLag).toBe(true)
+    expect(new TransmissionDenoisePass(renderManager as any).denoiser).toBeInstanceOf(tp.TransmissionRayDenoiser)
     const ssgi = new SSGIPluginPass('ssgi', () => undefined).denoiser
     expect(ssgi).toBeInstanceOf(tp.SpatioTemporalDenoiser)
     expect(ssgi.channelAntiLag).toBe(false)
     expect(new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser).toBeInstanceOf(tp.SpatioTemporalDenoiser)
+})
+
+test('TransmissionRayDenoiser keeps a history for each camera: reset one or all, free one', () => {
+    const created: any[] = [], disposed: any[] = []
+    const renderManager = {
+        createTarget: () => {
+            const t = {textures: [{name: ''}, {name: ''}], texture: {name: ''}}
+            created.push(t)
+            return t
+        },
+        disposeTarget: (t: any) => disposed.push(t),
+    }
+    const d: any = new tp.TransmissionRayDenoiser(renderManager as any)
+    // the views render() makes on a camera's first frame
+    for (const uuid of ['main', 'virtual']) {
+        const view = d._createView()
+        view.hasHistory = true
+        d._views.set(uuid, view)
+    }
+    expect(d.viewCameras).toEqual(['main', 'virtual'])
+    d.reset({uuid: 'virtual'})
+    expect(d._views.get('virtual').hasHistory).toBe(false)
+    expect(d._views.get('main').hasHistory).toBe(true)
+    d.disposeView('virtual')
+    expect(d.viewCameras).toEqual(['main'])
+    expect(disposed.length).toBe(2) // its two history targets
+    d.reset()
+    expect(d._views.get('main').hasHistory).toBe(false)
+    d.dispose()
+    expect(d.viewCameras).toEqual([])
+    expect(disposed.length).toBe(4)
 })
 
 test('the passes that read depth and normals declare tNormalDepth and unpack it themselves', () => {
