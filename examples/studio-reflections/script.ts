@@ -42,8 +42,8 @@ async function init() {
     }
     update()
 
-    const assets = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/'
-    await viewer.setEnvironmentMap(assets + 'studio.hdr')
+    // The homepage's studio light and coupe (website/.vitepress/theme/home/assets.js)
+    await viewer.setEnvironmentMap('https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr')
     const car = await viewer.load<IObject3D>('https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb')
     if (!car) return
     const camera = viewer.scene.mainCamera

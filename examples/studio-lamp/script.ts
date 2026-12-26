@@ -10,9 +10,9 @@ async function init() {
         plugins: [BloomPlugin],
     })
     viewer.scene.backgroundColor = null
-    const assets = 'https://files.threepipe.org/a/db7d18dc4fac0e5a/'
-    await viewer.setEnvironmentMap(assets + 'studio.hdr')
-    const lamp = await viewer.load<IObject3D>(assets + 'lamp.glb', {autoCenter: true, autoScale: true})
+    // The homepage's studio light and lamp (website/.vitepress/theme/home/assets.js)
+    await viewer.setEnvironmentMap('https://files.threepipe.org/a/db7d18dc4fac0e5a/studio.hdr')
+    const lamp = await viewer.load<IObject3D>('https://files.threepipe.org/a/91c98bcdd5ad51e0/lamp.glb', {autoCenter: true, autoScale: true})
     if (!lamp) return
 
     const diffuser = lamp.getObjectByName('Opal')!.material as PhysicalMaterial
