@@ -64,9 +64,20 @@ export function useStage(canvas, asset, lesson = false, active = ref(true), defe
         syncVisibility()
     }
 
+    // A lost WebGL context (the GPU reset, the tab evicted on a phone) leaves a blank canvas: show the poster until
+    // the browser restores it (three.js asks for that; ThreeViewer pauses and resumes rendering with it).
+    function contextLost() {
+        if (status.value === 'ready') status.value = 'lost'
+    }
+    function contextRestored() {
+        if (status.value === 'lost') status.value = 'ready'
+    }
+
     onMounted(() => {
         waiting.value = deferred()
         document.addEventListener('visibilitychange', syncVisibility)
+        canvas.value.addEventListener('webglcontextlost', contextLost)
+        canvas.value.addEventListener('webglcontextrestored', contextRestored)
         if (lesson) window.addEventListener('scroll', waitForScroll, {passive: true})
         observer = new IntersectionObserver(([entry]) => {
             visible = entry.isIntersecting
@@ -82,6 +93,8 @@ export function useStage(canvas, asset, lesson = false, active = ref(true), defe
         window.removeEventListener('scroll', waitForScroll)
         observer?.disconnect()
         document.removeEventListener('visibilitychange', syncVisibility)
+        canvas.value?.removeEventListener('webglcontextlost', contextLost)
+        canvas.value?.removeEventListener('webglcontextrestored', contextRestored)
         app.value?.dispose()
     })
     return {app, status, inView, waiting, begin}
