@@ -82,10 +82,14 @@ export class LayeredMaterialPlugin extends AViewerPluginSync {
                 float layerSurface = min(smoothstep(0., 1., layerCurvature - cavityCutoff) * cavityScale, 1.);
                 vec3 layerCavityColor = mix(cavityColor, cavityColor * 0.5, layerSurface);
                 material.roughness = mix(cavityRoughness, material.roughness, layerSurface);
-                material.diffuseColor = mix(layerCavityColor, material.diffuseColor, layerSurface);
+                material.diffuseContribution = mix(layerCavityColor, material.diffuseContribution, layerSurface);
             `, {append: true})
             frag = shaderReplaceString(frag, specularColorLine, frag.match(specularColorLine)?.[0] + `
-                material.specularColor = mix(material.specularColor, layerCavityColor, (1. - layerSurface) * cavityMetalness);
+                // the direct light reflects specularColorBlended, the environment specularColor and diffuseColor (the metal's) mixed by the metalness
+                float layerCavitySpecular = (1. - layerSurface) * cavityMetalness;
+                material.specularColor = mix(material.specularColor, layerCavityColor, layerCavitySpecular);
+                material.diffuseColor = mix(material.diffuseColor, layerCavityColor, layerCavitySpecular);
+                material.specularColorBlended = mix(material.specularColorBlended, layerCavityColor, layerCavitySpecular);
             `)
             shader.fragmentShader = frag
         },
@@ -163,8 +167,8 @@ export class LayeredMaterialPlugin extends AViewerPluginSync {
     }
 }
 
-// material.specularColor for a material with IOR, in lights_physical_fragment
-const specularColorLine = /material\.specularColor = mix\( min\([^;]*;/
+// the reflected colours for a material with IOR, in lights_physical_fragment
+const specularColorLine = /material\.specularColor = min\([^;]*;\s*material\.specularColorBlended = [^;]*;/
 
 function setColor(target: Color, value?: ColorRepresentation | {r: number, g: number, b: number}) {
     if (value === undefined) return

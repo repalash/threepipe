@@ -52,7 +52,7 @@ vec3 ssgiColor = ssgi.rgb * ssgiIntensity;
 // environment light already includes bounce
 if (giBounceOwned > 0.5) ssgiColor = vec3(0.0);
 #endif
-reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseColor.rgb);
+reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseContribution.rgb);
 #endif
 
 #if defined( USE_ENVMAP )
@@ -68,9 +68,9 @@ reflectedLight.indirectSpecular *= specularOcclusion;
 #if defined(SSGI_ENABLED) && SSGI_ENABLED > 0
 #if defined(SSREFL_ENABLED) && SSREFL_ENABLED > 0
 // SSR draws the reflections where it traces (roughnessFactor < 0.9, ssrPatch.glsl); rougher surfaces keep the GI
-if (roughnessFactor >= 0.9) reflectedLight.indirectSpecular += ssgiColor * material.specularColor;
+if (roughnessFactor >= 0.9) reflectedLight.indirectSpecular += ssgiColor * material.specularColorBlended;
 #else
-reflectedLight.indirectSpecular += ssgiColor * material.specularColor;
+reflectedLight.indirectSpecular += ssgiColor * material.specularColorBlended;
 #endif
 #endif
 

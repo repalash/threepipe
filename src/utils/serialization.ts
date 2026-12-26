@@ -33,11 +33,12 @@ import {
     QuadraticBezierCurve,
     QuadraticBezierCurve3,
     Quaternion,
+    REVISION,
     Shape,
-    Source,
     Spherical,
     SplineCurve,
     Texture,
+    TextureSource,
     Vector2,
     Vector3,
     Vector4,
@@ -143,18 +144,18 @@ export class ThreeSerialization {
                     data.image = meta.images[data.image]
                 }
             }
-            if (!data.image || typeof data.image === 'string' || !data.image.isSource && !data.image.url) {
+            if (!data.image || typeof data.image === 'string' || !data.image.isTextureSource && !data.image.url) {
                 console.error('ThreeSerialization: Cannot deserialize texture', data)
                 return obj
             }
             let imageOnLoad: undefined | (()=>void)
-            if (meta && !data.image.isSource) {
+            if (meta && !data.image.isTextureSource) {
                 if (!meta._context.imagePromises) meta._context.imagePromises = []
                 meta._context.imagePromises.push(new Promise<void>((resolve) => {
                     imageOnLoad = resolve
                 }))
             }
-            const sources = data.image.isSource ? {[data.image.uuid]: data.image as Source} : loader.parseImages([data.image], imageOnLoad)
+            const sources = data.image.isTextureSource ? {[data.image.uuid]: data.image as TextureSource<any>} : loader.parseImages([data.image], imageOnLoad)
             data.image = Object.keys(sources)[0]
             if (meta?.images) meta.images[data.image] = sources[data.image]
             if (data.userData) data.userData = ThreeSerialization.Deserialize(data.userData, {}, meta)
@@ -204,6 +205,7 @@ export class ThreeSerialization {
                 serializeMaterialUserData(res, userData, meta)
                 res.userData.uuid = userData.uuid
                 // todo: override generator to mention that this is a custom serializer?
+                if (res.metadata) res.metadata.threeRevision = parseInt(REVISION) // tells what the values mean, see isLegacyEnvRotationMaterial
                 if (obj.constructor.TYPE) res.type = obj.constructor.TYPE // override type if specified as static property in the class
                 // Remove undefined values. Note that null values are kept.
                 for (const key of Object.keys(res)) if (res[key] === undefined) delete res[key]
@@ -300,7 +302,9 @@ export class ThreeSerialization {
 
             // if obj is not null
             if (obj && (!data.uuid || obj.uuid === data.uuid)) {
-                if (obj.fromJSON) obj.fromJSON(data, meta, true)
+                // threepipe's materials (static TYPE) take (data, meta, internal). Since three.js r185 every Material has
+                // fromJSON(json, textures), which would read meta as the textures map and set the maps to null.
+                if (obj.fromJSON && obj.constructor?.TYPE) obj.fromJSON(data, meta, true)
                 else if (obj.setValues) obj.setValues(data)
                 else console.error('ThreeSerialization: Cannot deserialize material, no fromJSON or setValues method', obj, data)
                 return obj
@@ -773,7 +777,7 @@ export class MetaImporter {
             if (!tex) continue
             // its image did not load (a rootPath that failed, a missing image): an empty source, so the rest of the
             // file still loads (reading tex.source.__texCtor threw and nothing in the file loaded)
-            if (!tex.source) tex.source = new Source(null)
+            if (!tex.source) tex.source = new TextureSource(null)
             // __texCtor is set in MetaImporter.LoadRootPathTextures
             if (tex.source.__texCtor) {
                 const newTex: Texture = new tex.source.__texCtor(tex.source.data)
@@ -784,7 +788,7 @@ export class MetaImporter {
                 tex = newTex
             }
             if (typeof HTMLCanvasElement !== 'undefined' && tex.source.data instanceof HTMLCanvasElement && !(tex as CanvasTexture).isCanvasTexture) { // no DOM in Node.js
-                const newTex = new CanvasTexture(tex.source.data).copy(tex)
+                const newTex = new CanvasTexture(tex.source.data).copy(tex as Texture<HTMLCanvasElement>)
                 resources.textures[key1] = newTex
                 tex = newTex
             }
@@ -794,7 +798,7 @@ export class MetaImporter {
         // todo: should this be moved after processRaw?
         const textures2 = {...resources.textures}
         for (const inpTexture of Object.values(json.textures)) {
-            inpTexture.rootPathPromise?.then((v: Source|null) => {
+            inpTexture.rootPathPromise?.then((v: TextureSource<any>|null) => {
                 if (!v) return
                 const texture = textures2[inpTexture.uuid]
                 texture.dispose()
@@ -891,7 +895,7 @@ export class MetaImporter {
                     return
                 }
                 // console.log(typeof image)
-                const source2 = new Source(source.data)
+                const source2 = new TextureSource(source.data)
                 if (inpTexture.image) source2.uuid = inpTexture.image
                 inpTexture.image = source2.uuid
 
@@ -997,7 +1001,7 @@ export function serializeTextureInExtras(texture: ITexture & ImportResultExtras,
 }
 
 declare module 'three'{
-    export interface Source{
+    export interface TextureSource<TData>{
         ['__texCtor']?: typeof Texture
     }
 }

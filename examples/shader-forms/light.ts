@@ -70,7 +70,7 @@ export function createLights(
         if (maps.has(id)) return maps.get(id)!
 
         const image = new T.EXRLoader().setDataType(T.FloatType).parse(encoded[id]!)
-        prepare(image.data as Float32Array, image.width, image.height, id)
+        prepare(image.data as Float32Array, image.width!, image.height!, id)
         const texture = new T.DataTexture(
             image.data as Float32Array<ArrayBuffer>,
             image.width,

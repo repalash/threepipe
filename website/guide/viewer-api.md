@@ -634,8 +634,8 @@ renderManager.clearColor({r: 0, g: 0, b: 0, a: 1, depth: true, viewport: new Vec
 // Clear of a render target
 renderManager.clearColor(renderTarget, {r: 0, g: 0, b: 0, a: 1, target: renderTarget})
 
-// Export a render target to a blob. The type is automatically picked from exr to png based on the render target
-const blob = renderManager.exportRenderTarget(renderTarget, 'auto')
+// Export a render target to a blob. The type is automatically picked from exr to png based on the render target (async)
+const blob = await renderManager.exportRenderTarget(renderTarget, 'auto')
 
 // Export a render target to png/jpeg data url. This will clamp any floating point targets to fit in png/jpeg
 const dataUrl = renderManager.renderTargetToDataUrl(renderTarget, 'image/png')
@@ -813,6 +813,8 @@ scene.refreshActiveCameraNearFar()
 [`scene.backgroundIntensity`](https://threepipe.org/docs/classes/RootScene.html#backgroundintensity) - The background intensity of the scene. This is the same as `scene.backgroundIntensity` in three.js.
 
 [`scene.backgroundBlurriness`](https://threepipe.org/docs/classes/RootScene.html#backgroundblurriness) - Blurs a background texture or environment map (0 to 1), as in three.js. The environment light does not change.
+
+[`scene.backgroundFollowsEnvironment`](https://threepipe.org/docs/classes/RootScene.html#backgroundfollowsenvironment) - With the environment as the background, turns it with `scene.environmentRotation` (default `true`).
 
 [`scene.environment`](https://threepipe.org/docs/classes/RootScene.html#environment) - The environment map of the scene. This is the same as `scene.environment` in three.js.
 

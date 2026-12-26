@@ -220,7 +220,7 @@ class MaterialCreator {
     /** threepipe: an MTL colour in the working colour space, from sRGB, or from linear sRGB when the file's colours are linear (Blender's) */
     color_(value) {
 
-        return ColorManagement.toWorkingColorSpace(new Color().fromArray(value), this.options.linearColors ? LinearSRGBColorSpace : SRGBColorSpace);
+        return ColorManagement.colorSpaceToWorking(new Color().fromArray(value), this.options.linearColors ? LinearSRGBColorSpace : SRGBColorSpace);
 
     }
 

@@ -365,7 +365,7 @@ gl_FragColor=vec4(exp(-height*125.),exp(-height*33.),exp(-height*6.),1.);}`,
         }
         for (const t of textures) {
             t.dispose()
-            t.source.data?.close?.()
+            ;(t.source.data as Partial<ImageBitmap> | undefined)?.close?.()
         }
     }
     let firstFrame = true

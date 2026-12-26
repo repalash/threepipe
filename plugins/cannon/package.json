@@ -11,7 +11,7 @@
     },
     "peerDependencies": {
         "@threepipe/cannon-es": "^0.22.0",
-        "threepipe": ">=0.8.0"
+        "threepipe": ">=0.8.0 || >=0.8.0-r187.1"
     },
     "exports": {
         ".": {

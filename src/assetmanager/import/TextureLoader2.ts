@@ -64,10 +64,10 @@ export class TextureLoader2 extends TextureLoader {
 
     load(
         url: string,
-        onLoad?: (texture: Texture) => void,
+        onLoad?: (texture: Texture<HTMLImageElement>) => void,
         onProgress?: (event: ProgressEvent) => void,
         onError?: (err: unknown) => void,
-    ): Texture {
+    ): Texture<HTMLImageElement> {
         const enabled = this.saveSourceBlobs ?? TextureLoader2.SAVE_SOURCE_BLOBS
         // Skip capture for non-http(s) URL schemes — bytes aren't retrievable/useful
         const captureUrl = enabled && !url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith('chrome-extension:')
@@ -75,7 +75,7 @@ export class TextureLoader2 extends TextureLoader {
         if (!mime) return super.load(url, onLoad, onProgress, onError)
 
         // Fetch with FileLoader, then decode directly via `<img>` without going through ImageLoader.
-        const texture = new Texture()
+        const texture = new Texture<HTMLImageElement>()
 
         const fileLoader = new FileLoader(this.manager)
         fileLoader.setPath(this.path)

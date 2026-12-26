@@ -582,8 +582,8 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
         if (name === uvName || name === 'tangent' && uvName === 'uv') continue
         result.setAttribute(name, remapAttribute(geometry.attributes[name] as BufferAttribute | InterleavedBufferAttribute, newSource))
     }
-    for (const name of Object.keys(geometry.morphAttributes)) {
-        result.morphAttributes[name] = geometry.morphAttributes[name].map(attr => remapAttribute(attr, newSource))
+    for (const name of Object.keys(geometry.morphAttributes) as (keyof typeof geometry.morphAttributes)[]) {
+        result.morphAttributes[name] = geometry.morphAttributes[name]!.map(attr => remapAttribute(attr, newSource))
     }
     result.morphTargetsRelative = geometry.morphTargetsRelative
 

@@ -12,8 +12,8 @@
     "peerDependencies": {
         "@dimforge/rapier3d-compat": "~0.21.0",
         "@dimforge/rapier3d-deterministic-compat": "~0.21.0",
-        "three": ">=0.168.0",
-        "threepipe": ">=0.8.0"
+        "three": ">=0.168.0 || >=0.187.10001-rc.0",
+        "threepipe": ">=0.8.0 || >=0.8.0-r187.1"
     },
     "peerDependenciesMeta": {
         "@dimforge/rapier3d-compat": {

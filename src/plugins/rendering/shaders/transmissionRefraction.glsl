@@ -86,6 +86,19 @@ struct TransmissionExit {
     bool tir;
 };
 
+#if defined(USE_ENVMAP) && (defined(ENVMAP_TYPE_CUBE_UV) || defined(ENVMAP_TYPE_PMREM))
+#define TRANSMISSION_HAS_ENVMAP
+// The environment in a world direction, blurred for the roughness, as getIBLRadiance reads it: a CubeUV map up to
+// three.js r186, a mipmapped cube map (ENVMAP_TYPE_PMREM) from r187 (#34585).
+vec3 transmissionEnvironment(const in vec3 direction, const in float roughness) {
+#ifdef ENVMAP_TYPE_PMREM
+    return textureLod(envMap, envMapRotation * direction, roughnessToMip(roughness)).rgb * envMapIntensity;
+#else
+    return textureCubeUV(envMap, envMapRotation * direction, roughness).rgb * envMapIntensity;
+#endif
+}
+#endif
+
 // Octahedral decoding (Cigolle et al. 2014, JCGT 3(2), listing 1); the encoding is in TransmissionBackfacePass.
 vec3 transmissionOctDecode(const in vec2 e) {
     vec3 v = vec3(e.xy, 1. - abs(e.x) - abs(e.y));
@@ -701,9 +714,9 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
             // the reflected share: the environment in the reflected direction, through the absorption and the shares
             // of the surfaces before
             float fresnel = transmissionFresnelDielectric(dot(-rd, against), n2 / n1);
-#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+#ifdef TRANSMISSION_HAS_ENVMAP
             transmissionTracedReflection += transmissionTracedTransmittance * (transmissionTracedWeight * fresnel) *
-                textureCubeUV(envMap, envMapRotation * reflected, roughness).rgb * envMapIntensity;
+                transmissionEnvironment(reflected, roughness);
 #endif
             transmissionTracedWeight *= 1. - fresnel;
             rd = normalize(next);
@@ -731,10 +744,10 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 }
 #endif
 
-#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
-// The environment in a world direction, blurred for the roughness (as getIBLRadiance reads it).
+#ifdef TRANSMISSION_HAS_ENVMAP
+// The environment in a world direction, blurred for the roughness and the path inside the glass.
 vec4 transmissionEnvironmentSample(const in vec3 direction, const in float roughness, const in float ior) {
-    return vec4(textureCubeUV(envMap, envMapRotation * direction, transmissionRoughnessWithPath(roughness, ior)).rgb * envMapIntensity, 1.);
+    return vec4(transmissionEnvironment(direction, transmissionRoughnessWithPath(roughness, ior)), 1.);
 }
 #endif
 
@@ -886,8 +899,8 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         // all the light is reflected: three adds the share 1 - F of this sample to its own reflection (F), so this is
         // the environment in the reflected direction, at the level of three's reflection (as the traced reflections)
         transmissionDebugHit = -1.;
-#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
-        return vec4(textureCubeUV(envMap, envMapRotation * e.direction, roughness).rgb * envMapIntensity, 1.);
+#ifdef TRANSMISSION_HAS_ENVMAP
+        return vec4(transmissionEnvironment(e.direction, roughness), 1.);
 #else
         return vec4(0., 0., 0., 1.);
 #endif
@@ -971,7 +984,7 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
                 transmissionDebugHit = -1.;
             } else {
                 transmissionDebugHit = -1.;
-#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+#ifdef TRANSMISSION_HAS_ENVMAP
                 transmissionDebugLod = -1.;
                 return transmissionEnvironmentSample(e.direction, roughness, ior);
 #else

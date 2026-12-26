@@ -124,8 +124,8 @@ describe('AssetImporter.processRaw', () => {
     })
 })
 
-describe('GLTFWriter2.processTexture source bytes fast path', () => {
-    function process(props: {flipY?: boolean, mimeType?: string, buffer?: boolean, size?: number, rootPath?: string}, options: any = {}) {
+describe('GLTFWriter2.processTextureAsync source bytes fast path', () => {
+    async function process(props: {flipY?: boolean, mimeType?: string, buffer?: boolean, size?: number, rootPath?: string}, options: any = {}) {
         const {flipY = false, mimeType = 'image/png', buffer = true, size = 64, rootPath} = props
         const texture = new Texture({width: size, height: size} as any)
         texture.flipY = flipY
@@ -142,17 +142,17 @@ describe('GLTFWriter2.processTexture source bytes fast path', () => {
         })
         ;(writer as any).json.images = []
         // canvas path of the three.js exporter
-        const canvas = vi.spyOn(Object.getPrototypeOf(tp.GLTFWriter2.prototype), 'processTexture').mockImplementation(function(this: any) {
+        const canvas = vi.spyOn(Object.getPrototypeOf(tp.GLTFWriter2.prototype), 'processTextureAsync').mockImplementation(async function(this: any) {
             this.json.textures = this.json.textures || []
             return this.json.textures.push({source: this.json.images.push({}) - 1}) - 1
         })
         canvas.mockClear()
-        const index = writer.processTexture(texture)
+        const index = await writer.processTextureAsync(texture)
         return {index, blobs, canvas: canvas.mock.calls.length, json: (writer as any).json, texture}
     }
 
-    it('writes the source bytes as is', () => {
-        const {index, blobs, canvas, json, texture} = process({})
+    it('writes the source bytes as is', async() => {
+        const {index, blobs, canvas, json, texture} = await process({})
         expect(canvas).toBe(0)
         expect(blobs.length).toBe(1)
         expect(blobs[0].type).toBe('image/png')
@@ -160,26 +160,26 @@ describe('GLTFWriter2.processTexture source bytes fast path', () => {
         expect(json.textures[index].source).toBe(0)
         expect(json.images[0].extras).toEqual({uuid: texture.source.uuid, t_uuid: texture.uuid})
 
-        expect(process({mimeType: 'image/jpg'}).blobs[0].type).toBe('image/jpeg')
+        expect((await process({mimeType: 'image/jpg'})).blobs[0].type).toBe('image/jpeg')
         // embedded even when the texture has a url
-        expect(process({rootPath: 'https://example.com/a.png'}, {exporterOptions: {embedUrlImages: true}}).blobs.length).toBe(1)
+        expect((await process({rootPath: 'https://example.com/a.png'}, {exporterOptions: {embedUrlImages: true}})).blobs.length).toBe(1)
     })
 
-    it('uses the canvas when the source bytes cannot be written as is', () => {
+    it('uses the canvas when the source bytes cannot be written as is', async() => {
         const canvasOnly = {blobs: 0, canvas: 1}
-        const run = (...args: Parameters<typeof process>) => {
-            const r = process(...args)
+        const run = async(...args: Parameters<typeof process>) => {
+            const r = await process(...args)
             return {blobs: r.blobs.length, canvas: r.canvas}
         }
-        expect(run({buffer: false})).toEqual(canvasOnly)
+        expect(await run({buffer: false})).toEqual(canvasOnly)
         // flipY textures are flipped on the canvas, glTF images are not flipped
-        expect(run({flipY: true})).toEqual(canvasOnly)
+        expect(await run({flipY: true})).toEqual(canvasOnly)
         // larger images are resized on the canvas
-        expect(run({size: 64}, {maxTextureSize: 32})).toEqual(canvasOnly)
-        expect(run({size: 64}, {maxTextureSize: 64})).toEqual({blobs: 1, canvas: 0})
+        expect(await run({size: 64}, {maxTextureSize: 32})).toEqual(canvasOnly)
+        expect(await run({size: 64}, {maxTextureSize: 64})).toEqual({blobs: 1, canvas: 0})
         // only jpeg and png
-        expect(run({mimeType: 'image/webp'})).toEqual(canvasOnly)
+        expect(await run({mimeType: 'image/webp'})).toEqual(canvasOnly)
         // exported as a url reference
-        expect(run({rootPath: 'https://example.com/a.png'})).toEqual(canvasOnly)
+        expect(await run({rootPath: 'https://example.com/a.png'})).toEqual(canvasOnly)
     })
 })

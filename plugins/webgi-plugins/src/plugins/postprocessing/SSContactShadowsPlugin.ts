@@ -97,14 +97,36 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
     //     return tf
     // }
 
+    /**
+     * shadowmap_pars_fragment with the getShadow functions (not getPointShadow) that take the light direction and
+     * include the contact shadow in the shadow they return
+     */
+    private _shadowParsFragment(signature: (sampler: string) => string, start: (sampler: string) => string) {
+        let chunk = ShaderChunk.shadowmap_pars_fragment
+        for (const sampler of ['sampler2DShadow', 'sampler2D'])
+            chunk = shaderReplaceString(chunk, signature(sampler), `${start(sampler)}\n`, {replaceAll: true})
+        // three.js r187's getSunShadow calls getShadow for each cascade: it gets the light direction too
+        if (chunk.includes('float getSunShadow(')) {
+            chunk = shaderReplaceString(chunk, '\t\t\tSunLightShadow sunLightShadow,\n\t\t\tint shadowIndex\n\t\t) {',
+                '\t\t\tSunLightShadow sunLightShadow,\n\t\t\tint shadowIndex,\n\t\t\tvec3 lightDirection\n\t\t) {')
+            chunk = shaderReplaceString(chunk, '\t\t\t\t\t\tsunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition\n\t\t\t\t\t);',
+                '\t\t\t\t\t\tsunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition,\n\t\t\t\t\t\tlightDirection\n\t\t\t\t\t);')
+        }
+        const pointShadow = chunk.indexOf('float getPointShadow(')
+        const end = pointShadow < 0 ? chunk.length : pointShadow
+        return chunk.slice(0, end).replaceAll('return mix( 1.0, shadow, shadowIntensity );', 'return mix( 1.0, min(shadow, state.z), shadowIntensity );') + chunk.slice(end)
+    }
+
     // private _multiplyPass?: MultiplyPass
     readonly materialExtension: MaterialExtension = {
         uuid: SSContactShadowsPlugin.PluginType,
         priority: 5,
         shaderExtender: (shader, _material, _renderer) => {
             if (!(shader as any).defines.SSCS_ENABLED) return
-            const rsS = 'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {'
-            const lsS = glsl`
+            // three.js r182 has one getShadow for each shadow map type: PCF samples a sampler2DShadow, VSM and Basic a
+            // sampler2D. Each gets the light direction and the contact shadow trace, which the shadow it returns includes.
+            const rsS = (sampler: string) => `float getShadow( ${sampler} shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {`
+            const lsS = (sampler: string) => glsl`
                 #ifndef D_sceneBoundingRadius
                 #define D_sceneBoundingRadius
                 uniform float sceneBoundingRadius;
@@ -113,7 +135,7 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
                 #define D_frameCount
                 uniform float frameCount;
                 #endif
-                float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord, vec3 lightDirection ) {
+                float getShadow( ${sampler} shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord, vec3 lightDirection ) {
                     vec3 ray_origin_view = -vViewPosition;
                     float rnd = interleavedGradientNoise(gl_FragCoord.xy, frameCount+34.);
                     float cameraDist = length(cameraPositionWorld);
@@ -133,13 +155,12 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
     uniform float sscsRadius;
     uniform float sscsTolerance;
 
-    #define THREE_PACKING_INCLUDED // by threejs
     #include <cameraHelpers>
     #include <randomHelpers>
     ${ssrtShader}
   
 #endif
-            ` + shaderReplaceString(ShaderChunk.shadowmap_pars_fragment, rsS, `${lsS}\n`).replace('return mix( 1.0, shadow, shadowIntensity );', 'return mix( 1.0, min(shadow, state.z), shadowIntensity );')
+            ` + this._shadowParsFragment(rsS, lsS)
 
             // todo shaderReplaceString
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <shadowmap_pars_fragment>', shadowChunk)
@@ -148,14 +169,22 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
             // no need for warning here.
             shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin)
 
+            // every call: CascadedShadowsPlugin adds its own directional ones to lights_fragment_begin, and the getShadow
+            // without the light direction is gone
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader,
                 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;',
                 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ], directLight.direction ) : 1.0;',
-                {replaceAll: true},
-            )
+                {replaceAll: true})
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader,
                 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) : 1.0;',
-                'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ], directLight.direction ) : 1.0;', {replaceAll: true})
+                'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ], directLight.direction ) : 1.0;',
+                {replaceAll: true})
+
+            if (shader.fragmentShader.includes('getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX )'))
+                shader.fragmentShader = shaderReplaceString(shader.fragmentShader,
+                    'getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX )',
+                    'getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX, directLight.direction )',
+                    {replaceAll: true})
 
             // todo: point light?
             // const rsL = ''
@@ -364,7 +393,7 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
 // }
 //
 // const glTFMaterialsSSContactShadowsExtensionExport = (w: GLTFWriter2)=> ({
-//     writeMaterial: (material: any, materialDef: any) => {
+//     writeMaterialAsync: async(material: any, materialDef: any) => {
 //         if (!material.isMeshStandardMaterial || !material.userData._clearcoatTint?.enableTint) return
 //         materialDef.extensions = materialDef.extensions || {}
 //

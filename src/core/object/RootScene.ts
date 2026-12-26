@@ -39,6 +39,8 @@ import {iCameraCommons} from './iCameraCommons'
 @uiFolderContainer('Root Scene')
 export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene<TE&ISceneEventMap> implements IScene<TE> {
     readonly isRootScene = true
+    declare readonly isScene: true // the three.js r183 types declare it as boolean
+    declare type: 'Scene' // the three.js r183 types declare it as string (Object3D.type)
 
     assetType = 'model' as const
     declare uiConfig: UiObjectConfig
@@ -151,6 +153,28 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
     @serialize()
     @uiVector<RootScene>('Environment Rotation', undefined, undefined, (t)=>({disabled: ()=>t.fixedEnvMapDirection || !t.environment}))
     declare environmentRotation: Euler
+
+    /**
+     * When the environment is the background (`background = 'environment'`), turn the background with
+     * {@link environmentRotation}, so the sky stays in line with the light and the reflections. With `false`, an
+     * equirectangular (HDR, EXR) or blurred background stays still, as it did in threepipe 0.7.0 and before.
+     * `ThreeViewer.fromJSON` sets it to `false` for a file saved by those versions, so the file keeps its look.
+     *
+     * It does not change a texture set as the background, which has {@link backgroundRotation}.
+     * Kept in `userData.backgroundFollowsEnvironment`, where three-modded's renderers read it.
+     */
+    @uiToggle<RootScene>('Rotate Background', (s)=>({hidden: ()=>s.background !== 'environment', disabled: ()=>!s.environment}))
+    @serialize()
+    get backgroundFollowsEnvironment(): boolean {
+        return this.userData.backgroundFollowsEnvironment !== false
+    }
+    set backgroundFollowsEnvironment(value: boolean) {
+        if (value === this.backgroundFollowsEnvironment) return
+        if (value) delete this.userData.backgroundFollowsEnvironment
+        else this.userData.backgroundFollowsEnvironment = false
+        this.setDirty({key: 'backgroundFollowsEnvironment', value})
+    }
+
     @serialize()
     @uiVector<RootScene>('Background Rotation', undefined, undefined, (t)=>({hidden: ()=>!t.background || t.background === 'environment' || !(t.background as any).isTexture || (t.background as any).mapping !== EquirectangularReflectionMapping}))
     declare backgroundRotation: Euler
@@ -535,7 +559,7 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
 
         // todo: dispose more stuff?
         this.disposeTextures(clear)
-        return
+        super.dispose() // dispatches the dispose event (three.js r186)
     }
 
     /**

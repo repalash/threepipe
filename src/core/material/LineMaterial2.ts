@@ -7,6 +7,7 @@ import {
     Material,
     Object3D,
     Scene,
+    Texture,
     Vector2,
     WebGLProgramParametersWithUniforms,
     WebGLRenderer,
@@ -73,7 +74,7 @@ export class LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> ext
 
     onBeforeCompile(shader: WebGLProgramParametersWithUniforms, renderer: WebGLRenderer): void { // shader is not Shader but WebglUniforms.getParameters return value type so includes defines
         const f = [
-            ['vec4 diffuseColor = ', 'beforeAccumulation'],
+            ['#include <logdepthbuf_fragment>', 'beforeAccumulation'], // three r177 (#31144) moved `vec4 diffuseColor = ` to the start of main(), this keeps the marker after the discards and the final alpha
             ['#include <clipping_planes_fragment>', 'mainStart'],
         ]
         const v = [
@@ -105,17 +106,27 @@ export class LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> ext
 
     // region UI Config
 
+    // LineMaterial defines most of these as accessors over its uniforms, so the ui decorators go on accessor overrides
+    // (a `declare` property cannot override an accessor). The order here is the ui order.
     @uiInput(undefined, {tags: [UiTags.Basic]}) declare name: string
-    @uiColor(undefined, {tags: [UiTags.Basic]}) declare color: Color
-    @uiToggle() declare dashed: boolean
-    @uiNumber() declare dashScale: number
-    @uiNumber() declare dashSize: number
-    @uiNumber() declare dashOffset: number
-    @uiNumber() declare gapSize: number
+    @uiColor(undefined, {tags: [UiTags.Basic]}) get color(): Color { return super.color }
+    set color(v: Color) { super.color = v }
+    @uiToggle() get dashed(): boolean { return super.dashed }
+    set dashed(v: boolean) { super.dashed = v }
+    @uiNumber() get dashScale(): number { return super.dashScale }
+    set dashScale(v: number) { super.dashScale = v }
+    @uiNumber() get dashSize(): number { return super.dashSize }
+    set dashSize(v: number) { super.dashSize = v }
+    @uiNumber() get dashOffset(): number { return super.dashOffset }
+    set dashOffset(v: number) { super.dashOffset = v }
+    @uiNumber() get gapSize(): number { return super.gapSize }
+    set gapSize(v: number) { super.gapSize = v }
     @uiNumber(undefined, {tags: [UiTags.Basic]}) declare linewidth: number
-    @uiVector() declare resolution: Vector2
+    @uiVector() get resolution(): Vector2 { return super.resolution }
+    set resolution(v: Vector2) { super.resolution = v }
     @uiToggle() declare alphaToCoverage: boolean
-    @uiToggle() declare worldUnits: boolean
+    @uiToggle() get worldUnits(): boolean { return super.worldUnits }
+    set worldUnits(v: boolean) { super.worldUnits = v }
     // @uiToggle() declare fog = true
 
 
@@ -192,11 +203,14 @@ export class LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> ext
      * Deserializes the material from JSON.
      * Note: some properties that are not serialized in Material.toJSON when they are default values (like side, alphaTest, blending, maps), they wont be reverted back if not present in JSON
      * If _internal = true, Textures should be loaded and in meta.textures before calling this method.
+     * When called as three.js's MaterialLoader calls it (r185), with the textures by uuid in place of `meta`, it is
+     * three.js's `Material.fromJSON(json, textures)`.
      * @param data
      * @param meta
      * @param _internal
      */
-    fromJSON(data: any, meta?: SerializationMetaType, _internal = false): this | null {
+    fromJSON(data: any, meta?: SerializationMetaType | Record<string, Texture>, _internal = false): this {
+        if (iMaterialCommons.isThreeTexturesMap(meta)) return super.fromJSON(data, meta)
         if (_internal) {
             ThreeSerialization.Deserialize(data, this, meta, true)
             return this.setValues(data) // todo remove this and add @serialize decorator to properties
@@ -219,7 +233,7 @@ export class LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> ext
         dashOffset: 0,
         gapSize: 1,
         linewidth: 1,
-        resolution: new Vector2(1, 1),
+        resolution: new Vector2(0, 0), // three.js r185 (#33872): no resolution until the line renders, LineSegments2 does not raycast before
         alphaToCoverage: false,
         worldUnits: false,
 

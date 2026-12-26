@@ -1,7 +1,7 @@
-import {ColorSpace, LinearSRGBColorSpace, NoColorSpace, RGBM16ColorSpace, SRGBColorSpace} from 'three'
+import {LinearSRGBColorSpace, NoColorSpace, RGBM16ColorSpace, SRGBColorSpace} from 'three'
 
 // three.js WebGLProgram.js. A video is uploaded linear (an 8-bit image as SRGB8_ALPHA8), so an sRGB video is decoded here
-export function getTexelDecodingFunction(functionName: string, colorSpace: ColorSpace, isVideoTexture = false) {
+export function getTexelDecodingFunction(functionName: string, colorSpace: string, isVideoTexture = false) {
 
     let fn
     switch (colorSpace) {
@@ -31,7 +31,7 @@ export function getTexelDecodingFunction(functionName: string, colorSpace: Color
 
 }
 
-export function getTexelDecoding(mapName: string, colorSpace?: ColorSpace, isVideoTexture = false) {
+export function getTexelDecoding(mapName: string, colorSpace?: string, isVideoTexture = false) {
 
     return getTexelDecodingFunction(mapName + 'TexelToLinear', colorSpace ?? LinearSRGBColorSpace, isVideoTexture) + '\n'
 
