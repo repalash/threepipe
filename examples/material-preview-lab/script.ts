@@ -28,6 +28,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     plugins: [LoadingScreenPlugin, MaterialPreviewPlugin],
 })
+viewer.scene.setBackgroundColor('#202024') // first, the loading screen has it too
 
 const previews = viewer.getPlugin(MaterialPreviewPlugin)!
 const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
@@ -106,7 +107,6 @@ function setActive(material: PhysicalMaterial) {
 
 async function init() {
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {setBackground: false})
-    viewer.scene.setBackgroundColor('#202024')
     viewer.scene.addObject(vase)
     const camera = viewer.scene.mainCamera
     camera.position.set(0, 1.6, 4.4)

@@ -24,12 +24,11 @@ async function init() {
         msaa: true,
         plugins: [PickingPlugin, Object3DGeneratorPlugin, LoadingScreenPlugin, AnimationObjectPlugin],
     })
+    viewer.scene.setBackgroundColor('#444466') // first, the loading screen has it too
     const generator = viewer.addPluginSync(GeometryGeneratorPlugin)
     viewer.addPluginSync(GeometryGeneratorExtrasPlugin) // adds text geometry generator
 
     await FontLibrary.Init // required for text geometry generation
-
-    viewer.scene.setBackgroundColor('#444466')
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
 

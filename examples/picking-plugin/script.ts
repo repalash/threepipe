@@ -29,6 +29,7 @@ async function init() {
         msaa: true,
         plugins: [LoadingScreenPlugin, UndoManagerPlugin],
     })
+    viewer.scene.setBackgroundColor(0xe9e6e1) // first, the loading screen has it too
 
     const picking = viewer.addPluginSync(PickingPlugin)
     picking.hoverEnabled = true
@@ -37,7 +38,6 @@ async function init() {
     gizmo.enabled = false
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-    viewer.scene.setBackgroundColor(0xe9e6e1)
 
     const deskScene = makeDesk()
     viewer.scene.addObject(deskScene)

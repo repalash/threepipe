@@ -38,6 +38,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     plugins: [LoadingScreenPlugin, GBufferPlugin, SSReflectionPlugin],
 })
+viewer.scene.backgroundColor = new Color(0xeef1f4) // first, the loading screen has it too
 
 const taa = viewer.addPluginSync(new TemporalAAPlugin())
 const velocity = viewer.addPluginSync(new VelocityBufferPlugin())
@@ -231,7 +232,6 @@ viewer.addEventListener('postRender', () => {
 
 async function init() {
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {setBackground: false})
-    viewer.scene.backgroundColor = new Color(0xeef1f4)
 
     const floorMaterial = new PhysicalMaterial({color: 0xd8dde3, roughness: 0.12, metalness: 0})
     const floor = new Mesh(new PlaneGeometry(120, 120), floorMaterial)

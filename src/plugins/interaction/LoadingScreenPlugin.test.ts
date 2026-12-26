@@ -346,6 +346,14 @@ describe('LoadingScreenPlugin presets', {timeout}, () => {
         expect(look({presetFromBackground: false}, '#16171b')).toEqual({...tp.logoPresets['Car paint']})
     })
 
+    test('it follows the background of the scene when that changes, also when no file is loading', () => {
+        const p = new tp.LoadingScreenPlugin({logoMode: '2d'}), vars: Record<string, string> = {}
+        p._mainDiv.style.setProperty = (k: string, v: string) => vars[k] = v
+        p._viewer = {...viewer, assetManager: {...viewer.assetManager, processState: new Map()}, scene: {backgroundColor: new tp.Color('#333333'), modelRoot: {children: []}}}
+        p._backgroundChanged()
+        expect(vars['--b-background']).toBe('#333333')
+    })
+
     test('a preset with changes', () => {
         const sticker = look({preset: 'Sticker', colors: ['red'], textColor: '#123456'}, '#000000')
         expect(sticker).toEqual({...tp.logoPresets.Sticker, colors: ['red'], text: '#123456'})
@@ -365,19 +373,42 @@ describe('LoadingScreenPlugin presets', {timeout}, () => {
         expect(seen.size).toBe(5)
     })
 
-    test('a chosen preset covers the scene, unless an opacity is set', () => {
-        const opacity = (options: any) => {
+    test('it covers a scene that is empty, or with a chosen preset, unless an opacity is set', () => {
+        const opacity = (options: any, objects = 0) => {
             const p = new tp.LoadingScreenPlugin({logoMode: '2d', ...options})
             let value = ''
             p._mainDiv.style.setProperty = (k: string, v: string) => k === '--b-opacity' && (value = v)
-            p._viewer = viewer
+            p._viewer = {...viewer, scene: {...viewer.scene, modelRoot: {children: Array(objects).fill({})}}}
+            p._isHidden = true
+            p.show()
+            p._stop()
             p._updateMainDiv(files, false)
             return value
         }
-        expect(opacity({})).toBe('0.5')
-        expect(opacity({preset: 'Gold'})).toBe('0.92')
+        expect(opacity({})).toBe('1')
+        expect(opacity({}, 1)).toBe('0.5')
+        expect(opacity({preset: 'Gold'}, 1)).toBe('1')
         expect(opacity({preset: 'Gold', backgroundOpacity: 0.3})).toBe('0.3')
         expect(opacity({preset: 'Gold', logoImage: 'mine.png'})).toBe('0.5')
+    })
+
+    test('it fades out as it is when all is loaded, and minimizes when more files load', async() => {
+        vi.useFakeTimers()
+        try {
+            const minimized = async(state: Map<string, any>) => {
+                const p = new tp.LoadingScreenPlugin({logoMode: '2d', hideDelay: 500})
+                const minimize = vi.fn()
+                p.minimize = minimize
+                p._viewer = {...viewer, assetManager: {...viewer.assetManager, processState: state}, scene: {backgroundColor: null, environment: {}, modelRoot: {children: [{}]}}}
+                p._sceneUpdate({hierarchyChanged: true})
+                await vi.advanceTimersByTimeAsync(900)
+                return minimize.mock.calls.length
+            }
+            expect(await minimized(new Map())).toBe(0)
+            expect(await minimized(new Map([['b.glb', {state: 'downloading'}]]))).toBe(1)
+        } finally {
+            vi.useRealTimers()
+        }
     })
 
     test('the first argument can still be the container', () => {

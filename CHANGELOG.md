@@ -70,6 +70,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `LoadingScreenPlugin`: at the end of a load it fades out as it is. It shrank to its minimized size while it faded, when an object was added with an environment
 - `LoadingScreenPlugin`: the logo, the loader and the text stay in place when the number of files in the list changes. The list has a fixed width, the names on the left and the progress and state on the right, so it stays centered under them for any names
 - `AssetImporter`: the `progress` of an `importFile` event is `undefined` when the size of the download is not known. It was 1, so a file that had just started showed 100%
 - `AssetImporter`: an imported file is reported `done` (the `importFile` event, `AssetManager.processState`) when its loader is done, not when its download ends; between them its state is `processing`. The loading screen went away while a GLB with many embedded textures was still decoded, before the model showed

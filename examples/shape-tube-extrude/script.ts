@@ -22,13 +22,13 @@ async function init() {
         msaa: true,
         plugins: [PickingPlugin, Object3DGeneratorPlugin, LoadingScreenPlugin],
     })
+    viewer.scene.setBackgroundColor('#2d3436') // first, the loading screen has it too
     const generator = viewer.addPluginSync(GeometryGeneratorPlugin)
     viewer.addPluginSync(GeometryGeneratorExtrasPlugin)
     viewer.addPluginSync(ShapeTubeExtrudePlugin)
 
     await FontLibrary.Init
 
-    viewer.scene.setBackgroundColor('#2d3436')
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
 
     // ── Helper to create a 3D text label ──
