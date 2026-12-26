@@ -402,9 +402,13 @@ async function toggleLike(id) {
 async function readLikes() {
     if (!UI.user()) return
     const kept = localLikes()
-    if (kept.length) { await likesCall('', 'POST', {assets: kept}); keepLikes([]) }
+    const full = kept.length ? (await likesCall('', 'POST', {assets: kept})).full : false
     const {items} = await likesCall('', 'GET')
     likes = new Set(items); account = true
+    // those a full account did not take stay in the browser
+    const left = full ? kept.filter(k => !likes.has(k)) : []
+    keepLikes(left)
+    if (left.length) toast('Your list of likes is full: ' + left.length + ' from this browser are not in it', true)
     drawHearts()
     if (S.likes) draw()
 }
@@ -614,11 +618,12 @@ async function drawResults() {
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
         + '<div class="grid" id="grid"></div><div id="more"></div>'
         // the Textures tab: the texture assets, then the textures inside the models (the catalog's parts), searched with q
-        + (S.kind === 'texture' ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
+        // (not in My likes: a like is of an asset, not of what is in its file)
+        + (S.kind === 'texture' && !S.likes ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
             + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
         + '<div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
-    if (S.kind === 'texture') moreParts(token)
+    if (S.kind === 'texture' && !S.likes) moreParts(token)
     await more()
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
 }
