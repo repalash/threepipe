@@ -9,6 +9,7 @@ import RenderLayers from './RenderLayers.vue'
 import Tools from './Tools.vue'
 import Turntable from './Turntable.vue'
 import {useTravel} from './useTravel.js'
+import {features} from './features.js'
 
 const assets = Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.name]))
 const values = ref(Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.value])))
@@ -322,6 +323,17 @@ async function copy(event) {
             <span v-if="feedback" role="status">{{ feedback }}</span>
             <svg v-else viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
           </button>
+        </section>
+        <section class="under" aria-labelledby="under-hood">
+          <h2 id="under-hood">Under the hood</h2>
+          <ul>
+            <li v-for="f in features" :key="f.title">
+              <a :href="f.link" v-bind="f.link.startsWith('http') ? {target: '_blank', rel: 'noopener'} : {}">
+                <h3>{{ f.title }}<i v-if="f.link.startsWith('http')" class="out" aria-hidden="true"></i></h3>
+                <p>{{ f.text }}</p>
+              </a>
+            </li>
+          </ul>
         </section>
       </main>
       <footer>

@@ -124,6 +124,16 @@
 .homepage .start [role=status] {font-size:.8em;color:var(--gold)}
 .homepage .prompt {display:block;width:.56em;height:.56em;border-right:2px solid var(--gold);border-top:2px solid var(--gold);transform:rotate(45deg)}
 .homepage .start button:is(:hover,:focus-visible) {background:#ffffff17;color:#fff}
+/* Under the hood: the features, compact text links */
+.homepage .under {margin-top:clamp(48px,5vw,80px)}
+.homepage .under h2 {font-size:clamp(20px,1.8vw,28px)}
+.homepage .under ul {list-style:none;margin:clamp(16px,1.6vw,24px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px clamp(16px,2vw,32px)}
+.homepage .under a {display:block;padding:12px 0;border-top:1px solid #ffffff14}
+.homepage .under h3 {margin:0;font-size:1em;font-weight:600;color:#fff}
+.homepage .under p {margin:4px 0 0;font-size:.88em;line-height:1.45;color:#c2bec0}
+.homepage .under a:is(:hover,:focus-visible) h3 {color:var(--gold)}
+@media (max-width:1100px) {.homepage .under ul {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px) {.homepage .under ul {grid-template-columns:1fr}}
 .homepage footer {padding:clamp(44px,6vw,96px) 0 38px;font-size:.92em}
 .homepage footer .brand {margin-right:auto}
 .homepage .products {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%}
