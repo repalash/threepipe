@@ -2,6 +2,10 @@ import './example-info.mjs'
 
 function run () {
     if (document.body.classList.contains('_testStarted')) return
+    // the page is white before the viewer draws, also with a dark system theme, or as the example's style says (its
+    // loading screen starts on the same color)
+    const rgb = getComputedStyle(document.documentElement).backgroundColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    const dark = rgb && rgb[1] * 0.3 + rgb[2] * 0.6 + rgb[3] * 0.1 < 128;
     const div = document.createElement('div');
     Object.assign(div.style, {
         position: 'fixed', top: 0, left: 0, bottom: 0, right: 0, width: 'auto', height: 'max-content',
@@ -9,7 +13,7 @@ function run () {
         background: 'transparent', pointerEvents: 'none',
         zIndex: '49', // loading screen is 50
         transition: 'opacity 0.5s ease',
-        color: '#222', // the page is white before the viewer draws, also with a dark system theme
+        color: dark ? '#fff' : '#222',
         fontSize: '1.25rem',
         margin: 'auto',
     });

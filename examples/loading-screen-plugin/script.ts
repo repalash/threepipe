@@ -20,8 +20,6 @@ async function init() {
     loadingScreen.showFileNames = true
     loadingScreen.showProcessStates = true
     loadingScreen.showProgress = true
-    loadingScreen.backgroundOpacity = 0.9 // 0-1
-    loadingScreen.backgroundBlur = 28 // px
 
     // The other built-in loaders are in the Loader dropdown: Progress bar, Spinner 1, Progress ring, Race track, Handwriting
     // loadingScreen.loader = 'Race track'

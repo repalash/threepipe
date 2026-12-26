@@ -55,6 +55,8 @@ new ThreeViewer({
 - Solid presets: `Car paint`, `Blue`, `XYZ`, `Chrome`, `Gold`, `Black glass`, `Pearl` and `Clay`. Flat ones: `Paper` and `White paper` (strips roll out), `Cardboard` (a laser cuts it), `Sticker` and `Holographic` (the print appears, then a corner comes off) and `Enamel pin` (the enamel rises like a liquid).
 - `background` and `textColor` change those of the preset.
 - `logoMode` is `'3d'`, `'2d'` or `'auto'` (3D, unless the user asked their system for less motion). The 2D logo is always first: 3D starts when a load goes on for longer than 0.4 seconds and the page is idle, so it does not make the load longer. It stays in 2D when there is no WebGL.
+- It covers the scene fully until the first load is done, and always with a chosen preset. Set `backgroundOpacity` to see through it.
+- The page is white until the script has loaded. For a dark preset or scene, give the page the same background color in its css, or it starts with a white flash. Set the background color of the scene before the first file is loaded, so the loading screen has it from the start.
 - `logoPresets` has them all. Add your own: `logoPresets.Mint = {colors: ['#0a7'], background: '#e8fff6', text: '#033'}`.
 
 For your own logo, set `logoImage` to its url, or to `''` for none. The loader is then the progress bar, with the `background` and `textColor` that are set, and presets are not used.

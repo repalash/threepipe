@@ -266,6 +266,8 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     }
 
     private _isHidden = false
+    // since it came on the screen there was nothing in the scene, or that was loaded since
+    private _isFirstLoad = true
 
     get visible() {
         return !this._isHidden
@@ -274,6 +276,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     async hide() {
         this._isHidden = true
         this._mainDiv.style.opacity = '0'
+        this._mainDiv.classList.add('hidingLoadingScreen')
         await timeout(502)
         if (this._isHidden) {
             this._mainDiv.style.display = 'none'
@@ -290,6 +293,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     show() {
         if (!this._isHidden) return
         this._isHidden = false
+        this._isFirstLoad = !this._viewer?.scene.modelRoot?.children.length
         this._showMainDiv()
         this._mainDiv.style.display = 'flex'
         this._start()
@@ -298,6 +302,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     protected _showMainDiv() {
         // this._mainDiv.style.opacity = this.opacity.toString()
         this._mainDiv.style.opacity = '1'
+        this._mainDiv.classList.remove('hidingLoadingScreen')
     }
     @uiButton('Minimize')
     minimize() {
@@ -457,8 +462,10 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         const header = onlyErrors ? this.errorTextHeader : this.loadingTextHeader
         this._setHTML(this._contentDiv, escapeHtml(header))
         this._updateLoader(header)
-        // the background of a preset can be far from the one of the scene, and half of each fits neither
-        const opacity = this._isOwnLogo && logoPresets[this.preset] && this.backgroundOpacity === defaultOpacity ? 0.92 : this.backgroundOpacity
+        // It covers a scene that is still being made: a model that is there before the end would be a dark blur behind the
+        // logo. And a preset always covers it: its background can be far from the one of the scene, and half of each fits neither
+        const covers = this._isOwnLogo && this.backgroundOpacity === defaultOpacity && (this._isFirstLoad || !!logoPresets[this.preset])
+        const opacity = covers ? 1 : this.backgroundOpacity
         this._mainDiv.style.setProperty('--b-opacity', opacity.toString())
         this._mainDiv.style.setProperty('--b-background', this._isOwnLogo ? this.look.background : this.background)
         this._mainDiv.style.setProperty('--b-blur', this.backgroundBlur + 'px')
@@ -494,6 +501,9 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     // disables showOnSceneEmpty
     isEditor = false
 
+    // the look can be from the background of the scene
+    private _backgroundChanged = () => this.refresh()
+
     private _sceneUpdate = (e: any) => {
         if (!this._viewer) return
         if (!e.hierarchyChanged) return
@@ -510,7 +520,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
                 if (this.hideOnSceneObjectLoad)
                     this.hideWithDelay()
                 else if (this.minimizeOnSceneObjectLoad && this._viewer.scene.environment)
-                    timeout(this.hideDelay + 300).then(() => this.minimize())
+                    timeout(this.hideDelay + 300).then(() => this._isHidden || this.minimize()) // when all is loaded it fades out as it is
             }
         } else if (this.minimizeOnSceneObjectLoad)
             this.maximize()
@@ -524,10 +534,12 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         this.stylesheetLoader = createStyles('', viewer.container) // of the selected loader, see _updateLoader
 
         viewer.scene.addEventListener('sceneUpdate', this._sceneUpdate)
+        viewer.scene.addEventListener('backgroundChanged', this._backgroundChanged)
         super.onAdded(viewer)
     }
     onRemove(viewer: ThreeViewer) {
         viewer.scene.removeEventListener('sceneUpdate', this._sceneUpdate)
+        viewer.scene.removeEventListener('backgroundChanged', this._backgroundChanged)
         clearInterval(this._previewTimer)
         this._isPreviewing = false
         this._stop()
