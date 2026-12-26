@@ -634,18 +634,23 @@ let open = '' // the asset in the panel
 /** The page's own title (the server's, before an asset is opened) */
 const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
 // The panel opens docked beside the list, which stays usable; Expand turns it into the inspector over the grid, Dock
-// back. Phones always get the inspector. The same canvas stays mounted when changing layout.
+// back. Below 1200 px (phones, tablets) it is always the inspector: docked, the list beside it was a sliver of one cut
+// card. The same canvas stays mounted when changing layout.
 const panel = el('panel')
+const roomy = matchMedia('(min-width: 1200px)')
 let docked = true, returnTo = null
 function panelLayout() {
-    const inspect = !docked || phone.matches
+    const inspect = !docked || !roomy.matches
     panel.classList.toggle('inspect', inspect)
     el('side').inert = inspect && !!S.a
     document.querySelector('main').inert = inspect && !!S.a
     const toggle = panel.querySelector('[data-dock]')
-    if (toggle) toggle.textContent = inspect ? 'Dock' : 'Expand'
+    if (toggle) {
+        toggle.textContent = inspect ? 'Dock' : 'Expand'
+        toggle.hidden = !roomy.matches // no room to dock
+    }
 }
-phone.addEventListener('change', panelLayout)
+roomy.addEventListener('change', panelLayout)
 function focusPanel() {
     panel.scrollTop = 0
     if (panel.classList.contains('inspect')) panel.querySelector('[data-close]').focus({preventScroll: true})

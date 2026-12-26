@@ -30,7 +30,7 @@ body { font-size: 13px; letter-spacing: -.01em }
 .search input { width: 100%; padding-left: 28px }
 .kinds { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none }
 .kinds::-webkit-scrollbar { display: none }
-.catalog-api { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12px }
+.catalog-api { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12px; min-height: 40px }
 .catalog-api .i { width: 14px; height: 14px }
 #show-filters.on, #show-filters[aria-expanded=true] { color: var(--accent); background: var(--selected) }
 #show-filters[aria-expanded=false] ~ .filters { display: none }
