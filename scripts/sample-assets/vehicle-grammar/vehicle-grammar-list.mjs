@@ -116,7 +116,7 @@ for (const [, g] of [...groups].sort((x, y) => verOrder(x[0], y[0]))) {
         kept.push(f)
     }
     if (!kept.length) continue
-    const name = nameFor(g.set === 'fixture' || g.set === 'release' ? g.group : g.group.startsWith('standard-') ? g.group : `${g.set === 'level' ? (['City', 'GT'].includes(g.group) ? 'arc-' : 'overland-') : ''}${g.group}`)
+    const name = nameFor(g.set === 'fixture' || g.set === 'release' ? g.group : g.group.startsWith('standard-') ? g.group : `${g.set === 'level' ? (['City', 'GT'].includes(g.group) ? 'arc-' : g.group === 'Overland' ? '' : 'overland-') : ''}${g.group}`)
     const key = `threepipe/${name}`
     const [main, ...rest] = kept
     for (const f of kept) { rowOfSha.set(f.a.sha256, key); keyOfPath.set(f.a.path, key) }

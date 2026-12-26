@@ -1513,6 +1513,8 @@ async function* lists() {
                     links: a.links ?? [], changes: a.changes ?? null, ...a.relations?.length ? {relations: a.relations} : {}, ...a.metadata ? {metadata: a.metadata} : {}, file: a.url, linked: true, markers: markersOf(a),
                     // the default file's own fields (its version, lod, variant: a release's copy among its versions)
                     ...a.default_file ? {default_file: a.default_file} : {},
+                    // `cover`: its maker's own picture of it (a render, a game's thumbnail): our thumbnails until a render of ours
+                    ...a.cover ? {images: [{file: await download(a.cover, path.join(dir, 'cover', path.basename(new URL(a.cover).pathname))), label: 'cover'}], sourceThumb: true} : {},
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }

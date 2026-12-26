@@ -91,7 +91,9 @@ for (const a of glbs.filter(x => kitBy[x.path])) {
     const k = kitBy[a.path]
     const name = nameFor(`pier-kit-${k.id}`), key = `threepipe/${name}`
     if (!firstSeen(a, key)) continue
-    rows.push({releases: new Set([a.release]), entry: {source: 'threepipe', name, label: `${k.name} (Marigold Pier kit)`, kind: 'model', url: a.url, link: true,
+    // the park game's own picture of it (Marigold's build menu: demo/pictures/<id>.webp, its latest release)
+    const picture = assets.filter(x => x.path.endsWith(`/demo/pictures/${k.id}.webp`)).sort((x, y) => verOrder(y.release, x.release))[0]
+    rows.push({releases: new Set([a.release]), entry: {source: 'threepipe', name, label: `${k.name} (Marigold Pier kit)`, kind: 'model', url: a.url, link: true, ...picture ? {cover: picture.url} : {},
         license: 'MIT', authors: AUTHORS, source_url: ROOT + 'releases/pier-kit-001/', tags: ['model-grammars', 'pier-kit', 'game-ready', slug(k.category ?? ''), slug(k.group ?? ''), ...k.seconds ? ['animated'] : []].filter(Boolean),
         metadata: meta(a, {kit: {id: k.id, category: k.category, group: k.group, description: k.description, footprint: k.w && k.h ? [k.w, k.h] : undefined,
             triangles: k.triangles, meshes: k.meshes, ...k.seconds ? {animation: {channels: k.channels, seconds: k.seconds, loop: true}} : {}}})}})
@@ -116,8 +118,10 @@ for (const [k, list] of [...famGroups].sort((x, y) => (x[0].endsWith('|levels') 
     if (which === 'levels') familyKey.set(family, key)
     const info = modelInfo[main.release] ?? familyInfo[family]
     const generatorFile = assets.find(x => x.release === main.release && /^(generator|model-[a-z]+)\.js$/.test(x.rel))
+    // a family's Cycles render of its Full preset (demo/full.jpg) is the picture of its default file
+    const render = which === 'levels' ? assets.find(x => x.release === main.release && x.rel === 'demo/full.jpg') : undefined
     rows.push({releases: new Set(kept.map(a => a.release)), entry: {source: 'threepipe', name,
-        label: which === 'levels' ? `${info?.title ?? title(family)} (model grammar)` : `${title(which.replace(/-\d+$/, ''))} (${title(family)}, model grammar)`, kind: 'model', url: main.url, link: true,
+        label: which === 'levels' ? `${info?.title ?? title(family)} (model grammar)` : `${title(which.replace(/-\d+$/, ''))} (${title(family)}, model grammar)`, kind: 'model', url: main.url, link: true, ...render ? {cover: render.url} : {},
         license: 'MIT', authors: AUTHORS, source_url: ROOT, tags: ['model-grammars', 'mechanism', 'procedural', family, ...which === 'levels' ? ['lods'] : []],
         default_file: {version: main.release, ...which === 'levels' ? {lod: LOD[path.basename(main.path, '.glb')]} : {}},
         alt_files: rest.map(a => ({format: 'glb', version: a.release, ...which === 'levels' ? {lod: LOD[path.basename(a.path, '.glb')]} : {}, url: a.url, size: a.size, label: `${a.release}: ${path.basename(a.path)}`})),

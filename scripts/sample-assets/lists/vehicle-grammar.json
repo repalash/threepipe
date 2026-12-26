@@ -1347,11 +1347,11 @@
     ],
     [
      "uses",
-     "threepipe/vehicle-grammar-overland-001.zip"
+     "threepipe/vehicle-grammar-overland"
     ],
     [
      "uses",
-     "threepipe/vehicle-grammar-overland-overland"
+     "threepipe/vehicle-grammar-overland-001.zip"
     ],
     [
      "uses",
@@ -1454,7 +1454,7 @@
    "relations": [
     [
      "uses",
-     "threepipe/vehicle-grammar-overland-overland"
+     "threepipe/vehicle-grammar-overland"
     ]
    ],
    "metadata": {
@@ -1561,11 +1561,11 @@
     ],
     [
      "uses",
-     "threepipe/vehicle-grammar-overland-002.zip"
+     "threepipe/vehicle-grammar-overland"
     ],
     [
      "uses",
-     "threepipe/vehicle-grammar-overland-overland"
+     "threepipe/vehicle-grammar-overland-002.zip"
     ],
     [
      "uses",
@@ -1740,7 +1740,7 @@
    "relations": [
     [
      "uses",
-     "threepipe/vehicle-grammar-overland-overland"
+     "threepipe/vehicle-grammar-overland"
     ],
     [
      "uses",
@@ -17082,7 +17082,7 @@
   },
   {
    "source": "threepipe",
-   "name": "vehicle-grammar-overland-overland",
+   "name": "vehicle-grammar-overland",
    "label": "Vehicle grammar: Overland",
    "kind": "model",
    "url": "https://files.threepipe.org/p/model-grammars/managed-vehicle-grammar/releases/overland-002/Overland-100.glb",
