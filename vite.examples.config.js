@@ -4,7 +4,7 @@ import license from 'rollup-plugin-license';
 import path from 'node:path';
 import fs from 'node:fs';
 import react from '@vitejs/plugin-react';
-import {glsl} from './scripts/vite-utils.mjs';
+import {glsl, uiconfigAgent} from './scripts/vite-utils.mjs';
 import {execFileSync} from 'node:child_process';
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -18,6 +18,7 @@ const alias = {
     '@threepipe/plugin-tweakpane': path.resolve(import.meta.dirname, './plugins/tweakpane/src/index.ts'),
     '@threepipe/plugin-blueprintjs': path.resolve(import.meta.dirname, './plugins/blueprintjs/src/index.ts'),
     '@threepipe/plugin-cloud': path.resolve(import.meta.dirname, './plugins/cloud/src/index.ts'),
+    '@threepipe/plugin-agent-socket': path.resolve(import.meta.dirname, './plugins/agent-socket/src/index.ts'),
     '@threepipe/plugin-svg-renderer': path.resolve(import.meta.dirname, './plugins/svg-renderer/src/index.ts'),
     '@threepipe/plugin-tweakpane-editor': path.resolve(import.meta.dirname, './plugins/tweakpane-editor/src/index.ts'),
     '@threepipe/plugin-blend-importer': path.resolve(import.meta.dirname, './plugins/blend-importer/src/index.ts'),
@@ -96,6 +97,8 @@ export default defineConfig(async ({command})=>{
             alias,
         },
         plugins: [
+            // @threepipe/plugin-agent-socket's uiconfig.js/agent on the uiconfig.js threepipe's source uses
+            uiconfigAgent({to: 'uiconfig.js'}),
             { // the server prints its root URL; the examples start at /examples/index.html
                 name: 'root-to-examples',
                 apply: 'serve',
