@@ -971,15 +971,20 @@ async function makeViewer(a, token, stage) {
     return true
 }
 let viewerBase = null, viewerReset = null
+/** The scene's settings a saved file's config can change (RootScene's serialized ones, besides its maps and objects) */
+const SCENE_SETTINGS = ['backgroundColor', 'backgroundIntensity', 'backgroundBlurriness', 'backgroundTonemap', 'environmentIntensity',
+    'environmentRotation', 'backgroundRotation', 'fixedEnvMapDirection']
+const copyOf = value => value?.clone ? value.clone() : value
 /**
  * The viewer as made, before any asset: its plugins' settings (the material studio changes tonemapping, ambient
- * occlusion and contact shadows), the objects at the scene's root, the shadow map and the camera
+ * occlusion and contact shadows), the scene's settings, the objects at the scene's root, the shadow map and the camera
  */
 function baselineOf(v) {
     const cam = v.scene.mainCamera
     const plugins = [...new Set(Object.values(v.plugins))].filter(p => typeof p.toJSON === 'function' && typeof p.fromJSON === 'function')
     return {
         plugins: plugins.map(p => [p, p.toJSON()]),
+        scene: Object.fromEntries(SCENE_SETTINGS.map(k => [k, copyOf(v.scene[k])])),
         children: new Set(v.scene.children),
         shadowMap: {enabled: v.renderManager.renderer.shadowMap.enabled, type: v.renderManager.renderer.shadowMap.type},
         camera: {position: cam.position.clone(), target: cam.target.clone(), fov: cam.fov, zoom: cam.zoom, near: cam.near, far: cam.far,
@@ -992,7 +997,12 @@ async function resetViewer(v, base) {
     v.scene.disposeSceneModels()
     // added at the root, beside the model root: the material studio's key light target
     for (const o of [...v.scene.children]) if (!base.children.has(o)) o.removeFromParent()
-    Object.assign(v.scene, {environment: null, background: null, backgroundColor: null, environmentIntensity: 1})
+    Object.assign(v.scene, {environment: null, background: null})
+    // a saved file's scene config (rotated or dimmed light, a blurred background) does not stay for the next asset
+    for (const [k, value] of Object.entries(base.scene)) {
+        if (v.scene[k]?.copy && value?.isEuler) v.scene[k].copy(value)
+        else v.scene[k] = copyOf(value)
+    }
     Object.assign(v.renderManager.renderer.shadowMap, base.shadowMap)
     for (const [plugin, json] of base.plugins) await plugin.fromJSON(json)
     const cam = v.scene.mainCamera, c = base.camera
