@@ -186,17 +186,17 @@ async function copy(event) {
   <div id="top" class="homepage" @keydown.esc="menu = false">
     <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
       <header>
-        <a class="brand" href="/"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
+        <a class="brand" :href="withBase('/')"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
-          <a href="/guide/getting-started.html">Docs</a>
-          <a href="/examples/" target="_self">Examples</a>
-          <a href="/docs/" target="_self">API</a>
+          <a :href="withBase('/guide/getting-started.html')">Docs</a>
+          <a :href="withBase('/examples/')" target="_self">Examples</a>
+          <a :href="withBase('/docs/')" target="_self">API</a>
           <a href="https://cloud.threepipe.org/catalog">Catalog</a>
           <a href="https://cloud.threepipe.org/drive">Cloud</a>
           <a href="https://editor.threepipe.org/">Editor<i class="out" aria-hidden="true"></i></a>
         </nav>
         <a class="github" href="https://github.com/repalash/threepipe" aria-label="GitHub"><span class="vpi-social-github"/></a>
-        <a class="primary" href="/guide/getting-started.html">Get started<i class="out" aria-hidden="true"></i></a>
+        <a class="primary" :href="withBase('/guide/getting-started.html')">Get started<i class="out" aria-hidden="true"></i></a>
         <button class="menu" :aria-expanded="menu" aria-controls="navigation" @click="menu = !menu">{{ menu ? 'Close' : 'Menu' }}</button>
       </header>
       <main>
@@ -317,7 +317,7 @@ async function copy(event) {
               <use href="#sheet" fill="url(#rose)" opacity=".92"/>
             </svg>
           </a>
-          <div><h2>Start building</h2><a href="/guide/getting-started.html">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>
+          <div><h2>Start building</h2><a :href="withBase('/guide/getting-started.html')">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>
           <button aria-label="Copy project command" @click="copy">
             <code><span aria-hidden="true" class="prompt"></span>{{ command }}</code>
             <span v-if="feedback" role="status">{{ feedback }}</span>
@@ -328,7 +328,7 @@ async function copy(event) {
           <h2 id="under-hood">Under the hood</h2>
           <ul>
             <li v-for="f in features" :key="f.title">
-              <a :href="f.link" v-bind="f.link.startsWith('http') ? {target: '_blank', rel: 'noopener'} : {}">
+              <a :href="f.link.startsWith('/') ? withBase(f.link) : f.link" v-bind="f.link.startsWith('http') ? {target: '_blank', rel: 'noopener'} : {}">
                 <h3>{{ f.title }}<i v-if="f.link.startsWith('http')" class="out" aria-hidden="true"></i></h3>
                 <p>{{ f.text }}</p>
               </a>
@@ -337,9 +337,9 @@ async function copy(event) {
         </section>
       </main>
       <footer>
-        <a class="brand" href="/"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
-        <a href="/docs/" target="_self">API Reference</a>
-        <a href="/guide/core-plugins.html">Plugins</a>
+        <a class="brand" :href="withBase('/')"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
+        <a :href="withBase('/docs/')" target="_self">API Reference</a>
+        <a :href="withBase('/guide/core-plugins.html')">Plugins</a>
         <a href="https://3dviewer.xyz/">3D Viewer<i class="out" aria-hidden="true"></i></a>
         <a href="https://github.com/repalash/threepipe">GitHub<i class="out" aria-hidden="true"></i></a>
       </footer>

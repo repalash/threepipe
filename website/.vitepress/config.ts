@@ -10,15 +10,19 @@ export default defineConfig({
   sitemap: {
     hostname: 'https://threepipe.org',
   },
-  // the threepipe logo's icons (website/public, made by npm run brand:icons)
-  head: [
-    ['link', {rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml'}],
-    ['link', {rel: 'icon', href: '/favicon.ico', sizes: '48x48'}],
-    ['link', {rel: 'icon', href: '/favicon-32x32.png', sizes: '32x32', type: 'image/png'}],
-    ['link', {rel: 'icon', href: '/favicon-16x16.png', sizes: '16x16', type: 'image/png'}],
-    ['link', {rel: 'apple-touch-icon', href: '/apple-touch-icon.png'}],
-    ['link', {rel: 'manifest', href: '/site.webmanifest'}],
-  ],
+  // the threepipe logo's icons (website/public, made by npm run brand:icons), under the site's base: `head` links are
+  // not rebased, and a preview built with --base had none
+  transformHead({siteConfig}) {
+    const base = siteConfig.site.base
+    return [
+      ['link', {rel: 'icon', href: base + 'favicon.svg', type: 'image/svg+xml'}],
+      ['link', {rel: 'icon', href: base + 'favicon.ico', sizes: '48x48'}],
+      ['link', {rel: 'icon', href: base + 'favicon-32x32.png', sizes: '32x32', type: 'image/png'}],
+      ['link', {rel: 'icon', href: base + 'favicon-16x16.png', sizes: '16x16', type: 'image/png'}],
+      ['link', {rel: 'apple-touch-icon', href: base + 'apple-touch-icon.png'}],
+      ['link', {rel: 'manifest', href: base + 'site.webmanifest'}],
+    ]
+  },
   themeConfig: {
     logo: '/logo.svg',
     outline: {level: 'deep', label: 'Outline'},

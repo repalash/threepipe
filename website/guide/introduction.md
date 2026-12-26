@@ -23,7 +23,7 @@ The viewer owns the scene, camera and render loop. Plugins add importers, effect
 
 ## Examples
 
-Open [Examples](/examples/){target="_self"} and press `/` to search. Press Enter to open a match. In the playground, press `.` outside the editor to switch between code and the full preview. Use **Save and run** to test a change.
+Open [Examples](../examples/){target="_self"} and press `/` to search. Press Enter to open a match. In the playground, press `.` outside the editor to switch between code and the full preview. Use **Save and run** to test a change.
 
 [Browse the source on GitHub](https://github.com/repalash/threepipe/tree/master/examples/) · [Follow the device showcase tutorial](https://tympanus.net/codrops/2024/08/07/interactive-3d-device-showcase-with-threepipe/)
 

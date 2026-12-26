@@ -20,9 +20,9 @@ Choose an editor for the task. Both read the viewer and plugin `uiConfig`, so th
 
 Open the coupe and drag to see it from the side. In **Viewer**, change **Environment Rotation**. Watch the strip of light move from the hood to the door while the car stays still.
 
-<p><a :href="tweakpaneEditorUrl('coupe')" target="_self"><img :src="shots + 'tweakpane.webp'" alt="Silver coupe and render controls in the Tweakpane Editor"></a></p>
+<p><a :href="tweakpaneEditorUrl('coupe', '../examples/')" target="_self"><img :src="shots + 'tweakpane.webp'" alt="Silver coupe and render controls in the Tweakpane Editor"></a></p>
 
-<p><a :href="tweakpaneEditorUrl('coupe')" target="_self">Open the coupe</a> · <a href="/examples/#tweakpane-editor/" target="_self">Add Tweakpane to your viewer</a></p>
+<p><a :href="tweakpaneEditorUrl('coupe', '../examples/')" target="_self">Open the coupe</a> · <a href="../examples/#tweakpane-editor/" target="_self">Add Tweakpane to your viewer</a></p>
 
 ## threepipe Editor
 

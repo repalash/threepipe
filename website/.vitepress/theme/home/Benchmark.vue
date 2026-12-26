@@ -1,4 +1,5 @@
 <script setup>
+import {withBase} from 'vitepress'
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 
 const props = defineProps({app: Object, label: String, hint: String, ready: Boolean, enabled: Boolean, failed: Boolean})
@@ -78,7 +79,7 @@ function start() {
     <div class="headings">
       <div :inert="!!phase">
       <h1>3D for the web.<br><span>In real time.</span></h1>
-      <p>threepipe is an open-source toolkit for three.js. Explore real-time lighting with <a href="/package/webgi-plugins.html">WebGI</a>.</p>
+      <p>threepipe is an open-source toolkit for three.js. Explore real-time lighting with <a :href="withBase('/package/webgi-plugins.html')">WebGI</a>.</p>
       </div>
       <div :inert="!phase">
       <small role="status">{{ running ? 'Testing · ' + phase : 'Benchmark complete' }}</small>
@@ -116,7 +117,7 @@ function start() {
       <button v-if="running" class="primary" @click="finish()"><span class="stop"/> Stop test</button>
       <button v-else-if="!failed" class="primary" :disabled="!ready || !enabled" @click="start"><span class="play"/> {{ phase ? 'Run again' : 'Run benchmark' }}</button>
       <button v-if="phase && !running" @click="phase = ''">Close</button>
-      <a v-else href="/plugin/SSGIPlugin.html#basic-setup">&lt; / &gt; &nbsp; View code</a>
+      <a v-else :href="withBase('/plugin/SSGIPlugin.html#basic-setup')">&lt; / &gt; &nbsp; View code</a>
     </div>
   </div>
 </template>
