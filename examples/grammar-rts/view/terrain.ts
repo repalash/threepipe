@@ -48,14 +48,14 @@ const WATER_NORMAL = `
 const WATER_COLOR = `
 {
     float wDepth = texture2D(waterDepth, (vWaterWorld.xz / 2.0 + 0.5) / waterSize).r * 4.0;
-    vec3 wShallow = vec3(0.36, 0.45, 0.33), wDeep = vec3(0.07, 0.20, 0.24);
+    vec3 wShallow = vec3(0.20, 0.29, 0.22), wDeep = vec3(0.025, 0.095, 0.12);
     diffuseColor.rgb = mix(wShallow, wDeep, smoothstep(0.05, 2.2, wDepth));
     // foam: a broken line at the bank, moving
-    float wFoam = (1.0 - smoothstep(0.02, 0.22, wDepth)) * smoothstep(0.45, 0.75, waterNoise(vWaterWorld.xz * 2.3 + vec2(waterTime * 0.4, -waterTime * 0.25)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.84), wFoam * 0.8);
+    float wFoam = (1.0 - smoothstep(0.01, 0.09, wDepth)) * smoothstep(0.55, 0.8, waterNoise(vWaterWorld.xz * 2.3 + vec2(waterTime * 0.4, -waterTime * 0.25)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.82, 0.78), wFoam * 0.6);
     // more opaque with depth and at a grazing view (the Fresnel), the bank's sand showing through the shallows
     float wFresnel = 0.174 + 0.56 * pow(1.0 - abs(dot(normalize(vViewPosition), vec3(0.0, 0.0, 1.0))), 2.48);
-    diffuseColor.a = clamp(mix(0.5, 0.93, smoothstep(0.0, 1.4, wDepth)) + wFresnel * 0.25 + wFoam * 0.5, 0.0, 1.0);
+    diffuseColor.a = clamp(mix(0.32, 0.92, smoothstep(0.0, 1.2, wDepth)) + wFresnel * 0.12 + wFoam * 0.4, 0.0, 1.0);
 }
 `
 
@@ -263,7 +263,8 @@ export class TerrainView {
         const wg = new PlaneGeometry(size * 3, size * 3)
         wg.rotateX(-Math.PI / 2)
         wg.translate(size / 2, map.waterLevel - 0.15, size / 2)
-        const wm = new PhysicalMaterial({color: '#ffffff', roughness: 0.08, metalness: 0, transparent: true, opacity: 1})
+        // (the sky's reflection stronger on the water than on the land: the scene's environment is turned down)
+        const wm = new PhysicalMaterial({color: '#ffffff', roughness: 0.05, metalness: 0, transparent: true, opacity: 1, envMapIntensity: 3})
         wm.name = 'Water'
         wm.userData.disposeOnIdle = false
         // the depth under the water per tile corner (0..4 m in a byte), for its colour, clarity and foam

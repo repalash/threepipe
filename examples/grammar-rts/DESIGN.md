@@ -2,6 +2,32 @@
 
 ## Status
 
+**Pass 9 (bushes, the fog's edge, water, the skinned horse, siege engines)** — 2026-12-26
+
+- **Bushes**: the grammars' round leaf crowns (yard shrubs, garden bushes, small trees: materials `Leaves*`) are
+  drawn as the meadow's flowering card bush (three crossed card pairs leaning out, the Meadow port's atlas, alpha-cut,
+  swaying, no shadow), fitted into each crown's box: one shared geometry.
+- **The war fog's edge**: unexplored is a dark parchment haze brushed by world-space noise (nothing beneath shows),
+  explored-but-unseen drained toward a cool grey and dimmed, the edge blurred over a few texels and broken by the
+  noise. No more hard black (the minimap keeps black).
+- **Water**: a material extension on the river: four travelling sines plus noise as its normal, the colour by the
+  depth under it (a depth texture per tile corner) from a green-brown at the bank to a deep blue-green, a thin moving
+  foam line, opacity by depth and the waterfront's Fresnel, the sky reflected more strongly than on the land. The
+  waterfront's planar mirror is not ported (the RTS view looks down; reflected buildings would cost a second render).
+- **The skinned horse** (view/crowd.ts): three.js has no instanced skinning, so a skinned model's clips are baked at
+  30 fps into a float texture (three texels per bone per frame: Mesh2Motion's horse, 56 bones, 6 clips) and one
+  InstancedMesh draws all horses, a vertex shader blending four bones per vertex with the model's own weights, the
+  shadow pass skinned the same way. Cost: one draw call (and one shadow draw) for every horse; riders sit on the
+  spine bone per frame. The deer stay procedural: the catalog's deer has no clips.
+- **Siege engines**: Kenney's Castle Kit ram and trebuchet (CC0), wheels turning, the ram driven, the trebuchet's
+  arm thrown, posed by code.
+- **GPU** (M4 Pro, tools/visual.mjs, a two-minute town): still flicker 0-0.001 % in all seven shots, 58-60 fps,
+  290-341 draw calls, 4.62-4.71 M triangles.
+- **Not done in this pass**: ground cover (flowers, stones, mud by the paths), tree LODs and wind, the deer and other
+  animals (no animated catalog deer), Codex's vehicles (modern: not for this age), and the rts-* grammars' close-up
+  detail against the cottage editor (the house grammar already has plinths, sills, casings, steps, porches and
+  chimneys; the gaps: eave thickness, bound thatch rolls, deeper window reveals, garden detail).
+
 **Pass 8 (visual testing, flicker, light and air, trees, cloud saves)** — 2026-12-26
 
 - **Visual testing on the GPU** (the Mac's browser, ANGLE Metal, Apple M4 Pro): tools/visual.mjs plays a fixed match

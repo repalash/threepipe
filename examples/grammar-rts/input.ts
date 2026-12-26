@@ -750,7 +750,7 @@ export class Input {
                     cam.panWorld(g0.x - g1.x, g0.z - g1.z)
                     this._syncCamera()
                     const now = performance.now(), last = this._samples[this._samples.length - 1]
-                    this._samples.push({t: now, dt: Math.min(100, now - (last?.t ?? this._touchStart!.t)), x: g0.x - g1.x, z: g0.z - g1.z})
+                    this._samples.push({t: now, dt: Math.min(100, now - (last?.t ?? this._touchStart?.t ?? now - 16)), x: g0.x - g1.x, z: g0.z - g1.z})
                     while (this._samples.length > 6) this._samples.shift()
                 } else cam.panPixels(dx, dy)
             }
