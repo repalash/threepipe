@@ -48,12 +48,12 @@ test('grammar-draw: strokes become islands and spines, built by their grammars, 
     s = await page.evaluate(() => (window as any).__draw.settled())
     expect(s.pieces).toBe(before)
     // raise over the island: it is built again in two parts, and while it builds the loading screen does not cover the
-    // scene (it is hidden, or minimized to its small indicator)
+    // scene: after the page's own load it is off, so not even its minimized indicator shows
     const overlay = page.evaluate(() => new Promise<number>(resolve => {
         let covered = 0
         const t = setInterval(() => {
             const el = document.getElementById('assetManagerLoadingScreen')
-            if (el && el.style.display !== 'none' && el.style.opacity !== '0' && !el.classList.contains('minimizedLoadingScreen')) covered++
+            if (el && el.style.display !== 'none' && el.style.opacity !== '0') covered++ // not even its minimized indicator
         }, 30)
         setTimeout(() => { clearInterval(t); resolve(covered) }, 6000)
     }))

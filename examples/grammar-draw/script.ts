@@ -68,6 +68,10 @@ async function init() {
     viewer.scene.setBackgroundColor('#c9d6e2')
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
     viewer.scene.environmentIntensity = 0.7
+    // the loading screen covers the page's own load only: every edit after it loads pieces and materials, and even
+    // its minimized indicator came up on each stroke (on a phone it covered the drawing). Edits show "building…" in
+    // the status line instead
+    viewer.getPlugin(LoadingScreenPlugin)!.enabled = false
     const sun = viewer.scene.addObject(new DirectionalLight2(0xfff1dc, 3.2), {addToRoot: true})
     const sunAt = new Vector3(-22, 30, 14)
     sun.position.copy(sunAt)
