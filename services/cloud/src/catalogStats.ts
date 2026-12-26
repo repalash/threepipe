@@ -15,8 +15,9 @@ import {NAME, SOURCE} from './catalogRules.ts'
  *   copy      its link or its code was copied
  *   share     the link to its page was copied
  *   arrive    the page was opened from a shared link of it (counted as `open` too)
+ *   like      it was liked (not when a like is taken back)
  */
-export const EVENT_COLUMNS = {seen: 'seen', open: 'opened', live: 'live', download: 'downloads', copy: 'copies', share: 'shares', arrive: 'arrivals'} as const
+export const EVENT_COLUMNS = {seen: 'seen', open: 'opened', live: 'live', download: 'downloads', copy: 'copies', share: 'shares', arrive: 'arrivals', like: 'likes'} as const
 export type EventType = keyof typeof EVENT_COLUMNS
 /** Where on the page it was: the front page, a list, a search, a texture inside a model, a link of another asset, a shared link, the address bar, back or forward */
 const EVENT_PLACES = ['home', 'list', 'search', 'part', 'linked', 'share', 'direct', 'history']

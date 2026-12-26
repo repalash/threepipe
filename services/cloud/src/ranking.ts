@@ -106,7 +106,7 @@ export function heldOutAccuracy(features: Map<string, number[]>, votes: Vote[], 
 }
 
 /** An asset's use over the last months: visitors per event, link hits, and the sites that use it */
-export interface Use {seen: number, live: number, downloads: number, copies: number, shares: number, link_hits: number, script_hits: number, sites: number}
+export interface Use {seen: number, live: number, downloads: number, copies: number, shares: number, likes: number, link_hits: number, script_hits: number, sites: number}
 /** Visitors who saw a card before its own rate counts as much as the average one */
 const SEEN_PRIOR = 50
 
@@ -116,15 +116,21 @@ const SEEN_PRIOR = 50
  * (each doubling counts the same; the hits of one busy site count little).
  */
 export function usefulness(use: Map<string, Use>): Map<string, number> {
-    const taken = (x: Use) => x.downloads + x.copies + 0.5 * x.shares + 0.25 * x.live
-    let seen = 0, took = 0
-    for (const x of use.values()) { seen += x.seen; took += Math.min(taken(x), x.seen) }
-    const average = seen ? took / seen : 0
-    return new Map([...use].map(([k, x]) => {
-        const rate = average ? Math.log((Math.min(taken(x), x.seen) + SEEN_PRIOR * average) / (x.seen + SEEN_PRIOR) / average) : 0
-        return [k, Math.max(-1.5, Math.min(1.5, rate)) + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]
-    }))
+    const taken = rates(use, x => x.downloads + x.copies + 0.5 * x.shares + 0.25 * x.live)
+    return new Map([...use].map(([k, x]) => [k, taken.get(k)! + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]))
+}
+/** How much each asset is liked by who saw it, 0 for an average one */
+export const liking = (use: Map<string, Use>) => rates(use, x => x.likes)
+
+/** How often who saw an asset did something, against the average: a log, from -1.5 to 1.5 */
+function rates(use: Map<string, Use>, did: (x: Use) => number): Map<string, number> {
+    let seen = 0, total = 0
+    for (const x of use.values()) { seen += x.seen; total += Math.min(did(x), x.seen) }
+    const average = seen ? total / seen : 0
+    return new Map([...use].map(([k, x]) => [k, !average ? 0
+        : Math.max(-1.5, Math.min(1.5, Math.log((Math.min(did(x), x.seen) + SEEN_PRIOR * average) / (x.seen + SEEN_PRIOR) / average)))]))
 }
 
-/** What the list sorts by (order=best): looks first, then use; to three places, so a night that changes nothing writes nothing */
-export const rankOf = (looks: number, useful: number) => Math.round((looks + 0.5 * useful) * 1000) / 1000
+/** What the list sorts by (order=best): looks (the votes, and half as much the likes) first, then use; to three places, so a night that changes nothing writes nothing */
+export const rankOf = (looks: number, liked: number, useful: number) => round(looks + 0.5 * liked + 0.5 * useful)
+export const round = (x: number) => Math.round(x * 1000) / 1000

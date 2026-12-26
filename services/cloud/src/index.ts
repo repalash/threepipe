@@ -19,6 +19,7 @@ import {catalogSeoRoutes} from './catalogSeo'
 import {catalogRoutes} from './catalog'
 import {catalogEventRoutes, catalogStatsCron} from './catalogEvents'
 import {catalogScoresCron, voteRoutes} from './votes'
+import {likeRoutes} from './likes'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
 import {inviteRoutes} from './invites'
@@ -79,6 +80,7 @@ catalogSeoRoutes(app)
 catalogRoutes(app)
 catalogEventRoutes(app)
 voteRoutes(app)
+likeRoutes(app)
 inviteRoutes(app)
 findingRoutes(app)
 fileListRoutes(app)

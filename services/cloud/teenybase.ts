@@ -598,7 +598,8 @@ export default {
         // How much an asset was used on a day (UTC), one row per asset with any use, for the catalog's ranking. Written every
         // night from Analytics Engine, which keeps three months (src/catalogEvents.ts). From the /catalog page, the number of
         // visitors (without staff and bots) who: saw its card (seen), opened its panel (opened), its live view or page
-        // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals).
+        // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals),
+        // liked it (likes).
         // link_hits: the requests to its asset link (/api/v1/assets/<source>/<name>) from browsers, without our own sites;
         // script_hits: those from apps, scripts and agents. Bots are in neither.
         // Admin-only: read in the admin panel or with the admin token.
@@ -608,7 +609,7 @@ export default {
             baseFields[0],
             {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
             {name: 'day', type: 'text', sqlType: 'text', notNull: true}, // 2026-12-26
-            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'link_hits', 'script_hits'] as const)
+            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'likes', 'link_hits', 'script_hits'] as const)
                 .map(name => ({name, type: 'integer' as const, sqlType: 'integer' as const, notNull: true, default: sqlValue(0)})),
         ],
         indexes: [
@@ -685,9 +686,30 @@ export default {
             {name: 'looks', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // from the votes, 0 an average asset
             {name: 'unsure', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(1)}, // of looks: 1 without votes, towards 0
             {name: 'votes', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
+            {name: 'liked', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // likes by who saw it, 0 an average asset
             {name: 'useful', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // from its use, 0 an average asset
         ],
         indexes: [{fields: ['asset'], unique: true}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The assets a user likes (their list on /catalog, My likes): one row per user and asset (src/likes.ts). What a like says of
+        // the asset is counted with the rest of its use (threepipe_asset_daily.likes), anonymous ones too. Admin-only.
+        name: 'threepipe_asset_likes',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'owner_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
+            {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
+        ],
+        indexes: [{fields: ['owner_id', 'asset'], unique: true}, {fields: ['asset']}],
+        triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
             listRule: null,

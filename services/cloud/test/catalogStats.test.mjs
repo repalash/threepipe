@@ -39,7 +39,7 @@ test('dayRows: a row per asset, a domain per site, without our own sites', () =>
         [{asset: 'a/b', type: 'seen', n: '12'}, {asset: 'a/b', type: 'open', n: 2}, {asset: 'a/b', type: 'gone', n: 9}],
         [{asset: 'a/b', site: 'x.com', caller: 'browser', n: '3'}, {asset: 'a/b', site: '', caller: 'browser', n: 4}, {asset: 'a/b', site: '', caller: 'script', n: 6}, {asset: 'a/b', site: 'threepipe.org', caller: 'browser', n: 50},
             {asset: 'c/d', site: 'localhost', caller: 'browser', n: 5}, {asset: 'e/f', site: 'y.com', caller: 'browser', n: 1}, {asset: 'e/f', site: 'z.com', caller: 'script', n: 2}])
-    const zero = {seen: 0, opened: 0, live: 0, downloads: 0, copies: 0, shares: 0, arrivals: 0, link_hits: 0, script_hits: 0}
+    const zero = {seen: 0, opened: 0, live: 0, downloads: 0, copies: 0, shares: 0, arrivals: 0, likes: 0, link_hits: 0, script_hits: 0}
     assert.deepEqual(daily, [{asset: 'a/b', ...zero, seen: 12, opened: 2, link_hits: 7, script_hits: 6}, {asset: 'e/f', ...zero, link_hits: 1, script_hits: 2}])
     assert.deepEqual(domains, [{asset: 'a/b', domain: 'x.com', hits: 3}, {asset: 'e/f', domain: 'y.com', hits: 1}])
 })

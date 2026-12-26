@@ -5,6 +5,7 @@ import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {callerOf, linkSite} from './catalogStats'
+import {LIKED_SQL} from './likes'
 import {
     ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
     fileView, FRAMES_MAX, kindFilesProblem, LinkFile, linkPath, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SIBLING_KINDS, siblingUrl, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, urlExtension, VARIANT,
@@ -230,9 +231,9 @@ function listFilter(q: (k: string) => string | undefined, all: (k: string) => st
 
 /**
  * The list query: cards in `order`, after the cursor. Exported to check its query plans (README.md, The
- * catalog's queries). `status`: checked by statusFilter (ok, the default, when not given).
+ * catalog's queries). `status`: checked by statusFilter (ok, the default, when not given); `likedBy`: only what this user likes.
  */
-export function listQuery(q: (k: string) => string | undefined, all: (k: string) => string[], status = q('status') ?? 'ok') {
+export function listQuery(q: (k: string) => string | undefined, all: (k: string) => string[], status = q('status') ?? 'ok', likedBy?: string) {
     const orderName = q('order') ?? 'name'
     const order = ORDERS[orderName]
     if (!order) throw bad(`order: one of ${Object.keys(ORDERS).join(', ')}`)
@@ -240,6 +241,7 @@ export function listQuery(q: (k: string) => string | undefined, all: (k: string)
     const limit = limitText === undefined ? LIST_DEFAULT : Number(limitText)
     if (!Number.isInteger(limit) || limit < 1 || limit > LIST_MAX) throw bad(`limit: 1 to ${LIST_MAX}`)
     const {where, params} = listFilter(q, all, status)
+    if (likedBy) { where.push(LIKED_SQL); params.push(likedBy) }
     // a list of keys: one lookup each in the key index. The planner can't size a json_each list, and would scan every
     // asset in name order instead (idx_threepipe_assets_key is teenybase's index of the unique `key` field)
     const table = all('key').some(Boolean) ? 'threepipe_assets INDEXED BY idx_threepipe_assets_key' : 'threepipe_assets'
@@ -447,7 +449,10 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     })
     app.get('/api/v1/catalog/assets', async c => {
         const status = await statusFilter(c)
-        const {sql, params, limit, countSql, countParams} = listQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status)
+        // the signed-in user's own likes (src/likes.ts): a 401 for anyone else
+        let likedBy: string | undefined
+        if (c.req.query('liked') === '1') { const user = await requireUser(c); assertScope(user); likedBy = user.id }
+        const {sql, params, limit, countSql, countParams} = listQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status, likedBy)
         const db = c.env.PRIMARY_DB
         const count = c.req.query('count') === '1'
         const [list, total] = count
