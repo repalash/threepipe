@@ -1,11 +1,63 @@
 import {
     BufferAttribute, BufferGeometry, Color, DataTexture, type ITexture, Mesh, type MaterialExtension, PhysicalMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat,
-    SRGBColorSpace, type Texture, type ThreeViewer, UnsignedByteType,
+    LinearFilter, SRGBColorSpace, type Texture, type ThreeViewer, UnsignedByteType,
 } from 'threepipe'
 import {TILE} from '../sim/defs.js'
 import {type GameMap, Ground} from '../sim/map.js'
 import {perlin2, permutation} from '../sim/rng.js'
 import type {WarFog} from './fog.js'
+
+// The water (after the Meadow waterfront's: its waves, its Fresnel and its sun glint; the mirror left out, as the view
+// looks down on the river and the sky's reflection, from the environment, carries it): a material extension on the
+// water's plane. Waves are a sum of four travelling sines in the world (their slope the surface's normal, so the
+// sun and the sky glint on them); the colour goes from a clear sandy green at the bank to a deep blue-green with the
+// depth under it (a texture of the depth below the water level per tile corner); a broken foam line where it is
+// shallowest; more opaque with depth, more reflective at a grazing view.
+const WATER_VERTEX_PARS = 'varying vec3 vWaterWorld;'
+const WATER_VERTEX = 'vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+const WATER_FRAGMENT_PARS = `
+varying vec3 vWaterWorld;
+uniform float waterTime;
+uniform sampler2D waterDepth;
+uniform vec2 waterSize; // the depth texture's size (tile corners, 2 m apart)
+float waterHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float waterNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), u.x), mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// the waves' slope (d height / dx, dz)
+vec2 waterSlope(vec2 p, float t) {
+    vec2 g = vec2(0.0);
+    vec4 dx = vec4(0.83, -0.41, 0.21, -0.68), dz = vec4(0.27, 0.71, -0.93, -0.33);
+    vec4 k = vec4(0.62, 0.95, 1.6, 2.7), a = vec4(0.05, 0.034, 0.02, 0.011), w = vec4(1.1, 1.45, 2.1, 2.9);
+    for (int i = 0; i < 4; i++) {
+        float ph = (p.x * dx[i] + p.y * dz[i]) * k[i] - t * w[i];
+        g += vec2(dx[i], dz[i]) * k[i] * a[i] * cos(ph);
+    }
+    return g;
+}
+`
+const WATER_NORMAL = `
+{
+    vec2 wSlope = waterSlope(vWaterWorld.xz, waterTime);
+    wSlope += (vec2(waterNoise(vWaterWorld.xz * 1.7 + waterTime * 0.3), waterNoise(vWaterWorld.zx * 1.7 - waterTime * 0.27)) - 0.5) * 0.08;
+    vec3 wN = normalize(vec3(-wSlope.x, 1.0, -wSlope.y));
+    normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
+}
+`
+const WATER_COLOR = `
+{
+    float wDepth = texture2D(waterDepth, (vWaterWorld.xz / 2.0 + 0.5) / waterSize).r * 4.0;
+    vec3 wShallow = vec3(0.36, 0.45, 0.33), wDeep = vec3(0.07, 0.20, 0.24);
+    diffuseColor.rgb = mix(wShallow, wDeep, smoothstep(0.05, 2.2, wDepth));
+    // foam: a broken line at the bank, moving
+    float wFoam = (1.0 - smoothstep(0.02, 0.22, wDepth)) * smoothstep(0.45, 0.75, waterNoise(vWaterWorld.xz * 2.3 + vec2(waterTime * 0.4, -waterTime * 0.25)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.84), wFoam * 0.8);
+    // more opaque with depth and at a grazing view (the Fresnel), the bank's sand showing through the shallows
+    float wFresnel = 0.174 + 0.56 * pow(1.0 - abs(dot(normalize(vViewPosition), vec3(0.0, 0.0, 1.0))), 2.48);
+    diffuseColor.a = clamp(mix(0.5, 0.93, smoothstep(0.0, 1.4, wDepth)) + wFresnel * 0.25 + wFoam * 0.5, 0.0, 1.0);
+}
+`
 
 // The ground: a mesh on the map's tile corners, its look a blend of the catalog's grass, dirt and rock (Poly Haven,
 // CC0) by per-vertex weights (grass, dirt, rock, sand) from the ground classes, the height and the slope, with a slow
@@ -105,6 +157,8 @@ export class TerrainView {
     private _troddenAttr: BufferAttribute
     material: PhysicalMaterial
     private _plain: DataTexture[] = []
+    /** the water's uniforms (its time set each frame: game.ts) */
+    waterUniforms!: {waterTime: {value: number}, waterDepth: {value: Texture}, waterSize: {value: number[]}}
 
     constructor(private _viewer: ThreeViewer, readonly map: GameMap, fog: WarFog) {
         const W = map.w + 1, H = map.h + 1
@@ -209,9 +263,33 @@ export class TerrainView {
         const wg = new PlaneGeometry(size * 3, size * 3)
         wg.rotateX(-Math.PI / 2)
         wg.translate(size / 2, map.waterLevel - 0.15, size / 2)
-        const wm = new PhysicalMaterial({color: '#2f5a63', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.86})
+        const wm = new PhysicalMaterial({color: '#ffffff', roughness: 0.08, metalness: 0, transparent: true, opacity: 1})
         wm.name = 'Water'
         wm.userData.disposeOnIdle = false
+        // the depth under the water per tile corner (0..4 m in a byte), for its colour, clarity and foam
+        const DW = map.w + 1, Hh = map.h + 1, depth = new Uint8Array(DW * Hh * 4)
+        for (let i = 0; i < DW * Hh; i++) {
+            const d = Math.max(0, Math.min(1, (map.waterLevel - map.heights[i]) / 4))
+            depth[i * 4] = Math.round(d * 255)
+            depth[i * 4 + 3] = 255
+        }
+        const depthTex = new DataTexture(depth, DW, Hh, RGBAFormat, UnsignedByteType)
+        depthTex.magFilter = depthTex.minFilter = LinearFilter
+        depthTex.needsUpdate = true
+        this._plain.push(depthTex)
+        this.waterUniforms = {waterTime: {value: 0}, waterDepth: {value: depthTex as Texture}, waterSize: {value: [DW, Hh]}}
+        ;(wm as any).registerMaterialExtensions([{
+            extraUniforms: this.waterUniforms,
+            parsVertexSnippet: WATER_VERTEX_PARS,
+            parsFragmentSnippet: WATER_FRAGMENT_PARS,
+            shaderExtender: (shader: {vertexShader: string, fragmentShader: string}) => {
+                shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + WATER_VERTEX)
+                shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WATER_NORMAL)
+                    .replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_COLOR)
+            },
+            computeCacheKey: 'rts-water-1',
+            isCompatible: () => true,
+        } as MaterialExtension])
         fog.apply(wm)
         this.water = new Mesh(wg, wm)
         this.water.name = 'Water'

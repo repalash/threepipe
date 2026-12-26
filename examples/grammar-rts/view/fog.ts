@@ -35,7 +35,7 @@ if (warFogSize.z > 0.5) {
         + (texture2D(warFogMap, fogUv + vec2(fogTx.x, 0.0)).r + texture2D(warFogMap, fogUv - vec2(fogTx.x, 0.0)).r
         + texture2D(warFogMap, fogUv + vec2(0.0, fogTx.y)).r + texture2D(warFogMap, fogUv - vec2(0.0, fogTx.y)).r) * 0.15;
     // a painterly wash: value noise in the world (two octaves), so the edge and the haze have brush strokes
-    vec2 fogP = vFogWorld.xz * 0.045;
+    vec2 fogP = vFogWorld.xz * 0.07;
     vec2 fogI = floor(fogP), fogF = fract(fogP);
     vec2 fogS = fogF * fogF * (3.0 - 2.0 * fogF);
     #define FOG_H(q) fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453)
@@ -50,7 +50,7 @@ if (warFogSize.z > 0.5) {
     vec3 fogLitCol = mix(fogMemory, gl_FragColor.rgb, smoothstep(0.62, 0.92, fogEdge));
     // never seen: a parchment haze over the land (none of what stands there shows through), darker in its depths,
     // its brush strokes from the noise
-    vec3 fogHaze = mix(vec3(0.16, 0.14, 0.12), vec3(0.34, 0.30, 0.25), fogN) * (0.75 + 0.25 * smoothstep(0.0, 0.3, fogEdge));
+    vec3 fogHaze = mix(vec3(0.10, 0.095, 0.09), vec3(0.27, 0.24, 0.20), fogN * fogN) * (0.7 + 0.3 * smoothstep(0.0, 0.3, fogEdge));
     gl_FragColor.rgb = mix(fogHaze, fogLitCol, smoothstep(0.12, 0.42, fogEdge));
 }
 `

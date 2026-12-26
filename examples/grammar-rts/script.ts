@@ -1,4 +1,4 @@
-import {_testFinish, _testStart, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
+import {_testFinish, _testStart, GLTFMeshOptDecodePlugin, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
 import {heightAt} from './sim/map.js'
 import {Audio} from './audio.js'
 import {DEFAULT_SETTINGS, Game, type Settings} from './game.js'
@@ -39,7 +39,8 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [SSAOPlugin],
+        // (meshopt: some catalog clips are compressed with it, the horse's gallop among them)
+        plugins: [SSAOPlugin, GLTFMeshOptDecodePlugin],
     })
     viewer.scene.mainCamera.controlsMode = ''
     viewer.scene.mainCamera.autoNearFar = false

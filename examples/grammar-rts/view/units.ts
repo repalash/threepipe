@@ -1,5 +1,5 @@
 import {
-    AnimationMixer, BoxGeometry, BufferAttribute, CircleGeometry, UnlitMaterial, BufferGeometry, Color, ConeGeometry, CylinderGeometry, InstancedBufferAttribute, InstancedMesh,
+    AnimationMixer, BoxGeometry, GLTFMeshOptDecodePlugin, BufferAttribute, CircleGeometry, UnlitMaterial, BufferGeometry, Color, ConeGeometry, CylinderGeometry, InstancedBufferAttribute, InstancedMesh,
     type Material, Matrix3, Matrix4, type Mesh, Object3D, PhysicalMaterial, Quaternion, type SkinnedMesh, SphereGeometry, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {TEAM_COLOURS, TICK_RATE, UNITS, type UnitType} from '../sim/defs.js'
@@ -7,6 +7,7 @@ import {heightAt} from '../sim/map.js'
 import {hash3} from '../sim/rng.js'
 import type {ResourceNode, Unit, World} from '../sim/world.js'
 import type {WarFog} from './fog.js'
+import {SkinnedCrowd} from './crowd.js'
 
 // The units, drawn as instanced rigid parts. Kenney's Mini Characters (CC0) are skinned with one bone a vertex, so
 // each model splits into a part per bone (its vertices moved into the bone's space) and a unit is drawn as those
@@ -37,7 +38,19 @@ const ITEMS: Record<string, string> = {
     shieldRound: KENNEY + '79152484946d3411/shield-round.glb',
     shieldRect: KENNEY + 'e2816816f607b9fc/shield-rectangle.glb',
 }
-export const UNIT_CREDITS = 'Characters, weapons and shields: Kenney, Mini Characters (CC0)'
+export const UNIT_CREDITS = 'Characters, weapons and shields: Kenney, Mini Characters (CC0); the horse: Mesh2Motion (CC0)'
+
+/** The siege engines: Kenney's Castle Kit (CC0), their wheels, ram and arm posed by code */
+const SIEGE = {ram: KENNEY + 'e0f1459b41a83b2f/siege-ram.glb', caster: KENNEY + '1c29f3328a66a51e/siege-trebuchet.glb'}
+/** A siege engine's piece: its mesh in the model's rest frame, what moves it */
+interface SiegePart {batch: PartBatch, rest: Matrix4, kind: 'frame' | 'wheel' | 'ram' | 'arm', pivot?: Matrix4, pivotInv?: Matrix4}
+
+/** The horse (Mesh2Motion, CC0): smooth-skinned, drawn as a skinned crowd (crowd.ts), its clips */
+const HORSE = {
+    model: KENNEY + '401f7a3573beb736/model.glb',
+    clips: {idle: KENNEY + '52584b58083eeac3/idle.glb', walk: KENNEY + '20f0fd1206762982/walk.glb', trot: KENNEY + 'd8c99cf3466dbf61/trot.glb',
+        run: KENNEY + '6e01ded4a6a15bcb/run.glb', eat: KENNEY + 'c9e64605543796e9/eating.glb', rear: KENNEY + '94f95cbe4aaaa778/rear.glb'},
+}
 
 const CLIPS = ['idle', 'walk', 'sprint', 'attack-melee-right', 'holding-right-shoot', 'holding-right', 'interact-right', 'pick-up', 'die', 'sit'] as const
 type Clip = typeof CLIPS[number]
@@ -251,6 +264,18 @@ export class UnitsView {
         }
         this._makeTools()
         this._makeProcedural()
+        // the siege engines (the procedural ones stand in if they do not load)
+        for (const [kind, url] of Object.entries(SIEGE) as ['ram' | 'caster', string][]) {
+            try { this._siege.set(kind, this._siegeParts(await this._viewer.import(url) as Object3D)) } catch (e) { console.warn('units: could not load', url, e) }
+        }
+        // the horse: the skinned crowd (the procedural horse stands in if it does not load)
+        try {
+            await this._viewer.getPlugin(GLTFMeshOptDecodePlugin)?.initialize()
+            this._horses = await SkinnedCrowd.load(this._viewer, HORSE.model, HORSE.clips, {height: 2.35, max: 256, front: 'spine_5', back: 'hips', seat: 'spine_3', prepare: m => this._prep(m)})
+            this.root.add(this._horses.mesh)
+        } catch (e) {
+            console.warn('units: the skinned horse did not load (the procedural one stands in)', e)
+        }
         this.ready = true
     }
 
@@ -388,6 +413,8 @@ export class UnitsView {
         for (const list of this._itemBatches.values()) for (const b of list) b.batch.flush()
         for (const list of this._tools.values()) for (const b of list) b.flush()
         for (const b of this._proc.values()) b.flush()
+        this._horses?.flush()
+        for (const kit of this._siege.values()) for (const p of kit) p.batch.flush()
     }
 
     private _clipOf(u: Unit, mounted: boolean): {clip: Clip, loop: boolean, t: number} {
@@ -460,8 +487,21 @@ export class UnitsView {
         }
     }
 
+    /** the skinned horses (crowd.ts), when loaded */
+    private _horses?: SkinnedCrowd
+
     /** A horse at (x, y, z) facing `angle`; gait 0 standing, 1 trot, 2 gallop. Returns the saddle's matrix */
     private _drawHorse(owner: number, x: number, y: number, z: number, angle: number, gait: number, time: number, rearing: boolean): Matrix4 {
+        const H = this._horses
+        if (H) {
+            // the clip by the gait; a horse standing now and then grazes (by its own time, not in step with the others)
+            const clip = rearing ? 'rear' : gait === 2 ? 'run' : gait === 1 ? 'trot' : (Math.floor(time / 9) % 3 === 2 ? 'eat' : 'idle')
+            const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(1, 1, 1))
+            H.push(root, clip, time)
+            const seat = H.seat(clip, time)
+            void owner
+            return root.multiply(new Matrix4().makeTranslation(seat.x, seat.y + 0.12, seat.z))
+        }
         const P = this._proc
         const speed = gait === 2 ? 11 : 7
         const ph = time * speed
@@ -514,7 +554,66 @@ export class UnitsView {
         }
     }
 
+    /** the Castle Kit engines' parts, by engine */
+    private _siege = new Map<'ram' | 'caster', SiegePart[]>()
+
+    /**
+     * A Castle Kit model's pieces: each mesh at its rest place in the model, turned to face +z (the kit's engines face
+     * +x) and scaled to the game's size; the wheels (turning on their axles), the ram (swinging along its length) and
+     * the arm with what hangs on it (turning on its pivot) known by their node names
+     */
+    private _siegeParts(o: Object3D): SiegePart[] {
+        o.updateMatrixWorld(true)
+        const F = new Matrix4().makeRotationY(-Math.PI / 2).premultiply(new Matrix4().makeScale(2.3, 2.3, 2.3))
+        const rootInv = new Matrix4().copy(o.matrixWorld).invert()
+        const parts: SiegePart[] = []
+        const armNode = o.getObjectByName('arm')
+        const armRest = armNode ? new Matrix4().copy(rootInv).multiply(armNode.matrixWorld) : undefined
+        o.traverse(c => {
+            const mesh = c as Mesh
+            if (!mesh.isMesh) return
+            let n: Object3D | null = mesh, kind: SiegePart['kind'] = 'frame', node: Object3D = mesh
+            while (n && n !== o) {
+                if (n.name === 'arm') { kind = 'arm'; break }
+                if (/^wheel/.test(n.name)) { kind = 'wheel'; node = n; break }
+                if (n.name === 'ram') { kind = 'ram'; break }
+                n = n.parent
+            }
+            // (the kit repeats the arm's bucket and weight outside the arm: those copies left out)
+            if (kind === 'frame' && armNode && /^(catapult|weight)/.test(mesh.name) && mesh.parent === o) return
+            const rest = new Matrix4().copy(rootInv).multiply(mesh.matrixWorld)
+            const material = mesh.material as Material
+            this._prep(material)
+            const part: SiegePart = {batch: new PartBatch(this.root, mesh.geometry, material, 16), rest, kind}
+            if (kind === 'wheel') { part.pivot = new Matrix4().copy(rootInv).multiply(node.matrixWorld); part.pivotInv = part.pivot.clone().invert() }
+            if (kind === 'arm' && armRest) { part.pivot = armRest; part.pivotInv = armRest.clone().invert() }
+            part.rest.premultiply(F)
+            if (part.pivot) { part.pivot = part.pivot.clone().premultiply(F); part.pivotInv = part.pivot.clone().invert() }
+            parts.push(part)
+        })
+        return parts
+    }
+
     private _drawEngine(u: Unit, x: number, y: number, z: number, angle: number, time: number) {
+        const kit = this._siege.get(LOOKS[u.type].engine!)
+        if (kit) {
+            const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(1, 1, 1))
+            const roll = u.anim === 'walk' ? time * 2.6 : 0
+            const t = this._world.time - u.animAt
+            const swing = u.anim === 'attack' ? (t < 0.6 ? t / 0.6 * 0.5 : Math.max(0, 0.5 - (t - 0.6) * 4)) : 0
+            const rate = UNITS[u.type].rate
+            const throwA = u.anim === 'attack' ? (t < 0.35 ? t / 0.35 : Math.max(0, 1 - (t - 0.35) / (rate - 0.6))) : 0
+            const m = new Matrix4()
+            for (const p of kit) {
+                if (p.kind === 'wheel') m.copy(p.pivot!).multiply(new Matrix4().makeRotationX(roll)).multiply(p.pivotInv!).multiply(p.rest)
+                else if (p.kind === 'arm') m.copy(p.pivot!).multiply(new Matrix4().makeRotationX(-0.6 + throwA * 1.6)).multiply(p.pivotInv!).multiply(p.rest)
+                // the ram pulled back, then driven forward (along +z, the engine's front)
+                else if (p.kind === 'ram') m.makeTranslation(0, 0, -swing * 1.2).multiply(p.rest)
+                else m.copy(p.rest)
+                p.batch.push(new Matrix4().multiplyMatrices(root, m), p.kind === 'frame' ? this._tint(u.owner, 0.12) : undefined)
+            }
+            return
+        }
         const P = this._proc
         const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(1, 1, 1))
         const moving = u.anim === 'walk'

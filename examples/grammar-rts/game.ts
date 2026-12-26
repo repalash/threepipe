@@ -231,6 +231,7 @@ export class Game {
         this.units.update(dt, alpha, w.time + this._acc, visible)
         this.nature.update(dt, w.time)
         this.meadow.update(w.time + this._acc)
+        if (this.terrain.waterUniforms) this.terrain.waterUniforms.waterTime.value = performance.now() / 1000
         this.buildings.focus.set(this.camera.x, 0, this.camera.z)
         this.buildings.camera.copy(this.viewer.scene.mainCamera.position)
         this.buildings.lodDistance = this.settings.lodDistance

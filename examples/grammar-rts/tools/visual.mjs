@@ -113,11 +113,37 @@ const shots = await ev(() => {
         {name: 'house-close', x: h.x, z: h.z, d: 20, yaw: 2.2},
         {name: 'town-mid', x: hall.x, z: hall.z, d: 58, yaw: 0.8},
         {name: 'town-far', x: hall.x, z: hall.z, d: 120, yaw: 0.8},
+        // a rider (the Pathfinder on its horse) close, if there is one
+        ...(() => {
+            const u = [...w.units.values()].find(x => x.owner === g.game.me && (x.type === 'pathfinder' || x.type === 'outrider'))
+            return u ? [{name: 'horse', unit: u.id, x: u.x, z: u.z, d: 14, yaw: 2.6}] : []
+        })(),
+        // the siege engines and riders by the hall (spawned for the shot: a Gatebreaker, a Stonecaster, an Outrider)
+        (() => {
+            const me = g.game.me
+            w.spawnUnit(me, 'gatebreaker', hall.x + 9, hall.z + 9)
+            w.spawnUnit(me, 'stonecaster', hall.x + 14, hall.z + 7)
+            w.spawnUnit(me, 'outrider', hall.x + 11, hall.z + 13)
+            return {name: 'siege', x: hall.x + 11, z: hall.z + 10, d: 22, yaw: 2.2}
+        })(),
+        // the river nearest the hall (a bank or a ford in view), if there is one
+        ...(() => {
+            const m = w.map
+            let best = null, bd = Infinity
+            for (let i = 0; i < m.w * m.h; i++) {
+                if (m.ground[i] !== 4 && m.ground[i] !== 5) continue
+                const x = (i % m.w + 0.5) * 2, z = (Math.floor(i / m.w) + 0.5) * 2, d = Math.hypot(x - hall.x, z - hall.z)
+                if (d < bd) { bd = d; best = {x, z} }
+            }
+            return best ? [{name: 'river', x: best.x, z: best.z, d: 34, yaw: 1.4}] : []
+        })(),
     ]
 })
 const results = []
 for (const s of shots) {
-    await ev(sh => { const g = window.__game; g.camera(sh.x, sh.z, sh.d, sh.yaw) }, s)
+    // (the river seen as in sight: its colours, not the fog's memory of them)
+    // (a unit's shot follows it: held still while it is taken)
+    await ev(sh => { const g = window.__game; if (sh.unit) { g.pause(true); const u = g.world.units.get(sh.unit); if (u) { sh.x = u.x; sh.z = u.z } } g.reveal(sh.name === 'river'); g.camera(sh.x, sh.z, sh.d, sh.yaw) }, s)
     await page.waitForTimeout(2500)
     // still: the match paused, the camera held (anything that changes and comes back is flicker)
     await ev(() => window.__game.pause(true))
