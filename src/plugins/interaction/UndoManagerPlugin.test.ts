@@ -249,6 +249,29 @@ describe('UndoManagerPlugin busy toast', () => {
         plugin.onRemove(viewer)
     })
 
+    it('updates the open toast in place when its text changes (one toast for the whole run), when the toast can', async() => {
+        const {um, toast, plugin, viewer} = added()
+        const texts: string[] = []
+        let closed = 0
+        toast.mockImplementation((message: string) => {
+            texts.push(message)
+            return {close: () => { closed++ }, update: (m: string) => { texts.push(m) }}
+        })
+        const a = slowStep(um)
+        const b = slowStep(um)
+        plugin.undo()
+        plugin.undo()
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        b.finish()
+        await ticks()
+        a.finish()
+        await um.settled()
+        expect(toast).toHaveBeenCalledTimes(1)
+        expect(texts).toEqual(['Undoing… (1 more waiting)', 'Undoing…'])
+        expect(closed).toBe(1) // once, at the end
+        plugin.onRemove(viewer)
+    })
+
     it('busyToast = false shows none; onRemove closes an open one', async() => {
         const {um, toast, open, plugin, viewer} = added()
         plugin.busyToast = false

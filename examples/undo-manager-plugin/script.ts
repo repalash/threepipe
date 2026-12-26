@@ -42,12 +42,19 @@ async function init() {
         if (options?.source !== UndoManagerPlugin.PluginType || !toast) return toast
         toastNow = message
         log(`toast shows "${message}"`, 'toast')
-        const close = toast.close
-        const handle: IDialogToast = {close: () => {
-            if (toastNow === message) toastNow = ''
-            log(`toast closes "${message}"`, 'toast')
-            close()
-        }}
+        // the plugin changes the text of the open toast with update() (a count that goes down), and closes it at the end
+        const handle: IDialogToast = {
+            close: () => {
+                toastNow = ''
+                log('toast closes', 'toast')
+                toast.close()
+            },
+            update: toast.update && ((text: string) => {
+                toastNow = text
+                log(`toast says "${text}"`, 'toast')
+                toast.update!(text)
+            }),
+        }
         return handle
     }}
 

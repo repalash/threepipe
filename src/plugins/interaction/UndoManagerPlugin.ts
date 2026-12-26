@@ -110,7 +110,15 @@ export class UndoManagerPlugin extends AViewerPluginSync {
         if (!pending || !viewer || !this.busyToast) return this._hideBusy()
         const message = {undo: 'Undoing', redo: 'Redoing', execute: 'Working'}[this._queue[0] ?? 'undo'] + '…' + (pending > 1 ? ` (${pending - 1} more waiting)` : '')
         if (this._busy?.message === message) return
-        this._busy?.toast?.close()
+        // the same toast with the new text, so a count that goes down does not slide in a new toast each time; a toast
+        // that cannot change is closed and shown again
+        const toast = this._busy?.toast
+        if (toast && toast.update) {
+            toast.update(message)
+            this._busy!.message = message
+            return
+        }
+        toast?.close()
         this._busy = {message, toast: viewer.dialog.toast?.(message, {duration: 0, container: viewer.container, source: UndoManagerPlugin.PluginType})}
     }
 
