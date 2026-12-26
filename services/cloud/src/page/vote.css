@@ -23,6 +23,12 @@
 .vote footer { display: flex; justify-content: space-between; gap: 12px; min-height: 16px; color: var(--muted); font-size: 11px }
 .vote footer span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .pair.wait .pick { opacity: .5; pointer-events: none }
+#modes { margin-bottom: 6px; align-items: center }
+#points { min-width: 60px; font-size: 12px; font-weight: 600 }
+#points:empty { display: none }
+.pick .crowd { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: var(--bg); box-shadow: var(--shadow-pop); font-size: 18px; font-weight: 600; white-space: normal }
+.pick.right { box-shadow: 0 0 0 3px var(--success) }
+.pick.wrong { box-shadow: 0 0 0 3px var(--danger) }
 @media (max-width: 760px) {
     .vote { height: calc(100dvh - 48px); padding: 12px; gap: 10px }
     .vote p { display: none }

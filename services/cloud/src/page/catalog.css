@@ -227,3 +227,6 @@
 .heart.liked svg path, .heart-btn.liked svg path { fill: currentColor }
 .kinds .mylikes { gap: 5px }
 .kinds .mylikes .i { width: 13px; height: 13px }
+
+/* after a game: whether to play it again */
+#again { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; border-radius: 10px; background: var(--bg); box-shadow: var(--shadow-pop); font-size: 12px }

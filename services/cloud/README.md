@@ -140,6 +140,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `GET /api/v1/assets/<source>/<name>/<name>.<format>?variant&res&lod&version` | anyone, keys too | the same with the extension, for loaders. Another path under `<source>/<name>/` is a file next to the default one of a model, material or animation (a GLB's textures): a 302 into that file's folder, not counted |
 | `GET /api/v1/catalog/pair?kind=`, `POST /api/v1/catalog/votes` `{ticket, winner}` | anyone (votes: same origin) | two assets of a kind to compare → `{pair, ticket, voted}`; a vote on them: `a`, `b`, `bad` or `skip` → `{voted}` (below, How the catalog is ranked) |
 | `GET /api/v1/catalog/likes`, `PUT` / `DELETE …/likes/<source>/<name>`, `POST …/likes` `{assets}` | signed in (session or key) | the assets you like → `{items: [key]}`; like one, take it back, or up to 100 at once. `GET /api/v1/catalog/assets?liked=1` lists them with every filter. Signed out, the page keeps up to 100 in the browser and sends them at the next sign-in |
+| `POST /api/v1/catalog/choices` `{game, shown, picked}` | the /catalog page, for a game in its frame | the asset a player picked, of 2 to 6 shown: a vote for it over each other one. Only for a page of the source `threepipe`, between the assets of its `uses` links |
 | `/catalog/vote` | anyone | which one of two looks better: the page that votes |
 | `POST /api/v1/catalog/events` | the /catalog page (same origin) | `{events: [{type, asset, place?, list?, position?}]}` → 204: what is seen, opened, downloaded, copied and shared (below, How assets are used) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
@@ -218,12 +219,27 @@ starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/schedule
   its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
 - **Liked**, from three months of likes: how often those who saw it liked it, against the average.
 - **Useful**, from three months of use: how often those who saw it took it, against the average, and on how many sites it is.
+  A game (a page with the tag `game`) also has how it is enjoyed: how long a player plays in a day, how few leave in the first minute,
+  and how many say they would play again.
 
 `rank` is looks plus half of each of the other two. With no votes and no use every rank is 0.
 
 A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
 replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are
 `VOTES_DAILY` (`src/limits.ts`). `threepipe_asset_votes` keeps no IP: an anonymous voter is a keyed hash of the day and the IP.
+
+**Guess the favourite** (`/catalog/vote?mode=guess`) asks which one most people pick, and shows the crowd's share after it. A
+guess is a vote like any other.
+
+**Games.** The page times a game in its frame while the player is in it, and asks after it whether they would play again.
+A game can say more, from its frame:
+
+```js
+parent.postMessage({threepipe: 'game', type: 'start'}, '*') // and 'stop': the time between them counts, not the menus
+parent.postMessage({threepipe: 'game', type: 'choice', shown: ['kenney/car-a', 'kenney/car-b'], picked: 'kenney/car-b'}, '*')
+```
+
+A choice counts half a vote, and only for our own games. How long a game is played never counts for the assets in it.
 
 The run's log line (`catalog_scores`) has `accuracy` per kind: how often the model says the winner of votes kept out of it
 (one in ten), where 0.5 is a coin's. A rank that changed is written without touching the asset's `updated` date.

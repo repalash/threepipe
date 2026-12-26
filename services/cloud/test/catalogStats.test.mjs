@@ -21,9 +21,10 @@ test('linkSite: the host of Origin, else of Referer, never a path', () => {
 
 test('parseEvents: known events of well-formed assets, the rest left out', () => {
     assert.deepEqual(parseEvents({events: [{type: 'seen', asset: 'khronos/DamagedHelmet', place: 'list', list: 'ab12', position: 3}]}),
-        [{type: 'seen', asset: 'khronos/DamagedHelmet', place: 'list', list: 'ab12', position: 3}])
+        [{type: 'seen', asset: 'khronos/DamagedHelmet', place: 'list', list: 'ab12', position: 3, seconds: 0}])
     assert.deepEqual(parseEvents({events: [{type: 'download', asset: 'a/b', place: 'x', list: 'not a list id', position: -4, extra: 1}]}),
-        [{type: 'download', asset: 'a/b', place: '', list: '', position: -1}])
+        [{type: 'download', asset: 'a/b', place: '', list: '', position: -1, seconds: 0}])
+    assert.deepEqual(parseEvents({events: [{type: 'play', asset: 'a/b', seconds: 90.4}, {type: 'play', asset: 'a/b', seconds: 1e9}, {type: 'play', asset: 'a/b', seconds: 'x'}, {type: 'open', asset: 'a/b', seconds: 9}]}).map(e => e.seconds), [90, 3600, 0, 0])
     for (const e of [{type: 'constructor', asset: 'a/b'}, {type: 'later', asset: 'a/b'}, {type: 'open', asset: 'a/b/c'}, {type: 'open', asset: 'a'}, {type: 'open', asset: 'A b/c'}, {type: 'open'}, null, 3])
         assert.deepEqual(parseEvents({events: [e]}), [], JSON.stringify(e))
     for (const b of [null, {}, [], {events: {}}, {events: Array(EVENTS_MAX + 1).fill({})}]) assert.equal(parseEvents(b), undefined)
@@ -36,10 +37,10 @@ test('ownSite: ours and local ones', () => {
 
 test('dayRows: a row per asset, a domain per site, without our own sites', () => {
     const {daily, domains} = dayRows(
-        [{asset: 'a/b', type: 'seen', n: '12'}, {asset: 'a/b', type: 'open', n: 2}, {asset: 'a/b', type: 'gone', n: 9}],
+        [{asset: 'a/b', type: 'seen', n: '12'}, {asset: 'a/b', type: 'open', n: 2}, {asset: 'a/b', type: 'gone', n: 9}, {asset: 'a/b', type: 'play', n: '2', seconds: '300'}],
         [{asset: 'a/b', site: 'x.com', caller: 'browser', n: '3'}, {asset: 'a/b', site: '', caller: 'browser', n: 4}, {asset: 'a/b', site: '', caller: 'script', n: 6}, {asset: 'a/b', site: 'threepipe.org', caller: 'browser', n: 50},
             {asset: 'c/d', site: 'localhost', caller: 'browser', n: 5}, {asset: 'e/f', site: 'y.com', caller: 'browser', n: 1}, {asset: 'e/f', site: 'z.com', caller: 'script', n: 2}])
-    const zero = {seen: 0, opened: 0, live: 0, downloads: 0, copies: 0, shares: 0, arrivals: 0, likes: 0, link_hits: 0, script_hits: 0}
-    assert.deepEqual(daily, [{asset: 'a/b', ...zero, seen: 12, opened: 2, link_hits: 7, script_hits: 6}, {asset: 'e/f', ...zero, link_hits: 1, script_hits: 2}])
+    const zero = {seen: 0, opened: 0, live: 0, downloads: 0, copies: 0, shares: 0, arrivals: 0, likes: 0, plays: 0, quits: 0, again: 0, not_again: 0, play_seconds: 0, link_hits: 0, script_hits: 0}
+    assert.deepEqual(daily, [{asset: 'a/b', ...zero, seen: 12, opened: 2, plays: 2, play_seconds: 300, link_hits: 7, script_hits: 6}, {asset: 'e/f', ...zero, link_hits: 1, script_hits: 2}])
     assert.deepEqual(domains, [{asset: 'a/b', domain: 'x.com', hits: 3}, {asset: 'e/f', domain: 'y.com', hits: 1}])
 })
