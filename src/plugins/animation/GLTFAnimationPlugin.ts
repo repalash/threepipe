@@ -673,6 +673,12 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
             duration: 0,
         }
         animation.clips = [...clips]
+        // the actions of clips that are gone (the root's clips of the next scene): stopped and freed from the mixer
+        for (const action of animation.actions) {
+            if (clips.includes(action.getClip())) continue
+            action.stop()
+            animation.mixer.uncacheAction(action.getClip())
+        }
 
         animation.duration = Math.max(...clips.map(an => an.duration))
 

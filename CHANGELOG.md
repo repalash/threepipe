@@ -68,7 +68,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- `GLTFAnimationPlugin` drops the entry of the model root when its clips are cleared (`modelRoot.animations = []`, a viewer reused for the next scene): its mixer and old actions stayed, bound to objects that were gone: `animations` listed them and `playAnimation` played them. A removed object's actions are also freed from its mixer (`uncacheRoot`), and `animationDuration` follows the animations left (0 with none)
+- `GLTFAnimationPlugin` drops the entry of the model root when its clips are cleared (`modelRoot.animations = []`, a viewer reused for the next scene): its mixer and old actions stayed, bound to objects that were gone: `animations` listed them and `playAnimation` played them. The actions of clips that are replaced (the root's clips of the next scene), and of a removed object, are freed from their mixer too (`uncacheAction`, `uncacheRoot`), and `animationDuration` follows the animations left (0 with none)
 - `UndoManagerPlugin` no longer logs `undo <value>` to the console on each undo of a value
 - `ObjectPicker` / `PickingPlugin`: the `hitObject` event has `kind`, `'select'` for a click and `'hover'` for a pointer move with hover on (they were the same event), and a listener that sets `intersects.consumed` on a click on nothing keeps the selection (it was ignored)
 - `PivotEditPlugin`: with hover on, moving the pointer over the pivot marker no longer toggles the pivot edit; only a click does

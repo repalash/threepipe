@@ -86,6 +86,22 @@ describe('GLTFAnimationPlugin cleared clips', () => {
         expect(plugin.animations[0].actions.map((a: any) => a.getClip().name)).toEqual(['c'])
     })
 
+    test('clips replaced by others in one update: the old actions are freed from the mixer', () => {
+        const root = new Object3D()
+        root.animations = [clip('a'), clip('b')]
+        const plugin = new GLTFAnimationPlugin() as any
+        plugin._viewer = fakeViewer(root)
+        plugin._sceneUpdate({})
+        const entry = plugin.animations[0]
+        entry.actions.forEach((a: any) => a.play())
+        const kept = root.animations[1]
+        root.animations = [kept, clip('c')]
+        plugin._sceneUpdate({})
+        expect(plugin.animations[0]).toBe(entry)
+        expect(entry.actions.map((a: any) => a.getClip().name)).toEqual(['b', 'c'])
+        expect(entry.mixer.stats.actions.total).toBe(2)
+    })
+
     test('a removed object\'s entry is dropped the same way, and the duration follows', () => {
         const plugin = new GLTFAnimationPlugin() as any
         plugin._viewer = fakeViewer(new Object3D())
