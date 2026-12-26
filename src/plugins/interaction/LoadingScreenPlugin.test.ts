@@ -105,3 +105,20 @@ describe('LoadingScreenPlugin file list', {timeout}, () => {
         expect(rule(css, '.loadingScreenFileProgress')).toMatch(/grid-column: 3/)
     })
 })
+
+describe('LoadingScreenPlugin enabled', () => {
+    test('a disabled loading screen stays hidden when show() is called (as the scene updates do)', () => {
+        const p = new tp.LoadingScreenPlugin()
+        p._viewer = {scene: {modelRoot: {children: []}}}
+        p.hide()
+        p.enabled = false
+        expect(p._mainDiv.style.display).toBe('none')
+        p.show()
+        expect(p._mainDiv.style.display).toBe('none')
+        // enabled again, it shows
+        p.enabled = true
+        p.show()
+        expect(p._mainDiv.style.display).toBe('flex')
+    })
+})
+

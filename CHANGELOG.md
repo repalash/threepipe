@@ -68,6 +68,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `LoadingScreenPlugin`: a disabled loading screen (`enabled = false`) stayed hidden only for the asset manager's process-state updates; the scene's hierarchy updates (`showOnSceneEmpty`, a load after the scene was cleared) call `show()`, which made it visible again on every rebuild of a scene's model. `show()` now does nothing while it is disabled.
 - `UndoManagerPlugin` no longer logs `undo <value>` to the console on each undo of a value
 - `ObjectPicker` / `PickingPlugin`: the `hitObject` event has `kind`, `'select'` for a click and `'hover'` for a pointer move with hover on (they were the same event), and a listener that sets `intersects.consumed` on a click on nothing keeps the selection (it was ignored)
 - `PivotEditPlugin`: with hover on, moving the pointer over the pivot marker no longer toggles the pivot edit; only a click does
