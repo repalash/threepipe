@@ -1,0 +1,111 @@
+{
+ "about": "The state of each external source as the catalog imported it (scripts/sample-assets lists), for the weekly check to diff against: its URL, when it was imported, its own updated time, a hash of its inventory or listing, and its file count. Update an entry when its import is rebuilt.",
+ "sources": [
+  {
+   "source": "game asset archive",
+   "url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/inventory.json",
+   "imported": "2026-12-26T17:29:56+00:00",
+   "updated": "2026-12-25T23:09:21.988449+00:00",
+   "sha256": "75334cda9c352243372bafa297a7615beb8a74b63757854dc96185a4b9d21915",
+   "files": 883,
+   "lists": [
+    "game-assets-archive.json",
+    "game-assets-archive-files.json"
+   ],
+   "command": "npm run assets -- game-assets-archive"
+  },
+  {
+   "source": "share folder s/cottage-study-1afa442b7",
+   "url": "https://cloud.threepipe.org/api/v1/folders/list/s/cottage-study-1afa442b7",
+   "imported": "2026-12-26T17:29:56+00:00",
+   "updated": "2026-12-25T13:19:09.559Z",
+   "listing_sha256": "b74367ffb6adaa834c7d973a20f6ca1f914ee0e4619852b3d1dfbb5829e8fcb5",
+   "files": 27,
+   "lists": [
+    "share-cottage-study.json"
+   ],
+   "command": "npm run assets -- share-lists",
+   "note": "listing_sha256: the sha256 of the sorted lines \"<path>\\t<size>\\t<uploaded>\" of the staff folder list"
+  },
+  {
+   "source": "share folder s/cottage-meadow-01",
+   "url": "https://cloud.threepipe.org/api/v1/folders/list/s/cottage-meadow-01",
+   "imported": "2026-12-26T17:29:56+00:00",
+   "updated": "2026-12-25T14:27:10.140Z",
+   "listing_sha256": "ab8ff9121bdbc83bec195bf7bdedf5578096a3b9d0223f70d05b016912303c23",
+   "files": 20,
+   "lists": [
+    "share-cottage-meadow-01.json"
+   ],
+   "command": "npm run assets -- share-lists",
+   "note": "listing_sha256: the sha256 of the sorted lines \"<path>\\t<size>\\t<uploaded>\" of the staff folder list"
+  },
+  {
+   "source": "share folder s/meadow-eras-01",
+   "url": "https://cloud.threepipe.org/api/v1/folders/list/s/meadow-eras-01",
+   "imported": "2026-12-26T17:29:56+00:00",
+   "updated": "2026-12-26T17:18:19.504Z",
+   "listing_sha256": "9b780b58736aea1b1bfc23b7e4b83bd8f1a5c9f04e53ab8487278d36aaba709b",
+   "files": 285,
+   "lists": [
+    "share-meadow-eras-01.json"
+   ],
+   "command": "npm run assets -- share-lists",
+   "note": "listing_sha256: the sha256 of the sorted lines \"<path>\\t<size>\\t<uploaded>\" of the staff folder list"
+  },
+  {
+   "source": "managed vehicle grammar",
+   "url": "https://files.threepipe.org/p/model-grammars/managed-vehicle-grammar/inventory.json",
+   "imported": "2026-12-26T17:29:56+00:00",
+   "updated": "2026-12-26T16:51:53.304Z (the inventory's upload)",
+   "sha256": "d80b3b5005086b2fd616a19ea8c81b95d02c1ceac2f3d437101513f9b9d9cae5",
+   "files": 3174,
+   "lists": [
+    "vehicle-grammar.json"
+   ],
+   "command": "npm run assets -- vehicle-grammar"
+  },
+  {
+   "source": "model grammars",
+   "url": "https://files.threepipe.org/p/model-grammars/catalog.json",
+   "imported": "2026-12-26T17:29:56+00:00",
+   "updated": "2026-12-26",
+   "catalog_version": "catalog-034",
+   "sha256": "a5f271b4d36c08758d447e752fb9ecb161583d2ce11c5b504531298b68401169",
+   "files": 1037,
+   "also": {
+    "inventory.csv": "bfbd311978097a7d5c63484fffffe11f7d5b8821025a932e2fdc143be802d8b6",
+    "roadmap.md": "43aae77e2dafbfaf4b5a528c6819109992906ff9ba57c8d872203ebcfa5c658a",
+    "releases/pier-kit-001/models.json": "8c038c1c90a1df1f4704ee1b3ed46141ed1b7c80695c11e49850d4971e12ebfc"
+   },
+   "lists": [
+    "model-grammars.json"
+   ],
+   "command": "npm run assets -- model-grammars"
+  },
+  {
+   "source": "NVIDIA SimReady Assets",
+   "url": "https://huggingface.co/api/datasets/nvidia/simready-assets",
+   "imported": "2026-12-26",
+   "updated": "2026-12-11T21:46:20.000Z",
+   "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+   "files": 3285,
+   "lists": [
+    "simready.json"
+   ],
+   "command": "npm run assets -- simready",
+   "note": "files: the dataset's asset folders"
+  },
+  {
+   "source": "catalog page assets inventory",
+   "url": "issues/open/catalog-page-assets-inventory-2026-12-25.json (the main checkout, not tracked)",
+   "imported": "2026-12-25",
+   "sha256": "ebc3bde57c391fddc75e8ac1598bf2c427a582018e2295032e3842b82d1bdbfe",
+   "files": 3121,
+   "lists": [
+    "page-assets-*.json"
+   ],
+   "command": "npm run assets -- page-assets"
+  }
+ ]
+}

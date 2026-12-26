@@ -25190,6 +25190,4183 @@
    "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
    "tags": [
     "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "interactive-demo"
+   ],
+   "name": "flatlands-impossible-worlds",
+   "label": "Flatlands-Impossible-Worlds",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/Flatlands-Impossible-Worlds.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "d5ee1329cd9ec10f7589",
+     "sha256": "d5ee1329cd9ec10f758945025387a3e450b784fe79672b427696b91ef12ae2a8",
+     "kind": "source-code",
+     "roles": [
+      "interactive-demo"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Six impossible worlds · Moon Harbour interactive chart and six proposals with engineering notes.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "Flatlands-Impossible-Worlds.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "Flatlands-Impossible-Worlds.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 3917996
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "readme"
+   ],
+   "name": "flatlands-readme-30b55076",
+   "label": "README",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/README.md",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "30b55076caf079b0ccce",
+     "sha256": "30b55076caf079b0ccced9b00d3ba824b2fd87e2dfe339013594f8e99c738939",
+     "kind": "documentation",
+     "roles": [
+      "readme"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "How to run the simulation, rebuild the study, and check the exports.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "README.md"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "README.md"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "md",
+   "size": 1811
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "simulation-output"
+   ],
+   "name": "flatlands-chart-first-pass",
+   "label": "chart-first-pass",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/chart-first-pass.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "9f285f46404461fbddf7",
+     "sha256": "9f285f46404461fbddf78ed0554a4a8fa6816176ac8862781704ba0e4e579b7d",
+     "kind": "image",
+     "roles": [
+      "simulation-output"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "First chart before the boat status label adjustment.",
+     "image": {
+      "width": 1248,
+      "height": 816,
+      "mode": "RGBA",
+      "has_alpha_channel": true,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/chart-first-pass.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/chart-first-pass.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "simulation-output"
+   ],
+   "name": "flatlands-chart",
+   "label": "chart",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/chart.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "6b98d518ccdb9f7bed44",
+     "sha256": "6b98d518ccdb9f7bed44870d9b05e9a08eab218469d076f4bc8c6f2b817369d3",
+     "kind": "image",
+     "roles": [
+      "simulation-output"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Moon Harbour chart from the final bundled script, rendered during validation.",
+     "image": {
+      "width": 1248,
+      "height": 816,
+      "mode": "RGBA",
+      "has_alpha_channel": true,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/chart.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/chart.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "simulation-core"
+   ],
+   "name": "flatlands-model",
+   "label": "model",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/model.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "7cee97a154cb1ca649f1",
+     "sha256": "7cee97a154cb1ca649f17bd8ceee3f9cf79463783f06be895ff26e49ed7f1536",
+     "kind": "source-code",
+     "roles": [
+      "simulation-core"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Original closed-basin water transport model and ferry logic.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/model.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/model.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 2274
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "build-script"
+   ],
+   "name": "flatlands-pack",
+   "label": "pack",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/pack.py",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "66b5a4c9d2e75b2139a4",
+     "sha256": "66b5a4c9d2e75b2139a4d554d68b604cff941d6840e3f6512ea4c60b8afb9ff7",
+     "kind": "source-code",
+     "roles": [
+      "build-script"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Rebuilds the original single-file HTML.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/pack.py"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/pack.py"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "py",
+   "size": 288
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "html-template"
+   ],
+   "name": "flatlands-page",
+   "label": "page",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/page",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "23fa461f271dbac534cb",
+     "sha256": "23fa461f271dbac534cbec55263a6a456e991f75540654e39d752e86e81f0f31",
+     "kind": "source-code",
+     "roles": [
+      "html-template"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Source template including the interaction loop, chart and build notes.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/page"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/page"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "",
+   "size": 15550
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "test"
+   ],
+   "name": "flatlands-test",
+   "label": "test",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/test.cjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "48747d6d18950347a2ff",
+     "sha256": "48747d6d18950347a2ff1d6a14e11aa32178f0ef289ca3ee95245f6eb17108d2",
+     "kind": "source-code",
+     "roles": [
+      "test"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Water volume, nonnegative depth and boat deliveries.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/test.cjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/test.cjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "cjs",
+   "size": 614
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "test"
+   ],
+   "name": "flatlands-validate",
+   "label": "validate",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/validate.cjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "b9c71df948e81d7a3d0f",
+     "sha256": "b9c71df948e81d7a3d0fac64a833d22da41cbc2af3d88bc66a30cf4fd96bb3cc",
+     "kind": "source-code",
+     "roles": [
+      "test"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Node canvas and mock DOM checks for controls, rendering and export.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/validate.cjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/validate.cjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "cjs",
+   "size": 1492
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "browser-test"
+   ],
+   "name": "flatlands-verify",
+   "label": "verify",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/flatlab/verify.cjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "9e6db9c835ea2e47fa24",
+     "sha256": "9e6db9c835ea2e47fa24d57208417f653c1007fa589e4f99b849d13176bc647c",
+     "kind": "source-code",
+     "roles": [
+      "browser-test"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Optional Playwright test for desktop and mobile. Requires a local Chromium installation.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "flatlab/verify.cjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "flatlab/verify.cjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "cjs",
+   "size": 1117
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "world-concept-sheet"
+   ],
+   "name": "flatlands-exec-64cc76bf-255b-421a-a7c2-a41e2a94e360",
+   "label": "exec-64cc76bf-255b-421a-a7c2-a41e2a94e360",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/generated_images/exec-64cc76bf-255b-421a-a7c2-a41e2a94e360.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "d73273a4c7859588988b",
+     "sha256": "d73273a4c7859588988ba6d51abef4303d256ad85d2561fcea0a40563c5bbe1b",
+     "kind": "reference-sheet",
+     "roles": [
+      "world-concept-sheet"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Shadow Ferry, Moon Harbour, Migration Season, Foldwater, The Bell Orchard and Builder Birds. Six design targets.",
+     "image": {
+      "width": 1536,
+      "height": 1024,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "generated_images/exec-64cc76bf-255b-421a-a7c2-a41e2a94e360.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "generated_images/exec-64cc76bf-255b-421a-a7c2-a41e2a94e360.png"
+      },
+      {
+       "type": "generated",
+       "path": "iterations/concepts.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/concepts.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "module"
+   ],
+   "name": "flatlands-moon-harbour",
+   "label": "moon-harbour",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/moon-harbour.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "cc14cb30f92c0b383f4d",
+     "sha256": "cc14cb30f92c0b383f4dd94dc5cf4008b2243c8cd40a3a62f11a2d5d65521d8c",
+     "kind": "source-code",
+     "roles": [
+      "module"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Importable ES module exported by the demo.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "moon-harbour.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "a1bd7e58b0113ae2814c",
+       "archive_name": "Flatlands-Impossible-Worlds-v1.zip",
+       "path": "moon-harbour.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 2297
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "impossible-worlds",
+    "moon-harbour",
+    "source-package"
+   ],
+   "name": "flatlands-impossible-worlds-v1",
+   "label": "Flatlands-Impossible-Worlds-v1",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/e7a3d87a59653f20/Flatlands-Impossible-Worlds-v1.zip",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "a1bd7e58b0113ae2814c",
+     "sha256": "a1bd7e58b0113ae2814c0cea2dd5b918482c0a86a7bd01699a54b483d8ac01e1",
+     "kind": "archive",
+     "roles": [
+      "source-package"
+     ],
+     "version_note": "Six impossible worlds · v1 · standalone 2D simulation and 3D design references.",
+     "usage_note": "Reproducible v1 package including the art, offline demo, code, charts and tests.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "Flatlands-Impossible-Worlds-v1.zip"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "zip",
+   "size": 5904208
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "build-notes"
+   ],
+   "name": "flatlands-readme-104bc852",
+   "label": "README",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/README.md",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "104bc85232efd8f06aa8",
+     "sha256": "104bc85232efd8f06aa86844c6f626b1654063e383bf271f07359d7c1e499f5c",
+     "kind": "documentation",
+     "roles": [
+      "build-notes"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "README.md"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "README.md"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "md",
+   "size": 2428
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "smoke-test"
+   ],
+   "name": "flatlands-baseline",
+   "label": "baseline",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/baseline.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e37ea6ec329fc904363d",
+     "sha256": "e37ea6ec329fc904363dacd3884af12bd9052e4182791a90e5877fb8a9d3b48f",
+     "kind": "source-code",
+     "roles": [
+      "smoke-test"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "baseline.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "baseline.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 1073154
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "playable-world",
+    "bell-orchard"
+   ],
+   "name": "flatlands-bell-orchard",
+   "label": "bell-orchard",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/bell-orchard.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "ef2eaf7296af864b9cb0",
+     "sha256": "ef2eaf7296af864b9cb0831931f932704fec03b57a5a970fef8bd80e533e55f8",
+     "kind": "source-code",
+     "roles": [
+      "playable-world"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "bell-orchard.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "bell-orchard.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 1083759
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-preview",
+    "bell-orchard"
+   ],
+   "name": "flatlands-bell-orchard-bec9ec43",
+   "label": "bell-orchard",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/bell-orchard.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "bec9ec43f280bf70357d",
+     "sha256": "bec9ec43f280bf70357ddc16bc51f6dd0a785bd504de8d42e201fb25f2570ac0",
+     "kind": "image",
+     "roles": [
+      "world-preview"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 1024,
+      "height": 700,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "bell-orchard.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "bell-orchard.png"
+      },
+      {
+       "type": "generated",
+       "path": "iterations/original.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/original.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "interactive-demo"
+   ],
+   "name": "flatlands-index-fecf523c",
+   "label": "index",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/index.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "fecf523c8eb6495b9323",
+     "sha256": "fecf523c8eb6495b9323b22cec84f41e752eafd22e06ddd3868ce34d404e8e26",
+     "kind": "source-code",
+     "roles": [
+      "interactive-demo"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "index.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "index.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 3580
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot"
+   ],
+   "name": "flatlands-baseline-283b082e",
+   "label": "baseline",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/baseline.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "283b082eac59af29d61b",
+     "sha256": "283b082eac59af29d61b9aa64b9afeb136c385001eada635ff6501663cd307ac",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 1100,
+      "height": 720,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/baseline.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/baseline.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "bell-orchard"
+   ],
+   "name": "flatlands-bell-orchard-duet",
+   "label": "bell-orchard-Duet",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/bell-orchard-Duet.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "9087344758f127a7d632",
+     "sha256": "9087344758f127a7d6321586d8814185108eef3e4de2b3385e3ad9409fba2e63",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 960,
+      "height": 650,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/bell-orchard-Duet.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/bell-orchard-Duet.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "bell-orchard"
+   ],
+   "name": "flatlands-bell-orchard-ac6ec9ad",
+   "label": "bell-orchard",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/bell-orchard.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "ac6ec9ad1a2b3ad01997",
+     "sha256": "ac6ec9ad1a2b3ad019976aa9d1d1d3eb74dc7a42dd41fecfbe8d07e43998da7d",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 960,
+      "height": 650,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/bell-orchard.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/bell-orchard.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot"
+   ],
+   "name": "flatlands-harbour-first",
+   "label": "harbour-first",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/harbour-first.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "46cbd4a97cdaa459a1d1",
+     "sha256": "46cbd4a97cdaa459a1d1a2c9bffabfcce510021e90cdfa4f43248932134973ce",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 850,
+      "height": 570,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/harbour-first.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/harbour-first.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "migration-season"
+   ],
+   "name": "flatlands-migration-season-west",
+   "label": "migration-season-West",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/migration-season-West.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "15208b4966efd4e35922",
+     "sha256": "15208b4966efd4e359224e38cad975c41cc81bc94deda5dcde81973ecb2a3c4f",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 980,
+      "height": 680,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/migration-season-West.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/migration-season-West.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "migration-season"
+   ],
+   "name": "flatlands-migration-season",
+   "label": "migration-season",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/migration-season.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "7182e7b744896d5ba24b",
+     "sha256": "7182e7b744896d5ba24b1831a302248eb9a1008a14e03dd6f1eb2546a2e57ec2",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 980,
+      "height": 680,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/migration-season.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/migration-season.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "moon-harbour"
+   ],
+   "name": "flatlands-moon-harbour-west",
+   "label": "moon-harbour-West",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/moon-harbour-West.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e68d51dae96c055b9d5f",
+     "sha256": "e68d51dae96c055b9d5f28a0ca8505d43015ff9c818d306387d953d05af3c599",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 1024,
+      "height": 680,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/moon-harbour-West.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/moon-harbour-West.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "moon-harbour"
+   ],
+   "name": "flatlands-moon-harbour-e7830889",
+   "label": "moon-harbour",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/moon-harbour.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e7830889fca6bcac9682",
+     "sha256": "e7830889fca6bcac9682414cbe7240a2cc88e05ab685ecb969b18f8156a800e3",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 1024,
+      "height": 680,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/moon-harbour.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/moon-harbour.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "bell-orchard"
+   ],
+   "name": "flatlands-main",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/worlds/bell-orchard/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e14003c5c912dad6fda8",
+     "sha256": "e14003c5c912dad6fda8c31e80b19dce9ddcc58955b230a878238147ce884664",
+     "kind": "source-code",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/worlds/bell-orchard/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/worlds/bell-orchard/main.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 12175
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "migration-season"
+   ],
+   "name": "flatlands-main-3b711be5",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/worlds/migration-season/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "3b711be5f2492a82af65",
+     "sha256": "3b711be5f2492a82af65a8e8c7e7511979d1e70bada9456d7c6b08e735453469",
+     "kind": "source-code",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/worlds/migration-season/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/worlds/migration-season/main.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 13096
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot",
+    "moon-harbour"
+   ],
+   "name": "flatlands-main-2ac1bda4",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/iterations/worlds/moon-harbour/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "2ac1bda483d4789bfe5e",
+     "sha256": "2ac1bda483d4789bfe5e6357614a6bfb494b1d698ab6f429fb4ea64d285ccf1c",
+     "kind": "source-code",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/worlds/moon-harbour/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "iterations/worlds/moon-harbour/main.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 16672
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "runtime-dependency"
+   ],
+   "name": "flatlands-acorn",
+   "label": "acorn",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/lib/acorn.mjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "402f6759c744ea2ca501",
+     "sha256": "402f6759c744ea2ca501c1dc4ded8b1c54c9066cc7a741837057dcb68bc64c93",
+     "kind": "source-code",
+     "roles": [
+      "runtime-dependency"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "deployed-dependency",
+       "path": "lib/acorn.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "lib/acorn.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "lib/acorn.mjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "mjs",
+   "size": 226605
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "runtime-dependency"
+   ],
+   "name": "flatlands-threepipe",
+   "label": "threepipe",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/lib/threepipe.mjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "986a458d5190950b6662",
+     "sha256": "986a458d5190950b6662b56cd2b85ba545d9e8d739c47bbde717454fbb44e7fa",
+     "kind": "source-code",
+     "roles": [
+      "runtime-dependency"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "deployed-dependency",
+       "path": "lib/threepipe.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "lib/threepipe.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "lib/threepipe.mjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "mjs",
+   "size": 2592465
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "runtime-dependency"
+   ],
+   "name": "flatlands-webgi-plugins",
+   "label": "webgi-plugins",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/lib/webgi-plugins.mjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "8e37ca1178fe6dce3d3b",
+     "sha256": "8e37ca1178fe6dce3d3b2a05b9dc4a97857b6929136b7975db696c88e03517c4",
+     "kind": "source-code",
+     "roles": [
+      "runtime-dependency"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "deployed-dependency",
+       "path": "lib/webgi-plugins.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "lib/webgi-plugins.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "lib/webgi-plugins.mjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "mjs",
+   "size": 223132
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "playable-world",
+    "migration-season"
+   ],
+   "name": "flatlands-migration-season-5e0a3dbb",
+   "label": "migration-season",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/migration-season.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "5e0a3dbbd98c755d479e",
+     "sha256": "5e0a3dbbd98c755d479e8ced040091e371efa26ebc8578ffa8b016875c1befc0",
+     "kind": "source-code",
+     "roles": [
+      "playable-world"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "migration-season.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "migration-season.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 1084695
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-preview",
+    "migration-season"
+   ],
+   "name": "flatlands-migration-season-52f1a900",
+   "label": "migration-season",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/migration-season.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "52f1a900af50e9f3221d",
+     "sha256": "52f1a900af50e9f3221dc740f181954f83f612ea2914f5bd09d8546209fbb7f5",
+     "kind": "image",
+     "roles": [
+      "world-preview"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 1024,
+      "height": 700,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "migration-season.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "migration-season.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "playable-world",
+    "moon-harbour"
+   ],
+   "name": "flatlands-moon-harbour-3cd25d68",
+   "label": "moon-harbour",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/moon-harbour.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "3cd25d68cd18eb6687cc",
+     "sha256": "3cd25d68cd18eb6687cc40bc6f0fb1a31d2d487718993333b3646a524b7378f2",
+     "kind": "source-code",
+     "roles": [
+      "playable-world"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "moon-harbour.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "moon-harbour.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 1089247
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-preview",
+    "moon-harbour"
+   ],
+   "name": "flatlands-moon-harbour-b0fabe87",
+   "label": "moon-harbour",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/moon-harbour.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "b0fabe878ff45e1b3f0e",
+     "sha256": "b0fabe878ff45e1b3f0e278d7f6b818a2cf0d0d45430419b0ba9777c41424d4d",
+     "kind": "image",
+     "roles": [
+      "world-preview"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "image": {
+      "width": 1120,
+      "height": 740,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "moon-harbour.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "moon-harbour.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "simulation-test"
+   ],
+   "name": "flatlands-readme-c019d928",
+   "label": "README",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/tests/README.txt",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "c019d92825974e4c6bd6",
+     "sha256": "c019d92825974e4c6bd6c41ddbea910361b0baf7794d9f9301b54fee526aa943",
+     "kind": "documentation",
+     "roles": [
+      "simulation-test"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "tests/README.txt"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "tests/README.txt"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "txt",
+   "size": 215
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "simulation-test"
+   ],
+   "name": "flatlands-results",
+   "label": "results",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/tests/results.txt",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "3ace1e02e48b17eb2d47",
+     "sha256": "3ace1e02e48b17eb2d47ccd36c679855fe06827d864fda5c038b418a276bd795",
+     "kind": "documentation",
+     "roles": [
+      "simulation-test"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "tests/results.txt"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "tests/results.txt"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "txt",
+   "size": 580
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "simulation-test"
+   ],
+   "name": "flatlands-simcheck",
+   "label": "simcheck",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/tests/simcheck.mjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "be5d463c34bd40e7509d",
+     "sha256": "be5d463c34bd40e7509d103a7199e1dc31e09aa105eb6e69b5255a49d76464a1",
+     "kind": "source-code",
+     "roles": [
+      "simulation-test"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "tests/simcheck.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "tests/simcheck.mjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "mjs",
+   "size": 1706
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-script",
+    "bell-orchard"
+   ],
+   "name": "flatlands-main-e14fbb0e",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/worlds/bell-orchard/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e14fbb0efbea9fc64a6c",
+     "sha256": "e14fbb0efbea9fc64a6cacf59906bbbd880f26df233df15a679e64f1022af29a",
+     "kind": "source-code",
+     "roles": [
+      "world-script"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "worlds/bell-orchard/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "worlds/bell-orchard/main.js"
+      },
+      {
+       "type": "generated",
+       "path": "iterations/original.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/original.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 12239
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-script",
+    "migration-season"
+   ],
+   "name": "flatlands-main-1420ea1a",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/worlds/migration-season/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "1420ea1a75b1d4948319",
+     "sha256": "1420ea1a75b1d494831964ba229e8db377607724782fe9c7a270d6d442376387",
+     "kind": "source-code",
+     "roles": [
+      "world-script"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "worlds/migration-season/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "worlds/migration-season/main.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 13151
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-script",
+    "moon-harbour"
+   ],
+   "name": "flatlands-main-fb0872ad",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/worlds/moon-harbour/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "fb0872ad7d87438f4cb3",
+     "sha256": "fb0872ad7d87438f4cb3e61828748f3b6ee65b93a23772b92d5efc7fc14614fc",
+     "kind": "source-code",
+     "roles": [
+      "world-script"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "worlds/moon-harbour/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "2f8a091e16d762fcd637",
+       "archive_name": "Flatlands-Astra-01.zip",
+       "path": "worlds/moon-harbour/main.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 17631
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "playable-collection"
+   ],
+   "name": "flatlands-astra-01",
+   "label": "Flatlands-Astra-01",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/334817e88800b6cc/Flatlands-Astra-01.zip",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "2f8a091e16d762fcd637",
+     "sha256": "2f8a091e16d762fcd637aea29ab443337e3f3fb2c6675209627408f04f0f884e",
+     "kind": "archive",
+     "roles": [
+      "playable-collection"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Astra-01.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "Flatlands-Astra-01.zip"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "zip",
+   "size": 5548090
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "deployed-engine-and-samples"
+   ],
+   "name": "flatlands-public-engine-samples",
+   "label": "Flatlands-Public-Engine-Samples",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/475f40dd/Flatlands-Public-Engine-Samples.zip",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "475f40dd0c1e15a938bc",
+     "sha256": "475f40dd0c1e15a938bc03e4783093f6e56409e50c93f5fe1e63dbfe82586b40",
+     "kind": "archive",
+     "roles": [
+      "deployed-engine-and-samples"
+     ],
+     "version_note": "Astra studies 01 · 26 December 2026",
+     "usage_note": "Public Flatlands client snapshot, 50 standard library files, 130 scripts, 120 thumbnails, 106 WebM videos. Open catalog.json and SHA256SUMS in the ZIP for file details. No backend or private Git history.",
+     "provenance": [
+      {
+       "type": "public-deployment",
+       "path": "Flatlands-Public-Engine-Samples.zip"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "zip",
+   "size": 50039521
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "build-notes"
+   ],
+   "name": "flatlands-readme-ab1fa453",
+   "label": "README",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/README.md",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "ab1fa45322d7ec47165a",
+     "sha256": "ab1fa45322d7ec47165a09d60a4022181af73efc1b5b6a5d9877bb49dd86f14a",
+     "kind": "documentation",
+     "roles": [
+      "build-notes"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "README.md"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "README.md"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "md",
+   "size": 2213
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-preview"
+   ],
+   "name": "flatlands-detail",
+   "label": "detail",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/detail.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "3bd6af28b63806b46964",
+     "sha256": "3bd6af28b63806b469649859dc1e04ed91cf91d25c277c6317bcfe655dfe42eb",
+     "kind": "image",
+     "roles": [
+      "world-preview"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "image": {
+      "width": 1300,
+      "height": 866,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "detail.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "detail.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "interactive-demo"
+   ],
+   "name": "flatlands-index-a55addbb",
+   "label": "index",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/index.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "a55addbbba123521e699",
+     "sha256": "a55addbbba123521e6992ce626295343b907b989ac06b3697b54490733061e30",
+     "kind": "source-code",
+     "roles": [
+      "interactive-demo"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "index.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "index.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 3794
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot"
+   ],
+   "name": "flatlands-first",
+   "label": "first",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/iterations/first.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e404541901e61ea92f29",
+     "sha256": "e404541901e61ea92f29f2630a381be03b57a5516f56c5d4cac566dec35f2e22",
+     "kind": "source-code",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/first.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/first.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 19351
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot"
+   ],
+   "name": "flatlands-first-5980dd6d",
+   "label": "first",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/iterations/first.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "5980dd6d533b0790adf6",
+     "sha256": "5980dd6d533b0790adf62954f40883828964b56547e7e889cea2624124cc4fe0",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "image": {
+      "width": 1100,
+      "height": 720,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/first.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/first.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot"
+   ],
+   "name": "flatlands-second",
+   "label": "second",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/iterations/second.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "e5a25cac461b5dcc916b",
+     "sha256": "e5a25cac461b5dcc916b0b1a7adbc5e39edce9c2d13b1815d9e74c712583994e",
+     "kind": "source-code",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/second.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/second.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 19608
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "development-snapshot"
+   ],
+   "name": "flatlands-second-3ad8d183",
+   "label": "second",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/iterations/second.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "3ad8d1835b4b6b6ba6a3",
+     "sha256": "3ad8d1835b4b6b6ba6a37f700432c68c248014cd73053ba58862263b56386913",
+     "kind": "image",
+     "roles": [
+      "development-snapshot"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "image": {
+      "width": 1260,
+      "height": 850,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "iterations/second.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "iterations/second.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "simulation-test"
+   ],
+   "name": "flatlands-results-8e49b2eb",
+   "label": "results",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/tests/results.txt",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "8e49b2eb9d8e750d3a46",
+     "sha256": "8e49b2eb9d8e750d3a461b2a45ee882518f726f945a5a83d6786e34ff124d08d",
+     "kind": "documentation",
+     "roles": [
+      "simulation-test"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "tests/results.txt"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "tests/results.txt"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "txt",
+   "size": 433
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "simulation-test"
+   ],
+   "name": "flatlands-simcheck-3205dd43",
+   "label": "simcheck",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/tests/simcheck.mjs",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "3205dd43b7fb165d90ae",
+     "sha256": "3205dd43b7fb165d90ae7f00ed9df571649960c62a7f770b30fdf282cd25dc6f",
+     "kind": "source-code",
+     "roles": [
+      "simulation-test"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "tests/simcheck.mjs"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "tests/simcheck.mjs"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "mjs",
+   "size": 1188
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "playable-world",
+    "vespers"
+   ],
+   "name": "flatlands-vespers",
+   "label": "vespers",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/vespers.html",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "7fd087e70371777fbd84",
+     "sha256": "7fd087e70371777fbd84b932ff8b1e0edfb7b1f3f2c25b8fa93ec5950d08d8f1",
+     "kind": "source-code",
+     "roles": [
+      "playable-world"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "vespers.html"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "vespers.html"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "html",
+   "size": 1092263
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-preview",
+    "vespers"
+   ],
+   "name": "flatlands-vespers-95b9a4a4",
+   "label": "vespers",
+   "kind": "image",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/vespers.png",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "95b9a4a4d01f8d2047d2",
+     "sha256": "95b9a4a4d01f8d2047d26b37e4bdf6b1b5ebd941d846757a94cfe06d1348c0cd",
+     "kind": "image",
+     "roles": [
+      "world-preview"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "image": {
+      "width": 1300,
+      "height": 866,
+      "mode": "RGB",
+      "has_alpha_channel": false,
+      "format": "PNG"
+     },
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "vespers.png"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "vespers.png"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "world-script",
+    "vespers"
+   ],
+   "name": "flatlands-main-f0523481",
+   "label": "main",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/worlds/vespers/main.js",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "f0523481ebe5e28b7524",
+     "sha256": "f0523481ebe5e28b752426161619fe016b6c75db523fcf3fcd73960afcf698b0",
+     "kind": "source-code",
+     "roles": [
+      "world-script"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "worlds/vespers/main.js"
+      },
+      {
+       "type": "archive-member",
+       "archive_id": "4dbe6aa48a9fe72e21aa",
+       "archive_name": "Flatlands-Vespers.zip",
+       "path": "worlds/vespers/main.js"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "js",
+   "size": 20548
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
+    "flatlands",
+    "astra-studies",
+    "playable-collection"
+   ],
+   "name": "flatlands-vespers-4dbe6aa4",
+   "label": "Flatlands-Vespers",
+   "kind": "file",
+   "url": "https://files.threepipe.org/a/effc157ae05e6f89/Flatlands-Vespers.zip",
+   "link": true,
+   "metadata": {
+    "license_check": {
+     "state": "unchecked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://openai.com/policies/row-terms-of-use/",
+       "says": "OpenAI Terms of Use, Ownership of content: \"As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output.\""
+      }
+     ],
+     "note": "made with ChatGPT in Palash's game work: MIT, the owner's decision (2026-12-25); the tool's terms are the evidence"
+    },
+    "project": "flatlands",
+    "archive": {
+     "id": "4dbe6aa48a9fe72e21aa",
+     "sha256": "4dbe6aa48a9fe72e21aaffc70f6e5dd6acbddef31fab858f99c0460cf3f383dd",
+     "kind": "archive",
+     "roles": [
+      "playable-collection"
+     ],
+     "version_note": "Vespers · Bell Orchard II · 26 December 2026",
+     "usage_note": "See README.md in Flatlands-Vespers.zip for controls and build instructions.",
+     "provenance": [
+      {
+       "type": "generated",
+       "path": "Flatlands-Vespers.zip"
+      }
+     ]
+    }
+   },
+   "fetch": false,
+   "format": "zip",
+   "size": 8727321
+  },
+  {
+   "source": "threepipe",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "ChatGPT (OpenAI)",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    }
+   ],
+   "source_url": "https://files.threepipe.org/p/game-assets-archive-2026-12-25/",
+   "tags": [
+    "game-asset-archive",
     "whiteout-arena",
     "render-frame",
     "frames"
@@ -27485,19 +31662,11 @@
     ],
     [
      "uses",
-     "threepipe/desert-highway-asset_provenance"
-    ],
-    [
-     "uses",
      "threepipe/desert-highway-base_scene"
     ],
     [
      "uses",
      "threepipe/desert-highway-chase"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-check_export"
     ],
     [
      "uses",
@@ -27525,14 +31694,6 @@
     ],
     [
      "uses",
-     "threepipe/desert-highway-export_check"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-finalize"
-    ],
-    [
-     "uses",
      "threepipe/desert-highway-front_three_quarter"
     ],
     [
@@ -27545,15 +31706,7 @@
     ],
     [
      "uses",
-     "threepipe/desert-highway-helpers"
-    ],
-    [
-     "uses",
      "threepipe/desert-highway-late-morning-blue-sky-with-cumulus-clouds"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-make_comparisons"
     ],
     [
      "uses",
@@ -27585,35 +31738,11 @@
     ],
     [
      "uses",
-     "threepipe/desert-highway-polish"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-prepare"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-readme"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-rebuild"
-    ],
-    [
-     "uses",
      "threepipe/desert-highway-reference_a"
     ],
     [
      "uses",
      "threepipe/desert-highway-reference_b"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-render"
-    ],
-    [
-     "uses",
-     "threepipe/desert-highway-render_glb"
     ],
     [
      "uses",
@@ -27633,19 +31762,11 @@
     ],
     [
      "uses",
-     "threepipe/desert-highway-validation"
-    ],
-    [
-     "uses",
      "threepipe/desert_highway_v3"
     ],
     [
      "uses",
      "threepipe/desert_highway_v3-2e623eb1"
-    ],
-    [
-     "uses",
-     "threepipe/desert_highway_v3_3d"
     ],
     [
      "uses",
@@ -27673,27 +31794,75 @@
     ],
     [
      "uses",
-     "threepipe/flatlands-generations-cloud-ready"
+     "threepipe/flatlands-baseline-283b082e"
     ],
     [
      "uses",
-     "threepipe/flatlands-index"
+     "threepipe/flatlands-bell-orchard-ac6ec9ad"
     ],
     [
      "uses",
-     "threepipe/flatlands-inventory"
+     "threepipe/flatlands-bell-orchard-bec9ec43"
     ],
     [
      "uses",
-     "threepipe/flatlands-readme"
+     "threepipe/flatlands-bell-orchard-duet"
     ],
     [
      "uses",
-     "threepipe/flatlands-upload-to-threepipe"
+     "threepipe/flatlands-chart"
     ],
     [
      "uses",
-     "threepipe/motionbricks-archive-bodies"
+     "threepipe/flatlands-chart-first-pass"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-detail"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-exec-64cc76bf-255b-421a-a7c2-a41e2a94e360"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-first-5980dd6d"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-harbour-first"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-migration-season"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-migration-season-52f1a900"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-migration-season-west"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-moon-harbour-b0fabe87"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-moon-harbour-e7830889"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-moon-harbour-west"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-second-3ad8d183"
+    ],
+    [
+     "uses",
+     "threepipe/flatlands-vespers-95b9a4a4"
     ],
     [
      "uses",
@@ -27702,10 +31871,6 @@
     [
      "uses",
      "threepipe/motionbricks-archive-city"
-    ],
-    [
-     "uses",
-     "threepipe/motionbricks-archive-city-61721ac0"
     ],
     [
      "uses",
@@ -27729,23 +31894,11 @@
     ],
     [
      "uses",
-     "threepipe/motionbricks-archive-park-90bfc0b1"
-    ],
-    [
-     "uses",
-     "threepipe/motionbricks-archive-plain"
-    ],
-    [
-     "uses",
      "threepipe/motionbricks-archive-plain-5816839c"
     ],
     [
      "uses",
      "threepipe/motionbricks-archive-playground"
-    ],
-    [
-     "uses",
-     "threepipe/motionbricks-archive-playground-c2515fa3"
     ],
     [
      "uses",
@@ -27774,10 +31927,6 @@
     [
      "uses",
      "threepipe/motionbricks-archive-shared-hard-surface-material-review-sheet"
-    ],
-    [
-     "uses",
-     "threepipe/motionbricks-archive-tag"
     ],
     [
      "uses",
@@ -27837,10 +31986,6 @@
     ],
     [
      "uses",
-     "threepipe/peaks-archive-concept_prompt"
-    ],
-    [
-     "uses",
      "threepipe/peaks-archive-countryside"
     ],
     [
@@ -27897,10 +32042,6 @@
     ],
     [
      "uses",
-     "threepipe/peaks-archive-image_prompts"
-    ],
-    [
-     "uses",
      "threepipe/peaks-archive-jeep-close-up"
     ],
     [
@@ -27918,30 +32059,6 @@
     [
      "uses",
      "threepipe/peaks-archive-pine-green-route-line-on-dirt-road"
-    ],
-    [
-     "uses",
-     "threepipe/peaks-archive-readme"
-    ],
-    [
-     "uses",
-     "threepipe/peaks-archive-readme-2fe18e90"
-    ],
-    [
-     "uses",
-     "threepipe/peaks-archive-readme-7a220dcb"
-    ],
-    [
-     "uses",
-     "threepipe/peaks-archive-readme-c63d54ff"
-    ],
-    [
-     "uses",
-     "threepipe/peaks-archive-readme-c88a458b"
-    ],
-    [
-     "uses",
-     "threepipe/peaks-archive-readme-d89aac25"
     ],
     [
      "uses",
@@ -28193,30 +32310,6 @@
     ],
     [
      "uses",
-     "threepipe/peaks_countryside_first_level"
-    ],
-    [
-     "uses",
-     "threepipe/peaks_desert_mesa"
-    ],
-    [
-     "uses",
-     "threepipe/peaks_polished_ui"
-    ],
-    [
-     "uses",
-     "threepipe/peaks_screen_concepts"
-    ],
-    [
-     "uses",
-     "threepipe/peaks_three_stages"
-    ],
-    [
-     "uses",
-     "threepipe/peaks_ui_exploration"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-01_m03_powder_coat_roughness"
     ],
     [
@@ -28314,10 +32407,6 @@
     [
      "uses",
      "threepipe/whiteout-airborne-teal-pickup-tears-through-fence"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-apply"
     ],
     [
      "uses",
@@ -28433,18 +32522,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-build"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-build_notes"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-bullet-test"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-chalk-cube-reflection-on-silver-concrete"
     ],
     [
@@ -28458,18 +32535,6 @@
     [
      "uses",
      "threepipe/whiteout-chalk-white-teal-delivery-van"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-check"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-check-0eef29f3"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-check-f6acc0cd"
     ],
     [
      "uses",
@@ -28493,10 +32558,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-comparisons"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-composition-annotated"
     ],
     [
@@ -28510,10 +32571,6 @@
     [
      "uses",
      "threepipe/whiteout-composition-clean-1"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-concept_prompt"
     ],
     [
      "uses",
@@ -28537,19 +32594,11 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-crash"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-crash-frames"
     ],
     [
      "uses",
      "threepipe/whiteout-crash-replay-airborne-red-pickup"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-crash-stereo"
     ],
     [
      "uses",
@@ -28570,14 +32619,6 @@
     [
      "uses",
      "threepipe/whiteout-crushed-concrete-crack-decal"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-debris"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-debris-ca05a737"
     ],
     [
      "uses",
@@ -28713,27 +32754,11 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-finish"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-finish-085d6e8b"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-finish-76908f77"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-flatout-demo-sketch"
     ],
     [
      "uses",
      "threepipe/whiteout-game-screen-mockup"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-generate"
     ],
     [
      "uses",
@@ -28781,14 +32806,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-image_prompts"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-image_prompts-bab8c5dc"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-interior"
     ],
     [
@@ -28805,10 +32822,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-m01_chalk_white_concrete"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-m01_chalk_white_concrete-4acb8317"
     ],
     [
@@ -28822,14 +32835,6 @@
     [
      "uses",
      "threepipe/whiteout-m01_reference_vs_pbr"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-map_info"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-maps"
     ],
     [
      "uses",
@@ -28853,10 +32858,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-model"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-open-hood-open-door-detached-bumper"
     ],
     [
@@ -28869,10 +32870,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-pack"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-paint-scraped-metal-and-dent-maps-material"
     ],
     [
@@ -28881,23 +32878,11 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-panels"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-parallel-charcoal-tire-skid-streaks"
     ],
     [
      "uses",
      "threepipe/whiteout-physics-frames"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-pickup"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-pickup_export"
     ],
     [
      "uses",
@@ -28921,75 +32906,7 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-preset"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-preview"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-pristine-1970s-pickup-with-white-stripe"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-prompt"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-prompt-1"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-prompt-2"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-prop_manifest"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-prop_manifest-464d94cc"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-props"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme-304a156f"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme-7f813d5a"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme-92230975"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme-98f6e453"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme-d7060bcb"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-readme-d9655896"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-rebuild"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-rebuild-92336bf7"
     ],
     [
      "uses",
@@ -28998,34 +32915,6 @@
     [
      "uses",
      "threepipe/whiteout-red-powder-coat-material"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render-38238cb4"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render-95f56826"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render-all"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render-b2d51643"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render-d5619ba0"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-render-e0567d94"
     ],
     [
      "uses",
@@ -29137,14 +33026,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-sound"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-sound-cues"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-steel_bollard"
     ],
     [
@@ -29177,15 +33058,7 @@
     ],
     [
      "uses",
-     "threepipe/whiteout-textures"
-    ],
-    [
-     "uses",
      "threepipe/whiteout-three-tire-crash-test-contact-sheet"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-threepipe-package"
     ],
     [
      "uses",
@@ -29222,42 +33095,6 @@
     [
      "uses",
      "threepipe/whiteout-v3-frames"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-vehicle"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-vehicle-aaa8cd2c"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-vehicle_geometry"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-vehicle_geometry-c988ed6e"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-verify"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-verify-09784e13"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-verify-a689eacf"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-verify-bc12afb8"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout-verify-ddb5d760"
     ],
     [
      "uses",
@@ -29313,15 +33150,7 @@
     ],
     [
      "uses",
-     "threepipe/whiteout_arena_blender"
-    ],
-    [
-     "uses",
      "threepipe/whiteout_arena_camera"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_arena_materials"
     ],
     [
      "uses",
@@ -29333,19 +33162,7 @@
     ],
     [
      "uses",
-     "threepipe/whiteout_crash"
-    ],
-    [
-     "uses",
      "threepipe/whiteout_crash-723c705c"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_crash_animation"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_crash_blender"
     ],
     [
      "uses",
@@ -29357,14 +33174,6 @@
     ],
     [
      "uses",
-     "threepipe/whiteout_crash_physics_animation"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_crash_physics_blender"
-    ],
-    [
-     "uses",
      "threepipe/whiteout_crash_physics_impact"
     ],
     [
@@ -29373,35 +33182,11 @@
     ],
     [
      "uses",
-     "threepipe/whiteout_crash_refined_animation"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_crash_refined_blender"
-    ],
-    [
-     "uses",
      "threepipe/whiteout_crash_refined_impact"
     ],
     [
      "uses",
-     "threepipe/whiteout_fleet"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_game_assets"
-    ],
-    [
-     "uses",
      "threepipe/whiteout_m02_blender"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_map_references"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_material_failure"
     ],
     [
      "uses",
@@ -29413,19 +33198,7 @@
     ],
     [
      "uses",
-     "threepipe/whiteout_pickup_blender"
-    ],
-    [
-     "uses",
      "threepipe/whiteout_pickup_camera"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_props_and_ui"
-    ],
-    [
-     "uses",
-     "threepipe/whiteout_vehicle_rebuild"
     ],
     [
      "uses",
@@ -29461,10 +33234,10 @@
     "archive": {
      "inventory": "inventory.json",
      "summary": {
-      "unique_assets": 826,
-      "uploaded_assets": 826,
-      "total_bytes": 1696868927,
-      "source_references": 1116,
+      "unique_assets": 883,
+      "uploaded_assets": 883,
+      "total_bytes": 1790081125,
+      "source_references": 1235,
       "requested_saved_files": 233,
       "unavailable_saved_files": 5,
       "by_project": {
@@ -29472,21 +33245,21 @@
        "peaks": 102,
        "whiteout-arena": 645,
        "motionbricks": 26,
-       "flatlands": 11
+       "flatlands": 68
       },
       "by_kind": {
-       "image": 139,
+       "image": 156,
        "material-sheet": 1,
        "environment": 7,
-       "archive": 21,
+       "archive": 25,
        "model": 25,
-       "reference-sheet": 59,
+       "reference-sheet": 60,
        "texture": 65,
        "ui-concept": 49,
-       "documentation": 24,
+       "documentation": 30,
        "blender-scene": 11,
        "video": 3,
-       "source-code": 57,
+       "source-code": 86,
        "data": 12,
        "audio": 1,
        "render-frame": 351,
@@ -29502,6 +33275,7 @@
       "Some renamed originals were recovered from same-project bundles using unique exact byte counts; that evidence is recorded in sources.recovery where the original digest was unavailable.",
       "This export uses current saved-file revisions plus every distinct variant still present in bundles and workspace files. Overwritten older revisions are not guaranteed: a version-pinned request for the former Desert Highway v2 bundle returned 404 file_id does not match Library file."
      ],
+     "uses_note": "its 158 file rows (code, docs, zips, video, audio) are not linked from the page: the Worker takes up to 500 links from one asset, and the page links what it shows",
      "projects": {
       "whiteout-arena": {
        "label": "Whiteout Arena",
@@ -29554,13 +33328,20 @@
       },
       "flatlands": {
        "label": "Flatlands",
-       "description": "Six original concept sheets for miniature simulation worlds and agent scenarios, with the supplied gallery, manifest and complete source bundle.",
+       "description": "Vespers is a second rendering pass on The Bell Orchard. Compare the two browser captures or run the simulation. The original three worlds, concept art and 130 deployed examples are below.",
        "notes": [
+        "Vespers uses a new bronze bell, carved joinery, layered lotus petals and wave-dependent reflected light. See the comparison for differences from the first pass.",
+        "Astra studies 01 includes three interactive 3D worlds. The engine ZIP contains the public browser build, example sources and media.",
+        "Moon Harbour v1 is an interactive 2D test. Its source, both chart versions, the six-world art sheet and the build notes are in the v1 ZIP.",
         "These sheets are visual design references, not 3D models, runtime textures or production render benchmarks.",
         "Original generation IDs, scenario descriptions, dimensions and SHA-256 checksums are retained.",
         "The supplied README and manifest describe the original package; this main inventory records its completed Cloud upload."
        ],
        "preferred_packages": [
+        "Flatlands-Vespers.zip",
+        "Flatlands-Astra-01.zip",
+        "Flatlands-Public-Engine-Samples.zip",
+        "Flatlands-Impossible-Worlds-v1.zip",
         "flatlands-generations-cloud-ready.zip"
        ]
       }

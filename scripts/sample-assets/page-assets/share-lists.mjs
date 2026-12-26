@@ -67,7 +67,9 @@ async function listing(folder) {
     return files
 }
 /** A file's bytes, downloaded once to --src (to hash it; the build fetches the pictures again for their thumbnails) */
-async function sha256Of(url, dest) {
+async function sha256Of(url, dest, size) {
+    // a copy of another size is an older upload of the path (the folder changed): fetched again
+    if (fs.existsSync(dest) && size !== undefined && fs.statSync(dest).size !== size) fs.rmSync(dest)
     if (!fs.existsSync(dest)) {
         const r = await fetch(url, {headers: UA})
         if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
@@ -101,7 +103,7 @@ for (const F of FOLDERS) {
     const entries = [], uses = new Set(), byPath = new Map()
     const isPage = p => F.pages.some(x => typeof x === 'string' ? x === p : x.test(p))
     for (const f of files) {
-        const sha = await sha256Of(f.url, path.join(args.src, F.folder, f.path))
+        const sha = await sha256Of(f.url, path.join(args.src, F.folder, f.path), f.size)
         // a file is named with its extension (cottage.js and cottage.cga); a JPEG of a PNG of the same name with -jpg
         const fileLike = !isPage(f.path) && !IMAGES.test(f.path)
         const name = `${F.prefix}-${slug(fileLike ? f.path : f.path.replace(/\.[^.]+$/, ''))}${/\.jpe?g$/i.test(f.path) && files.some(g => g.path === f.path.replace(/\.jpe?g$/i, '.png')) ? '-jpg' : ''}`
