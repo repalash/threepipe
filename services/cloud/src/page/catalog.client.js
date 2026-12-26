@@ -487,9 +487,12 @@ const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><spa
 let listId = ''
 const cardsSeen = new Set(), inView = new Map()
 function cardSeen(node) {
+    // under the open panel (a phone, a small window) it waits until the panel is closed: timeCards()
+    const box = node.getBoundingClientRect()
+    if (!node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) { inView.set(node, 0); return }
     cardObserver.unobserve(node); inView.delete(node)
     const asset = node.dataset.a
-    if (!node.isConnected || cardsSeen.has(asset)) return
+    if (cardsSeen.has(asset)) return
     cardsSeen.add(asset)
     report('seen', asset, {place: listPlace(), list: listId, position: [...node.parentElement.children].indexOf(node)})
 }
@@ -499,13 +502,15 @@ function timeCard(node) {
     inView.set(node, document.hidden ? 0 : setTimeout(cardSeen, 1000, node))
 }
 const cardObserver = new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
-        if (isIntersecting) timeCard(target)
+    for (const {target, intersectionRatio} of entries) {
+        // the ratio: isIntersecting may be true for any part of it, whatever the threshold
+        if (intersectionRatio >= 0.5) timeCard(target)
         else { clearTimeout(inView.get(target)); inView.delete(target) }
     }
 }, {threshold: 0.5})
-// a tab left stops the seconds of the cards in view, and starts them again when it is back
-document.addEventListener('visibilitychange', () => { for (const node of [...inView.keys()]) timeCard(node) })
+/** Starts the seconds of the cards in view again: the tab is back, or the panel over them closed (a tab left stops them) */
+const timeCards = () => { for (const node of [...inView.keys()]) timeCard(node) }
+document.addEventListener('visibilitychange', timeCards)
 const listPlace = () => S.q ? 'search' : browsing() ? 'list' : 'home'
 /** Starts a new list: its cards can be seen again */
 function newList() {
@@ -658,7 +663,7 @@ let openedFrom = '' // how the next asset to open was reached (src/catalogStats.
 /** The page's own title (the server's, before an asset is opened) */
 const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
 async function drawPanel() {
-    if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; document.title = CATALOG_TITLE; return }
+    if (!S.a) { closeStage(); el('panel').innerHTML = ''; timeCards(); open = ''; document.title = CATALOG_TITLE; return }
     if (open === S.a) return
     open = S.a
     document.querySelectorAll('.sample.on').forEach(c => c.classList.toggle('on', c.dataset.a === S.a))
