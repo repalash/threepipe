@@ -1,0 +1,13 @@
+{
+  "note": "A typing game: the video types the words it shows, a few keys a second.",
+  "settle": 4,
+  "video": {
+    "orbit": false,
+    "seconds": 6,
+    "steps": [
+      {"wait": 0.5},
+      {"type": {"eval": "(() => { let t = \"\"; viewer.scene.traverse(o => { if (typeof o.text === \"string\" && o.text.length > t.length) t = o.text }); return t.toLowerCase() })()"}, "length": 34, "cps": 7},
+      {"wait": 0.5}
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "note": "The normals drawn on the canvas, the target in the preview; the video turns them off and on.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card", "#RenderTargetPreviewPluginContainer"]},
+  "video": {
+    "seconds": 8,
+    "steps": [
+      {"wait": 2},
+      {"click": "Toggle Normal rendering"},
+      {"wait": 3},
+      {"click": "Toggle Normal rendering"},
+      {"wait": 3}
+    ]
+  }
+}

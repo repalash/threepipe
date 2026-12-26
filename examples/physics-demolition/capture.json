@@ -1,0 +1,16 @@
+{
+  "note": "The video swings the wrecking ball into the tower, then fires the cannon.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "orbit": false,
+    "seconds": 10,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Swing the wrecking ball"},
+      {"wait": 5},
+      {"click": "Fire the cannon"},
+      {"wait": 4.5}
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "note": "The video plays the annotations' tour.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "orbit": false,
+    "seconds": 12,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Play tour"},
+      {"wait": 11.5}
+    ]
+  }
+}

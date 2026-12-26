@@ -17,11 +17,13 @@ export const BACKGROUNDS = [['dark', '000000'], ['light', 'ffffff']]
 export function setUrls(row, dir) {
     const url = name => `${FILES}/${row.previews}/${name}`
     const names = fs.existsSync(dir) ? fs.readdirSync(dir) : []
+    // a finished render's marker: the counts of what the page loaded, the videos' aspect (render-examples: 16:9 pages)
+    const done = names.includes(DONE) ? JSON.parse(fs.readFileSync(path.join(dir, DONE), 'utf8')) : {}
     const videos = names.flatMap(name => {
         const m = /^video-(\d+)(?:-(dark|light|alpha))?\.(mp4|webm|mov)$/.exec(name)
         if (!m) return []
         const width = parseInt(m[1])
-        return [{url: url(name), width, height: width, size: fs.statSync(path.join(dir, name)).size, codec: CODECS[m[3]], alpha: m[2] === 'alpha', ...m[2] && m[2] !== 'alpha' ? {background: m[2], color: '#' + Object.fromEntries(BACKGROUNDS)[m[2]]} : {}}]
+        return [{url: url(name), width, height: done.video_aspect ? Math.round(width * done.video_aspect / 2) * 2 : width, size: fs.statSync(path.join(dir, name)).size, codec: CODECS[m[3]], alpha: m[2] === 'alpha', ...m[2] && m[2] !== 'alpha' ? {background: m[2], color: '#' + Object.fromEntries(BACKGROUNDS)[m[2]]} : {}}]
     })
     // thumb-<size>.webp (square) and thumb-<width>x<height>.webp (render-hdris' 4:3, layout polyhaven)
     const thumbnails = names.flatMap(name => {
@@ -31,8 +33,6 @@ export function setUrls(row, dir) {
         return [{url: url(name), width, height, size: fs.statSync(path.join(dir, name)).size, ...m[2] && row.kind === 'environment' ? {layout: 'polyhaven'} : {}}]
     })
     const metadata = JSON.parse(row.metadata ?? '{}')
-    // a format the catalog can't read: the counts of what the page loaded, kept in the marker of the render
-    const done = names.includes(DONE) ? JSON.parse(fs.readFileSync(path.join(dir, DONE), 'utf8')) : {}
     // render-hdris' stills of an environment, with the light it measured (its own marker)
     const hdri = names.includes(DONE_HDRI) ? JSON.parse(fs.readFileSync(path.join(dir, DONE_HDRI), 'utf8')) : {}
     const stats = row.measure ? done.stats : undefined

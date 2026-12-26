@@ -1,0 +1,9 @@
+{
+  "note": "A model dropped on the canvas, as from the desktop (the sample DamagedHelmet.glb).",
+  "steps": [
+    {"drop": "https://samples.threepipe.org/khronos/DamagedHelmet.glb"},
+    {"wait": {"selector": "#prompt-div[style*=\"none\"]"}},
+    {"wait": 2}
+  ],
+  "tags": ["needs-file"]
+}

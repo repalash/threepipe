@@ -1,0 +1,5 @@
+{
+ "builder": "render-examples",
+ "about": "The showcase examples: pages that live only in the catalog, their code an a/ folder (npm run assets -- add-example)",
+ "assets": []
+}

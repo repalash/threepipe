@@ -1,0 +1,4 @@
+{
+  "note": "The camera is animated by the file: the video plays it, with no orbit of its own.",
+  "video": {"orbit": false, "seconds": 10}
+}

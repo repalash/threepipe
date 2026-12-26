@@ -1,0 +1,10 @@
+{
+  "note": "The prompt (a hand that turns the model) is the example: it is on in the still and the video (the page's centre guides hidden).",
+  "steps": [
+    {"eval": "const p = viewer.getPlugin(\"InteractionPromptPlugin\"); p.enabled = true; p.startAnimation()"},
+    {"wait": 1.2},
+    {"still": {"converge": 0}}
+  ],
+  "video": {"orbit": false, "seconds": 9},
+  "ui": {"hide": [".line", ".line2"]}
+}

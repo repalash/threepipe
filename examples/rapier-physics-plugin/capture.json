@@ -1,0 +1,18 @@
+{
+  "note": "The video pushes the dominoes and throws a ball.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card"]},
+  "video": {
+    "orbit": false,
+    "seconds": 10,
+    "steps": [
+      {"wait": 0.5},
+      {"click": "Push the dominoes"},
+      {"wait": 4},
+      {"click": "Throw a ball"},
+      {"wait": 2},
+      {"click": "Spin the sweeper"},
+      {"wait": 3.5}
+    ]
+  }
+}

@@ -302,10 +302,11 @@ December 14 2026 keep the folder their URLs have: the source's name when they we
 |---|---|
 | `thumb-512.webp`, `thumb-1024.webp` | the still, on a transparent background (an environment: its panorama over the spheres it lights) |
 | `thumb-1024x768.webp` | an environment's still in Poly Haven's layout |
+| `thumb-1600x900.webp` | a threepipe example's still (a page, tag `example`): the page at 16:9; its `thumb-512` and `thumb-1024` are the middle square of it |
 | `video-512-dark.mp4`, `video-512-light.mp4` | a model's turntable on `#000000` and `#ffffff` (also at 1024) |
 | `video-512-alpha.webm` | with transparency (VP9; Chrome, Firefox) |
 | `video-512-alpha.mov` | with transparency for Safari (HEVC) |
-| `video-512.mp4` | a model that has its own background, or a material: the light turning around the shader ball |
+| `video-512.mp4` | a model that has its own background, or a material: the light turning around the shader ball; a threepipe example's video, 16:9 (512 × 288, and `video-1024.mp4` at 1024 × 576: `metadata.videos` has the sizes) |
 
 `video_url` is `video-512-dark.mp4` (or `video-512.mp4`): replace `-dark` with `-light` for the light one. The
 background of the solid videos is added after rendering, so nothing in the model reflects it. Previews may be rendered
@@ -466,6 +467,14 @@ tags and parts at once, checked: http(s) URLs, an SPDX licence, author objects, 
 `DELETE /api/v1/catalog/assets/<source>/<name>`: an asset with its files, tags, parts and links); anyone reads it
 through the API above. A write may set `owner` (a user id; empty for the assets threepipe curates); later, users add their
 own, with status `pending` until reviewed.
+
+**Examples** are pages too: the ones in the repo's `examples/` folder (`threepipe/example-<folder>`, tag `example`), and
+showcases that live only in the catalog, their code in an a/ folder pinned to a released threepipe (tag `showcase`).
+Staff, and an agent with a staff member's key (made from an access link, /account → Apps & keys), fork one and publish
+it with two commands: `npm run assets -- fork-example <key or repo example> <dir>` copies it to edit, and
+`npm run assets -- add-example <dir> --name <slug> --label "…" --category "…"` checks that its threepipe imports are a
+released version, uploads it, renders its still and video and writes its row (`derived_from` the example it was forked
+from). The same name again updates it. The README of `scripts/sample-assets` has the options.
 
 The tables are defined in
 [`services/cloud/teenybase.ts`](https://github.com/repalash/threepipe/blob/master/services/cloud/teenybase.ts):

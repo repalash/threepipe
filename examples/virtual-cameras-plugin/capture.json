@@ -1,0 +1,4 @@
+{
+  "note": "The virtual cameras' renders are the previews at the bottom: they stay.",
+  "ui": {"show": ["#RenderTargetPreviewPluginContainer"]}
+}

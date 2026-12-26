@@ -1,0 +1,25 @@
+{
+  "note": "A click selects an object (the card shows what is hovered and selected): the still has the globe selected, the video clicks the parts on the desk.",
+  "viewport": [1280, 720],
+  "ui": {"show": [".example-card"]},
+  "steps": [
+    {"tap": [0.49, 0.47]},
+    {"wait": 1},
+    {"still": true}
+  ],
+  "video": {
+    "orbit": false,
+    "seconds": 9,
+    "steps": [
+      {"wait": 0.8},
+      {"tap": [0.42, 0.37]},
+      {"wait": 1.8},
+      {"tap": [0.5, 0.56]},
+      {"wait": 1.8},
+      {"tap": [0.57, 0.57]},
+      {"wait": 1.8},
+      {"tap": [0.38, 0.75]},
+      {"wait": 2}
+    ]
+  }
+}
