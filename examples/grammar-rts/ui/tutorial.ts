@@ -1,4 +1,5 @@
 import {TILE, UNITS} from '../sim/defs.js'
+import {TOUCH} from './touch.js'
 import type {Cost} from '../sim/defs.js'
 import type {Building, GameEvent, Unit, World} from '../sim/world.js'
 import {heightAt} from '../sim/map.js'
@@ -45,6 +46,8 @@ interface Step {
 }
 
 const kbd = (k: string) => `<kbd>${k}</kbd>`
+/** The words for the mouse and keys, or for touch */
+const T = (mouse: string, touch: string) => TOUCH ? touch : mouse
 
 export class Guide {
     readonly el: HTMLDivElement
@@ -143,22 +146,28 @@ export class Guide {
         const buildMark = (page: string, key: string, type: string): Mark => this.needFolk(() => placing(type) ? null : this.hud.page === page ? this.button(a => a.key === key) : this.button(a => a.key === (page === 'eco' ? 'b' : 'v')))
         const has = (type: string) => this.mine(this.world.buildings.values(), b => b.type === type).length
         return [
-            {id: 'camera', title: 'Look round', text: () => `Move the view with ${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} (or the arrow keys, the screen's edges, a middle-drag). Zoom with the <b>wheel</b>. Turn with ${kbd('Q')} and ${kbd('E')}.`,
-                checks: [{label: 'Move', done: camMoved}, {label: 'Zoom', done: camZoomed}, {label: 'Turn', done: camTurned}]},
-            {id: 'select', title: 'Your Folk', text: () => 'These are your <b>Folk</b>: they gather, build and fight a little. <b>Click</b> one to select it.',
+            {id: 'camera', title: 'Look round', text: () => T(`Move the view with ${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} (or the arrow keys, the screen's edges, a middle-drag). Zoom with the <b>wheel</b>. Turn with ${kbd('Q')} and ${kbd('E')}.`,
+                '<b>Drag</b> one finger to move the view. <b>Pinch</b> two fingers to zoom, and <b>twist</b> them to turn it.'),
+            checks: [{label: 'Move', done: camMoved}, {label: 'Zoom', done: camZoomed}, {label: 'Turn', done: camTurned}]},
+            {id: 'select', title: 'Your Folk', text: () => 'These are your <b>Folk</b>: they gather, build and fight a little. ' + T('<b>Click</b> one to select it.', '<b>Tap</b> one to select it.'),
                 done: () => this.selectedFolk().length > 0, mark: () => { const f = this.nearestFolk(); return f ? {id: f.id} : null }},
-            {id: 'box', title: 'Several at once', text: () => '<b>Drag a box</b> with the left button round two or more Folk to select them together.',
-                done: () => this.selectedFolk().length >= 2, mark: () => { const f = this.nearestFolk(); return f ? {id: f.id} : null }},
-            {id: 'wood', title: 'Wood', text: () => `${this.selectedFolk().length ? '' : 'Select a Folk, then '}<b>right-click a tree</b>. Folk chop and carry the wood to the Hearthhall by themselves.`,
+            {id: 'box', title: 'Several at once', text: () => T('<b>Drag a box</b> with the left button round two or more Folk to select them together.',
+                'Tap the <b>box button</b> (bottom left), then <b>drag</b> a box round two or more Folk to select them together.'),
+            done: () => this.selectedFolk().length >= 2, mark: () => {
+                if (TOUCH && !this.input.boxMode) return {el: document.getElementById('gc-boxbtn')}
+                const f = this.nearestFolk(); return f ? {id: f.id} : null
+            }},
+            {id: 'wood', title: 'Wood', text: () => `${this.selectedFolk().length ? '' : T('Select a Folk, then ', 'Tap a Folk, then ')}${T('<b>right-click a tree</b>', '<b>tap a tree</b>')}. Folk chop and carry the wood to the Hearthhall by themselves.`,
                 done: () => this.gathering(['tree']), mark: () => this.needFolk(() => { const n = this.node(['tree']); return n ? {x: n.x, y: 3, z: n.z} : null })},
-            {id: 'house', title: 'A Homestead', text: () => `Your people need houses: each Homestead houses five. With a Folk selected press ${kbd('B')} (Build), then ${kbd('E')} (Homestead), and <b>click open ground</b> near the hall (${kbd('R')} turns it). ${placing('house') ? '<b>Now click a green spot.</b>' : ''}`,
-                done: () => has('house') > this.at.houses, mark: () => buildMark('eco', 'e', 'house'), cost: () => this.world.costOf(this.me, 'house'),
-                start: c => { c.at.houses = has('house') }},
-            {id: 'train', title: 'More Folk', text: () => `<b>Click your Hearthhall</b> and train a Folk: press ${kbd('F')} or its button. Food pays for them.`,
+            {id: 'house', title: 'A Homestead', text: () => T(`Your people need houses: each Homestead houses five. With a Folk selected press ${kbd('B')} (Build), then ${kbd('E')} (Homestead), and <b>click open ground</b> near the hall (${kbd('R')} turns it), or drag to paint its lot. ${placing('house') ? '<b>Now click a green spot.</b>' : ''}`,
+                `Your people need houses: each Homestead houses five. With a Folk selected tap <b>Build</b>, then the <b>Homestead</b>, then <b>tap open ground</b> near the hall (or drag a finger to paint its lot). ${placing('house') ? '<b>Now tap a green spot.</b>' : ''}`),
+            done: () => has('house') > this.at.houses, mark: () => buildMark('eco', 'e', 'house'), cost: () => this.world.costOf(this.me, 'house'),
+            start: c => { c.at.houses = has('house') }},
+            {id: 'train', title: 'More Folk', text: () => T(`<b>Click your Hearthhall</b> and train a Folk: press ${kbd('F')} or its button. Food pays for them.`, '<b>Tap your Hearthhall</b> and train a Folk with its button. Food pays for them.'),
                 done: () => this.world.players[this.me].stats.trained > this.at.trained || (this.hall()?.queue.some(j => j.id === 'folk') ?? false),
                 mark: () => this.selectedIs('hall') ? this.button(a => a.key === 'f') : (this.hall() ? {id: this.hall()!.id} : null), cost: () => UNITS.folk.cost,
                 start: c => { c.at.trained = this.world.players[this.me].stats.trained }},
-            {id: 'food', title: 'Food and stone', text: () => '<b>Food</b> comes from berry bushes, deer and fish (later Fields); <b>stone</b> and <b>ore</b> from grey and rusty outcrops. Send one Folk to the berries and one to the stone: select, then right-click.',
+            {id: 'food', title: 'Food and stone', text: () => '<b>Food</b> comes from berry bushes, deer and fish (later Fields); <b>stone</b> and <b>ore</b> from grey and rusty outcrops. ' + T('Send one Folk to the berries and one to the stone: select, then right-click.', 'Send one Folk to the berries and one to the stone: tap the Folk, then tap the berries or the stone.'),
                 checks: [{label: 'Food', done: () => this.gathering(['berry', 'deer', 'fish', 'farm'])}, {label: 'Stone', done: () => this.gathering(['stone'])}],
                 mark: () => this.needFolk(() => {
                     const n = this.gathering(['berry', 'deer', 'fish', 'farm']) ? this.node(['stone']) : this.node(['berry'])
@@ -166,25 +175,27 @@ export class Guide {
                 })},
             {id: 'age', title: 'The next age', text: () => {
                 const p = this.world.players[this.me], prog = this.world.ageProgress(this.me)
-                return `The ages make your town grander and bring new soldiers. To advance you need <b>two buildings of this age</b> (${prog.have} built: a Granary, Sawpit, Quarry Lodge or Muster Yard) and the cost. ${this.selectedIs('hall') ? `The <b>Advance</b> button (${kbd('U')}) is marked: point at it to see what is missing.` : '<b>Click the Hearthhall</b>: its Advance button shows what is missing.'} The panel with nothing selected keeps the goal in sight.${p.age > 0 ? ' (You are past the first age already.)' : ''}`
+                return `The ages make your town grander and bring new soldiers. To advance you need <b>two buildings of this age</b> (${prog.have} built: a Granary, Sawpit, Quarry Lodge or Muster Yard) and the cost. ${this.selectedIs('hall') ? T(`The <b>Advance</b> button (${kbd('U')}) is marked: point at it to see what is missing.`, 'The <b>Advance</b> button is marked: hold a finger on it to see what is missing.') : T('<b>Click the Hearthhall</b>', '<b>Tap the Hearthhall</b>') + ': its Advance button shows what is missing.'} The panel with nothing selected keeps the goal in sight.${p.age > 0 ? ' (You are past the first age already.)' : ''}`
             }, next: 'Got it', done: () => this.world.players[this.me].age > 0,
             mark: () => this.selectedIs('hall') ? this.button(a => a.key === 'u') : (this.hall() ? {id: this.hall()!.id} : null)},
-            {id: 'yard', title: 'A Muster Yard', text: () => `Soldiers train at a <b>Muster Yard</b> (it counts for the age too). With a Folk selected press ${kbd('V')} (Military), then ${kbd('M')}, and place it. ${placing('barracks') ? '<b>Now click a green spot.</b>' : ''}`,
-                done: () => has('barracks') > 0, mark: () => buildMark('mil', 'm', 'barracks'), cost: () => this.world.costOf(this.me, 'barracks')},
+            {id: 'yard', title: 'A Muster Yard', text: () => T(`Soldiers train at a <b>Muster Yard</b> (it counts for the age too). With a Folk selected press ${kbd('V')} (Military), then ${kbd('M')}, and place it. ${placing('barracks') ? '<b>Now click a green spot.</b>' : ''}`,
+                `Soldiers train at a <b>Muster Yard</b> (it counts for the age too). With a Folk selected tap <b>Military</b>, then the <b>Muster Yard</b>, and tap a spot for it. ${placing('barracks') ? '<b>Now tap a green spot.</b>' : ''}`),
+            done: () => has('barracks') > 0, mark: () => buildMark('mil', 'm', 'barracks'), cost: () => this.world.costOf(this.me, 'barracks')},
             {id: 'soldier', title: 'A soldier', text: () => {
                 const y = this.mine(this.world.buildings.values(), b => b.type === 'barracks')[0]
-                const wait = y && !y.done ? ` Your Folk are building it (${Math.round(y.progress * 100)}%): right-click it with more Folk to build faster.` : ''
-                return `When the Muster Yard stands, <b>click it</b> and train a Hewer (${kbd('H')}).${wait} Select soldiers and right-click an enemy to fight; ${kbd('A')} then a click attack-moves.`
+                const wait = y && !y.done ? ` Your Folk are building it (${Math.round(y.progress * 100)}%): ${T('right-click', 'tap')} it with more Folk to build faster.` : ''
+                return T(`When the Muster Yard stands, <b>click it</b> and train a Hewer (${kbd('H')}).${wait} Select soldiers and right-click an enemy to fight; ${kbd('A')} then a click attack-moves.`,
+                    `When the Muster Yard stands, <b>tap it</b> and train a Hewer.${wait} Select soldiers and tap an enemy to fight (or hold a finger on the ground to send them there).`)
             }, done: () => this.mine(this.world.units.values(), u => UNITS[u.type].cls !== 'villager' && u.type !== 'pathfinder').length > 0 || this.mine(this.world.buildings.values(), b => b.type === 'barracks' && b.queue.some(j => j.kind === 'unit')).length > 0,
             mark: () => {
                 const y = this.mine(this.world.buildings.values(), b => b.type === 'barracks')[0]
                 if (!y) return null
                 return this.selectedIs('barracks') && y.done ? this.button(a => a.key === 'h') : {id: y.id}
             }, cost: () => UNITS.hewer.cost},
-            {id: 'horn', title: 'The horn', text: () => `When raiders come, <b>sound the horn</b>: with nothing selected (${kbd('Esc')}) it is the marked button (or ${kbd('N')} with the hall selected). Folk near a hall, tower or house go in, heal, and the hall shoots more arrows. Then sound the <b>all-clear</b> to send them back to work.`,
+            {id: 'horn', title: 'The horn', text: () => `When raiders come, <b>sound the horn</b>: ${T(`with nothing selected (${kbd('Esc')}) it is the marked button (or ${kbd('N')} with the hall selected).`, 'with nothing selected (tap empty ground) it is the marked button.')} Folk near a hall, tower or house go in, heal, and the hall shoots more arrows. Then sound the <b>all-clear</b> to send them back to work.`,
                 checks: [{label: 'Horn', done: () => this.at.ticks.has('horn') || sheltering()}, {label: 'All clear', done: () => this.at.ticks.has('horn') && !sheltering()}],
                 mark: () => this.selected().length && !this.selectedIs('hall') ? null : this.selectedIs('hall') ? this.button(a => a.key === 'n') : this.button(a => a.icon === 'alert')},
-            {id: 'win', title: 'How to win', text: () => `Destroy your rival's <b>Hearthhall</b>: they are out if they raise no other within two minutes${(this.world.options.victory ?? 'conquest') === 'lantern' ? ', or keep a lit <b>Lantern Spire</b> standing for eight minutes' : ''}. Your Pathfinder can find them. Grow, advance, build an army. Press ${kbd('?')} any time for the controls. Good luck!`,
+            {id: 'win', title: 'How to win', text: () => `Destroy your rival's <b>Hearthhall</b>: they are out if they raise no other within two minutes${(this.world.options.victory ?? 'conquest') === 'lantern' ? ', or keep a lit <b>Lantern Spire</b> standing for eight minutes' : ''}. Your Pathfinder can find them. Grow, advance, build an army. ${T(`Press ${kbd('?')} any time for the controls.`, 'The <b>?</b> at the left shows the controls.')} Good luck!`,
                 next: 'Finish'},
         ]
     }

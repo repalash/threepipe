@@ -235,7 +235,11 @@ export class BuildingsView {
             if (best) {
                 this._queue.delete(best.b.id)
                 this._busy = true
-                this._build(best).catch(e => console.error('building build failed', best!.b.type, e)).finally(() => {
+                // the queue goes on after a minute even if a build has not finished (a load that never ends, as a phone
+                // out of memory gave: one stuck build left every later building unbuilt); the build still lands if it ends
+                const built = this._build(best).catch(e => console.error('building build failed', best!.b.type, e))
+                const stuck = new Promise<void>(resolve => setTimeout(() => { console.warn('building build still running after 60 s', best!.b.type); resolve() }, 60000))
+                Promise.race([built, stuck]).finally(() => {
                     this._busy = false
                     this._lastBuild = performance.now()
                 })

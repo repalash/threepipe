@@ -40,13 +40,29 @@ async function init() {
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
 
-    const settings: Settings = {...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>('gablecrown.settings', {})}
+    // a phone or a tablet (a touch screen, no fine pointer): medium quality without the ambient occlusion until the
+    // player chooses (a phone's GPU memory: full-resolution targets at three device pixels a point, the occlusion's and
+    // the shadows' on top of the town's textures, ran it out on an iPhone: textures white, buildings missing)
+    const coarse = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches
+    const stored = readJson<Partial<Settings> | null>('gablecrown.settings', null)
+    const settings: Settings = {...DEFAULT_SETTINGS, ...coarse && !stored ? {quality: 'medium', ssao: false} : {}, ...stored ?? {}}
     // ?quality=low|medium|high, ?shadows=0, ?ssao=0 for this visit (a slow machine, a headless check)
     if (q.get('quality')) settings.quality = q.get('quality') as Settings['quality']
     if (q.get('shadows')) settings.shadows = q.get('shadows') !== '0'
     if (q.get('ssao')) settings.ssao = q.get('ssao') !== '0'
     if (q.get('lod')) settings.lodDistance = Number(q.get('lod'))
     if (q.get('batch')) settings.batching = q.get('batch') !== '0'
+    // a phone: images over 1024 px scaled down before the GPU gets them (three.js does it on upload for anything over
+    // the renderer's largest texture size; a phone reports 16384). The catalog's 2k maps, forty of them in a town
+    // (~920 MB on the GPU with their mipmaps), ran an iPhone out of memory: the ground's dirt white, the hall never
+    // built. ?textures=N for this visit (any machine)
+    const texCap = Number(q.get('textures')) || (coarse ? 1024 : 0)
+    if (texCap) viewer.renderManager.webglRenderer.capabilities.maxTextureSize = Math.min(texCap, viewer.renderManager.webglRenderer.capabilities.maxTextureSize)
+    // the graphics context lost (out of memory on a phone): say so, and what helps
+    viewer.canvas.addEventListener('webglcontextlost', () => {
+        const l = document.getElementById('gc-loading')
+        if (l) { l.style.display = 'flex'; l.querySelector('p')!.textContent = 'The graphics memory ran out. Reload, then choose Settings → Graphics: Low.' }
+    })
     const audio = new Audio()
     const unlock = () => audio.unlock()
     window.addEventListener('pointerdown', unlock)

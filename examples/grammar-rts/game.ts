@@ -118,7 +118,7 @@ export class Game {
         // the sun: a DirectionalLight2 shines along its own rotation (aimed with lookAt); it follows the camera
         this.sun = new DirectionalLight2(0xfff1dc, 3.2)
         this.sun.castShadow = this.settings.shadows
-        this.sun.shadowMapSize.setScalar(this.settings.quality === 'low' ? 2048 : 4096)
+        this.sun.shadowMapSize.setScalar(this.settings.quality === 'high' ? 4096 : 2048)
         this.sun.shadowNear = 1
         this.sun.shadowFar = 260
         this.sun.shadow.bias = -0.0005
@@ -159,7 +159,7 @@ export class Game {
         this.sun.castShadow = s.shadows
         const ssao = this.viewer.getPlugin(SSAOPlugin)
         if (ssao) ssao.enabled = s.ssao
-        this.viewer.renderManager.renderScale = s.quality === 'low' ? 0.75 : s.quality === 'medium' ? 1 : Math.min(2, window.devicePixelRatio)
+        this.viewer.renderManager.renderScale = s.quality === 'low' ? 0.75 : s.quality === 'medium' ? Math.min(1.5, window.devicePixelRatio) : Math.min(2, window.devicePixelRatio)
         this.camera.edgePan = s.edgePan && !this.demo
         this.buildings.interval = s.quality === 'low' ? 160 : 90
         this.buildings.grassScale = s.quality === 'low' ? 0.3 : s.quality === 'medium' ? 0.6 : 1

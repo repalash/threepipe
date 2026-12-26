@@ -7,6 +7,7 @@ import type {Building, Entity, Unit} from '../sim/world.js'
 import type {Game, Notice} from '../game.js'
 import type {Input} from '../input.js'
 import {icon} from './icons.js'
+import {TOUCH} from './touch.js'
 
 // The in-game interface: the top bar (resources, population, age, clock, speed, menu), the minimap (click or drag to
 // look, right-click to send the selection), the selection panel (what is selected, its health and numbers, a
@@ -154,12 +155,15 @@ export class Hud {
         const top = this._top.getBoundingClientRect(), idle = (this.el.querySelector('#gc-idle') as HTMLElement).getBoundingClientRect()
         const guide = document.getElementById('gc-tutorial')?.getBoundingClientRect()
         const hint = document.getElementById('gc-controls-hint')?.getBoundingClientRect()
-        const y0 = Math.round(top.bottom + 10)
+        let y0 = Math.round(top.bottom + 10)
         const y1 = Math.min(idle.top, hint?.top ?? idle.top) - 10
         const el = this._noticesEl
+        // a guide too wide to sit beside (a phone): the notices under it
+        const beside = guide && guide.width && guide.left - 24 >= 200
+        if (guide && guide.width && !beside) y0 = Math.round(guide.bottom + 8)
         el.style.top = y0 + 'px'
         el.style.maxHeight = Math.max(40, y1 - y0) + 'px'
-        el.style.maxWidth = Math.max(200, Math.min(420, (guide ? guide.left : window.innerWidth) - 24)) + 'px'
+        el.style.maxWidth = Math.max(200, Math.min(420, (beside ? guide!.left : window.innerWidth) - 24)) + 'px'
         // what does not fit goes, the oldest first (they are added at the top)
         while (el.children.length > 1 && el.scrollHeight > el.clientHeight + 1) el.lastElementChild!.remove()
     }
@@ -288,7 +292,7 @@ export class Hud {
                     acts.push({key: '', icon: 'sell', label: `Sell 100 ${r} for ${sell} ore`, cost: {[r]: 100}, enabled: p.res[r] >= 100, run: () => w.command({c: 'trade', p: me, res: r, buy: false})})
                 }
             }
-            if (def.trains) acts.push({key: '', icon: 'rally', label: 'Rally point: right-click the ground (or a resource)', enabled: false, run: () => {}})
+            if (def.trains) acts.push({key: '', icon: 'rally', label: TOUCH ? 'Rally point: tap the ground (or a resource)' : 'Rally point: right-click the ground (or a resource)', enabled: false, run: () => {}})
             acts.push({key: 'delete', icon: 'delete', label: 'Demolish (Delete)', enabled: true, run: () => { if (confirm(`Demolish this ${def.name}?`)) w.command({c: 'delete', p: me, ids: buildings.map(o => o.id)}) }})
         }
         return acts
@@ -395,7 +399,7 @@ export class Hud {
             const goal = p.age < 3 ? `<p><b>Next: the ${AGES[p.age + 1].name}.</b> ${costHtml(AGES[p.age + 1].cost, p.res)} and ${prog.have}/${need} of ${counting.map(t => `<span class="${prog.types.includes(t) ? 'got' : ''}">${BUILDINGS[t].name}</span>`).join(', ')}</p>` : '<p>The Crown Age: the highest. Raise the Lantern Spire, or break your rivals.</p>'
             const busy = [...w.buildings.values()].filter(b => b.owner === g.me && b.queue.length).map(b => `${BUILDINGS[b.type].name}: ${b.queue.map(j => j.kind === 'unit' ? UNITS[j.id as UnitType].name : TECHS[j.id as TechId].name).slice(0, 3).join(', ')}`)
             this._panel.innerHTML = `<div class="who"><h3>${p.name} <small>${FOLK[p.folk].name} · ${AGES[p.age].name}</small></h3>${goal}
-                ${busy.length ? `<p class="dim">${busy.slice(0, 3).join(' · ')}</p>` : '<p class="dim">Click to select, drag a box, right-click to command. B builds with Folk selected.</p>'}</div>`
+                ${busy.length ? `<p class="dim">${busy.slice(0, 3).join(' · ')}</p>` : `<p class="dim">${TOUCH ? 'Tap to select, the box button then a drag for several, tap or hold the ground to command. Build with Folk selected.' : 'Click to select, drag a box, right-click to command. B builds with Folk selected.'}</p>`}</div>`
             return
         }
         if (sel.length > 1) {
@@ -450,7 +454,7 @@ export class Hud {
         const label = {tree: 'Tree', berry: 'Berry thicket', deer: 'Deer', fish: 'Fish shoal', stone: 'Stone outcrop', ore: 'Ore outcrop'}[e.type]
         this._panel.innerHTML = `<div class="one"><div class="big">${icon(e.type === 'tree' ? 'wood' : e.type === 'berry' || e.type === 'deer' || e.type === 'fish' ? 'food' : e.type)}</div><div>
             <h3>${label}</h3><p>${Math.ceil(e.amount)} ${e.type === 'tree' ? 'wood' : e.type === 'stone' ? 'stone' : e.type === 'ore' ? 'ore' : 'food'} left</p>
-            <p class="dim">Right-click it with Folk selected to gather.</p></div></div>`
+            <p class="dim">${TOUCH ? 'Tap it' : 'Right-click it'} with Folk selected to gather.</p></div></div>`
     }
 
     // ── The minimap

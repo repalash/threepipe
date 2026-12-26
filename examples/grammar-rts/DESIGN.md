@@ -2,6 +2,28 @@
 
 ## Status
 
+**Pass 6 (phones)** — 2026-12-26
+
+On an iPhone the game was hard to use and the hall showed as a white rectangle. Now:
+- **The white hall**: the white patch was the ground's dirt (the terrain shader's default texture, white) and the hall
+  was not built at all, at 4 minutes in: both catalog material loads failing. The cause found: a town loads about forty
+  2048² maps (five per catalog material; ~920 MB on the GPU with mipmaps, measured from the scene). On a phone (no fine
+  pointer), images over 1024 px are now scaled down on upload (three.js's own resize to the
+  renderer's `capabilities.maxTextureSize`, lowered to 1024; `?textures=N` overrides), a quarter of the memory. A
+  phone starts at medium quality without SSAO (render scale up to 1.5, a 2048 shadow map) until the player chooses.
+  If a material still fails, the grammar builds in its plain colour (model-grammar.ts) and the terrain shows each
+  texture's average colour; a build that never ends no longer stalls the build queue (60 s); a lost WebGL context says
+  so. Not reproduced on Linux WebKit (no memory limit there), so the phone itself is the check.
+- **Touch**: one finger pans; two fingers pinch (zoom), twist (turn) and move together (pan); a tap selects, a tap on
+  ground or a target with a selection commands, a long press commands anywhere; the box button then a drag selects
+  several. In the build menu one finger draws a field, a lot or a wall (a tap places the standard one).
+- **The guide and the panels in touch words** (ui/touch.ts `TOUCH`: a coarse pointer and no fine one): drag, pinch,
+  twist, tap, hold; the box step marks the box button.
+- **Narrow screens** (≤ 600 px): the selection's panel a full-width row above the minimap and the actions (which wrap);
+  the top bar scrolls sideways; the guide spans the screen under it, and the notices go under the guide when it is too
+  wide to sit beside (they overlapped it).
+- tools/mobile.mjs checks it in WebKit (iPhone 15) and Chromium (Pixel 7) with touch.
+
 **Pass 5 (drawing with the placement tool)** — 2026-12-26
 
 The placement tool draws, as examples/grammar-draw does (its outline.ts and spine.ts, imported):

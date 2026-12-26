@@ -101,7 +101,7 @@
         #gc-idle b { font-size: 15px; }
         #gc-boxbtn { position: absolute; left: 86px; bottom: 232px; font-size: 20px; padding: 6px 9px; background: var(--panel); border: 1.5px solid var(--edge); border-radius: 6px; display: none; }
         #gc-boxbtn.on { border-color: var(--accent); background: #fff6e2; }
-        @media (pointer: coarse) { #gc-boxbtn { display: block; } } #gc-idle.none { border-color: var(--edge); opacity: 0.7; }
+        @media (pointer: coarse) { #gc-boxbtn { display: block; } #gc-actions .act .k { display: none; } } #gc-idle.none { border-color: var(--edge); opacity: 0.7; }
         #gc-notices { position: absolute; top: 64px; left: 12px; display: flex; flex-direction: column; gap: 5px; max-width: 420px; overflow: hidden; pointer-events: none; }
         #gc-notices .notice { pointer-events: auto; background: var(--panel); border-left: 4px solid var(--ink2); padding: 6px 12px; border-radius: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
             animation: gcIn .25s ease-out; transition: opacity .9s; }
@@ -179,6 +179,21 @@
             #gc-actions { width: auto; grid-template-columns: repeat(5, 42px); } #gc-actions .act { width: 42px; height: 42px; font-size: 22px; }
             #gc-top { font-size: 12px; top: 4px; } #gc-top > span { padding: 2px 5px; } #gc-idle, #gc-boxbtn { bottom: 160px; } #gc-controls-hint { bottom: 208px; }
             #gc-menu .folks, #gc-menu .grid { grid-template-columns: 1fr; }
+        }
+        /* a phone: the selection's panel a full-width row above the minimap and the actions (which wrap), the top bar
+           scrolling sideways, the guide across the screen under the top bar */
+        @media (max-width: 600px) {
+            #gc-bottom { height: auto; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding: 6px; }
+            #gc-panel { order: -1; flex: 1 1 100%; max-width: none; min-height: 0; max-height: 96px; padding: 6px 10px; font-size: 12px; overflow-y: auto; }
+            #gc-panel .big { font-size: 24px; } #gc-panel .hp.big { width: 90px; }
+            #gc-mapbox, #gc-minimap { width: 108px; height: 108px; }
+            #gc-actions { flex: 1; width: auto; min-height: 0; grid-template-columns: repeat(auto-fill, 40px); gap: 5px; padding: 6px; }
+            #gc-actions .act { width: 40px; height: 40px; font-size: 20px; }
+            #gc-top { left: 4px; right: 4px; transform: none; max-width: none; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; font-size: 11px; }
+            #gc-idle, #gc-boxbtn { bottom: 236px; } #gc-controls-hint { bottom: 284px; }
+            #gc-tutorial { left: 8px; right: 8px; width: auto; top: 46px; padding: 8px 10px; font-size: 13px; max-height: 38vh; overflow-y: auto; }
+            #gc-tutorial .head b { font-size: 14px; }
+            #gc-controls { font-size: 12px; max-height: 80vh; overflow-y: auto; }
         }
     </style>
 </head>

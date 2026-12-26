@@ -104,7 +104,7 @@ export class TerrainView {
     private _trodden: Float32Array
     private _troddenAttr: BufferAttribute
     material: PhysicalMaterial
-    private _white: DataTexture
+    private _plain: DataTexture[] = []
 
     constructor(private _viewer: ThreeViewer, readonly map: GameMap, fog: WarFog) {
         const W = map.w + 1, H = map.h + 1
@@ -139,10 +139,18 @@ export class TerrainView {
         g.computeBoundingSphere()
         g.computeBoundingBox()
 
-        this._white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType)
-        this._white.needsUpdate = true
+        // until each image loads (and if it never does: a phone out of memory showed the dirt round the hall white),
+        // its average colour, one pixel
+        const plain = (hex: string) => {
+            const c = new Color(hex)
+            const t = new DataTexture(new Uint8Array([c.r * 255, c.g * 255, c.b * 255, 255].map(Math.round)), 1, 1, RGBAFormat, UnsignedByteType)
+            t.colorSpace = SRGBColorSpace
+            t.needsUpdate = true
+            this._plain.push(t)
+            return t as Texture
+        }
         const uniforms = {
-            terrainGrass: {value: this._white as Texture}, terrainLush: {value: this._white as Texture}, terrainDirt: {value: this._white as Texture}, terrainRock: {value: this._white as Texture},
+            terrainGrass: {value: plain('#7d8f4e')}, terrainLush: {value: plain('#6f8f45')}, terrainDirt: {value: plain('#8a7559')}, terrainRock: {value: plain('#86827a')},
             terrainSand: {value: new Color('#cdb88f').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
             terrainWater: {value: map.waterLevel},
         }

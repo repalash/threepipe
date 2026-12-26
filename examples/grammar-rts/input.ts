@@ -68,7 +68,7 @@ export class Input {
     private _touches = new Map<number, {x: number, y: number}>()
     private _touchStart: {x: number, y: number, t: number, moved: boolean} | null = null
     private _longPress: ReturnType<typeof setTimeout> | null = null
-    private _pinch: {d: number, a: number} | null = null
+    private _pinch: {d: number, a: number, cx: number, cy: number} | null = null
     private _pointer = new Vector2(-1, -1)
     boxMode = false
     private _preview?: Object3D
@@ -312,8 +312,8 @@ export class Input {
     }
 
     /** A drawing's next point: the island painted (or the stroke extended), its outline, tiles and check again */
-    private _drawTo(e: PointerEvent) {
-        const dr = this.drawing!, d = this._down!
+    private _drawTo(e: {clientX: number, clientY: number}, d: {x: number, y: number}) {
+        const dr = this.drawing!
         if (!dr.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 6) return
         dr.moved = true
         const p = this.groundAt(e.clientX, e.clientY)
@@ -547,7 +547,7 @@ export class Input {
         const d = this._down
         if (d) {
             if (d.panning) { this._game.camera.panPixels(e.movementX, e.movementY); return }
-            if (this.drawing && d.button === 0) { this._drawTo(e); return }
+            if (this.drawing && d.button === 0) { this._drawTo(e, d); return }
             if (d.rotating) { this._game.camera.rotate(-e.movementX * 0.006); return }
             if (d.button === 0 && !this.placing && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
                 const s = this._boxEl.style
@@ -627,6 +627,11 @@ export class Input {
         this._touches.set(e.pointerId, {x: e.clientX, y: e.clientY})
         if (this._touches.size === 1) {
             this._touchStart = {x: e.clientX, y: e.clientY, t: performance.now(), moved: false}
+            // placing a field, a lot or a wall: one finger draws it (a tap still places the standard one)
+            if (this.placing && ['wall', 'farm', 'house'].includes(this.placing.type)) {
+                const p = this.groundAt(e.clientX, e.clientY)
+                if (p) this.drawing = {type: this.placing.type, points: [[p.x, p.z]], cells: [], moved: false}
+            }
             this._longPress = setTimeout(() => {
                 if (this._touchStart && !this._touchStart.moved) {
                     this._touchStart = null
@@ -638,8 +643,10 @@ export class Input {
         } else if (this._touches.size === 2) {
             if (this._longPress) clearTimeout(this._longPress)
             this._touchStart = null
+            this.drawing = null
+            this._drawTip.style.display = 'none'
             const [a, b] = [...this._touches.values()]
-            this._pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x)}
+            this._pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2}
         }
     }
 
@@ -650,13 +657,20 @@ export class Input {
         this._touches.set(e.pointerId, {x: e.clientX, y: e.clientY})
         if (this._touches.size === 2 && this._pinch) {
             const [a, b] = [...this._touches.values()]
-            const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x)
+            const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2
+            // two fingers: their spread zooms, their twist turns, their middle's move pans
             this._game.camera.zoomBy(this._pinch.d / Math.max(1, d))
             this._game.camera.rotate(ang - this._pinch.a)
-            this._pinch = {d, a: ang}
+            this._game.camera.panPixels(cx - this._pinch.cx, cy - this._pinch.cy)
+            this._pinch = {d, a: ang, cx, cy}
             return
         }
         if (this._touchStart && Math.hypot(e.clientX - this._touchStart.x, e.clientY - this._touchStart.y) > 10) this._touchStart.moved = true
+        if (this.drawing && this._touchStart) {
+            if (this._touchStart.moved && this._longPress) clearTimeout(this._longPress)
+            this._drawTo(e, this._touchStart)
+            return
+        }
         if (this._touchStart?.moved || !this._touchStart) {
             if (this.boxMode && this._touchStart) {
                 const s = this._boxEl.style
@@ -677,6 +691,11 @@ export class Input {
         this._touchStart = null
         this._boxEl.style.display = 'none'
         if (!s) return
+        if (this.drawing) {
+            if (this.drawing.moved && this.placing) { this._finishDrawing(false); return }
+            this.drawing = null
+            this._drawTip.style.display = 'none'
+        }
         if (s.moved) {
             if (this.boxMode) { this._boxSelect(s.x, s.y, e.clientX, e.clientY, false); this.boxMode = false; this.onChange() }
             return
