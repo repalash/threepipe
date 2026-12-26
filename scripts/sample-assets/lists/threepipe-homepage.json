@@ -1,0 +1,619 @@
+{
+ "about": "The homepage's models and backdrops (website/.vitepress/theme/home/ASSETS.md), as the page loads them: each linked where it is (an a/ folder). Replaces the rows of page-assets-threepipe-homepage.json (PR #445), which point at the files of an older PR head. MIT: Palash's own work, AI-made ones included. Written by hand.",
+ "assets": [
+  {
+   "source": "threepipe",
+   "name": "home-courtyard",
+   "label": "Courtyard at dusk",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "threepipe",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://threepipe.org"
+    },
+    {
+     "name": "Rob Tuytel (Poly Haven)",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://polyhaven.com/a/white_plaster_02"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "source_url": "https://threepipe.org/",
+   "tags": [
+    "scene",
+    "architecture",
+    "interior",
+    "emissive"
+   ],
+   "relations": [
+    [
+     "derived_from",
+     "poly-haven/white_plaster_02"
+    ]
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Original work for the homepage, MIT (the owner's rule for his works, AI-made ones included)"
+      }
+     ],
+     "note": "owner's decision 2026-12-25: MIT for all his works. Made with OpenAI Codex on PR #436 (branch codex/threepipe-interactive-home), exported from Blender."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "origin": {
+     "url": "https://polyhaven.com/a/white_plaster_02",
+     "maker": "Rob Tuytel / Poly Haven",
+     "license": "CC0-1.0"
+    },
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, models)",
+     "size": 1331980
+    }
+   },
+   "url": "https://files.threepipe.org/a/18e9c5361d2bc3ea/courtyard.glb",
+   "link": true,
+   "changes": "The homepage file: meshopt-compressed (npm run assets -- meshopt, gltf-transform level high) from https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb, names, materials, lights and morph targets unchanged; quantized positions move each mesh's bounds into its node matrix."
+  },
+  {
+   "source": "threepipe",
+   "name": "home-lamp",
+   "label": "Mushroom lamp",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=lamp",
+   "tags": [
+    "furniture",
+    "lamp",
+    "product"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Original work for the homepage, MIT (the owner's rule for his works, AI-made ones included)"
+      }
+     ],
+     "note": "owner's decision 2026-12-25: MIT for all his works. Made with OpenAI Codex on PR #436 (branch codex/threepipe-interactive-home), exported from Blender."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, models)",
+     "size": 137076
+    }
+   },
+   "url": "https://files.threepipe.org/a/18e9c5361d2bc3ea/lamp.glb",
+   "link": true,
+   "changes": "The homepage file: meshopt-compressed (npm run assets -- meshopt, gltf-transform level high) from https://files.threepipe.org/a/91c98bcdd5ad51e0/lamp.glb, names, materials, lights and morph targets unchanged; quantized positions move each mesh's bounds into its node matrix."
+  },
+  {
+   "source": "threepipe",
+   "name": "home-coupe",
+   "label": "Silver coupe",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=coupe",
+   "tags": [
+    "vehicle",
+    "car"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Original work for the homepage, MIT (the owner's rule for his works, AI-made ones included)"
+      }
+     ],
+     "note": "owner's decision 2026-12-25: MIT for all his works. Made with OpenAI Codex on PR #436 (branch codex/threepipe-interactive-home), exported from Blender."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, models)",
+     "size": 542340
+    }
+   },
+   "url": "https://files.threepipe.org/a/18e9c5361d2bc3ea/coupe.glb",
+   "link": true,
+   "changes": "The homepage file: meshopt-compressed (npm run assets -- meshopt, gltf-transform level high) from https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb, names, materials, lights and morph targets unchanged; quantized positions move each mesh's bounds into its node matrix."
+  },
+  {
+   "source": "threepipe",
+   "name": "home-pagoda",
+   "label": "Pagoda",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=pagoda",
+   "tags": [
+    "building",
+    "architecture",
+    "japanese"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Original work for the homepage, MIT (the owner's rule for his works, AI-made ones included)"
+      }
+     ],
+     "note": "owner's decision 2026-12-25: MIT for all his works. Made with OpenAI Codex on PR #436 (branch codex/threepipe-interactive-home), exported from Blender."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, models)",
+     "size": 332504
+    }
+   },
+   "url": "https://files.threepipe.org/a/18e9c5361d2bc3ea/pagoda.glb",
+   "link": true,
+   "changes": "The homepage file: meshopt-compressed (npm run assets -- meshopt, gltf-transform level high) from https://files.threepipe.org/a/91c98bcdd5ad51e0/pagoda.glb, names, materials, lights and morph targets unchanged; quantized positions move each mesh's bounds into its node matrix."
+  },
+  {
+   "source": "threepipe",
+   "name": "home-copper",
+   "label": "Copper",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=copper",
+   "tags": [
+    "metal",
+    "vessel",
+    "product"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Original work for the homepage, MIT (the owner's rule for his works, AI-made ones included)"
+      }
+     ],
+     "note": "owner's decision 2026-12-25: MIT for all his works. Made with OpenAI Codex on PR #436 (branch codex/threepipe-interactive-home), exported from Blender."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, models)",
+     "size": 167160
+    }
+   },
+   "url": "https://files.threepipe.org/a/18e9c5361d2bc3ea/copper.glb",
+   "link": true,
+   "changes": "The homepage file: meshopt-compressed (npm run assets -- meshopt, gltf-transform level high) from https://files.threepipe.org/a/91c98bcdd5ad51e0/copper.glb, names, materials, lights and morph targets unchanged; quantized positions move each mesh's bounds into its node matrix."
+  },
+  {
+   "source": "threepipe",
+   "name": "home-olive",
+   "label": "Olive tree",
+   "kind": "model",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=olive",
+   "tags": [
+    "tree",
+    "plant",
+    "pot"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Original work for the homepage, MIT (the owner's rule for his works, AI-made ones included)"
+      }
+     ],
+     "note": "owner's decision 2026-12-25: MIT for all his works. Made with OpenAI Codex on PR #436 (branch codex/threepipe-interactive-home), exported from Blender."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, models)",
+     "size": 666564
+    }
+   },
+   "url": "https://files.threepipe.org/a/18e9c5361d2bc3ea/olive.glb",
+   "link": true,
+   "changes": "The homepage file: meshopt-compressed (npm run assets -- meshopt, gltf-transform level high) from https://files.threepipe.org/a/91c98bcdd5ad51e0/olive.glb, names, materials, lights and morph targets unchanged; quantized positions move each mesh's bounds into its node matrix."
+  },
+  {
+   "source": "threepipe",
+   "name": "home-backdrop-pagoda",
+   "label": "Pagoda lake backdrop",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "url": "https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp",
+   "link": true,
+   "source_url": "https://threepipe.org/?model=pagoda",
+   "tags": [
+    "backdrop",
+    "background",
+    "ai-generated",
+    "lake",
+    "mountains",
+    "dusk",
+    "japanese"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
+      }
+     ],
+     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the homepage backdrop behind the pagoda (website/.vitepress/theme/home/home.css)"
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "name": "home-backdrop-olive",
+   "label": "Olive studio backdrop",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "url": "https://files.threepipe.org/a/3049714fc40af2f0/olive.webp",
+   "link": true,
+   "source_url": "https://threepipe.org/?model=olive",
+   "tags": [
+    "backdrop",
+    "background",
+    "ai-generated",
+    "studio",
+    "mediterranean"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
+      }
+     ],
+     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the homepage backdrop behind the olive (website/.vitepress/theme/home/home.css)"
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "name": "home-backdrop-coupe",
+   "label": "Coupe studio backdrop",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "url": "https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp",
+   "link": true,
+   "source_url": "https://threepipe.org/?model=coupe",
+   "tags": [
+    "backdrop",
+    "background",
+    "ai-generated",
+    "studio",
+    "cyclorama"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
+      }
+     ],
+     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the homepage backdrop behind the coupe (website/.vitepress/theme/home/home.css)"
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "name": "home-backdrop-copper",
+   "label": "Copper studio backdrop",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "url": "https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp",
+   "link": true,
+   "source_url": "https://threepipe.org/?model=copper",
+   "tags": [
+    "backdrop",
+    "background",
+    "ai-generated",
+    "studio"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
+      }
+     ],
+     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the homepage backdrop behind the copper (website/.vitepress/theme/home/home.css)"
+    }
+   }
+  },
+  {
+   "source": "threepipe",
+   "name": "home-backdrop-lamp",
+   "label": "Lamp studio backdrop",
+   "kind": "image",
+   "license": "MIT",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "OpenAI Codex",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://openai.com/codex/"
+    }
+   ],
+   "url": "https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp",
+   "link": true,
+   "source_url": "https://threepipe.org/?model=lamp",
+   "tags": [
+    "backdrop",
+    "background",
+    "ai-generated",
+    "studio"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
+      }
+     ],
+     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the homepage backdrop behind the lamp (website/.vitepress/theme/home/home.css)"
+    }
+   }
+  }
+ ]
+}
