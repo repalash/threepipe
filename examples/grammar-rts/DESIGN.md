@@ -10,6 +10,18 @@ From Palash's iPhone play of the pass 6 snapshot.
   input) checks it first (sim/save.ts `readSaveFile`: not JSON, another program's, another version, a part missing,
   each said in words). The page served sandboxed keeps slots in memory only, so a file is how a match outlasts it.
   tools/mobile.mjs downloads one, loads it back and runs both two minutes on: alike to the last unit.
+- **Saving out on an iPhone** (Palash: Download save opened a `blob:null/…` page with the JSON, nothing saved; the
+  files host serves pages sandboxed, an opaque origin, and iOS Safari opens a download link there as a page). Save to
+  a file now tries, in order: the **share sheet** with the file (`navigator.canShare({files})`, `navigator.share`, in
+  the tap: iOS offers Save to Files), then the **download link** (computers, Android; never on iOS, where it opens the
+  page). Where neither saves, the **save code** shows: the JSON gzipped and base64 (`GABLECROWN1:…`, sim/save.ts
+  `saveCode`; ~46-49 kB of text for ~187 kB of JSON at the start of a match, about a quarter), selectable in a box.
+  **Copy save code** copies it (a promised ClipboardItem, else writeText, else a selected box and execCommand) and
+  Load → **Paste save code** loads it (it takes the JSON as it is too). Each says what happened: "Saved as …", "Not
+  saved (the share was cancelled)", "Could not save a file: … copy the code", "Copied (… kB of text): …", or why a
+  paste is refused. tools/save-out.mjs checks it on the sandboxed preview (the host's CSP, served locally) in WebKit
+  (iPhone) and Chromium (Pixel); neither headless browser has a share sheet, so it is stubbed there (its file
+  checked, a refusal and a cancel falling back). The real one is for the phone to show.
 - **Cancel**: while placing (or drawing, or an attack-move) a Cancel button stands above the panels (Esc and the right
   button as before). Nothing is paid until a building is placed; a foundation cancelled before any work is now paid
   back in full (before: three quarters), three quarters of the rest after.

@@ -143,3 +143,48 @@ export function readSaveFile(text: string): {ok: true, data: SaveData} | {ok: fa
     void kind
     return {ok: true, data: data as SaveData}
 }
+
+// ── A save as a code: text to copy and paste (where a page may not save a file: iOS Safari in a sandboxed page opens a
+// download link as a page). The save file's JSON, gzipped and base64-coded behind a prefix (a town of a few minutes:
+// ~240 kB of JSON, ~30 kB of code); the plain JSON where the browser has no CompressionStream. Either pastes back.
+
+/** A save code's prefix (the version of the coding, not of the save) */
+export const SAVE_CODE_PREFIX = 'GABLECROWN1:'
+
+const toBase64 = (b: Uint8Array) => {
+    let s = ''
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
+    return btoa(s)
+}
+const fromBase64 = (t: string) => Uint8Array.from(atob(t), c => c.charCodeAt(0))
+
+async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+    const out = new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream as unknown as ReadableWritablePair<Uint8Array, Uint8Array>))
+    return new Uint8Array(await out.arrayBuffer())
+}
+
+/** A save file's text as a save code (gzipped, base64), or the text itself without CompressionStream */
+export async function saveCode(fileText: string): Promise<string> {
+    if (typeof CompressionStream === 'undefined') return fileText
+    return SAVE_CODE_PREFIX + toBase64(await pipe(new TextEncoder().encode(fileText), new CompressionStream('gzip')))
+}
+
+/** A pasted save code (or a save file's JSON pasted as it is) back to the file's text; throws in words if it is neither */
+export async function saveCodeText(code: string): Promise<string> {
+    const t = code.trim()
+    if (t.startsWith('{')) return t
+    const i = t.indexOf(SAVE_CODE_PREFIX)
+    if (i < 0) throw new Error('This is not a Gablecrown save code (it starts with ' + SAVE_CODE_PREFIX + ', or is a save file\'s text).')
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unpack a save code (no DecompressionStream).')
+    let bytes: Uint8Array
+    try {
+        bytes = fromBase64(t.slice(i + SAVE_CODE_PREFIX.length).replace(/\s+/g, ''))
+    } catch {
+        throw new Error('This save code is damaged (it is not base64: part of it may be missing).')
+    }
+    try {
+        return new TextDecoder().decode(await pipe(bytes, new DecompressionStream('gzip')))
+    } catch {
+        throw new Error('This save code is damaged or cut short (copy all of it).')
+    }
+}

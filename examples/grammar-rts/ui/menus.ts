@@ -1,6 +1,6 @@
 import {AGES, BUILDINGS, FOLK, FOLK_IDS, type FolkId, TEAM_COLOURS} from '../sim/defs.js'
 import {MAP_KINDS, type MapKind} from '../sim/map.js'
-import {readSaveFile, type SaveData, saveFileName, saveFileText} from '../sim/save.js'
+import {readSaveFile, saveCode, saveCodeText, type SaveData, saveFileName, saveFileText} from '../sim/save.js'
 import type {AiLevel, GameOptions, Victory, World} from '../sim/world.js'
 import type {Settings} from '../game.js'
 import {NATURE_ASSETS} from '../view/nature.js'
@@ -47,6 +47,40 @@ export function downloadText(name: string, text: string, type = 'application/jso
     document.body.appendChild(a)
     a.click()
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 60000)
+}
+
+/** iOS or iPadOS (an iPad says it is a Mac, with touch): Safari there opens a download link in a sandboxed page as a page */
+export const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+
+/**
+ * A text copied to the clipboard: the Clipboard API (a promised ClipboardItem where it is, which Safari takes after an
+ * await in a tap; else writeText), else a selected text box and execCommand('copy') (the API may be blocked in a
+ * sandboxed page). Resolves whether it was copied
+ */
+export async function copyText(text: string | Promise<string>, box?: HTMLTextAreaElement): Promise<boolean> {
+    try {
+        const C = (window as any).ClipboardItem
+        if (navigator.clipboard?.write && C && typeof text !== 'string') {
+            await navigator.clipboard.write([new C({'text/plain': Promise.resolve(text).then(t => new Blob([t], {type: 'text/plain'}))})])
+            return true
+        }
+        if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(await text); return true }
+    } catch {
+        // blocked (a sandboxed page, no permission): the text box
+    }
+    const t = await text
+    const ta = box ?? Object.assign(document.createElement('textarea'), {value: t})
+    if (!box) { ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta) }
+    ta.value = t
+    ta.readOnly = false
+    ta.focus()
+    ta.select()
+    ta.setSelectionRange(0, t.length)
+    let ok = false
+    try { ok = document.execCommand('copy') } catch { ok = false }
+    if (box) ta.readOnly = true
+    else ta.remove()
+    return ok
 }
 
 export function gameOptions(n: NewGame): GameOptions {
@@ -113,6 +147,7 @@ export class Menus {
                 ${auto ? '<button data-go="continueAuto">Continue</button>' : ''}
                 <button data-go="loadMenu">Load</button>
                 <button data-go="loadFile">Load save from file</button>
+                <button data-go="pasteMenu">Paste save code</button>
                 <button data-go="settingsMenu">Settings</button>
                 <button data-go="help">How to play</button>
                 <button data-go="credits">Credits</button>
@@ -170,13 +205,15 @@ export class Menus {
         this._show(`<h2>Paused</h2><div class="col">
             <button class="primary" data-go="resume">Resume</button>
             <button data-go="saveMenu">Save</button>
-            <button data-go="downloadSave">Download save (a file)</button>
+            <button data-go="downloadSave">Save to a file</button>
+            <button data-go="copySaveCode">Copy save code</button>
             <button data-go="loadMenu">Load</button>
             <button data-go="settingsMenu">Settings</button>
             <button data-go="help">How to play</button>
             <button data-go="showGuide">Show the tutorial</button>
             <button data-go="resign">Yield the match</button>
-            <button data-go="quit">Quit to the title</button></div><p class="status" id="gc-menu-status"></p>`)
+            <button data-go="quit">Quit to the title</button></div><textarea id="gc-savecode" readonly hidden></textarea><p class="status" id="gc-menu-status"></p>`)
+        this._prepareCode()
         this._back = () => this.pause()
     }
 
@@ -205,9 +242,12 @@ export class Menus {
 
     saveMenu() {
         this._show(`<h2>Save</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page. <b>Download save</b> keeps it as a file.</p>'}<div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}
-            <button data-go="downloadSave">Download save (a file)<small>Keeps the match on this device; Load save from file plays it on</small></button></div>
+            <button data-go="downloadSave">Save to a file<small>Files on a phone, Downloads on a computer; Load save from file plays it on</small></button>
+            <button data-go="copySaveCode">Copy save code<small>The match as text to paste anywhere; Load → Paste save code plays it on</small></button></div>
+            <textarea id="gc-savecode" readonly hidden></textarea>
             <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
+        this._prepareCode()
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const ok = this.onSave(b.dataset.slot!)
             b.querySelector('small')!.textContent = ok ? 'Saved · ' + slotInfo(b.dataset.slot!) : 'Could not save (storage full?)'
@@ -216,7 +256,8 @@ export class Menus {
 
     loadMenu() {
         this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}
-            <button data-go="loadFile">Load save from file<small>A save downloaded with Download save</small></button></div>
+            <button data-go="loadFile">Load save from file<small>A save made with Save to a file</small></button>
+            <button data-go="pasteMenu">Paste save code<small>A code made with Copy save code</small></button></div>
             <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
@@ -237,16 +278,114 @@ export class Menus {
         el.classList.toggle('error', error)
     }
 
-    /** Download save: the match as a JSON file (the same data as a slot) */
+    /** The match's save code, made when a menu that offers it opens (so that a tap can copy it at once) */
+    private _code: {tick: number, code: Promise<string>} | null = null
+    private _prepareCode() {
+        const d = this.onDownload()
+        if (!d) { this._code = null; return }
+        if (this._code?.tick === d.tick) return
+        this._code = {tick: d.tick, code: saveCode(saveFileText(d))}
+    }
+
+    /**
+     * Save to a file: the share sheet where it takes files (iOS: Save to Files), else a download link (a computer,
+     * Android); on iOS without the share sheet, the save code (a download link there opens the JSON as a page)
+     */
     downloadSave() {
         const d = this.onDownload()
         if (!d) { this._status('No match to save.', true); return }
-        const name = saveFileName(d)
+        const name = saveFileName(d), text = saveFileText(d)
+        let file: File | undefined
+        try { file = new File([text], name, {type: 'application/json'}) } catch { file = undefined }
+        // (called in the tap itself: the share sheet needs the tap's activation)
+        if (file && navigator.canShare?.({files: [file]}) && navigator.share) {
+            this._status('Choose "Save to Files" (or where to keep it)…')
+            navigator.share({files: [file], title: 'Gablecrown save'}).then(
+                () => this._status(`Saved as ${name}.`),
+                (e: Error) => {
+                    if (e?.name === 'AbortError') { this._status('Not saved (the share was cancelled). Copy save code keeps it as text.'); return }
+                    this._saveFallback(name, text, `the share sheet would not open here (${e?.name ?? 'error'})`)
+                })
+            return
+        }
+        this._saveFallback(name, text, IOS ? 'this page cannot save a file on iOS' : '')
+    }
+
+    private _saveFallback(name: string, text: string, why: string) {
+        if (!IOS) {
+            try {
+                downloadText(name, text)
+                this._status(`Saved as ${name} (your Downloads).${why ? ` (${why})` : ''}`)
+                return
+            } catch (e) {
+                why = (e as Error).message
+            }
+        }
+        this._showCode()
+        this._status(`Could not save a file: ${why}. Tap Copy save code, or copy the code below, and keep it (Notes, a message); Load → Paste save code plays it on.`, true)
+    }
+
+    /** The save code in the menu's text box, selected */
+    private async _showCode(): Promise<HTMLTextAreaElement | null> {
+        this._prepareCode()
+        const box = this.el.querySelector<HTMLTextAreaElement>('#gc-savecode')
+        if (!box || !this._code) return null
+        box.hidden = false
+        box.value = await this._code.code
+        box.focus()
+        box.select()
+        box.setSelectionRange(0, box.value.length)
+        return box
+    }
+
+    /** Copy save code: the match as text on the clipboard (and in the box, selected, if the clipboard is blocked) */
+    async copySaveCode() {
+        this._prepareCode()
+        if (!this._code) { this._status('No match to save.', true); return }
+        const box = this.el.querySelector<HTMLTextAreaElement>('#gc-savecode') ?? undefined
+        const code = this._code.code
+        const ok = await copyText(code, box)
+        const text = await code
+        if (box) { box.hidden = false; box.value = text }
+        if (ok) this._status(`Copied (${Math.round(text.length / 1024)} kB of text): paste it somewhere to keep it, then Load → Paste save code plays it on.`)
+        else { await this._showCode(); this._status('The browser would not copy: the code is selected below, copy it by hand (Select All, Copy).', true) }
+    }
+
+    /** Paste save code: a box to paste into, Load */
+    pasteMenu() {
+        this._show(`<h2>Paste save code</h2><p class="dim small">Paste a code made with Copy save code (or a save file's text).</p>
+            <textarea id="gc-pastecode" placeholder="${'GABLECROWN1:…'}"></textarea>
+            <div class="row"><button data-go="pasteClipboard">Paste from the clipboard</button><button class="primary" data-go="loadCode">Load</button></div>
+            <p class="status" id="gc-menu-status"></p>
+            <div class="row"><button data-go="goBack">Back</button></div>`)
+    }
+
+    async pasteClipboard() {
         try {
-            downloadText(name, saveFileText(d))
-            this._status(`Saved as ${name} (your Downloads, or Files on a phone).`)
+            const t = await navigator.clipboard.readText()
+            this.el.querySelector<HTMLTextAreaElement>('#gc-pastecode')!.value = t
+            this._status(t ? 'Pasted.' : 'The clipboard is empty.', !t)
+        } catch {
+            this._status('The browser would not read the clipboard here: press in the box and Paste.', true)
+        }
+    }
+
+    async loadCode() {
+        const t = this.el.querySelector<HTMLTextAreaElement>('#gc-pastecode')?.value ?? ''
+        if (!t.trim()) { this._status('Paste a save code first.', true); return }
+        let text: string
+        try {
+            text = await saveCodeText(t)
         } catch (e) {
-            this._status('Could not download the save: ' + (e as Error).message, true)
+            this._status((e as Error).message, true)
+            return
+        }
+        const r = readSaveFile(text)
+        if (!r.ok) { this._status(r.why, true); return }
+        try {
+            this.onLoad(r.data)
+        } catch (e) {
+            this._status('This save could not be loaded: ' + (e as Error).message, true)
         }
     }
 

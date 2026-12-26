@@ -12,7 +12,7 @@ vi.mock('../../../examples/grammar-rts/sim/ai.js', () => import('../../../exampl
 vi.mock('../../../examples/grammar-rts/sim/world.js', () => import('../../../examples/grammar-rts/sim/world.ts'))
 vi.mock('../../../examples/grammar-rts/sim/save.js', () => import('../../../examples/grammar-rts/sim/save.ts'))
 import {AGES, BUILDINGS, type BuildingType} from '../../../examples/grammar-rts/sim/defs.js'
-import {loadWorld, readSaveFile, SAVE_VERSION, saveFileName, saveFileText, saveWorld} from '../../../examples/grammar-rts/sim/save.js'
+import {loadWorld, readSaveFile, SAVE_CODE_PREFIX, SAVE_VERSION, saveCode, saveCodeText, saveFileName, saveFileText, saveWorld} from '../../../examples/grammar-rts/sim/save.js'
 import {World} from '../../../examples/grammar-rts/sim/world.js'
 
 const make = () => new World({seed: 5, size: 96, players: [{name: 'Ash wick!', folk: 'meadow'}, {name: 'B', folk: 'fell', ai: 'normal'}]})
@@ -52,6 +52,30 @@ describe('a save as a file', () => {
         expect(why(JSON.stringify({...d, players: d.players.map(p => ({...p, explored: null}))}))).toMatch(/players do not read/)
         // a slot's plain data (no kind) still reads
         expect(why(JSON.stringify(d))).toBe('ok')
+    })
+})
+
+describe('a save as a code (copy and paste, where a page cannot save a file)', () => {
+    test('gzipped and base64: a fraction of the JSON, back to the same text, the same match', async() => {
+        const w = make()
+        w.run(240)
+        const text = saveFileText(saveWorld(w))
+        const code = await saveCode(text)
+        expect(code.startsWith(SAVE_CODE_PREFIX)).toBe(true)
+        expect(code.length).toBeLessThan(text.length / 3)
+        expect(await saveCodeText(code)).toBe(text)
+        // as pasted: wrapped lines, spaces round it
+        expect(await saveCodeText('  ' + code.replace(/(.{76})/g, '$1\n') + '\n')).toBe(text)
+        // the JSON pasted as it is
+        expect(await saveCodeText(text)).toBe(text)
+        const r = readSaveFile(await saveCodeText(code))
+        expect(r.ok && stamp(saveWorld(loadWorld(r.data)))).toEqual(stamp(saveWorld(w)))
+    })
+    test('a code that is not one, or is cut short: refused in words', async() => {
+        await expect(saveCodeText('hello')).rejects.toThrow(/not a Gablecrown save code/)
+        const code = await saveCode(saveFileText(saveWorld(make())))
+        await expect(saveCodeText(code.slice(0, code.length / 2))).rejects.toThrow(/damaged or cut short/)
+        await expect(saveCodeText(SAVE_CODE_PREFIX + '%%%')).rejects.toThrow(/damaged/)
     })
 })
 

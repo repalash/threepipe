@@ -126,6 +126,9 @@
         #gc-panel .goal.advance svg { font-size: 24px; } #gc-panel .goal.advance span { margin-left: auto; }
         #gc-panel .goal .bar { display: block; height: 6px; margin-top: 4px; background: rgba(0, 0, 0, 0.12); border-radius: 3px; overflow: hidden; } #gc-panel .goal .bar i { display: block; height: 100%; background: var(--accent); }
         #gc-actions .lbl { display: none; }
+        #gc-menu textarea { display: block; width: 100%; box-sizing: border-box; height: 96px; margin: 8px 0; font: 11px/1.3 ui-monospace, monospace; word-break: break-all;
+            user-select: text; -webkit-user-select: text; touch-action: manipulation; background: #fffaf0; color: var(--ink); border: 1px solid var(--edge); border-radius: 4px; }
+        #gc-menu textarea[hidden] { display: none; }
         #gc-menu .status { min-height: 1.2em; font-size: 13px; color: var(--ink2); } #gc-menu .status.error { color: var(--bad); font-weight: 600; }
         /* a touch screen: the box and reset-view buttons; under each action's icon its word */
         @media (pointer: coarse) {
