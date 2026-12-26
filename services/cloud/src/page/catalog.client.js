@@ -848,7 +848,7 @@ const previewBar = (a, on) => '<span class="seg">' + [['still', 'Still'], ...a.v
     '<button type="button" data-preview="' + esc(k) + '" class="' + (k === on ? 'on' : '') + '">' + esc(label) + '</button>').join('') + '</span><span class="grow"></span>'
 function showPreview(k) {
     const stage = el('stage'), a = stageFor
-    if (!stage || !a || viewer) return
+    if (!stage || !a || liveViewer()) return
     stage.querySelector(':scope > video.pv')?.remove()
     const v = a.videos.find(([key]) => key === k)
     if (v) {
@@ -1017,6 +1017,10 @@ async function environmentFor(token, url, {setBackground = false, ...options} = 
     v.scene.environment = map || null
     if (setBackground) v.scene.background = v.scene.environment
     return v.scene.environment
+}
+/** The viewer when it shows the open asset (its canvas in the stage), not while it is parked for the next one */
+function liveViewer() {
+    return viewer && el('stage')?.contains(viewer.canvas) ? viewer : null
 }
 /** Takes the viewer off the closed stage, cleared and paused, for the next asset */
 function parkViewer() {
@@ -1825,7 +1829,7 @@ document.addEventListener('click', e => {
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.preview) showPreview(t.dataset.preview)
     else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))
-    else if (t.dataset.light && mat && viewer) {
+    else if (t.dataset.light && mat && liveViewer()) {
         const light = LIGHTS.find(([k]) => k === t.dataset.light)
         mat.light = light[0]
         // the lighting chosen last wins: an earlier choice still downloading is not applied when it arrives (load does not
@@ -1838,7 +1842,7 @@ document.addEventListener('click', e => {
             if (stageFor) drawStageBar(stageFor)
         }, err => toast(String(err.message || err), true))
     }
-    else if (t.hasAttribute('data-reset') && viewer && stageFor) {
+    else if (t.hasAttribute('data-reset') && liveViewer() && stageFor) {
         if (stageFor.exposure !== undefined) {
             const tonemap = viewer.getPlugin(tp.TonemapPlugin)
             if (tonemap) tonemap.exposure = stageFor.exposure
@@ -1846,7 +1850,7 @@ document.addEventListener('click', e => {
         }
         stageFor.V.reset?.()
     }
-    else if (t.hasAttribute('data-animplay') && viewer && anim) {
+    else if (t.hasAttribute('data-animplay') && liveViewer() && anim) {
         viewer.getPlugin(tp.GLTFAnimationPlugin)?.playPauseAnimation()
         if (stageFor) drawStageBar(stageFor)
     }
@@ -1897,7 +1901,7 @@ document.addEventListener('input', e => {
         return
     }
     if (e.target.matches?.('[data-animon]') && anim) { playOn(e.target.value).catch(err => toast(String(err.message || err), true)); return }
-    if (e.target.matches?.('[data-exposure]') && viewer && tp) {
+    if (e.target.matches?.('[data-exposure]') && liveViewer() && tp) {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)
         e.target.nextElementSibling.value = Number(e.target.value).toFixed(1) + ' EV'
