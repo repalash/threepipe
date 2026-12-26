@@ -10,7 +10,7 @@ defineProps({label: {type: String, required: true}})
 </template>
 
 <style scoped>
-.effect-switch {display:inline-flex;align-items:center;gap:9px;font-size:14px;cursor:pointer}
+.effect-switch {display:inline-flex;align-items:center;gap:9px;font-size:14px;cursor:pointer;min-height:40px} /* the label is the tap target */
 .effect-switch input {
     appearance:none;
     display:grid;

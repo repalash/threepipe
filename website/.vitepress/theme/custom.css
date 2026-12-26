@@ -267,7 +267,9 @@
 .webgi-plugins-page .r-section {
     scroll-margin-top: calc(var(--vp-nav-height) + 12px);
 }
-@media (min-width: 960px) {
+/* Two columns from 1280 px: below, beside the sidebar the tutorial was a narrow column of wrapped words (a landscape
+   tablet). There the viewer sits on top, sticky under the nav bar, as on phones */
+@media (min-width: 1280px) {
     /* the viewer runs from the nav bar to the screen bottom and to the right screen edge, as the sidebar does on the left */
     .webgi-plugins-page .VPContent.has-sidebar {
         padding-right: 0;
@@ -283,14 +285,7 @@
         margin-top: -48px; /* top padding of .VPDoc */
     }
 }
-@media (min-width: 960px) and (max-width: 1279px) {
-    /* the viewer is narrow here: models on the left, so that they do not overlap the ground and dark mode buttons */
-    .webgi-showcase .model-tabs {
-        left: 16px;
-        transform: none;
-    }
-}
-@media (max-width: 959px) {
+@media (max-width: 1279px) {
     .webgi-split {
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
@@ -321,9 +316,14 @@
         min-height: 100px;
     }
 }
-@media (min-width: 768px) and (max-width: 959px) {
+@media (min-width: 768px) and (max-width: 1279px) {
     .webgi-split-right {
         margin: -48px -32px 0; /* padding of .VPDoc */
+    }
+}
+@media (min-width: 960px) and (max-width: 1279px) {
+    .webgi-showcase {
+        height: clamp(300px, 46svh, 520px);
     }
 }
 
