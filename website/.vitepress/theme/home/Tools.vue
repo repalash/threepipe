@@ -124,6 +124,8 @@ async function expose() {
 .shutter:active {transform:translateY(.5cqw);filter:brightness(.9)}
 .grip label {display:grid;justify-items:center;gap:1cqw;font:500 max(11px,1.65cqw) monospace}
 .grip input[type=range] {width:10cqw;min-width:36px;height:4.6cqw;appearance:none;border-radius:.55cqw;box-shadow:0 .2cqw #fff3,0 -.4cqw #090908;background:linear-gradient(90deg,#000b,transparent 40% 60%,#000a),repeating-linear-gradient(90deg,#171717 0 .28cqw,#999 .3cqw .58cqw)}
+/* touch: the grip keeps its look, the slider gets 40 px to tap (its padding) */
+@media (pointer:coarse) {.grip input[type=range] {box-sizing:content-box;padding:calc((40px - 4.6cqw) / 2) 0;background-clip:content-box;margin-block:calc((4.6cqw - 40px) / 2)}}
 .grip input::-webkit-slider-thumb {appearance:none;height:4.6cqw;width:.8cqw;background:#ffb749}
 .prints {position:absolute;width:31%;right:0;display:grid;align-items:center}
 .paper {--order:0;grid-area:1/1;display:block;position:relative;padding:5% 5% 8%;background:#f1ede1;box-shadow:0 1.4cqw 2cqw #0006,0 .16cqw .2cqw #0005;color:#312e29;transform:translate(calc(-5% * var(--order)),calc(-24% * var(--order))) rotate(calc(7deg - var(--order)*10deg));z-index:calc(4 - var(--order))}

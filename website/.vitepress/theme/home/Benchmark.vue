@@ -136,6 +136,7 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
 .readout {gap:.7em}
 .readout strong {color:var(--gold);font-weight:500}
 .units {margin-left:auto;gap:.95em}
+@media (pointer:coarse) {.units {gap:0} .units button {min-width:40px;min-height:40px}}
 .units button {padding:.35em 0;color:var(--quiet,#aca8a4)}
 .units button[aria-pressed=true] {color:var(--gold)}
 .legend {gap:.85em}
