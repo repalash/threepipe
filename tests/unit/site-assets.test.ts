@@ -1,7 +1,7 @@
 /**
- * The website's pages take their threepipe cloud URLs from website/.vitepress/theme/home/assets.js. The examples are
- * deployed without the website sources, so the gallery and the studio examples keep copies, and the getting-started
- * snippet writes its URLs out: they must name the same files.
+ * The website's pages take their threepipe cloud URLs from website/.vitepress/theme/home/assets.js. The studio examples
+ * are deployed without the website sources, so they keep copies, and the getting-started snippet writes its URLs out:
+ * they must name the same files.
  */
 import {describe, expect, it} from 'vitest'
 import {readFileSync} from 'node:fs'
@@ -29,12 +29,8 @@ describe('site asset URLs', () => {
         expect(Object.keys(assets.backdrops).sort()).toEqual(['copper', 'coupe', 'lamp', 'olive', 'pagoda'])
     })
 
-    it('the examples gallery keeps the same folders', () => {
-        const gallery = read('examples/_index/gallery.mjs')
-        const constant = (name: string) => new RegExp(`const ${name} = files \\+ '([0-9a-f]{16})/'`).exec(gallery)?.[1]
-        expect(constant('renderPosters')).toBe(folderOf(assets.renderPosters))
-        expect(constant('turntableSheets')).toBe(folderOf(assets.turntableSheets))
-        expect(constant('shots')).toBe(folderOf(assets.shots))
+    it('the examples gallery has no cloud files of its own: its pictures are the catalog\'s example rows', () => {
+        expect(read('examples/_index/gallery.mjs')).not.toMatch(/files\.threepipe\.org\/a\//)
     })
 
     it('every cloud URL in the pages, the studio examples and the guides is one of its folders', () => {

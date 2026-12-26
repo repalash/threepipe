@@ -12,110 +12,61 @@ const icon = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${pat
 const bookmark = 'M6 3h12v18l-6-4-6 4z'
 const cube = 'M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10'
 
-// Keep the same link inventory for local builds and the published examples.
-// Only curated entries get artwork. The rest stay searchable as compact rows.
-// Each cover credits the asset it shows with its catalog row's credit line (as the catalog's own covers): a capture of
-// the example (shot), a homepage render (studio) or, with neither, the row's still. A row's still is used only when its
-// licence allows commercial use; a capture is the example's own render and is shown with the credit of its model.
-const covers = new Map([
-    ['ssgi-plugin', {shot: 'ssgi.webp', asset: 'khronos/Sponza'}],
-    ['studio-reflections', {studio: 'coupe.webp', asset: 'threepipe/home-coupe'}],
-    ['studio-lamp', {studio: 'lamp.webp', asset: 'threepipe/home-lamp'}],
-    ['glass-gallery', {asset: 'khronos/GlassVaseFlowers'}],
-    ['gltf-khr-material-variants-plugin', {asset: 'khronos/MaterialsVariantsShoe'}],
-    ['gltf-load', {asset: 'khronos/ChronographWatch'}],
-    ['transmission-plugin', {asset: 'khronos/MosquitoInAmber'}],
-    ['tweakpane-editor', {shot: 'tweakpane.webp', asset: 'threepipe/home-coupe'}],
-    ['ssao-plugin', {shot: 'ssao.webp', asset: 'threejs/kira'}],
-    ['r3f-router-transitions-demo', {shot: 'router.webp', asset: 'khronos/DamagedHelmet'}],
-])
-// The folders of website/.vitepress/theme/home/assets.js (renderPosters, turntableSheets, shots). This page is deployed
-// without the website sources, so it keeps copies: tests/unit/site-assets.test.ts checks they are the same.
-const files = 'https://files.threepipe.org/a/'
-const renderPosters = files + '938e90205b60a7c4/'
-const turntableSheets = files + 'a3e3e406fe611fb9/'
-const shots = files + '0a1a6ff82d6c2a98/'
-const rows = new Map()
-async function catalogRow(key) {
-    const response = await fetch('https://cloud.threepipe.org/api/v1/catalog/assets/' + key)
-    if (!response.ok) throw new Error('No catalog entry for ' + key)
-    const asset = await response.json()
-    if (!asset.license) return null
-    return asset
+// Which examples exist and their categories: the index below (examples/index.html). Their pictures: the catalog's
+// example rows, `threepipe/example-<folder>` (kind page, tag example: a still, a hover video, the credit), matched by
+// folder. A row of another key with tag `example` is a catalog-only showcase: listed in the category its tags name
+// (as scripts/sample-assets/examples-list.mjs tags them), opening its own page. An example without a row, or a row
+// without previews, keeps the plain placeholder.
+const CATALOG = 'https://cloud.threepipe.org/api/v1/catalog/'
+const categoryTag = c => c.replace(/\(.*?\)/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const rows = new Map() // folder (or showcase key) → row
+async function exampleRows() {
+    const all = []
+    let cursor
+    do {
+        const url = new URL(CATALOG + 'assets')
+        url.search = new URLSearchParams({kind: 'page', tag: 'example', limit: '100', ...cursor ? {cursor} : {}})
+        const response = await fetch(url)
+        if (!response.ok) throw new Error('Catalog: ' + response.status)
+        const page = await response.json()
+        all.push(...page.items)
+        cursor = page.next
+    } while (cursor)
+    return all
 }
-function creditOf(asset) {
-    // one name per author (a row lists a person once per role), without the tools (Blender, threepipe)
-    const names = [...new Set((asset.authors || []).filter(a => a.role !== 'tool').map(a => a.name))].join(', ')
-    if (asset.attribution && !names) return null
-    return [names, asset.license].filter(Boolean).join(' · ')
+function creditOf(row) {
+    // one name per author (a row lists a person once per role), without the tools
+    const names = [...new Set((row.authors || []).filter(a => a.role !== 'tool').map(a => a.name))].join(', ')
+    return [names, row.license].filter(Boolean).join(' · ')
 }
 
-function addPreview(card, link, slug) {
-    const cover = covers.get(slug)
+function addPreview(card, link, item) {
+    const row = rows.get(item.slug)
     const preview = document.createElement('div')
     preview.className = 'preview'
     preview.innerHTML = icon(cube)
     link.prepend(preview)
+    if (!row) return
+    const credit = creditOf(row)
+    if (credit) {
+        const a = document.createElement('a')
+        a.textContent = credit
+        a.title = row.label + ' — ' + credit
+        a.href = 'https://cloud.threepipe.org/catalog?a=' + encodeURIComponent(row.key)
+        a.className = 'credit'
+        a.target = '_blank'
+        a.rel = 'noopener'
+        card.append(a)
+    }
+    if (!row.thumb_url) return
     const image = new Image()
     image.alt = ''
     image.decoding = 'async'
     image.loading = 'lazy'
-    function fallback() {
-        covers.delete(slug)
-        cards.delete(entries.get(slug))
-        render()
-    }
-    image.onerror = fallback
     image.onload = () => preview.querySelector('svg')?.remove()
+    image.src = row.thumb_url
     preview.append(image)
-    if (!rows.has(cover.asset)) rows.set(cover.asset, catalogRow(cover.asset).catch(() => null))
-    rows.get(cover.asset).then(asset => {
-        const text = asset && creditOf(asset)
-        // no cover without its credit, and a row's own still only when it may be used commercially
-        if (!text || !cover.shot && !cover.studio && !(asset.commercial && asset.thumb_url)) return fallback()
-        const credit = document.createElement('a')
-        credit.textContent = text
-        credit.title = asset.label + ' — ' + text
-        credit.href = asset.source_url || 'https://cloud.threepipe.org/catalog?a=' + encodeURIComponent(cover.asset)
-        credit.className = 'credit'
-        credit.target = '_blank'
-        credit.rel = 'noopener'
-        card.append(credit)
-        if (cover.studio) studioPreview(preview, link, slug, image, cover.studio)
-        else if (cover.shot) image.src = shots + cover.shot
-        else catalogPreview(preview, link, image, asset)
-    })
-}
-
-function studioPreview(preview, link, slug, image, file) {
-    image.className = 'studio'
-    image.src = renderPosters + file
-    // Load the 16-view sheet on first interaction, never on a touch scroll.
-    const motion = matchMedia('(prefers-reduced-motion: no-preference)')
-    const turn = document.createElement('span')
-    turn.className = 'turn ' + slug
-    const sheet = new Image()
-    sheet.onload = () => {
-        turn.style.backgroundImage = 'url(' + sheet.src + ')'
-        turn.classList.add('ready')
-    }
-    link.onpointermove = event => {
-        if (!motion.matches || event.pointerType !== 'mouse') return
-        const box = preview.getBoundingClientRect()
-        const frame = Math.max(0, Math.min(15, Math.round(15 * (event.clientX - box.left) / box.width)))
-        if (!turn.parentNode) {
-            if (!sheet.src) sheet.src = turntableSheets + file
-            preview.append(turn)
-        }
-        turn.style.backgroundPosition = (frame % 4 * 100 / 3) + '% ' + (Math.floor(frame / 4) * 100 / 3) + '%'
-    }
-    link.onpointerleave = () => turn.remove()
-}
-
-function catalogPreview(preview, link, image, asset) {
-    image.className = 'catalog'
-    image.src = asset.thumb_url
-    if (!asset.video_url || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!row.video_url) return
     const video = document.createElement('video')
     video.muted = video.loop = video.playsInline = true
     const stop = () => {
@@ -125,8 +76,8 @@ function catalogPreview(preview, link, image, asset) {
         video.load()
     }
     link.onpointerenter = event => {
-        if (event.pointerType !== 'mouse') return
-        video.src = asset.video_url
+        if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        video.src = row.video_url
         preview.append(video)
         video.play().catch(() => video.remove())
     }
@@ -172,6 +123,26 @@ for (const heading of $('#index').content.querySelectorAll('.category')) {
         entries.set(slug, {slug, category, label: a.textContent.trim()})
     }
 }
+// The catalog's rows: the cards are drawn without them first, then again with their previews.
+exampleRows().then(items => {
+    for (const row of items) {
+        const folder = row.source === 'threepipe' && row.name.startsWith('example-') ? row.name.slice(8) : null
+        if (folder) {
+            if (entries.has(folder)) rows.set(folder, row) // a folder the index leaves out stays out
+            continue
+        }
+        const category = categories.find(c => row.tags?.includes(categoryTag(c))) ?? 'Showcase'
+        if (!categories.includes(category)) {
+            categories.push(category)
+            addFilter(category)
+        }
+        rows.set(row.key, row)
+        entries.set(row.key, {slug: row.key, category, label: row.label, url: row.url})
+    }
+    for (const item of entries.values()) cards.delete(item)
+    if (!selected) render()
+}, error => console.warn('Example previews unavailable', error))
+
 function register(example) {
     const item = {slug: example.id, label: example.label, category: 'Custom', custom: true}
     entries.set(item.slug, item)
@@ -197,18 +168,13 @@ function exampleCard(item) {
     const node = document.createElement('div')
     node.className = 'example' + (item.custom ? ' custom' : '')
     const link = document.createElement('a')
-    link.href = '#' + slug + '/'
+    link.href = item.url ?? '#' + slug + '/' // a showcase opens its own page
     const name = document.createElement('strong')
-    name.textContent = ({
-        'ssgi-plugin': 'Global illumination',
-        'glass-gallery': 'Glass gallery',
-        'gltf-khr-material-variants-plugin': 'Material variants',
-    })[slug] || label
+    name.textContent = label
     name.title = label
     const detail = document.createElement('small')
     detail.textContent = category === 'Realistic Rendering (webgi)' ? 'WebGI · Rendering' : category
     link.append(name, detail)
-    if (covers.has(slug)) addPreview(node, link, slug)
     const actions = document.createElement('div')
     actions.className = 'example-actions'
     const mark = document.createElement('button')
@@ -232,6 +198,7 @@ function exampleCard(item) {
         actions.append(remove)
     }
     node.append(link, actions)
+    addPreview(node, link, item) // the credit goes after the link, over its preview
     cards.set(item, node)
     return node
 }
@@ -242,11 +209,9 @@ function render() {
     const matches = all.filter(({slug, label, category}) =>
         (filter === 'All examples' || filter === 'Recently viewed' || filter === category || filter === 'Saved' && saved.has(slug)) &&
         (label + ' ' + category + ' ' + slug).toLowerCase().includes(query))
-    const featured = filter === 'Recently viewed' ? [] : [...covers.keys()].map(id => entries.get(id)).filter(item => matches.includes(item))
-    for (const media of gallery.querySelectorAll('video, .turn')) media.closest('a').onpointerleave()
-    $('#featured').replaceChildren(...featured.map(exampleCard))
+    for (const media of gallery.querySelectorAll('video')) media.closest('a').onpointerleave()
     $('#match-count').textContent = query ? matches.length : '/'
-    $('#results').replaceChildren(...matches.filter(item => !featured.includes(item)).map(exampleCard))
+    $('#results').replaceChildren(...matches.map(exampleCard))
     $('#empty').hidden = matches.length !== 0
     for (const button of document.querySelectorAll('#filters button')) {
         button.setAttribute('aria-pressed', button.textContent === filter)
@@ -330,7 +295,7 @@ async function edit(item) {
         editorPromise ??= initEditor()
         const setExample = await editorPromise
         if (editing !== item) return
-        await setExample(href(item), [...entries.values()].map(href), item.custom ? read('tp-examples-custom-' + item.slug) : null,
+        await setExample(href(item), [...entries.values()].filter(e => !e.url).map(href), item.custom ? read('tp-examples-custom-' + item.slug) : null,
             (id, old, content) => {
                 const example = {id, label: item.label + id.slice(old.length).replaceAll('-', ' '), href: href({slug:id})}
                 custom.push(example)

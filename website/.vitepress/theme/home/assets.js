@@ -1,7 +1,7 @@
 // Immutable threepipe cloud folders of the homepage and the guides: models, lighting, previews and screenshots.
-// Every page imports its URLs from here (ASSETS.md says what each file is). The examples (examples/_index/gallery.mjs,
-// examples/studio-*) are deployed without the website sources, so they keep their own copies of these URLs;
-// tests/unit/site-assets.test.ts checks that they name the same files.
+// Every page imports its URLs from here (ASSETS.md says what each file is). The studio examples (examples/studio-*) are
+// deployed without the website sources, so they keep their own copies of these URLs; tests/unit/site-assets.test.ts
+// checks that they name the same files. The examples gallery takes its pictures from the catalog's example rows.
 const files = 'https://files.threepipe.org/a/'
 
 /** The studio HDR, the logo and other shared files */

@@ -22,8 +22,7 @@ The homepage models and backdrops are Palash's own work, made with OpenAI Codex 
 The courtyard also holds a CC0 texture and the studio light is a CC0 HDR (both below). The backdrops are
 AI-generated images, made by OpenAI Codex for this PR; the image model it used is not recorded (to confirm).
 
-All URLs come from `assets.js`; the examples gallery and the studio examples keep copies, which
-`tests/unit/site-assets.test.ts` checks. Upload a changed set with `npm run cloud:upload -- <folder> a/ --folder`, set
+All URLs come from `assets.js`; the studio examples keep copies, which `tests/unit/site-assets.test.ts` checks. Upload a changed set with `npm run cloud:upload -- <folder> a/ --folder`, set
 the new folder ID in `assets.js` and update the catalog list.
 
 The models folder (`a/18e9c5361d2bc3ea`) holds the six GLBs compressed with EXT_meshopt_compression
@@ -94,8 +93,8 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   previews for reduced motion, initial display and network failures.
 - The [Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)
   shows the new coupe in the studio. The [Catalog](https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp)
-  shows the public browse view. The same Cloud folder contains canvas captures of
-  `ssgi-plugin`, `ssao-plugin` and `r3f-router-transitions-demo` for the Examples gallery.
+  shows the public browse view. The same Cloud folder holds captures of `ssgi-plugin`, `ssao-plugin` and
+  `r3f-router-transitions-demo`, which the Examples gallery used before it took the catalog's example rows.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)
   shows the original lamp. Its link opens the compressed lamp of the models folder.
 
