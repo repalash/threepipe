@@ -69,6 +69,8 @@ export async function createViewer(canvas) {
         texture.minFilter = LinearMipmapLinearFilter
         texture.magFilter = LinearFilter
         texture.generateMipmaps = true
+        // The lake is seen at a grazing angle: without anisotropy the mipmaps flatten the rings.
+        texture.anisotropy = viewer.renderManager.renderer.capabilities.getMaxAnisotropy()
         texture.needsUpdate = true
         return texture
     }
