@@ -16,7 +16,7 @@ export class GLTFMeshOptDecodePlugin extends SimpleEventDispatcher<'initialized'
     constructor(initialize = true, public readonly rootNode = document.head) {
         super()
         // todo: check if compatible?
-        if (initialize) this.initialize()
+        if (initialize) this.initialize().catch(e => console.error(e))
     }
 
     get initialized() {
@@ -33,6 +33,11 @@ export class GLTFMeshOptDecodePlugin extends SimpleEventDispatcher<'initialized'
 
     protected _initializing?: Promise<void> = undefined
 
+    /**
+     * Loads the decoder, once. GLTFLoader2 calls it when it loads a file with EXT_meshopt_compression, and waits for it.
+     * Rejects when the decoder could not be loaded (the module from {@link DECODER_URL} failed, or the page's
+     * Content-Security-Policy blocks the inline module script), and the next call tries again.
+     */
     async initialize() {
         if (this.initialized) return
         if (this._initializing) return await this._initializing
@@ -46,8 +51,23 @@ MeshoptDecoder.ready.then(() => {
 window.dispatchEvent(new CustomEvent('${ev}'))
 });
 `
-        this._initializing = new Promise<void>((res) => {
-            window.addEventListener(ev, ()=>res(), {once: true})
+        this._initializing = new Promise<void>((res, rej) => {
+            const done = () => {
+                window.removeEventListener(ev, done)
+                s.removeEventListener('error', fail)
+                s.removeEventListener('securitypolicyviolation', fail)
+                res()
+            }
+            const fail = () => {
+                window.removeEventListener(ev, done)
+                s.remove()
+                if (this._script === s) this._script = undefined
+                this._initializing = undefined
+                rej(new Error('GLTFMeshOptDecodePlugin: could not load the meshopt decoder from ' + GLTFMeshOptDecodePlugin.DECODER_URL))
+            }
+            window.addEventListener(ev, done)
+            s.addEventListener('error', fail) // the module or the decoder could not be fetched
+            s.addEventListener('securitypolicyviolation', fail) // a Content-Security-Policy without 'unsafe-inline' blocks the script
             this.rootNode.appendChild(s)
             this._script = s
         })
@@ -61,6 +81,7 @@ window.dispatchEvent(new CustomEvent('${ev}'))
             delete window.MeshoptDecoder
         }
         this._script = undefined
+        this._initializing = undefined // initialize loads it again
     }
 
     onAdded(): void { return }

@@ -68,6 +68,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- glTF: a file with `EXT_meshopt_compression` loaded right after the viewer is created waits for `GLTFMeshOptDecodePlugin`'s decoder. The plugin loads it from a CDN, and the load failed ("Add GLTFMeshOptDecodePlugin(and initialize it)...") when the file was parsed first. A plugin added with `initialize` false loads the decoder when such a file is loaded, as its docs said. `GLTFMeshOptDecodePlugin.initialize()` rejects when the decoder cannot be loaded (the module fails, or the page's Content-Security-Policy blocks the inline script) instead of never settling, and the next call tries again
 - `UndoManagerPlugin` no longer logs `undo <value>` to the console on each undo of a value
 - `ObjectPicker` / `PickingPlugin`: the `hitObject` event has `kind`, `'select'` for a click and `'hover'` for a pointer move with hover on (they were the same event), and a listener that sets `intersects.consumed` on a click on nothing keeps the selection (it was ignored)
 - `PivotEditPlugin`: with hover on, moving the pointer over the pivot marker no longer toggles the pivot edit; only a click does
