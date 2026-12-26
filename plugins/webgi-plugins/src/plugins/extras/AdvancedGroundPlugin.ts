@@ -10,6 +10,7 @@ import {
     ISceneEventMap,
     LinearFilter,
     LinearMipmapLinearFilter,
+    MaterialExtension,
     Mesh2,
     NoColorSpace,
     onChange,
@@ -18,10 +19,13 @@ import {
     PlaneGeometry,
     RGBAFormat,
     serialize,
+    shaderReplaceString,
     ThreeViewer,
     UiObjectConfig,
+    uiSlider,
     uiToggle,
     UnsignedByteType,
+    Vector2,
     VSMShadowMap,
     WebGLRenderTarget,
 } from 'threepipe'
@@ -44,6 +48,58 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
     @uiToggle('Physical Reflections') @serialize() physicalReflections = false
     @onChange(AdvancedGroundPlugin.prototype._refresh3)
     @uiToggle('Auto Shadow Frustum Size') @serialize() autoFrustumSize = true
+
+    /**
+     * The material extension of {@link edgeFade}, registered on the ground material with the plugin's other extensions.
+     */
+    private readonly _edgeFadeRange = new Vector2(0.5, 1)
+    readonly edgeFadeExtension: MaterialExtension = {
+        extraUniforms: {
+            groundEdgeFade: {value: this._edgeFadeRange},
+        },
+        parsFragmentSnippet: () => this.edgeFade ? 'uniform vec2 groundEdgeFade;' : '',
+        shaderExtender: (shader) => {
+            if (!this.edgeFade) return
+            // for this compile only, as ShadowMapBaker: the planar reflection's extension also sets USE_UV on the material
+            ;(shader as any).defines.USE_UV = ''
+            // After the shadow catcher's alpha (ShadowMapBaker), multiplied: the two combine in any order.
+            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <opaque_fragment>', `#include <opaque_fragment>
+                #if !defined(OPAQUE) && defined(USE_UV)
+                    gl_FragColor.a *= 1.0 - smoothstep(groundEdgeFade.x, groundEdgeFade.y, 2.0 * length(vUv - 0.5));
+                #endif
+            `)
+        },
+        computeCacheKey: () => this.edgeFade ? 'edgeFade' : '',
+        isCompatible: material => (material as IMaterial & {isPhysicalMaterial?: boolean}).isPhysicalMaterial === true,
+    }
+
+    /**
+     * Bends the planar reflection with the ground's normal or bump map, like water ({@link Reflector2.distortion}).
+     * 0 (default) keeps a mirror image. Animate the material's `normalScale` for ripples.
+     */
+    @onChange(AdvancedGroundPlugin.prototype._refresh3)
+    @uiSlider('Reflection Distortion', [0, 4], 0.01) @serialize() reflectionDistortion = 0
+
+    /**
+     * Fades a transparent ground out towards its edges, from {@link edgeFadeStart} to {@link edgeFadeEnd}, with or without
+     * baked shadows. For a ground that keeps its reflections everywhere, turn off the baker's
+     * {@link ShadowMapBaker.shadowCatcher} and {@link ShadowMapBaker.alphaVignette} too.
+     */
+    @onChange(AdvancedGroundPlugin.prototype._edgeFadeChanged)
+    @uiToggle('Edge Fade') @serialize() edgeFade = false
+    /** Where the fade starts: the distance from the centre as a fraction of half the ground's size (1: the middle of an edge, 1.41: a corner) */
+    @onChange(AdvancedGroundPlugin.prototype._edgeFadeChanged)
+    @uiSlider('Edge Fade Start', [0, 1.5], 0.01) @serialize() edgeFadeStart = 0.5
+    /** Where the ground is fully transparent, in the same units as {@link edgeFadeStart} */
+    @onChange(AdvancedGroundPlugin.prototype._edgeFadeChanged)
+    @uiSlider('Edge Fade End', [0, 1.5], 0.01) @serialize() edgeFadeEnd = 1
+
+    private _edgeFadeChanged() {
+        this._edgeFadeRange.set(this.edgeFadeStart, this.edgeFadeEnd)
+        this.edgeFadeExtension.setDirty?.() // the define and the cache key follow edgeFade
+        this._viewer?.setDirty(this)
+    }
+
 
     // because of inheritance breaks onChange
     private _refresh3(): void {
@@ -162,6 +218,10 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
             this._material.unregisterMaterialExtensions?.([ext])
             delete (this._material as any).reflectorMatExtension
         }
+        if ((this._material as any).edgeFadeMatExtension) {
+            this._material.unregisterMaterialExtensions?.([this.edgeFadeExtension])
+            delete (this._material as any).edgeFadeMatExtension
+        }
         // todo: remove map or render target thats assigned
 
         super._removeMaterial()
@@ -193,6 +253,7 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
             if (ref.isReflector2) {
                 ref.enabled = this.groundReflection
                 ref.reflectorModePhysical = this.physicalReflections
+                ref.distortion = this.reflectionDistortion
             }
         }
         super.refresh()
@@ -234,6 +295,10 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
             this._material.registerMaterialExtensions?.([ext])
             ;(this._material as any).reflectorMatExtension = true
         }
+        if (!(this._material as any).edgeFadeMatExtension) {
+            this._material.registerMaterialExtensions?.([this.edgeFadeExtension])
+            ;(this._material as any).edgeFadeMatExtension = true
+        }
         if (this.bakedShadows && this._shadowBaker && !(this._material as any).groundMatExtension) {
             this._material.registerMaterialExtensions?.([this._shadowBaker.materialExtension])
             ;(this._material as any).groundMatExtension = true
@@ -264,6 +329,14 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
                 property: ()=>[this._shadowBaker, 'alphaVignette'],
                 limitedUi: true,
                 onChange: ()=>this.uiConfig?.uiRefresh?.(true, 'postFrame'),
+            },
+            {
+                label: 'Shadow Catcher',
+                type: 'checkbox',
+                // alphaMap mode: the shadow is the alpha, always a catcher
+                hidden: ()=> !this._shadowBaker || this._shadowBaker.groundMapMode === 'alphaMap' || !this._material || (this._material.transmission || 0) < 0.0001 && !this._material.transparent,
+                property: ()=>[this._shadowBaker, 'shadowCatcher'],
+                limitedUi: true,
             },
             {
                 label: 'Alpha Vignette Axis',

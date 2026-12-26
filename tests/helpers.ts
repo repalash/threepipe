@@ -52,6 +52,7 @@ const cachedHosts = [
     'https://demo-assets.pixotronics.com/', 'https://dist.pixotronics.com/',
     'https://dl.polyhaven.org/',
     'https://api.polyhaven.com/', 'https://acg-download.struffelproductions.com/',
+    'https://files.threepipe.org/',
 ]
 
 function cacheKey(url: string) { return url.replace(/[^a-zA-Z0-9._-]/g, '_') }
@@ -165,6 +166,26 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
                         new Promise<void>(r => viewer.doOnce('postFrame', () => r())),
                         timeout(500),
                     ])
+                }
+                // AdvancedGroundPlugin's baked shadow changes every frame until it has all its frames (maxFrameNumber):
+                // a screenshot before that is never stable. Wait for it (real time, up to 4 min), then for its last frame.
+                const ground = viewer.getPlugin('AdvancedGroundPlugin')
+                const baker = ground?.bakedShadows && !ground.isDisabled?.() ? ground.shadowBaker : undefined
+                if (baker?.enabled && baker.shadowAutoUpdate) {
+                    const realNow = () => ((performance as any)._now ?? performance.now).call(performance)
+                    const start = realNow()
+                    while (baker.frameNumber < baker.maxFrameNumber && realNow() - start < 240000) await timeout(100)
+                    await new Promise<void>(r => viewer.doOnce('postFrame', () => r()))
+                }
+                // With software WebGL the draws of the last frames can still be queued in the GPU process, and the first
+                // screenshot waits for them (20 s for studio-reflections's shadow bake, over the 15 s expect timeout).
+                // A one-pixel read from the canvas waits until they are done (gl.finish does not, in Chrome).
+                const gl = viewer.renderManager?.renderer?.getContext?.() as WebGL2RenderingContext | undefined
+                if (gl && !gl.isContextLost()) {
+                    const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING)
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+                    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, bound)
                 }
             }
         }, opts)

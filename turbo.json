@@ -35,6 +35,8 @@
             "dependsOn": ["^build"],
             "inputs": [
                 "$TURBO_DEFAULT$",
+                "$TURBO_ROOT$/scripts/typedoc/**",
+                "$TURBO_ROOT$/typedoc.json",
                 "$TURBO_ROOT$/src/**",
                 "!dist/**",
                 "!lib/**",

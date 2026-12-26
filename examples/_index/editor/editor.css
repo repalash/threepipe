@@ -6,12 +6,10 @@
     --tab-activeBackground: #FFFFFE;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --tab-inactiveBackground: hsl(220 10% 16.5%);
-        --foreground-alt: hsl(0 0% 62%);
-        --tab-activeBackground: #15181E;
-    }
+:root.dark {
+    --tab-inactiveBackground: hsl(220 10% 16.5%);
+    --foreground-alt: hsl(0 0% 62%);
+    --tab-activeBackground: #15181E;
 }
 
 .codebar {

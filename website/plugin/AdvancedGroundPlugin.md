@@ -31,6 +31,9 @@ The AdvancedGroundPlugin builds upon the basic ground plane functionality by add
 - **Auto Frustum Sizing**: Shadow map frustum automatically matches ground size
 - **Multiple Shadow Types**: Basic, PCF, PCFSoft, and VSM shadow map types
 - **Alpha Vignette**: Fade shadows at edges for transparent ground planes
+- **Edge Fade**: Fade a transparent ground out at its rim, with or without baked shadows
+- **Shadow Catcher toggle**: Keep a transparent ground's opacity outside the baked shadow
+- **Reflection Distortion**: Bend the planar reflection with the ground's normal map, like water
 - **Shadow Smoothing**: Optional blur filter for even softer shadows
 - **Render Target Preview**: Debug shadow maps and baked shadow textures
 - **Inherited Features**: All BaseGroundPlugin features (size, position, material, etc.)
@@ -231,8 +234,8 @@ ground.material.opacity = 0.5
 ground.material.transmission = 0.8
 
 // Enable alpha vignette (fades shadow at edges)
-ground.shadowBaker.alphaVignette = true  // Enable fade
-ground.shadowBaker.alphaVignette = false // No fade (default)
+ground.shadowBaker.alphaVignette = true  // Enable fade (default)
+ground.shadowBaker.alphaVignette = false // No fade
 
 // Vignette axis
 ground.shadowBaker.alphaVignetteAxis = 'xy' // Fade on both axes (default)
@@ -241,6 +244,47 @@ ground.shadowBaker.alphaVignetteAxis = 'y'  // Fade only vertically
 ```
 
 Alpha vignette creates a smooth fade at the ground edges, perfect for transparent ground planes that should blend into the background.
+
+### Shadow Catcher
+
+On a transparent or transmissive ground the baked shadow works as a shadow catcher: the parts without a shadow become transparent, so only the shadow shows over the page. Turn it off to keep the material's opacity everywhere. The shadow then only darkens the ground, and the reflections stay visible outside it:
+
+```typescript
+ground.shadowBaker.shadowCatcher = true  // Only the shadow shows (default)
+ground.shadowBaker.shadowCatcher = false // The whole ground keeps its opacity
+```
+
+It applies to the `aoMap` (default) and `map` shadow map modes. In `alphaMap` mode the shadow is the ground's alpha, so that mode is always a shadow catcher.
+
+### Edge Fade
+
+Fade a transparent ground out towards its edges, with or without baked shadows. The start and the end are distances from the centre as a fraction of half the ground's size (1 is the middle of an edge, 1.41 a corner):
+
+```typescript
+ground.material.transparent = true
+ground.material.opacity = 0.9
+
+ground.edgeFade = true
+ground.edgeFadeStart = 0.26 // fully visible inside this
+ground.edgeFadeEnd = 0.76   // fully transparent outside this
+
+// A reflective floor that fades out only at its rim
+ground.shadowBaker.shadowCatcher = false
+ground.shadowBaker.alphaVignette = false
+```
+
+The fade multiplies the shadow catcher's and the vignette's alpha, so the three combine.
+
+### Reflection Distortion
+
+Bend the planar reflection with the ground's normal or bump map, as in three.js `Water`. The reflection is sampled at an offset of the normal's tilt from the plane, scaled by `reflectionDistortion` and by one over the distance to the camera. Both the reflection and its roughness blur move. Use a water normal map for a lake, and animate `normalScale` (or the map's offset) for ripples; `reflectionDistortion` is a uniform, so changing it does not recompile:
+
+```typescript
+ground.groundReflection = true
+ground.material.normalMap = waterNormals // any tangent-space normal map
+ground.material.normalScale.setScalar(0.1)
+ground.reflectionDistortion = 1 // 0 (default): a mirror image
+```
 
 ### Shadow Map Mode
 

@@ -2,30 +2,49 @@ import {defineConfig} from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "Threepipe",
+  title: "threepipe",
+  // the system's setting on a first visit; the choice (the navbar switch, or the examples gallery's) is kept in
+  // localStorage 'vitepress-theme-appearance', which the gallery reads and writes too
+  appearance: true,
   description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
   },
+  // the threepipe logo's icons (website/public, made by npm run brand:icons), under the site's base: `head` links are
+  // not rebased, and a preview built with --base had none
+  transformHead({siteConfig}) {
+    const base = siteConfig.site.base
+    return [
+      ['link', {rel: 'icon', href: base + 'favicon.svg', type: 'image/svg+xml'}],
+      ['link', {rel: 'icon', href: base + 'favicon.ico', sizes: '48x48'}],
+      ['link', {rel: 'icon', href: base + 'favicon-32x32.png', sizes: '32x32', type: 'image/png'}],
+      ['link', {rel: 'icon', href: base + 'favicon-16x16.png', sizes: '16x16', type: 'image/png'}],
+      ['link', {rel: 'apple-touch-icon', href: base + 'apple-touch-icon.png'}],
+      ['link', {rel: 'manifest', href: base + 'site.webmanifest'}],
+    ]
+  },
   themeConfig: {
-    logo: {src: '/logo-filled.png', height: '80px', style: {height: '40px', marginRight: '4px'}},
-    outline: 'deep',
+    logo: '/logo.svg',
+    outline: {level: 'deep', label: 'Outline'},
 
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Examples', link: 'https://threepipe.org/examples' },
-      { text: '3D Editor', link: 'https://editor.threepipe.org/' },
-      { text: 'API Reference', link: 'https://threepipe.org/docs' }
+      { text: 'Docs', link: '/guide/getting-started', activeMatch: '^/(guide|plugin|package|notes)/' },
+      // the examples and the API reference are built beside the site (scripts/build-site.sh): same origin, not the SPA
+      { text: 'Examples', link: '/examples/', target: '_self' },
+      { text: 'API', link: '/docs/', target: '_self' },
+      { text: 'Catalog', link: 'https://cloud.threepipe.org/catalog' },
+      { text: 'Cloud', link: 'https://cloud.threepipe.org/drive' },
+      { text: 'Editor', link: 'https://editor.threepipe.org/' }
     ],
 
     sidebar: [
       {
         text: 'Introduction', collapsed: false,
         items: [
-          {text: 'What is Threepipe?', link: 'guide/introduction'},
+          {text: 'What is threepipe?', link: 'guide/introduction'},
           {text: 'Getting Started', link: 'guide/getting-started'},
-          {text: 'Threepipe Editors', link: 'guide/editors'},
+          {text: 'threepipe Editors', link: 'guide/editors'},
           {text: 'Features', link: 'guide/features'},
           {text: 'Viewer API', link: 'guide/viewer-api'},
           {text: 'Core Plugins', link: 'guide/core-plugins'},

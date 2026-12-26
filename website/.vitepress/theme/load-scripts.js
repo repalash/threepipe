@@ -2,8 +2,13 @@
 // Both pages use the same UMD builds of threepipe and @threepipe/webgi-plugins, as a pair.
 // Each src is loaded once per session, so moving between the two pages does not load a second copy.
 
-const THREEPIPE_URL = 'https://cdn.jsdelivr.net/npm/threepipe@0.6.0/dist/index.js?o=threepipe.org'
-const WEBGI_PLUGINS_URL = 'https://cdn.jsdelivr.net/npm/@threepipe/webgi-plugins@0.7.0/dist/index.js?o=threepipe.org'
+// Paired UMD builds of this branch (source.txt in the folder names the commit): the npm release (0.7.0) predates
+// the SSGI denoiser and AdvancedGroundPlugin's edgeFade / reflectionDistortion, which the homepage uses.
+// TODO: after the next release, load the released packages from jsdelivr instead, pinned to that version
+// (issues/open/website-runtime-to-release-2026-12-26.md).
+const runtime = 'https://files.threepipe.org/a/3e6e7624a3d5ac7b/'
+const THREEPIPE_URL = runtime + 'core/index.js'
+const WEBGI_PLUGINS_URL = runtime + 'webgi/index.js'
 
 const loaded = {}
 
@@ -25,8 +30,22 @@ export function loadScript(src, type) {
     return loaded[src]
 }
 
+// window.threepipe is set after this resolves.
+export function loadThreepipe() {
+    return loadScript(THREEPIPE_URL)
+}
+
 // window.threepipe and window['@threepipe/webgi-plugins'] are set after this resolves.
 export async function loadThreepipeWebgi() {
+    // Fetch the paired bundles in parallel, preserving their execution order.
+    if (!loaded[THREEPIPE_URL]) {
+        const preload = document.createElement('link')
+        preload.rel = 'preload'
+        preload.as = 'script'
+        preload.crossOrigin = 'anonymous'
+        preload.href = WEBGI_PLUGINS_URL
+        document.head.appendChild(preload)
+    }
     await loadScript(THREEPIPE_URL)
     await loadScript(WEBGI_PLUGINS_URL)
 }

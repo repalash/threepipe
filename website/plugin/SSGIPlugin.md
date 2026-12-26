@@ -7,19 +7,23 @@ next:
   text: 'AnisotropyPlugin'
   link: './AnisotropyPlugin'
 
-aside: false
 ---
 
-# SSGIPlugin (Screen Space Global Illumination Plugin)
+<script setup>
+import DocScene from '../.vitepress/theme/components/DocScene.vue'
+</script>
 
-[Example](https://threepipe.org/examples/#ssgi-plugin/) &mdash;
-[API Reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
+# SSGIPlugin
 
-<iframe src="https://threepipe.org/examples/ssgi-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe SSGI Plugin Example"></iframe>
+Slide to compare indirect light and contact shadows. Drag to orbit.
 
-Screen Space Global Illumination (SSGI) Plugin adds realistic indirect lighting to the scene by simulating light bounces and diffuse reflections using screen-space ray-tracing, creating natural ambient lighting that responds to scene geometry and colors.
+<DocScene asset="courtyard" />
 
-The SSGIPlugin implements an advanced screen-space ray-tracing algorithm that traces rays from surface points through the depth buffer to gather indirect illumination from visible surfaces. This creates physically-plausible global illumination effects including color bleeding, soft shadows, and ambient occlusion without the computational cost of traditional ray-tracing or light probes.
+[Open the Sponza example](../examples/#ssgi-plugin/){target="_self"} · [API reference](https://threepipe.org/plugins/webgi-plugins/docs/classes/SSGIPlugin.html)
+
+Watch the underside of the steps and the patch of floor beside the red wall. The lights and shadows stay the same on both sides. SSGI samples the visible scene to estimate how much light bounces onto nearby surfaces and how much the surrounding geometry blocks.
+
+Try one ray while orbiting, then increase the count. More rays reduce sampling noise at a higher cost per frame. Expand **SSGI settings** to copy the values into the example below.
 
 ## Features
 

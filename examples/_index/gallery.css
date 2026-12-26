@@ -1,0 +1,223 @@
+:root {
+    /* light, or .dark on the root: the docs' choice (localStorage vitepress-theme-appearance, see index.html) */
+    color-scheme: light;
+    --background-color: #ffffff;
+    --surface: #f2f2f4;
+    --text-color: #18181b;
+    --strong: #000000;
+    --nav-text: #3c3c43;
+    --sidebar-text: #3c3c43;
+    --muted: #6b6b76;
+    --accent: #995000;
+    --accent-soft: #e6941518;
+    --divider: #0000000f;
+    --kbd: #0000000a;
+    --scrollbar: #c2c2c8;
+    --placeholder: radial-gradient(ellipse at 50% 95%, #eadfd6, #f1eff0 50%, #f6f6f7 89%);
+    --placeholder-icon: #9a9aa3;
+    --tab-activeBackground: #fafafa;
+    --tab-inactiveBackground: var(--surface);
+    --foreground-active: var(--accent);
+    --luminosity-hover: #0000000a;
+    --header: 52px;
+    font: 14px/1.5 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: var(--text-color);
+    background: var(--background-color);
+}
+:root.dark {
+    color-scheme: dark;
+    --background-color: #0e0e10;
+    --surface: #1b1b1f;
+    --text-color: #f6f6f7;
+    --strong: #ffffff;
+    --nav-text: #c7c7cd;
+    --sidebar-text: #c2c2c9;
+    --muted: #a5a5ae;
+    --accent: #ffb940;
+    --accent-soft: #ffb94016;
+    --divider: #ffffff0b;
+    --kbd: #ffffff0a;
+    --scrollbar: #404047;
+    --placeholder: radial-gradient(ellipse at 50% 95%, #534338, #201e1f 50%, #111113 89%);
+    --placeholder-icon: #85858f;
+    --tab-activeBackground: #131315;
+    --luminosity-hover: #ffffff0e;
+}
+body { margin: 0 }
+[hidden] { display: none !important }
+:where(#browser,.play-heading,.codefiles,#floating-actions) * { box-sizing: border-box }
+:where(#browser,.play-heading,.codefiles,#floating-actions) :is(a,button,input) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-decoration: none;
+}
+:where(#browser,.play-heading,.codefiles,#floating-actions) :is(a,button,input):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+:where(#browser,.play-heading,.codefiles-actions,#floating-actions) svg:not(.github-icon) {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+    fill: none;
+    flex: none;
+}
+#browser {
+    display: grid;
+    grid-template-columns: 218px minmax(0,1fr);
+    grid-template-rows: var(--header) minmax(0,1fr);
+    height: 100vh;
+    height: 100dvh;
+}
+header, nav, header a, .search, .play-heading, .example-actions { display: flex; align-items: center }
+header {
+    grid-column: 1/-1;
+    padding: 0 24px;
+    gap: 22px;
+    box-shadow: inset 0 -1px var(--divider);
+    color: var(--nav-text);
+}
+.brand { gap: 8px; color: var(--strong); font-size: 18px; font-weight: 700; letter-spacing: -.05em; margin-right: 18px }
+nav { gap: 26px; height: 100% }
+nav a { height: 100% }
+nav a:hover, .github:hover, .theme:hover { color: var(--strong) }
+nav [aria-current] { color: var(--accent); box-shadow: inset 0 -2px }
+.search { gap: 7px; background: var(--surface); padding: 6px 8px; border-radius: 7px; margin-left: auto; color: var(--muted) }
+.search input { width: 145px; font-size: 13px; cursor: text; color: var(--strong); min-width: 0 }
+.search input::placeholder { color: var(--muted) }
+.search:focus-within { outline: 1px solid var(--accent) }
+.search input:focus-visible { outline: none }
+.search kbd { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--kbd) }
+.github { fill: currentColor }
+@media (pointer: coarse) { .github, .theme { display: grid; place-items: center; min-width: 40px; min-height: 40px } }
+.theme { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 -6px; border-radius: 6px }
+.theme:hover { background: var(--luminosity-hover) }
+
+.sidebar, #gallery { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent }
+.sidebar { padding: 20px 12px 20px 14px; color: var(--sidebar-text) }
+#filters button, .docs-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    border-radius: 7px;
+    text-align: left;
+    padding: 8px 10px;
+}
+#filters button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft) }
+#filters button:hover, .docs-link:hover { background: var(--luminosity-hover) }
+#filters h2 { margin: 24px 10px 6px; font-size: 12px; color: var(--muted); font-weight: 500 }
+.docs-link { font-size: 13px; color: var(--muted); margin-top: 16px }
+#gallery { padding: 20px 24px 40px 18px }
+#results { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px 18px }
+.example { position: relative; min-width: 0; border-radius: 9px }
+.example > a:first-child { display: block; border-radius: inherit }
+.preview {
+    position: relative;
+    aspect-ratio: 1.71;
+    background: var(--placeholder);
+    overflow: hidden;
+    border-radius: inherit;
+    display: grid;
+    place-items: center;
+    color: var(--placeholder-icon);
+}
+.preview svg { position: absolute }
+.preview img, .preview video { width: 100%; height: 100%; object-fit: cover; position: absolute; transition: transform .45s ease }
+.search kbd { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums }
+.preview img:not([src]) { visibility: hidden }
+.preview:after {
+    content: 'Open example ↗';
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    background: #101014d9;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 7px;
+    opacity: 0;
+    font-size: 12px;
+    transform: translateY(5px);
+    transition: .18s ease;
+}
+.example:is(:hover,:focus-within) .preview:after { transform: none; opacity: 1 }
+.example:is(:hover,:focus-within) img { transform: scale(1.055) }
+.example:is(:hover,:focus-within) strong { color: var(--accent) }
+.example strong { display: block; margin: 10px 38px 2px 1px; font-size: 16px; line-height: 1.3; letter-spacing: -.025em; font-weight: 600 }
+.example small { display: block; margin: 0 38px 0 1px; font-size: 13px; color: var(--muted) }
+.example-actions { position: absolute; right: 0; bottom: 11px; color: var(--muted) }
+.example-actions button, .play-heading :is(button,a) { display: grid; place-items: center; height: 34px; width: 34px; border-radius: 6px }
+.example-actions button:hover, .play-heading :is(button,a):hover { background: var(--luminosity-hover); color: var(--accent) }
+.example-actions button[aria-pressed=true] svg { fill: var(--accent); color: var(--accent) }
+.credit { position: absolute; top: 9px; left: 9px; background: #111c; color: #f6f6f7; padding: 3px 6px; border-radius: 5px; font-size: 11px; max-width: 80%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.credit:hover { text-decoration: underline }
+#results .custom strong { margin-right: 62px }
+#empty { margin-top: 28px; color: var(--muted) }
+#empty button { color: var(--accent) }
+
+#playground { display: flex; height: 100vh; height: 100dvh }
+.play-heading { flex: none; gap: 7px; padding: 8px 10px; background: var(--surface) }
+.play-heading strong { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.play-heading button, #standalone { flex: none; color: var(--muted) }
+.codebar { width: clamp(380px,34%,640px); min-width: 0; background: var(--tab-activeBackground) }
+.codebox { position: relative; flex: 1; min-height: 0; overflow: hidden }
+.codefiles-tabs { scrollbar-width: thin; height: var(--tab-height) }
+.codefiles-actions .codefiles-action { color: var(--accent) }
+.codefile-selected { box-shadow: inset 0 -2px var(--accent) }
+.codefile-selected .codefile-name { color: var(--accent) }
+#editor-status { padding: 14px 18px; color: var(--muted) }
+.iframe-container { position: relative; min-width: 0 }
+iframe { display: block; border: 0; width: 100%; height: 100% }
+.panes-separator { flex: none; z-index: 1; touch-action: none }
+.panes-separator:is(:hover,.pane-sep-dragging) .panes-separator-line { background: var(--accent); width: 2px }
+#floating-actions { position: absolute; left: 12px; top: 12px; display: none; gap: 5px }
+#floating-actions button { padding: 6px 10px; color: white; background: #161618dd; border-radius: 6px }
+.focus .codebar, .focus .panes-separator { display: none }
+.focus .right-pane { width: 100% !important; margin: 0 }
+.focus #floating-actions { display: flex }
+.roughness-value { background: #ffb9401a; color: var(--accent) !important; cursor: ew-resize; border-radius: 3px }
+@media (min-width: 1750px) {
+    #results { grid-template-columns: repeat(4,minmax(0,1fr)) }
+}
+@media (max-width: 1050px) {
+    #results { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    #browser { grid-template-columns: 190px minmax(0,1fr) }
+    nav { gap: 16px }
+    .brand { margin-right: 0 }
+}
+@media (max-width: 800px) {
+    #browser { display: flex; flex-direction: column }
+    header { padding: 0 12px; gap: 12px; min-height: var(--header) }
+    .brand { font-size: 0; gap: 0 }
+    nav { font-size: 13px; gap: 12px; height: var(--header) }
+    nav a:nth-child(n+5), .github, .search kbd { display: none }
+    .search { min-width: 32px; padding: 7px; gap: 0 }
+    .search input { width: 100px; margin-left: 6px }
+    .sidebar { padding: 9px 12px; flex: none; white-space: nowrap; scrollbar-width: none }
+    .sidebar, #filters { display: flex; gap: 4px }
+    #filters button, .docs-link { width: auto; padding: 7px 10px; font-size: 13px; margin: 0 }
+    #filters h2 { display: none }
+    #gallery { padding: 4px 14px 30px }
+    #playground { flex-direction: column-reverse }
+    .codebar, .right-pane { width: 100% !important; margin: 0; height: 50% }
+    .focus .right-pane { height: 100% }
+    .panes-separator { display: none }
+}
+@media (max-width: 520px) {
+    #results { grid-template-columns: 1fr }
+    .search { position: relative }
+    .search input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0 }
+    .search:focus-within { flex: 1; gap: 8px }
+    .search:focus-within input { position: static; opacity: 1 }
+    header:focus-within:has(.search:focus-within) nav { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+    .preview:after, .preview img { transition: none }
+    .example:is(:hover,:focus-within) img { transform: none }
+}

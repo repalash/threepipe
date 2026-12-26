@@ -10,21 +10,11 @@
     --vp-c-blue-1: #1382fb;
     --vp-c-blue-2: #0062FC;
     --vp-c-blue-3: #1a67f8;
-    --vp-c-blue-soft: rgba(236, 99, 10, 0.14);
-
-    --vp-c-brand-1: var(--vp-c-blue-1);
-    --vp-c-brand-2: var(--vp-c-blue-2);
-    --vp-c-brand-3: var(--vp-c-blue-3);
-    --vp-c-brand-soft: var(--vp-c-blue-soft);
 
     --vp-c-tip-1: var(--vp-c-green-1);
     --vp-c-tip-2: var(--vp-c-green-2);
     --vp-c-tip-3: var(--vp-c-green-3);
     --vp-c-tip-soft: var(--vp-c-green-soft);
-
-    --vp-home-hero-name-color: transparent;
-    --vp-home-hero-name-background: -webkit-linear-gradient(120deg, var(--vp-c-blue-1), var(--vp-c-blue-0));
-
 }
 
 .vp-doc a{
@@ -48,134 +38,17 @@
  * -------------------------------------------------------------------------- */
 
 :root {
-    --vp-c-bg: #E7EFF8;
-    --vp-c-bg-alt: #dae1ea;
-    --vp-c-bg-elv: #E7EFF8;
-    --vp-c-bg-soft: #d8e3ef;
+    --vp-c-bg: #ffffff;
+    --vp-c-bg-alt: #fafafa;
+    --vp-c-bg-elv: #ffffff;
+    --vp-c-bg-soft: #f5f5f6;
 }
 
 .dark {
-    --vp-c-bg: #1B1B1F;
-    --vp-c-bg-alt: #22272f;
-    --vp-c-bg-elv: #1B1B1F;
-    --vp-c-bg-soft: #282a2f;
-}
-
-.VPHomeFeatures > .container::before{
-    content: 'Links';
-    font-size: 1.5rem;
-    font-weight: 600;
-    position: absolute;
-    top: -35px;
-    padding-left: 5px;
-}
-
-/* homepage canvas stuff */
-.canvas-container{
-    width: 100vw;
-    height: 65vh;
-    transform: translateX(-50%);
-    left: 50%;
-    position: absolute;
-}
-
-.VPNav{
-    background-color: var(--vp-c-bg);
-}
-
-.dark .name.clip{
-    color: white;
-    background-clip: unset;
-    -webkit-background-clip: unset;
-    background: unset;
-    -webkit-text-fill-color: unset;
-}
-
-.dark .heading .text{
-    color: #c6c6c6;
-}
-
-@media (min-width: 960px) {
-    .VPHomeHero .container {
-        height: 50vh;
-    }
-
-    .canvas-container{
-        width: 60vw;
-        transform: translateX(calc(-100% + 32px));
-        left: 100%;
-        max-width: 1000px;
-        /*height: 60vh;*/
-    }
-    .VPHomeHero .main > .actions{
-        max-width: 55%;
-        gap: 0px;
-        padding-top: 14px;
-    }
-
-}
-.VPHomeHero .main > .actions{
-    padding-top: 14px;
-}
-
-@media (max-width: 640px) {
-    .VPHomeFeatures{
-        margin-top: 30px;
-    }
-}
-
-.VPHomeHero .main > .heading > .text{
-    text-shadow: 1px 2px 4px rgba(100,100,100,0.4);
-}
-
-.VPHomeHero .main > .heading > .text{
-    display: block;
-    font-size: 30px;
-}
-.VPHomeHero .main > .tagline{
-    display: none;
-    font-weight: 300;
-}
-
-@media (min-width: 960px) {
-    .VPHomeHero .main > .heading > .text{
-        display: none;
-    }
-    .VPHomeHero .main > .tagline{
-        display: block;
-    }
-}
-
-.VPHomeHero .image-container {
-    position: relative;
-    min-height: 50vh;
-}
-
-.VPHomeHero .main {
-    pointer-events: none;
-}
-.VPHomeHero .main > .heading, .VPHomeHero .main > .tagline, .VPHomeHero .main > .actions {
-    pointer-events: auto;
-}
-.VPHomeHero .main > .tagline{
-    width: max-content;
-}
-.VPHomeHero .main > .actions .VPButton{
-    border-radius: 8px;
-}
-
-.canvas-container canvas {
-    width: 100%;
-    height: 100%;
-    max-width: 2048px;
-    max-height: 2048px;
-}
-
-.canvas-container {
-    /*top: -64px;*/
-    /*left: 0;*/
-    /*width: 100%;*/
-    /*height: calc(100% + 128px);*/
+    --vp-c-bg: #0e0e10;
+    --vp-c-bg-alt: #111113;
+    --vp-c-bg-elv: #0e0e10;
+    --vp-c-bg-soft: #1a1a1e;
 }
 
 /*model switch tabs*/
@@ -392,9 +265,11 @@
     gap: 10px;
 }
 .webgi-plugins-page .r-section {
-    min-height: 500px;
+    scroll-margin-top: calc(var(--vp-nav-height) + 12px);
 }
-@media (min-width: 960px) {
+/* Two columns from 1280 px: below, beside the sidebar the tutorial was a narrow column of wrapped words (a landscape
+   tablet). There the viewer sits on top, sticky under the nav bar, as on phones */
+@media (min-width: 1280px) {
     /* the viewer runs from the nav bar to the screen bottom and to the right screen edge, as the sidebar does on the left */
     .webgi-plugins-page .VPContent.has-sidebar {
         padding-right: 0;
@@ -410,33 +285,19 @@
         margin-top: -48px; /* top padding of .VPDoc */
     }
 }
-@media (min-width: 960px) and (max-width: 1279px) {
-    /* VitePress shows its local nav (48px with the border) under the nav bar in this range */
-    .webgi-split-right {
-        top: calc(var(--vp-nav-height) + 48px);
-    }
-    .webgi-showcase {
-        height: calc(100vh - var(--vp-nav-height) - 48px);
-    }
-    /* the viewer is narrow here: models on the left, so that they do not overlap the ground and dark mode buttons */
-    .webgi-showcase .model-tabs {
-        left: 16px;
-        transform: none;
-    }
-}
-@media (max-width: 959px) {
+@media (max-width: 1279px) {
     .webgi-split {
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
     }
-    /* viewer first, edge to edge; it sticks under the local nav bar (48px + border) */
+    /* Keep the viewer under the single sticky header. */
     .webgi-split-right {
         order: -1;
-        top: 49px;
+        top: var(--vp-nav-height);
         margin: -32px -24px 0; /* padding of .VPDoc */
     }
     .webgi-showcase {
-        height: 50vh;
+        height: clamp(240px, 40svh, 420px);
     }
     .webgi-showcase .effect-bar {
         top: 10px;
@@ -455,9 +316,14 @@
         min-height: 100px;
     }
 }
-@media (min-width: 768px) and (max-width: 959px) {
+@media (min-width: 768px) and (max-width: 1279px) {
     .webgi-split-right {
         margin: -48px -32px 0; /* padding of .VPDoc */
+    }
+}
+@media (min-width: 960px) and (max-width: 1279px) {
+    .webgi-showcase {
+        height: clamp(300px, 46svh, 520px);
     }
 }
 
