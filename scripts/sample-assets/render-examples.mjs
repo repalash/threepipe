@@ -84,11 +84,13 @@ const {values: args} = parseArgs({options: {
     crf: {type: 'string', default: '20'},
     'no-uses': {type: 'boolean', default: false}, // no catalog lookup for the uses links
     'no-render': {type: 'boolean', default: false}, // only catalog.json again from the folders (no browser)
-    rows: {type: 'string', default: 'all'}, // catalog.json's rows: all, released (on threepipe.org now) or unreleased
+    list: {type: 'string', default: 'all'}, // repo (examples/), showcase (lists/examples-showcase.json) or all
+    rows: {type: 'string', default: 'all'}, // catalog.json's rows: all, released (on threepipe.org now), unreleased, or only (the --only ones)
     'catalog-api': {type: 'string', default: 'https://cloud.threepipe.org'},
 }})
 const ROOT = path.resolve(import.meta.dirname, '../..')
-const LIST = path.join(import.meta.dirname, 'lists/examples.json')
+// the examples in the repo (examples-list.mjs) and the showcases, which live only in the catalog (add-example.mjs)
+const LISTS = {repo: 'lists/examples.json', showcase: 'lists/examples-showcase.json'}
 const VIEWPORT = [800, 450], SCALE = parseFloat(args.scale), STILL_WIDTH = VIEWPORT[0] * SCALE
 const THUMBS = [512, 1024]
 const fps = parseInt(args.fps), substeps = Math.max(1, parseInt(args.substeps))
@@ -358,7 +360,7 @@ const assetUrls = (list, pageUrl) => [...new Set(list.filter(u => /^https?:/.tes
 
 /** Renders one example; returns its marker */
 async function render(entry, dir, recipe) {
-    const pageUrl = (args.base ? `${args.base}/examples/${entry.folder}/` : entry.broken ? `${args.unreleased}/examples/${entry.folder}/` : entry.url) + (recipe.query ?? '')
+    const pageUrl = (args.base && entry.folder ? `${args.base}/examples/${entry.folder}/` : entry.broken ? `${args.unreleased}/examples/${entry.folder}/` : entry.url) + (recipe.query ?? '')
     requests = []
     pageErrors = []
     const [w, h] = recipe.viewport ?? VIEWPORT
@@ -431,14 +433,18 @@ async function render(entry, dir, recipe) {
     }
     const marker = {at: new Date().toISOString(), page: pageUrl, renderer, ready: readyBy, seconds: Math.round(loadedBy), sizes, fps,
         frames: frameCount, still: [still.width, still.height], video_aspect: frameCount ? still.height / still.width : undefined,
-        frame: await frameable(entry.url), recipe: fs.existsSync(recipePath(entry.folder)) ? 'capture.json' : 'default',
+        frame: await frameable(entry.url), recipe: Object.keys(recipeFor(entry)).length ? 'capture.json' : 'default',
         assets: assetUrls(requests, pageUrl), errors: pageErrors.slice(0, 20)}
     await page.goto('about:blank').catch(() => {}) // the next one starts clean (and this one stops playing)
     return marker
 }
 
 const recipePath = folder => path.join(ROOT, 'examples', folder, 'capture.json')
-const recipeOf = folder => fs.existsSync(recipePath(folder)) ? JSON.parse(fs.readFileSync(recipePath(folder), 'utf8')) : {}
+const recipeOf = folder => folder && fs.existsSync(recipePath(folder)) ? JSON.parse(fs.readFileSync(recipePath(folder), 'utf8')) : {}
+/** An example's recipe: a showcase's in its list entry (its folder's capture.json when it was added), else examples/<folder>/capture.json */
+const recipeFor = entry => entry.capture ?? recipeOf(entry.folder)
+/** An example's id for --only and the logs: its folder in examples/, or a showcase's slug */
+const idOf = entry => entry.folder ?? entry.slug
 
 // ---- the uses links: the catalog's assets the page loaded, by URL ----
 /** The catalog's assets by URL (their url and main files): its listed assets, read from the catalog API once a week and kept in <out> */
@@ -491,8 +497,8 @@ function assetOf(url, index, byName) {
 // ---- the rows ----
 /** A row of catalog.json (build-catalog's shape: JSON text columns, the files in metadata.files) for an example */
 function rowOf(entry) {
-    const {folder, broken, wip, metadata, authors, tags, ...rest} = entry
-    const recipe = recipeOf(folder)
+    const {broken, wip, metadata, authors, tags, ...rest} = entry
+    const recipe = recipeFor(entry)
     const allTags = [...new Set([...tags, ...recipe.tags ?? [], ...aiTags(authors)])].sort()
     return {
         kind: 'page', source: rest.source, name: rest.name, label: rest.label, license: rest.license, source_url: rest.source_url, url: rest.url,
@@ -505,14 +511,16 @@ function rowOf(entry) {
 }
 
 // ---- the run ----
-const list = JSON.parse(fs.readFileSync(LIST, 'utf8'))
+const entries = Object.entries(LISTS).filter(([k]) => args.list === 'all' || args.list === k)
+    .flatMap(([, file]) => fs.existsSync(path.join(import.meta.dirname, file)) ? JSON.parse(fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')).assets : [])
+const list = {assets: entries}
 const only = args.only?.split(',').map(s => s.trim().replace(/^example-/, ''))
 const catalogPath = path.join(args.out, 'catalog.json')
 fs.mkdirSync(args.out, {recursive: true})
 const rows = list.assets.map(rowOf)
 const failed = []
 let done = 0, softwareStop = false
-const todo = args['no-render'] ? [] : list.assets.filter(e => (!only || only.includes(e.folder)) && (args.force || !fs.existsSync(path.join(args.out, `p/samples/${e.source}/${e.name}`, DONE))))
+const todo = args['no-render'] ? [] : list.assets.filter(e => (!only || only.includes(idOf(e))) && (args.force || !fs.existsSync(path.join(args.out, `p/samples/${e.source}/${e.name}`, DONE))))
 if (todo.length) await openBrowser()
 for (const entry of todo) {
     const dir = path.join(args.out, `p/samples/${entry.source}/${entry.name}`)
@@ -521,24 +529,24 @@ for (const entry of todo) {
     const start = Date.now()
     for (let attempt = 1; ; attempt++) {
         try {
-            const marker = await render(entry, dir, recipeOf(entry.folder))
+            const marker = await render(entry, dir, recipeFor(entry))
             // what an earlier render made that this one didn't (a video, when this one has none)
             for (const f of fs.readdirSync(dir)) if (/^video-\d+\.mp4$/.test(f) && !marker.frames) fs.rmSync(path.join(dir, f))
             fs.writeFileSync(path.join(dir, DONE), JSON.stringify(marker, null, 1))
             done++
-            console.log(`${entry.folder}: ${((Date.now() - start) / 1000).toFixed(0)} s, ready ${marker.ready} in ${marker.seconds} s, ${marker.frames} frames, ${marker.assets.length} assets${marker.errors.length ? `, ${marker.errors.length} errors` : ''}${attempt > 1 ? ` (attempt ${attempt})` : ''}`)
+            console.log(`${idOf(entry)}: ${((Date.now() - start) / 1000).toFixed(0)} s, ready ${marker.ready} in ${marker.seconds} s, ${marker.frames} frames, ${marker.assets.length} assets${marker.errors.length ? `, ${marker.errors.length} errors` : ''}${attempt > 1 ? ` (attempt ${attempt})` : ''}`)
             break
         } catch (e) {
             const gone = /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
             // the last page's about:blank landing late: once more
             if (/interrupted by another navigation/.test(String(e?.message)) && attempt < 2) continue
             if (gone && attempt < 2) {
-                console.log(`  ${entry.folder}: the browser closed, opening it again`)
+                console.log(`  ${idOf(entry)}: the browser closed, opening it again`)
                 await openBrowser()
                 continue
             }
-            failed.push(`${entry.folder}: ${String(e.message ?? e).split('\n')[0].slice(0, 200)}`)
-            console.log(`${entry.folder}: FAILED ${String(e.message ?? e).split('\n')[0].slice(0, 240)}`)
+            failed.push(`${idOf(entry)}: ${String(e.message ?? e).split('\n')[0].slice(0, 200)}`)
+            console.log(`${idOf(entry)}: FAILED ${String(e.message ?? e).split('\n')[0].slice(0, 240)}`)
             if (e.software) softwareStop = true
             else await openBrowser().catch(err => console.log(`  could not open a new browser: ${String(err.message ?? err).slice(0, 120)}`))
             break
@@ -580,9 +588,12 @@ for (const row of rows) {
     }
     for (const to of [...uses].sort()) links.push({from_asset: `${row.source}/${row.name}`, relation: 'uses', to_asset: to})
 }
-// --rows released: only the examples threepipe.org has (an insert checks each page's URL): the others wait for the release
-const notReleased = new Set(list.assets.filter(a => a.broken).map(a => `${a.source}/${a.name}`))
-const written = args.rows === 'released' ? rows.filter(r => !notReleased.has(`${r.source}/${r.name}`)) : args.rows === 'unreleased' ? rows.filter(r => notReleased.has(`${r.source}/${r.name}`)) : rows
+// a list entry's own links (a fork: derived_from the example it was forked from)
+for (const e of list.assets) for (const [relation, to] of e.relations ?? []) links.push({from_asset: `${e.source}/${e.name}`, relation, to_asset: to})
+// --rows released: only the examples threepipe.org has (an insert checks each page's URL): the others wait for the release.
+// --rows only: the --only ones (add-example writes one row)
+const keep = e => args.rows === 'released' ? !e.broken : args.rows === 'unreleased' ? !!e.broken : args.rows === 'only' ? !!only?.includes(idOf(e)) : true
+const written = rows.filter((_, i) => keep(list.assets[i]))
 const writtenKeys = new Set(written.map(r => `${r.source}/${r.name}`))
 fs.writeFileSync(catalogPath, JSON.stringify({rows: written, links: links.filter(l => writtenKeys.has(l.from_asset)), failed: []}, null, 2))
 if (written.length !== rows.length) console.log(`catalog.json: ${written.length} rows (--rows ${args.rows})`)

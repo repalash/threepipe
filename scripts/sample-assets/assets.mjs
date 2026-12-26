@@ -10,6 +10,8 @@ const COMMANDS = {
     'render': ['render-catalog.mjs', 'render each row\'s previews (stills, turntable videos), on a browser with a real GPU'],
     'examples-list': ['examples-list.mjs', 'list the threepipe examples as page rows (lists/examples.json), and check their pages on threepipe.org'],
     'render-examples': ['render-examples.mjs', 'render each example\'s still and video from its capture recipe, and write its row (catalog.json)'],
+    'add-example': ['add-example.mjs', 'publish a showcase example (a folder) to the catalog: its a/ folder, its list entry, its previews and its row'],
+    'fork-example': ['fork-example.mjs', 'copy an example (a showcase of the catalog, or one of the repo) to a folder to edit, for add-example'],
     'examples-sheet': ['examples-sheet.mjs', 'a contact sheet of the examples\' previews (stills, video frames, what each render found), to look at'],
     'render-hdris': ['render-hdris.mjs', 'render environment previews as Poly Haven\'s look (panorama, four spheres), on a GPU browser'],
     'hdri-views': ['hdri-views.mjs', 'flat views of an HDRI from its pixels (panorama band, tiny planet, sky with the sun), no GPU'],

@@ -183,6 +183,26 @@ history. Its own script makes the rows (the list has `builder`, so `assets -- ca
    `assets -- insert --out <out> --remote --apply`. The examples not released yet go in after the release
    (`examples-list` again, then `--rows all`).
 
+### Showcase examples (`lists/examples-showcase.json`: `add-example`, `fork-example`)
+
+The examples that matter for threepipe's own code stay in `examples/` and run from the repo. The showcases live only in
+the catalog: a page row whose code is an a/ folder, pinned to a released threepipe. Staff, and agents with a staff key
+(`TP_CLOUD_KEY` in `~/.config/threepipe-cloud/.env`, from an access link: /account → Apps & keys), add them with two
+commands:
+
+- `npm run assets -- fork-example <catalog key or repo example folder> <dir>` copies an example to edit: a showcase's a/
+  folder as it is, or a repo example made to run on its own (its TypeScript as JavaScript, the repo's builds in the
+  import map as the latest release on jsDelivr, the shared `examples-utils` files it uses next to it). `fork.json` says
+  what it came from.
+- `npm run assets -- add-example <dir> --name <slug> --label "<label>" --category <category> [--tags a,b] [--license <SPDX>]
+  [--author "<name>"] [--source <slug>] [--fork-of <key>] [--no-render] [--no-insert]` checks the folder (an
+  `index.html`; every threepipe import an exact version npm has; nothing outside the folder: it says what to fix and
+  changes nothing), uploads it as an a/ folder, adds or updates its entry in `lists/examples-showcase.json` (commit it:
+  the row `threepipe/example-<slug>`, tags `example`, `showcase` and the category, `derived_from` the `--fork-of` row or
+  fork.json's), renders its previews (the GPU browser, one client; a `capture.json` in the folder is its recipe), uploads
+  them and writes the row. The same `--name` again updates it: a new a/ folder, the row pointing at it.
+  `--no-render`: no previews yet; `--no-insert`: only the insert's checks.
+
 ### Microsoft Rocketbox (`npm run assets -- rocketbox`, `rocketbox/`)
 
 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, archived in 2022): its 115 avatars and 25

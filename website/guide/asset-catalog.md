@@ -468,6 +468,14 @@ tags and parts at once, checked: http(s) URLs, an SPDX licence, author objects, 
 through the API above. A write may set `owner` (a user id; empty for the assets threepipe curates); later, users add their
 own, with status `pending` until reviewed.
 
+**Examples** are pages too: the ones in the repo's `examples/` folder (`threepipe/example-<folder>`, tag `example`), and
+showcases that live only in the catalog, their code in an a/ folder pinned to a released threepipe (tag `showcase`).
+Staff, and an agent with a staff member's key (made from an access link, /account → Apps & keys), fork one and publish
+it with two commands: `npm run assets -- fork-example <key or repo example> <dir>` copies it to edit, and
+`npm run assets -- add-example <dir> --name <slug> --label "…" --category "…"` checks that its threepipe imports are a
+released version, uploads it, renders its still and video and writes its row (`derived_from` the example it was forked
+from). The same name again updates it. The README of `scripts/sample-assets` has the options.
+
 The tables are defined in
 [`services/cloud/teenybase.ts`](https://github.com/repalash/threepipe/blob/master/services/cloud/teenybase.ts):
 `threepipe_assets` (one row per asset), `threepipe_asset_files`, `threepipe_asset_tags` (one row per tag, so a tag
