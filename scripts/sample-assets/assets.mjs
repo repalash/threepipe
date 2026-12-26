@@ -17,6 +17,7 @@ const COMMANDS = {
     'rocketbox-check': ['rocketbox/check-rocketbox.mjs', 'load the Rocketbox files in Node and check them (skins, LODs, clips on every avatar)'],
     'game-assets-archive': ['page-assets/archive-lists.mjs', 'Palash\'s game asset archive (p/game-assets-archive-2026-12-25) as lists: its 3D rows, its images and files, its page; then page-assets'],
     'share-lists': ['page-assets/share-lists.mjs', 'Palash\'s cottage and river-port share folders (s/…) as lists: their pages, images, textures and files, linked where they are'],
+    'simready': ['simready/simready-list.mjs', 'NVIDIA SimReady Assets (Hugging Face, CC BY 4.0) as lists/simready.json: a row per asset, its root USD linked, NVIDIA\'s render its cover'],
     'stage-exports': ['page-assets/stage-exports.mjs', 'stage the code-built models\' GLB exports (export-peaks, export-soma) as a/ folders, their URLs in exports.json'],
     'previews-from-catalog': ['previews-from-catalog.mjs', 'fetch the previews the catalog has of a rebuild\'s rows into its folders (a rebuild made where their render isn\'t)'],
     'upload': ['upload-folders.mjs', 'upload a build\'s copied files (a/ folders) and previews (p/samples/) to threepipe cloud'],

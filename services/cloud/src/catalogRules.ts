@@ -115,6 +115,7 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'cgbookcase': {label: 'cgbookcase', url: 'https://www.cgbookcase.com'},
     'sharetextures': {label: 'ShareTextures', url: 'https://www.sharetextures.com'},
     'texturecan': {label: 'TextureCan', url: 'https://www.texturecan.com'},
+    'nvidia': {label: 'NVIDIA', url: 'https://huggingface.co/nvidia'},
 }
 export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
 

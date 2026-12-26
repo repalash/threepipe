@@ -1471,6 +1471,8 @@ async function* lists() {
                     files: [{default: true, format: a.format ?? extensionOf(a.url), url: a.url, ...a.size ? {size: a.size} : {}}, ...a.alt_files ?? []],
                     extra: {...a.metadata ?? {}, ...a.license_note ? {license_note: a.license_note} : {}},
                     ...a.thumb ? {remoteImages: [{url: a.thumb, label: 'cover'}]} : {},
+                    // `cover`: the source's own picture of it (NVIDIA's SimReady render), our thumbnails made from it
+                    ...a.cover ? {images: [{file: await download(a.cover, path.join(dir, 'cover', path.basename(new URL(a.cover).pathname))), label: 'cover'}], sourceThumb: true} : {},
                 }
                 continue
             }
@@ -2174,6 +2176,8 @@ for (const [group, list] of Object.entries(groups)) {
                 const row = linkedRow(m, {...fields, files: m.files, extra: Array.isArray(extra) ? extra : {...extra, ...markers}})
                 // counted on the render page (a model, from what it loads)
                 if (m.unread) row.measure = m.kind === 'model'
+                // the source's cover: our thumbnails of it (thumb-512, thumb-1024; a render later writes over them)
+                if (sourceThumb && images[0]) row.thumb_url = await sourceThumbnail(images[0].file, row.previews)
                 rows.push(row)
                 continue
             }
