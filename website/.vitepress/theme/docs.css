@@ -59,8 +59,8 @@
 .vp-doc .create-project .blocks div[class*="language-"] {border-radius:8px}
 .vp-doc .create-project pre {padding-block:13px}
 /* a prompt to copy: wrapped, read whole on a phone (the copy button copies the text as written) */
-.vp-doc .agent-prompt pre {white-space:pre-wrap;overflow-wrap:anywhere}
-.vp-doc .agent-prompt code {display:block;width:auto}
+.vp-doc .agent-prompt [class*='language-'] :is(pre,code) {white-space:pre-wrap;overflow-wrap:anywhere}
+.vp-doc .agent-prompt [class*='language-'] code {width:auto}
 @media (min-width:960px) {
     .vp-doc .create-project {position:relative}
     .vp-doc .create-project .tabs {position:absolute;bottom:100%;right:0;margin-bottom:12px}
