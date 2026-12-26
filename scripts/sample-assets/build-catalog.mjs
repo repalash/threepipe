@@ -1337,7 +1337,8 @@ async function download(url, dest, headers = undefined) {
     if (fs.existsSync(dest)) return dest
     fs.mkdirSync(path.dirname(dest), {recursive: true})
     // a host that stalls (TextureCan sends at ~30 KB/s) fails after 15 minutes instead of holding the build
-    const response = await fetch(url, {...headers ? {headers} : {}, signal: AbortSignal.timeout(15 * 60_000)})
+    // asked again on a failed connection, a 429 or a 5xx (fetchRetry): a long run of downloads meets a few
+    const response = await fetchRetry(url, {...headers ? {headers} : {}, signal: AbortSignal.timeout(15 * 60_000)})
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
     fs.writeFileSync(dest + '.part', Buffer.from(await response.arrayBuffer()))
     fs.renameSync(dest + '.part', dest)

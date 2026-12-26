@@ -9,7 +9,7 @@
 // USDs), com.nvidia.simready.packaging.json (its id, licence and hashes) and .metadata/com.nvidia.simready.packaging.bom.json
 // (every file with its size: the physics payloads, MDL materials, textures, thumbnails), cached in --cache. Nothing else
 // is downloaded here; the build fetches each cover (simready_usd/.thumbs/256x256/<root>.png, 1024 px square) for our
-// thumbnails. Hugging Face asks scripts to go easy: four requests at a time, with a plain user agent.
+// thumbnails. Hugging Face asks scripts to go easy: two requests at a time, with a plain user agent, waiting out a 429.
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
@@ -30,8 +30,10 @@ async function get(url, {json = true} = {}) {
         const r = await fetch(url, {headers: UA}).catch(e => ({ok: false, status: e.cause?.code ?? 'network'}))
         if (r.ok) return json ? r.json() : r
         if (r.status === 404) return undefined
-        if (i >= 5) throw new Error(`${url}: ${r.status}`)
-        await new Promise(res => setTimeout(res, 2000 * 2 ** i))
+        if (i >= 10) throw new Error(`${url}: ${r.status}`)
+        // too many requests: as long as Hugging Face asks (Retry-After), else a minute
+        const wait = r.status === 429 ? (parseInt(r.headers?.get('retry-after') ?? '') || 60) * 1000 : 2000 * 2 ** Math.min(i, 5)
+        await new Promise(res => setTimeout(res, wait))
     }
 }
 /** a cached JSON file of an asset's package */
@@ -79,7 +81,7 @@ const PHYSICS = {PhysX: 'physx', MuJoCo: 'mujoco', Newton: 'newton'}
 const all = await folders()
 const list = args.limit ? all.slice(0, parseInt(args.limit)) : all
 let done = 0
-const rows = (await pool(list, 4, async folder => {
+const rows = (await pool(list, 2, async folder => {
     const [roots, pkg, bom] = [await packageJson(folder, '.metadata/com.nvidia.simready.root_usds.json'),
         await packageJson(folder, 'com.nvidia.simready.packaging.json'), await packageJson(folder, '.metadata/com.nvidia.simready.packaging.bom.json')]
     if (++done % 200 === 0) console.log(`  ${done} of ${list.length}`)
