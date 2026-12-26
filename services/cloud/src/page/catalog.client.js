@@ -150,6 +150,29 @@ async function api(path, params) {
     if (!r.ok) throw new Error('HTTP ' + r.status)
     return r.json()
 }
+/* ---------- what is used, for the catalog's ranking (src/catalogEvents.ts) ---------- */
+// what the page reports of an asset: {type, asset, place, list, position} (src/catalogStats.ts EVENT_COLUMNS), sent a few
+// seconds later in one request, or when the page is left. No cookie or id; nothing with Global Privacy Control
+const reports = []
+let reportTimer = 0
+function sendReports() {
+    clearTimeout(reportTimer); reportTimer = 0
+    while (reports.length) navigator.sendBeacon(API + 'events', JSON.stringify({events: reports.splice(0, 100)}))
+}
+function report(type, asset, where) {
+    if (!asset || navigator.globalPrivacyControl) return
+    reports.push({type, asset, ...where})
+    if (reports.length >= 100) sendReports(); else reportTimer ||= setTimeout(sendReports, 5000)
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendReports() })
+window.addEventListener('pagehide', sendReports)
+// a button or a link says what its press is of the open asset: data-report="download"
+for (const type of ['click', 'auxclick']) document.addEventListener(type, e => {
+    const t = e.button < 2 && e.target.closest('[data-report]')
+    // a middle press opens a link and does nothing on a button
+    if (t && (type === 'click' || t.tagName === 'A')) report(t.dataset.report, S.a)
+}, true)
+
 const assetPath = id => id.split('/').map(encodeURIComponent).join('/')
 /** The loader of a file: its load_as, else its format (the loader's extension), else its url's extension */
 const fileExt = f => f.load_as || f.format || ext(f.url)
@@ -176,7 +199,7 @@ const VIEWERS = {
         start: startModel,
         bar: () => ORBIT + RESET(),
         reset: () => modelHome ? modelHome() : frameLikeStill(tp, 'model'),
-        acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
+        acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" data-report="live" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
         // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
         sections: (r, gen) => gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '',
         code: (r, main) => extraCall(main) + loadCall('await viewer.load', main),
@@ -238,7 +261,7 @@ const VIEWERS = {
         live: (f, a) => /^https:\/\//.test(a.url) && a.m?.frame !== false,
         start: startPage,
         bar: a => '<span class="muted">' + esc(hostOf(a.url)) + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Open in a new tab</a>',
-        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open the page</a>',
+        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" data-report="live" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open the page</a>',
         codeTitle: 'Embed it',
         code: (r, main) => '<iframe src=' + lit(main.url) + ' style="width: 100%; aspect-ratio: 16 / 9; border: 0" allow="fullscreen; xr-spatial-tracking"></iframe>',
     },
@@ -268,13 +291,13 @@ const VIEWERS = {
         bar: fileBar,
         acts: (r, main) => downloadButton(main, r),
         codeTitle: 'Stable link',
-        code: r => stableLink(assetId(r)),
+        code: (r, main) => main.url,
     },
     link: {
         one: 'Link', many: 'Links', open: 'Open', auto: false,
         meta: r => [hostOf(r.url)],
         live: () => false,
-        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open ' + esc(hostOf(main.url) || 'the link') + '</a>',
+        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" data-report="live" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open ' + esc(hostOf(main.url) || 'the link') + '</a>',
         codeTitle: 'Link',
         code: (r, main) => '<a href=' + lit(main.url) + '>' + esc(r.label) + '</a>',
     },
@@ -290,6 +313,28 @@ const pictureBytes = a => a.m?.frames ? a.r.size ?? (a.size || 0) * (a.m.frames.
 const formatOf = r => (r.files_main?.[0]?.format || ext(r.url) || '').toUpperCase()
 /** The stable link of an asset (it redirects to its file, wherever that is) */
 const stableLink = id => location.origin + '/api/v1/assets/' + assetPath(id)
+/** Loaders that know their files by where they are (Poly Haven's materials, a generator's pinned module): their own URL */
+const OWN_URL_LOADERS = ['phmatgltf', 'tpgen']
+/** The kinds that may load files next to theirs through their link (src/catalogRules.ts SIBLING_KINDS) */
+const SIBLING_KINDS = ['model', 'material', 'animation']
+/**
+ * A file as the page hands it out (its copied link, the code): with its stable link, which ends with the asset's name and
+ * the format, so a loader finds the extension, and is counted (src/catalog.ts). The default file, or another resolution of
+ * it. Its own URL where the link would not do: the loaders above, a file the link's parameters don't tell from the others,
+ * and a resolution in another folder of a kind whose files load others next to them.
+ */
+function linked(r, f) {
+    const format = f.format || ext(f.url), id = assetId(r)
+    if (r.kind === 'link' || OWN_URL_LOADERS.includes(f.load_as) || !format || !f.url) return f
+    const link = r.kind === 'page' ? stableLink(id) : stableLink(id) + '/' + encodeURIComponent(r.name.toLowerCase().endsWith('.' + format) ? r.name : r.name + '.' + format)
+    if (f.url === r.url) return {...f, url: link}
+    const main = (r.files || []).find(x => x.is_default), folder = u => u.slice(0, u.lastIndexOf('/'))
+    const same = (x, y, keys) => keys.every(k => (x[k] ?? null) === (y[k] ?? null))
+    if (!main || !f.resolution || !same(f, main, ['format', 'variant', 'lod', 'version', 'load_as'])) return f
+    if (r.files.filter(x => x.url && same(x, f, ['format', 'resolution', 'variant', 'lod'])).length > 1) return f
+    if (SIBLING_KINDS.includes(r.kind) && folder(f.url) !== folder(main.url)) return f
+    return {...f, url: link + '?res=' + encodeURIComponent(f.resolution)}
+}
 /** A pdf is framed only from the files host, another origin than this page's (the browser's PDF viewer needs an unsandboxed frame) */
 const pdfFramed = u => { try { const o = new URL(u).origin; return o === FILES_ORIGIN && o !== location.origin } catch (e) { return false } }
 /** A card's or a stage's tile for a file without a picture: its format, large, with an icon of how it shows */
@@ -299,7 +344,7 @@ const formatTile = (r, cls) => {
         + '<b>' + esc(f || 'FILE') + '</b>' + (view === 'download' ? '' : '<small>' + esc(view) + '</small>') + '</span>'
 }
 /** The Download button of a file: through the page with its own name (downloadFile), or at its link when large */
-const downloadButton = (f, r, label) => f?.url ? '<a class="btn primary" href="' + esc(safeUrl(f.url)) + '" target="_blank" rel="noopener" data-download="' + esc(f.url)
+const downloadButton = (f, r, label) => f?.url ? '<a class="btn primary" href="' + esc(safeUrl(f.url)) + '" target="_blank" rel="noopener" data-report="download" data-download="' + esc(f.url)
     + '" data-name="' + esc(fileName(f.url, r)) + '" data-size="' + esc(String(f.size ?? r.size ?? '')) + '">' + icon('download') + esc(label || 'Download') + (size(f.size ?? r.size) ? ' <span class="dz">' + esc(size(f.size ?? r.size)) + '</span>' : '') + '</a>' : ''
 /** A download's name: the asset's label when it is a file name of the url's extension (README.md), else the url's own, else the asset's name with its format */
 const fileName = (u, r) => {
@@ -438,6 +483,31 @@ function card(r, big) {
 }
 const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
 
+/** The cards in view for a second, each once in the list it is in */
+let listId = ''
+const cardsSeen = new Set(), inView = new Map()
+function cardSeen(node) {
+    cardObserver.unobserve(node); inView.delete(node)
+    const asset = node.dataset.a
+    if (!node.isConnected || document.hidden || cardsSeen.has(asset)) return
+    cardsSeen.add(asset)
+    report('seen', asset, {place: listPlace(), list: listId, position: [...node.parentElement.children].indexOf(node)})
+}
+const cardObserver = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+        clearTimeout(inView.get(target)); inView.delete(target)
+        if (isIntersecting) inView.set(target, setTimeout(cardSeen, 1000, target))
+    }
+}, {threshold: 0.5})
+const listPlace = () => S.q ? 'search' : browsing() ? 'list' : 'home'
+/** Starts a new list: its cards can be seen again */
+function newList() {
+    cardObserver.disconnect(); inView.forEach(clearTimeout); inView.clear(); cardsSeen.clear()
+    listId = Math.random().toString(36).slice(2, 10)
+}
+/** Watches the cards of a container (a texture inside a model is a part, not an asset's card) */
+const watchCards = node => node?.querySelectorAll('.sample[data-a]:not(.part)').forEach(x => cardObserver.observe(x))
+
 /* ---------- the front page ---------- */
 // each row: its list's query, and the view of See all
 const ROWS = [
@@ -462,11 +532,12 @@ async function drawHome() {
         + '</div>'
     const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
         .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
-    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
+    featured.then(rows => { if (token === homeToken && el('featured')) { el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join(''); watchCards(el('featured')) } })
         .catch(() => { if (el('featured')) el('featured').remove() })
     ROWS.forEach((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
         el('row' + i).innerHTML = items.map(x => card(x)).join('')
+        watchCards(el('row' + i))
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
     }).catch(() => { const x = el('row' + i); if (x) x.closest('.row').remove() }))
 }
@@ -508,6 +579,7 @@ async function more() {
         if (first) grid.total = total
         grid.started = true; grid.next = next; grid.shown += items.length
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
+        watchCards(el('grid')) // one watched before stays once; one already seen isn't reported again
         el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
         // the Textures tab: more texture assets on a button, so the textures inside models and materials below stay in reach
         el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
@@ -563,6 +635,7 @@ const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' 
 document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more() })
 
 function draw() {
+    newList()
     drawToolbar()
     if (browsing()) drawResults(); else drawHome()
 }
@@ -571,6 +644,7 @@ function draw() {
 /** A file's name in the list: its own label, its level of detail, or its format and resolution */
 const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' + f.lod + ' · ' : '') + [f.format || ext(f.url), f.variant, f.resolution, f.version].filter(Boolean).join(' ')
 let open = '' // the asset in the panel
+let openedFrom = '' // how the next asset to open was reached (src/catalogStats.ts EVENT_PLACES)
 /** The page's own title (the server's, before an asset is opened) */
 const CATALOG_TITLE = 'threepipe catalog: free 3D models, materials, HDRIs and textures'
 async function drawPanel() {
@@ -587,6 +661,9 @@ async function drawPanel() {
     try { r = await api('assets/' + assetPath(id)) } catch (e) { r = null }
     if (open !== id) return
     if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
+    report('open', id, {place: openedFrom || 'direct', list: ['home', 'list', 'search'].includes(openedFrom) ? listId : ''})
+    if (openedFrom === 'share') report('arrive', id)
+    openedFrom = ''
     const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || [], V = viewerOf(r.kind)
     // the tab's title, as the server writes it for a link to this asset (src/catalogSeo.ts)
     document.title = r.label + ' · threepipe catalog'
@@ -613,7 +690,7 @@ async function drawPanel() {
     // the code loads the default file; an environment whose default doesn't open here (an ambientCG zip) the one shown
     const codeFile = V.live(fileExt(main), a) ? main : shown
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[fileExt(codeFile)]
-    const code = V.code(r, codeFile)
+    const code = V.code(r, linked(r, codeFile))
     const details = [
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
@@ -643,14 +720,14 @@ async function drawPanel() {
         r.kind === 'file' && ['Format', (format || '').toUpperCase()],
         r.kind === 'file' && ['Shown here', live ? fileView(format) : fileView(format) === 'download' ? 'no: a browser can\'t show a ' + format + ' file, download it' : 'no: download it'],
     ].filter(Boolean)
-    const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a)
+    const pageLink = location.origin + '/catalog?a=' + encodeURIComponent(S.a) + '&ref=share' // ref: counted when it is opened
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
     el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
         + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : r.kind === 'file' ? formatTile(r, 'big') : '')
         + '<div class="progress" id="progress"></div>'
-        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">'
+        + (live ? '<div class="over" id="over"><button class="primary" data-live data-report="live">' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">'
             // a sequence: all of its frames
             + esc(r.kind === 'image' && m.frames ? size(pictureBytes(a)) + ' · ' + (m.frames.count || files.length) + ' frames' : size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         // a file a browser can't show here: what it is, and its download
@@ -661,10 +738,9 @@ async function drawPanel() {
         + (V.sections?.(r, gen) || '')
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
-        + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
-        // the stable link (it redirects to the file wherever it is): a file's is its code section
-        + (r.kind === 'image' ? '<button data-copy="' + esc(stableLink(id)) + '" title="' + esc(stableLink(id)) + '">' + icon('link') + 'Copy stable link</button>' : '')
-        + '<button data-copy="' + esc(pageLink) + '" title="A link to this page">' + icon('link') + 'Share</button>'
+        // the stable link (it redirects to the file wherever it is)
+        + '<button data-copy="' + esc(linked(r, main).url) + '" data-report="copy" title="' + esc(linked(r, main).url) + '">' + icon('copy') + 'Copy file URL</button>'
+        + '<button data-copy="' + esc(pageLink) + '" data-report="share" title="A link to this page">' + icon('link') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
@@ -679,13 +755,13 @@ async function drawPanel() {
         + (authors.length ? '<div>By ' + authorsHtml(authors) + '</div>' : '')
         + (m.license_note ? '<div class="muted">' + esc(m.license_note) + '</div>' : '') + '</div></div>'
         + '<div class="sec"><div class="sh">' + esc(V.codeTitle || 'Use in threepipe') + '</div><div class="sb"><div class="code"><pre id="usecode">' + esc(code) + '</pre>'
-        + '<button class="icon" data-copy="' + esc(code) + '" id="usecopy" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
+        + '<button class="icon" data-copy="' + esc(code) + '" data-report="copy" id="usecopy" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + partsHtml(r.parts || [])
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
-        + files.slice(0, 16).map(f => f.url ? fileRow(f.url, fileLabel(f, files.length > 1), [f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)], f.is_default)
+        + files.slice(0, 16).map(f => f.url ? fileRow(f.url, linked(r, f).url, fileLabel(f, files.length > 1), [f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)], f.is_default)
             // a map set has no file of its own: a row for each map (color, normal, ...)
-            : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
+            : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
         + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + linksSection(r)
@@ -705,11 +781,11 @@ function showCode(code) {
     if (el('usecode')) el('usecode').textContent = code
     if (el('usecopy')) el('usecopy').dataset.copy = code
 }
-/** A file in the Files list: its name, its counts, copy and download */
-const fileRow = (url, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
+/** A file in the Files list: its name, its counts, copy (its link) and download */
+const fileRow = (url, link, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
     + '<span class="z">' + esc(info.filter(Boolean).join(' · ')) + '</span>'
-    + '<button class="icon ghost" data-copy="' + esc(url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
-    + '<a class="btn icon ghost" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>'
+    + '<button class="icon ghost" data-copy="' + esc(link) + '" data-report="copy" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
+    + '<a class="btn icon ghost" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener" data-report="download" title="Download" aria-label="Download">' + icon('download') + '</a></div>'
 
 /**
  * The preview turntables of an asset to play in the stage before its live view: [key, label, url] for the transparent one
@@ -1074,9 +1150,9 @@ function animationBar() {
  */
 function animationCode(r, main, row) {
     const on = row ? assetId(row) : (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset
-    const model = on ? location.origin + '/api/v1/assets/' + assetPath(on) : 'model.glb'
-    // the asset link has no extension: the model's own format (known once its row is read)
-    const modelExt = row ? fileExt(cardFile(row)) : ''
+    // its link has its format, known once its row is read
+    const model = row ? linked(row, cardFile(row)) : {url: on ? stableLink(on) : 'model.glb'}
+    const importCall = f => 'await viewer.import(' + lit(f.url) + (extOption(f) ? ', {fileExtension: ' + lit(extOption(f)) + '}' : '') + ')'
     // the meshopt decoder when the clip or the model needs it (the model: by its row's tags; until its row is read, kept)
     const meshopt = (r.tags || []).includes('meshopt') || !row || (row.tags || []).includes('meshopt')
     // the extra importers' loaders when the clip or the model is in one of their formats (a Collada with the same skeleton)
@@ -1084,8 +1160,8 @@ function animationCode(r, main, row) {
         + extraCall(main, row && cardFile(row))
         + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
         + '// the clip binds by bone names: any model with the same skeleton (the same rig: tag) plays it\n'
-        + 'const clip = (await viewer.import(' + lit(main.url) + (extOption(main) ? ', {fileExtension: ' + lit(extOption(main)) + '}' : '') + ')).animations[0]\n'
-        + 'const model = await viewer.import(' + lit(model) + (modelExt ? ', {fileExtension: ' + lit(modelExt) + '}' : '') + ')\n'
+        + 'const clip = (' + importCall(linked(r, main)) + ').animations[0]\n'
+        + 'const model = ' + importCall(model) + '\n'
         + 'model.animations = [clip]\n'
         + 'viewer.scene.addObject(model)\n'
         + 'viewer.getPlugin(GLTFAnimationPlugin).playAnimation()'
@@ -1545,7 +1621,7 @@ function drawGenParams() {
     box.innerHTML = presets + Object.entries(groups).sort(([a], [b]) => (a === 'shape' ? -1 : b === 'shape' ? 1 : 0))
         .map(([g, rows]) => (g === 'shape' ? '' : '<div class="gp-group">' + esc(g[0].toUpperCase() + g.slice(1)) + '</div>') + rows.join('')).join('')
         + '<label class="gp"><span>seed</span><input type="number" step="1" value="' + recipe.seed + '" data-gseed><button type="button" data-gnewseed>New seed</button></label>'
-        + '<div class="gp-acts"><button type="button" data-greset>' + icon('refresh') + 'Reset</button><button type="button" data-gglb>' + icon('download') + 'Download GLB</button></div>'
+        + '<div class="gp-acts"><button type="button" data-greset>' + icon('refresh') + 'Reset</button><button type="button" data-gglb data-report="download">' + icon('download') + 'Download GLB</button></div>'
     sec.hidden = false
     genCode()
 }
@@ -1601,7 +1677,9 @@ document.addEventListener('click', e => {
     else if (t.dataset.untag !== undefined) go({tag: S.tag.filter(x => x !== t.dataset.untag)}, true)
     else if (t.dataset.a) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return // a new tab
-        e.preventDefault(); go({a: t.dataset.a}, true)
+        e.preventDefault()
+        openedFrom = t.classList.contains('part') ? 'part' : t.classList.contains('sample') ? listPlace() : 'linked'
+        go({a: t.dataset.a}, true)
     } else if (t.hasAttribute('data-close')) go({a: ''}, true)
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
@@ -1687,7 +1765,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.a && !do
 let typing
 el('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => go({q: el('q').value.trim()}, false), 250) })
 for (const k of ['source', 'license', 'order']) el(k).addEventListener('change', () => go({[k]: el(k).value}, true))
-window.addEventListener('popstate', () => { const before = filtersKey(); readUrl(); if (filtersKey() !== before) draw(); drawPanel() })
+window.addEventListener('popstate', () => { const before = filtersKey(); readUrl(); openedFrom = 'history'; if (filtersKey() !== before) draw(); drawPanel() })
 // a turntable plays while the pointer is on its card. The still and the video swap in one step when the video presents
 // its first frame (its frame 0 is the still's view), so there is no moment with neither, and no fade with both
 const swap = (v, on) => { v.classList.toggle('on', on); v.parentElement.classList.toggle('playing', on) }
@@ -1735,6 +1813,8 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 
 /* ---------- start ---------- */
 readUrl()
+// a shared link (its ref=share) says so once: the address bar's own link doesn't
+if (S.a && new URLSearchParams(location.search).get('ref') === 'share') { openedFrom = 'share'; writeUrl(false) }
 UI.side('catalog', '', false, true)
 draw(); drawPanel()
 api('summary').then(s => {

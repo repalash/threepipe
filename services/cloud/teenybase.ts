@@ -586,5 +586,56 @@ export default {
             updateRule: null,
             deleteRule: null,
         } as TableRulesExtensionData],
+    }, {
+        // How much an asset was used on a day (UTC), one row per asset with any use, for the catalog's ranking. Written every
+        // night from Analytics Engine, which keeps three months (src/catalogEvents.ts). From the /catalog page, the number of
+        // visitors (without staff and bots) who: saw its card (seen), opened its panel (opened), its live view or page
+        // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals).
+        // link_hits: the requests to its asset link (/api/v1/assets/<source>/<name>), without our own sites and bots.
+        // Admin-only: read in the admin panel or with the admin token.
+        name: 'threepipe_asset_daily',
+        autoSetUid: true,
+        fields: [
+            baseFields[0],
+            {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
+            {name: 'day', type: 'text', sqlType: 'text', notNull: true}, // 2026-12-26
+            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'link_hits'] as const)
+                .map(name => ({name, type: 'integer' as const, sqlType: 'integer' as const, notNull: true, default: sqlValue(0)})),
+        ],
+        indexes: [
+            {fields: ['asset', 'day'], unique: true},
+            {fields: ['day']}, // the last day written
+        ],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The sites an asset is used on, through its asset link: one row per asset and host name, with the first and the last
+        // day (UTC) it was asked for from there and all its requests. Its own table, as days can't be added up into a number
+        // of different sites. Written with threepipe_asset_daily; ours and local ones are left out. Admin-only.
+        name: 'threepipe_asset_domains',
+        autoSetUid: true,
+        fields: [
+            baseFields[0],
+            {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
+            {name: 'domain', type: 'text', sqlType: 'text', notNull: true}, // shop.example.com
+            {name: 'first_day', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'last_day', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'hits', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
+        ],
+        indexes: [{fields: ['asset', 'domain'], unique: true}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
     }],
 } satisfies DatabaseSettings

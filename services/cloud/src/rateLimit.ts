@@ -65,7 +65,7 @@ export async function checkLimits(c: Context<CloudEnv>, checks: [RateBinding, st
 
 /** The role of a user, for STAFF_RL: one read when a user is over USER_RL, then kept 5 minutes in this isolate. */
 const roles = new Map<string, {staff: boolean, at: number}>()
-async function isStaffUser(c: Context<CloudEnv>, uid: string): Promise<boolean> {
+export async function isStaffUser(c: Context<CloudEnv>, uid: string): Promise<boolean> {
     const known = roles.get(uid)
     if (known && known.at > Date.now() - 300_000) return known.staff
     const row = await c.env.PRIMARY_DB.prepare('SELECT role FROM users WHERE id = ?').bind(uid).first<{role: string | null}>()

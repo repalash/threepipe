@@ -834,6 +834,13 @@ loc() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets
   && [ "$(loc "$S/small")" = "302 https://example.com/small.glb" ] && [ "$(loc "$S/small?format=glb")" = "302 https://example.com/small.glb" ] \
   && [ "$(loc "$S/big?version=v1")" = "302 https://example.com/big-v1.glb" ] && [ "$(loc "$S/big?lod=1")" = "302 https://example.com/big-v10.glb" ] \
   && ok "asset links: the default file, or by res, format" || bad "asset links: $(loc "$S/external") / $(loc "$S/external?res=4k") / $(loc "$S/external?format=exr")"
+# with a path: the asset's name and format (a loader finds the extension), or a file next to the default one
+[ "$(loc "$S/small/small.glb")" = "302 https://example.com/small.glb" ] && [ "$(loc "$S/small/small.glb?variant=draco")" = "302 https://example.com/small-draco.glb" ] \
+  && [ "$(loc "$S/external/external.exr")" = "302 https://example.com/sky_1k.exr" ] && [ "$(loc "$S/external/external.hdr?res=4k")" = "302 https://example.com/sky_4k.hdr" ] \
+  && ok "asset links: <name>.<format>, with the parameters" || bad "asset links by name: $(loc "$S/small/small.glb") / $(loc "$S/external/external.exr") / $(loc "$S/external/external.hdr?res=4k")"
+[ "$(loc "$S/small/Textures/colour%20map.png")" = "302 https://example.com/Textures/colour%20map.png" ] && [ "$(loc "$S/small/%2e%2e%2f%2e%2e%2fx.png" | cut -d' ' -f1)" = "404" ] \
+  && [ "$(loc "$S/external/Textures/x.png" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/nothing/x.png" | cut -d' ' -f1)" = "404" ] \
+  && ok "asset links: a model's files next to it, never out of its folder; an environment has none" || bad "asset link siblings: $(loc "$S/small/Textures/colour%20map.png") / $(loc "$S/small/%2e%2e%2f%2e%2e%2fx.png") / $(loc "$S/external/Textures/x.png")"
 R=$(curl -s "$A/api/v1/assets/$S/external?format=exr&res=4k"); [ "$(loc "$S/external?format=exr&res=4k" | cut -d' ' -f1)" = "404" ] && echo "$R" | j "['code'], d['message'], d['data']['files'][0]" | grep -q "'format': 'hdr'" && [ "$(loc "$S/nothing" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/external?lod=x" | cut -d' ' -f1)" = "400" ] \
   && ok "asset links: no such file lists the files (data.files); no such asset 404; a bad lod 400" || bad "asset links 404: $R"
 HM=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/nothing" | tr -d '\r'); HM2=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external?res=9k" | tr -d '\r')
@@ -849,6 +856,32 @@ for e in "$E1" "$E2" "$E3"; do echo "$e" | python3 -c "import json,sys;d=json.lo
 HL=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external" | tr -d '\r')
 echo "$HL" | grep -qi '^cloudflare-cdn-cache-control: no-store' && echo "$HL" | grep -qi '^access-control-allow-origin: \*' && echo "$HL" | grep -qi '^cache-control: public, max-age=300' \
   && ok "asset links: not stored at the edge (each one counted), CORS, 5 minutes in browsers" || bad "asset link headers: $HL"
+# what the page reports: from this origin only, counted or not the answer is the same; then the nightly run adds up the days
+ev() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Origin: ${2:-$A}" -H 'content-type: text/plain' -A 'Mozilla/5.0 (X11; Linux) Chrome/143' -d "$1" "$A/api/v1/catalog/events"; }
+[ "$(ev "{\"events\":[{\"type\":\"seen\",\"asset\":\"$S/small\",\"place\":\"list\",\"position\":0}]}")" = "204" ] && [ "$(ev '{"events":[]}' https://example.com)" = "403" ] \
+  && [ "$(ev 'not json')" = "400" ] && [ "$(ev '{"events":3}')" = "400" ] && [ "$(ev "$(printf '%040000d' 0)")" = "400" ] && ok "catalog events: 204; another origin 403; a bad or large body 400" || bad "catalog events"
+# the local database stays between runs: the days an earlier one added up would not be added up again
+for t in daily domains; do [ "$(admin threepipe_asset_$t/delete "{\"where\":\"asset != ''\"}")" = "200" ] || bad "fixture: clear threepipe_asset_$t"; done
+D1=$(date -u -d '-3 days' +%F); D2=$(date -u -d yesterday +%F); D3=$(date -u +%F)
+stats() { echo "$1" > "$TMP/analytics.json"; curl -s -o /dev/null -w '%{http_code}' "$A/cdn-cgi/handler/scheduled"; }
+rows() { curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/$1/select?limit=100" ; }
+DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"n\":\"70\"}]}"
+DAY2="\"$D2\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"site\":\"\",\"n\":\"1\"}]}"
+node test/analyticsServer.mjs 8799 "$TMP/analytics.json" e2e-analytics & AE=$!
+sleep 1
+stats "{$DAY1}" > /dev/null; stats "{$DAY1,$DAY2,\"$D3\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"n\":\"99\"}]}}" > /dev/null; stats "{$DAY1,$DAY2}" > /dev/null
+kill $AE
+rows threepipe_asset_daily > "$TMP/daily.json"; rows threepipe_asset_domains > "$TMP/domains.json"
+python3 - "$TMP/daily.json" "$TMP/domains.json" "$S" "$D1" "$D2" <<'PY' && ok "the nightly run: each day once however often it runs, not today, no made-up asset, not our own sites" || bad "nightly run: $(head -c 600 "$TMP/daily.json") $(head -c 400 "$TMP/domains.json") $(grep -i 'catalog.stats' "$TMP/dev.log" | tail -3)"
+import json, sys
+daily, domains = [(lambda d: d if isinstance(d, list) else d['items'])(json.load(open(f))) for f in sys.argv[1:3]]
+s, d1, d2 = sys.argv[3:]
+got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits']) for r in daily if r['asset'].startswith(s + '/'))
+assert got == [(s + '/small', d1, 9, 2, 5), (s + '/small', d2, 0, 0, 3)], got
+got = [(r['asset'], r['domain'], r['first_day'], r['last_day'], r['hits']) for r in domains if r['asset'].startswith(s + '/')]
+assert got == [(s + '/small', 'shop.example.com', d1, d2, 7)], got
+PY
+[ "$(code "$A/api/v1/table/threepipe_asset_daily/select")" != "200" ] || [ "$(curl -s "$A/api/v1/table/threepipe_asset_daily/select" | tr -d ' \n')" = "[]" ] && ok "the counts are not public" || bad "asset counts are public"
 # paging: one at a time, by name and by size from largest, every asset once
 for order in name -size; do
     N=""; CUR=""; for i in 1 2 3 4 5; do

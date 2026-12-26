@@ -1,0 +1,109 @@
+import type {Context, Hono} from 'hono'
+import {HTTPException} from 'hono/http-exception'
+import {CloudEnv, hex, hmacSha256, logError, requestSender} from './env'
+import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, parseEvents} from './catalogStats'
+import {isStaffUser} from './rateLimit'
+
+/**
+ * How the catalog's assets are used (for its ranking; the rules: src/catalogStats.ts):
+ *
+ *   POST /api/v1/catalog/events {events: [{type, asset, place?, list?, position?}]} → 204. The /catalog page's own reports
+ *        (this origin only), each a data point of ASSET_EVENTS (Workers Analytics Engine, kept three months)
+ *   rollCatalogStats, every night (wrangler.jsonc `triggers`): the days since the last one, from ASSET_EVENTS and ASSET_HITS
+ *        (the asset links, src/catalog.ts), into threepipe_asset_daily and threepipe_asset_domains (D1, kept)
+ *
+ * No cookie and no IP is stored: a visitor is a keyed hash of the day, the IP and the browser, so it tells two people apart
+ * within a day and is another one the next. A browser that sends Global Privacy Control is not counted, nor is a bot.
+ */
+const EVENTS_BODY_MAX = 32 * 1024
+
+/** A visitor for one day (UTC): keyed, as a plain hash of an IPv4 address is reversed by trying all of them */
+async function visitorOf(c: Context<CloudEnv>): Promise<string> {
+    if (!c.env.REPORTS_RATE_SECRET) throw new Error('REPORTS_RATE_SECRET is not set')
+    const day = new Date().toISOString().slice(0, 10)
+    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw), c.req.header('user-agent') ?? ''].join('\n'))).slice(0, 16)
+}
+
+export function catalogEventRoutes(app: Hono<CloudEnv>) {
+    app.post('/api/v1/catalog/events', async c => {
+        if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'only the /catalog page sends these'})
+        const text = Number(c.req.header('content-length') ?? 0) > EVENTS_BODY_MAX ? '' : await c.req.text()
+        let events: CatalogEvent[] | undefined
+        // sendBeacon sends the JSON as text/plain
+        try { events = text.length > EVENTS_BODY_MAX ? undefined : parseEvents(JSON.parse(text)) } catch { /* below */ }
+        if (!events) throw new HTTPException(400, {message: `{events: [{type, asset}]}, at most ${EVENTS_MAX}`})
+        if (events.length && c.req.header('sec-gpc') !== '1' && callerOf(c.req.header('user-agent')) === 'browser') {
+            // the session's user, read by the rate limit before every route (src/rateLimit.ts limitApi)
+            const auth = c.get('$db').auth, uid = auth?.uid && auth.cid === 'users' ? auth.uid : undefined
+            const who = !uid ? '' : await isStaffUser(c, uid) ? 'staff' : 'user'
+            const visitor = await visitorOf(c), country = String((c.req.raw as any).cf?.country ?? '')
+            for (const e of events) c.env.ASSET_EVENTS?.writeDataPoint({indexes: [e.asset.slice(0, 96)],
+                blobs: [e.asset, e.type, visitor, who, e.place, e.list, country], doubles: [1, e.position]})
+        }
+        return c.body(null, 204, {'cache-control': 'no-store'})
+    })
+}
+
+/** Days Analytics Engine still has (it keeps three months), and the most one run adds up: a run that is behind goes on the next night */
+const DAYS_KEPT = 89, DAYS_PER_RUN = 15
+const QUERY_ROWS = 10_000, WRITE_ROWS = 500
+const DAY_MS = 24 * 60 * 60 * 1000
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+/** Every row of an Analytics Engine query (`sql` ends with its ORDER BY), a page at a time */
+async function query<T>(env: CloudflareBindings, sql: string): Promise<T[]> {
+    const rows: T[] = []
+    for (;;) {
+        const r = await fetch(env.ANALYTICS_SQL_URL, {method: 'POST', headers: {authorization: `Bearer ${env.ANALYTICS_TOKEN}`},
+            body: `${sql} LIMIT ${QUERY_ROWS} OFFSET ${rows.length} FORMAT JSON`})
+        if (!r.ok) throw new Error(`Analytics Engine: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`)
+        const {data} = await r.json<{data: T[]}>()
+        rows.push(...data)
+        if (data.length < QUERY_ROWS) return rows
+    }
+}
+
+/**
+ * Adds up the days until yesterday (UTC) that are not in threepipe_asset_daily yet, oldest first. A day can run again: its
+ * counts are written over, and a domain's hits are added only for a day after its last one. The last day written runs
+ * again each time, as the run that wrote it may have stopped half way.
+ */
+export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()): Promise<string[]> {
+    const db = env.PRIMARY_DB
+    const last = (await db.prepare('SELECT MAX(day) AS day FROM threepipe_asset_daily').first<{day: string | null}>())?.day ?? ''
+    const from = [last, dayOf(now - DAYS_KEPT * DAY_MS)].sort()[1], today = dayOf(now)
+    const between = (a: string, b: string) => `timestamp >= toDateTime('${a} 00:00:00') AND timestamp < toDateTime('${b} 00:00:00')`
+    const days = new Set<string>()
+    // a day with nothing in it is skipped, so a quiet stretch never holds the next days back
+    for (const dataset of ['threepipe_asset_events', 'threepipe_asset_hits']) {
+        for (const r of await query<{day: string}>(env, `SELECT formatDateTime(timestamp, '%Y-%m-%d') AS day, count() AS n FROM ${dataset} WHERE ${between(from, today)} GROUP BY day ORDER BY day`)) days.add(r.day)
+    }
+    const run = [...days].sort().slice(0, DAYS_PER_RUN)
+    for (const day of run) {
+        const when = between(day, dayOf(Date.parse(day) + DAY_MS))
+        const events = await query<{asset: string, type: string, n: string}>(env,
+            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n FROM threepipe_asset_events WHERE ${when} AND blob4 != 'staff' GROUP BY asset, type ORDER BY asset, type`)
+        const links = await query<{asset: string, site: string, n: string}>(env,
+            `SELECT blob1 AS asset, blob9 AS site, sum(_sample_interval) AS n FROM threepipe_asset_hits WHERE ${when} AND blob8 = 'ok' AND blob10 != 'bot' GROUP BY asset, site ORDER BY asset, site`)
+        const {daily, domains} = dayRows(events, links)
+        // joined to the catalog: a name nobody has (a made-up event, a deleted asset) leaves no row
+        const addDomains = chunks(domains).map(rows => db.prepare(`INSERT INTO threepipe_asset_domains (id, asset, domain, first_day, last_day, hits)
+                SELECT lower(hex(randomblob(12))), a.key, j.value ->> 'domain', ?2, ?2, j.value ->> 'hits' FROM json_each(?1) j JOIN threepipe_assets a ON a.key = j.value ->> 'asset' WHERE true
+                ON CONFLICT (asset, domain) DO UPDATE SET hits = hits + excluded.hits, last_day = excluded.last_day WHERE excluded.last_day > last_day`).bind(JSON.stringify(rows), day))
+        const setDaily = chunks(daily).map(rows => db.prepare(`INSERT INTO threepipe_asset_daily (id, asset, day, ${DAILY_COUNTS.join(', ')})
+                SELECT lower(hex(randomblob(12))), a.key, ?2, ${DAILY_COUNTS.map(k => `j.value ->> '${k}'`).join(', ')} FROM json_each(?1) j JOIN threepipe_assets a ON a.key = j.value ->> 'asset' WHERE true
+                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}`).bind(JSON.stringify(rows), day))
+        // the domains first: a day counts as written by its rows in threepipe_asset_daily
+        for (const s of [...addDomains, ...setDaily]) await s.run()
+    }
+    return run
+}
+const chunks = <T>(rows: T[]) => Array.from({length: Math.ceil(rows.length / WRITE_ROWS)}, (_, i) => rows.slice(i * WRITE_ROWS, (i + 1) * WRITE_ROWS))
+
+/** The nightly run: a failure is logged for a person (logError), and the next night takes up the days it missed */
+export async function catalogStatsCron(env: CloudflareBindings): Promise<void> {
+    if (!env.ANALYTICS_TOKEN) return console.log('catalog stats: ANALYTICS_TOKEN is not set, nothing added up')
+    try {
+        console.log(JSON.stringify({catalog_stats: await rollCatalogStats(env)}))
+    } catch (e) { logError('catalog stats', {error: String(e)}) }
+}
