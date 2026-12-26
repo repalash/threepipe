@@ -50,7 +50,16 @@ if (window.IntersectionObserver) {
     }
     if (members.length) {
         trackMembers()
-        window.addEventListener('resize', trackMembers)
+        // The reading line depends on the window height only. Rebuild once a resize settles, and only when it moved.
+        let height = innerHeight, settle
+        window.addEventListener('resize', () => {
+            clearTimeout(settle)
+            settle = setTimeout(() => {
+                if (innerHeight === height) return
+                height = innerHeight
+                trackMembers()
+            }, 150)
+        })
     }
 }
 
