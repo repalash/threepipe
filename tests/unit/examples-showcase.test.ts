@@ -58,6 +58,13 @@ describe('releaseProblems', () => {
         ])
     })
 
+    it('leaves out what comments say (a commented-out script or import)', () => {
+        const files = {'index.html': '<!--<script src="https://unpkg.com/threepipe"></script>-->'
+            + '<script src="https://cdn.jsdelivr.net/npm/threepipe@0.7.0/dist/index.js"></script>'
+            + '<script type="module">\n// import {ThreeViewer} from "./../../dist/index.mjs"\n/* import "threepipe" */\nconsole.log(1)</script>'}
+        expect(releaseProblems(files, versions)).toEqual([])
+    })
+
     it('reads inline modules and a broken import map', () => {
         const refs = codeRefs({'index.html': '<script type="module">import {a} from "threepipe"; import("./b.js")</script>'})
         expect(refs.map((r: {ref: string}) => r.ref)).toEqual(['threepipe', './b.js'])

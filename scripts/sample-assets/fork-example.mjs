@@ -5,8 +5,8 @@
 // - A showcase of the catalog (`threepipe/example-<slug>`, any page row whose code is an a/ folder): its a/ folder's files,
 //   as they are (the folder's list needs a staff key, TP_CLOUD_KEY).
 // - An example of the repo (`examples/<folder>`, or just the folder's name): its files, made to run on their own, as a
-//   showcase must: the TypeScript as JavaScript (types stripped), the repo's builds in the import map
-//   (../../dist, ../../plugins/<name>/dist) as the latest release of each package on jsDelivr, the shared files of
+//   showcase must: the TypeScript as JavaScript (types stripped), the repo's builds in the import map and the scripts'
+//   src (../../dist, ../../plugins/<name>/dist) as the latest release of each package on jsDelivr, the shared files of
 //   examples/examples-utils it uses copied next to it.
 // Writes fork.json in <dir>: what it was forked from (add-example reads it for --fork-of). Then edit, and
 //   npm run assets -- add-example <dir> --name <slug> --label "…" --category "…"
@@ -80,6 +80,17 @@ async function fromRepo(name) {
         return latest.get(pkg)
     }
     const pluginName = p => JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', p, 'package.json'), 'utf8')).name
+    /** A path to the repo's build of the core or a plugin (../../dist/…, ../../plugins/<name>/dist/…) as its latest release on jsDelivr */
+    const pin = async(v, what) => {
+        let pkg, file
+        let r = /^(?:\.\/)?\.\.\/\.\.\/dist\/(.+)$/.exec(v)
+        if (r) [pkg, file] = ['threepipe', r[1]]
+        else if ((r = /^(?:\.\/)?\.\.\/\.\.\/plugins\/([^/]+)\/dist\/(.+)$/.exec(v))) [pkg, file] = [pluginName(r[1]), r[2]]
+        if (!pkg) return v
+        const version = await released(pkg)
+        if (!version) { notes.push(`${what}: ${pkg} is not on npm, so ${v} stays: add-example will refuse it`); return v }
+        return `https://cdn.jsdelivr.net/npm/${pkg}@${version}/dist/${file}`
+    }
     const notes = []
     // examples-utils/<file> the copy uses, followed through their own relative imports
     const utils = new Set()
@@ -98,21 +109,16 @@ async function fromRepo(name) {
         if (/\.html?$/.test(rel)) {
             text = text.replace(/data-scripts="[^"]*"/g, m => m.replace(/\.ts\b/g, '.js').replace(/(\.\/script\.js);\1/, '$1'))
             text = text.replaceAll('href="../llms.txt"', 'href="https://threepipe.org/examples/llms.txt"')
-            // the import map: the repo's builds as released packages on jsDelivr
+            // the repo's builds (in the import map, or a script's src: html-js-sample's UMD build) as released packages on jsDelivr
             const maps = [...text.matchAll(/(<script type="importmap">)([\s\S]*?)(<\/script>)/g)]
             for (const m of maps) {
                 const map = JSON.parse(m[2])
-                for (const [k, v] of Object.entries(map.imports ?? {})) {
-                    let pkg, file
-                    let r = /^(?:\.\/)?\.\.\/\.\.\/dist\/(.+)$/.exec(v)
-                    if (r) [pkg, file] = ['threepipe', r[1]]
-                    else if ((r = /^(?:\.\/)?\.\.\/\.\.\/plugins\/([^/]+)\/dist\/(.+)$/.exec(v))) [pkg, file] = [pluginName(r[1]), r[2]]
-                    if (!pkg) continue
-                    const version = await released(pkg)
-                    if (!version) { notes.push(`${k}: ${pkg} is not on npm, so the import map keeps ${v}: add-example will refuse it`); continue }
-                    map.imports[k] = `https://cdn.jsdelivr.net/npm/${pkg}@${version}/dist/${file}`
-                }
+                for (const [k, v] of Object.entries(map.imports ?? {})) map.imports[k] = await pin(v, k)
                 text = text.replace(m[0], `${m[1]}\n${JSON.stringify(map, null, 4)}\n${m[3]}`)
+            }
+            for (const m of [...text.matchAll(/(<script\b[^>]*\bsrc=")([^"]+)(")/g)]) {
+                const to = await pin(m[2], 'a script')
+                if (to !== m[2]) text = text.replace(m[0], m[1] + to + m[3])
             }
         }
         write(rel, /\.(html?|m?js|jsx)$/.test(rel) ? useUtils(text) : text)

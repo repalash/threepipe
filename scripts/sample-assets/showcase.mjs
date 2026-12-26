@@ -34,14 +34,17 @@ const bareThreepipe = s => /^(threepipe|@threepipe\/[a-z0-9._-]+)(\/|$)/.exec(s)
  */
 export function codeRefs(files) {
     const refs = []
-    const imports = (file, text) => {
+    // what a comment says is not loaded: block comments and whole-line ones (a // after code may be a URL's)
+    const uncommented = js => js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    const imports = (file, js) => {
+        const text = uncommented(js)
         for (const m of text.matchAll(/(?:^|[;\s}])(?:import|export)\s[^'"`;]*?\sfrom\s*['"]([^'"]+)['"]|(?:^|[;\s])import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g))
             refs.push({file, ref: m[1] ?? m[2] ?? m[3], kind: 'import'})
     }
     for (const [file, text] of Object.entries(files)) {
         if (text === null) continue
         if (/\.html?$/i.test(file)) {
-            for (const m of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+            for (const m of text.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
                 const attrs = m[1], body = m[2]
                 if (/type\s*=\s*["']importmap["']/i.test(attrs)) {
                     let map

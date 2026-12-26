@@ -40,7 +40,9 @@ for (const row of catalog.rows) {
 }
 if (!fs.existsSync(catalogFile) && fs.existsSync(path.join(args.out, 'a'))) for (const id of fs.readdirSync(path.join(args.out, 'a'))) ids.add(id)
 let bytes = 0
-for (const id of ids) {
+// --previews-only uploads no folder: the rows' folders are checked by the upload that sends them (and by the insert,
+// which asks for every URL), so they need not be on disk here (a staging folder cleared after its upload)
+for (const id of args['previews-only'] ? [] : ids) {
     const dir = path.join(args.out, 'a', id)
     if (!fs.existsSync(dir)) throw new Error(`a/${id}: not in ${args.out}/a/: build again`)
     const files = fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile()).map(f => {
