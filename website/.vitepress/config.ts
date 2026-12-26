@@ -3,7 +3,9 @@ import {defineConfig} from 'vitepress'
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: "threepipe",
-  appearance: {initialValue: 'dark'},
+  // the system's setting on a first visit; the choice (the navbar switch, or the examples gallery's) is kept in
+  // localStorage 'vitepress-theme-appearance', which the gallery reads and writes too
+  appearance: true,
   description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
