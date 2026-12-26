@@ -24,7 +24,8 @@ export async function createViewer(canvas) {
         canvas,
         rgbm: false, // keep the alpha channel for compositing against the page
         renderScale: 'auto',
-        maxRenderScale: 2,
+        // Phones have 3x screens and mobile GPUs: GI runs at the main resolution, so cap it lower there.
+        maxRenderScale: matchMedia('(pointer: coarse), (max-width: 760px)').matches ? 1.5 : 2,
         cacheImportedAssets: false,
         plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, VelocityBufferPlugin, ssr, gi],
     })

@@ -4,10 +4,13 @@ import {modelUrl} from './assets.js'
 // Don't download the lesson until it's near the viewport. Keep the
 // static previews usable on devices without WebGL or with a blocked CDN.
 // lesson: the getting-started scene, a plain ThreeViewer (docViewer.js) that waits for the visitor to stop scrolling.
-export function useStage(canvas, asset, lesson = false, active = ref(true)) {
+// deferred(): checked when mounted; when true the viewer waits for begin() (the visitor asks for 3D), with the
+// poster shown until then.
+export function useStage(canvas, asset, lesson = false, active = ref(true), deferred = () => false) {
     const app = shallowRef(null)
     const status = ref('loading')
     const inView = ref(false)
+    const waiting = ref(false)
     let observer, disposed = false, visible = false, started = false
     let revision = 0
 
@@ -26,7 +29,7 @@ export function useStage(canvas, asset, lesson = false, active = ref(true)) {
     }
 
     async function start() {
-        if (!inView.value || started || disposed) return
+        if (!inView.value || started || disposed || waiting.value) return
         started = true
         try {
             const instance = lesson ?
@@ -56,7 +59,13 @@ export function useStage(canvas, asset, lesson = false, active = ref(true)) {
         else start()
     }
 
+    function begin() {
+        waiting.value = false
+        syncVisibility()
+    }
+
     onMounted(() => {
+        waiting.value = deferred()
         document.addEventListener('visibilitychange', syncVisibility)
         if (lesson) window.addEventListener('scroll', waitForScroll, {passive: true})
         observer = new IntersectionObserver(([entry]) => {
@@ -75,5 +84,5 @@ export function useStage(canvas, asset, lesson = false, active = ref(true)) {
         document.removeEventListener('visibilitychange', syncVisibility)
         app.value?.dispose()
     })
-    return {app, status, inView}
+    return {app, status, inView, waiting, begin}
 }

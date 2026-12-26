@@ -39,7 +39,11 @@ onBeforeUnmount(() => {
     document.removeEventListener('fullscreenchange', positionCamera)
 })
 const canvas = ref(null)
-const {app, status, inView} = useStage(canvas, selected)
+// Phones and tablets show the WebGI capture first and load the viewer (about 1 MB of scripts, the model and the
+// HDR) when the visitor asks for it: the first load stays a page of images on a cellular connection, and the GPU
+// work starts only for visitors who want to interact.
+const {app, status, inView, waiting, begin} = useStage(canvas, selected, false, undefined,
+    () => matchMedia('(pointer: coarse)').matches)
 const running = ref(false)
 const inspecting = ref(false)
 const layerButton = ref(null)
@@ -204,6 +208,7 @@ async function copy(event) {
             <Teleport :to="dock || 'body'" :disabled="!shooting">
             <div class="viewport" :class="selected" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
               <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
+              <button v-if="waiting" class="start-3d" @click="begin">View in 3D</button>
               <Transition name="poster">
                 <picture v-if="!ready" :key="selected">
                   <source v-if="selected === 'courtyard'" media="(min-width:961px)" :srcset="renderPosters + 'courtyard-wide.webp'">
