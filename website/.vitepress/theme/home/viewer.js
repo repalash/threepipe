@@ -145,7 +145,7 @@ export async function createViewer(canvas, {editor = false} = {}) {
         sun.shadowFrustum = 13
         sun.shadow.normalBias = 0.008
         if (!courtyard) {
-            sun.quaternion.identity()
+            // Aimed by studioMotion for the studios and by setTime for the docs scene.
             sun.color.set(0xffedd2)
             return
         }
@@ -203,7 +203,9 @@ export async function createViewer(canvas, {editor = false} = {}) {
             subject?.update(value)
         } else {
             sky.intensity = 0.32
+            // DirectionalLight2 shines along its rotation (its target is a child at 0, 0, -1), not at a target point.
             sun.position.set(-5, 6, -4)
+            sun.lookAt(0, 0, 0)
             sun.intensity = 1 + day
             scene.environmentIntensity = 0.47 + day * 0.55
         }
