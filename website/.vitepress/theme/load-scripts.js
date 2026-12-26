@@ -2,9 +2,11 @@
 // Both pages use the same UMD builds of threepipe and @threepipe/webgi-plugins, as a pair.
 // Each src is loaded once per session, so moving between the two pages does not load a second copy.
 
-// Paired UMD builds from threepipe 99e385cb6. The npm 0.8.0 build predates
-// the shared GI denoiser and uses a different intensity scale.
-const runtime = 'https://files.threepipe.org/a/3c497133749b7158/'
+// Paired UMD builds of this branch (source.txt in the folder names the commit): the npm release (0.7.0) predates
+// the SSGI denoiser and AdvancedGroundPlugin's edgeFade / reflectionDistortion, which the homepage uses.
+// TODO: after the next release, load the released packages from jsdelivr instead, pinned to that version
+// (issues/open/website-runtime-to-release-2026-12-26.md).
+const runtime = 'https://files.threepipe.org/a/3e6e7624a3d5ac7b/'
 const THREEPIPE_URL = runtime + 'core/index.js'
 const WEBGI_PLUGINS_URL = runtime + 'webgi/index.js'
 
