@@ -25,10 +25,10 @@
             overflow: hidden;
         }
         #mcanvas { touch-action: none; cursor: crosshair; }
-        .gd-bar { position: fixed; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: 4px; padding: 5px; border-radius: 12px;
-            background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 14px rgba(0, 0, 0, 0.14); font: 12px/1.2 system-ui, sans-serif; color: #1d2228; user-select: none; }
-        #gd-families { bottom: 64px; }
-        #gd-tools { bottom: 12px; }
+        /* the bars in a dock at the bottom: the families above the tools; on a narrow screen each wraps to more rows */
+        #gd-dock { position: fixed; left: 8px; right: 8px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+        .gd-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 5px; border-radius: 12px; max-width: 100%; box-sizing: border-box; pointer-events: auto;
+            background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 14px rgba(0, 0, 0, 0.14); font: 12px/1.2 system-ui, sans-serif; color: #1d2228; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
         .gd-bar button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; padding: 5px 8px; border: none; border-radius: 8px;
             background: transparent; font: inherit; color: inherit; cursor: pointer; }
         .gd-bar button:hover { background: #eef1f4; }
@@ -42,9 +42,18 @@
         #gd-info h1 { font-size: 15px; margin: 0 0 4px; }
         #gd-info p { margin: 0 0 6px; color: #4a525c; }
         #gd-status { color: #4a525c; font-variant-numeric: tabular-nums; }
+        #gd-note { margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: #fff3df; color: #7a4a10; }
+        #gd-info .touch { display: none; }
+        @media (pointer: coarse) { #gd-info .mouse { display: none; } #gd-info .touch { display: block; } }
         @media (max-width: 640px) {
-            #gd-info p { display: none; }
-            .gd-bar button { min-width: 40px; padding: 4px 5px; font-size: 10px; }
+            #gd-info { left: 8px; right: 8px; top: max(8px, env(safe-area-inset-top)); max-width: none; padding: 7px 10px; font-size: 12px; }
+            #gd-info p.mouse { display: none; }
+            #gd-info p.touch { margin: 0 0 4px; }
+            .gd-bar { padding: 4px; gap: 2px; }
+            .gd-bar button { min-width: 44px; padding: 4px 4px; font-size: 10px; }
+            .gd-bar .sep { display: none; }
+            .gd-bar label { flex-basis: 100%; justify-content: center; padding: 2px 8px; }
+            .gd-bar label input { flex: 1; max-width: 240px; }
         }
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
@@ -57,10 +66,14 @@
 </div>
 <div id="gd-info">
     <h1>Grammar Draw</h1>
-    <p>Paint an island on the ground: it becomes a clean outline and the chosen family builds on it with its grammar. Walls, roads and trains follow the stroke. Right-drag to orbit, middle-drag or shift-right-drag to pan, the wheel to zoom.</p>
+    <p class="mouse">Paint an island on the ground: it becomes a clean outline and the chosen family builds on it with its grammar. Walls, roads and trains follow the stroke. Right-drag to orbit, middle-drag or shift-right-drag to pan, the wheel to zoom (or View, then drag).</p>
+    <p class="touch">One finger paints. Two fingers move the view: pinch to zoom, twist to turn. <b>View</b>: one finger orbits and tilts.</p>
     <div id="gd-status">Loading…</div>
+    <div id="gd-note" style="display: none"></div>
 </div>
-<div id="gd-families" class="gd-bar"></div>
-<div id="gd-tools" class="gd-bar"></div>
+<div id="gd-dock">
+    <div id="gd-families" class="gd-bar"></div>
+    <div id="gd-tools" class="gd-bar"></div>
+</div>
 </body>
 </html>

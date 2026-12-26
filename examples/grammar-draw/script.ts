@@ -26,7 +26,7 @@ import {
     Vector2,
     Vector3,
 } from 'threepipe'
-import {type Island, outlineIsland, Outliner, type P2, PaintGrid} from './outline.js'
+import {type Island, openCells, outlineIsland, Outliner, type P2, PaintGrid} from './outline.js'
 import {type Module, modules, ROAD_SPINE, type SpineOptions, spinePath, TRAIN_SPINE, WALL_SPINE} from './spine.js'
 
 // Drawing with grammars: brush strokes on the ground become islands with clean outlines (outline.ts: a distance field,
@@ -53,7 +53,7 @@ const FAMILIES: Family[] = [
     {id: 'road', label: 'Road', icon: '═', kind: 'spine', module: 'draw-road', spine: ROAD_SPINE, depth: 4},
     {id: 'train', label: 'Train', icon: '▭', kind: 'spine', module: 'draw-cart', spine: TRAIN_SPINE, depth: 2.4},
 ]
-type Tool = 'draw' | 'raise' | 'erase' | 'pull'
+type Tool = 'view' | 'draw' | 'raise' | 'erase' | 'pull'
 
 interface Spine {id: number, family: number, points: P2[], seed: number, level: number}
 interface Snapshot {paint: Float32Array, fam: Uint8Array, level: Uint8Array, seed: Uint32Array, spines: Spine[]}
@@ -102,9 +102,14 @@ async function init() {
     camera.position.set(0, 34, 36)
     camera.target.set(0, 0, 0)
     camera.setDirty()
-    // the left button draws (caught before the controls see it); the right orbits, the middle pans
+    // the left button draws (caught before the controls see it); the right orbits, the middle pans. The View tool gives
+    // the left button and one finger to the controls: orbit and tilt (two fingers: their pinch and pan)
     const controls = camera.controls as unknown as {mouseButtons?: Record<string, number>} | undefined
-    if (controls?.mouseButtons) controls.mouseButtons = {LEFT: -1, MIDDLE: 2, RIGHT: 0}
+    const setControls = (view: boolean) => {
+        if (controls?.mouseButtons) controls.mouseButtons = {LEFT: view ? 0 : -1, MIDDLE: 2, RIGHT: 0}
+        viewer.canvas.style.cursor = view ? 'grab' : ''
+    }
+    setControls(false)
 
     // ── The state: the painted ground and what each cell belongs to, the spines; history
     const grid = new PaintGrid(320, 320, 0.25)
@@ -133,7 +138,7 @@ async function init() {
 
     // ── Pointing at the ground
     const raycaster = new Raycaster(), ndc = new Vector2()
-    const groundAt = (e: PointerEvent): P2 | null => {
+    const groundAt = (e: {clientX: number, clientY: number}): P2 | null => {
         const rect = viewer.canvas.getBoundingClientRect()
         ndc.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1)
         raycaster.setFromCamera(ndc, camera as any)
@@ -219,11 +224,15 @@ async function init() {
             }
             spines = next
         } else if (stroke.tool === 'raise') {
-            cellsIn(p, state.brush, i => {
-                if (grid.a[i] <= 0.5 || stroke!.cells.has(i)) return
-                stroke!.cells.add(i)
+            // the brush swept from the last point (a quick swipe's points are far apart), each cell raised once a stroke
+            const n = Math.max(1, Math.ceil(Math.hypot(p[0] - last[0], p[1] - last[1]) / (state.brush * 0.5)))
+            const raised = stroke.cells
+            const raise = (i: number) => {
+                if (grid.a[i] <= 0.5 || raised.has(i)) return
+                raised.add(i)
                 level[i] = Math.min(3, level[i] + 1)
-            })
+            }
+            for (let k = stroke.points.length > 1 ? 1 : 0; k <= n; k++) cellsIn([last[0] + (p[0] - last[0]) * k / n, last[1] + (p[1] - last[1]) * k / n], state.brush, raise)
             const s = nearestSpine(p, state.brush)
             if (s && !stroke.startLevel.has(s.id)) { stroke.startLevel.set(s.id, s.level); s.level = Math.min(3, s.level + 1) }
         } else if (stroke.tool === 'pull') {
@@ -275,18 +284,83 @@ async function init() {
         viewer.setDirty()
     }
 
-    // ── The pointer: the left button draws (caught on window before the controls), the others go to the controls
+    // ── The pointer: the left button and one finger draw (caught on window before the controls), the other buttons go
+    // to the controls. Two fingers move the view (touch, below); the View tool gives the left button and one finger to
+    // the controls (orbit and tilt)
+    const touches = new Map<number, {x: number, y: number}>()
     window.addEventListener('pointerdown', e => {
-        if (e.target !== viewer.canvas || e.button !== 0 || e.shiftKey) return
+        if (e.target !== viewer.canvas || state.tool === 'view') return
+        if (e.pointerType === 'touch') {
+            e.stopPropagation()
+            touches.set(e.pointerId, {x: e.clientX, y: e.clientY})
+            if (touches.size === 2) { abortStroke(); startGesture(); return }
+            if (touches.size > 2) return
+        } else if (e.button !== 0 || e.shiftKey) return
         const p = groundAt(e)
         if (!p) return
         e.stopPropagation()
         viewer.canvas.setPointerCapture(e.pointerId)
         begin(p)
     }, {capture: true})
-    viewer.canvas.addEventListener('pointermove', e => { if (stroke) { const p = groundAt(e); if (p) move(p) } })
-    viewer.canvas.addEventListener('pointerup', end)
-    viewer.canvas.addEventListener('pointercancel', end)
+    viewer.canvas.addEventListener('pointermove', e => {
+        if (touches.has(e.pointerId)) {
+            touches.set(e.pointerId, {x: e.clientX, y: e.clientY})
+            if (gesture) { moveGesture(); return }
+        }
+        if (stroke) { const p = groundAt(e); if (p) move(p) }
+    })
+    const up = (e: PointerEvent) => {
+        if (touches.delete(e.pointerId) && gesture) { if (touches.size < 2) gesture = null; return }
+        end()
+    }
+    viewer.canvas.addEventListener('pointerup', up)
+    viewer.canvas.addEventListener('pointercancel', up)
+
+    /** A second finger: the first one's stroke was the start of a gesture, not a drawing (what it drew is taken back) */
+    function abortStroke() {
+        if (!stroke) return
+        stroke = null
+        if (strokeLine) { strokeLine.removeFromParent(); strokeLine.geometry.dispose(); strokeLine = null }
+        const before = undo.pop()
+        if (before) restore(before)
+        renderTools()
+        refresh(true)
+    }
+
+    // ── Two fingers: the middle between them pans (the ground under it stays under it), the spread zooms, the twist
+    // turns the view round its target
+    let gesture: {d: number, a: number, mid: P2 | null} | null = null
+    const pair = () => {
+        const [a, b] = [...touches.values()]
+        return {d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2}
+    }
+    function startGesture() {
+        const p = pair()
+        gesture = {d: p.d, a: p.a, mid: groundAt({clientX: p.mx, clientY: p.my})}
+    }
+    const offset = new Vector3()
+    function moveGesture() {
+        if (!gesture || touches.size < 2) return
+        const p = pair()
+        offset.subVectors(camera.position, camera.target)
+        // the spread: the distance to the target by the ratio (within reach)
+        const dist = offset.length(), k = Math.min(Math.max(gesture.d / Math.max(1, p.d), 4 / dist), 400 / dist)
+        offset.multiplyScalar(k)
+        // the twist: round the vertical through the target
+        offset.applyAxisAngle(new Vector3(0, 1, 0), p.a - gesture.a)
+        camera.position.copy(camera.target).add(offset)
+        camera.updateMatrixWorld()
+        // the middle: the ground point it held back under it
+        const now = groundAt({clientX: p.mx, clientY: p.my})
+        if (gesture.mid && now) {
+            const dx = gesture.mid[0] - now[0], dz = gesture.mid[1] - now[1]
+            camera.position.x += dx; camera.position.z += dz
+            camera.target.x += dx; camera.target.z += dz
+        }
+        camera.setDirty()
+        camera.updateMatrixWorld()
+        gesture = {d: p.d, a: p.a, mid: groundAt({clientX: p.mx, clientY: p.my})}
+    }
 
     // ── Outlines (at once) and builds (as soon as they are ready)
     let outlineQueued = false
@@ -340,11 +414,14 @@ async function init() {
         // the outlines and the spines' paths
         for (const c of [...overlay.children]) if (c !== strokeLine) { c.removeFromParent(); (c as Line).geometry?.dispose() }
         const wanted: Piece[] = []
+        thin = {wings: 0, yards: 0, dropped: 0, none: 0, need: 0}
         for (const is of islands) {
             const family = majority(is.cells, fam), s = majority(is.cells, seed)
+            const f = FAMILIES[family] ?? FAMILIES[0]
             for (const part of partsOf(is)) {
                 overlay.add(loopLine(part.island.outline))
-                wanted.push(...islandPieces(part.island, FAMILIES[family] ?? FAMILIES[0], s, part.level))
+                if (f.id === 'house' || f.id === 'cottage') wanted.push(...housePieces(part.island, f, s, part.level))
+                else wanted.push(...islandPieces(part.island, f, s, part.level))
             }
         }
         for (const sp of spines) {
@@ -379,6 +456,85 @@ async function init() {
     // ── Pieces: what is to be built, each a grammar module with its params at a place (or an outline mesh)
     interface Piece {key: string, module?: string, params?: Record<string, number | string>, seed?: number, x: number, z: number, yaw: number, lawn?: P2[]}
 
+    // ── A house on a drawn outline: rooms only where they fit
+    // A house needs room for rooms: the parts of the outline narrower than that (a spike, an arm, a comb's teeth) gave
+    // walls a storey high on a strip under a ridge, fins, and gable ends at every tip. The island in two by an opening
+    // with a disc (outline.ts openCells): the body, as wide as the disc everywhere, is the house; each thin part that is
+    // still wide enough for a low room is a wing a storey lower, the rest is yard (a lawn), and the bits too small for
+    // either are left out. The info line says what was done
+    // (the grammar's own floor: a piece of the lot under 2.4 m is yard; a little over it, for the snapping)
+    const HOUSE_MIN = 2.6, WING_MIN = 2.6, YARD = 1.2
+    let thin = {wings: 0, yards: 0, dropped: 0, none: 0, need: 0}
+    function housePieces(is: Island, f: Family, s: number, lv: number): Piece[] {
+        const yard = YARD
+        const {body, thin: arms} = openCells(grid, is.cells, yard + HOUSE_MIN / 2)
+        const out: Piece[] = []
+        const minArea = outliner.options.minArea
+        const outlineOf = (cells: number[], tag: string) => cells.length * grid.cell * grid.cell < minArea ? null : outlineIsland(grid, cells, is.key + tag + cells[0], outliner.options)
+        for (const b of body) {
+            const o = outlineOf(b, '/b')
+            if (o) out.push(...islandPieces(o, f, s, lv))
+        }
+        if (!body.length) { thin.none++; thin.need = Math.max(thin.need, 2 * yard + HOUSE_MIN) }
+        for (const a of arms) {
+            // a wing: the arm's own opening with a narrower disc keeps most of it (a lower room, a narrow yard round it)
+            const wing = openCells(grid, a, WING_MIN / 2)
+            const kept = wing.body.reduce((n, c) => n + c.length, 0)
+            if (body.length && kept > a.length * 0.6) {
+                for (const w of wing.body) {
+                    const o = outlineOf(joined(w, body, yard + 0.1), '/w')
+                    if (o) { out.push(wingPiece(o, f, s, lv)); thin.wings++ }
+                }
+                for (const r of wing.thin) { const o = outlineOf(r, '/y'); if (o) { out.push({key: `${f.id}|${s}|${lv}|${o.key}|lawn`, x: 0, z: 0, yaw: 0, lawn: o.outline}); thin.yards++ } }
+                continue
+            }
+            const o = outlineOf(a, '/y')
+            if (o) { out.push({key: `${f.id}|${s}|${lv}|${o.key}|lawn`, x: 0, z: 0, yaw: 0, lawn: o.outline}); if (body.length) thin.yards++ } else thin.dropped++
+        }
+        return out
+    }
+    /**
+     * A wing's cells grown into the house's body by `d` (its yard strip: the wing reaches the house's wall instead of
+     * standing apart behind two yards): its end (the cells next to the body) swept straight on into the body, the way
+     * from the end's middle to the middle of the body cells along it
+     */
+    function joined(wing: number[], bodies: number[][], d: number): number[] {
+        const set = new Set(wing), inBody = new Set(bodies.flat()), w = grid.w
+        const xy = (i: number) => [i % w, Math.floor(i / w)]
+        const ends: number[] = [], along = new Set<number>()
+        for (const i of wing) {
+            const [x] = xy(i)
+            const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w].filter(j => inBody.has(j))
+            if (nb.length) { ends.push(i); for (const j of nb) along.add(j) }
+        }
+        if (!ends.length) return wing
+        let ex = 0, ez = 0, bx = 0, bz = 0
+        for (const i of ends) { const [x, z] = xy(i); ex += x; ez += z }
+        for (const j of along) { const [x, z] = xy(j); bx += x; bz += z }
+        let dx = bx / along.size - ex / ends.length, dz = bz / along.size - ez / ends.length
+        const l = Math.hypot(dx, dz)
+        if (l < 1e-6) return wing
+        dx /= l; dz /= l
+        const steps = Math.ceil(d / grid.cell * 2)
+        for (const i of ends) {
+            const [x, z] = xy(i)
+            for (let k = 1; k <= steps; k++) {
+                const j = Math.round(z + dz * k / 2) * w + Math.round(x + dx * k / 2)
+                if (inBody.has(j)) set.add(j)
+            }
+        }
+        return [...set].sort((p, q) => p - q)
+    }
+    /**
+     * A wing: the house's grammar a storey lower (three quarters of a storey), on the arm's outline grown into the
+     * house's yard: no yard of its own, its walls on the painted edge and its end at the house's wall
+     */
+    function wingPiece(is: Island, f: Family, s: number, lv: number): Piece {
+        const fp = footprintOf(is.outline)
+        const cottage = f.id === 'cottage'
+        return {key: `${f.id}|wing|${s}|${lv}|${is.key}`, module: 'draw-house', params: {footprint: fp, Storeys: 0.75 + lv, Yard: 0, ...cottage ? {Style: 1, Pitch: 50} : {}}, seed: s, x: 0, z: 0, yaw: 0}
+    }
+
     function islandPieces(is: Island, f: Family, s: number, lv: number): Piece[] {
         const key = `${f.id}|${s}|${lv}|${is.key}`
         if (f.id === 'yard') {
@@ -393,10 +549,10 @@ async function init() {
         // edge first (the door's wall); the mm is enough
         const fp = footprintOf(is.outline)
         if (f.id === 'field') return [{key, module: 'draw-field', params: {footprint: fp, Growth: 0.25 + 0.25 * Math.min(3, lv)}, seed: s, x: 0, z: 0, yaw: 0}]
-        if (f.id === 'house') return [{key, module: 'draw-house', params: {footprint: fp, Storeys: 1 + lv, Yard: 1.2}, seed: s, x: 0, z: 0, yaw: 0}]
+        if (f.id === 'house') return [{key, module: 'draw-house', params: {footprint: fp, Storeys: 1 + lv, Yard: YARD}, seed: s, x: 0, z: 0, yaw: 0}]
         // a cottage: the same on its outline, limewashed and thatched, lower and steeper (the cottage grammar's rectangles
         // do not survive being clipped to a drawn outline: its splits overrun the narrow pieces)
-        return [{key, module: 'draw-house', params: {footprint: fp, Storeys: 1 + lv, Yard: 1.8, Style: 1, Pitch: 50}, seed: s, x: 0, z: 0, yaw: 0}]
+        return [{key, module: 'draw-house', params: {footprint: fp, Storeys: 1 + lv, Yard: YARD, Style: 1, Pitch: 50}, seed: s, x: 0, z: 0, yaw: 0}]
     }
 
     /** A polygon as a footprint param: its longest edge first, to the millimetre */
@@ -488,16 +644,16 @@ async function init() {
     const famBar = document.getElementById('gd-families')!, toolBar = document.getElementById('gd-tools')!, status = document.getElementById('gd-status')!
     function renderFamilies() {
         famBar.innerHTML = FAMILIES.map((f, i) => `<button data-f="${i}" class="${state.family === i ? 'on' : ''}" title="${f.kind === 'spine' ? 'Drawn along the stroke' : 'An island'}"><b>${f.icon}</b>${f.label}</button>`).join('')
-        for (const b of famBar.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => { state.family = Number(b.dataset.f); if (state.tool !== 'draw') state.tool = 'draw'; renderFamilies(); renderTools() }
+        for (const b of famBar.querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => { state.family = Number(b.dataset.f); if (state.tool !== 'draw') { state.tool = 'draw'; setControls(false) } renderFamilies(); renderTools() }
     }
     function renderTools() {
-        const tools: [Tool, string, string][] = [['draw', '✎', 'Draw'], ['raise', '▲', 'Raise'], ['erase', '⌫', 'Erase'], ['pull', '✋', 'Pull']]
+        const tools: [Tool, string, string][] = [['view', '⟲', 'View'], ['draw', '✎', 'Draw'], ['raise', '▲', 'Raise'], ['erase', '⌫', 'Erase'], ['pull', '✋', 'Pull']]
         toolBar.innerHTML = tools.map(([t, i, l]) => `<button data-t="${t}" class="${state.tool === t ? 'on' : ''}"><b>${i}</b>${l}</button>`).join('')
             + '<span class="sep"></span>'
             + `<button data-a="undo" ${undo.length ? '' : 'disabled'}><b>↶</b>Undo</button><button data-a="redo" ${redo.length ? '' : 'disabled'}><b>↷</b>Redo</button>`
             + '<button data-a="shuffle"><b>⚄</b>Shuffle</button><button data-a="clear"><b>✕</b>Clear</button><button data-a="glb"><b>⤓</b>GLB</button>'
             + `<span class="sep"></span><label>Brush <input id="gd-brush" type="range" min="0.5" max="4" step="0.1" value="${state.brush}"></label>`
-        for (const b of toolBar.querySelectorAll<HTMLButtonElement>('button[data-t]')) b.onclick = () => { state.tool = b.dataset.t as Tool; renderTools() }
+        for (const b of toolBar.querySelectorAll<HTMLButtonElement>('button[data-t]')) b.onclick = () => { state.tool = b.dataset.t as Tool; setControls(state.tool === 'view'); renderTools() }
         for (const b of toolBar.querySelectorAll<HTMLButtonElement>('button[data-a]')) b.onclick = () => action(b.dataset.a!)
         const br = document.getElementById('gd-brush') as HTMLInputElement
         br.oninput = () => { state.brush = Number(br.value) }
@@ -531,8 +687,16 @@ async function init() {
         a.click()
         setTimeout(() => URL.revokeObjectURL(a.href), 2000)
     }
+    const note = document.getElementById('gd-note')!
     function renderStatus() {
         const n = live.size
+        // what the houses made of their thin parts
+        const parts: string[] = []
+        if (thin.none) parts.push(`${thin.none === 1 ? 'an island is' : thin.none + ' islands are'} too thin for a house: paint it at least ${thin.need.toFixed(1)} m across (it is a yard now)`)
+        if (thin.wings) parts.push(`${thin.wings} thin part${thin.wings > 1 ? 's' : ''} became a lower wing`)
+        if (thin.yards) parts.push(`${thin.yards} too thin for rooms became yard`)
+        note.textContent = parts.length ? parts.join(' · ') + '.' : ''
+        note.style.display = parts.length ? '' : 'none'
         status.textContent = `${islands.length} islands · ${spines.length} spines · ${n} pieces · outline ${lastOutlineMs.toFixed(1)} ms · last build ${lastBuildMs.toFixed(0)} ms (${lastBuilt} new)${building ? ' · building…' : ''}`
     }
     window.addEventListener('keydown', e => {
@@ -573,6 +737,37 @@ async function init() {
             return api.stats()
         },
         exportGlb: async() => (await viewer.export(built as unknown as IObject3D))?.size ?? 0,
+        /** the camera: its place and target, the target's distance, the azimuth and the tilt (radians) */
+        camera: () => {
+            const o = camera.position.clone().sub(camera.target)
+            return {position: camera.position.toArray(), target: camera.target.toArray(), distance: o.length(), azimuth: Math.atan2(o.x, o.z), polar: Math.acos(o.y / o.length())}
+        },
+        /** the camera looking at a ground point from a distance (its turn and tilt as they are) */
+        look: (x: number, z: number, distance: number) => {
+            const o = camera.position.clone().sub(camera.target).setLength(distance)
+            camera.target.set(x, 0, z)
+            camera.position.copy(camera.target).add(o)
+            camera.setDirty()
+        },
+        /** a world point's place on the screen (CSS px) */
+        screenOf: (x: number, z: number) => {
+            const v = new Vector3(x, 0, z).project(camera as any), r = viewer.canvas.getBoundingClientRect()
+            return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]
+        },
+        /** the highest point of what is built over a box of the ground (world XZ, rays down every half metre), m: a fin's test */
+        heightIn: (x0: number, z0: number, x1: number, z1: number) => {
+            let top = 0
+            const rc = new Raycaster(), down = new Vector3(0, -1, 0)
+            built.updateMatrixWorld(true)
+            for (let x = x0; x <= x1 + 1e-6; x += 0.5) for (let z = z0; z <= z1 + 1e-6; z += 0.5) {
+                rc.set(new Vector3(x, 100, z), down)
+                const hit = rc.intersectObject(built as any, true)[0]
+                if (hit && hit.point.y > top) top = hit.point.y
+            }
+            return top
+        },
+        /** what the houses made of their thin parts in the last refresh */
+        get thin() { return {...thin} },
     }
     ;(window as any).__draw = api
     refresh(true)

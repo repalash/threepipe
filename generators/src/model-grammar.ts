@@ -221,7 +221,17 @@ async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undef
     const entries = Object.entries(data.materials ?? {}).filter((e): e is [string, GrammarCatalogMaterialData] => isCatalogMaterial(e[1]))
     if (!entries.length) return new Map()
     if (!viewer?.import) throw new Error('grammar: its catalog materials load through the viewer (ctx.viewer.import), and there is none')
-    return new Map(await Promise.all(entries.map(async([id, m]) => [id, scaledMaterial(tp, await loadMaterial(viewer, m.url), m, id)] as const)))
+    // a material that does not load (offline, a phone out of memory for its images): left out, the building stands in
+    // its plain colour (grammarRegistry) instead of not at all
+    const results = await Promise.all(entries.map(async([id, m]) => {
+        try {
+            return [id, scaledMaterial(tp, await loadMaterial(viewer, m.url), m, id)] as const
+        } catch (e) {
+            console.warn('grammar: the material', id, 'did not load, its colour stands in', m.url, e)
+            return null
+        }
+    }))
+    return new Map(results.filter(e => !!e))
 }
 
 /**

@@ -2,14 +2,15 @@
  * examples/grammar-draw's strokes → outlines and spines: the distance transform is exact, marching squares closes its
  * loops, a stroke's island is snapped to the 8 directions with filleted corners, it is deterministic, a stroke on one
  * island leaves the others exactly as they were, tiny islands are not objects, erasing splits an island, a pull moves
- * one, and a spine is cut into even modules with posts at the corners.
+ * one, and a spine is cut into even modules with posts at the corners. An opening parts an island into its body and its
+ * thin parts (a house's rooms and its yard).
  */
 import {describe, expect, test, vi} from 'vitest'
 // (the .ts sources, not stale built .js beside them)
 vi.mock('../../../examples/grammar-draw/outline.js', () => import('../../../examples/grammar-draw/outline.ts'))
 vi.mock('../../../examples/grammar-draw/spine.js', () => import('../../../examples/grammar-draw/spine.ts'))
 import {
-    cleanOutline, components, distanceTransform, fillet, marchingSquares, Outliner, type P2, PaintGrid, selfIntersects, signedArea,
+    cleanOutline, components, distanceTransform, fillet, marchingSquares, openCells, Outliner, type P2, PaintGrid, selfIntersects, signedArea,
 } from '../../../examples/grammar-draw/outline.js'
 import {modules, spinePath, TRAIN_SPINE, WALL_SPINE} from '../../../examples/grammar-draw/spine.js'
 
@@ -182,3 +183,51 @@ describe('spines', () => {
         expect(ms.some(m => m.corner)).toBe(false)
     })
 })
+
+describe('the opening: an island\'s body and its thin parts', () => {
+    const cellsOf = (g: PaintGrid) => { const c: number[] = []; for (let i = 0; i < g.a.length; i++) if (g.a[i] > 0.5) c.push(i); return c }
+    const extent = (g: PaintGrid, cells: number[]) => {
+        let mx = Infinity, Mx = -Infinity, mz = Infinity, Mz = -Infinity
+        for (const i of cells) { const [x, z] = g.centre(i); mx = Math.min(mx, x); Mx = Math.max(Mx, x); mz = Math.min(mz, z); Mz = Math.max(Mz, z) }
+        return {mx, Mx, mz, Mz}
+    }
+    test('a block wider than the disc is all body; a strip narrower than it is all thin', () => {
+        const g = new PaintGrid(120, 120, 0.25)
+        for (let z = -4; z <= 4; z += 0.5) draw(g, [[-4, z], [4, z]], 0.6)
+        const block = openCells(g, cellsOf(g), 2)
+        expect(block.thin.flat().length).toBe(0)
+        expect(block.body.length).toBe(1)
+        const s = new PaintGrid(120, 120, 0.25)
+        draw(s, [[-8, 0], [8, 0]], 1.2)
+        const strip = openCells(s, cellsOf(s), 2)
+        expect(strip.body.length).toBe(0)
+        expect(strip.thin.length).toBe(1)
+    })
+    test('a comb: its back the body, each tooth a thin part of its own (none in the back)', () => {
+        const g = new PaintGrid(160, 160, 0.25)
+        for (let z = -8; z <= -2.5; z += 0.5) draw(g, [[-6, z], [6, z]], 0.6)
+        for (let i = 0; i < 5; i++) draw(g, [[-5.2 + i * 2.6, -2.5], [-5.2 + i * 2.6, 5]], 0.6)
+        const {body, thin} = openCells(g, cellsOf(g), 2.8)
+        expect(body.length).toBe(1)
+        const b = extent(g, body[0])
+        expect(b.Mz).toBeLessThan(-1.5)
+        // the teeth: five long parts past the back (corner slivers beside them are small)
+        const teeth = thin.filter(t => t.length * 0.0625 > 4)
+        expect(teeth.length).toBe(5)
+        for (const t of teeth) expect(extent(g, t).Mz).toBeGreaterThan(4.5)
+        // every cell is in one of the two, once
+        expect(body.flat().length + thin.flat().length).toBe(cellsOf(g).length)
+    })
+    test('a spiky star: its middle the body, its spikes thin; deterministic', () => {
+        const g = new PaintGrid(200, 200, 0.25)
+        for (let z = -4.5; z <= 4.5; z += 0.5) draw(g, [[-4.5, z], [4.5, z]], 0.8)
+        for (const [x, z] of [[0, 11], [0, -11], [11, 0], [-11, 0]]) draw(g, [[0, 0], [x, z]], 0.8)
+        const a = openCells(g, cellsOf(g), 2.8), b = openCells(g, cellsOf(g), 2.8)
+        expect(a).toEqual(b)
+        expect(a.body.length).toBe(1)
+        const e = extent(g, a.body[0])
+        expect(Math.max(-e.mx, e.Mx, -e.mz, e.Mz)).toBeLessThan(6)
+        expect(a.thin.filter(t => t.length * 0.0625 > 4).length).toBe(4)
+    })
+})
+

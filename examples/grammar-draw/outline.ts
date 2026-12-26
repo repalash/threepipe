@@ -506,6 +506,63 @@ function distToSeg(p: P2, a: P2, b: P2) {
     return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t)
 }
 
+// ── Thin parts: a morphological opening (an erosion by a disc, then a dilation by it)
+
+/**
+ * The island's cells in two: its body (the cells the disc of radius r fits round: an opening by the disc, from the
+ * exact distance transform: those at least r inside, then those within r of them) and the thin parts (arms, spikes,
+ * a comb's teeth narrower than 2r), each part's 4-connected components. What the opening takes off a convex corner
+ * (a square's corner lies r(√2 − 1) past the disc's arc) stays in the body: a thin part reaching no further than r / 2
+ * past the body's discs is a corner, not an arm
+ */
+export function openCells(g: PaintGrid, cells: number[], r: number): {body: number[][], thin: number[][]} {
+    if (!cells.length) return {body: [], thin: []}
+    let mx = Infinity, Mx = -Infinity, mz = Infinity, Mz = -Infinity
+    for (const i of cells) { const x = i % g.w, z = (i - x) / g.w; mx = Math.min(mx, x); Mx = Math.max(Mx, x); mz = Math.min(mz, z); Mz = Math.max(Mz, z) }
+    const pad = Math.ceil(r / g.cell) + 2, ox = mx - pad, oz = mz - pad, w = Mx - mx + 1 + 2 * pad, h = Mz - mz + 1 + 2 * pad
+    const inside = new Uint8Array(w * h)
+    for (const i of cells) { const x = i % g.w, z = (i - x) / g.w; inside[(z - oz) * w + (x - ox)] = 1 }
+    const rc = r / g.cell
+    // eroded: at least r from the outside (the distance to the nearest outside cell, from cell centres, less half a cell)
+    const dOut = distanceTransform(w, h, i => inside[i] === 0)
+    const seed = new Uint8Array(w * h)
+    for (let i = 0; i < w * h; i++) seed[i] = inside[i] && Math.sqrt(dOut[i]) - 0.5 >= rc ? 1 : 0
+    // dilated back: within r of an eroded cell (and in the island)
+    const dSeed = distanceTransform(w, h, i => seed[i] === 1)
+    const bodySet = new Set<number>(), thinSet = new Set<number>(), past = new Map<number, number>()
+    for (const i of cells) {
+        const x = i % g.w, z = (i - x) / g.w, j = (z - oz) * w + (x - ox)
+        const e = Math.sqrt(dSeed[j]) - rc
+        if (e <= 0.5) bodySet.add(i)
+        else { thinSet.add(i); past.set(i, e) }
+    }
+    const comps = (set: Set<number>) => {
+        const out: number[][] = [], seen = new Set<number>()
+        for (const start of [...set].sort((p, q) => p - q)) {
+            if (seen.has(start)) continue
+            const comp: number[] = [], stack = [start]
+            seen.add(start)
+            while (stack.length) {
+                const j = stack.pop()!
+                comp.push(j)
+                const x = j % g.w
+                for (const k of [x > 0 ? j - 1 : -1, x < g.w - 1 ? j + 1 : -1, j - g.w, j + g.w]) if (k >= 0 && set.has(k) && !seen.has(k)) { seen.add(k); stack.push(k) }
+            }
+            out.push(comp.sort((p, q) => p - q))
+        }
+        return out
+    }
+    // the corners back into the body (only if there is one: a strip has no corners to keep)
+    if (bodySet.size) {
+        for (const t of comps(thinSet)) {
+            let far = 0
+            for (const i of t) far = Math.max(far, past.get(i)!)
+            if (far <= rc / 2 + 0.5) for (const i of t) { thinSet.delete(i); bodySet.add(i) }
+        }
+    }
+    return {body: comps(bodySet), thin: comps(thinSet)}
+}
+
 // ── The islands of a grid, each with its outline (a cache keeps unchanged ones)
 
 export class Outliner {
