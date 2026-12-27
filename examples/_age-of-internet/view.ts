@@ -240,7 +240,7 @@ export class GameView {
             m.position.set([-1.05, 1, -1.05, 1.02][i], 0, [0.28, 0.32, -0.3, -0.25][i])
             return m
         })
-        const yours = this._mesh(deskGeometry()), middle = {x: (DESK.x + DESK.w / 2) * mm, z: (DESK.y + DESK.h / 2) * mm}
+        const yours = 'desk' in PLACES ? this._mesh(deskGeometry()) : new Object3D(), middle = {x: (DESK.x + DESK.w / 2) * mm, z: (DESK.y + DESK.h / 2) * mm}
         yours.position.set(middle.x, 0.02, middle.z)
         this._own = this._spot(this._root, middle.x + ON_DESK.computer * mm, 0.94, middle.z, 0.8)
         this._disks = ON_DESK.disks.map(x => this._spot(this._root, middle.x + x * mm, 0.94, middle.z))
@@ -518,11 +518,11 @@ export class GameView {
             if (this._closed.visible) this._standParts[this._standParts.length - 1].visible = false
             this._planks.visible = !s.open && (s.work?.step ?? 0) < 3
             this._shelf.forEach((o, i) => this._put(o, g.places.stand[i]))
-            this._rack.forEach((o, i) => this._put(o, g.places.rack[i]))
+            this._rack.forEach((o, i) => this._put(o, g.places.rack?.[i]))
         }
         this._yard.forEach((o, i) => this._put(o, g.places.grass[i]))
-        this._put(this._own, g.places.desk[0])
-        this._disks.forEach((o, i) => this._put(o, g.places.disks[i]))
+        this._put(this._own, g.places.desk?.[0])
+        this._disks.forEach((o, i) => this._put(o, g.places.disks?.[i]))
         // on the bench: a television that is taken apart, its pieces, and the computer they become
         const {work: w, ready} = g.bench, apart = !!w && w.step === 0, pieces = piecesIn(g)
         this._benchTv.visible = apart

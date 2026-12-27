@@ -26,7 +26,7 @@ const PIECE_SAYS: Record<typeof PIECES[number], string> = {
 }
 
 /** Somebody with a computer, who would buy a program for it */
-const wantsProgram = (g: Game) => g.npcs.find(n => things('programs').some(k => wishOf(n)?.what === k))
+const wantsProgram = (g: Game) => g.npcs.find(n => wishOf(n)?.what === 'programs')
 
 /** What happens now, in a sentence */
 function says(g: Game): string {
@@ -76,10 +76,10 @@ function says(g: Game): string {
     if (s && !isBuilt(g)) return 'Your stand is not finished. Tap it to go on.'
     if (forSale(g)) return 'Your stand is closed. People can only buy while you stand there.'
     if (grass) return s ? `Your stand is empty. Put ${grass > 1 ? 'the computers' : 'the computer'} on it, so that people can buy ${grass > 1 ? 'them' : 'it'}.` : 'It works, and here it stands. But nobody knows that it is for sale.'
-    if (count(g.places.disks)) return 'A disk lies on your desk. Put it on your stand, so that people can buy it.'
+    if (count(g.places.disks ?? [])) return 'A disk lies on your desk. Put it on your stand, so that people can buy it.'
     const eager = wantsProgram(g)
     if (g.npcs.every(n => !wishOf(n))) return `Everybody here has all that they want from you. You have ${cashOf(u)} cash.`
-    if (eager && canCode(g)) return `${eager.name} has a computer now. With a program for it, it could do more.`
+    if (eager && canCode(g)) return `${eager.name} has a computer now. People with a computer would buy programs for it, too.`
     if (!tvsOf(g)) return scrapOf(g) ? 'You have no old TVs left. People throw them on the scrap heap: tap it to get more.' : 'There are no old TVs left, not even on the scrap heap.'
     if (!sold) return 'This is you, and this is your garage. Tap the garage to build a computer.'
     return `${g.npcs.length - sold} people here have no computer yet. Tap the garage to build the next one.`
@@ -87,9 +87,9 @@ function says(g: Game): string {
 
 /** What somebody says when you tap them at home, in the yard, and once the computer is theirs */
 interface Talk {home: string, first: string, wants: string, has: string}
-/** The same about something else that they want from you */
-const MORE: Record<string, Partial<Record<ResourceId, Omit<Talk, 'home'>>>> = {
-    Rosa: {writer: {first: 'Something flat in a paper sleeve? What is that?', wants: `No more wrong letters? I take it! Here is ${priceOf('writer')}.`, has: 'The program shows me every wrong letter. I have never written so fast!'}},
+/** The same about something else that they want from you: everybody says that */
+const MORE: Partial<Record<ResourceId, Omit<Talk, 'home'>>> = {
+    program: {first: 'Something flat in a paper sleeve? What is that?', wants: 'It works for me while I do something else? I take it!', has: 'The program does a part of my work now. I have never been so fast!'},
 }
 const TALK: Record<string, Talk> = {
     Rosa: {
@@ -147,7 +147,7 @@ function day(n: Npc, g: Game): string {
 }
 /** `neighbourHas`: who they visit owns a computer */
 function talk(n: Npc, asked: boolean, neighbourHas = false): string {
-    const wish = wishOf(n), thing = wish && things(wish.what)[0], price = wish ? priceOf(wish.what) : 0, more = MORE[n.name] ?? {}, last = things('programs').findLast(k => owns(n, k))
+    const wish = wishOf(n), thing = wish && things(wish.what)[0], price = wish ? priceOf(wish.what) : 0, more = MORE, last = things('programs').findLast(k => owns(n, k))
     const t = {...talkOf(n), ...last && more[last], ...thing && AT_STAND.includes(n.doing) && more[thing]}, own = owns(n, 'computers'), cash = cashOf(n)
     if (n.doing === 'asks') return questionOf(n)!.asks
     if (n.doing === 'pays') return t.wants
@@ -336,23 +336,23 @@ async function init() {
         return `${n.name} is not there now. Try between ${hours(wakes)} and ${hours(sleeps)}, but not from ${hours(out[0][0])} to ${hours(out[0][1])}.`
     }
     /** For each: can it be done now, why not, and doing it */
-    const SKILLS: [ResourceId, () => boolean, () => string, () => void][] = [
+    const SKILLS: [ResourceId, () => boolean, () => string, () => void][] = ([
         ['canEat', () => can(game, {type: 'eat'}), () => foodOf(game.you) ? 'You are full.' : `You have no food left. ${grower(game).name} sells some.`, () => queue.push({type: 'eat'})],
         ['canSleep', () => true, () => '', () => queue.push({type: 'sleep'})],
         ['canBuild', () => canMake(game), noBuild, build],
         ['canStand', () => !!game.stand && !game.stand.open, () => 'You have a stand already, and there is no more wood for a second one.', () => {
             if (!tired('stand')) queue.push({type: 'stand'})
         }],
-        ['canStock', () => can(game, {type: 'stock'}), () => !isBuilt(game) ? 'You need a stand for that.' : onGrass(game) || count(game.places.disks) ? 'Your stand is full.' : 'There is nothing to put on it. Build a computer or write a program.', () => {
+        ['canStock', () => can(game, {type: 'stock'}), () => !isBuilt(game) ? 'You need a stand for that.' : onGrass(game) || count(game.places.disks ?? []) ? 'Your stand is full.' : 'There is nothing to put on it. Build a computer or write a program.', () => {
             if (!tired('stock')) queue.push({type: 'stock'})
         }],
         ['canTend', () => can(game, {type: 'tend'}), () => isBuilt(game) ? 'There is nothing on your stand. Put something on it first.' : 'You need a stand for that.', tend],
-        ['canCode', () => canCode(game), () => count(game.places.disks) >= game.places.disks.length ? 'There is no room for another disk on your desk. Put some on your stand first.' : 'You need a computer for that. Build one first.', () => {
+        ['canCode', () => canCode(game), () => count(game.places.disks ?? []) >= game.places.disks.length ? 'There is no room for another disk on your desk. Put some on your stand first.' : 'You need a computer for that. Build one first.', () => {
             if (!tired('code')) queue.push({type: 'code'})
         }],
         ['canFetch', () => canMove(game, 'fetch'), () => scrapOf(game) ? 'There is no room for more old TVs in your garage.' : 'There are no old TVs left on the heap.', () => fetch()],
         ['canBuy', () => can(game, {type: 'buy'}), () => cashOf(game.you) < priceOf(waresOf(grower(game))) ? 'You have no cash for food.' : away(), () => queue.push({type: 'buy'})],
-    ]
+    ] as [ResourceId, () => boolean, () => string, () => void][]).filter(([id]) => id in RESOURCES)
     /** Which job of yours a skill is */
     const jobOf: Partial<Record<ResourceId, Job>> = {canEat: 'eat', canSleep: 'sleep', canBuild: 'build', canStand: 'stand', canStock: 'stock', canCode: 'code', canFetch: 'fetch', canTend: 'tend', canBuy: 'buy'}
     /** What goes into each job, and what comes out: from the tables */
@@ -363,7 +363,7 @@ async function init() {
     }).join('')
     const flowOf = (job: Job) => {
         // at the stand: each kind of thing that is there, and its price
-        const kindsThere = [...new Set([...game.places.stand, ...game.places.rack].filter(k => !!k))] as ResourceId[]
+        const kindsThere = [...new Set([...game.places.stand, ...game.places.rack ?? []].filter(k => !!k))] as ResourceId[]
         if (job === 'tend' && kindsThere.length) return kindsThere.map(k => `${pills({[k]: 1})} → ${pills({cash: priceOf(k)})}`).join(' &nbsp; ')
         const f = FLOWS[job === 'stock' && !canMove(game, 'stock') && canMove(game, 'show') ? 'show' : job] as Flow
         return f.kind === 'move' ? `${pills({[f.what]: 0})} ${PLACES[f.from].name} → ${PLACES[f.to].name}` : `${f.kind === 'make' && f.using ? `with ${pills(f.using as Record<string, number>)} ` : ''}${pills(f.takes as Record<string, number>)} → ${Object.keys(f.gives).length ? pills(f.gives as Record<string, number>) : '<i>The stand</i>'}${f.kind === 'act' ? `<em>${f.time.toLowerCase()}</em>` : ''}`

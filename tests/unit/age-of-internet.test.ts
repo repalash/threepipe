@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
     amount, asking, canCode, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isOut, isTired, Job, lifeOf, Make, NPCS, onGrass, onPath, onStand,
-    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, stuck, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, wishOf, workSpeed, YARD, yours,
+    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, stuck, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, wishOf, WISHES, workSpeed, YARD, yours,
 } from '../../examples/_age-of-internet/sim'
 
 /** A game in which you do nothing by yourself, but for these routines */
@@ -668,7 +668,7 @@ describe('Age of Internet: you and a garage', () => {
         const g = opened()
         expect(step(g, [{type: 'answer', to: 0, choice: 0}]).events).toContain('empty')
         expect([isOpen(g), g.npcs[0].convinced]).toEqual([true, 0])
-        for (const n of g.npcs) for (const w of NPCS[n.id].wants ?? []) for (const q of w.asks) expect(q.answers.length, q.asks).toBe(3)
+        for (const all of [...WISHES.map(w => w.asks), ...NPCS.flatMap(n => Object.values(n.asks ?? {}))]) for (const q of all) expect(q.answers.length, q.asks).toBe(3)
     })
 
     it('everything sells within some minutes, for any walks and any place; nothing is made from nothing or lost, nobody walks through a wall', () => {
@@ -781,7 +781,7 @@ describe('Age of Internet: programs', () => {
         run(g, o => onGrass(o) === 1, make)
         const before = energyOf(g.you), events = run(g, o => !o.you.job, code)
         expect(events).toEqual(['took', 'put', ...FLOWS.code.steps.slice(1).map(() => 'step'), 'made', 'put'])
-        expect([onGrass(g), count(g.places.desk, 'computers'), count(g.places.disks, 'programs'), yours(g, 'writer')]).toEqual([0, 1, 1, 1])
+        expect([onGrass(g), count(g.places.desk, 'computers'), count(g.places.disks, 'programs'), yours(g, 'program')]).toEqual([0, 1, 1, 1])
         expect(before - energyOf(g.you)).toBeGreaterThan(10)
         // the next one on the same computer
         run(g, o => !o.you.job, code)
@@ -814,11 +814,10 @@ describe('Age of Internet: programs', () => {
         run(g, o => count(o.places.disks) === 1)
     })
 
-    it('Rosa wants one once she has a computer, and works faster with it; nobody without a computer buys one', () => {
-        const g = written(), rosa = g.npcs[0], sold: string[] = []
+    it('whoever has a computer wants one, and works faster with it; nobody without a computer buys one', () => {
+        const g = written(), sold: string[] = []
         run(g, isBuilt, stand)
         run(g, o => !o.you.job, stock)
-        expect(wishOf(rosa)!.what).toBe('computers')
         const days = (n: number, stop: () => boolean) => {
             for (let i = 0; i < n * DAY && !stop(); i++) {
                 for (const p of [g.you, ...g.npcs]) p.has.energy = p.has.fed = 100
@@ -828,17 +827,17 @@ describe('Age of Internet: programs', () => {
         }
         days(3, () => false)
         expect(sold).toEqual([])
-        give(rosa, 'computer', 1)
-        expect(wishOf(rosa)).toMatchObject({what: 'writer', runsOn: 'computers'})
-        const before = workSpeed(rosa), had = cash(g.you)
-        days(6, () => owns(rosa, 'programs'))
-        expect([sold, cash(g.you) - had, count(g.places.rack), wishOf(rosa)]).toEqual([['writer'], priceOf('writer'), 0, undefined])
-        expect(workSpeed(rosa) / before).toBeCloseTo(1.5)
-        // the others have no use for it
-        for (const n of g.npcs.slice(1)) {
+        // it does not matter who it is
+        for (const n of g.npcs) {
+            expect(wishOf(n)!.what).toBe('computers')
             give(n, 'computer', 1)
-            expect(wishOf(n), n.name).toBeUndefined()
+            expect(wishOf(n)).toMatchObject({what: 'programs', runsOn: 'computers'})
         }
+        const had = cash(g.you), before = g.npcs.map(workSpeed)
+        days(6, () => g.npcs.some(n => owns(n, 'programs')))
+        const who = g.npcs.find(n => owns(n, 'programs'))!
+        expect([sold, cash(g.you) - had, count(g.places.rack), wishOf(who)]).toEqual([['program'], priceOf('program'), 0, undefined])
+        expect(workSpeed(who) / before[who.id]).toBeCloseTo(1.5)
     })
 })
 

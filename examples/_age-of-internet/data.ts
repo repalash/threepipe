@@ -81,13 +81,13 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'writer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canCode' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'program' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canCode' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
     apples: {name: 'Apples', in: 'food', one: 'apples', price: 5},
     computer: {name: 'Computer', in: 'computers', one: 'a computer'},
-    writer: {name: 'Writing program', in: 'programs', one: 'a writing program'},
+    program: {name: 'Program', in: 'programs', one: 'a program'},
     book: {name: 'Book', in: 'crafts', one: 'a book'},
     puzzles: {name: 'Chess puzzles', in: 'crafts', one: 'chess puzzles', price: 8},
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
@@ -148,7 +148,7 @@ const craft = (does: string, gives: Amounts, seconds: number, energy: number, mo
 export const FLOWS = {
     build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild', lasts: true} as Make,
     stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7)), teaches: 'canStand'} as Make,
-    code: {kind: 'make', does: 'Writes a program', using: {computers: 1}, takes: {energy: 10}, gives: {writer: 1}, steps: [step('think', 3), step('type', 5), step('try', 3), step('copy', 1.5)], teaches: 'canCode', lasts: true} as Make,
+    code: {kind: 'make', does: 'Writes a program', using: {computers: 1}, takes: {energy: 10}, gives: {program: 1}, steps: [step('think', 3), step('type', 5), step('try', 3), step('copy', 1.5)], teaches: 'canCode', lasts: true} as Make,
     write: craft('Writes a book', {book: 1}, 55, 10),
     puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38, 7),
     draw: craft('Draws a star map', {map: 1}, 62, 11),
@@ -158,7 +158,7 @@ export const FLOWS = {
     stock: {kind: 'move', does: 'Puts a computer on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock', lasts: true} as Move,
     // the same job, with what lies beside your computer
     show: {kind: 'move', does: 'Puts a program on the stand', what: 'programs', from: 'disks', to: 'rack', teaches: 'canStock', lasts: true} as Move,
-    tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk. A program brings its own price', teaches: 'canTend', lasts: true} as Act,
+    tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend', lasts: true} as Act,
     buy: {kind: 'act', does: 'Buys food', takes: {cash: RESOURCES.apples.price}, gives: {apples: TYPES.food.pack}, time: 'A bag', teaches: 'canBuy'} as Act,
     sleep: {kind: 'act', does: 'Sleeps', takes: {}, gives: {energy: 11}, time: 'Every hour'} as Act,
 }
@@ -201,11 +201,14 @@ export const PEOPLE: Table<KindId, {name: string, control: 'you' | 'plan', owns:
 export type ErrandId = 'garden' | 'visit' | 'stand' | 'roam'
 /** The plan of a day, in hours: everybody has the same one, with other hours in it. After midnight it goes on: 26 is two at night */
 export interface Life {wakes: number, /** from when until when they are out */ out: [number, number][], dinner: number, /** after dinner: works on, or not */ evening: 'works' | 'rests', sleeps: number, /** why they go out when there is nothing to buy, one after the other */ goes: ErrandId[]}
-/** Something that somebody wants to buy from you, once they have what it runs on, and what they want to know about it before */
+/** What everybody wants to buy from you, one after the other: once they have what it runs on. And what they want to know about it before */
 export interface Wish {what: What, runsOn?: What, asks: Question[]}
 /** A question about what you sell. The first answer convinces, the others do not; in the game they are in another order */
 export interface Question {asks: string, answers: string[]}
-export const WISHES: Wish[] = [{what: 'computers', asks: [{asks: 'What is it good for?', answers: ['You get your work done much faster.', 'I am not sure.', 'It looks nice on a table.']}]}]
+export const WISHES: Wish[] = [
+    {what: 'computers', asks: [{asks: 'What is it good for?', answers: ['You get your work done much faster.', 'I am not sure.', 'It looks nice on a table.']}]},
+    {what: 'programs', runsOn: 'computers', asks: [{asks: 'I have a computer already. What does this do?', answers: ['It does a part of your work for you.', 'It makes the letters green.', 'It is another computer, but flat.']}]},
+]
 export interface NpcData {
     kind: KindId
     name: string
@@ -218,14 +221,29 @@ export interface NpcData {
     /** What they work on */
     craft: MakeId
     life: Life
-    /** What they want from you, one after the other. Without any of their own it is WISHES */
-    wants?: Wish[]
+    /** Their own questions about something, in place of the ones in WISHES */
+    asks?: Partial<Record<What, Question[]>>
 }
 export const NPCS: NpcData[] = [
-    {kind: 'npc1', name: 'Rosa', house: [9.5, 22], seat: 'sits', owns: {book: 1}, craft: 'write', wants: [{what: 'computers', asks: [{asks: 'If I type a wrong letter, do I have to type the whole page again?', answers: ['No. You just change the letter.', 'Yes, but it looks much nicer.', 'You never make mistakes with it.']}]}, {what: 'writer', runsOn: 'computers', asks: [{asks: 'I can write on my computer already. What does this do?', answers: ['It finds the wrong letters for you.', 'It makes the letters green.', 'It is another computer, but flat.']}]}], life: {wakes: 7, out: [[11, 15]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['garden', 'visit', 'garden', 'roam']}},
-    {kind: 'npc1', name: 'Omar', house: [34, 25.5], seat: 'stands', owns: {cash: 25, apples: 27}, craft: 'grow', wants: [{what: 'computers', asks: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}]}], life: {wakes: 5.5, out: [[13, 15.5]], dinner: 17.5, evening: 'rests', sleeps: 21, goes: ['visit', 'garden']}},
-    {kind: 'npc1', name: 'Kenji', house: [18, 32.5], seat: 'sits', owns: {cash: 50, puzzles: 1}, craft: 'puzzle', wants: [{what: 'computers', asks: [{asks: 'Can it play chess with me?', answers: ['Yes, and it never gets tired.', 'No, it is only for typing.', 'It is a chess board with a light.']}, {asks: 'It costs a lot. What do I get for that?', answers: ['You make your puzzles more than twice as fast.', 'I need the cash.', 'It is the only one I have.']}]}], life: {wakes: 8, out: [[9.5, 12], [15.5, 18]], dinner: 19, evening: 'rests', sleeps: 23, goes: ['garden', 'visit', 'visit']}},
-    {kind: 'npc1', name: 'Ada', house: [30, 8.5], seat: 'sits', owns: {cash: 70, map: 1}, craft: 'draw', wants: [{what: 'computers', asks: [{asks: 'Can I trust its sums?', answers: ['Yes. Try one that you know the answer of.', 'I think so. Mostly.', 'Nobody can check them anyway.']}, {asks: 'I work at night. Can I read it in the dark?', answers: ['Yes, the screen shines by itself.', 'No, you need a lamp.', 'It is better to work by day.']}]}], life: {wakes: 10, out: [[14, 17.5]], dinner: 19.5, evening: 'works', sleeps: 26, goes: ['garden', 'roam', 'visit', 'garden']}},
+    {kind: 'npc1', name: 'Rosa', house: [9.5, 22], seat: 'sits', owns: {book: 1}, craft: 'write', asks: {computers: [{asks: 'If I type a wrong letter, do I have to type the whole page again?', answers: ['No. You just change the letter.', 'Yes, but it looks much nicer.', 'You never make mistakes with it.']}]}, life: {wakes: 7, out: [[11, 15]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['garden', 'visit', 'garden', 'roam']}},
+    {kind: 'npc1', name: 'Omar', house: [34, 25.5], seat: 'stands', owns: {cash: 25, apples: 27}, craft: 'grow', asks: {computers: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}]}, life: {wakes: 5.5, out: [[13, 15.5]], dinner: 17.5, evening: 'rests', sleeps: 21, goes: ['visit', 'garden']}},
+    {kind: 'npc1', name: 'Kenji', house: [18, 32.5], seat: 'sits', owns: {cash: 50, puzzles: 1}, craft: 'puzzle', asks: {computers: [{asks: 'Can it play chess with me?', answers: ['Yes, and it never gets tired.', 'No, it is only for typing.', 'It is a chess board with a light.']}, {asks: 'It costs a lot. What do I get for that?', answers: ['You make your puzzles more than twice as fast.', 'I need the cash.', 'It is the only one I have.']}]}, life: {wakes: 8, out: [[9.5, 12], [15.5, 18]], dinner: 19, evening: 'rests', sleeps: 23, goes: ['garden', 'visit', 'visit']}},
+    {kind: 'npc1', name: 'Ada', house: [30, 8.5], seat: 'sits', owns: {cash: 70, map: 1}, craft: 'draw', asks: {computers: [{asks: 'Can I trust its sums?', answers: ['Yes. Try one that you know the answer of.', 'I think so. Mostly.', 'Nobody can check them anyway.']}, {asks: 'I work at night. Can I read it in the dark?', answers: ['Yes, the screen shines by itself.', 'No, you need a lamp.', 'It is better to work by day.']}]}, life: {wakes: 10, out: [[14, 17.5]], dinner: 19.5, evening: 'works', sleeps: 26, goes: ['garden', 'roam', 'visit', 'garden']}},
 ]
 /** Visitors from the town: so many at a time, between these hours */
 export const VISITORS = {most: 2, from: 8, to: 18, buys: 2}
+
+// ── programs: all of it hangs on this ────────────────────────────────────────────────────────────────────────────────
+
+/** Whether there are programs in the game. With `false` nothing of them is left anywhere */
+export const PROGRAMS = true as boolean
+/** Takes out every row that is there only for programs */
+export function withoutPrograms() {
+    const out = (table: object, ...rows: string[]) => rows.forEach(k => delete (table as Record<string, unknown>)[k])
+    out(TYPES, 'programs')
+    out(RESOURCES, 'program', 'canCode')
+    out(FLOWS, 'code', 'show')
+    out(PLACES, 'desk', 'disks', 'rack')
+    WISHES.splice(0, WISHES.length, ...WISHES.filter(w => w.what !== 'programs'))
+}
+if (!PROGRAMS) withoutPrograms()

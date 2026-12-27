@@ -172,4 +172,25 @@ describe('Age of Internet: adding to the tables', () => {
         for (const o of ['home', 'eats', 'sleeps', 'strolls', 'shops']) expect(did.has(o), o).toBe(true)
         expect(sim.fedOf(lena)).toBeGreaterThan(30)
     })
+
+    it('programs can be taken out with one switch: nothing of them is left, and the game goes on without them', async() => {
+        const sim: any = await load(d => d.withoutPrograms()), g = sim.createGame(4), said = JSON.stringify([sim.TYPES, sim.RESOURCES, sim.FLOWS, sim.PLACES, sim.WISHES])
+        expect(said).not.toMatch(/program|canCode|disk/i)
+        expect([sim.canCode(g), Object.keys(g.places)]).toEqual([false, ['heap', 'garage', 'grass', 'stand', 'woodpile']])
+        // from an old television to a neighbour who has all that they want
+        const wants = [{type: 'build', once: true}, {type: 'stand', x: 28000, y: 29500}, {type: 'stock', once: true}, {type: 'tend'}]
+        for (const o of wants) {
+            sim.step(g, [o])
+            for (let i = 0; i < 120 * sim.TICKS && (g.you.todo.length || g.you.job && o.type !== 'tend'); i++) sim.step(g)
+        }
+        for (let i = 0; i < 6 * sim.DAY && !g.sold; i++) {
+            g.you.has.fed = g.you.has.energy = 100
+            const [n] = sim.asking(g)
+            sim.step(g, n ? [{type: 'answer', to: n.id, choice: sim.questionOf(n).good}] : g.you.job ? [] : [{type: 'tend'}])
+        }
+        expect(g.sold).toEqual({what: 'computer', cash: 40})
+        for (let i = 0; i < sim.DAY / 2; i++) sim.step(g)
+        const who = g.npcs.find((n: any) => sim.owns(n, 'computers'))
+        expect(sim.wishOf(who)).toBeUndefined()
+    })
 })

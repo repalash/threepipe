@@ -42,18 +42,23 @@ const postAt = (s: Point): Point => ({x: Math.round(s.x + STAND.w / 2 + 750), y:
 export const isOpen = (g: Game) => g.you.job === 'tend' && g.you.opened
 /** How much of something is yours: in your pocket, in your hands, on your bench and on your ground */
 export const yours = (g: Game, what: ResourceId) => amount(g.you.has, what) + (g.you.holds?.what === what ? g.you.holds.n : 0) + (g.bench.ready === what ? 1 : 0) + amount(g.bench.lies, what) +
-    (['garage', 'grass', 'stand', 'woodpile', 'desk', 'disks', 'rack'] as PlaceId[]).reduce((n, k) => n + count(g.places[k], what), 0)
+    (Object.keys(g.places) as PlaceId[]).filter(k => k !== 'heap').reduce((n, k) => n + count(g.places[k], what), 0)
 export const onGrass = (g: Game) => count(g.places.grass, 'computers')
 export const onStand = (g: Game) => count(g.places.stand, 'computers')
 /** All that is for sale */
-export const forSale = (g: Game) => onStand(g) + count(g.places.rack, 'programs')
+export const forSale = (g: Game) => SHOWS.reduce((n, id) => n + count(g.places[(FLOWS[id] as Move).to], (FLOWS[id] as Move).what), 0)
+/** What can be put on the stand: one flow for each kind of thing */
+const SHOWS = (['stock', 'show'] as const).filter(id => id in FLOWS)
 /** Those who wait for an answer of yours */
 export const asking = (g: Game) => g.npcs.filter(n => n.doing === 'asks')
 /** What somebody wants from you next: the first thing that they do not have yet, if they have what it runs on */
-export const wishOf = (n: Npc): Wish | undefined => (NPCS[n.id].wants ?? WISHES).find(w => !owns(n, w.what) && (!w.runsOn || owns(n, w.runsOn)))
-const questionsOf = (n: Npc) => wishOf(n)?.asks ?? []
+export const wishOf = (n: Npc): Wish | undefined => WISHES.find(w => !owns(n, w.what) && (!w.runsOn || owns(n, w.runsOn)))
+function questionsOf(n: Npc) {
+    const w = wishOf(n)
+    return w ? NPCS[n.id].asks?.[w.what] ?? w.asks : []
+}
 /** The place on the stand for it */
-const placeFor = (what: What): PlaceId => things('programs').some(k => isA(k, what)) ? 'rack' : 'stand'
+const placeFor = (what: What): PlaceId => (FLOWS[SHOWS.find(id => isA(things(what)[0], (FLOWS[id] as Move).what))!] as Move).to
 /** What somebody asks now, and the answers in the order they are shown in */
 export function questionOf(n: Npc): {asks: string, answers: string[], good: number} | undefined {
     const q = questionsOf(n)[n.convinced]
@@ -68,7 +73,7 @@ export function canMove(g: Game, id: MoveId): boolean {
 /** Where a computer to keep for yourself comes from */
 const spare = (g: Game) => (['grass', 'stand'] as PlaceId[]).find(k => count(g.places[k], 'computers'))
 /** There is a computer on your desk, or one to put there, and room for the disk */
-export const canCode = (g: Game) => room(g, 'disks') >= 0 && (count(g.places.desk, 'computers') > 0 || !!g.you.holds && isA(g.you.holds.what, 'computers') || !!spare(g))
+export const canCode = (g: Game) => 'code' in FLOWS && room(g, 'disks') >= 0 && (count(g.places.desk, 'computers') > 0 || !!g.you.holds && isA(g.you.holds.what, 'computers') || !!spare(g))
 /** What your bench is for */
 const MAKES: MakeId = 'build'
 /** The next thing the bench needs that is in the garage */
@@ -286,7 +291,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
         },
     },
     fetch: {can: g => canCarry(g, 'fetch'), run: carries('fetch')},
-    stock: {can: g => isBuilt(g) && (canCarry(g, 'stock') || canCarry(g, 'show')), run: carries('stock', 'show')},
+    stock: {can: g => isBuilt(g) && SHOWS.some(id => canCarry(g, id)), run: carries(...SHOWS)},
     // at your own computer. The first time you take one inside and keep it
     code: {
         can: canCode,
