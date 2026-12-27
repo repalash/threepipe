@@ -1,6 +1,6 @@
 {
   "name": "threepipe",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A modern 3D viewer framework built on top of three.js, written in TypeScript, designed to make creating high-quality, modular, and extensible 3D experiences on the web simple and enjoyable.",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -155,7 +155,7 @@
     "rollup-plugin-license": "^3.0.1",
     "sharp": "^0.34.5",
     "spdx-expression-parse": "^3.0.1",
-    "three": "npm:three-modded@0.168.10010",
+    "three": "npm:three-modded@0.168.10011",
     "three-mesh-bvh": "^0.9.18",
     "tslib": "^2.5.0",
     "turbo": "^2.11.8",
@@ -177,7 +177,7 @@
     "uiconfig.js": ">=0.5.2"
   },
   "peerDependencies": {
-    "three": "npm:three-modded@0.168.10010",
+    "three": "npm:three-modded@0.168.10011",
     "three-mesh-bvh": ">=0.9.5"
   },
   "peerDependenciesMeta": {
