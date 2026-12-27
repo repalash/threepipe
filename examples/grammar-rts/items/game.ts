@@ -8,6 +8,7 @@ import {OF_GAME, type Place, PLACES, ROUND, THERE, WALKERS, YARD} from './places
 import {hallFloor} from './hall.js'
 import type {Piece} from './plot.js'
 import {hold, plotPieces, preview} from './preview.js'
+import {sketches, sketchOf} from './sketch.js'
 import type {Item, Table} from './table.js'
 import {GROVE} from './town.js'
 
@@ -23,6 +24,9 @@ const CLEAR: Record<string, [Outline, number]> = {
 }
 /** a shape put at a place, turned as a thing there is */
 const put = (of: Outline, [x, z, turn = 0]: Place): Outline => { const c = Math.cos(turn), s = Math.sin(turn); return (a, b) => of(c * (a - x) - s * (b - z), s * (a - x) + c * (b - z)) }
+
+/** plants beside the bushes and the trees: what grows is what they are */
+const GREEN = ['wild-flower', 'grass-tuft', 'flower-pot', 'cabbage-bed']
 
 /** what one can gather from what stands: how wide it is, and, of a thing of many, where each is */
 const GIVES: Record<string, {what: What, amount: string, wide: number, parts?: [x: number, z: number, size: number, turn: number][]}> = {
@@ -46,6 +50,10 @@ export class Game {
     private _folk?: Folk
     private _last = 0
     readonly play: Match
+    /** what is not final is drawn as a sketch, else all is as made */
+    drawn = true
+    /** the sketch of each piece of each thing, made when first shown */
+    private _sketches = new Map<string, Mesh>()
     private _start = ''
     private _rings: Mesh[] = []
     private _frame?: Object3D
@@ -62,6 +70,30 @@ export class Game {
 
     /** out of scratch */
     has(id: string) { return this._stage(this._table.get(id)) !== 'scratch' }
+
+    /** drawn as a sketch: not final, itself or by what it is a piece of */
+    private _paper(id: string, of = id) { return this.drawn && ![id, of].some(i => this._table.items.has(i) && this._stage(this._table.get(i)) === 'final') }
+    /** Each thing that stands here as made or as a sketch, piece by piece: a final hall in a fence that is none */
+    async show(drawn = this.drawn) {
+        this.drawn = drawn
+        if (drawn) await sketches()
+        for (const [id, all] of this._things) for (const c of all.children) {
+            const pieces: Object3D[] = []
+            c.traverse(o => { if (o !== c && o.userData.item) pieces.push(o) })
+            for (const [k, p] of (pieces.length ? pieces : [c]).entries()) {
+                const item = pieces.length ? p.userData.item as string : id, on = this._paper(item, id), key = id + ':' + k
+                let sketch = p.children.find(o => o.userData.sketch)
+                if (on && !sketch) {
+                    let one = this._sketches.get(key)
+                    const kind = this._table.get(item)
+                    if (!one) this._sketches.set(key, one = sketchOf(p, ['bush', 'tree'].includes(kind.of ?? '') || GREEN.includes(item)))
+                    p.add(sketch = one.clone())
+                    sketch.updateMatrixWorld(true)
+                }
+                for (const o of p.children) o.visible = o === sketch ? on : !on
+            }
+        }
+    }
 
     /** what stands in the world now, out of scratch, and how many of each */
     get standing(): [id: string, count: number][] { return Object.entries(PLACES).filter(([id]) => !OF_GAME.includes(id) && this.has(id)).map(([id]) => [id, this.places(id).length] as [string, number]).filter(([, n]) => n) }
@@ -87,7 +119,7 @@ export class Game {
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return false }
         play.step(dt)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
-        this._folk?.draw(play, (x, z) => f.land.height(x, z), look)
+        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind))
         this._mark()
         // what is gathered up is gone
         const gone = s.sources.filter(o => o.left <= 0).map(o => o.id).join()
@@ -176,7 +208,7 @@ export class Game {
         for (const id of inside) {
             // (one of other numbers is made anew)
             const i = this._table.get(id), by = JSON.stringify([i.settings, id === 'tree-grove' && this._table.get('small-tree').settings, i.of === 'plot' && [this._table.choice(id, 'house'), 'player-flag', 'garden-fence', 'garden-path', 'small-tree', 'round-bush', 'flowering-bush', 'tall-bush'].map(k => this._table.get(k).settings), this._table.colour('coat-fabric', 'player')])
-            if (by !== (this._by.get(id) ?? '')) { this._by.set(id, by); this._ones.delete(id); this._things.get(id)?.clear() }
+            if (by !== (this._by.get(id) ?? '')) { this._by.set(id, by); this._ones.delete(id); this._things.get(id)?.clear(); for (const [k, m] of this._sketches) if (k.startsWith(id + ':')) { this._sketches.delete(k); m.geometry.dispose() } }
             if (!this._ones.has(id)) {
                 const one = (await preview(this._table.get(id), this._table)).object
                 if (!one) continue
@@ -199,6 +231,7 @@ export class Game {
             // (on the ground as it is now)
             o.children.forEach((c, k) => { const [x, z, turn = 0] = places[k]; c.position.set(x, f.land.height(x, z), z); c.rotation.y = turn; hold(c) })
         }
+        await this.show()
         this.root.updateMatrixWorld(true)
     }
 }

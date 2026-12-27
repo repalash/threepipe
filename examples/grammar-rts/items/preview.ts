@@ -108,6 +108,7 @@ async function plotOf(t: Table, id: string): Promise<Object3D> {
                 : p.name === 'Barrels' ? await other('water-barrel') : p.name === 'Bench' ? await other('garden-bench') : p.name === 'Tree' ? await other('small-tree') : await other(bushes[k % 3])
         const holder = new Object3D()
         holder.name = p.name
+        holder.userData.item = p.name === 'House' ? t.choice(id, 'house') : p.name === 'Bush' ? bushes[k % 3] : {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree'}[p.name]
         holder.add(c)
         holder.position.set(p.x, 0, p.z)
         if (p.name === 'Fence' && long) holder.rotation.y = Math.PI / 2
@@ -131,7 +132,7 @@ const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
     'house-slate': async t => { let m: PhysicalMaterial | undefined; (await timberBuilding(t, 'town-hall')).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
     'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(boulder(1, 1).material as PhysicalMaterial), far: 10}),
     'berry-shape': () => { const b = berry(0.5); b.position.y = 0.5; return {object: group(b), far: 6} }, 'boulder-shape': () => { const b = boulder(1.8, 2); b.position.y = 0.4; return {object: group(b), far: 9} },
-    'tree-grove': async t => { const o = new Object3D(), one = treeOf(t, 'small-tree'); GROVE.forEach(([x, z, size, turn], k) => { const c = k ? one.clone() : one; c.position.set(x, 0, z); c.scale.setScalar(size); c.rotation.y = turn; o.add(c) }); return {object: o, far: 40} },
+    'tree-grove': async t => { const o = new Object3D(), one = treeOf(t, 'small-tree'); GROVE.forEach(([x, z, size, turn], k) => { const c = k ? one.clone() : one; c.position.set(x, 0, z); c.scale.setScalar(size); c.rotation.y = turn; c.userData.item = 'small-tree'; o.add(c) }); return {object: o, far: 40} },
     'leaf-shape': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
     'leaf-sprig': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 60); return {object: larger(m, 4.5, 0.7), far: 8, clear: 0.9, note: 'About five times its size'} },
     'blossom-shape': () => { const t = new Tris(); blossom(t, V(0, 0, 0), V(0.3, 0.6, -0.7).normalize(), 0.06, 0.4); return {object: larger(t.mesh('Blossom', BLOOM()), 6, 0.6, 0.45), far: 8, clear: 1.2, note: 'Six times its size'} },
@@ -161,6 +162,8 @@ export function hold(own: Object3D) {
     for (const h of holders) {
         const s = h.userData.shares as {it: Object3D, whole: boolean}
         for (const c of s.it.children) c.visible = s.whole || !!(c as any).isBatchedMesh
+        // (the game may have hidden it behind its sketch)
+        s.it.visible = true
         h.add(s.it)
     }
 }

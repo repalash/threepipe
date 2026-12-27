@@ -22,6 +22,7 @@ import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
+import {readJson, writeJson} from '../storage.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
 // The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
@@ -183,6 +184,7 @@ async function init() {
         paperOn = !inGame && onPaper(at)
         box.hidden = !paperOn
         document.body.classList.toggle('gaming', inGame)
+        el('drawn').hidden = !inGame && !['gablecrown', 'world'].includes(at.id)
         if (inGame) { face.show(PANELS.filter(p => game.has(p))); return }
         const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? PANELS.filter(p => p === at.id) : at.id === 'game-interface' ? [...PANELS] : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
         face.show(only, true)
@@ -690,6 +692,16 @@ async function init() {
         for (const [k, s] of Object.entries(i.settings ?? {})) { const g = s.group ?? 'Settings'; by.set(g, [...by.get(g) ?? [], row(i.id + '.' + k, s)]) }
         return [...by].flatMap(([g, rows]) => { const h = make('h2', 'head', g); h.insertAdjacentHTML('afterbegin', svg(HEADS[g] ?? HEADS.Settings, 17)); return [h, ...rows] })
     }
+    // ── in the game: what is not final as a sketch, or all as made
+    const drawn = (on: boolean, now = true) => {
+        for (const b of el('drawn').children as Iterable<HTMLButtonElement>) b.setAttribute('aria-pressed', String((b.dataset.drawn === 'yes') === on))
+        if (!now) { game.drawn = on; return }
+        writeJson(DRAWN, on)
+        void game.show(on).then(() => { viewer.renderManager.resetShadows(); viewer.setDirty() })
+    }
+    const DRAWN = 'gablecrown-items-drawn'
+    for (const b of el('drawn').children as Iterable<HTMLButtonElement>) b.onclick = () => drawn(b.dataset.drawn === 'yes')
+    drawn(readJson(DRAWN, true), false)
     // ── the tools over the picture
     for (const [id, label, f] of [
         ['undo', 'Undo (Ctrl Z)', () => goBack(undone, redone)], ['redo', 'Redo (Shift Ctrl Z)', () => goBack(redone, undone)], ['fit', 'Fit it in the picture', () => { refit = true; if (orbit.on) itself(); else { fresh = true; itself() } }],

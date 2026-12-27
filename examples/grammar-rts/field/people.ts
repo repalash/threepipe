@@ -1,11 +1,11 @@
-import {BufferAttribute, BufferGeometry, Color, DoubleSide, GLTFMeshOptDecodePlugin, type IMaterial, type InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, type ThreeViewer, Vector3} from 'threepipe'
+import {BufferAttribute, BufferGeometry, Color, DoubleSide, GLTFMeshOptDecodePlugin, type IMaterial, type InstancedMesh, type Material, type MaterialExtension, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, type ThreeViewer, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import type {Match} from '../play/match.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {SkinnedCrowd} from '../view/crowd.js'
 import {bit, buildFigure, type FigureKind, ITEM, SLOT, teamCoat} from '../view/figure-rig.js'
-import {FigureCrowds, type FigureLook} from '../view/figures.js'
+import {FigureCrowds, type FigureLook, PAPER, paperAndInk} from '../view/figures.js'
 import {HORSE} from '../view/units.js'
 
 // The people of the new game, by the table (items/: `villager`, `scout` and all they are made of): what each looks like, and
@@ -40,6 +40,8 @@ const UP = new Vector3(0, 1, 0), q = new Quaternion(), at = new Vector3(), one =
 /** Figures and horses drawn, each frame anew */
 export class People {
     readonly root = new Object3D()
+    /** 1: the horses are drawn as a sketch */
+    readonly paperHorse = {value: 0}
     private _figures = new FigureCrowds((m: Material) => dressMaterial(m as unknown as IMaterial, {kind: KIND.figure}), 24)
     private _horses?: SkinnedCrowd
     private _shown = new Set<InstancedMesh>()
@@ -50,7 +52,14 @@ export class People {
         this.root.name = 'People'
         this.ready = (async() => {
             await viewer.getPlugin(GLTFMeshOptDecodePlugin)?.initialize()
-            this._horses = await SkinnedCrowd.load(viewer, HORSE.model, HORSE.clips, {height: 2.35, max: 16, front: 'spine_5', back: 'hips', seat: 'spine_3', prepare: m => dressMaterial(m as unknown as IMaterial, {kind: KIND.figure})})
+            this._horses = await SkinnedCrowd.load(viewer, HORSE.model, HORSE.clips, {height: 2.35, max: 16, front: 'spine_5', back: 'hips', seat: 'spine_3', prepare: m => {
+                dressMaterial(m as unknown as IMaterial, {kind: KIND.figure})
+                // (as a sketch: all horses at once)
+                ;(m as unknown as IMaterial).registerMaterialExtensions?.([{
+                    extraUniforms: {horsePaper: this.paperHorse}, parsFragmentSnippet: 'uniform float horsePaper;\n', computeCacheKey: 'horse-paper-1', isCompatible: () => true,
+                    shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = paperAndInk(s.fragmentShader, 'horsePaper') },
+                } as MaterialExtension])
+            }})
             this.root.add(this._horses.mesh)
         })().catch(e => console.warn('people: the horse did not load', e))
     }
@@ -110,22 +119,24 @@ export class Folk {
     private _last = ''
     constructor(readonly people: People, private _table: Table) {}
 
-    draw(play: Match, height: (x: number, z: number) => number, look: string) {
+    /** `drawn`: this kind as a sketch */
+    draw(play: Match, height: (x: number, z: number) => number, look: string, drawn: (kind: 'villager' | 'scout') => boolean) {
         const t = this._table, time = play.state.time, size = t.number('person-body-shape', 'height'), ride = t.number('scout', 'speed')
         // (their looks made again when a colour or a share changed)
         if (look !== this._last) { this._last = look; this._looks.clear() }
         for (const p of play.state.people) {
             let l = this._looks.get(p.id)
             if (!l) this._looks.set(p.id, l = p.kind === 'villager' ? villager(t, p.id) : scout(t, p.id))
-            const y = height(p.x, p.z), going = p.doing === 'walk'
+            const paper = drawn(p.kind), y = height(p.x, p.z), going = p.doing === 'walk'
             if (p.kind === 'scout') {
-                this.people.horse(l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
+                this.people.paperHorse.value = paper ? 1 : 0
+                this.people.horse(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
                 continue
             }
             const load = p.carrying && going ? bit(LOADS[p.carrying.what]) : 0, work = p.work ? WORKS[p.work] : null
             l.mask = l.gear | load | bit(work ? TOOLS[work[1]] : 0)
             const clip = going ? load ? 'carry' : 'walk' : work?.[0] ?? 'idle', pace = t.number(going ? load ? 'carry-movement' : 'walk-movement' : work ? 'work-movement' : 'stand-movement', 'pace')
-            this.people.person(l, p.x, y, p.z, p.angle, clip, going ? p.gone / (STRIDE * size) * pace : (time + p.id * 3.7) * pace, size)
+            this.people.person(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, clip, going ? p.gone / (STRIDE * size) * pace : (time + p.id * 3.7) * pace, size)
         }
         this.people.flush()
     }

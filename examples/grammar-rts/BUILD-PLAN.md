@@ -68,6 +68,9 @@ Nothing is modelled here. In this order; the builder agent makes them, the main 
 | 9 | **An opponent**: the computer player, fog, raiders, winning and losing; or peace, chosen at the start | a match from start to end, won and lost |
 | 10 | **Around it**: start menu, saves here and on the server, sound, the guide, touch, settings | one starts, saves, loads and ends a game on a laptop and a phone |
 
+Made so far: 1 (`play/match.ts` on `sim/world.ts`), 2 (`items/older.ts`; what is `older` is an asset to be made anew, what is `later` is in the rules but
+not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch.ts`: a sketch is made from the thing itself, piece by piece).
+
 Each step is published when it works, at the one link. After step 10 Palash plays it and marks.
 
 ### The budget (at Palash's screen: 3840 × 1752, an M4 Pro)
