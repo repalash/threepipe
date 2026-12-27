@@ -55,6 +55,8 @@ export class Interface {
     /** the list of buildings is open */
     private _shop = false
     private _idle = 0
+    /** a finished building that is to go: asked for once, not yet a second time */
+    private _sure = -1
     private _shown: PanelId[] = []
     private _alone = false
 
@@ -95,10 +97,11 @@ export class Interface {
     }
 
     draw() {
+        if (this._sure !== this._play.state.pickedHouse) this._sure = -1
         const table = this._table, s = this._play.state, picked = this._play.chosen, room = s.room, q = s.town?.queue ?? [], placing = this._around.placing(), house = s.houses.find(h => h.id === s.pickedHouse), idle = this._play.idle, kinds = this._play.kinds
         this._map()
         // (only when what they say has changed: a button must not be swapped under a finger)
-        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying]), s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], idle.length, kinds.map(k => this._play.cannotBuild(k)), s.prices])
+        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying]), s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], idle.length, this._sure, kinds.map(k => this._play.cannotBuild(k)), s.prices])
         if (now === this._drawn) return
         this._drawn = now
         const put = (id: PanelId, ...of: (Node | string)[]) => this._of.get(id)!.replaceChildren(...of)
@@ -118,15 +121,15 @@ export class Interface {
         const n = (k: string) => this._table.number('training-rule', k), after = (f: () => void) => () => { f(); this.draw() }
         const shop = this._shown.includes('building-panel') && this._around.on('building-rule') && kinds.length ? [button('build', this._shop ? 'Close' : 'Build', null, after(() => { this._shop = !this._shop }))] : []
         const list = this._alone ? kinds.length ? kinds : BUILT : kinds
-        put('building-panel', ...list.map(k => { const no = this._play.cannotBuild(k), b = button(k, high(this._play.nameOf(k)), null, after(() => { if (this._alone) return; this._shop = false; this._around.place(k) })); b.append(make('small', '', no ?? price(this._play.costOf(k)))); b.title = table.get(ITEM_OF[k]).says; b.disabled = !!no; return b }))
+        put('building-panel', ...list.map(k => { const no = this._alone ? null : this._play.cannotBuild(k), b = button(k, high(this._play.nameOf(k)), null, after(() => { if (this._alone) return; this._shop = false; this._around.place(k) })); b.append(make('small', '', no ?? price(this._play.costOf(k)))); b.title = table.get(ITEM_OF[k]).says; b.disabled = !!no; return b }))
         this._of.get('building-panel')!.classList.toggle('empty', !this._alone && (!this._shop || !!placing || !shop.length))
         const market = this._alone || house?.type === 'market' && house.done
-        put('trading-panel', ...(['food', 'wood', 'stone'] as const).flatMap(r => [button('buy', `Buy 100 ${r}`, s.stock.ore < s.prices[r].buy ? `${s.prices[r].buy} ore needed` : null, after(() => this._play.trade(r, true))), button('sell', `Sell 100 ${r}`, s.stock[r] < 100 ? `Not enough ${r}` : null, after(() => this._play.trade(r, false)))].map((b, i) => { if (!b.disabled) b.append(make('small', '', `${i ? 'for' : 'costs'} ${i ? s.prices[r].sell : s.prices[r].buy} ore`)); return b })))
+        put('trading-panel', ...(['food', 'wood', 'stone'] as const).flatMap(r => [button('buy', `Buy 100 ${r}`, !this._alone && s.stock.ore < s.prices[r].buy ? `${s.prices[r].buy} ore needed` : null, after(() => this._play.trade(r, true))), button('sell', `Sell 100 ${r}`, !this._alone && s.stock[r] < 100 ? `Not enough ${r}` : null, after(() => this._play.trade(r, false)))].map((b, i) => { if (!b.disabled) b.append(make('small', '', `${i ? 'for' : 'costs'} ${i ? s.prices[r].sell : s.prices[r].buy} ore`)); return b })))
         this._of.get('trading-panel')!.classList.toggle('empty', !market)
         if (placing) {
             const {fit} = placing
             put('order-panel', button('confirm', 'Build here', fit.no, after(() => this._around.here())), button('back', 'Turn', null, after(() => this._around.turn())), button('cancel', 'Not now', null, after(() => this._around.place(null))))
-        } else put('order-panel', ...house && !s.townPicked ? house.item === 'cottage-plot' ? [button('dismiss', 'Let go', null, after(() => this._play.pick([])))] : [button('demolish', house.done ? 'Take it down' : 'Give it up', null, after(() => this._play.giveUp(house.id))), button('dismiss', 'Let go', null, after(() => this._play.pick([])))] : s.townPicked ? [button('folk', `New villager, ${n('villager')} food`, this._play.cannot('villager'), () => { this._play.train('villager'); this.draw() }), button('pathfinder', `New scout, ${n('scout')} food`, this._play.cannot('scout'), () => { this._play.train('scout'); this.draw() })]
+        } else put('order-panel', ...house && !s.townPicked ? house.item === 'cottage-plot' ? [button('dismiss', 'Let go', null, after(() => this._play.pick([])))] : [button('demolish', this._sure === house.id ? 'Sure? Take it down' : house.done ? 'Take it down' : 'Give it up', null, after(() => { if (house.done && this._sure !== house.id) { this._sure = house.id; return } this._sure = -1; this._play.giveUp(house.id) })), button('dismiss', 'Let go', null, after(() => this._play.pick([])))] : s.townPicked ? [button('folk', `New villager, ${n('villager')} food`, this._play.cannot('villager'), () => { this._play.train('villager'); this.draw() }), button('pathfinder', `New scout, ${n('scout')} food`, this._play.cannot('scout'), () => { this._play.train('scout'); this.draw() })]
             : picked.length ? [...picked.some(p => p.kind === 'villager') ? shop : [], button('stop', 'Stop', null, () => { this._play.stop(); this.draw() }), button('dismiss', 'Let go', null, () => { this._play.pick([]); this.draw() })]
                 : [...idle.length ? [button('idle', `Idle: ${idle.length}`, null, after(() => { const p = idle[this._idle++ % idle.length]; this._play.pick([p.id]); this._around.look(p.x, p.z) }))] : [], ...shop, button('folk', 'All villagers', s.people.some(p => p.kind === 'villager') ? null : 'There are none', () => { this._play.pick(s.people.filter(p => p.kind === 'villager').map(p => p.id)); this.draw() })])
         const said = s.time - s.saidAt < 6 ? s.said : ''

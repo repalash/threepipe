@@ -231,6 +231,8 @@ export interface ResourceNode {
     alive: boolean
     /** how wide it is (metres), where it stands anywhere; without it: its tile */
     wide?: number
+    /** with `Life`: somebody could not get to it: until when nobody else tries by themselves */
+    noWay?: number
     homeX: number
     homeZ: number
     px: number
@@ -1566,6 +1568,8 @@ export class World {
             const c = this._cell, w = this.grid.w, sx = Math.floor(u.x / c), sz = Math.floor(u.z / c)
             const [x0, z0, x1, z1] = rect ?? [Math.floor(gx / c), Math.floor(gz / c), Math.floor(gx / c), Math.floor(gz / c)]
             const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, (u.type === 'folk' ? 6000 : 9000) * this._fine * this._fine)
+            // (in a thicket whose trees close every square about it: out of there first)
+            if (!r && this.life && !this._free(u.x, u.z, u.owner)) { this._unstick(u); u.wantPath = true; return false }
             if (!r) { u.path = []; u.pathI = 0; return true }
             let end: [number, number] | undefined = rect ? undefined : [gx, gz]
             if (rect && !r.partial) {
@@ -1960,10 +1964,11 @@ export class World {
             this._walk(u, t.x, t.z, this._rectOf(t), 1)
             if (u.path && u.pathI * 2 >= u.path.length) {
                 // cannot reach it (boxed in): something else of the kind
-                u.stuckN++
+                u.stuckN += this.life ? 2 : 1
                 u.path = null
                 if (u.stuckN > 3) {
-                    if (this.life) this.events.push({e: 'blocked', id: u.id})
+                    // (nobody else tries it for a while)
+                    if (this.life) { this.events.push({e: 'blocked', id: u.id}); if (t.kind === 'node') t.noWay = this.time + 60 }
                     const n = this.findWork(u, t.id)
                     if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
                     if (this.life && u.carryN > 0) return this._setOrder(u, {kind: 'drop'})
@@ -2026,7 +2031,7 @@ export class World {
         const match = (n: ResourceNode) => n.type === type || NODE_RES[n.type] === type
         if (type === 'deer' || type === 'food' || this._loose) {
             for (const n of this.nodes.values()) {
-                if (n.id === except || !match(n)) continue
+                if (n.id === except || !match(n) || (n.noWay ?? 0) > this.time) continue
                 const d = Math.hypot(n.x - x, n.z - z) + (penalty?.(n) ?? 0)
                 if (d < r && d < bd && this.players[p].explored[n.tz * this.map.w + n.tx]) { bd = d; best = n }
             }

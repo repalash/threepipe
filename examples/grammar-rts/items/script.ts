@@ -310,7 +310,7 @@ async function init() {
         box.replaceChildren(make('h2', '', 'How it is represented'), make('p', '', r.is), ...rows.length ? [cls] : [],
             ...o ? [make('h3', '', `${o.of} (${o.rows.length})`), make('div', 'table', make('table', '', make('tr', '', ...o.head.map(h => make('th', '', h))), ...o.rows.map(row_ => make('tr', '', ...row_.map(c => make('td', '', c))))))] : [])
     }
-    setInterval(() => { if (document.hidden || !el('all').hidden) return; if (inGame) { const y = el('panel').scrollTop; represented(); if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)); el('panel').scrollTop = y; if (!game.has('message-panel') && placing === null) { const p = game.play.state, said = p.time - p.saidAt < 6 ? p.said : ''; el('note').textContent = said || where() } } }, 500)
+    setInterval(() => { if (document.hidden || !el('all').hidden) return; if (inGame) { const y = el('panel').scrollTop; represented(); if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)); el('panel').scrollTop = y; if (BUILT.some(t => ITEM_OF[t] === at.id)) el('note').textContent = where(); if (!game.has('message-panel') && placing === null) { const p = game.play.state, said = p.time - p.saidAt < 6 ? p.said : ''; el('note').textContent = said || where() } } }, 500)
     // ── where a thing stands: seen, moved, turned, added and taken away on its page; kept with the settings tried
     const PLACED = 'items-places'
     game.moved = Object.fromEntries(Object.entries(JSON.parse(await store.get(PLACED).catch(() => null) ?? '{}') as Record<string, Place[]>).filter(([id, p]) => PLACES[id] && Array.isArray(p)))
