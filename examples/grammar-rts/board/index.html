@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gablecrown: every piece on one board</title>
+    <link rel="help" type="text/plain" href="../../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../../plugins/webgi-plugins/dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #cfe3f6; }
+        #mcanvas { touch-action: none; display: block; }
+        #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+        #tags div { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 12px/1 system-ui, sans-serif; border-radius: 7px; padding: 4px 7px; }
+        #tags .item { background: rgba(35, 38, 58, .82); color: #fff; }
+        #tags .item.sketch { background: #fff; color: #24406e; box-shadow: inset 0 0 0 1.5px #24406e; }
+        #tags .group { background: #fff; color: #23263a; font-size: 14px; padding: 6px 10px; }
+        #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .94); font: 14px/1.2 system-ui, sans-serif; color: #23263a; }
+        #bar .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 3px 0; justify-content: safe center; }
+        #bar button { flex: none; min-height: 40px; padding: 0 13px; font: inherit; font-weight: 600; border: 1px solid #c4c8dc; border-radius: 9px; background: #fff; color: inherit; cursor: pointer; }
+        #bar button[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
+        #info { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .92); font: 13px/1.35 system-ui, sans-serif; color: #23263a; max-width: 75vw; }
+        body.clean #bar, body.clean #info { display: none; }
+    </style>
+</head>
+<body>
+<div id="canvas-container"><canvas id="mcanvas"></canvas></div>
+<div id="tags"></div>
+<div id="info">Loading…</div>
+<div id="bar"><div class="row" id="places"></div><div class="row" id="modes"></div></div>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./items.ts;./dress.ts"></script>
+</body>
+</html>

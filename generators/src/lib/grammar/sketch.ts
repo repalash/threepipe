@@ -76,7 +76,7 @@ export function sketchTerminals(model: ShapeModel): Terminal[] {
 }
 
 const CREASE = Math.cos(20 * Math.PI / 180)
-const PAPER = '#f4efe2'
+const PAPER = '#fdfbf6'
 
 /**
  * A mesh's triangles, unshared, with `edge`: for each corner the barycentric coordinates, those of a side to leave
@@ -159,9 +159,9 @@ export function sketchMaterial(tp: Threepipe): Material {
     const m = new tp.PhysicalMaterial({roughness: 1, metalness: 0}) as any
     m.name = 'Sketch'
     // half its brightness its own: paper stays paper in any light
-    m.color.setStyle(PAPER, tp.SRGBColorSpace).multiplyScalar(0.62)
+    m.color.setStyle(PAPER, tp.SRGBColorSpace).multiplyScalar(0.7)
     m.emissive.setStyle(PAPER, tp.SRGBColorSpace)
-    m.emissiveIntensity = 0.5
+    m.emissiveIntensity = 0.68
     m.userData.disposeOnIdle = false
     m.registerMaterialExtensions?.([sketchExtension])
     return s.material = m as Material

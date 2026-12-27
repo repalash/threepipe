@@ -19,7 +19,7 @@
             font: 13px/1.4 system-ui, sans-serif; color: #1d2228; max-width: 70vw; }
         .tag { position: fixed; z-index: 10; transform: translate(-50%, 0); padding: 2px 8px; border-radius: 6px; background: rgba(20,24,28,.75);
             color: #fff; font: 12px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
-        #modes { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 11; display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: rgba(255,255,255,.92); }
+        #modes { position: fixed; left: 0; right: 0; bottom: 18px; margin: 0 auto; width: fit-content; max-width: calc(100vw - 16px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; z-index: 11; display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: rgba(255,255,255,.92); }
         #modes button { font: 600 14px system-ui, sans-serif; border: 0; border-radius: 10px; padding: 11px 14px; background: none; color: #24406e; white-space: nowrap; }
         #modes button[aria-pressed=true] { background: #24406e; color: #fff; }
         .tag.sketch { background: #fffdf6; color: #24406e; border: 1.5px dashed #24406e; }

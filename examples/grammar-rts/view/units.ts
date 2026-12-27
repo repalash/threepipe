@@ -85,7 +85,7 @@ const ENGINE_SCALE = 1
 interface SiegePart {batch: PartBatch, rest: Matrix4, kind: 'frame' | 'wheel' | 'ram' | 'arm', pivot?: Matrix4, pivotInv?: Matrix4, grammar?: boolean, banner?: boolean}
 
 /** The horse (Mesh2Motion, CC0): smooth-skinned, drawn as a skinned crowd (crowd.ts), its clips */
-const HORSE = {
+export const HORSE = {
     model: KENNEY + '401f7a3573beb736/model.glb',
     clips: {idle: KENNEY + '52584b58083eeac3/idle.glb', walk: KENNEY + '20f0fd1206762982/walk.glb', trot: KENNEY + 'd8c99cf3466dbf61/trot.glb',
         run: KENNEY + '6e01ded4a6a15bcb/run.glb', eat: KENNEY + 'c9e64605543796e9/eating.glb', rear: KENNEY + '94f95cbe4aaaa778/rear.glb'},
