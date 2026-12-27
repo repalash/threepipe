@@ -8,6 +8,8 @@ import {hash3} from '../sim/rng.js'
 import type {ResourceNode, Unit, World} from '../sim/world.js'
 import type {WarFog} from './fog.js'
 import {SkinnedCrowd} from './crowd.js'
+import {FigureCrowds, type FigureLook} from './figures.js'
+import {bit, type FigureKind, ITEM, teamCoat, WOOLS} from './figure-rig.js'
 
 // The units, drawn as instanced rigid parts. Kenney's Mini Characters (CC0) are skinned with one bone a vertex, so
 // each model splits into a part per bone (its vertices moved into the bone's space) and a unit is drawn as those
@@ -38,7 +40,33 @@ const ITEMS: Record<string, string> = {
     shieldRound: KENNEY + '79152484946d3411/shield-round.glb',
     shieldRect: KENNEY + 'e2816816f607b9fc/shield-rectangle.glb',
 }
-export const UNIT_CREDITS = 'Characters, weapons and shields: Kenney, Mini Characters (CC0); the horse: Mesh2Motion (CC0)'
+export const UNIT_CREDITS = 'People: the period figures of Palash Bansal\'s Meadow study (its clothes and joints, ported); the horse: Mesh2Motion (CC0); ' +
+    'fallback characters, weapons and shields: Kenney, Mini Characters (CC0)'
+
+/** The period figures (figure-rig.ts): their size (1.73 m figures a little larger than life, to read from above, as the Kenney ones were), a rider's */
+const FIG = 1.13, RIDER = 1.0
+/** A stride of the figures' walk: 1.264 m at their own size */
+const STRIDE = 1.264
+/** Each unit type's figure, its clips (stance, walk, blow), and the soldiers' kit by age */
+const FIGURES: Record<UnitType, {kind?: FigureKind, guard: string, walk: string, blow: string}> = {
+    folk: {guard: 'idle', walk: 'walk', blow: 'strike'},
+    pathfinder: {kind: 'pathfinder', guard: 'ride', walk: 'ride', blow: 'ride-strike'},
+    hewer: {kind: 'hewer', guard: 'guard', walk: 'march', blow: 'strike'},
+    pikeward: {kind: 'pikeward', guard: 'guard-spear', walk: 'march-spear', blow: 'thrust'},
+    yewbow: {kind: 'yewbow', guard: 'guard-bow', walk: 'march-bow', blow: 'shoot'},
+    outrider: {kind: 'outrider', guard: 'ride', walk: 'ride', blow: 'ride-strike'},
+    gatebreaker: {guard: 'idle', walk: 'walk', blow: 'strike'},
+    stonecaster: {guard: 'idle', walk: 'walk', blow: 'strike'},
+}
+const AGE_KIT = [bit(ITEM.coif), bit(ITEM.kettle) | bit(ITEM.tabard), bit(ITEM.nasal) | bit(ITEM.tabard), bit(ITEM.greathelm) | bit(ITEM.tabard) | bit(ITEM.plate)]
+/** the soldiers' padded coats by age: quilted, quilted, mail, bright mail and plate */
+const AGE_CLOTH = [0x9b835d, 0x8c7a5c, 0x7d8287, 0x9ca2a8]
+/** port-life.js's skins, hairs and slacks */
+const SKINS = [0xbb8462, 0xe1b18a, 0x996242, 0xcd936e, 0xd9a07c], HAIRS = [0x573729, 0x70472d, 0x3a2920, 0x332825, 0x846853]
+const SLACKS = [0x54433a, 0x565045, 0x4e4a3c, 0x5d4a3a, 0x48443f]
+const TOOL: Record<string, number> = {tree: ITEM.axe, stone: ITEM.pick, ore: ITEM.pick, farm: ITEM.hoe, fish: ITEM.rod, berry: ITEM.basket, deer: ITEM.knife}
+const WORK: Record<string, string> = {tree: 'chop', stone: 'mine', ore: 'mine', farm: 'hoe', fish: 'fish', berry: 'gather', deer: 'gather'}
+const LOAD: Record<string, number> = {food: ITEM.loadFood, wood: ITEM.loadWood, stone: ITEM.loadStone, ore: ITEM.loadOre}
 
 /** The siege engines: Kenney's Castle Kit (CC0), their wheels, ram and arm posed by code */
 const SIEGE = {ram: KENNEY + 'e0f1459b41a83b2f/siege-ram.glb', caster: KENNEY + '1c29f3328a66a51e/siege-trebuchet.glb'}
@@ -215,7 +243,7 @@ const LOOKS: Record<UnitType, Look> = {
 
 /** The view state of a unit: its drawn heading, eased */
 interface Shown {angle: number, seen: number}
-interface Corpse {type: UnitType, owner: number, x: number, z: number, angle: number, t: number, model: string}
+interface Corpse {type: UnitType, owner: number, x: number, z: number, angle: number, t: number, model: string, id: number}
 
 export class UnitsView {
     readonly root = new Object3D()
@@ -236,7 +264,41 @@ export class UnitsView {
         this.root.name = 'Units'
     }
 
+    /** the period figures (figures.ts); Kenney's characters stand in with `?figures=0` */
+    private _figures?: FigureCrowds
+    private _looks = new Map<number, FigureLook & {kind: FigureKind, base: number, type: UnitType, owner: number}>()
+
     async load() {
+        const kenney = typeof location !== 'undefined' && new URLSearchParams(location.search).get('figures') === '0'
+        if (!kenney) {
+            try {
+                this._figures = new FigureCrowds(m => this._prep(m))
+                for (const m of this._figures.live) this.root.add(m)
+            } catch (e) {
+                console.warn('units: the figures could not be made (Kenney\'s characters stand in)', e)
+                this._figures = undefined
+            }
+        }
+        await (this._figures ? Promise.resolve() : this._loadKenney())
+        this._makeTools()
+        this._makeProcedural()
+        // the siege engines (the procedural ones stand in if they do not load)
+        for (const [kind, url] of Object.entries(SIEGE) as ['ram' | 'caster', string][]) {
+            try { this._siege.set(kind, this._siegeParts(await this._viewer.import(url) as Object3D)) } catch (e) { console.warn('units: could not load', url, e) }
+        }
+        // the horse: the skinned crowd (the procedural horse stands in if it does not load)
+        try {
+            await this._viewer.getPlugin(GLTFMeshOptDecodePlugin)?.initialize()
+            this._horses = await SkinnedCrowd.load(this._viewer, HORSE.model, HORSE.clips, {height: 2.35, max: 256, front: 'spine_5', back: 'hips', seat: 'spine_3', prepare: m => this._prep(m)})
+            this.root.add(this._horses.mesh)
+        } catch (e) {
+            console.warn('units: the skinned horse did not load (the procedural one stands in)', e)
+        }
+        this.ready = true
+    }
+
+    /** Kenney's Mini Characters, their weapons and shields (the fallback) */
+    private async _loadKenney() {
         const entries = await Promise.all(Object.entries(MODELS).map(async([k, url]) => {
             try { return [k, bakeRig(k, await this._viewer.import(url) as Object3D)] as const } catch (e) { console.warn('units: could not load', url, e); return null }
         }))
@@ -262,21 +324,6 @@ export class UnitsView {
             })
             this._itemBatches.set(k, list)
         }
-        this._makeTools()
-        this._makeProcedural()
-        // the siege engines (the procedural ones stand in if they do not load)
-        for (const [kind, url] of Object.entries(SIEGE) as ['ram' | 'caster', string][]) {
-            try { this._siege.set(kind, this._siegeParts(await this._viewer.import(url) as Object3D)) } catch (e) { console.warn('units: could not load', url, e) }
-        }
-        // the horse: the skinned crowd (the procedural horse stands in if it does not load)
-        try {
-            await this._viewer.getPlugin(GLTFMeshOptDecodePlugin)?.initialize()
-            this._horses = await SkinnedCrowd.load(this._viewer, HORSE.model, HORSE.clips, {height: 2.35, max: 256, front: 'spine_5', back: 'hips', seat: 'spine_3', prepare: m => this._prep(m)})
-            this.root.add(this._horses.mesh)
-        } catch (e) {
-            console.warn('units: the skinned horse did not load (the procedural one stands in)', e)
-        }
-        this.ready = true
     }
 
     private _prep(m: Material) {
@@ -375,7 +422,7 @@ export class UnitsView {
 
     onDeath(e: {id: number, type: UnitType, owner: number, x: number, z: number, angle: number}) {
         const look = LOOKS[e.type]
-        this._corpses.push({type: e.type, owner: e.owner, x: e.x, z: e.z, angle: this._shown.get(e.id)?.angle ?? e.angle, t: 0, model: look.models[e.id % Math.max(1, look.models.length)] ?? ''})
+        this._corpses.push({type: e.type, owner: e.owner, x: e.x, z: e.z, angle: this._shown.get(e.id)?.angle ?? e.angle, t: 0, model: look.models[e.id % Math.max(1, look.models.length)] ?? '', id: e.id})
         this._shown.delete(e.id)
     }
 
@@ -414,6 +461,7 @@ export class UnitsView {
         for (const list of this._tools.values()) for (const b of list) b.flush()
         for (const b of this._proc.values()) b.flush()
         this._horses?.flush()
+        this._figures?.flush()
         for (const kit of this._siege.values()) for (const p of kit) p.batch.flush()
     }
 
@@ -442,6 +490,7 @@ export class UnitsView {
         const r = UNITS[u.type].radius + (UNITS[u.type].cls === 'villager' ? 0.25 : 0.4)
         this._proc.get('disc')!.push(_m.compose(_v.set(x, y + 0.06, z), _q.identity(), _s.set(r, 1, r)), this._tint(u.owner, 1))
         if (look.engine) return this._drawEngine(u, x, y, z, angle, time)
+        if (this._figures) return this._drawFigure(u, x, y, z, angle, time)
         const modelKey = look.models[u.id % look.models.length]
         const rig = this._rigs.get(modelKey)
         if (!rig) return
@@ -485,6 +534,52 @@ export class UnitsView {
                 for (const b of this._tools.get('load-' + u.carry)!) b.push(_m2.multiplyMatrices(base, tm).multiply(back))
             }
         }
+    }
+
+    /** A unit's figure: who it is (kept), what it holds and carries, its clip */
+    private _lookOf(u: {id: number, type: UnitType, owner: number}): FigureLook & {kind: FigureKind, base: number, type: UnitType, owner: number} {
+        let l = this._looks.get(u.id)
+        if (l && (l.type !== u.type || l.owner !== u.owner)) l = undefined
+        const age = this._world.players[u.owner]?.age ?? 0
+        const team = this._team[this._world.players[u.owner]?.colour ?? u.owner] ?? WHITE
+        if (!l) {
+            const h = (k: number) => hash3(u.id, k, 17)
+            const folk = u.type === 'folk'
+            const kind: FigureKind = FIGURES[u.type].kind ?? (h(1) < 0.42 ? 'folkWoman' : 'folkMan')
+            let base = 0
+            if (kind === 'folkMan') base = bit(h(2) < 0.4 ? ITEM.cap : h(2) < 0.75 ? ITEM.felt : 0) | bit(h(3) < 0.5 ? ITEM.beard : 0) | bit(h(4) < 0.3 ? ITEM.satchel : 0) | bit(h(5) < 0.15 ? ITEM.cloak : 0)
+            else if (kind === 'folkWoman') base = bit(h(2) < 0.85 ? ITEM.bonnet : 0) | bit(h(3) < 0.7 ? ITEM.apron : 0)
+            else base = bit(h(3) < 0.35 ? ITEM.beard : 0)
+            l = {kind, base, type: u.type, owner: u.owner, mask: base, coat: new Color(), skin: new Color(SKINS[Math.floor(h(6) * 5)]), hair: new Color(HAIRS[Math.floor(h(7) * 5)]),
+                cloth: new Color(folk ? SLACKS[Math.floor(h(8) * 5)] : AGE_CLOTH[0])}
+            teamCoat(team, WOOLS[Math.floor(h(9) * WOOLS.length)], folk ? 0.45 : 0.82, l.coat)
+            this._looks.set(u.id, l)
+        }
+        // (the Hearth Age's levies wear their coats in the owner's colour; tabards over quilted coats and mail from the Kiln Age)
+        if (u.type !== 'folk') { if (age === 0 && u.type !== 'pathfinder') l.cloth.copy(l.coat); else l.cloth.set(AGE_CLOTH[Math.min(3, age)]); l.mask = l.base | (u.type === 'pathfinder' ? 0 : AGE_KIT[Math.min(3, age)]) }
+        return l
+    }
+
+    private _drawFigure(u: Unit, x: number, y: number, z: number, angle: number, time: number) {
+        const F = this._figures!, f = FIGURES[u.type], l = this._lookOf(u)
+        const t = this._world.time - u.animAt
+        const ride = !!LOOKS[u.type].mount
+        let clip = f.guard, ct = time + u.id * 7.3, mask = l.base | (l.mask & ~l.base)
+        if (u.type === 'folk') {
+            mask = l.base
+            const carrying = u.carryN > 0.5 && u.carry
+            if (carrying) mask |= bit(LOAD[u.carry!] ?? 0)
+            if (u.anim === 'walk' || u.anim === 'carry') { clip = carrying ? 'carry' : 'walk'; ct = t * this._world.speedOf(u) / (STRIDE * FIG) } else if (u.anim === 'gather') { clip = WORK[u.gatherType ?? ''] ?? 'gather'; ct = t; mask |= bit(TOOL[u.gatherType ?? ''] ?? 0) } else if (u.anim === 'build') { clip = 'hammer'; ct = t; mask |= bit(ITEM.hammer) } else if (u.anim === 'attack') { clip = 'strike'; ct = t / UNITS[u.type].rate; mask |= bit(ITEM.knife) }
+        } else if (u.anim === 'walk' || u.anim === 'carry') { clip = f.walk; ct = ride ? time : t * this._world.speedOf(u) / (STRIDE * FIG) } else if (u.anim === 'attack') { clip = f.blow; ct = t / this._world.rateOf(u) }
+        l.mask = mask
+        let base: Matrix4
+        if (ride) {
+            const moving = u.anim === 'walk' || u.anim === 'carry'
+            const seat = this._drawHorse(u.owner, x, y, z, angle, moving ? (UNITS[u.type].speed > 3 ? 2 : 1) : 0, time + u.id * 0.37, u.anim === 'attack')
+            // astride: the hips on the saddle
+            base = seat.multiply(_m2.makeTranslation(0, -0.8 * RIDER, -0.05)).multiply(_m.makeScale(RIDER, RIDER, RIDER))
+        } else base = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(FIG, FIG, FIG))
+        F.push(l.kind, base, F.row(clip, ct), l)
     }
 
     /** the skinned horses (crowd.ts), when loaded */
@@ -646,6 +741,15 @@ export class UnitsView {
         const y = heightAt(this._world.map, c.x, c.z) - Math.max(0, c.t - 3.5) * 0.4
         const look = LOOKS[c.type]
         if (look.engine) return
+        if (this._figures) {
+            const l = this._lookOf(c)
+            const base = new Matrix4().compose(_v.set(c.x, y, c.z), _q.setFromAxisAngle(UP, c.angle), _s.set(FIG, FIG, FIG))
+            if (c.type === 'folk') l.mask = l.base
+            this._figures.push(l.kind, base, this._figures.row('die', c.t), l)
+            if (look.mount) this._proc.get('horse-body')!.push(new Matrix4().compose(_v.set(c.x + Math.cos(c.angle) * 1.2, y + 0.35, c.z - Math.sin(c.angle) * 1.2), _q.setFromAxisAngle(UP, c.angle).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)), _s.set(1, 1, 1)))
+            if (c.t > 5.9) this._looks.delete(c.id)
+            return
+        }
         const rig = this._rigs.get(c.model)
         if (!rig) return
         const base = new Matrix4().compose(_v.set(c.x, y, c.z), _q.setFromAxisAngle(UP, c.angle), _s.set(SCALE, SCALE, SCALE))
