@@ -2,7 +2,7 @@ import type {Context, Next} from 'hono'
 import type {CloudEnv} from './env'
 import {verifySigned} from './drive'
 import config from 'virtual:teenybase'
-import {isMarkdownPath, markdownDecidedByUserAgent, markdownResponse, wantsRenderedMarkdown} from './markdown.js'
+import {isMarkdownPath, markdownDecidedByUserAgent, markdownResponse, wantsRenderedMarkdown, wantsVideoPage} from './markdown.js'
 import {isVideoPath, videoResponse} from './video.js'
 import {type ByteRange, readFile, unsatisfiable} from './range'
 import {ASSET_CACHE, FILES_BROWSER_CACHE, FILES_EDGE_CACHE, MARKDOWN_RENDER_BYTES, MISSING_EDGE_CACHE} from './limits'
@@ -82,7 +82,7 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
 
     // a rendered page (markdown, a video's player) has its own ETag, so the file's conditional and range headers do not apply to it
     const render = isMarkdownPath(key) && wantsRenderedMarkdown(c.req.raw, url)
-    const player = !render && isVideoPath(key) && wantsRenderedMarkdown(c.req.raw, url)
+    const player = !render && isVideoPath(key) && wantsVideoPage(c.req.raw, url)
     let file: {obj: R2Object | R2ObjectBody | null, range?: ByteRange | null, failed?: 304 | 412} = render ? {obj: await c.env.CLOUD_BUCKET.get(key)} : player ? {obj: await c.env.CLOUD_BUCKET.head(key)} : await readFile(c.env.CLOUD_BUCKET, key, c.req.raw)
     if (!file.obj && !key.split('/').pop()!.includes('.')) {
         // a folder without the trailing slash: redirect so its relative links resolve
@@ -126,11 +126,12 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
         if (!key.startsWith('a/')) headers.set('cloudflare-cdn-cache-control', FILES_EDGE_CACHE)
         const tag = await keyTag(key, meta)
         if (tag) headers.set('cache-tag', tag)
-        // without Sec-Fetch-Dest, an HTML Accept is decided by the User-Agent too: such a raw answer is not stored at
-        // the edge, or it would be served to a browser that falls back the same way (for a year on a/)
-        if (paged(key) && markdownDecidedByUserAgent(c.req.raw, url)) headers.set('cloudflare-cdn-cache-control', 'no-store')
+        // without Sec-Fetch-Dest, a .md file asked for with an HTML Accept is decided by the User-Agent too: such a raw
+        // answer is not stored at the edge, or it would be served to a browser that falls back the same way (for a year
+        // on a/). A video is not: without Sec-Fetch-Dest it is always the file (wantsVideoPage)
+        if (isMarkdownPath(key) && markdownDecidedByUserAgent(c.req.raw, url)) headers.set('cloudflare-cdn-cache-control', 'no-store')
     }
-    // the file as it is; a browser opening it gets a page (wantsRenderedMarkdown reads these two). Drive files too: a
+    // the file as it is; a browser opening it gets a page (wantsRenderedMarkdown and wantsVideoPage read these two). Drive files too: a
     // browser keeps them a minute, and must not show the bytes a <video> loaded when the file is opened.
     if (paged(key)) headers.set('vary', 'Accept, Sec-Fetch-Dest')
     if (key.startsWith('d/')) headers.set('referrer-policy', 'no-referrer') // the item id and the signature are the secret part of the URL

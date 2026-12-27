@@ -1,0 +1,30 @@
+/* The files page (/files/page.css, src/page.ts), on top of /ui.css: the cards of the upload folders, and the files of the
+   open one in the panel. */
+.tabs { flex-wrap: wrap }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 12px; padding: 16px }
+@media (max-width: 760px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.fcard { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; cursor: pointer; border-radius: 8px }
+.fcard .img { position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--canvas); display: grid; place-items: center; color: var(--faint) }
+.fcard .img > .i { width: 28px; height: 28px }
+.fcard .img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--canvas) }
+.fcard:hover .img, .fcard.on .img { box-shadow: 0 0 0 1px var(--line) }
+.fcard.on .img { box-shadow: 0 0 0 2px var(--accent) }
+.fcard .where { position: absolute; left: 6px; top: 6px; background: color-mix(in srgb, var(--bg) 88%, transparent) }
+.fcard .go { position: absolute; right: 6px; top: 6px; background: var(--bg); width: 24px; padding: 0; opacity: 0 }
+.fcard:hover .go, .fcard .go:focus-visible, .fcard:focus-visible .go { opacity: 1 }
+@media (hover: none) { .fcard .go { opacity: 1 } }
+.fcard .t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.fcard .s { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.list .ft img { width: 28px; height: 28px; object-fit: cover; border-radius: 6px }
+
+/* the panel: a page runs in a frame only when asked, then the folder's images as a grid and the rest as rows */
+.stage { position: relative; aspect-ratio: 16 / 10; background: var(--canvas); border-radius: var(--radius); overflow: hidden; display: grid; place-items: center }
+.stage iframe, .stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain }
+.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
+.shots a { display: block; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: var(--canvas) }
+.shots img { width: 100%; height: 100%; object-fit: cover; display: block }
+.frow { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 11.5px; min-width: 0 }
+.frow .i { color: var(--muted) }
+.frow > a:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg) }
+.frow .n { color: var(--muted); font-size: 11px }
+.frow .note { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
