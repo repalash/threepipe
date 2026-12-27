@@ -8,10 +8,11 @@
 import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D} from 'threepipe'
 import {
     buildObject, type GenPieceCache, genPiecePlacement, type GenPieceSpec, type GrammarCatalogMaterialData, grammarInterpreter,
-    grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, parseGrammarRegistry, parseGrammarText,
+    grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, isImageUrl, parseGrammarRegistry, parseGrammarText,
     type GrammarWeatherData, type PieceSpec, piecePlacements, scopeFromFootprint, scopeNew, weatherExtension,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
+import {GRAMMAR_STAGES, type GrammarStage, postEntry, roleMaterialId} from './stages/index.js'
 
 /** symbios-shape's simple_building example (MIT, TheJanusStream): the generic module's default grammar */
 const SIMPLE = `Lot    --> Extrude(12) Split(Y) { 3: Ground | ~1: Floor | ~1: Floor | 2: Roof }
@@ -145,10 +146,28 @@ const GEN_CACHE_LIMIT = 4000
 /** The catalog materials loaded, per viewer (or importer) and URL: each file once */
 const loadedMaterials = new WeakMap<object, Map<string, Promise<Material>>>()
 
-function loadMaterial(importer: PieceImporter, url: string): Promise<Material> {
+function loadMaterial(tp: Threepipe, importer: PieceImporter, url: string, spec: GrammarCatalogMaterialData): Promise<Material> {
     let byUrl = loadedMaterials.get(importer)
     if (!byUrl) loadedMaterials.set(importer, byUrl = new Map())
-    let material = byUrl.get(url)
+    // an image (a texture of the catalog): a material of it, its colour map (and, with `bump`, its bump map)
+    const image = isImageUrl(url)
+    const key = image ? url + ' ' + JSON.stringify([spec.bump ?? 0, spec.roughness ?? 0.9]) : url
+    let material = byUrl.get(key)
+    if (!material && image) {
+        // (the image loaded once, its materials one per bump and roughness)
+        let texture = byUrl.get(url) as unknown as Promise<import('threepipe').Texture> | undefined
+        if (!texture) {
+            texture = importer.import(url).then(o => {
+                const t = o as unknown as import('threepipe').Texture
+                if (!t?.isTexture) throw new Error(`grammar: the image ${url} did not load as a texture`)
+                t.colorSpace = tp.SRGBColorSpace
+                return t
+            })
+            texture.catch(() => byUrl!.delete(url))
+            byUrl.set(url, texture as unknown as Promise<Material>)
+        }
+        material = texture.then(t => new tp.PhysicalMaterial({map: t, roughness: spec.roughness ?? 0.9, metalness: 0, ...spec.bump ? {bumpMap: t, bumpScale: spec.bump} : {}}) as unknown as Material)
+    }
     if (!material) {
         material = importer.import(url).then(o => {
             // a material file, or a model: its first mesh's material
@@ -162,8 +181,10 @@ function loadMaterial(importer: PieceImporter, url: string): Promise<Material> {
             if (!m) throw new Error(`grammar: the material ${url} is not a material, nor a model with one`)
             return m
         })
-        material.catch(() => byUrl!.delete(url))
-        byUrl.set(url, material)
+    }
+    if (!byUrl.has(key)) {
+        material.catch(() => byUrl!.delete(key))
+        byUrl.set(key, material)
     }
     return material
 }
@@ -225,13 +246,25 @@ async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undef
     // its plain colour (grammarRegistry) instead of not at all
     const results = await Promise.all(entries.map(async([id, m]) => {
         try {
-            return [id, scaledMaterial(tp, await loadMaterial(viewer, m.url), m, id)] as const
+            return [id, scaledMaterial(tp, await loadMaterial(tp, viewer, m.url, m), m, id)] as const
         } catch (e) {
             console.warn('grammar: the material', id, 'did not load, its colour stands in', m.url, e)
             return null
         }
     }))
     return new Map(results.filter(e => !!e))
+}
+
+/** A registry's post stages with their options; an unknown stage or option is an error */
+export function grammarStages(data: GrammarRegistryData): {stage: GrammarStage, options: Record<string, unknown>}[] {
+    return (data.post ?? []).map((e, i) => {
+        const {stage: name, options} = postEntry(e)
+        const stage = GRAMMAR_STAGES[name]
+        if (!stage) throw new Error(`registry.post.${i}: no stage ${JSON.stringify(name)} (one of ${Object.keys(GRAMMAR_STAGES).join(', ')})`)
+        const unknown = Object.keys(options).filter(k => !(stage.options ?? []).includes(k))
+        if (unknown.length) throw new Error(`registry.post.${i}: the ${name} stage takes no ${unknown.join(', ')} (it takes ${(stage.options ?? []).join(', ') || 'none'})`)
+        return {stage, options}
+    })
 }
 
 /**
@@ -251,6 +284,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
     const width = lot.size[0], depth = lot.size[2]
     const model = interp.derive(lot, root)
+    const stages = grammarStages(data)
     const {registry, material: plain} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])), catalogMaterials)
     // a plain material (a colour), weathered, shared by the builds as the catalog ones are: one per threepipe and
     // spec, kept on the GPU (a new one per build made the renderer set up its programs again: ~50 ms a rebuild)
@@ -269,7 +303,10 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
         return m
     }
     if (genCache.size > GEN_CACHE_LIMIT) genCache.clear()
-    const object = buildObject(tp, model, registry, {
+    // the terminals a post stage replaces are left out of the build (the stage still reads them)
+    const dropped = stages.filter(s => s.stage.drops)
+    const built = dropped.length ? {...model, terminals: model.terminals.filter(t => !dropped.some(s => s.stage.drops!(t, s.options)))} : model
+    const object = buildObject(tp, built, registry, {
         material,
         instanceAssets: true,
         assetPlacements: (id, _asset, scope, holderScale) => {
@@ -281,10 +318,32 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
             return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
         },
     })
+    // the post stages, in the lot's frame (before it is centred); a role's material is the registry's (by the stage's
+    // `materials` option, else the role's name), else the stage's default colour (made once per spec, as the plain ones)
+    for (const {stage, options} of stages) {
+        const stageMaterial = (role: string): Material => {
+            const id = roleMaterialId(options, role)
+            const m = data.materials?.[id] ? material(id) : undefined
+            if (m) return m
+            const spec = stage.materials[role] ?? {color: '#808080'}
+            const key = 'stage ' + stage.name + ' ' + role + ' ' + JSON.stringify(spec)
+            let byKey = plainMaterials.get(tp)
+            if (!byKey) plainMaterials.set(tp, byKey = new Map())
+            let made = byKey.get(key)
+            if (!made) {
+                made = grammarRegistry<Object3D, Material>({materials: {[role]: spec}}, tp).material(role)!
+                weather(tp, made, spec.weather)
+                made.userData.disposeOnIdle = false
+                byKey.set(key, made)
+            }
+            return made
+        }
+        stage.run({tp, root: object, terminals: model.terminals, material: stageMaterial, seed, params, options})
+    }
     // a rectangle is centred; a polygon stands where its points are
     if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
     const attrs = Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
-    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
+    return {object, extras: {grammar: name, attrs, root, terminals: model.terminals.length, ...built !== model ? {dropped: model.terminals.length - built.terminals.length} : {}, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
         materials: Object.fromEntries(Object.entries(data.materials ?? {}).flatMap(([id, m]) => isCatalogMaterial(m) ? [[id, m.catalog]] : []))}}
 }
 
@@ -299,7 +358,7 @@ export function grammarModule(text: string, registryJson: string | object, info:
     generate: (ctx: GenerateContext) => Promise<{object: Object3D, extras: Record<string, any>}>
 } {
     const grammar = parseGrammarText(text)
-    parseGrammarRegistry(registryJson)
+    grammarStages(parseGrammarRegistry(registryJson))
     const root = grammar.root ?? 'Lot'
     const generator: GeneratorInfo = {
         name: info.name,

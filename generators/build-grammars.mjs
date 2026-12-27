@@ -31,7 +31,9 @@ export function readGrammar(name) {
         const own = registry.materials ?? {}
         const clash = Object.keys(own).filter(id => id in palette)
         if (clash.length) throw new Error(`generators/grammars/${name}.json: ${clash.join(', ')} redefine the ${registry.palette} palette's materials`)
+        // (and the ids a post stage's `materials` option gives its roles: they are not in the text)
         const named = new Set([...text.matchAll(/"([A-Za-z][A-Za-z0-9_]*)"/g)].map(m => m[1]))
+        for (const e of registry.post ?? []) if (typeof e === 'object') for (const id of Object.values(e.materials ?? {})) named.add(id)
         registry.materials = {...Object.fromEntries(Object.entries(palette).filter(([id]) => named.has(id))), ...own}
         delete registry.palette
     }
@@ -51,12 +53,13 @@ export const {generator, generate} = grammarModule(${JSON.stringify(text)}, ${JS
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const lib = await import(pathToFileURL(join(dist, 'lib/grammar/index.js')).href)
+    const {grammarStages} = await import(pathToFileURL(join(dist, 'model-grammar.js')).href)
     const names = grammarNames()
     for (const name of names) {
         const {text, registry} = readGrammar(name)
         try {
             lib.parseGrammarText(text)
-            lib.parseGrammarRegistry(registry)
+            grammarStages(lib.parseGrammarRegistry(registry))
         } catch (e) {
             throw new Error(`generators/grammars/${name}: ${e.message}`)
         }

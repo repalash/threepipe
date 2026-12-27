@@ -154,26 +154,29 @@
             }
         },
         "Thatch": {
-            "catalog": "poly-haven/reed_roof_03",
-            "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat",
-            "scale": 2.5,
-            "rotate": 90,
+            "bump": 0.016,
+            "catalog": "threepipe/cottage-study-thatch-basecolor",
             "color": "#b8a070",
+            "scale": 1.72,
+            "tint": "#cfc3ad",
+            "url": "https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png",
             "weather": {
-                "vary": 0.4,
-                "varyScale": 3
+                "edges": 0.12,
+                "vary": 0.62,
+                "varyScale": 1.6
             }
         },
         "ThatchOld": {
-            "catalog": "poly-haven/thatch_roof_angled",
-            "url": "https://files.threepipe.org/a/3994f0fffe7b893b/thatch_roof_angled.pmat",
-            "scale": 0.54,
-            "rotate": 90,
-            "tint": "#d8c8a8",
+            "bump": 0.016,
+            "catalog": "threepipe/cottage-study-thatch-basecolor",
             "color": "#7a6a50",
+            "scale": 1.72,
+            "tint": "#aaa699",
+            "url": "https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png",
             "weather": {
-                "vary": 0.4,
-                "varyScale": 3
+                "edges": 0.12,
+                "vary": 0.62,
+                "varyScale": 1.6
             }
         },
         "Earth": {
@@ -183,10 +186,11 @@
             "color": "#7a6a55"
         },
         "Grass": {
-            "catalog": "poly-haven/sparse_grass",
-            "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
-            "scale": 2,
-            "color": "#6b7a45",
+            "catalog": "threepipe/meadow-cottage-meadow",
+            "color": "#7a9048",
+            "scale": 3.2,
+            "tint": "#d1d6c1",
+            "url": "https://files.threepipe.org/s/cottage-meadow-01/meadow.png",
             "weather": {
                 "vary": 0.35,
                 "varyScale": 4
@@ -228,6 +232,65 @@
             "weather": {
                 "vary": 0.3
             }
+        },
+        "Frame": {
+            "catalog": "poly-haven/rough_wood",
+            "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+            "scale": 0.5,
+            "rotate": 90,
+            "tint": "#8a7258",
+            "color": "#5a4836",
+            "weather": {
+                "grime": 0.42,
+                "edges": 0.43,
+                "vary": 0.38,
+                "varyScale": 1.7
+            }
+        },
+        "Oak": {
+            "catalog": "poly-haven/rough_wood",
+            "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+            "scale": 0.5,
+            "rotate": 90,
+            "tint": "#6e5440",
+            "color": "#4a3828"
+        },
+        "Paver": {
+            "catalog": "poly-haven/rock_boulder_dry",
+            "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+            "scale": 1.25,
+            "tint": "#e2d6c2",
+            "color": "#9a9284",
+            "weather": {
+                "grime": 0.5,
+                "grimeHeight": 0.2,
+                "vary": 0.4
+            }
+        },
+        "ReedEnds": {
+            "catalog": "threepipe/cottage-study-thatch-basecolor",
+            "color": "#8a7a58",
+            "scale": 1.72,
+            "tint": "#a89c86",
+            "url": "https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png"
+        },
+        "Rope": {
+            "color": "#9c7a52",
+            "roughness": 0.9
+        },
+        "Iron": {
+            "color": "#3a342c",
+            "roughness": 0.53,
+            "metalness": 0.65
+        },
+        "Lead": {
+            "color": "#5d5b56",
+            "roughness": 0.64,
+            "metalness": 0.38
+        },
+        "Dark": {
+            "color": "#211e19",
+            "roughness": 0.9
         }
     },
     "pieces": {
@@ -258,8 +321,8 @@
         },
         "Ridge": {
             "gen": "bevel",
-            "radius": 0.4,
-            "segments": 4
+            "radius": 0.325,
+            "segments": 5
         },
         "BraceLeft": {
             "gen": "frame",
@@ -287,8 +350,8 @@
         },
         "WinFrame": {
             "gen": "frame",
-            "post": 0.07,
-            "beam": 0.07,
+            "post": 0.058,
+            "beam": 0.06,
             "spacing": 0.4,
             "rails": 1,
             "braces": "none",
@@ -316,11 +379,11 @@
         "Plinth": {
             "gen": "stones",
             "depth": 0.28,
-            "course": 0.27,
+            "course": 0.19,
             "lengthMin": 0.35,
-            "lengthMax": 0.75,
+            "lengthMax": 0.65,
             "bevel": 0.04,
-            "jitter": 0.02,
+            "jitter": 0.029,
             "mortar": 0.03
         },
         "ChimneyStones": {
@@ -341,28 +404,28 @@
         },
         "Thatch": {
             "gen": "thatch",
-            "depth": 0.48,
-            "thickness": 0.18,
-            "layer": 0.4,
+            "depth": 0.39,
+            "thickness": 0.12,
+            "layer": 0.32,
             "length": 0.95,
-            "ragged": 0.16,
-            "wave": 1.6,
-            "bevel": 0.085,
-            "lift": 0.25,
-            "eave": 1.6
+            "ragged": 0.085,
+            "wave": 1.5,
+            "bevel": 0.053,
+            "lift": 0.095,
+            "eave": 1.8
         },
         "Fence": {
             "gen": "frame",
-            "depth": 0.08,
-            "post": 0.1,
-            "beam": 0.08,
+            "depth": 0.12,
+            "post": 0.14,
+            "beam": 0.095,
             "spacing": 1.8,
             "rails": 2,
             "braces": "none",
             "sill": 0,
             "plate": 0,
             "bevel": 0.012,
-            "jitter": 0.012
+            "jitter": 0.018
         },
         "Logs": {
             "gen": "logs",
@@ -400,5 +463,8 @@
             "taper": 0.75,
             "bulge": 0.3
         }
-    }
+    },
+    "post": [
+        "details"
+    ]
 }

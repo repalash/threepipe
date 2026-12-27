@@ -1,6 +1,6 @@
 // @label Cottage
 // @doc A small house of a settlement's first age in its yard: a timber frame with plastered panels on a stone plinth, a plank door up two steps, small framed windows (some shuttered), a thatched roof with a ridge roll and a sooty stone chimney; a post-and-rail fence round a meadow with a cobbled path, a woodpile, barrels, a well, a tree and a shrub. Wear weathers the plaster and the thatch and closes shutters; Grass sets the tufts
-// @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0); the tree and shrub: treegen (MIT, SamG-Coder)
+// @credit threepipe (MIT); rule changes and the details stage from the Meadow Cottage study (Palash Bansal, Apache-2.0); materials: Poly Haven and ShareTextures (CC0); the tree and shrub: treegen (MIT, SamG-Coder)
 // @lot 14 x 12
 // @seed 7
 // @param width 6..48 step 0.5 "Width"
@@ -37,7 +37,7 @@ const WinW = 0.72
 const WinH = 0.85
 const SillH = 0.75
 const Eave = 0.45
-const RidgeW = 0.62
+const RidgeW = 0.86
 
 // ── The lot: a fence round it (open at the path), a meadow, the house in the middle
 Lot        --> Split(Z) { Fence: FrontFence | ~1: LotBody | Fence: BackFence }
@@ -92,7 +92,8 @@ FieldCol   --> Repeat(Z, scope.z / max(1, rint(scope.z / 6))) { FieldCell }
 FieldCell  --> when(min(scope.x, scope.z) < 3): Meadow
              | else: FieldPick
 FieldPick  --> 40% Meadow | 18% TreeCell | 14% ShrubCell | 16% GardenCell | 12% HayCell
-TreeCell   --> TreeArea
+TreeCell   --> when(min(scope.x,scope.z) >= 4.4): TreeArea
+             | else: ShrubCorner
 ShrubCell  --> ShrubCorner
 GardenCell --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: GardenIn }
 GardenIn   --> Split(X) { 0.4: NIL | ~1: GardenZ | 0.4: NIL }
@@ -181,7 +182,7 @@ UpperBay  --> Split(Z) { InfillD: Infill | ~1: WindowBay }
 // 3.6 m) is two tiers: a loft's floor beam between them (the ground tier 55% of the height), windows in both
 Wall(o)   --> Extrude(FrameD) Tiers(o + 3)
 // t: 1 the front (the door in its ground tier), else 3 + o
-Tiers(t)  --> when(scope.y > 3.6): Split(Y) { Beam: Beam | (scope.y - 3 * Beam) * 0.55: TierLow(t) | Beam: Beam | ~1: TierHigh(t) | Beam: Beam }
+Tiers(t)  --> when(scope.y > 3.6): Split(Y) { Beam: Beam | max(2.04, (scope.y - 3 * Beam) * 0.55): TierLow(t) | Beam: Beam | ~1: TierHigh(t) | Beam: Beam }
             | else: Split(Y) { Beam: Beam | ~1: TierLow(t) | Beam: Beam }
 TierLow(t)  --> when(t == 1): FrontMid
               | else: Half(t - 3)
@@ -205,15 +206,17 @@ Infill     --> when(rand() < Wear): Mat("PlasterWorn") I("Infill")
 // A window: a frame of two lights over dark glass, or shut behind plank shutters
 WindowBay --> Split(Y) { min(SillH, scope.y * 0.35): NIL | min(WinH, scope.y * 0.45): WinRow | ~1: NIL }
 WinRow    --> Split(X) { ~1: NIL | min(WinW, scope.x - 0.2): Window | ~1: NIL }
-Window    --> when(rand() < Wear * 0.6): Split(Z) { 0.03: Glass | ~1: Shutter }
-            | else: Split(Z) { 0.03: Glass | ~1: WinFrame }
+Window    --> Split(Y) { 0.075: StoneSill | ~1: Casement }
+StoneSill --> Translate(-0.07,0,0) Size(scope.x + 0.14,scope.y,0.215) Mat("Stone") I("Trim")
+Casement --> when(rand() < Wear * 0.6): Split(Z) { 0.03: Glass | ~1: Shutter }
+            | else: Split(Z) { 0.026: Glass | ~1: WinFrame }
 Glass     --> Mat("Glass") I("Glass")
 Shutter   --> Mat("Shutter") I("Shutter")
 WinFrame  --> Mat("Timber") I("WinFrame")
 
 // The door: a plank leaf set back in a timber case, from the sill up
 DoorBay      --> Split(Z) { InfillD: Infill | ~1: DoorFront }
-DoorFront    --> Split(Y) { min(DoorH, scope.y - 0.25): DoorZone | ~1: NIL }
+DoorFront    --> Split(Y) { min(DoorH, scope.y - 0.04): DoorZone | ~1: NIL }
 DoorZone     --> Split(X) { ~1: NIL | DoorW + 0.2: DoorCase | ~1: NIL }
 DoorCase     --> Split(X) { 0.1: Jamb | ~1: DoorLeafZone | 0.1: Jamb }
 DoorLeafZone --> Split(Y) { ~1: DoorLeaf | 0.1: Jamb }
@@ -225,13 +228,19 @@ Jamb         --> Mat("Timber") I("Trim")
 // (the ridge along the longer side: on a deep, narrow house it runs back, the door in the gable end; `height=` sets
 // the pitch from the narrower half-span, so the height is scaled to stand the ridge at RoofH)
 RoofBase  --> Split(Y) { 0.01: RoofDeck | ~1: RidgeLine }
-RoofDeck  --> when(scope.x >= scope.z): Roof(Gable, height=RoofH * min(scope.x, scope.z) / scope.z, ridge=X, overhang=Eave) { Slope: Thatch | GableEnd: Gable }
-            | else: Roof(Gable, height=RoofH * min(scope.x, scope.z) / scope.x, ridge=Z, overhang=Eave) { Slope: Thatch | GableEnd: Gable }
+RoofDeck  --> when(scope.x >= scope.z): Roof(Gable, height=RoofH * min(scope.x, scope.z) / scope.z, ridge=X, overhang=min(Eave, WallH * min(scope.x,scope.z) / (8 * RoofH))) { Slope: Thatch | GableEnd: Gable }
+            | else: Roof(Gable, height=RoofH * min(scope.x, scope.z) / scope.x, ridge=Z, overhang=min(Eave, WallH * min(scope.x,scope.z) / (8 * RoofH))) { Slope: Thatch | GableEnd: Gable }
 Thatch    --> when(rand() < Wear): Mat("ThatchOld") I("Thatch")
             | else: Mat("Thatch") I("Thatch")
-Gable     --> Mat("Plaster") I("Gable")
-RidgeLine --> when(scope.x >= scope.z): Translate(-Eave - 0.1, RoofH + 0.26, 0) Size(scope.x + 2 * Eave + 0.2, 0, scope.z) RidgeRun
-            | else: Translate(0, RoofH + 0.26, -Eave - 0.1) Size(scope.x, 0, scope.z + 2 * Eave + 0.2) Split(X) { ~1: NIL | RidgeW: RidgeAlongZ | ~1: NIL }
+Gable     --> Extrude(0.15) Split(Z) { 0.05: GableFill | 0.10: GableTruss }
+GableFill --> Polygon((0,0),(1,0),(0.5,1)) Mat("Plaster") I("Infill")
+GableTruss --> Split(Y) { scope.y * 0.31: GableLow | 0.13: GableTie | ~1: GableHigh }
+GableLow --> Split(X) { ~1: NIL | scope.x * 0.17: BraceLeft | 0.16: Post | scope.x * 0.17: BraceRight | ~1: NIL }
+GableTie --> Translate(scope.x * 0.15,0,0) Size(scope.x * 0.7,scope.y,scope.z) Beam
+GableHigh --> Translate(scope.x * 0.5 - 0.08,0,0) Size(0.16,scope.y,scope.z) Post
+RidgeLine --> EaveRun(min(Eave, WallH * min(scope.x,scope.z) / (8 * RoofH)))
+EaveRun(e) --> when(scope.x >= scope.z): Translate(-e - 0.03, RoofH + 0.27, 0) Size(scope.x + 2 * e + 0.06, 0, scope.z) RidgeRun
+            | else: Translate(0, RoofH + 0.27, -e - 0.03) Size(scope.x, 0, scope.z + 2 * e + 0.06) Split(X) { ~1: NIL | RidgeW: RidgeAlongZ | ~1: NIL }
 // the chimney near one end, or (a long ridge) one near each end
 RidgeRun  --> when(scope.x > 13): Split(X) { ~1: Ridge | 1.0: Chimney | ~3: Ridge | 1.0: Chimney | ~1: Ridge }
             | else: Split(X) { ~1: Ridge | 1.0: Chimney | 1.4: Ridge }

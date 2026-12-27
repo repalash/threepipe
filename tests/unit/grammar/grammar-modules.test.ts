@@ -14,7 +14,7 @@ import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 import type {IObject3D, Object3D, RuntimeGeneratorPlugin as RuntimeGeneratorPluginType} from 'threepipe'
 import {
-    attrParam, grammarModule, grammarParams,
+    attrParam, grammarModule, grammarParams, grammarStages,
 } from '../../../generators/src/model-grammar.js'
 import {
     grammarInterpreter, grammarRegistry, type GrammarText, isGrammarAssetError, obbOverlap, parseGrammarRegistry, parseGrammarText, scopeNew,
@@ -158,7 +158,7 @@ describe('the grammar modules', () => {
         expect(info.label).toBe(grammar.label)
         const credits: Record<string, RegExp> = {
             'ruins': /^threepipe \(MIT\)$/, 'facade-street': /^threepipe \(MIT\)$/,
-            'cottage': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
+            'cottage': /^threepipe \(MIT\); rule changes and the details stage from the Meadow Cottage study \(Palash Bansal, Apache-2\.0\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
             'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
             'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
             'draw-cart': /^threepipe \(MIT\); materials: ShareTextures \(CC0\)$/, 'draw-wall': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/,
@@ -177,8 +177,12 @@ describe('the grammar modules', () => {
         const interp = grammarInterpreter(grammar)
         interp.seed = info.seed
         const model = interp.derive({position: [0, 0, 0], rotation: [0, 0, 0, 1], size: [grammar.lot![0], 0, grammar.lot![1]]}, 'Lot')
-        expect(terminalsOf(object)).toBe(model.terminals.length)
+        // (but those a post stage replaces: the details stage's paths, laid as pavers)
+        const stages = grammarStages(parseGrammarRegistry(readGrammar(name).registry))
+        const dropped = model.terminals.filter(t => stages.some(s => s.stage.drops?.(t, s.options))).length
+        expect(terminalsOf(object)).toBe(model.terminals.length - dropped)
         expect(plugin.resultOf(object)?.extras).toMatchObject({grammar: 'model-grammar-' + name, terminals: model.terminals.length, root: 'Lot'})
+        expect(plugin.resultOf(object)?.extras.dropped).toBe(dropped || undefined)
         // the lot centred on the origin; the building on it (roofs and walls stand out of it a little)
         const [w, d] = grammar.lot!
         expect(object.getObjectByName('Shape')!.position.toArray()).toEqual([-w / 2, 0, -d / 2])
@@ -434,7 +438,7 @@ describe('the asset: the registry and the text, checked', () => {
     }
 
     test('registry errors name the field', () => {
-        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces)')
+        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces, post)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#12345"}}}'))).toBe('registry.materials.Brick.color: "#12345" is not a \'#rrggbb\' colour')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity, weather)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "roughness": 2}}}'))).toBe('registry.materials.Brick.roughness: 2 is not a number from 0 to 1')
@@ -542,7 +546,7 @@ describe('built modules', () => {
             const params = Object.fromEntries(Object.entries(module.generator.params).map(([k, p]) => [k, p.default]))
             const out: any = await module.generate({params, seed: module.generator.seed, viewer: {import: importFile} as any, provided: {threepipe: tp}})
             expect(out.extras.terminals).toBeGreaterThan(0)
-            expect(terminalsOf(out.object)).toBe(out.extras.terminals)
+            expect(terminalsOf(out.object)).toBe(out.extras.terminals - (out.extras.dropped ?? 0))
         }
     })
 })

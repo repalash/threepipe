@@ -338,7 +338,12 @@ describe('the registry: generated pieces and catalog materials, checked', () => 
         expect(err({materials: {T: {...m, url: 'https://dl.polyhaven.org/x.gltf'}}})).toBe('registry.materials.T.url: "https://dl.polyhaven.org/x.gltf" is not an https URL on files.threepipe.org')
         expect(err({materials: {T: {...m, scale: 0}}})).toBe('registry.materials.T.scale: 0 is not a number > 0 (metres per repeat)')
         expect(err({materials: {T: {...m, tint: 'brown'}}})).toBe('registry.materials.T.tint: "brown" is not a \'#rrggbb\' colour')
-        expect(err({materials: {T: {...m, roughness: 0.5}}})).toBe('registry.materials.T.roughness: unknown key (one of catalog, url, scale, rotate, tint, color, weather)')
+        expect(err({materials: {T: {...m, shine: 0.5}}})).toBe('registry.materials.T.shine: unknown key (one of catalog, url, scale, rotate, tint, color, weather, bump, roughness)')
+        // a texture of the catalog (an image) as a material: its colour map, its bump and roughness its own
+        const img = {catalog: 'threepipe/cottage-study-thatch-basecolor', url: 'https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png', scale: 1.72, tint: '#dac8aa', bump: 0.016, roughness: 0.8}
+        expect(parseGrammarRegistry({materials: {Reed: img}}).materials!.Reed).toEqual(img)
+        expect(err({materials: {T: {...m, roughness: 0.5}}})).toBe('registry.materials.T.roughness: only a material made from an image takes roughness (the material file has its own)')
+        expect(err({materials: {T: {...img, bump: 2}}})).toBe('registry.materials.T.bump: 2 is not a number from 0 to 1')
         // the default material is a plain one
         expect(err({defaultMaterial: m})).toBe('registry.defaultMaterial.catalog: unknown key (one of color, roughness, metalness, opacity)')
         // weathering, on catalog and plain materials
@@ -379,6 +384,8 @@ describe('the cottage', () => {
                     mesh.position.y = 3.29 / 2
                     return new tp.Group().add(mesh)
                 }
+                // an image (a texture of the catalog): a texture
+                if (/\.(png|jpe?g|webp)$/.test(url)) return new tp.Texture()
                 const m = new tp.PhysicalMaterial({map: new tp.Texture(), normalMap: new tp.Texture(), roughnessMap: new tp.Texture()})
                 m.name = url.split('/').pop()!
                 return m
@@ -452,8 +459,13 @@ describe('the cottage', () => {
         expect(ext(byId('ChimneyStones')[0].material)[0].extraUniforms.weatherSoot.value).toEqual([0.95, 0.5])
         expect(ext(byId('Tuft')[0].material).length).toBe(0)
         expect(ext(byId('Glass')[0].material).length).toBe(0)
+        // the thatch: the study's reed image as its colour and bump maps, repeating every 1.72 m, tinted
         const thatch = (byId('Thatch')[0].material as import('threepipe').PhysicalMaterial)
-        expect(thatch.map!.rotation).toBeCloseTo(Math.PI / 2, 12)
+        expect(thatch.map!.repeat.x).toBeCloseTo(1 / 1.72, 12)
+        expect(thatch.bumpMap!.repeat.x).toBeCloseTo(1 / 1.72, 12)
+        expect(thatch.bumpScale).toBe(0.016)
+        expect(thatch.map!.colorSpace).toBe(tp.SRGBColorSpace)
+        expect(thatch.color.getHexString(tp.SRGBColorSpace)).toBe('cfc3ad')
         // Door and Shutter share a file: one load, two materials
         expect(byId('Door')[0].material).not.toBe(byId('Shutter')[0].material)
         // the timbers (posts and beams; the well's posts and beam) in a few InstancedMeshes: by rounded size and seed bucket

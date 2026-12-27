@@ -63,8 +63,9 @@ export interface GrammarMaterialData {
 
 /**
  * A material of the registry from the catalog: a threepipe material file (a `.pmat`, or a model whose first material
- * it is) on the catalog's files host, loaded through the viewer. The meshes' UVs are metres (Bevy's, and the
- * generated pieces'), so `scale` is the metres one repeat of its textures covers.
+ * it is) on the catalog's files host, loaded through the viewer; or a texture of the catalog (an image: a `.png`,
+ * `.jpg` or `.webp`), a material with it as its colour map (and, with `bump`, its bump map). The meshes' UVs are metres
+ * (Bevy's, and the generated pieces'), so `scale` is the metres one repeat of its textures covers.
  */
 export interface GrammarCatalogMaterialData {
     /** the catalog asset (`<source>/<name>`), for credits and relations */
@@ -81,6 +82,15 @@ export interface GrammarCatalogMaterialData {
     color?: string
     /** its weathering (weather.ts), applied by the module */
     weather?: GrammarWeatherData
+    /** an image's material: the image as its bump map too, this deep (metres); default none */
+    bump?: number
+    /** an image's material: its roughness; default 0.9 */
+    roughness?: number
+}
+
+/** Whether a catalog material's file is an image (a texture of the catalog): the material is made with it as its map */
+export function isImageUrl(url: string): boolean {
+    return /\.(png|jpe?g|webp|avif)(\?|#|$)/i.test(url)
 }
 
 /** A grammar's registry as data */
@@ -96,6 +106,11 @@ export interface GrammarRegistryData {
      * terminal's size (pieces-gen.ts), instead of a procedural mesh
      */
     pieces?: Record<string, PieceSpec | GenPieceSpec>
+    /**
+     * post stages run on the derived model after it is built (generators/src/stages): a stage's name, or its name and
+     * options (`{"stage": "details", ...}`); the module checks the names it knows
+     */
+    post?: (string | {stage: string, [option: string]: unknown})[]
 }
 
 /** An attr's range in the panel, from a `// @param` line */
@@ -324,10 +339,16 @@ function checkWeather(field: string, value: unknown): void {
 }
 
 function checkCatalogMaterial(field: string, value: unknown): GrammarCatalogMaterialData {
-    const m = checkKeys(field, value, ['catalog', 'url', 'scale', 'rotate', 'tint', 'color', 'weather'])
+    const m = checkKeys(field, value, ['catalog', 'url', 'scale', 'rotate', 'tint', 'color', 'weather', 'bump', 'roughness'])
     if (m.weather !== undefined) checkWeather(`${field}.weather`, m.weather)
     if (typeof m.catalog !== 'string' || !CATALOG_KEY.test(m.catalog)) throw new GrammarAssetError(`${field}.catalog`, `${JSON.stringify(m.catalog)} is not a catalog key <source>/<name>`)
     checkFileUrl(`${field}.url`, m.url)
+    // (an image's own: its bump and roughness; a material file has its own)
+    for (const k of ['bump', 'roughness'] as const) {
+        if (m[k] === undefined) continue
+        if (!isImageUrl(m.url as string)) throw new GrammarAssetError(`${field}.${k}`, `only a material made from an image takes ${k} (the material file has its own)`)
+        if (typeof m[k] !== 'number' || !(m[k] as number >= 0 && m[k] as number <= 1)) throw new GrammarAssetError(`${field}.${k}`, `${JSON.stringify(m[k])} is not a number from 0 to 1`)
+    }
     if (m.scale !== undefined && (typeof m.scale !== 'number' || !(m.scale > 0 && m.scale <= 1000))) {
         throw new GrammarAssetError(`${field}.scale`, `${JSON.stringify(m.scale)} is not a number > 0 (metres per repeat)`)
     }
@@ -362,7 +383,7 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
             throw new GrammarAssetError('registry', `not JSON (${(e as Error).message})`, {cause: e})
         }
     }
-    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial', 'pieces'])
+    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial', 'pieces', 'post'])
     if (r.materials !== undefined) {
         const ms = checkKeys('registry.materials', r.materials, Object.keys(r.materials as object))
         for (const [id, m] of Object.entries(ms)) checkMaterial(`registry.materials.${id}`, m, true)
@@ -380,6 +401,14 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
     if (r.pieces !== undefined) {
         const ps = checkKeys('registry.pieces', r.pieces, Object.keys(r.pieces as object))
         for (const [id, p] of Object.entries(ps)) checkPiece(`registry.pieces.${id}`, p)
+    }
+    if (r.post !== undefined) {
+        if (!Array.isArray(r.post)) throw new GrammarAssetError('registry.post', 'is not an array of stages')
+        r.post.forEach((e, i) => {
+            const ok = typeof e === 'string' ? e.length > 0
+                : typeof e === 'object' && e !== null && !Array.isArray(e) && typeof (e as {stage?: unknown}).stage === 'string'
+            if (!ok) throw new GrammarAssetError(`registry.post.${i}`, `${JSON.stringify(e)} is not a stage name or {"stage": <name>, ...options}`)
+        })
     }
     return r as GrammarRegistryData
 }
