@@ -1500,10 +1500,10 @@
   },
   {
    "id": "land",
-   "name": "This land",
+   "name": "Map shape",
    "kind": "place",
    "from": "table",
-   "says": "How this map lies: gentle waves, a round hill, a terrace of steps, a hollow with a bank. Flat where the cottage is to stand.",
+   "says": "The heights of this map: gentle waves, a round hill, a terrace of steps, a hollow with a bank. Flat where the cottage is to stand.",
    "see": "The whole map, {size} m a side, without its grass. Heights are drawn five times as tall as they are, to be seen from here.",
    "made": [
     {
@@ -1563,8 +1563,8 @@
    "name": "Field",
    "kind": "place",
    "from": "table",
-   "says": "The land with grass on it, and nothing else yet.",
-   "see": "A place in the field, by the terrace: the land, with grass growing on it.",
+   "says": "The map shape with grass on it, and nothing else yet.",
+   "see": "A place in the field, by the terrace: the map shape, with grass growing on it.",
    "made": [
     {
      "item": "land"
