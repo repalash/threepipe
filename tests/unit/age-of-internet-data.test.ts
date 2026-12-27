@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
-import {ATTRIBUTES, FLOWS, NPCS, PLACES, ResourceId, RESOURCES, TypeId, TYPES} from '../../examples/_age-of-internet/data'
+import {FLOWS, NPCS, PLACES, ResourceId, RESOURCES, TypeId, TYPES} from '../../examples/_age-of-internet/data'
 import {isA, kinds, things, trait} from '../../examples/_age-of-internet/engine'
 
 describe('Age of Internet: the tables', () => {
@@ -27,7 +27,6 @@ describe('Age of Internet: the tables', () => {
             if (f.kind === 'move') expect([f.what in TYPES || f.what in RESOURCES, f.from in PLACES, f.to in PLACES]).toEqual([true, true, true])
             else known(f.takes)
             if (f.kind === 'make') Object.keys(f.gives).forEach(k => expect(k in RESOURCES, k).toBe(true))
-            if (f.kind === 'use') Object.keys(f.adds).forEach(k => expect(k in ATTRIBUTES, k).toBe(true))
         }
         for (const p of Object.values(PLACES)) expect(Object.values(p.start ?? {}).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(p.room)
         for (const n of NPCS) expect(FLOWS[n.craft].kind).toBe('make')
@@ -93,7 +92,7 @@ describe('Age of Internet: adding to the tables', () => {
         expect(g.net.pie).toBeGreaterThan(1)
         for (const k of ['pie', 'apples']) expect(sim.total(g, k), k).toBe(sim.total(sim.createGame(3), k) + (g.net[k] ?? 0))
         // and people still eat
-        for (const n of g.npcs) expect(n.is.energy, n.name).toBeGreaterThan(20)
+        for (const n of g.npcs) expect(sim.energyOf(n), n.name).toBeGreaterThan(20)
     })
 
     it('a type can be in several, and in a circle by mistake: every one counts once', async() => {
@@ -129,22 +128,47 @@ describe('Age of Internet: adding to the tables', () => {
         expect(g.net.bread).toBeLessThan(-5)
     })
 
-    it('another attribute: it goes down by the hour, and slows down work together with energy', async() => {
+    it('another thing about people: it goes down by the hour, and slows down work together with energy', async() => {
         const sim: any = await load(d => {
-            d.ATTRIBUTES.rest = {name: 'Rest', least: 0, most: 100, start: 100, perHour: -100 / 48, speed: [[0, 0.25], [50, 1]], low: 50}
+            d.RESOURCES.rest = {name: 'Rest', in: 'body', one: 'rest', perHour: -100 / 48, speedAt: [[0, 0.25], [50, 1]], low: 50}
+            d.PEOPLE.main.owns.rest = 100
         }), g = sim.createGame(1), you = g.you
-        expect([you.is.rest, sim.workSpeed(you)]).toEqual([100, 1])
+        expect([you.has.rest, sim.workSpeed(you)]).toEqual([100, 1])
         minutes(sim, g, 9)
-        expect([you.is.rest, you.is.energy, sim.workSpeed(you)]).toEqual([0, 0, 0.25 * 0.5])
+        expect([sim.amount(you.has, 'rest'), sim.energyOf(you), sim.workSpeed(you)]).toEqual([0, 0, 0.25 * 0.5])
+    })
+
+    it('energy is a thing like the others: a recipe can take it, and nobody can sell, hold or put it down', async() => {
+        const sim: any = await load(d => {
+            d.FLOWS.build.takes = {tv: 1, energy: 20}
+            d.RESOURCES.energy.price = 1
+        }), g = sim.createGame(1), you = g.you
+        const run = () => {
+            sim.step(g, [{type: 'build'}])
+            for (let i = 0; i < 60 * sim.TICKS && (g.you.job || g.you.path.length); i++) sim.step(g)
+        }
+        run()
+        expect(sim.onGrass(g)).toBe(1)
+        // 20 for the computer, and what the time took
+        expect(sim.energyOf(you)).toBeLessThan(30)
+        expect(sim.packs(you, 'energy')).toBe(0)
+        // too tired: the television waits on the bench until you have eaten
+        you.has.energy = 5
+        run()
+        expect([sim.onGrass(g), g.bench.lies]).toEqual([1, {tv: 1}])
+        sim.step(g, [{type: 'eat'}])
+        for (let i = 0; i < 20 * sim.TICKS; i++) sim.step(g)
+        run()
+        expect([sim.onGrass(g), g.bench.lies]).toEqual([2, {}])
     })
 
     it('one more person: a house, a craft and a day of their own', async() => {
         const sim: any = await load(d => {
             d.NPCS.push({kind: 'npc1', name: 'Lena', house: [8, 8], seat: 'sits', craft: 'write', sure: 1, life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
         }), g = sim.createGame(1), lena = g.npcs[4], did = new Set<string>()
-        expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 3}])
+        expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 3, energy: 50}])
         minutes(sim, g, 12, () => did.add(lena.doing))
         for (const o of ['home', 'eats', 'sleeps', 'strolls', 'shops']) expect(did.has(o), o).toBe(true)
-        expect(lena.is.energy).toBeGreaterThan(30)
+        expect(sim.energyOf(lena)).toBeGreaterThan(30)
     })
 })

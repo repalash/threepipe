@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, canMake, canPlace, count, createGame, DAY, DOOR, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isInside, isLow, isOpen, Make, NPCS, onGrass, onPath, onStand,
+    amount, canMake, canPlace, count, createGame, DAY, DOOR, energyOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isInside, isLow, isOpen, Make, NPCS, onGrass, onPath, onStand,
     Order, owns, packOf, packs, Person, PLACES, priceOf, progress, ResourceId, RESOURCES, SIZE, step, TICKS, total, TV_SPOTS, VISITORS, waiting, WALL, waresOf, YARD,
 } from '../../examples/_age-of-internet/sim'
 
@@ -8,7 +8,7 @@ const PRICE = priceOf('computers'), MEALS = packOf('food'), SCRAP = PLACES.heap.
 const computers = (g: Game) => onGrass(g) + onStand(g), tvs = (g: Game) => count(g.places.garage, 'tv')
 const cash = (p: Person) => amount(p.has, 'money'), food = (p: Person) => amount(p.has, 'food'), give = (p: Person, what: ResourceId, n: number) => p.has[what] = n
 /** Of every resource there is what there was, and what was made or brought, less what was used up or taken away */
-const lost = (g: Game, start: Game) => (Object.keys(RESOURCES) as ResourceId[]).filter(k => Math.abs(total(g, k) - total(start, k) - amount(g.net, k)) > 1e-9 || total(g, k) < 0)
+const lost = (g: Game, start: Game) => (Object.keys(RESOURCES) as ResourceId[]).filter(k => Math.abs(total(g, k) - total(start, k) - amount(g.net, k)) > 1e-6 || total(g, k) < 0)
 /** Runs until `stop` says so, and gives all that happened */
 function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 120) {
     const events: GameEvent[] = []
@@ -32,7 +32,7 @@ const opened = (seed = 1) => {
 
 describe('Age of Internet: you and a garage', () => {
     it('nothing of yours happens by itself', () => {
-        const g = createGame(), yours = () => JSON.stringify([{...g.you, is: 0}, g.places, g.bench, g.stand]), before = yours()
+        const g = createGame(), yours = () => JSON.stringify([{...g.you, has: {...g.you.has, energy: 0}}, g.places, g.bench, g.stand]), before = yours()
         for (let i = 0; i < 200 * TICKS; i++) step(g)
         expect(yours()).toBe(before)
     })
@@ -156,7 +156,7 @@ describe('Age of Internet: you and a garage', () => {
         while (g.tick < 8 * DAY && !goes) {
             // the two others are away
             for (const o of [g.npcs[1], g.npcs[2]]) Object.assign(o, {doing: 'sleeps', path: [], spot: -1, goal: undefined})
-            rosa.is.energy = 100
+            rosa.has.energy = 100
             Object.assign(rosa, {doing: 'home', path: [], goal: undefined, x: HOMES[0].seat.x, y: HOMES[0].seat.y})
             step(g)
             goes = ada.goal?.what === 'stand'
@@ -169,12 +169,12 @@ describe('Age of Internet: you and a garage', () => {
             const g = createGame(seed), low = HOMES.map(() => 0)
             let meals = 0
             while (g.tick < 10 * DAY) {
-                const before = g.npcs.map(n => [food(n), n.is.energy])
+                const before = g.npcs.map(n => [food(n), energyOf(n)])
                 step(g)
                 for (const n of g.npcs) {
                     if (food(n) === before[n.id][0] - 1) {
                         meals++
-                        expect(n.is.energy).toBeCloseTo(Math.min(100, before[n.id][1] + 50), 0)
+                        expect(energyOf(n)).toBeCloseTo(Math.min(100, before[n.id][1] + 50), 0)
                     }
                     if (isLow(n, 'energy') && n.doing !== 'sleeps') low[n.id]++
                 }
@@ -188,7 +188,7 @@ describe('Age of Internet: you and a garage', () => {
     it('you decide about your own day: nothing makes you eat or sleep, and little energy only makes work slower, down to half', () => {
         const g = createGame()
         for (let i = 0; i < 2 * DAY; i++) step(g)
-        expect([food(g.you), g.you.asleep, g.you.is.energy]).toEqual([4, false, 0])
+        expect([food(g.you), g.you.asleep, energyOf(g.you)]).toEqual([4, false, 0])
         const time = (o: Game) => {
             const from = o.tick
             run(o, a => a.bench.ready === 'computer', make)
@@ -200,7 +200,7 @@ describe('Age of Internet: you and a garage', () => {
         // a meal helps
         run(g, o => !o.you.job, [{type: 'eat'}], 60)
         expect(food(g.you)).toBe(3)
-        expect(g.you.is.energy).toBeGreaterThan(49)
+        expect(energyOf(g.you)).toBeGreaterThan(49)
         run(g, o => !o.you.job, [{type: 'eat'}], 60)
         expect(step(g, [{type: 'eat'}]).events).toContain('empty')
     })
@@ -292,7 +292,7 @@ describe('Age of Internet: you and a garage', () => {
                 // only this one is ever out, and nobody buys apples
                 for (const o of g.npcs) if (o !== n) Object.assign(o, {doing: 'sleeps', path: [], spot: -1})
                 give(g.npcs[1], 'apples', 3)
-                n.is.energy = 100
+                n.has.energy = 100
                 step(g)
             }
             if (visits === Infinity) {

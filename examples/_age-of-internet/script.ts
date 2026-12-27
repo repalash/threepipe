@@ -1,7 +1,7 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    amount, can, canMake, canMove, canPlace, clock, count, createGame, DAY, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isInside, isLow, isOpen, isOut,
+    amount, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isInside, isLow, isOpen, isOut,
     isResting, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, RESOURCES, step, TICKS, TIME, VISITORS,
     waiting, wantsMeal, waresOf, workSpeed,
 } from './sim.js'
@@ -124,7 +124,7 @@ function day(n: Npc, g: Game): string {
         : n.doing === 'home' ? isResting(life, hour) ? 'Rests after dinner' : packs(n, what) >= most! ? 'Has enough to sell, and waits for buyers' : `${does}: ${Math.floor(progress(n.work) * 100)}%`
             : n.doing === 'strolls' ? outing(n, g) : n.doing === 'shops' || n.doing === 'buys' ? `Buys ${RESOURCES[waresOf(g.npcs[n.to])].one} from ${NPCS[n.to].name}`
                 : n.doing === 'back' || n.doing === 'brings' ? 'Goes home' : 'At your stand'
-    return `${now}\nEnergy ${Math.round(n.is.energy)} of 100, work speed ${speedOf(n)}\nUp ${hours(life.wakes)}, out ${life.out.map(([a, b]) => `${hours(a)} to ${hours(b)}`).join(' and ')}, dinner ${hours(life.dinner)}, bed ${hours(life.sleeps)}`
+    return `${now}\nEnergy ${Math.round(energyOf(n))} of 100, work speed ${speedOf(n)}\nUp ${hours(life.wakes)}, out ${life.out.map(([a, b]) => `${hours(a)} to ${hours(b)}`).join(' and ')}, dinner ${hours(life.dinner)}, bed ${hours(life.sleeps)}`
 }
 /** `neighbourHas`: who they visit owns a computer */
 function talk(n: Npc, asked: boolean, neighbourHas = false): string {
@@ -321,7 +321,7 @@ async function init() {
         bar.hidden = !part
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
         const to = buyer(), all = game.npcs.every(n => owns(n, 'computers'))
-        const hour = hourOf(game), you = game.you, omar = grower(game), sells = waresOf(omar), energy = you.is.energy
+        const hour = hourOf(game), you = game.you, omar = grower(game), sells = waresOf(omar), energy = energyOf(you)
         $('clock').textContent = `Day ${Math.floor(clock(game) / DAY) + 1}, ${hours(hour)}`
         $('food').textContent = String(foodOf(you))
         $('eat').classList.toggle('due', foodOf(you) > 0 && wantsMeal(you) && you.job !== 'eat')

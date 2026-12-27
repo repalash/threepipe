@@ -1,5 +1,5 @@
-/** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no attribute or flow by its name, and of the resources only that one pays with money */
-import {Amounts, AttributeId, ATTRIBUTES, FlowId, FLOWS, HOUR, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, START, DAY, ErrandId, Traits, TypeId, TYPES, Use, What} from './data.js'
+/** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
+import {Amounts, FlowId, FLOWS, HOUR, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, START, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
 import type {Point} from './map.js'
 
 /** Work that somebody has begun: which step, and how far in it (ticks at normal speed). It stays when they walk away */
@@ -8,12 +8,10 @@ export interface Work {flow: MakeId, step: number, done: number}
 export type Spots = (ResourceId | undefined)[]
 export interface Person extends Point {
     kind: KindId
-    /** What they own */
+    /** What they own, and what is part of them (energy) */
     has: Amounts
     /** What they hold in their hands */
     holds?: {what: ResourceId, n: number}
-    /** Their attributes: energy, and what will come */
-    is: Record<AttributeId, number>
     /** Points still to walk to, the next one first */
     path: Point[]
     /** Ticks into lifting something, putting it down, paying or eating */
@@ -182,21 +180,22 @@ export function lay(p: Person, to: Amounts) {
 /** From the hands to what they own */
 export const pocket = (p: Person) => lay(p, p.has)
 
-// ── attributes ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const newPerson = (kind: KindId, at: Point, owns: Amounts = {}): Person => ({
-    x: at.x, y: at.y, kind, has: {...PEOPLE[kind].owns, ...owns}, path: [], lift: 0, faceX: 0, faceY: 1000,
-    is: Object.fromEntries(Object.entries(ATTRIBUTES).map(([k, a]) => [k, a.start])) as Person['is'],
-})
-export function change(p: Person, what: AttributeId, by: number) {
-    const {least, most} = ATTRIBUTES[what]
-    p.is[what] = Math.max(least, Math.min(most, p.is[what] + by))
+export const newPerson = (kind: KindId, at: Point, owns: Amounts = {}): Person => ({x: at.x, y: at.y, kind, has: {...PEOPLE[kind].owns, ...owns}, path: [], lift: 0, faceX: 0, faceY: 1000})
+/** Somebody gets or loses some of a thing, but never more than one can have, and never less than none */
+export function gain(g: Game, p: Person, what: ResourceId, n: number) {
+    const now = amount(p.has, what), then = Math.max(0, Math.min(Math.max(now, trait(what, 'most') ?? Infinity), now + n))
+    add(p.has, {[what]: then - now})
+    made(g, {[what]: then - now})
 }
+/** The things that say something about `key`, with what they say */
+const saying = remembered((key: keyof Traits) => (Object.keys(RESOURCES) as ResourceId[]).flatMap(k => trait(k, key) === undefined ? [] : [[k, trait(k, key)] as [ResourceId, any]]))
 /** What a tick does to everybody */
-export function age(p: Person) {
-    for (const k in ATTRIBUTES) change(p, k as AttributeId, ATTRIBUTES[k as AttributeId].perHour / HOUR)
+export function age(g: Game, p: Person) {
+    for (const [k, perHour] of saying('perHour')) gain(g, p, k, perHour / HOUR)
 }
-export const isLow = (p: Person, what: AttributeId) => p.is[what] <= ATTRIBUTES[what].low
+export const isLow = (p: Person, what: What) => amount(p.has, what) <= (trait(what, 'low') ?? -1)
 /** The value on a line through points, and flat outside of them */
 function onLine(points: [number, number][], at: number): number {
     let [x0, y0] = points[0]
@@ -207,31 +206,39 @@ function onLine(points: [number, number][], at: number): number {
     }
     return y0
 }
-/** How fast somebody works: 1 is normal. All their attributes, and all they own that helps, multiplied */
+/** How fast somebody works: 1 is normal. How they are, and all they own that helps, multiplied */
 export function workSpeed(p: Person): number {
     let v = 1
-    for (const k in ATTRIBUTES) v *= onLine(ATTRIBUTES[k as AttributeId].speed, p.is[k as AttributeId])
-    for (const [k, n] of each(p.has)) if (n > 0) v *= trait(k, 'speeds') ?? 1
+    for (const [k, line] of saying('speedAt')) v *= onLine(line, amount(p.has, k))
+    for (const [k, times] of saying('speeds')) if (amount(p.has, k) > 0) v *= times
     return v
 }
 
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const made = (g: Game, a: Amounts, times = 1) => add(g.net, a, times)
-/** What a flow still needs, beside what is there */
-export function missing(there: Amounts, flow: MakeId): Needs {
-    return Object.fromEntries(each((FLOWS[flow] as Make).takes).map(([k, n]) => [k, n - amount(there, k)]).filter(([, n]) => (n as number) > 0))
+/** Counts what comes into the game and goes out of it */
+function made(g: Game, a: Amounts, times = 1) {
+    add(g.net, a, times)
 }
-/** Work begins: what it takes is used up from now on. Nothing, if something is still missing */
-export function begin(g: Game, from: Amounts, flow: MakeId): Work | undefined {
-    if (Object.keys(missing(from, flow)).length) return
-    made(g, spend(from, (FLOWS[flow] as Make).takes), -1)
+const isPersonal = (what: What) => !!trait(what, 'personal')
+/** What a flow takes: the things for it, or what it takes out of who does it */
+const needs = (flow: FlowId, personal: boolean): Needs => Object.fromEntries(each((FLOWS[flow] as Make).takes).filter(([k]) => isPersonal(k) === personal))
+/** What things a flow still needs, beside what is there */
+export function missing(there: Amounts, flow: MakeId): Needs {
+    return Object.fromEntries(each(needs(flow, false)).map(([k, n]) => [k, n - amount(there, k)]).filter(([, n]) => (n as number) > 0))
+}
+/** Work begins: what it takes is used up from now on. Nothing, if a thing is still missing, or who does it has not enough energy for it */
+export function begin(g: Game, p: Person, from: Amounts, flow: MakeId): Work | undefined {
+    const own = needs(flow, true)
+    if (Object.keys(missing(from, flow)).length || !has(p, own)) return
+    made(g, spend(from, needs(flow, false)), -1)
+    made(g, spend(p.has, own), -1)
     return {flow, step: 0, done: 0}
 }
 /** A tick of work. `step`: one is done, `made`: all of them. What it gives is counted; where it goes is up to who calls */
 export function work(g: Game, p: Person, w: Work): 'step' | 'made' | undefined {
-    const {steps, gives} = FLOWS[w.flow] as Make
-    w.done += workSpeed(p)
+    const {steps, gives, even} = FLOWS[w.flow] as Make
+    w.done += even ? 1 : workSpeed(p)
     if (w.done < steps[w.step].ticks) return
     w.done -= steps[w.step].ticks
     if (++w.step < steps.length) return 'step'
@@ -245,13 +252,13 @@ export function progress(w?: Work): number {
     const {steps} = FLOWS[w.flow] as Make, sum = (n: number) => steps.slice(0, n).reduce((a, o) => a + o.ticks, 0)
     return (sum(w.step) + w.done) / sum(steps.length)
 }
-/** A tick of eating, or whatever uses something up: true when it is done */
-export function use(g: Game, p: Person, flow: {[K in FlowId]: (typeof FLOWS)[K] extends Use ? K : never}[FlowId]): boolean {
-    const {takes, adds, ticks} = FLOWS[flow] as Use
-    if (++p.lift < ticks) return false
+/** A tick of something one does with what one owns, and gets oneself what it gives, like eating: true when it is done */
+export function use(g: Game, p: Person, flow: MakeId): boolean {
+    const {takes, gives, steps} = FLOWS[flow] as Make
+    if (++p.lift < steps[0].ticks) return false
     p.lift = 0
     made(g, spend(p.has, takes), -1)
-    for (const k in adds) change(p, k as AttributeId, adds[k as AttributeId]!)
+    for (const [k, n] of each(gives)) gain(g, p, k, n)
     return true
 }
 
@@ -260,7 +267,7 @@ export function use(g: Game, p: Person, flow: {[K in FlowId]: (typeof FLOWS)[K] 
 export const priceOf = (what: What) => trait(what, 'price') ?? Infinity
 export const packOf = (what: What) => trait(what, 'pack') ?? 1
 /** Packs that somebody can sell of what they own */
-export const packs = (p: Person, what: ResourceId) => Math.max(0, Math.floor((amount(p.has, what) - (trait(what, 'keeps') ?? 0)) / packOf(what)))
+export const packs = (p: Person, what: ResourceId) => isPersonal(what) ? 0 : Math.max(0, Math.floor((amount(p.has, what) - (trait(what, 'keeps') ?? 0)) / packOf(what)))
 export function pay(from: Person, to: Person, cash: number) {
     add(to.has, spend(from.has, {money: cash}))
 }

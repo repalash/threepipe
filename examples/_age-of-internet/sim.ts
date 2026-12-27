@@ -8,7 +8,7 @@
  */
 import {Amounts, ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, TICKS, TIME, VISITORS, What} from './data.js'
 import {
-    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, hourOf, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, priceOf, room, rowFor, trade, trait, use, Visitor,
+    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, hourOf, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor,
     Work, work, You,
 } from './engine.js'
 import {
@@ -53,8 +53,9 @@ export const canMake = (g: Game) => !!g.bench.work || !!g.bench.ready || !!g.you
 /** Would buy it, now that they look at it: it is not too much, and they have thought about it */
 export const likes = (n: Npc) => amount(n.has, 'money') >= priceOf('computers') && n.visits + 1 >= NPCS[n.id].sure
 /** There is room for a meal in them. Partly wasted if they are nearly full */
-const MEAL = FLOWS.eat.adds.energy!, ROOM = 100 - MEAL + 5
-export const wantsMeal = (p: Person) => p.is.energy <= ROOM
+const MEAL = FLOWS.eat.gives.energy!, FULL = trait('energy', 'most')!
+export const energyOf = (p: Person) => amount(p.has, 'energy')
+export const wantsMeal = (p: Person) => energyOf(p) <= FULL - MEAL + 5
 
 export function createGame(seed = 1): Game {
     return {
@@ -63,7 +64,7 @@ export function createGame(seed = 1): Game {
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
-            if (up && life.wakes < START) p.is.energy = Math.min(100, p.is.energy + MEAL)
+            if (up && life.wakes < START) p.has.energy = Math.min(FULL, energyOf(p) + MEAL)
             return {
                 ...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, outings: 0, spot: -1,
                 seen: false, visits: 0, to: -1, shopped: false,
@@ -160,7 +161,13 @@ const BELONGS: Partial<Record<What, (g: Game, u: You) => boolean>> = {
         if (!took(u)) return false
         const planks: Amounts = {}
         lay(u, planks)
-        s.work = begin(g, planks, 'stand')
+        s.work = begin(g, u, planks, 'stand')
+        if (!s.work) {
+            // not enough energy for it: back to where they were
+            g.places.woodpile[0] = 'wood'
+            u.job = undefined
+            return true
+        }
         // from now on one walks around it
         for (const p of [u, ...g.npcs, ...g.visitors]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
         g.events.push('laid')
@@ -174,7 +181,7 @@ const BELONGS: Partial<Record<What, (g: Game, u: You) => boolean>> = {
         face(u, u.x, u.y + 1)
         if (!took(u)) return false
         lay(u, b.lies)
-        b.work = begin(g, b.lies, MAKES)
+        b.work = begin(g, u, b.lies, MAKES)
         g.events.push('laid')
         return true
     },
@@ -210,7 +217,14 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             } else if (!b.work && !b.ready) {
                 const what = toBench(g)
                 if (what) take(g, u, 'garage', what)
-                else u.job = undefined
+                else {
+                    // all is there, but there was not enough energy: once more
+                    b.work = begin(g, u, b.lies, MAKES)
+                    if (!b.work) {
+                        u.job = undefined
+                        g.events.push('empty')
+                    }
+                }
             } else if (isAt(g, u, AT_BENCH)) {
                 face(u, u.x, u.y + 1)
                 if (b.work) {
@@ -284,7 +298,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
         },
     },
     eat: {
-        can: g => owns(g.you, 'food') && g.you.is.energy < 95,
+        can: g => owns(g.you, 'food') && energyOf(g.you) < FULL - 5,
         run(g, u) {
             if (u.holds) unload(g, u)
             else if (isAt(g, u, AT_BOX)) {
@@ -444,7 +458,7 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         const life = lifeOf(n), hour = hourOf(g), now = planned(life, hour), out = isOut(life, hour), food = amount(n.has, 'food')
         if (!isUp(life, hour)) return next(n, 'bed')
         // after getting up and in the evening, or when they have hardly any energy left
-        const mealtime = now < life.wakes + 4 || now >= life.dinner || n.is.energy <= 40
+        const mealtime = now < life.wakes + 4 || now >= life.dinner || isLow(n, 'energy')
         if (food && mealtime && wantsMeal(n)) return next(n, 'eats')
         // food first, when it runs low; then something nice, if there is no computer to save for; then out for something else
         if ((food < 1 || out && food < 3) && n.wait % TICKS === 0 && goShopping(g, n, 'food')) return
@@ -461,7 +475,7 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         const {craft} = NPCS[n.id], {most, gives} = FLOWS[craft] as Make
         // a piece now and then, while there is room beside the table
         if (isResting(life, hour) || packs(n, waresOf(n)) >= most!) return
-        n.work ??= begin(g, n.has, craft)
+        n.work ??= begin(g, n, n.has, craft)
         if (!n.work) {
             // something for it is missing: they get it from whoever makes it
             if (n.wait % TICKS === 0) (Object.keys(missing(n.has, craft)) as What[]).some(k => goShopping(g, n, k))
@@ -561,7 +575,7 @@ export function step(g: Game, orders: Order[] = []): Game {
     g.sales = []
     // while somebody counts out the cash, you stay
     if (!g.npcs.some(n => n.doing === 'pays')) for (const o of orders) obey(g, u, o)
-    for (const p of [u, ...g.npcs]) age(p)
+    for (const p of [u, ...g.npcs]) age(g, p)
     u.busy = false
     if (u.path.length) walk(u)
     else if (u.job) JOBS[u.job].run(g, u)
