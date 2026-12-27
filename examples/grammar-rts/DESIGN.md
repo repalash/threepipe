@@ -90,6 +90,8 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
   triangles; with the engines and the ground (tmp/visual-ground): still flicker 0-0.001 %, 60 fps, 261-345 draw calls,
   4.82-5.26 M triangles. Before/after pictures: tmp/pass11 (units close and mid, the siege shot, the town at 58 m). Units
   close and mid (tools: /tmp/gcs/units-shot.cjs): tmp/units-before (Kenney) vs tmp/units-after2, tmp/units-engines.
+- **Checks** (pass 11's last head): unit 862 pass (grammar-rts, grammar, grammar-draw), lint clean, tutorial.mjs ALL
+  STEPS OK, smoke.mjs ALL OK, mobile.mjs webkit ALL OK twice (49), chromium ALL OK, e2e 5 passed.
 - Tests: tests/unit/grammar-rts/figures.test.ts (budgets, attributes, finite rigid clips, feet on the ground, the fall),
   grammars-engines.test.ts; the palette and module lists know the two engines.
 - **Ground**: lanes and yards wear to the river port's trodden soil (textures/soil.jpg, cut from port-wear.jpg: leaves,
