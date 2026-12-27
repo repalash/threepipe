@@ -1,4 +1,5 @@
 import {BufferGeometry, Color, Float32BufferAttribute, type IMaterial, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {block} from './block.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import type {Land} from './land.js'
@@ -6,58 +7,6 @@ import type {Land} from './land.js'
 // What stands and lies on dry sand, gathered in a few places with quiet ones between: stones with flat faces and layers,
 // tufts of dry grass. One place decides all of it (`place`): a stone or two, small ones broken off about them, and grass
 // where the wind leaves seed, in their lee.
-
-type Plane = [n: Vector3, h: number]
-/** the faces of what is under all of these planes: each a flat polygon, its corners in turn */
-function faces(planes: Plane[]): {of: number, at: Vector3[]}[] {
-    return planes.flatMap(([n, h], of) => {
-        const u = new Vector3(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(), v = n.clone().cross(u)
-        let at = [[-9, -9], [9, -9], [9, 9], [-9, 9]].map(([a, b]) => n.clone().multiplyScalar(h).addScaledVector(u, a).addScaledVector(v, b))
-        planes.forEach(([m, k], other) => {
-            if (other === of || !at.length) return
-            const out: Vector3[] = []
-            at.forEach((a, i) => {
-                const b = at[(i + 1) % at.length], da = a.dot(m) - k, db = b.dot(m) - k
-                if (da <= 0) out.push(a)
-                if (da * db < 0) out.push(a.clone().lerp(b, da / (da - db)))
-            })
-            at = out
-        })
-        return at.length > 2 ? [{of, at}] : []
-    })
-}
-
-/** A block of layered rock, cut by planes: a flat top, a few upright faces, corners knocked off, every edge worn. About 1 m
- * across, its foot in the ground. What is painted on it (layers, cracks) is looklab/style.ts's */
-export function stone(seed: number): BufferGeometry {
-    const r = random(seed), planes: Plane[] = [], long = 1.05 + r() * 0.35, turn = r() * 3.14
-    const add = (x: number, y: number, z: number, h: number) => planes.push([new Vector3(x, y, z).normalize(), h])
-    add((r() - 0.5) * 0.45, 1, (r() - 0.5) * 0.45, 0.30 + r() * 0.14)
-    planes.push([new Vector3(0, -1, 0), 0.2])
-    const around = 4 + Math.floor(r() * 3), from = r() * 6.28
-    for (let k = 0; k < around; k++) { const a = from + (k + (r() - 0.5) * 0.5) / around * 6.283; add(Math.cos(a), 0.08 + r() * 0.4, Math.sin(a), 0.36 + r() * 0.12) }
-    for (let k = 0; k < 4; k++) { const a = r() * 6.283; add(Math.cos(a), 0.7 + r() * 0.7, Math.sin(a), 0.40 + r() * 0.08) }
-    // every edge worn: a narrow face of its own between its two
-    const ends = new Map<string, {a: number, at: Vector3}[]>()
-    for (const f of faces(planes)) f.at.forEach((a, i) => { const b = f.at[(i + 1) % f.at.length], key = [a, b].map(v => v.toArray().map(q => Math.round(q * 1e4)).join()).sort().join('|'); ends.set(key, [...ends.get(key) ?? [], {a: f.of, at: a}]) })
-    const all = [...planes]
-    for (const e of ends.values()) if (e.length === 2) { const n = planes[e[0].a][0].clone().add(planes[e[1].a][0]); if (n.lengthSq() > 0.02) { n.normalize(); all.push([n, n.dot(e[0].at) - 0.012 - r() * 0.022]) } }
-    const p: number[] = [], n: number[] = [], c: number[] = []
-    for (const f of faces(all)) {
-        const worn = f.of >= planes.length, tone = worn ? 1.14 : 0.93 + r() * 0.12
-        for (let k = 1; k + 1 < f.at.length; k++) for (const v of [f.at[0], f.at[k], f.at[k + 1]]) {
-            const x = v.x * long, z = v.z / long, m = all[f.of][0], nx = m.x / long, nz = m.z * long, l = Math.hypot(nx, m.y, nz), C = Math.cos(turn), S = Math.sin(turn)
-            p.push(x * C - z * S, v.y, x * S + z * C)
-            n.push((nx * C - nz * S) / l, m.y / l, (nx * S + nz * C) / l)
-            c.push(tone, tone, tone)
-        }
-    }
-    const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(p, 3))
-    g.setAttribute('normal', new Float32BufferAttribute(n, 3))
-    g.setAttribute('color', new Float32BufferAttribute(c, 3))
-    return g
-}
 
 /** A tuft of dry grass, 1 m high: stiff blades out of one foot, the outer ones lying over */
 export function dryTuft(seed: number, blades: number): BufferGeometry {
@@ -161,7 +110,7 @@ export class Dry {
         this._stone = make('Dry stone', KIND.rock)
         this._grass = make('Dry grass', KIND.plain)
         this._shell = make('Shell', KIND.plain)
-        this._shapes = {stone: Array.from({length: KINDS}, (_, k) => stone(11 + k * 7)), tuft: Array.from({length: KINDS}, (_, k) => dryTuft(3 + k * 5, 38 + k * 9)), shell: Array.from({length: KINDS}, (_, k) => shell(5 + k))}
+        this._shapes = {stone: Array.from({length: KINDS}, (_, k) => block(211 + k * 7)), tuft: Array.from({length: KINDS}, (_, k) => dryTuft(3 + k * 5, 38 + k * 9)), shell: Array.from({length: KINDS}, (_, k) => shell(5 + k))}
     }
 
     /** put anew on a land */
@@ -176,7 +125,7 @@ export class Dry {
             mine.forEach((s, i) => {
                 q.setFromAxisAngle(UP, s.turn).multiply(tilt.setFromAxisAngle(X, kind === 'stone' ? (s.tone - 0.5) * 0.3 : 0))
                 const y = land.height(s.x, s.z), flat = kind === 'tuft' ? s.high : s.high * s.size
-                mesh.setMatrixAt(i, m.compose(new Vector3(s.x, y + (kind === 'stone' ? 0.1 * s.size : -0.01), s.z), q, new Vector3(s.size, flat, s.size)))
+                mesh.setMatrixAt(i, m.compose(new Vector3(s.x, y + (kind === 'stone' ? 0.16 * flat : -0.01), s.z), q, new Vector3(s.size, flat, s.size)))
                 mesh.setColorAt(i, tint.set(two[0]).lerp(other.set(two[1]), s.tone))
             })
             mesh.castShadow = mesh.receiveShadow = true

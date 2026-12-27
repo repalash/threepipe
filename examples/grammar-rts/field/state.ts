@@ -87,6 +87,13 @@ export class GroundState {
         return {rect, heights: tool === 'dig' || tool === 'raise'}
     }
 
+    /** a rock stands in the water there, so wide (its half, metres) */
+    rock(x: number, z: number, half: number) {
+        const [i0, j0, i1, j1] = this.rect(x - half - 0.8, z - half - 0.8, x + half + 0.8, z + half + 0.8), s = this.land.like.size / 2
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i / Land.FINE - s - x, j / Land.FINE - s - z) - half, k = (j * this.n + i) * 4 + 3; this.data[k] = Math.max(this.data[k], 255 * Math.max(0, Math.min(1, 1 - d / 0.7))) }
+        this.map.needsUpdate = true
+    }
+
     /** the places a brush touches along a stroke: every so often, by its width */
     static dabs({at, wide}: Stroke): [number, number][] {
         const out: [number, number][] = [[at[0], at[1]]], every = Math.max(0.25, wide / 5)

@@ -64,6 +64,13 @@ along it. `field/crop.ts`: wheat is sown, comes up, gets ears, ripens; wind cros
 (`Field.feet`); cut it is stubble. The *Farm field* of the game is to be drawn by it in part two, its growth the rules' own.
 Open: a hitch of a quarter of a second when a stream is finished; feet of the people not joined yet; poppies and a field's grassy edge.
 
+## Rock (made, first version, 2026-12-27)
+The second reference: https://x.com/ineongo/status/2137183771724284228, a sea cliff out of an erosion simulation. *Rocky coast* is ours: a relief
+worn by drops of water (`field/erosion.ts`, ported, MIT), and where it is steep blocks at three sizes, split along the same joints
+(`field/cliffs.ts`, `field/block.ts`), loose stone in the gullies, turf on the ledges, dark wet rock at the waves. The painted part (layers,
+flakes, cracks, turf) is `KIND.rock` in `looklab/style.ts`, and every lone stone has it too. Blocks are few shapes drawn many times: they cost next to nothing.
+Open: trees and bushes on it; the same rock for hills inland, *Stone outcrop* and *Ore outcrop*; people walk round blocks, not through them.
+
 ## In this order
 | | What | Good when |
 |---|---|---|

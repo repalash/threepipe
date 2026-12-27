@@ -1,6 +1,7 @@
 import type {Table} from '../items/table.js'
 import {circle, type Outline, Shares} from './border.js'
 import {type Coast, dunes, inland, sea, shore} from './sands.js'
+import {type CliffLike, Relief} from './cliffs.js'
 import {pond, type PondLike} from './water.js'
 
 // The land under the field, by its cells: squares two metres a side, never seen as such. Each has a height, what grows
@@ -44,6 +45,8 @@ export interface LandLike {
     dune?: [high: number, apart: number]
     /** a beach along one side, and the sea */
     coast?: Coast | null
+    /** a rocky coast instead of all of it: a relief worn by water, the sea towards −z of `z`, its level 0 */
+    relief?: CliffLike & {z: number} | null
 }
 /** the pond's middle, if it is not moved: past the cottage's lane, on nearly level ground */
 export const POND_AT: [x: number, z: number] = [42, 3]
@@ -79,6 +82,7 @@ export class Land {
     private _pond: Outline | null = null
     private _dune: Outline | null = null
     private _shore: Outline | null = null
+    relief: Relief | null = null
     water: {at: [x: number, z: number], side: number, level: number} | null = null
     private _hand = new Map<number, Change>()
 
@@ -108,6 +112,10 @@ export class Land {
             // (the sheet lies as high as a wave runs up: water.ts leaves out what is dry)
             this.water = {at: [0, c.z - like.size / 2 + 12], side: like.size, level: sea(c)}
             this._shapes.push({of: (x, z) => c.wide - far(x, z), about: [0, 0, like.size]})
+        }
+        if (like.relief) {
+            this.relief = new Relief(like.size, like.relief, like.relief.z)
+            this.water = {at: [0, like.relief.z - like.size / 2 + 40], side: like.size, level: 0}
         }
         if (like.dune && like.dune[0] > 0) {
             // (they die away towards the sand's edge, and before the water)
@@ -190,6 +198,7 @@ export class Land {
             const off = (t - low - 0.5) / Math.max(0.02, Math.hypot(gx, gz) / (l.step * l.cell)) + wander
             height += ((low + smooth(-wide, wide, off)) * l.step - height) * gathered
         }
+        if (this.relief) return [this.relief.at(x, z), this.relief.cover(x, z)]
         return [height * this._rim(x, z, l.size) + this._waves(x, z) + (this._pond && Math.hypot(x - l.pond!.at[0], z - l.pond!.at[1]) < l.pond!.across ? this._pond(x, z) : 0) + (this._shore?.(x, z) ?? 0) + (this._dune?.(x, z) ?? 0), grown]
     }
 

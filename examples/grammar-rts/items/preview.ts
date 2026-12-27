@@ -36,6 +36,7 @@ export interface Shown {
 const FIELD: Record<string, Shown> = {
     'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 105, at: [27, 15], tilt: 32}, 'game-rules': {far: 96, at: [27, 17], tilt: 34}, 'game-interface': {far: 96, at: [27, 17], tilt: 34}, 'camera-view': {far: 37}, 'gablecrown': {far: 96, at: [27, 17], tilt: 34},
     'sandy-ground': {far: 40, at: [4, 8]}, 'dry-sand': {far: 40, at: [4, 8]}, 'dune-sand': {far: 88, at: [2, 6], turn: 100, tilt: 29}, 'beach-sand': {far: 52, at: [0, -36], turn: 29, tilt: 35},
+    'rocky-coast': {far: 110, at: [0, -30], turn: 14, tilt: 21},
     'pond': {far: 40, at: POND_AT}, 'water': {far: 24, at: POND_AT},
     'sand-soil': {far: 34, at: SAND_AT}, 'sand-grains': {far: 15, at: SAND_AT}, 'sand-grain-shape': {far: 8, at: SAND_AT}, 'sand-grain-colour': {far: 8, at: SAND_AT}, 'soil-border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
     'smooth-edge': {far: 70, at: [-40, 40], tilt: 20}, 'bank-edge': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'step-edge': {far: 24, at: [53, 30], tilt: 28}, 'bare-soil': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'map-shape': {far: 185, at: [0, 0]},

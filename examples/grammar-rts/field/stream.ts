@@ -1,7 +1,8 @@
 import {BufferGeometry, Color, Float32BufferAttribute, type IMaterial, InstancedBufferAttribute, InstancedMesh, type MaterialExtension, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
-import {dryTuft, stone} from './dry.js'
+import {block} from './block.js'
+import {dryTuft} from './dry.js'
 import {Land} from './land.js'
 import {type GroundState, REACH} from './state.js'
 
@@ -92,10 +93,7 @@ export function carve(c: Course, state: GroundState, stones: Rock[]): [number, n
         const near = Math.round(255 * (1 - Math.max(0, d) / REACH))
         if (near > data[at * 4]) { data[at * 4] = near; data[at * 4 + 1] = Math.max(1, Math.round(255 * k / c.points.length)) }
     }
-    for (const s of stones) {
-        const [i0, j0, i1, j1] = state.rect(s.x - s.size - 0.8, s.z - s.size - 0.8, s.x + s.size + 0.8, s.z + s.size + 0.8)
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i / F - half - s.x, j / F - half - s.z) - s.size * 0.42, k = (j * n + i) * 4 + 3; data[k] = Math.max(data[k], 255 * Math.max(0, Math.min(1, 1 - d / 0.7))) }
-    }
+    for (const s of stones) state.rock(s.x, s.z, s.size * 0.42)
     state.map.needsUpdate = true
     return rect
 }
@@ -165,7 +163,7 @@ export class Streams {
     private _old?: PhysicalMaterial
     private _stone = make('Stream stone', KIND.rock)
     private _plants: PhysicalMaterial[] = []
-    private _shapes = {stone: Array.from({length: 4}, (_, k) => stone(41 + k * 5)), reed: Array.from({length: 3}, (_, k) => reed(3 + k)), herb: Array.from({length: 3}, (_, k) => dryTuft(60 + k * 3, 46))}
+    private _shapes = {stone: Array.from({length: 4}, (_, k) => block(241 + k * 5)), reed: Array.from({length: 3}, (_, k) => reed(3 + k)), herb: Array.from({length: 3}, (_, k) => dryTuft(60 + k * 3, 46))}
 
     constructor(private _water_: Uniforms, private _state: Uniforms, readonly uniforms: StreamUniforms) { this.root.name = 'Streams' }
 
@@ -175,7 +173,7 @@ export class Streams {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: {...this._water_, ...this._state, streamFresh: {value: fresh ? 1 : 0}}, isCompatible: () => true, computeCacheKey: 'field-stream-1', priority: -10,
+            extraUniforms: {...this._water_, ...this._state, streamFresh: {value: fresh ? 1 : 0}}, isCompatible: () => true, computeCacheKey: 'field-stream-2', priority: -10,
             parsVertexSnippet: 'attribute vec4 stream; attribute vec2 flow; varying vec4 vStream; varying vec2 vFlow;',
             parsFragmentSnippet: 'varying vec4 vStream; varying vec2 vFlow; uniform float streamFresh; uniform sampler2D waterBed; uniform vec2 waterFrom; uniform float waterSize, waterClear; uniform vec3 waterDeep, waterPale, waterSand; uniform vec2 borderFrom; uniform float borderSize;' + STATE,
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {

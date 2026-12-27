@@ -1,9 +1,10 @@
-import {BoxGeometry, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
+import {BoxGeometry, Color, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
+import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
@@ -46,10 +47,14 @@ export class Field {
     only(kind: string | null) {
         if (kind === this._only) return
         this._only = kind
-        this.sandKind = kind ?? 'dry-sand'
+        this.rocky = kind === 'rocky-coast'
+        this.sandKind = kind && !this.rocky ? kind : 'dry-sand'
         this.coast = null
         this.apply()
     }
+    /** a rocky coast instead of all of it */
+    rocky = false
+    cliffs?: Cliffs
     /** what was done to it, in order; and how it is now for that */
     readonly strokes: Stroke[] = []
     state!: GroundState
@@ -88,7 +93,7 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
-    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast ? 0 : 70} : {}} }
+    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
     /** what of the land is in: its round of sand, a pond and where */
     compose(what: {sand: boolean, pond: [x: number, z: number] | null}) {
         if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond)) return
@@ -100,7 +105,7 @@ export class Field {
 
     /** The field as the table says now */
     apply() {
-        if (this._only) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 3} : null
+        if (this._only && !this.rocky) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 3} : null
         const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([lie, sandLike(t, this.sandKind)])
         this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
@@ -141,7 +146,8 @@ export class Field {
         w.waterDeep.value.set(t.colour('water', 'deep'))
         w.waterPale.value.set(t.colour('water', 'pale'))
         w.waterSand.value.set(s.colour)
-        w.waterRun.value = lie.coast ? RUN : 0
+        w.waterRun.value = lie.coast || lie.relief ? RUN : 0
+        if (lie.relief) { const c = new Color(lie.relief.colours[0]); u.landRock.value.set(c.r, c.g, c.b, 1) } else u.landRock.value.set(0, 0, 0, 0)
         w.waterClear.value = t.number('water', 'clear')
         w.waterFoam.value = t.number('water', 'foam')
         u.borderFade.value = t.number('soil-border', 'fade')
@@ -178,6 +184,7 @@ export class Field {
         this._wet.waterBed.value = this.ground.map
         this._wet.waterFrom.value.copy(u.borderFrom.value)
         this._wet.waterSize.value = u.borderSize.value
+        this._wet.waterRocks.value = this.state.map
         this.ground.clear(this._stood)
         this.water?.removeFromParent()
         this.water?.geometry.dispose()
@@ -187,13 +194,21 @@ export class Field {
             w.waterLevel.value = level
             this.water = new Mesh(new BoxGeometry(side, 0.001, side), this._waterMat ??= waterMaterial(w))
             // (as high as a wave runs up: what is dry of it is left out, water.ts)
-            this.water.position.set(x, level + (this.land.like.coast ? RUN : 0), z)
+            this.water.position.set(x, level + (this.land.like.coast || this.land.relief ? RUN : 0), z)
             this.water.receiveShadow = true
             this.water.castShadow = false
             this.water.userData.__keepShadowDef = true
             this.ground.root.add(this.water)
         }
         this.ground.root.add(this.streams.root)
+        this.cliffs?.root.removeFromParent()
+        if (this.land.relief) {
+            const c = this.cliffs ??= new Cliffs(0), half = this.land.like.size / 2, z = this.land.relief.z
+            c.set(this.land.relief, [Math.max(-half, -90), z - 14, Math.min(half, 90), z + this.land.relief.like.deep + 16])
+            this.ground.root.add(c.root)
+            // (the water knows of those that stand in it)
+            for (const b of c.blocks) if (b.y + b.high * 0.45 > -0.15 && b.y - b.high * 0.6 < 0.2) this.state.rock(b.x, b.z, Math.max(b.wide, b.deep) * 0.44)
+        }
         this._stands()
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
@@ -351,7 +366,7 @@ export class Field {
 
     /** Each frame: the grass where the camera looks, and the waves on a beach (`now`: seconds) */
     update(now = performance.now() / 1000) {
-        if (this.land.like.coast) { this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
+        if (this.land.like.coast || this.land.relief) { this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
         const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
         this._then = now
         if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }

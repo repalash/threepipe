@@ -81,7 +81,7 @@ async function init() {
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
     /** those whose own picture is the land itself */
-    const SANDS = new Set(['sandy-ground', ...table.variants('sandy-ground').map(i => i.id)]), OUTDOORS = new Set(['field', 'world', 'camera-view', 'gablecrown', ...SANDS])
+    const SANDS = new Set(['sandy-ground', ...table.variants('sandy-ground').map(i => i.id), 'rocky-coast']), OUTDOORS = new Set(['field', 'world', 'camera-view', 'gablecrown', ...SANDS])
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
     const follow = (id: string) => { if (madeBy(id) && orbit.on) { rebuild(); return } if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }

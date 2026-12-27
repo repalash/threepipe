@@ -180,15 +180,27 @@ vec3 labShadeAlbedo;
         float lean = dot(at.xz, vec2(labHash(cell + 3.0), labHash(cell + 9.0)) - 0.5) * 0.5, y = at.y + lean + 0.035 * labNoise(at.xz * 3.0 + at.y);
         float broad = labNoise(vec2(y * 5.5, 3.0)), fine = labNoise(vec2(y * 21.0, 7.0 + 0.6 * labNoise(at.xz * 2.0)));
         float up = abs(normalize(cross(dFdx(at), dFdy(at))).y), side = 1.0 - smoothstep(0.55, 0.85, up);
-        float tone = mix(0.94 + 0.16 * labNoise(at.xz * 2.3) + 0.10 * labTones(labNoise(at.xz * 7.0)), 0.70 + 0.36 * labTones(broad) + 0.16 * (fine - 0.5), side);
+        float tone = mix(0.94 + 0.16 * labNoise(at.xz * 2.3) + 0.10 * labTones(labNoise(at.xz * 7.0)), 0.80 + 0.22 * labTones(broad) + 0.14 * (fine - 0.5), side);
         // a seam where one layer has worn back under the next
-        tone *= 1.0 - 0.38 * side * smoothstep(0.80, 0.93, 1.0 - abs(2.0 * labNoise(vec2(y * 9.0, 21.0)) - 1.0)) * smoothstep(0.35, 0.6, labNoise(vec2((at.x - at.z) * 1.4, y * 3.0)));
+        tone *= 1.0 - 0.20 * side * smoothstep(0.80, 0.93, 1.0 - abs(2.0 * labNoise(vec2(y * 9.0, 21.0)) - 1.0)) * smoothstep(0.35, 0.6, labNoise(vec2((at.x - at.z) * 1.4, y * 3.0)));
         vec2 f = mix(at.xz * 1.6, vec2((at.x - at.z) * 1.5, y * 0.8), side) + 0.35 * vec2(labNoise(at.xz * 4.0 + y), labNoise(at.zx * 4.0 + 5.0));
         float crack = 1.0 - smoothstep(0.006, 0.030, abs(labNoise(f) - 0.5));
-        tone *= 1.0 - 0.45 * crack * smoothstep(0.45, 0.65, labNoise(f * 0.6 + 40.0));
+        tone *= 1.0 - 0.30 * crack * smoothstep(0.45, 0.65, labNoise(f * 0.6 + 40.0));
+        // (at the sea: dark and green as high as the waves wash it)
+        float wash = labShore > -1e5 ? 1.0 - smoothstep(0.35, 1.7, at.y - labShore + 0.9 * (labNoise(at.xz * 0.9 + at.y) - 0.5)) : 0.0;
+        tone *= mix(1.0, 0.94 + 0.12 * labTones(labNoise(at.xz * 1.1 + at.y * 1.7)), 0.8);
         base = mix(base, base * tone * mix(vec3(1.08, 1.05, 1.02), mix(vec3(1.0, 0.90, 0.84), vec3(1.02, 1.0, 1.04), broad), side), labSimple);
         // (its shade keeps the layers: lighter than its colour, which the shade's violet would swallow)
         labShadeAlbedo = mix(base, base * vec3(1.75, 1.70, 1.45) * mix(1.0, tone, 0.6 * side), labShade);
+        base *= mix(vec3(1.0), vec3(0.30, 0.37, 0.30), wash);
+        labShadeAlbedo *= mix(vec3(1.0), vec3(0.40, 0.48, 0.44), wash);
+        // its ledges grown over: turf where earth could gather
+        float turf = labShore > -1e5 ? smoothstep(0.88, 0.90, up + 0.10 * (labNoise(at.xz * 2.7) - 0.5)) * smoothstep(0.560, 0.580, labNoise(at.xz * 0.42 + 7.0) * 0.72 + 0.20 * labNoise(at.xz * 1.9) + 0.08 * labNoise(at.xz * 8.0)) * smoothstep(labShore + 2.2, labShore + 3.6, at.y) : 0.0;
+        if (turf > 0.0) {
+            vec3 green = mix(vec3(0.088, 0.262, 0.068), vec3(0.205, 0.345, 0.082), smoothstep(0.30, 0.86, brush)) * (0.80 + 0.40 * labNoise(at.xz * 9.0));
+            base = mix(base, green, turf);
+            labShadeAlbedo = mix(labShadeAlbedo, vec3(0.016, 0.200, 0.125), turf);
+        }
     } else if (labKind == 11) {
         // window glass: the sky in it, a bright band or two leaning across each pane
         float lean = dot(labWorld.xz, vec2(0.83, 0.56)) + labWorld.y * 0.8;
@@ -308,6 +320,23 @@ const SURFACE = /* glsl */`
 // a leaf or a blade is lit by the mass it belongs to, whichever side of it shows
 if ((labKind == 1 || labKind == 2 || labKind == 6 || labKind == 12) && labGreens > 0.0) { normal *= faceDirection; nonPerturbedNormal *= faceDirection; }
 #endif
+if (labKind == 13) {
+    // a face is never one plane: it broke in flat flakes, each turned a little its own way, large ones and small ones
+    for (int s = 0; s < 2; s++) {
+        // (the nearest of eight flakes' middles: enough, as none lies far out of its own box)
+        vec3 q = labWorld * (s == 0 ? 0.80 : 2.1) + float(s) * 17.0, i = floor(q - 0.5), f = q - i, who = vec3(0.0);
+        float near = 9.0;
+        for (int z = 0; z <= 1; z++) for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) {
+            vec3 o = vec3(float(x), float(y), float(z)), c = i + o, h = vec3(labHash(c.xy + c.z * 7.1), labHash(c.yz + c.x * 3.7 + 11.0), labHash(c.zx + c.y * 5.3 + 23.0)), d = o + 0.14 + 0.72 * h - f;
+            float l = dot(d, d);
+            if (l < near) { near = l; who = h; }
+        }
+        // (much broken here, nearly whole there)
+        float broken = smoothstep(0.30, 0.72, labNoise(labWorld.xz * 0.31 + labWorld.y * 0.23 + float(s) * 9.0));
+        normal = normalize(normal + (viewMatrix * vec4(who - 0.5, 0.0)).xyz * (s == 0 ? 0.16 + 0.34 * broken : 0.05 + 0.32 * broken));
+    }
+    nonPerturbedNormal = normal;
+}
 if (labKind != 7) {
     roughnessFactor = mix(roughnessFactor, 0.82, labSimple);
     normal = normalize(mix(normal, nonPerturbedNormal, labSimple * 0.3));
@@ -321,9 +350,9 @@ const LIGHT = /* glsl */`
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), labShadeAlbedo / max(vec3(0.004), diffuseColor.rgb), shaded);
     // violet-blue at the same brightness, and a floor of it, so no dark goes brown or black
     // (walls and paving a greyer lilac than wood, straw and leaves)
-    float pale = labKind == 3 || labKind == 4 ? 1.0 : labKind == 5 || labKind == 8 ? 0.8 : 0.0;
+    float pale = labKind == 3 || labKind == 4 ? 1.0 : labKind == 13 ? 0.75 : labKind == 5 || labKind == 8 ? 0.8 : 0.0;
     float leafy = labKind == 1 || labKind == 2 || labKind == 12 ? 1.0 : labKind == 10 ? labGrass : 0.0;
-    vec3 cool = mix(mix(vec3(0.90, 0.92, 1.62), vec3(0.90, 1.06, 1.22), leafy), labKind == 4 ? vec3(0.60, 0.72, 1.05) : vec3(0.90, 1.10, 1.04), pale);
+    vec3 cool = mix(mix(vec3(0.90, 0.92, 1.62), vec3(0.90, 1.06, 1.22), leafy), labKind == 4 || labKind == 13 ? vec3(0.60, 0.72, 1.05) : vec3(0.90, 1.10, 1.04), pale);
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), cool, shaded * labShade);
     reflectedLight.indirectDiffuse += shaded * labShade * mix(mix(vec3(0.0050, 0.0095, 0.0190), vec3(0.0040, 0.0115, 0.0140), leafy), vec3(0.0080, 0.0095, 0.0140), pale);
     // (the meadow's own glow, which stood in for light through leaves, goes)
@@ -361,7 +390,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-31',
+        computeCacheKey: 'look-lab-34',
         isCompatible: () => true,
     } as MaterialExtension])
 }

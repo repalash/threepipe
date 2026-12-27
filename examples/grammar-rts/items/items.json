@@ -343,6 +343,83 @@
    }
   },
   {
+   "id": "rocky-coast",
+   "name": "Rocky coast",
+   "kind": "place",
+   "from": "table",
+   "says": "A sea cliff worn by water: blocks split along their joints, ledges with turf, gullies with loose stone, wet rock at the waves.",
+   "see": "A rocky coast by itself, from the sea.",
+   "made": [
+    {
+     "item": "water"
+    },
+    {
+     "item": "grass-blades"
+    }
+   ],
+   "settings": {
+    "high": {
+     "value": 21,
+     "min": 6,
+     "max": 30,
+     "step": 1,
+     "label": "How high it stands",
+     "unit": "m"
+    },
+    "deep": {
+     "value": 25,
+     "min": 12,
+     "max": 60,
+     "step": 1,
+     "label": "From the water to its top",
+     "unit": "m"
+    },
+    "ledges": {
+     "value": 3,
+     "min": 1,
+     "max": 6,
+     "step": 1,
+     "label": "Ledges on the way up"
+    },
+    "worn": {
+     "value": 0.45,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How much water has worn it"
+    },
+    "block": {
+     "value": 5.6,
+     "min": 2.5,
+     "max": 9,
+     "step": 0.1,
+     "label": "Its largest blocks",
+     "unit": "m"
+    },
+    "seed": {
+     "value": 4,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one"
+    },
+    "pale": {
+     "value": "#cfc0ae",
+     "label": "Its rock, the pale"
+    },
+    "dark": {
+     "value": "#b3a8a2",
+     "label": "Its rock, the darker"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A relief worn by drops of water, and the blocks that stand in it where it is steep",
+    "object": "Cliffs",
+    "file": "field/cliffs.ts"
+   }
+  },
+  {
    "id": "grass-colour",
    "name": "Grass colour",
    "was": "grass-green",

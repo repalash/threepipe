@@ -31,7 +31,7 @@ export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall', 'cottage-plot
 export const NOWHERE = [
     // the older game's: they come with building, and with a map that has them
     'family-house', 'farm-field', 'granary', 'sawmill', 'quarry', 'training-yard', 'watchtower', 'town-wall', 'town-gate', 'archery-range', 'forge', 'market', 'stable', 'siege-workshop', 'lantern-spire', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower', 'ore-outcrop', 'deer',
-    'stream', 'dune-sand', 'beach-sand', 'ground-cell', 'player-flag', 'town-hall',
+    'stream', 'dune-sand', 'beach-sand', 'rocky-coast', 'ground-cell', 'player-flag', 'town-hall',
     'timber-cottage', 'reed-roundhouse', 'octagonal-watch-lodge', 'clay-hall', 'victorian-villa', 'copper-conservatory', 'mansard-residence', 'queen-anne-turret', 'suburban-house', 'zinc-barrel-house', 'terrace-bungalow', 'terracotta-pavilion', 'solar-house', 'glass-rotunda', 'wave-house', 'sky-garden']
 /** the scout's round */
 export const ROUND: [x: number, z: number][] = [[11, 8], [6, 21], [17, 38], [29, 40], [46, 29], [44, 15], [31, 9]]

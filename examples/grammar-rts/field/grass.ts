@@ -46,6 +46,7 @@ uniform vec3 landSize; // metres a side, samples a side, the cells' lines drawn 
 uniform vec4 landPick; // the cells picked: their middle, half a side, 1
 uniform float landCell;
 uniform vec3 landEarth;
+uniform vec4 landRock;
 uniform vec3 cropRipe, cropGreen;
 vec4 landAll(vec2 p) { return texture2D(landMap, ((p / landSize.x + 0.5) * (landSize.y - 1.0) + 0.5) / landSize.y); }
 vec2 landAt(vec2 p) { return landAll(p).rg; }
@@ -56,6 +57,8 @@ float landGrown(vec2 p, vec2 rise, float cover) { float ragged = 0.16 * sin(p.x 
 float landGrown(vec2 p, vec2 rise) { return landGrown(p, rise, landAt(p).y); }
 /* and what the ground's state takes away: a trodden path, a stream's bed (state.ts) */
 float landWorn(vec2 p, vec4 s) { return smoothstep(0.32, 0.62, s.b + 0.30 * (borderNoise(p * 1.9) - 0.5) + 0.22 * (borderNoise(p * 5.3) - 0.5)); }
+/* on a relief: rock and loose stone where it is steep, and near the sea (landRock: their colour; 0: no relief) */
+float landRocky(vec2 p, vec2 rise, float y) { return landRock.w <= 0.0 ? 0.0 : max(smoothstep(0.34, 0.56, length(rise) + 0.34 * (borderNoise(p * 0.55) - 0.5) + 0.16 * (borderNoise(p * 2.1) - 0.5)), 1.0 - smoothstep(1.2, 2.6, y + 1.2 * (borderNoise(p * 0.4) - 0.5))); }
 float landBed(vec4 s) { return smoothstep(0.975, 0.992, s.r); }
 /* sand by a stream turns green, from the bank outwards, some way and no further: metres of sand left of it */
 float landGreens(vec2 p, vec4 s, float metres) {
@@ -86,7 +89,8 @@ const EARTH = /* glsl */`
     bool off = max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
     vec4 state = off ? vec4(0.0) : stateAt(p);
     float worn = landWorn(p, state), bed = landBed(state), wet = step(0.0, streamSince(state)) * step(0.02, state.r);
-    float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed), metres = landGreens(p, state, borderMetres(p));
+    float rocky = off ? 0.0 : landRocky(p, rise, landAt(p).x);
+    float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed) * (1.0 - rocky), metres = landGreens(p, state, borderMetres(p));
     // (sand lies on the level: a step's face stays earth)
     float sandy = off ? 0.0 : (1.0 - borderGrass(p, metres, fwidth(metres) * 1.5)) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
     // a field: tilled in rows; under what stands there little light; stubble leaves its straw about
@@ -96,6 +100,8 @@ const EARTH = /* glsl */`
     grown *= 1.0 - sown;
     labGrass = grown * (1.0 - sandy);
     labBare = landEarth;
+    // (loose stone, pale; bare earth where it meets the grass)
+    if (landRock.w > 0.0) labBare = mix(landEarth * 1.1, landRock.rgb * (0.80 + 0.24 * borderNoise(p * 1.3) + 0.12 * borderNoise(p * 6.0)), smoothstep(0.25, 0.75, rocky + 0.5 * (borderNoise(p * 0.8 + 5.0) - 0.5)));
     labSandy = borderSand;
     if (sown > 0.0) {
         float up = cropGrown(crop, 0.5), cut = step(0.5, crop.b), row = 0.5 + 0.5 * cos(p.x / 0.21052632 * 6.2831853), fine = 1.0 - smoothstep(0.05, 0.12, fwidth(p.x));
@@ -150,6 +156,7 @@ const PLACE = /* glsl */`
     // it goes over the last tenth of its rank
     float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * smoothstep(0.0, 0.12, borderGrass(at.xz, landGreens(at.xz, state, borderMetres(at.xz)), 0.08) - 0.94 * borderHash(at.xz * 7.3)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
     stands *= (1.0 - landWorn(at.xz, state)) * (1.0 - landBed(state)) * (1.0 - step(0.47, cropAt(at.xz).r));
+    stands *= 1.0 - step(0.45, landRocky(at.xz, grassRise, ground));
     vGrassAt = at;
     float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
     float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
@@ -243,7 +250,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
+        landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
@@ -259,7 +266,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-22', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-23', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -324,7 +331,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-20', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-21', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

@@ -17,7 +17,7 @@ describe('the table', () => {
         expect(t.usedIn('grass-blades').map(i => i.id)).toContain('field')
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
         // (and the older game's, which come in with the steps that need them)
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length && i.from !== 'older' && i.from !== 'later').map(i => i.id).sort()).toEqual(['beach-sand', 'clay-hall', 'copper-conservatory', 'cottage-plot', 'dry-sand', 'dune-sand', 'flower-pot', 'gablecrown', 'garden-fence', 'garden-path', 'glass-rotunda', 'grass-tuft', 'mansard-residence', 'octagonal-watch-lodge', 'paved-lane', 'pond', 'queen-anne-turret', 'reed-roundhouse', 'sky-garden', 'solar-house', 'stream', 'suburban-house', 'tall-bush', 'terrace-bungalow', 'terracotta-pavilion', 'timber-cottage', 'victorian-villa', 'washing-line', 'wave-house', 'zinc-barrel-house'])
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length && i.from !== 'older' && i.from !== 'later').map(i => i.id).sort()).toEqual(['beach-sand', 'clay-hall', 'copper-conservatory', 'cottage-plot', 'dry-sand', 'dune-sand', 'flower-pot', 'gablecrown', 'garden-fence', 'garden-path', 'glass-rotunda', 'grass-tuft', 'mansard-residence', 'octagonal-watch-lodge', 'paved-lane', 'pond', 'queen-anne-turret', 'reed-roundhouse', 'rocky-coast', 'sky-garden', 'solar-house', 'stream', 'suburban-house', 'tall-bush', 'terrace-bungalow', 'terracotta-pavilion', 'timber-cottage', 'victorian-villa', 'washing-line', 'wave-house', 'zinc-barrel-house'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
@@ -57,7 +57,7 @@ describe('the table', () => {
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
-        const elsewhere = ['person', 'home', 'soldier', 'axe-fighter', 'spear-fighter', 'archer', 'rider', /* (a land of it) */ 'sandy-ground', 'dry-sand', 'dune-sand', 'beach-sand', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
+        const elsewhere = ['person', 'home', 'soldier', 'axe-fighter', 'spear-fighter', 'archer', 'rider', /* (a land of it) */ 'sandy-ground', 'dry-sand', 'dune-sand', 'beach-sand', 'rocky-coast', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
         for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
             const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
             for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])

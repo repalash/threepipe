@@ -47,6 +47,8 @@ export const waterUniforms = () => ({
     waterDeep: {value: new Color()}, waterPale: {value: new Color()}, waterSand: {value: new Color()}, /** metres one sees down */ waterClear: {value: 0.5}, waterFoam: {value: 0.5},
     /** how high a wave runs up a shore (metres; 0: still water), and the time (seconds) */
     waterRun: {value: 0}, waterTime: {value: 0},
+    /** how near a rock in it is (the ground's state, its last number) */
+    waterRocks: {value: null as DataTexture | null},
 })
 
 /** the ground's heights on a square as a texture: `n` samples a side, from (x, z), so many metres */
@@ -68,8 +70,8 @@ export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): Physi
     m.userData.renderToGBuffer = false
     m.userData.disposeOnIdle = false
     ;(m as unknown as IMaterial).registerMaterialExtensions([{
-        extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-water-5', priority: -10,
-        parsFragmentSnippet: 'uniform sampler2D waterBed; uniform vec2 waterFrom; uniform float waterSize, waterLevel, waterClear, waterFoam, waterRun, waterTime; uniform vec3 waterDeep, waterPale, waterSand;',
+        extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-water-6', priority: -10,
+        parsFragmentSnippet: 'uniform sampler2D waterBed, waterRocks; uniform vec2 waterFrom; uniform float waterSize, waterLevel, waterClear, waterFoam, waterRun, waterTime; uniform vec3 waterDeep, waterPale, waterSand;',
         shaderExtender: (s: {fragmentShader: string}) => {
             s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 {
@@ -95,6 +97,9 @@ export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): Physi
         // the sheet's own edge: a lip of foam, and lace behind it that thins as it draws back
         float lace = 1.0 - smoothstep(0.03, 0.09, abs(labNoise(torn * 1.9 + 0.05 * waterTime) - 0.5));
         breaks = max(breaks, max(1.0 - smoothstep(0.006, 0.022, labDepth), 0.75 * lace * (1.0 - smoothstep(0.06, 0.24, labDepth))));
+        // about a rock: white where it breaks on it, lace beyond
+        float rock = texture2D(waterRocks, (at - waterFrom) / waterSize).a + 0.14 * swash * 0.6;
+        breaks = max(breaks, max(smoothstep(0.66, 0.84, rock + 0.22 * (labNoise(torn * 2.2) - 0.5)), 0.7 * lace * smoothstep(0.18, 0.45, rock)));
     } else labDepth = max(0.0, waterLevel - bed);
     // a thin uneven line of foam at the shore, and the sand seen through shallow water
     labFoam = waterFoam * (1.0 - smoothstep(0.02, 0.05 + 0.07 * labNoise(at * 2.3), labDepth));
