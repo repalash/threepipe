@@ -9,7 +9,7 @@ import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D}
 import {
     buildObject, type GenPieceCache, genPiecePlacement, type GenPieceSpec, type GrammarCatalogMaterialData, grammarInterpreter,
     grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, isImageUrl, parseGrammarRegistry, parseGrammarText,
-    blockObject, GRAMMAR_SHOWS, type GrammarWeatherData, type PieceSpec, piecePlacements, resolveShow, scopeFromFootprint, scopeNew, ShapeRegistry,
+    blockObject, type GrammarPart, GRAMMAR_SHOWS, modelParts, partAt, type GrammarWeatherData, type PieceSpec, piecePlacements, resolveShow, scopeFromFootprint, scopeNew, ShapeRegistry,
     sketchObject, sketchTerminals, weatherExtension,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
@@ -23,7 +23,7 @@ Roof   --> Taper(0.75) I("RoofMesh")
 `
 
 /** The parameter names the lot and the generic module take: an attr may not have them */
-const RESERVED = ['width', 'depth', 'footprint', 'show', 'root', 'grammar', 'registry']
+const RESERVED = ['width', 'depth', 'footprint', 'show', 'part', 'root', 'grammar', 'registry']
 
 /** A step for a value: a tenth of its order of magnitude (3.4 → 0.1, 0.3 → 0.01, 25 → 1) */
 function stepFor(v: number): number {
@@ -67,6 +67,12 @@ const showParam: GeneratorParam = {
     doc: 'full: as made; sketch: its main shapes in paper and ink; block: one box; auto: as made if it is finished, else a sketch',
 }
 
+/** One part of it on its own (parts.ts): its path in the building's tree of parts, which comes in the extras (`part`) */
+const partParam: GeneratorParam = {
+    type: 'string', default: '', label: 'Part', group: 'detail',
+    doc: 'Only this part of it: `/` all of it, with the list of its parts in the extras; `/roof/gable` that part and its own parts',
+}
+
 /** The lot's polygon from the parameter (undefined for none), checked: a bad one throws */
 export function parseFootprintParam(value: unknown): [number, number][] | undefined {
     if (value === undefined || value === null || value === '') return undefined
@@ -99,6 +105,7 @@ export function grammarParams(grammar: GrammarText): Record<string, GeneratorPar
     params.depth = lotParam('Depth', d, grammar.params.depth)
     params.footprint = footprintParam
     params.show = showParam
+    params.part = partParam
     return params
 }
 
@@ -275,6 +282,12 @@ export function grammarStages(data: GrammarRegistryData): {stage: GrammarStage, 
     })
 }
 
+/** A part for the extras: itself and what it is made of, a level down (each with its own number of parts) */
+function partInfo(p: GrammarPart, of: number) {
+    const one = (x: GrammarPart) => ({path: x.path, name: x.name, count: x.count, inner: x.parts.length, ...x.mesh ? {mesh: x.mesh, material: x.material} : {}})
+    return {...one(p), parts: p.parts.map(x => ({...one(x), terminals: x.terminals, others: x.others})), of}
+}
+
 /** A grammar as a sketch or a block: its model without its materials, pieces and post stages (nothing is loaded) */
 function buildSketch(tp: Threepipe, grammar: GrammarText, params: Record<string, any>, seed: number, root: string, name: string, withAttrs: boolean,
     show: 'sketch' | 'block', attrs: Record<string, number>) {
@@ -310,10 +323,18 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const footprint = parseFootprintParam(params.footprint)
     const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
     const width = lot.size[0], depth = lot.size[2]
-    const model = interp.derive(lot, root)
+    if (params.part) interp.traces = []
+    const whole = interp.derive(lot, root)
+    // one part of it: its terminals only, and what it is made of
+    const part = params.part ? partAt(modelParts(whole, interp.traces!), params.part) : undefined
+    if (params.part && !part) throw new Error(`grammar: it has no part ${JSON.stringify(params.part)}`)
+    const model = part && part.path !== '/' ? {...whole, terminals: part.terminals.map(i => whole.terminals[i])} : whole
     const stages = grammarStages(data)
+    // the terminals a post stage replaces are left out of the build (the stage still reads them)
+    const dropped = stages.filter(s => s.stage.drops)
+    const built = dropped.length ? {...model, terminals: model.terminals.filter(t => !dropped.some(s => s.stage.drops!(t, s.options)))} : model
     // only what this model draws: a palette names dozens of materials (each five 2k images), a building uses a few
-    const used = new Set(model.terminals.flatMap(t => t.material ? [t.material.id] : []))
+    const used = new Set(built.terminals.flatMap(t => t.material ? [t.material.id] : []))
     for (const {stage, options} of stages) for (const role of Object.keys(stage.materials)) used.add(roleMaterialId(options, role))
     const [pieces, catalogMaterials] = await Promise.all([loadPieces(tp, viewer, data), loadCatalogMaterials(tp, viewer, data, used)])
     const {registry, material: plain} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])), catalogMaterials)
@@ -334,9 +355,6 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
         return m
     }
     if (genCache.size > GEN_CACHE_LIMIT) genCache.clear()
-    // the terminals a post stage replaces are left out of the build (the stage still reads them)
-    const dropped = stages.filter(s => s.stage.drops)
-    const built = dropped.length ? {...model, terminals: model.terminals.filter(t => !dropped.some(s => s.stage.drops!(t, s.options)))} : model
     const object = buildObject(tp, built, registry, {
         material,
         instanceAssets: true,
@@ -349,6 +367,11 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
             return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
         },
     })
+    // (each object's terminals as the whole's, for telling its parts apart)
+    if (part) {
+        const kept = model.terminals.flatMap((t, i) => dropped.some(s => s.stage.drops!(t, s.options)) ? [] : [part.terminals[i]])
+        object.traverse(o => { if (o.userData.terminals) o.userData.terminals = o.userData.terminals.map((i: number) => kept[i]) })
+    }
     // the post stages, in the lot's frame (before it is centred); a role's material is the registry's (by the stage's
     // `materials` option, else the role's name), else the stage's default colour (made once per spec, as the plain ones)
     for (const {stage, options} of stages) {
@@ -374,7 +397,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     // a rectangle is centred; a polygon stands where its points are
     if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
     const attrs = attrsOf()
-    return {object, extras: {grammar: name, show, attrs, root, terminals: model.terminals.length, ...built !== model ? {dropped: model.terminals.length - built.terminals.length} : {}, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
+    return {object, extras: {grammar: name, show, attrs, ...part ? {part: partInfo(part, whole.terminals.length)} : {}, root, terminals: model.terminals.length, ...built !== model ? {dropped: model.terminals.length - built.terminals.length} : {}, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
         materials: Object.fromEntries(Object.entries(data.materials ?? {}).flatMap(([id, m]) => isCatalogMaterial(m) ? [[id, m.catalog]] : []))}}
 }
 
@@ -423,6 +446,7 @@ export const generator: GeneratorInfo = {
         depth: lotParam('Depth', 16),
         footprint: footprintParam,
         show: showParam,
+        part: partParam,
     },
     extras: {tags: ['grammar', 'building'], credit: 'Default grammar: symbios-shape\'s simple_building example (MIT, TheJanusStream)'},
 }

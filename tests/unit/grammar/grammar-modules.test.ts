@@ -169,7 +169,7 @@ describe('the grammar modules', () => {
         // Homestead the Meadow Cottage study's rules and images)
         const rts = /^threepipe \(MIT\); (the cottage's rules .*; )?materials: .*\(CC0\)/
         expect(info.extras?.credit).toMatch(credits[name] ?? (name.startsWith('rts-') ? rts : /MIT, TheJanusStream/))
-        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint', 'show'])
+        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint', 'show', 'part'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
         expect(info.params.depth.default).toBe(grammar.lot![1])
@@ -405,7 +405,7 @@ describe('the generic module (model-grammar)', () => {
     test('builds a text and a registry; by default symbios-shape\'s simple building', async() => {
         const plugin = setup()
         const module = await plugin.module(trusted + 'model-grammar.mjs')
-        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint', 'show'])
+        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint', 'show', 'part'])
         const simple = await load(plugin, trusted + 'model-grammar.mjs')
         // 2 columns and a shop front, 6 windows on each of 2 floors, a roof
         expect(terminalsOf(simple)).toBe(16)

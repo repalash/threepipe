@@ -1,7 +1,8 @@
-import {_testFinish, _testStart, Box3, Matrix4, type Mesh, type Object3D, Vector3} from 'threepipe'
+import {_testFinish, _testStart, Box3, BoxGeometry, type Material, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3} from 'threepipe'
 import {batched, type Group, type Item, makeItems} from '../board/items.js'
-import {dress} from '../board/dress.js'
+import {dress, lookColour} from '../board/dress.js'
 import {Ledger, slug} from '../board/ledger.js'
+import {type Apart, colourOf, materialWords, type PartInfo, SHAPES, split, type Split, swatch} from '../board/parts.js'
 import {calm, Crew, Rise, type Site, Work} from '../board/show.js'
 import {Store} from '../board/store.js'
 import {makeViewer} from './look.js'
@@ -11,7 +12,8 @@ import {Stages} from './stage.js'
 
 // Gablecrown's pieces one at a time, for a phone or a tablet: previous and next, the piece in the look's garden or as it
 // was, as made or as a sketch, notes, files up and down, and the word that it is finished (Palash's: board/store.ts).
-// ?piece=<kind>/<piece>, #me=<key>
+// Each is made of parts, and those of parts: from the list, by a tap on the model, or taken apart; down to a material.
+// ?piece=<kind>/<piece>&part=/roof/gable, #me=<key>
 
 interface Piece {group: Group, item: Item, id: string, code: string}
 
@@ -77,13 +79,18 @@ async function init() {
     const centre = new Vector3(), box = new Box3(), size = new Vector3(), cam = viewer.scene.mainCamera
     cam.autoNearFar = false
     cam.fov = 20
-    let reach = 5
+    let reach = 5, corners: Box3[] = []
 
     const frame = () => {
+        if (box.isEmpty()) return
         const c = viewer.canvas, aspect = Math.max(0.3, c.clientWidth / Math.max(1, c.clientHeight)), t = Math.tan(10 * Math.PI / 180), p = 34 * Math.PI / 180, yaw = 0.6
-        // all of it in sight, across and up and down, with a little garden round it
-        const across = (size.x * Math.cos(yaw) + size.z * Math.sin(yaw)) / 2 + 0.7, up = (size.y * Math.cos(p) + (size.x * Math.sin(yaw) + size.z * Math.cos(yaw)) * Math.sin(p)) / 2 + 0.5
-        const d = Math.max(across / (t * aspect), up / t) * 1.1 + size.z / 2
+        // all its corners in sight, a little garden round them
+        const back = new Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)), right = new Vector3(0, 1, 0).cross(back).normalize(), up = back.clone().cross(right), v = new Vector3()
+        let d = 0
+        for (const b of corners.length ? corners : [box]) for (let k = 0; k < 8; k++) {
+            v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).sub(centre)
+            d = Math.max(d, v.dot(back) + Math.max((Math.abs(v.dot(right)) + 0.15) / (t * aspect), (Math.abs(v.dot(up)) + 0.15) / t) * 1.14)
+        }
         cam.near = Math.max(0.5, d * 0.1)
         cam.far = d + 160
         cam.target.copy(centre)
@@ -94,8 +101,28 @@ async function init() {
         if (o) Object.assign(o, {minDistance: d * 0.18, maxDistance: d * 1.6, maxPolarAngle: 1.5, minPolarAngle: 0.2, enablePan: true, screenSpacePanning: true})
     }
 
+    // ── parts: the piece's (or its part's) own, where we are in them, and it all taken apart
+    let path = '', apart: Apart | null = null, splits: Split[] = [], pulled = false, pull = {k: 0, to: 0}, groups: {o: Object3D, by: Vector3, s: Split, tag?: HTMLElement}[] = []
+    const shift = new Vector3(), trail: PartInfo[] = [], uses: {pieces: Record<string, {shape: string, in: string[]}>, materials: Record<string, {in: string[]}>} = {pieces: {}, materials: {}}
+    void fetch(new URL('../../../generators/dist/grammar-parts.json', import.meta.url).href).then(r => r.json()).then(j => Object.assign(uses, j)).catch(() => undefined)
+    /** what is on show, for notes and files: the piece, or a part of it */
+    const key = () => pieces[at].id + (path ? '#' + path : '')
+    const usedIn = (names: string[] | undefined) => {
+        const of: Record<string, string> = {lumber: 'Sawpit', quarry: 'Quarry Lodge', smithy: 'Forge', hall: 'Hearthhall', monument: 'Lantern Spire', stable: 'Paddock', barracks: 'Muster Yard', range: 'Fletchery', workshop: 'Siegeworks', tower: 'Watchtower', house: 'Homestead', farm: 'Field', ram: 'Gatebreaker', caster: 'Stonecaster'}
+        const list = (names ?? []).filter(n => n.startsWith('rts-')).map(n => n.slice(4)).map(n => of[n] ?? n[0].toUpperCase() + n.slice(1)), mine = pieces[at].group.name.replace(/,.*/, ''), others = list.filter(n => n !== mine)
+        return others.length ? `Also in ${others.slice(0, 5).join(', ')}${others.length > 5 ? ` and ${others.length - 5} more` : ''}` : list.length ? 'Only used here' : ''
+    }
+
     const facts = () => {
-        const p = pieces[at], e = ledger.of(p.id), done = finished(p)
+        const p = pieces[at], e = ledger.of(p.id), done = path ? !!notes.of(key()).finished : finished(p)
+        if (path && apart) {
+            const i = apart.info, m = path.includes('@') ? path.split('@')[1] : i.material
+            el('facts').textContent = path.includes('@') ? ['Material', usedIn(uses.materials[m!]?.in)].filter(Boolean).join(' · ')
+                : [i.count > 1 ? `${i.count} alike` : '', i.mesh ? `${materialWords(i.material ?? '')}, ${SHAPES[uses.pieces[i.mesh]?.shape ?? 'bevel']}` : i.inner ? `${i.inner} parts` : '', i.mesh ? usedIn(uses.pieces[i.mesh]?.in) : ''].filter(Boolean).join(' · ')
+            el('finished').setAttribute('aria-pressed', String(done))
+            el('finished').textContent = done ? 'Finished ✓' : 'Finished?'
+            return
+        }
         el('facts').textContent = `${p.code} · ${e.passes} ${e.passes === 1 ? 'pass' : 'passes'} · seen ${e.you}× by you, ${e.agents}× by agents`
         el('finished').setAttribute('aria-pressed', String(done))
         el('finished').textContent = done ? 'Finished ✓' : 'Finished?'
@@ -124,20 +151,228 @@ async function init() {
     /** the camera, the light and the blur on what is shown; the camera stays where it is for the same piece */
     let aimed = ''
     const aim = (objects: Object3D[]) => {
+        corners = []
         box.makeEmpty()
-        for (const o of objects) box.expandByObject(o)
+        for (const o of objects) {
+            box.expandByObject(o)
+            // (the meshes it lent to the batch on show: ../board/items.ts)
+            for (const m of o.userData.lent ?? []) { m.computeBoundingBox(); box.union(new Box3().copy(m.boundingBox).applyMatrix4(m.userData.at)) }
+        }
         box.getSize(size)
         box.getCenter(centre)
         reach = Math.max(size.x, size.z, size.y) / 2
         setLook(look, centre, reach)
-        if (aimed !== pieces[at].id) frame()
-        aimed = pieces[at].id
+        if (aimed !== key()) frame()
+        aimed = key()
     }
 
     /** the ink drawing gives way to the scene */
     const ready_ = () => el('ink').classList.add('off')
-    async function show() {
+    // ── the list of parts, and the way back up
+    function parts_() {
+        const p = pieces[at], row = el('parts'), chips: HTMLElement[] = [], chip = (text: string, go_: () => void, colour?: string, name = '') => {
+            const b = document.createElement('button')
+            if (colour) { const c = document.createElement('i'); c.style.background = colour; b.append(c) }
+            b.append(text)
+            b.className = name
+            b.onclick = go_
+            chips.push(b)
+            return b
+        }
+        const crumbs = el('crumbs')
+        crumbs.hidden = !path
+        if (path) crumbs.replaceChildren(...[{path: '', name: p.group.name + ' ' + p.item.name}, ...trail].map((t, i, all) => { const b = document.createElement('button'); b.textContent = t.name; b.disabled = i === all.length - 1; b.onclick = () => void enter(t.path === '/' ? '' : t.path); return b }))
+        const parts = apart && !path.includes('@') ? apart.info.parts : []
+        if (splits.length > 1 && !sketch) chip(pulled ? 'Put together' : 'Take apart', () => takeApart(!pulled), undefined, 'apart').setAttribute('aria-pressed', String(pulled))
+        const visit = (i: number) => { at = i; go(0) }
+        if (!path) for (const id of p.item.madeOf ?? []) { const i = pieces.findIndex(x => x.id === id); if (i >= 0) chip(pieces[i].group.name === 'Kit house' ? 'House' : pieces[i].item.name, () => visit(i)) }
+        for (const t of parts) chip(t.name + (t.count > 1 ? ` ×${t.count}` : ''), () => void enter(t.path), t.material && !t.inner ? lookColour(t.material) ?? colourOf(materialOf(t.material)) : undefined)
+        if (path && apart && !parts.length && apart.info.material && !path.includes('@')) chip('Made of ' + materialWords(apart.info.material).toLowerCase(), () => void enter(path + '@' + apart!.info.material), lookColour(apart.info.material) ?? colourOf(materialOf(apart.info.material)))
+        row.replaceChildren(...chips)
+        row.hidden = !chips.length
+        row.scrollLeft = 0
+    }
+    const materialOf = (id: string): Material | undefined => {
+        let m: Material | undefined
+        apart?.object.traverse(o => { const x = (o as Mesh).material as Material | undefined; if (x?.name === id) m = x })
+        return m
+    }
+    /** a flat part (a wall, a window) turned to show its outside, the side away from the middle of the piece */
+    const facing = (o: Object3D) => {
+        const b = new Box3().setFromObject(o), s = b.getSize(new Vector3()), c = b.getCenter(new Vector3()), alongX = s.x < s.z
+        if (Math.min(s.x, s.z) > Math.max(s.x, s.z) * 0.45 || Math.abs(alongX ? c.x : c.z) < 0.3) return
+        const a = alongX ? Math.atan2(Math.sign(c.x), 0) : Math.atan2(0, Math.sign(c.z))
+        o.applyMatrix4(new Matrix4().makeRotationY(Math.PI - a))
+        o.updateMatrixWorld(true)
+    }
+    /** an object at the middle of the garden; a small one on a stone table, out of the grass */
+    const table = (o: Object3D): Object3D => {
+        const root = new Object3D(), b = new Box3().setFromObject(o), s = b.getSize(new Vector3()), c = b.getCenter(new Vector3()), small = Math.max(s.x, s.z, s.y) < 3.2, h = small ? 0.5 : 0
+        shift.set(-c.x, h - b.min.y, -c.z)
+        o.applyMatrix4(new Matrix4().makeTranslation(shift.x, shift.y, shift.z))
+        root.add(o)
+        if (small) {
+            const t = new Mesh(new BoxGeometry(s.x + 0.5, h, s.z + 0.5).translate(0, h / 2 - 0.01, 0), slab)
+            t.name = 'Table'
+            root.add(t)
+        }
+        return root
+    }
+    const slab = stages.stone()
+    /** a part of the piece on its own (`` the piece itself again) */
+    async function enter(to: string, push = true) {
+        if (push) history.pushState(null, '')
+        path = to
+        address()
+        if (!to) { trail.length = 0; aimed = ''; await show(true); return }
+        const p = pieces[at], me = ++turn, [at_, material] = to.split('@')
+        busy('Fetching it…')
+        try {
+            let a = await p.item.apart(at_)
+            if (a.info.path !== at_) {
+                const s = pick(a, at_)
+                if (!s) throw new Error('no part ' + at_)
+                a = {object: s.object, info: {...s.info, parts: []}}
+            }
+            if (me !== turn) return
+            apart = a
+            trail.length = 0
+            // (the names on the way down)
+            const steps = at_.split('/').slice(1)
+            for (let i = 1; i < steps.length; i++) { const up = '/' + steps.slice(0, i).join('/'); trail.push({path: up, name: (await p.item.apart(up)).info.name, count: 1, inner: 1}) }
+            trail.push(a.info)
+            facing(a.object)
+            if (material) trail.push({path: to, name: materialWords(material), count: 1, inner: 0})
+            if (me !== turn) return
+            splits = material ? [] : split(a)
+            const o = material ? swatch(materialOf(material)!) : a.object, b = new Box3().setFromObject(o).getSize(new Vector3())
+            const lot = stages.for(Math.max(b.x, 1), Math.max(b.z, 1), Math.max(b.x, b.z) < 4.5)
+            await lot
+            if (me !== turn) return
+            await place(lot)
+            for (const c of made.crowds as any[]) c.flush?.()
+            still()
+            const on = table(o)
+            swap(batched([on], dress))
+            if (!calm()) { const r = new Rise(shown!); r.set(0); pops.push({r, from: performance.now()}) }
+            aim([on])
+            el<HTMLTextAreaElement>('text').value = notes.of(key()).text ?? ''
+            facts()
+            files()
+            parts_()
+            ready_()
+            el('busy').classList.add('off')
+        } catch (e) {
+            console.error(e)
+            if (me === turn) busy('This part did not load.')
+        }
+        ;(window as any).__review.shown = key()
+    }
+    const pick = (a: Apart, at_: string) => split(a).find(x => x.info.path === at_)
+    const pops: {r: Rise, from: number}[] = []
+    const address = () => { const s = new URLSearchParams({...Object.fromEntries(q), piece: pieces[at].id}); if (path) s.set('part', path); else s.delete('part'); history.replaceState({at, path}, '', '?' + s + store.tail) }
+    addEventListener('popstate', e => { if (e.state && e.state.at !== undefined) { const same = at === e.state.at; at = e.state.at; if (same && e.state.path) void enter(e.state.path, false); else { path = ''; aimed = ''; void (e.state.path ? enter(e.state.path, false) : show(same)) } } })
+
+    /** nothing pulled apart */
+    const still = () => { pulled = false; pull = {k: 0, to: 0}; for (const g of groups) g.tag?.remove(); groups = [] }
+    /** every part moved out from the middle, with its name; and back */
+    function takeApart(on: boolean) {
+        pulled = on
+        if (on && !groups.length) {
+            const all = new Box3()
+            for (const s of splits) all.union(s.box)
+            const mid = all.getCenter(new Vector3()), span = all.getSize(new Vector3()).length(), root = new Object3D()
+            root.position.copy(path ? shift : new Vector3())
+            let same = 0
+            groups = splits.map(s => {
+                const o = batched([s.object], dress), out = s.centre.clone().sub(mid), flat = s.box.max.y - all.min.y < span * 0.03
+                const by = new Vector3(out.x * 0.75, flat ? 0 : (s.centre.y - all.min.y) * 0.8, out.z * 0.75)
+                // (things one behind the other, as a frame and its glass: to the front, one after another)
+                if (out.length() < span * 0.1 && !flat) by.z -= span * 0.22 * same++
+                root.add(o)
+                const g: typeof groups[number] = {o, by, s}
+                if (!s.alike) { const t = document.createElement('button'); t.textContent = s.info.name + (s.info.count > 1 ? ` ×${s.info.count}` : ''); t.onclick = () => void enter(s.info.path); el('labels').append(t); g.tag = t }
+                return g
+            })
+            swap(root)
+            const wide = new Box3()
+            corners = groups.map(g => g.s.box.clone().translate(g.by).translate(root.position))
+            for (const c of corners) wide.union(c)
+            wide.getSize(size)
+            wide.getCenter(centre)
+            reach = Math.max(size.x, size.y, size.z) / 2
+            setLook(look, centre, reach)
+            frame()
+        }
+        pull.to = on ? 1 : 0
+        if (calm()) pull.k = pull.to
+        parts_()
+    }
+    viewer.addEventListener('preFrame', () => {
+        const now = performance.now()
+        for (const x of [...pops]) { const t = (now - x.from) / 520; x.r.set(t); if (t >= 1.13) { x.r.done(); pops.splice(pops.indexOf(x), 1) } viewer.renderManager.resetShadows(); viewer.setDirty() }
+        if (!groups.length) return
+        if (Math.abs(pull.to - pull.k) > 0.001) {
+            pull.k += (pull.to - pull.k) * 0.13
+            viewer.renderManager.resetShadows()
+            viewer.setDirty()
+        } else if (!pull.to) { still(); void (path ? enter(path, false) : show(true)); return }
+        for (const g of groups) { g.o.position.copy(g.by).multiplyScalar(pull.k); g.o.updateMatrixWorld(true) }
+    })
+    viewer.addEventListener('postFrame', () => {
+        const v = new Vector3(), c = viewer.canvas, tags = groups.filter(g => g.tag).map(g => {
+            v.copy(g.s.centre).setY(g.s.box.max.y).add(g.o.position).add(g.o.parent!.position).project(cam as any)
+            return {tag: g.tag!, x: (v.x + 1) / 2 * c.clientWidth, y: (1 - v.y) / 2 * c.clientHeight, w: g.tag!.offsetWidth / 2 + 3}
+        }).sort((a, b) => b.y - a.y)
+        // (from the lowest up, each clear of those under it)
+        for (const [i, a] of tags.entries()) {
+            a.x = Math.min(c.clientWidth - a.w, Math.max(a.w, a.x))
+            for (let k = 0, moved = true; moved && k < tags.length; k++) {
+                moved = false
+                for (const b of tags.slice(0, i)) if (Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < 37) { a.y = b.y - 37; moved = true }
+            }
+            a.tag.style.opacity = String(Math.max(0, pull.k * 1.6 - 0.6))
+            a.tag.style.transform = `translate(${a.x.toFixed(1)}px, ${Math.max(40, a.y).toFixed(1)}px) translate(-50%, -110%)`
+        }
+    })
+    // a tap on the model goes into the part that is there; a mouse over it says its name
+    const ray = new Raycaster(), under = (x: number, y: number): Split | null => {
+        if (!splits.length || sketch) return null
+        const r = viewer.canvas.getBoundingClientRect()
+        ray.setFromCamera(new Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), cam as any)
+        const from = ray.ray.origin.clone()
+        let best: Split | null = null, near = Infinity
+        for (const [i, s] of splits.entries()) {
+            ray.ray.origin.copy(from).sub(path || groups.length ? groups[i]?.o.parent?.position ?? shift : new Vector3()).sub(groups[i]?.o.position ?? new Vector3())
+            const h = ray.intersectObject(s.object, true)[0]
+            if (h && h.distance < near) { near = h.distance; best = s }
+        }
+        return best
+    }
+    let press = {x: 0, y: 0, t: 0}, hover = 0
+    viewer.canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY, t: performance.now()}; el('tip').hidden = true })
+    viewer.canvas.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8 || performance.now() - press.t > 450 || e.button) return
+        const s = under(e.clientX, e.clientY)
+        if (s) void enter(s.info.path)
+        else if (path && apart?.info.material && !path.includes('@') && !apart.info.parts.length) void enter(path + '@' + apart.info.material)
+    })
+    viewer.canvas.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse' || e.buttons || performance.now() - hover < 60) return
+        hover = performance.now()
+        const s = under(e.clientX, e.clientY), tip = el('tip')
+        tip.hidden = !s
+        viewer.canvas.style.cursor = s ? 'pointer' : ''
+        if (s) { tip.textContent = s.info.name; tip.style.transform = `translate(${e.offsetX + 14}px, ${e.offsetY + 14}px)` }
+    })
+
+    async function show(again = false) {
         const p = pieces[at], me = ++turn, n = notes.of(p.id)
+        path = ''
+        trail.length = 0
+        if (!again) { apart = null; splits = [] }
+        still()
+        parts_()
         where.value = p.id
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
         facts()
@@ -146,7 +381,7 @@ async function init() {
         rising = null
         site = null
         work.restart()
-        history.replaceState(null, '', '?' + new URLSearchParams({...Object.fromEntries(q), piece: p.id}) + store.tail)
+        address()
         try {
             // while its materials come: the garden, and the building as a sketch in it
             const ready = p.item.load(), lot = stages.for(p.item.w, p.item.d, open(p))
@@ -202,6 +437,8 @@ async function init() {
             aim(sketch || !p.item.full.length ? p.item.sketch : p.item.full)
             setTimeout(() => { if (me === turn) el('busy').classList.add('off') }, show_ ? 900 : 0)
             seen = window.setTimeout(() => { if (me === turn && ledger.look(p.id)) facts() }, 2000)
+            // what it is made of
+            void p.item.apart('/').then(a => { if (me !== turn) return; apart = a; splits = split(a); parts_() }).catch(e => { console.warn('parts:', p.id, e) })
             // the next one ready before it is asked for
             setTimeout(() => { if (me === turn) pieces[(at + 1) % pieces.length].item.load().catch(() => undefined) }, 600)
         } catch (e) {
@@ -213,13 +450,24 @@ async function init() {
         }
         ;(window as any).__review.shown = p.id
     }
-    const go = (d: number) => { clearTimeout(seen); at = (at + d + pieces.length) % pieces.length; void show() }
+    const go = (d: number) => {
+        clearTimeout(seen)
+        // (in a part: the parts beside it)
+        if (path && d) { void beside(d); return }
+        history.pushState(null, '')
+        at = (at + d + pieces.length) % pieces.length
+        void show()
+    }
+    async function beside(d: number) {
+        const up = path.split('@')[0].split('/').slice(0, -1).join('/') || '/', all = (await pieces[at].item.apart(up)).info.parts, i = all.findIndex(x => x.path === path.split('@')[0])
+        void enter(all[(i + d + all.length) % all.length].path)
+    }
 
     // ── files: a thumbnail each, tapped to save it, its corner to take it off
     const thumbs = new Map<string, string>()
     function files() {
-        const p = pieces[at], list = el('files')
-        list.replaceChildren(...(notes.of(p.id).files ?? []).map(a => {
+        const id = key(), files_ = el('files')
+        files_.replaceChildren(...(notes.of(id).files ?? []).map(a => {
             const d = document.createElement('div'), b = document.createElement('button'), x = document.createElement('button'), s = document.createElement('span')
             b.className = 'thumb'
             b.setAttribute('aria-label', 'Save ' + a.name)
@@ -230,7 +478,7 @@ async function init() {
             x.className = 'x'
             x.textContent = '×'
             x.setAttribute('aria-label', 'Remove ' + a.name)
-            x.onclick = () => { if (confirm(`Remove ${a.name}?`)) void run(x, async() => { await notes.remove(p.id, a as Attached); files() }) }
+            x.onclick = () => { if (confirm(`Remove ${a.name}?`)) void run(x, async() => { await notes.remove(id, a as Attached); files() }) }
             s.textContent = a.name
             d.append(b, x, s)
             return d
@@ -256,28 +504,28 @@ async function init() {
     el('next').onclick = () => go(1)
     where.onchange = () => { at = pieces.findIndex(p => p.id === where.value); go(0) }
     el('look').onclick = () => { look = !look; el('look').setAttribute('aria-pressed', String(look)); el('look').textContent = look ? 'New look' : 'Old look'; setLook(look, centre, reach) }
-    el('sketch').onclick = () => { sketch = !sketch; el('sketch').setAttribute('aria-pressed', String(sketch)); void show() }
-    el('finished').onclick = () => { const p = pieces[at]; notes.set(p.id, {finished: !finished(p)}); facts() }
+    el('sketch').onclick = () => { sketch = !sketch; aimed = ''; el('sketch').setAttribute('aria-pressed', String(sketch)); void show() }
+    el('finished').onclick = () => { const p = pieces[at]; notes.set(key(), {finished: path ? !notes.of(key()).finished : !finished(p)}); facts() }
     const text = el<HTMLTextAreaElement>('text')
-    text.oninput = () => notes.set(pieces[at].id, {text: text.value})
+    text.oninput = () => notes.set(key(), {text: text.value})
     text.onblur = () => { facts(); void notes.flush() }
     el('upload').onclick = () => { if (notes.shared) el('file').click(); else status('Open your own link to add files.') }
     el<HTMLInputElement>('file').onchange = e => {
-        const input = e.target as HTMLInputElement, list = [...input.files ?? []], p = pieces[at]
+        const input = e.target as HTMLInputElement, list = [...input.files ?? []], id = key()
         input.value = ''
-        void run(el('upload'), async() => { for (const f of list) { await notes.attach(p.id, f); if (pieces[at] === p) files() } })
+        void run(el('upload'), async() => { for (const f of list) { await notes.attach(id, f); if (key() === id) files() } })
     }
     const menu = el('menu')
-    el('download').onclick = e => { e.stopPropagation(); el('model').disabled = !pieces[at].item.full.length || sketch; menu.hidden = !menu.hidden }
+    el('download').onclick = e => { e.stopPropagation(); el('model').disabled = !(path ? apart : pieces[at].item.full.length) || sketch || path.includes('@'); menu.hidden = !menu.hidden }
     document.addEventListener('click', () => { menu.hidden = true })
-    const name = () => 'gablecrown-' + pieces[at].id.replace('/', '-')
+    const name = () => 'gablecrown-' + key().replace(/[^a-z0-9]+/gi, '-')
     el('picture').onclick = () => run(el('download'), async() => {
         const url = await viewer.getScreenshotDataUrl({mimeType: 'image/png'})
         await save(new File([await (await fetch(url!)).blob()], name() + '.png', {type: 'image/png'}))
     })
     el('model').onclick = () => run(el('download'), async() => {
         status('Making the model…')
-        const blob = await viewer.export(plainModel(pieces[at].item.full) as any, {exportExt: 'glb', maxTextureSize: 1024} as any)
+        const blob = await viewer.export(plainModel(path && apart ? [apart.object] : pieces[at].item.full) as any, {exportExt: 'glb', maxTextureSize: 1024} as any)
         if (!blob) throw new Error('The model could not be made.')
         status(`Model: ${(blob.size / 1e6).toFixed(1)} MB`)
         await save(new File([blob], name() + '.glb', {type: 'model/gltf-binary'}))
@@ -285,8 +533,10 @@ async function init() {
     addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, select')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1) })
     new ResizeObserver(() => { if (shown) frame() }).observe(el('stage'))
 
-    ;(window as any).__review = {viewer, pieces: pieces.map(p => p.id), go, notes, shown: '', get progress() { return viewer.renderManager.frameCount }}
+    ;(window as any).__review = {viewer, pieces: pieces.map(p => p.id), apart: (id: string, at_ = '/') => pieces.find(p => p.id === id)!.item.apart(at_), split, go, notes, shown: '', get progress() { return viewer.renderManager.frameCount }}
+    const first = q.get('part')
     await show()
+    if (first) await enter(first, false)
 }
 
 _testStart()

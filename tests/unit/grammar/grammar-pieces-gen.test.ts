@@ -434,8 +434,15 @@ describe('the cottage', () => {
         const data = parseGrammarRegistry(readGrammar('cottage').registry)
         const urls = new Set([...Object.values(data.materials!).flatMap(m => 'url' in m ? [m.url] : []),
             ...Object.values(data.pieces!).flatMap(p => 'url' in p ? [p.url as string] : [])])
-        expect(imported.length).toBe(urls.size)
-        expect(new Set(imported)).toEqual(urls)
+        // (what is on the model, and only that: not the hay of a stack it does not have, nor the cobbles its paving stones replace)
+        const on = new Set<string>()
+        o.traverse(c => { const m = (c as any).material; if (m) on.add(m.name); for (const id of c.userData.meshIds ?? []) on.add(id) })
+        const needed = new Set(Object.entries({...data.materials!, ...data.pieces!}).flatMap(([id, x]) => 'url' in x && on.has(id) ? [x.url as string] : []))
+        expect(imported.length).toBe(new Set(imported).size)
+        expect(new Set(imported)).toEqual(needed)
+        expect(on.has('Hay')).toBe(false)
+        expect(on.has('Cobbles')).toBe(false)
+        expect(needed.size).toBe(urls.size - 2)
         expect(result.extras!.materials.Timber).toBe('poly-haven/rough_wood')
         expect(result.extras!.pieces.Tree).toBe('treegen/post-oak-young')
         expect(result.extras!.pieces.Thatch).toBe('gen:thatch')
@@ -489,7 +496,7 @@ describe('the cottage', () => {
         expect(size.z).toBeCloseTo(3.55, 1)
         // built again with more wear: the files are not loaded again, the materials are the same
         await plugin.regenerate(o, {params: {Wear: 0.8}})
-        expect(imported.length).toBe(urls.size)
+        expect(imported.length).toBe(needed.size)
         const again: Object3D[] = []
         o.traverse(c => {
             if ((c.userData as ShapeObjectData).meshIds?.includes('Timber')) again.push(c)

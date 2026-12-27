@@ -31,7 +31,7 @@ import {applyFootprintRoof, footprintRoofRun} from './roof-footprint.js'
 import {footprintIsRectangle, footprintScope, type Scope, scopeFootprintLocal, scopeNew, scopeValidate} from './scope.js'
 import {
     clampF64, evalIn, MAX_DEPTH, MAX_QUEUE, MAX_SCATTER_POINTS, MAX_SPLIT_CHILDREN, MAX_TERMINALS, maxF64, minF64,
-    selectVariant, type WorkItem, WorkQueue,
+    selectVariant, type Trace, type WorkItem, WorkQueue,
 } from './work.js'
 
 /** A registered rule: its declared parameter names and its variants. */
@@ -75,6 +75,8 @@ export class Interpreter {
     max_depth = MAX_DEPTH
     /** The most terminals of one derivation; past it, `CapacityOverflow`. Default 100 000 */
     max_terminals = MAX_TERMINALS
+    /** Set to a list, `derive` puts in it where each terminal came from (the model's terminals, in order): parts.ts */
+    traces: Trace[] | null = null
     /** The seed of the stochastic choices (a u64): each `derive` starts its streams from it. Default 0 */
     seed: bigint | number = 0
 
@@ -205,12 +207,21 @@ export class Interpreter {
         queue.pushBack({
             scope: rootScope, rule: rootRule, args: [], depth: 0, taper: 0, face_profile_override: null, material: null,
             split_i: 0, split_n: 1, rng_state: splitmix64(seed), label: null,
+            ...this.traces ? {trace: {rule: rootRule, scope: rootScope, up: null}} : {},
         })
+        // what a shape made: its terminals and the shapes it queued come from it
+        const traced = (item: WorkItem) => {
+            if (!this.traces) return
+            while (this.traces.length < model.terminals.length) this.traces.push(item.trace!)
+            for (const q of queue.since(mark)) q.trace = {rule: q.rule, scope: q.scope, up: item.trace!}
+        }
+        let mark = 0
         for (let item = queue.popFront(); item; item = queue.popFront()) {
             if (queue.length > MAX_QUEUE) throw new ShapeError('CapacityOverflow')
             if (item.depth > this.max_depth) throw new ShapeError('DepthLimitExceeded', this.max_depth)
             // `NIL`, the reserved vanish rule: the shape is dropped without a terminal
             if (item.rule === 'NIL') continue
+            mark = queue.mark
             // One stream per shape: the variant choice and every rand() of the body, in body order
             const itemRng = Pcg64.seedFromU64(item.rng_state)
             const def = this._rules.get(item.rule)
@@ -219,6 +230,7 @@ export class Interpreter {
                 if (model.terminals.length >= this.max_terminals) throw new ShapeError('CapacityOverflow')
                 const profile = item.face_profile_override ?? taperProfile(item.scope, item.taper)
                 model.terminals.push(makeTerminal(item.scope, item.rule, profile, item.material, item.label))
+                traced(item)
                 continue
             }
             // The call arguments bind to the callee's parameters
@@ -228,6 +240,7 @@ export class Interpreter {
             const params: [string, number][] = def.params.map((p, i) => [p, item!.args[i]])
             const ops = selectVariant(def.variants, item.scope, item.split_i, item.split_n, item.depth, params, globals, itemRng)
             this._applyOps(item, ops, params, seed, globals, itemRng, queue, model)
+            traced(item)
         }
         return model
     }

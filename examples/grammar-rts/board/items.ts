@@ -1,7 +1,7 @@
 import * as T from 'threepipe'
 import {
     BatchedMesh, BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, IcosahedronGeometry, type InstancedMesh, type Material, Matrix4, type Mesh, Object3D,
-    SphereGeometry, type ThreeViewer,
+    RuntimeGeneratorPlugin, SphereGeometry, type ThreeViewer,
 } from 'threepipe'
 import {AGES, BUILDINGS, type BuildingType, lotOf, TEAM_COLOURS} from '../sim/defs.js'
 import {GardenPlants, meadowMaterials} from '../keyart/meadow.js'
@@ -12,6 +12,7 @@ import {modelParts} from '../view/instances.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {HORSE} from '../view/units.js'
 import {dress} from './dress.js'
+import {type Apart, byMaterial, materialWords} from './parts.js'
 import {cottage, GARDEN, gardenPiece, LOT} from './garden.js'
 
 // Everything the game draws, as the board's groups of items: each item has what it is as made (`full`) and what stands
@@ -36,10 +37,15 @@ export interface Item {
     load: () => Promise<void>
     /** a sketch of it at once, before its files are there */
     quick: () => Promise<Object3D> | Object3D
+    /** what it is made of, or what a part of it is (parts.ts); `/` the whole */
+    apart: (path: string) => Promise<Apart>
+    /** other pieces that it is put together from (their ids) */
+    madeOf?: string[]
 }
 function item(name: string, w: number, d: number, h: number, make: (i: Item) => Promise<void> | void, quick: Item['quick'], place?: Item['place']): Item {
     let made: Promise<void> | undefined
-    const i: Item = {name, w, d, h, final: false, full: [], sketch: [], place, quick, load: () => made ??= Promise.resolve(make(i)).catch(e => { made = undefined; throw e })}
+    const i: Item = {name, w, d, h, final: false, full: [], sketch: [], place, quick, load: () => made ??= Promise.resolve(make(i)).catch(e => { made = undefined; throw e }),
+        apart: async() => { await i.load(); return byMaterial(i.full, name, materialWords) }}
     return i
 }
 export interface Group {section: string, name: string, items: Item[]}
@@ -84,6 +90,7 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
             }
             m.updateMatrix()
             out.applyMatrix4(m.matrix)
+            Object.assign(out.userData, {terminals: m.userData.terminals, meshIds: m.userData.meshIds})
             m.parent!.add(out)
             m.removeFromParent()
         }
@@ -99,6 +106,11 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         const auto = await load('auto'), final = auto.userData.generator?.extras?.show === 'full' || !isSketch(auto)
         return final ? {final, full: bushes(auto), sketch: await load('sketch')} : {final, full: bushes(await load('full')), sketch: auto}
     }
+    const apartOf = async(type: string, params: Record<string, number | string>, seed: number, path: string): Promise<Apart> => {
+        const o = (await viewer.import(GENERATORS + 'model-grammar-rts-' + type + '.js', {fileExtension: 'tpgen', params: {...params, part: path}, seed} as any)) as unknown as Object3D
+        return {info: generators.resultOf(o as any)!.extras!.part, object: bushes(o)}
+    }
+    const generators = viewer.getPlugin(RuntimeGeneratorPlugin)!
     const sketchOf = async(type: string, params: Record<string, number | string>, seed: number) =>
         (await viewer.import(GENERATORS + 'model-grammar-rts-' + type + '.js', {fileExtension: 'tpgen', params: {...params, show: 'sketch'}, seed} as any)) as unknown as Object3D
     for (const [section, types] of SECTIONS) for (const type of types) {
@@ -109,10 +121,12 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         for (const [name, extra, ages] of rows) {
             const items: Item[] = []
             const add = (label: string, params: Record<string, number>, seed: number) => {
-                items.push(item(label, w, d, 0, async x => {
+                const i = item(label, w, d, 0, async x => {
                     const b = await build(grammar, {...base, ...extra, ...params}, seed)
                     Object.assign(x, {final: b.final, full: [b.full], sketch: [b.sketch]})
-                }, () => sketchOf(grammar, {...base, ...extra, ...params}, seed)))
+                }, () => sketchOf(grammar, {...base, ...extra, ...params}, seed))
+                i.apart = path => apartOf(grammar, {...base, ...extra, ...params}, seed, path)
+                items.push(i)
             }
             if (type === 'farm') for (const [label, Growth] of [['Tilled', 0], ['Growing', 0.4], ['Ripening', 0.8], ['Ripe', 1]] as const) add(label, {Age: 1, Growth}, 5)
             else if (type === 'wall') {
@@ -142,6 +156,7 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         i.full = [await cottage()]
         i.sketch = [await sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3)]
     }, () => sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3))]})
+    groups[0].items[0].madeOf = ['kit-house/hearth', ...GARDEN.map(([name]) => 'garden-things/' + name.toLowerCase().replace(/ /g, '-'))]
     groups.push({section: 'Nature', name: 'Garden things', items: GARDEN.map(([name, cut, w, d, h]) => {
         const stand = () => solid([[new BoxGeometry(w * 0.7, h, d * 0.6), 0, h / 2, 0]])
         return item(name, w, d, h, async i => { i.full = [await gardenPiece(name, cut)]; i.sketch = [stand()] }, stand)
@@ -150,7 +165,10 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
     // ── siege engines
     for (const [name, g] of [['Gatebreaker', 'ram'], ['Stonecaster', 'caster']]) {
         const items: Item[] = []
-        for (const a of [2, 3]) items.push(item(AGES[a].short, 5, 6, 0, async i => { const b = await build(g, {Age: a, Wear: 0.1}, 3); Object.assign(i, {final: b.final, full: [b.full], sketch: [b.sketch]}) }, () => sketchOf(g, {Age: a, Wear: 0.1}, 3)))
+        for (const a of [2, 3]) {
+            items.push(item(AGES[a].short, 5, 6, 0, async i => { const b = await build(g, {Age: a, Wear: 0.1}, 3); Object.assign(i, {final: b.final, full: [b.full], sketch: [b.sketch]}) }, () => sketchOf(g, {Age: a, Wear: 0.1}, 3)))
+            items.at(-1)!.apart = path => apartOf(g, {Age: a, Wear: 0.1}, 3, path)
+        }
         groups.push({section: 'Army', name, items})
     }
 

@@ -30,6 +30,9 @@ export class Stages {
         return m
     }
 
+    /** the stone of a table for small parts */
+    stone() { return this._mat('Table', {color: '#ded6de'}, {kind: KIND.paving, clean: '#cfc8d2'}) }
+
     /** the garden round a lot of w × d metres (its front at -z), or round something that stands in the grass (`open`); the same one while the lot's size is much the same */
     async for(w: number, d: number, open: boolean): Promise<{root: Object3D}> {
         // (lots in steps of two metres)

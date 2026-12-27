@@ -54,7 +54,7 @@ export const {generator, generate} = grammarModule(${JSON.stringify(text)}, ${JS
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const lib = await import(pathToFileURL(join(dist, 'lib/grammar/index.js')).href)
     const {grammarStages} = await import(pathToFileURL(join(dist, 'model-grammar.js')).href)
-    const names = grammarNames()
+    const names = grammarNames(), pieces = {}, materials = {}
     for (const name of names) {
         const {text, registry} = readGrammar(name)
         try {
@@ -64,7 +64,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
             throw new Error(`generators/grammars/${name}: ${e.message}`)
         }
         writeFileSync(join(dist, `model-grammar-${name}.js`), grammarModuleSource(name, text, registry))
+        // what is made with what: a piece's (its mesh id's) shape and a material, and the grammars that use them
+        const used = new Set([...text.matchAll(/"([A-Za-z][A-Za-z0-9_]*)"/g)].map(m => m[1]))
+        for (const [id, p] of Object.entries(registry.pieces ?? {})) if (used.has(id)) (pieces[id] ??= {shape: p.gen ?? 'model', in: []}).in.push(name)
+        for (const id of Object.keys(registry.materials ?? {})) if (used.has(id)) (materials[id] ??= {in: []}).in.push(name)
     }
     writeFileSync(join(dist, 'grammars.json'), JSON.stringify(names.map(n => 'model-grammar-' + n), null, 1) + '\n')
+    writeFileSync(join(dist, 'grammar-parts.json'), JSON.stringify({pieces, materials}, null, 1) + '\n')
     console.log(`${names.length} grammar modules in generators/dist: ${names.join(', ')}`)
 }

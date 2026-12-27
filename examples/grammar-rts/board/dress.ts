@@ -19,6 +19,9 @@ const RULES: [RegExp, Surface][] = [
     [/^(Gourds|Apples)/, {kind: KIND.painted, accent: '#ff9b3d'}], [/^(Copper|Bronze|Gold)/, painted('#e0a95e')], [/^Water/, painted('#5fb3c8')], [/^(Figures|Crowd)/, {kind: KIND.figure}],
 ]
 
+/** A material's colour in the look, by its name (undefined: its own) */
+export const lookColour = (name: string): string | undefined => { const s = RULES.find(([r]) => r.test(name))?.[1]; return s?.clean ?? s?.accent }
+
 /** The look on a material, by its name */
 export function dress(m: unknown) {
     const x = m as IMaterial

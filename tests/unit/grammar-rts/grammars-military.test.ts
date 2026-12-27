@@ -83,7 +83,7 @@ describe('the contract', () => {
         const {text, registry} = read(name)
         const {generator} = grammarModule(text, registry, {name})
         const p = generator.params
-        expect(Object.keys(p)).toEqual(['Age', 'Level', 'Wear', 'Wealth', 'Culture', 'Stone', 'Grass', 'width', 'depth', 'footprint', 'show'])
+        expect(Object.keys(p)).toEqual(['Age', 'Level', 'Wear', 'Wealth', 'Culture', 'Stone', 'Grass', 'width', 'depth', 'footprint', 'show', 'part'])
         expect(p.Age).toMatchObject({default: 0, min: 0, max: 3, step: 1})
         expect(p.Level).toMatchObject({default: 0, min: 0, max: 2, step: 1})
         expect(p.Wear).toMatchObject({default: 0.2, min: 0, max: 1, step: 0.05})
