@@ -29,9 +29,12 @@ Pages are at `https://threepipe.org/examples/<name>/` (the released version) and
 
 ## Read more
 
-- Guide: https://threepipe.org/guide/getting-started.html
-- A plugin: `https://threepipe.org/plugin/<PluginName>.html`; a package: `https://threepipe.org/package/<name>.html`
+- All the docs in one file: https://threepipe.org/llms-full.txt, and the index: https://threepipe.org/llms.txt
+- Guide: https://threepipe.org/guide/getting-started.md
+- A plugin: `https://threepipe.org/plugin/<PluginName>.md`; a package: `https://threepipe.org/package/<name>.md` (`.html`
+  for the page)
 - API reference: https://threepipe.org/docs/
+- In the npm package, an Agent Skill: `node_modules/threepipe/skills/threepipe/SKILL.md`
 
 ## What you can do
 

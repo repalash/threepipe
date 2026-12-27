@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Docs for AI agents: threepipe.org serves `llms.txt` (an index of the docs, with how to use threepipe), `llms-full.txt` (all the docs in one file) and each page as Markdown at its URL with `.md`, made from the docs on every build (`vitepress-plugin-llms`). They replace the short hand-written `llms.txt`; the `llms.txt` of the examples links them
+- An Agent Skill in the npm package, `skills/threepipe/SKILL.md` (https://agentskills.io/): how to start, the rules (three.js from `threepipe`, features as plugins, the extended materials) and where to read more. The README says how to load it in Claude Code
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

@@ -45,6 +45,11 @@ View and edit the source code by pressing the code button on the top left of the
 
 ![Threepipe Examples SSAO With Editor](website/public/images/examples-ssao-edit.webp)
 
+## For AI agents
+
+- The docs for LLMs: [llms.txt](https://threepipe.org/llms.txt) (an index) and [llms-full.txt](https://threepipe.org/llms-full.txt) (all the docs in one file). Each page is also served as Markdown: its URL with `.md`, like https://threepipe.org/guide/getting-started.md.
+- The npm package has an [Agent Skill](https://agentskills.io/): `node_modules/threepipe/skills/threepipe/SKILL.md`. To have Claude Code load it in a project, link it into the project's skills: `mkdir -p .claude/skills && ln -s ../../node_modules/threepipe/skills/threepipe .claude/skills/threepipe`.
+
 ## Develop locally
 
 To work on threepipe itself (the core, the plugins or the examples), with Node.js 20.19+ or 22.12+ (vite 8):

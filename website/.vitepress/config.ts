@@ -1,4 +1,5 @@
 import {defineConfig} from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
@@ -6,6 +7,34 @@ export default defineConfig({
   description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
+  },
+  vite: {
+    // llms.txt, llms-full.txt and a Markdown copy of each page, for agents
+    plugins: [llmstxt({
+      domain: 'https://threepipe.org',
+      customLLMsTxtTemplate: `# threepipe
+
+> A 3D web framework built on three.js: load a model, add plugins, render. Rendering, materials, post-processing,
+> importers and exporters, UI and editors come as plugins.
+
+## Use threepipe
+
+- \`npm install threepipe\`, or start a project with \`npm create threepipe@latest\`.
+- Import three.js classes from \`threepipe\`: it bundles its own three.js (the fork \`three-modded\`). With an import map,
+  map \`three\` to threepipe too.
+- Use threepipe's viewer, plugins and classes (\`ThreeViewer\`, \`PhysicalMaterial\`, the plugins below) instead of
+  writing the same feature again in plain three.js.
+
+## For agents
+
+- All of these docs in one file: https://threepipe.org/llms-full.txt
+- The examples and how to get their source: https://threepipe.org/examples/llms.txt
+- API reference: https://threepipe.org/docs/
+- In the npm package, an Agent Skill: \`node_modules/threepipe/skills/threepipe/SKILL.md\`
+
+{toc}
+`,
+    })],
   },
   themeConfig: {
     logo: {src: '/logo-filled.png', height: '80px', style: {height: '40px', marginRight: '4px'}},
