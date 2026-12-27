@@ -60,7 +60,8 @@ async function init() {
     // ── laid out: a section a band, its groups in rows of up to about 95 m, from the front (-z) back; +x is left
     interface Placed {item: Item, group: Group, id: string, code: string, x: number, z: number, h: number, tag: HTMLElement}
     const placed: Placed[] = [], heads: {x: number, y: number, z: number, tag: HTMLElement}[] = [], names: typeof heads = [], sections = new Map<string, Box3>()
-    const order = ['People', 'Homes', 'Work', 'Town', 'Army', 'Defence', 'Nature', 'Kit'], tags = el('tags')
+    // (the low before the tall: nothing hides what is behind it)
+    const order = ['People', 'Nature', 'Homes', 'Work', 'Army', 'Town', 'Kit', 'Defence'], tags = el('tags')
     const tag = (cls: string, text: string) => { const t = document.createElement('div'); t.className = cls; t.textContent = text; tags.append(t); return t }
     const WIDE = 122, box = new Box3(), v = new Vector3()
     let z = 0, number = 0
@@ -117,14 +118,14 @@ async function init() {
     cam.near = 1
     cam.far = 900
     cam.fov = 26
-    const fit = (b: Box3) => {
+    const fit = (b: Box3, pitch = 38 * Math.PI / 180) => {
         const s = b.getSize(new Vector3()), aspect = innerWidth / innerHeight, t = Math.tan(26 * Math.PI / 360)
         b.getCenter(target).setY(1)
         // a tall screen shows a section's left part close, not all of it far away
         // (the buttons cover the bottom: the section stands above them)
         const across = aspect < 1 ? Math.min(s.x, 26) : s.x
         if (across < s.x) target.x = b.max.x - across / 2
-        const dist = Math.max(across / (2 * t * aspect) * 1.08, (s.z * 0.75 + s.y) / (2 * t) * 1.15, 18), pitch = 38 * Math.PI / 180, yaw = 0.18
+        const dist = Math.max(across / (2 * t * aspect) * 1.08, (s.z * 0.75 + s.y) / (2 * t) * 1.15, 18), yaw = 0.18
         target.z -= dist * 0.06
         cam.target.copy(target)
         cam.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z - Math.cos(yaw) * Math.cos(pitch) * dist)
@@ -180,7 +181,7 @@ async function init() {
     // the piece you have looked at least (then the least worked on), close up
     const next = () => {
         const p = [...placed].sort((a, b) => { const x = ledger.of(a.id), y = ledger.of(b.id); return x.you - y.you || x.passes - y.passes || x.agents - y.agents })[0]
-        fit(new Box3(new Vector3(p.x - p.item.w / 2, 0, p.z - p.item.d / 2), new Vector3(p.x + p.item.w / 2, p.h, p.z + p.item.d / 2)))
+        fit(new Box3(new Vector3(p.x - p.item.w / 2, 0, p.z - p.item.d / 2), new Vector3(p.x + p.item.w / 2, p.h, p.z + p.item.d / 2)), 0.9)
         look(p)
         showCard(p)
     }
