@@ -6,9 +6,9 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, TICKS, TIME, VISITORS, What} from './data.js'
+import {Amounts, ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, TICKS, TIME, VISITORS, What} from './data.js'
 import {
-    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, hourOf, Job, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, priceOf, room, rowFor, trade, trait, use, Visitor,
+    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, hourOf, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, priceOf, room, rowFor, trade, trait, use, Visitor,
     Work, work, You,
 } from './engine.js'
 import {
@@ -44,8 +44,12 @@ export function canMove(g: Game, id: 'fetch' | 'stock'): boolean {
     const {what, from, to} = FLOWS[id] as Move
     return find(g, from, what) >= 0 && room(g, to) >= 0
 }
-/** There is a television or half a computer to go on with */
-export const canMake = (g: Game) => count(g.places.garage, 'computerParts') > 0 || !!g.bench.work || !!g.bench.ready || !!g.you.holds
+/** What your bench is for */
+const MAKES: MakeId = 'build'
+/** The next thing the bench needs that is in the garage */
+const toBench = (g: Game) => (Object.keys(missing(g.bench.lies, MAKES)) as What[]).find(k => find(g, 'garage', k) >= 0)
+/** All that is needed is in the garage or on the bench, or there is something to go on with */
+export const canMake = (g: Game) => !!g.bench.work || !!g.bench.ready || !!g.you.holds || Object.entries(missing(g.bench.lies, MAKES)).every(([k, n]) => count(g.places.garage, k as What) >= n)
 /** Would buy it, now that they look at it: it is not too much, and they have thought about it */
 export const likes = (n: Npc) => amount(n.has, 'money') >= priceOf('computers') && n.visits + 1 >= NPCS[n.id].sure
 /** There is room for a meal in them. Partly wasted if they are nearly full */
@@ -54,14 +58,14 @@ export const wantsMeal = (p: Person) => p.is.energy <= ROOM
 
 export function createGame(seed = 1): Game {
     return {
-        seed, tick: 0, places: newPlaces(), bench: {}, net: {}, sales: [], events: [], visitors: [],
+        seed, tick: 0, places: newPlaces(), bench: {lies: {}}, net: {}, sales: [], events: [], visitors: [],
         you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, to: 0, asleep: false},
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
             if (up && life.wakes < START) p.is.energy = Math.min(100, p.is.energy + MEAL)
             return {
-                ...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, work: {flow: o.craft, step: 0, done: 0}, outings: 0, spot: -1,
+                ...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, outings: 0, spot: -1,
                 seen: false, visits: 0, to: -1, shopped: false,
             }
         }),
@@ -149,24 +153,28 @@ const BELONGS: Partial<Record<What, (g: Game, u: You) => boolean>> = {
         return true
     },
     // where the stand will be
-    buildingParts(g, u) {
+    materials(g, u) {
         const s = g.stand!
         if (!isAt(g, u, atSite(s))) return false
         face(u, s.x, s.y)
         if (!took(u)) return false
-        s.work = begin(g, u, 'stand')
+        const planks: Amounts = {}
+        lay(u, planks)
+        s.work = begin(g, planks, 'stand')
         // from now on one walks around it
         for (const p of [u, ...g.npcs, ...g.visitors]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
         g.events.push('laid')
         return true
     },
-    // on the bench, or to the others at the back wall
-    computerParts(g, u) {
-        if (u.job === 'fetch' || g.bench.work || g.bench.ready) return put(g, u, 'garage')
+    // on the bench if the work there needs it, or else to the others at the back wall. The work begins when all is there
+    goods(g, u) {
+        const b = g.bench, needed = Object.keys(missing(b.lies, MAKES)).some(k => isA(u.holds!.what, k as What))
+        if (u.job === 'fetch' || b.work || b.ready || !needed) return put(g, u, 'garage')
         if (!isAt(g, u, AT_BENCH)) return false
         face(u, u.x, u.y + 1)
         if (!took(u)) return false
-        g.bench.work = begin(g, u, 'build')
+        lay(u, b.lies)
+        b.work = begin(g, b.lies, MAKES)
         g.events.push('laid')
         return true
     },
@@ -199,13 +207,16 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             if (held) {
                 // the finished one is out: done
                 if (unload(g, u) && isA(held, 'computers')) u.job = undefined
-            } else if (!b.work && !b.ready) take(g, u, 'garage', 'computerParts')
-            else if (isAt(g, u, AT_BENCH)) {
+            } else if (!b.work && !b.ready) {
+                const what = toBench(g)
+                if (what) take(g, u, 'garage', what)
+                else u.job = undefined
+            } else if (isAt(g, u, AT_BENCH)) {
                 face(u, u.x, u.y + 1)
                 if (b.work) {
                     if (!works(g, u, b.work)) return
+                    b.ready = Object.keys((FLOWS[MAKES] as Make).gives)[0] as ResourceId
                     b.work = undefined
-                    b.ready = 'computer'
                 } else if (took(u)) {
                     u.holds = {what: b.ready!, n: 1}
                     b.ready = undefined
@@ -221,7 +232,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             const s = g.stand!
             if (s.open) u.job = 'stock'
             else if (u.holds) unload(g, u)
-            else if (!s.work) take(g, u, 'woodpile', 'buildingParts')
+            else if (!s.work) take(g, u, 'woodpile', 'materials')
             else if (isAt(g, u, atSite(s))) {
                 face(u, s.x, s.y)
                 if (!works(g, u, s.work)) return
@@ -447,10 +458,17 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
             return next(n, 'strolls')
         }
         n.wait++
-        const {most, gives} = FLOWS[NPCS[n.id].craft as MakeId] as Make
+        const {craft} = NPCS[n.id], {most, gives} = FLOWS[craft] as Make
         // a piece now and then, while there is room beside the table
         if (isResting(life, hour) || packs(n, waresOf(n)) >= most!) return
-        if (work(g, n, n.work) === 'made') add(n.has, gives)
+        n.work ??= begin(g, n.has, craft)
+        if (!n.work) {
+            // something for it is missing: they get it from whoever makes it
+            if (n.wait % TICKS === 0) (Object.keys(missing(n.has, craft)) as What[]).some(k => goShopping(g, n, k))
+        } else if (work(g, n, n.work) === 'made') {
+            add(n.has, gives)
+            n.work = undefined
+        }
     },
     strolls(g, n) {
         const out = isOut(lifeOf(n), hourOf(g)), s = g.stand

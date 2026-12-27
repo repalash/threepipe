@@ -40,7 +40,7 @@ describe('Age of Internet: you and a garage', () => {
     it('one television becomes one computer, by your hands, and stands outside', () => {
         const g = createGame(), events = run(g, o => computers(o) === 1, make)
         expect(events).toEqual(['took', 'laid', ...FLOWS.build.steps.slice(1).map(() => 'step'), 'made', 'took', 'put'])
-        expect([tvs(g), g.bench, g.you.holds, g.you.job]).toEqual([TV_SPOTS.length - 1, {}, undefined, undefined])
+        expect([tvs(g), g.bench, g.you.holds, g.you.job]).toEqual([TV_SPOTS.length - 1, {lies: {}}, undefined, undefined])
         expect(isInside(g.you)).toBe(false)
         // long enough to watch, short enough not to wait
         expect(g.tick / TICKS).toBeGreaterThan(12)

@@ -5,8 +5,8 @@ import {isA, kinds, things, trait} from '../../examples/_age-of-internet/engine'
 describe('Age of Internet: the tables', () => {
     it('resources are in a tree of types, and a thing is one of every type above it', () => {
         expect(kinds('book')).toEqual(['book', 'crafts', 'goods'])
-        expect(kinds('tv')).toEqual(['tv', 'computerParts', 'parts'])
-        expect([isA('computer', 'goods'), isA('book', 'goods'), isA('apples', 'goods')]).toEqual([true, true, false])
+        expect(kinds('tv')).toEqual(['tv', 'computerParts', 'goods'])
+        expect([isA('computer', 'goods'), isA('book', 'goods'), isA('tv', 'goods'), isA('apples', 'goods')]).toEqual([true, true, true, false])
         expect(things('crafts')).toEqual(['book', 'puzzles', 'map'])
         // no two of the same name, no type that is in itself
         expect(Object.keys(TYPES).filter(k => k in RESOURCES)).toEqual([])
@@ -61,6 +61,35 @@ describe('Age of Internet: adding to the tables', () => {
         expect(sold).toBeGreaterThan(4)
         expect(sim.total(g, 'robot')).toBe(start + g.net.robot)
         expect(g.npcs.some((n: any, i: number) => i !== 2 && n.has.robot > 0)).toBe(true)
+    })
+
+    it('goods are made of other goods: somebody buys what they need from the others, and sells what they make of it', async() => {
+        const sim: any = await load(d => {
+            d.RESOURCES.atlas = {name: 'Atlas', in: 'crafts', one: 'an atlas', price: 29}
+            d.FLOWS.bind = {kind: 'make', does: 'Binds an atlas', takes: {map: 1, book: 1}, gives: {atlas: 1}, steps: [{name: 'atlas', ticks: 300}], most: 4}
+            Object.assign(d.NPCS[2], {craft: 'bind', owns: {cash: 90}})
+        }), g = sim.createGame(3), bought = new Set<string>()
+        minutes(sim, g, 20, () => g.npcs[2].holds && bought.add(g.npcs[2].holds.what))
+        expect([bought.has('map'), bought.has('book')]).toEqual([true, true])
+        // one of each went into every one of them
+        expect(g.net.atlas).toBeGreaterThan(1)
+        for (const k of ['atlas', 'map', 'book']) expect(sim.total(g, k), k).toBe((k === 'atlas' ? 0 : 1) + (g.net[k] ?? 0))
+    })
+
+    it('your bench too: it waits until all is there, and then the work begins', async() => {
+        const sim: any = await load(d => {
+            d.RESOURCES.keys = {name: 'Keyboard', in: 'computerParts', one: 'a keyboard'}
+            d.FLOWS.build.takes = {tv: 1, keys: 1}
+            d.PLACES.garage.start = {tv: 1, keys: 1}
+        }), g = sim.createGame(1)
+        expect(sim.canMake(g)).toBe(true)
+        sim.step(g, [{type: 'build'}])
+        for (let i = 0; i < 60 * sim.TICKS && !sim.onGrass(g); i++) sim.step(g)
+        expect(sim.onGrass(g)).toBe(1)
+        expect([g.places.garage.filter(Boolean).length, g.net.tv, g.net.keys, g.net.computer]).toEqual([0, -1, -1, 1])
+        // no keyboard, no computer
+        g.places.garage[0] = 'tv'
+        expect(sim.canMake(g)).toBe(false)
     })
 
     it('another food: people eat whatever food they have', async() => {

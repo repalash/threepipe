@@ -4,7 +4,7 @@
  * - a resource: a row in RESOURCES, `in` one of the TYPES. With a `price` people can trade it
  * - a type of resources: a row in TYPES
  * - something about a person that goes up and down (energy; later: tiredness): a row in ATTRIBUTES
- * - something that turns resources into others, uses them up, or carries them: a row in FLOWS
+ * - something that turns goods into others (one, or several together), uses them up, or carries them: a row in FLOWS
  * - a place where things lie: a row in PLACES, and where that is in `map.ts`
  * - a person: a row in NPCS, of a kind in PEOPLE
  *
@@ -38,16 +38,16 @@ export interface Traits {
  * Types of resources, as a tree: each is `in` another one, or at the top. What is said of a type is true for all in it,
  * unless one of them says otherwise. A flow or a rule may ask for a type (any food) as well as for a thing (apples)
  */
-export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'parts' | 'computerParts' | 'buildingParts'
+export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'computerParts' | 'materials'
 export const TYPES: Table<TypeId, Traits & {name: string, in?: TypeId}> = {
     money: {name: 'Money', color: '#ffcf1a'},
     food: {name: 'Food', color: '#c4372a', unit: 'meals', pack: 3, keeps: 3, forNpcs: 4},
+    // everything one can make, use to make something else, or sell when it has a price
     goods: {name: 'Goods', color: '#6a4fa3'},
     computers: {name: 'Computers', in: 'goods', color: '#0b6b6e', price: 40, speeds: 2.5},
     crafts: {name: 'Crafts', in: 'goods', price: 12},
-    parts: {name: 'Parts', color: '#8a5a33'},
-    computerParts: {name: 'Computer parts', in: 'parts'},
-    buildingParts: {name: 'Building parts', in: 'parts', color: '#d3a062'},
+    computerParts: {name: 'Computer parts', in: 'goods', color: '#8a5a33'},
+    materials: {name: 'Building materials', in: 'goods', color: '#d3a062'},
 }
 /** The things themselves: these are what people own, hold and put down */
 export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood'
@@ -59,7 +59,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: TypeId, /*
     puzzles: {name: 'Chess puzzles', in: 'crafts', one: 'chess puzzles', price: 8},
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
     tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
-    wood: {name: 'Wood', in: 'buildingParts', one: 'wood'},
+    wood: {name: 'Wood', in: 'materials', one: 'wood'},
 }
 /** A thing, or any of a type */
 export type What = ResourceId | TypeId
@@ -104,7 +104,7 @@ export const PLACES: Table<PlaceId, Place> = {
 
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Work: takes some things and gives others, step by step. How long it takes depends on who does it */
+/** Work: takes some goods, one or many, and makes others out of them, step by step. How long it takes depends on who does it */
 export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** nobody makes more than so many packs ahead */ most?: number}
 /** Takes some things, and changes attributes */
 export interface Use {kind: 'use', does: string, takes: Needs, adds: Partial<Record<AttributeId, number>>, ticks: number}
@@ -116,7 +116,7 @@ const step = (name: string, seconds: number) => ({name, ticks: Math.round(second
 const craft = (does: string, gives: Amounts, seconds: number, most = 4): Make => ({kind: 'make', does, takes: {}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
     build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)]} as Make,
-    stand: {kind: 'make', does: 'Builds a stand', takes: {buildingParts: 1}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7))} as Make,
+    stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7))} as Make,
     write: craft('Writes a book', {book: 1}, 55),
     puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38),
     draw: craft('Draws a star map', {map: 1}, 62),

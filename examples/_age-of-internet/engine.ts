@@ -43,8 +43,8 @@ export interface Npc extends Person {
     doing: Doing
     /** Ticks into what takes a while on the spot */
     wait: number
-    /** The piece they work on */
-    work: Work
+    /** The piece they work on, once they have all it takes */
+    work?: Work
     /** Where they go in their free time, and what for */
     goal?: Goal
     /** How many times they have gone out for something */
@@ -81,8 +81,8 @@ export interface Game {
     npcs: Npc[]
     visitors: Visitor[]
     places: Record<PlaceId, Spots>
-    /** What is being made on your bench, or lies there finished */
-    bench: {work?: Work, ready?: ResourceId}
+    /** What is being made on your bench, or lies there finished, and what lies there until all is there that the work takes */
+    bench: {work?: Work, ready?: ResourceId, lies: Amounts}
     stand?: Stand
     /** What came into the game since the start, less what went out of it: made and used up, or brought and taken away by visitors */
     net: Amounts
@@ -141,7 +141,11 @@ export const amount = (a: Amounts, what: What) => isThing(what) ? a[what] ?? 0 :
 export const has = (p: Person, needs: Needs) => each(needs).every(([k, n]) => amount(p.has, k) >= n)
 /** Adds to what is there; `times` -1 takes away */
 export function add(to: Amounts, a: Amounts, times = 1) {
-    for (const [k, n] of each(a)) to[k] = (to[k] ?? 0) + n * times
+    for (const [k, n] of each(a)) {
+        to[k] = (to[k] ?? 0) + n * times
+        // none is the same as not there
+        if (!to[k]) delete to[k]
+    }
 }
 /** Takes what is needed out of what is there, and says which things that were */
 export function spend(from: Amounts, needs: Needs): Amounts {
@@ -165,13 +169,15 @@ export const find = (g: Game, place: PlaceId, what: What) => g.places[place].fin
 export function total(g: Game, what: What): number {
     const people: Person[] = [g.you, ...g.npcs, ...g.visitors]
     return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
-        Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + (g.bench.ready && isA(g.bench.ready, what) ? 1 : 0)
+        Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + (g.bench.ready && isA(g.bench.ready, what) ? 1 : 0) + amount(g.bench.lies, what)
 }
-/** From the hands to what they own */
-export function pocket(p: Person) {
-    if (p.holds) add(p.has, {[p.holds.what]: p.holds.n})
+/** From the hands to somewhere */
+export function lay(p: Person, to: Amounts) {
+    if (p.holds) add(to, {[p.holds.what]: p.holds.n})
     p.holds = undefined
 }
+/** From the hands to what they own */
+export const pocket = (p: Person) => lay(p, p.has)
 
 // ── attributes ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -209,10 +215,14 @@ export function workSpeed(p: Person): number {
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const made = (g: Game, a: Amounts, times = 1) => add(g.net, a, times)
-/** Puts what a flow needs into it, from the hands: from now on it is used up */
-export function begin(g: Game, p: Person, flow: MakeId): Work {
-    if (p.holds) made(g, {[p.holds.what]: p.holds.n}, -1)
-    p.holds = undefined
+/** What a flow still needs, beside what is there */
+export function missing(there: Amounts, flow: MakeId): Needs {
+    return Object.fromEntries(each((FLOWS[flow] as Make).takes).map(([k, n]) => [k, n - amount(there, k)]).filter(([, n]) => (n as number) > 0))
+}
+/** Work begins: what it takes is used up from now on. Nothing, if something is still missing */
+export function begin(g: Game, from: Amounts, flow: MakeId): Work | undefined {
+    if (Object.keys(missing(from, flow)).length) return
+    made(g, spend(from, (FLOWS[flow] as Make).takes), -1)
     return {flow, step: 0, done: 0}
 }
 /** A tick of work. `step`: one is done, `made`: all of them. What it gives is counted; where it goes is up to who calls */

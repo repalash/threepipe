@@ -44,8 +44,8 @@ function says(g: Game): string {
     if (u.job === 'stock') return held ? 'You put the computer on the stand.' : 'You get the computer from the grass.'
     if (u.job === 'build') {
         if (held === 'computer') return isOpen(g) ? 'It works! You bring it to your stand.' : 'It works! You carry it outside.'
-        if (held === 'tv') return 'You bring the old TV to your bench.'
-        if (!b.work && !b.ready) return 'You go and get an old TV.'
+        if (held) return `You bring ${held === 'tv' ? 'the old TV' : RESOURCES[held].one} to your bench.`
+        if (!b.work && !b.ready) return `You go and get what you need for ${RESOURCES.computer.one}.`
         if (b.ready) return 'It works!'
         if (!u.busy) return 'You go to your bench.'
         const {step: at} = b.work!
@@ -58,7 +58,7 @@ function says(g: Game): string {
     if (looks) return `${looks.name} looks at what you sell.`
     if (comes) return `${comes.name} was out for a walk, and has seen your stand.`
     if (takes) return `Sold for ${PRICE} cash! ${takes.name} takes the computer home.`
-    if (held) return `You are holding ${held === 'tv' ? 'an old TV' : 'a computer'}. Tap the garage to go on.`
+    if (held) return `You are holding ${RESOURCES[held].one}. Tap the garage to go on.`
     if (b.ready) return 'A finished computer is on your bench. Tap the garage to carry it out.'
     if (b.work) return 'Your computer is not finished. Tap the garage to go on.'
     if (s && !isOpen(g)) return 'Your stand is not finished. Tap it to go on.'

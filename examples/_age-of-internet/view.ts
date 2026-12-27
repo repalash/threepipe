@@ -66,6 +66,7 @@ export class GameView {
     private _ghostMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false})
     private _tvs: Spot[] = []
     private _benchTv!: Mesh
+    private _onBench: Spot[] = []
     private _loose: Mesh[] = []
     private _making!: Computer
     private _yard: Spot[] = []
@@ -226,6 +227,7 @@ export class GameView {
         this._root.add(bench)
         this._mesh(benchGeometry(), bench)
         this._benchTv = this._mesh(tvGeometry(), top)
+        this._onBench = [-0.9, 0, 0.9].map(x => this._spot(top, x, 0, 0, 0.7))
         this._making = this._computer(top)
         // the pieces wait at both ends of the bench until they go in
         this._loose = PIECES.map((p, i) => {
@@ -505,6 +507,9 @@ export class GameView {
         // on the bench: a television that is taken apart, its pieces, and the computer they become
         const {work: w, ready} = g.bench, apart = !!w && w.step === 0, pieces = piecesIn(g)
         this._benchTv.visible = apart
+        // goods that wait there for the others
+        const lies = (Object.entries(g.bench.lies) as [ResourceId, number][]).flatMap(([k, m]) => Array.from({length: m}, () => k))
+        this._onBench.forEach((o, i) => this._put(o, lies[i]))
         // it shakes a little as you take it apart
         this._benchTv.rotation.z = u.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w.done / 28) : 0
         this._loose.forEach((m, i) => m.visible = !!w && !apart && i >= pieces)
