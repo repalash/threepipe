@@ -139,6 +139,21 @@ export class Input {
     }
 
     /** The unit under a screen point (its body's middle within ~22 px), else the building or resource on the tile */
+    /** The selected unit of mine nearest the point on the screen within `r` px (where it is drawn now), if any */
+    pickSelected(cx: number, cy: number, r: number): Unit | undefined {
+        const w = this.world, g = this._game
+        let best: Unit | undefined, bd = r * r
+        for (const id of this.selection) {
+            const u = w.units.get(id)
+            if (!u || u.owner !== g.me || u.inside !== undefined) continue
+            const [x, z] = UnitsView.at(u, 1)
+            const [sx, sy] = this._screenOf(x, heightAt(w.map, x, z) + (UNITS[u.type].cls === 'cavalry' ? 1.6 : 1.0), z)
+            const d = (sx - cx) ** 2 + (sy - cy) ** 2
+            if (d < bd) { bd = d; best = u }
+        }
+        return best
+    }
+
     pick(cx: number, cy: number): Entity | undefined {
         const w = this.world, g = this._game
         let best: Unit | undefined, bd = 26 * 26
@@ -660,10 +675,9 @@ export class Input {
             this._twoTap = null
             // a drag that starts on one of the selected units is a move order (to where it ends), not a pan
             this._orderDrag = null
-            if (!this.placing && !this.boxMode) {
-                const t = this.pick(e.clientX, e.clientY)
-                if (t && t.kind === 'unit' && this.selection.has(t.id) && t.owner === this._game.me) this._orderDrag = {}
-            }
+            // (any selected unit of mine within reach of the finger: the nearest unit of all may be a neighbour, and a
+            // walking one moves under the finger; the phone runs missed drags from a selected Folk this way)
+            if (!this.placing && !this.boxMode && this.pickSelected(e.clientX, e.clientY, 36)) this._orderDrag = {}
             // placing a field, a lot or a wall: one finger draws it (a tap still places the standard one)
             if (this.placing && ['wall', 'farm', 'house'].includes(this.placing.type)) {
                 const p = this.groundAt(e.clientX, e.clientY)

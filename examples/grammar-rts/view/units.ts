@@ -579,7 +579,7 @@ export class UnitsView {
         const F = this._figures!, f = FIGURES[u.type], l = this._lookOf(u)
         const t = this._world.time - u.animAt
         const ride = !!LOOKS[u.type].mount
-        let clip = f.guard, ct = time + u.id * 7.3, mask = l.base | (l.mask & ~l.base)
+        let clip = f.guard, ct = time + u.id * 7.3, mask = l.mask
         if (u.type === 'folk') {
             mask = l.base
             const carrying = u.carryN > 0.5 && u.carry

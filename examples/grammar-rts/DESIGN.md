@@ -86,6 +86,22 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
   close and mid (tools: /tmp/gcs/units-shot.cjs): tmp/units-before (Kenney) vs tmp/units-after2, tmp/units-engines.
 - Tests: tests/unit/grammar-rts/figures.test.ts (budgets, attributes, finite rigid clips, feet on the ground, the fall),
   grammars-engines.test.ts; the palette and module lists know the two engines.
+- **Ground**: lanes and yards wear to the river port's trodden soil (textures/soil.jpg, cut from port-wear.jpg: leaves,
+  twigs, ruts) through the grass, mud (darker, wetter) where most trodden and low in the noise; a building's wear now
+  reaches a ragged margin of up to two tiles round its lot (view/terrain.ts `wear`). Wild flowers in patches on the
+  grass (a card clump in one of three colours, drawn into a canvas atlas: white and yellow, buttercups, violets with
+  poppies) and pebbles over grass, meadow and banks (a jittered twenty-face stone, greys): two more instanced meshes, no
+  shadows (view/meadow.ts). Wind in the trees and berry bushes (meadow.ts TREE_WIND: a bend with the square of the
+  height, one way across the map, by the meadow's clock, so it stops while paused). The farm's furrow ridges are
+  rounded (`post` along Z, 10 sides) instead of chamfered boxes (fewer triangles too).
+- **Yards**: the palette's `Yard` (Poly Haven sparse_grass: worn grass on earth) for the working buildings' Hearth and
+  Kiln yards (Muster Yard, Fletchery, Paddock, Siegeworks, Granary, Market, Watchtower, walls, gates, fields), Sawdust
+  for the Sawpit, Earth for the Quarry Lodge, the Forge and the Hearthhall; the lawn (`Grass`, the study's meadow) only
+  round houses, the Fletchery's lawn patch and the Lantern Spire's green.
+- **Phones**: a drag that starts on a selected unit is a move order when the finger is within 36 px of any selected unit
+  of the player's (input.ts `pickSelected`); before, the nearest unit of all had to be the selected one (a neighbour, or
+  the walking Folk itself moving off the point, made it a pan: the intermittent WebKit miss). tools/mobile.mjs takes
+  the Folk's point again just before its drag.
 
 **Pass 10 (the Homestead is the cottage)** — 2026-12-27
 

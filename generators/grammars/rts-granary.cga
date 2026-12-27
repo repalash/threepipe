@@ -32,7 +32,7 @@ const WallD = 0.36
 Lot        --> Extrude(30) Split(Y) { 0.03: Ground | ~1: Above }
 Ground     --> when(Age >= 3): Mat("Cobbles") I("Ground")
              | when(Age == 2): Mat("Earth") I("Ground")
-             | else: Mat("Grass") I("Ground")
+             | else: Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Site
 // (the granary's depth by age, a part of the lot's)
 Site       --> Split(Z) { ~1: FrontYard | min(scope.z * 0.55, 3.4 + 0.5 * min(Age, 2) + 0.4 * (Age >= 3)): Row | ~0.7: BackYard }

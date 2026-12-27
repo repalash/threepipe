@@ -188,6 +188,8 @@ check(await sel() === 0 && await ev(([id, o]) => JSON.stringify(window.__game.wo
 // a drag from the selected Folk: a move to where it ends
 fq = await selectFolk()
 fid = await ev(() => [...window.__game.input.selection][0])
+// (where the Folk is drawn now: it may have walked on since it was tapped)
+fq = await ev(i => window.__game.screenOf(i), fid)
 await touch([[[fq[0], fq[1]], [fq[0] + 90, fq[1] + 50]]], 10, 0)
 check(await page.waitForFunction(id => window.__game.world.units.get(id)?.order?.kind === 'move', fid, {timeout: 10000}).then(() => true, () => false), 'a drag from the selected Folk sends it where the drag ends')
 fq = await selectFolk()

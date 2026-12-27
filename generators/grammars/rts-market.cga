@@ -34,7 +34,7 @@ Lot        --> Extrude(30) Split(Y) { 0.03: Ground | ~1: Above }
 Ground     --> when(Age >= 3): Label("paving") Mat("Paving") I("Ground")
              | when(Age == 2): Label("cobbles") Mat("Cobbles") I("Ground")
              | when(Age == 1): Mat("Earth") I("Ground")
-             | else: Mat("Grass") I("Ground")
+             | else: Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Site
 Site       --> Split(Z) { Ring: FrontRow | ~1: MidBand | Ring: BackRow }
 MidBand    --> Split(X) { Ring: LeftCol | ~1: Square | Ring: RightCol }

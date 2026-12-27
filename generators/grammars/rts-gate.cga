@@ -38,7 +38,7 @@ const ClearStone = 3.5
 Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
 Ground     --> Split(X) { ~1: GroundSide | Passage + 2 * Leaf: GroundMid | ~1: GroundSide }
 GroundSide --> when(Age >= 1): Mat("Earth") I("Ground")
-             | else: Mat("Grass") I("Ground")
+             | else: Mat("Yard") I("Ground")
 GroundMid  --> when(Age >= 1): Mat("Cobbles") I("Ground")
              | else: Mat("Earth") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Split(X) { ~1: Side(0) | Passage + 2 * Leaf: Middle | ~1: Side(1) }

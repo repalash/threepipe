@@ -149,8 +149,8 @@ describe('Age: each age changes the silhouette and the materials', () => {
             expect(count(m[1], 'Plinth')).toBeGreaterThan(0)
             expect(countMat(m[2], 'Ashlar')).toBe(0)
             expect(countMat(m[3], 'Ashlar')).toBeGreaterThan(10)
-            // the yard's ground: grass, then cobbles (Age 2), then paving (Age 3)
-            expect(m.map(x => x.terminals.find(t => t.mesh_id === 'Ground')!.material!.id)).toEqual(['Grass', 'Grass', 'Cobbles', 'Paving'])
+            // the yard's ground: worn sparse grass (not the houses' lawn), then cobbles (Age 2), then paving (Age 3)
+            expect(m.map(x => x.terminals.find(t => t.mesh_id === 'Ground')!.material!.id)).toEqual(['Yard', 'Yard', 'Cobbles', 'Paving'])
             // gilded finials and flags at Age 3
             expect(countMat(m[3], 'Gold')).toBeGreaterThan(countMat(m[0], 'Gold'))
         }

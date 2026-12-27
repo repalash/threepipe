@@ -38,7 +38,7 @@ const TowerW = 4.2
 
 // ── The lot: one ground of grass, the enclosure round it (open at the gate in the front's middle), the grounds inside
 Lot        --> Extrude(40) Split(Y) { 0.03: Ground | ~1: Above }
-Ground     --> Mat("Grass") I("Ground")
+Ground     --> Mat("Earth") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Site
 Site       --> Split(Z) { Enc: FrontEnc | ~1: SiteMid | Enc: EncRun(0) }
 SiteMid    --> Split(X) { Enc: EncRun(1) | ~1: Grounds | Enc: EncRun(1) }

@@ -41,7 +41,7 @@ const MerlonH = 0.6
 // ── The tile: a ground slab, the centre (a post or a pier) and the arms in a cross; rubble with wear
 Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
 Ground     --> when(Age >= 1): Mat("Earth") I("Ground")
-             | else: Mat("Grass") I("Ground")
+             | else: Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Extrude(9) Split(Y) { 0.002: Debris | ~1: Flat }
 Flat       --> Size(scope.x, 0, scope.z) Cross(0.56 + 0.44 * (Age >= 1))
 // p: the centre's side (a palisade post's 0.56 m, a pier's 1 m)

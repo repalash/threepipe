@@ -394,7 +394,7 @@ type Paint = number | {slot: number, shade?: number}
 const cube = new BoxGeometry(), rod = new CylinderGeometry(0.5, 0.5, 1, 9), ball = new IcosahedronGeometry(0.5, 1), cone = new CylinderGeometry(0.29, 0.5, 1, 9)
 const disc = new CylinderGeometry(0.5, 0.5, 1, 18), pebble = new IcosahedronGeometry(0.5, 0), thin = new CylinderGeometry(0.5, 0.5, 1, 5)
 const PRIMS: Record<string, BufferGeometry> = {box: cube, rod, ball, cone, disc, pebble, thin}
-const _q = new Quaternion(), _p = new Vector3(), _d = new Vector3(), _m = new Matrix4(), _col = new Color(), _n3 = new Matrix3(), _v = new Vector3()
+const _q = new Quaternion(), _p = new Vector3(), _d = new Vector3(), _n3 = new Matrix3(), _v = new Vector3()
 const Y = new Vector3(0, 1, 0)
 
 interface Chunk {g: BufferGeometry, m: Matrix4, color: Color, slot: number, joint: number, item: number}
@@ -477,7 +477,6 @@ export class FigureBuilder {
         return g
     }
 }
-void _m; void _col
 
 // ---------------------------------------------------------------------------------------------------------------
 // the figures: port-life.js `figure` (a Folk man, a Folk woman), and the soldiers and riders in its manner

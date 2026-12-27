@@ -795,6 +795,16 @@
    "scale": 2.5,
    "tint": "#d8b878",
    "url": "https://files.threepipe.org/a/de6106f2dbf52701/reed_roof_03.pmat"
+  },
+  "Yard": {
+   "catalog": "poly-haven/sparse_grass",
+   "color": "#6b7a45",
+   "scale": 2,
+   "url": "https://files.threepipe.org/a/c5c4fbd6875e12b4/sparse_grass.pmat",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
   }
  }
 }

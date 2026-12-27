@@ -4,7 +4,7 @@ import {
 } from 'threepipe'
 import {TILE} from '../sim/defs.js'
 import {type GameMap, Ground} from '../sim/map.js'
-import {perlin2, permutation} from '../sim/rng.js'
+import {hash3, perlin2, permutation} from '../sim/rng.js'
 import type {WarFog} from './fog.js'
 
 // The water (after the Meadow waterfront's: its waves, its Fresnel and its sun glint; the mirror left out, as the view
@@ -76,6 +76,8 @@ const URLS = {
 const GRASS = {
     lush: new URL('../textures/clover.jpg', import.meta.url).href,
     grass: new URL('../textures/meadow.jpg', import.meta.url).href,
+    // the river port's worn soil (port-wear.jpg: a trodden path with leaves, twigs and ruts; MIT): lanes and yards
+    soil: new URL('../textures/soil.jpg', import.meta.url).href,
 }
 
 const VERTEX_PARS = /* glsl */`
@@ -98,6 +100,7 @@ uniform sampler2D terrainGrass;
 uniform sampler2D terrainLush;
 uniform sampler2D terrainDirt;
 uniform sampler2D terrainRock;
+uniform sampler2D terrainSoil;
 uniform vec3 terrainSand;
 uniform vec3 terrainPath;
 uniform float terrainWater;
@@ -138,9 +141,13 @@ const FRAGMENT = /* glsl */`
     ground = mix(ground, d, terrainBlend(w.y + (meso - 0.5) * 0.3, gh));
     ground = mix(ground, sand, terrainBlend(w.w + (micro - 0.5) * 0.25, 0.5));
     ground = mix(ground, r, max(terrainBlend(w.z, 0.4), steep));
-    // lanes worn by the traffic: packed earth through the grass
+    // lanes and yards worn by the traffic: the port's trodden soil (leaves, twigs, ruts) through the grass, its edge
+    // broken by the grass's own height; where it is most trodden and low in the noise, mud (darker, wetter)
     float t = vTrodden + (meso - 0.5) * 0.25 + (micro - 0.5) * 0.15;
-    ground = mix(ground, mix(d, terrainPath, 0.4), terrainBlend(t * 1.15, gh * 0.9) * 0.9);
+    vec3 soil = mix(terrainTwice(terrainSoil, tp, 3.2), d, 0.25) * (0.94 + 0.12 * micro);
+    ground = mix(ground, soil, terrainBlend(t * 1.15, gh * 0.9) * 0.92);
+    float mud = smoothstep(0.62, 0.9, vTrodden) * smoothstep(0.55, 0.3, meso + (micro - 0.5) * 0.3);
+    ground = mix(ground, soil * vec3(0.58, 0.55, 0.52), mud * 0.75);
     // banks: wet and darker at the water's edge
     float wet = 1.0 - smoothstep(0.02, 0.7, vTerrainWorld.y - terrainWater);
     ground = mix(ground, ground * vec3(0.55, 0.6, 0.62), wet * 0.8);
@@ -204,7 +211,7 @@ export class TerrainView {
             return t as Texture
         }
         const uniforms = {
-            terrainGrass: {value: plain('#7d8f4e')}, terrainLush: {value: plain('#6f8f45')}, terrainDirt: {value: plain('#8a7559')}, terrainRock: {value: plain('#86827a')},
+            terrainGrass: {value: plain('#7d8f4e')}, terrainLush: {value: plain('#6f8f45')}, terrainDirt: {value: plain('#8a7559')}, terrainRock: {value: plain('#86827a')}, terrainSoil: {value: plain('#6e5d4b')},
             terrainSand: {value: new Color('#cdb88f').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
             terrainWater: {value: map.waterLevel},
         }
@@ -219,7 +226,7 @@ export class TerrainView {
                 shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERTEX)
                 shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAGMENT)
             },
-            computeCacheKey: 'rts-terrain-1',
+            computeCacheKey: 'rts-terrain-2',
             isCompatible: () => true,
         } as MaterialExtension])
         fog.apply(this.material)
@@ -365,12 +372,17 @@ export class TerrainView {
         this._troddenAttr.needsUpdate = true
     }
 
-    /** A footprint's ground worn (a building's yard) */
-    wear(tx: number, tz: number, w: number, h: number, v: number) {
-        const W = this.map.w + 1
-        for (let z = tz; z <= tz + h; z++) for (let x = tx; x <= tx + w; x++) {
+    /** A footprint's ground worn (a building's yard), and round it a margin fading out over `margin` tiles (feet at its gate and fences) */
+    wear(tx: number, tz: number, w: number, h: number, v: number, margin = 2) {
+        const W = this.map.w + 1, H = this.map.h + 1
+        for (let z = tz - margin; z <= tz + h + margin; z++) for (let x = tx - margin; x <= tx + w + margin; x++) {
+            if (x < 0 || z < 0 || x >= W || z >= H) continue
+            const d = Math.max(tx - x, x - tx - w, tz - z, z - tz - h, 0)
+            // (a ragged edge: the margin's reach varies along it)
+            const reach = margin * (0.55 + 0.45 * hash3(x, z, 91))
+            const k = d === 0 ? 1 : Math.max(0, 1 - d / (reach + 0.5))
             const i = z * W + x
-            if (i >= 0 && i < this._trodden.length) this._trodden[i] = Math.max(this._trodden[i], v)
+            this._trodden[i] = Math.max(this._trodden[i], v * k)
         }
         this._troddenAttr.needsUpdate = true
     }

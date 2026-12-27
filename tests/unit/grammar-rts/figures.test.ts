@@ -4,7 +4,7 @@
  * feet stay on the ground while walking and standing, and a fall ends lying on the ground.
  */
 import {describe, expect, test} from 'vitest'
-import {BufferAttribute, Matrix4, Vector3} from 'three'
+import {BufferAttribute, Vector3} from 'three'
 import {bakeClips, buildFigure, CLIPS, FIGURE_KINDS, ITEM, JOINTS, posed, SLOT} from '../../../examples/grammar-rts/view/figure-rig.ts'
 
 const visible = (kind: typeof FIGURE_KINDS[number], mask: number) => {
@@ -78,6 +78,5 @@ describe('the figures', () => {
         expect(head.y).toBeLessThan(0.35)
         expect(head.y).toBeGreaterThan(-0.05)
         expect(chest.y).toBeLessThan(0.4)
-        void Matrix4
     })
 })

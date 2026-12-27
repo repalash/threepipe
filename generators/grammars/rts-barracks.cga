@@ -49,7 +49,7 @@ Core       --> Split(Z) { ~1: YardZone | min(max(scope.z * 0.42, 4.6), 7): HallZ
 Lot        --> Extrude(0.031) Split(Y) { Slab: Ground | ~1: Above }
 Ground     --> when(Age >= 3): Mat("Paving") I("Ground")
              | when(Age == 2): Mat("Cobbles") I("Ground")
-             | else: Mat("Grass") I("Ground")
+             | else: Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Site(E0 + E2 * (Age >= 2) + E3 * (Age >= 3))
 Site(e)    --> Split(Z) { e: Edge(0) | ~1: SiteMid(e) | e: Edge(1) }
 SiteMid(e) --> Split(X) { e: Edge(2) | ~1: Core | e: Edge(3) }

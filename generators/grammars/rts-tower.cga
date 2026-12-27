@@ -34,7 +34,7 @@ const MerlonH = 0.7
 Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
 Ground     --> when(Age >= 3): Mat("Paving") I("Ground")
              | when(Age >= 1): Mat("Earth") I("Ground")
-             | else: Mat("Grass") I("Ground")
+             | else: Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Extrude(9) Split(Y) { 0.002: Yard | ~1: Flat }
 Flat       --> Size(scope.x, 0, scope.z) Centred(min(3.4 + 0.3 * Age, scope.x - 1.1), min(3.4 + 0.3 * Age, scope.z - 1.1))
 Centred(w, d) --> Split(X) { ~1: NIL | w: CentredZ(d) | ~1: NIL }

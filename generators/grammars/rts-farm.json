@@ -50,10 +50,10 @@
    "variants": 1
   },
   "Furrow": {
-   "gen": "bevel",
-   "radius": 0.06,
-   "segments": 1,
-   "variants": 1
+   "gen": "post",
+   "axis": "z",
+   "segments": 10,
+   "variants": 2
   },
   "CropRow": {
    "gen": "bevel",

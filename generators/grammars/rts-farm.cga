@@ -34,7 +34,7 @@ const Head = 2.2
 
 // ── The lot: one ground of grass, the fence round it (the gate at the front's right), the field and its headland
 Lot        --> Extrude(20) Split(Y) { 0.03: Ground | ~1: Above }
-Ground     --> Mat("Grass") I("Ground")
+Ground     --> Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Site
 Site       --> when(Drawn == 1): Offset(-Edge) { Inside: FieldArea | Border: DrawnFence }
              | else: Split(Z) { Edge: FrontEdge | ~1: SiteMid | Edge: Fence(1) }

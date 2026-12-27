@@ -7,6 +7,7 @@ import {hash3} from '../sim/rng.js'
 import type {ResourceNode, World} from '../sim/world.js'
 import type {WarFog} from './fog.js'
 import {ChunkedInstances, modelParts, type Part} from './instances.js'
+import {TREE_WIND} from './meadow.js'
 
 // The map's resources drawn: forests of treegen trees (four species by the lie of the land), stone and ore outcrops of
 // treegen rocks that shrink as they are quarried, berry thickets, fish shoals (ripples), all instanced per map chunk.
@@ -79,6 +80,11 @@ export class NatureView {
             }
         }))
         const [trees, stones, ores, berries] = await Promise.all([load(this.light ? NATURE_ASSETS.lightTrees : NATURE_ASSETS.trees), load(NATURE_ASSETS.stone), load(NATURE_ASSETS.ore), load(NATURE_ASSETS.berry)])
+        // wind in the trees (meadow.ts TREE_WIND; the berry bushes too): every material of a tree once
+        for (const p of [...trees.flat(), ...berries.flat()]) {
+            const m = p.material as any
+            if (!m.userData.rtsWind) { m.registerMaterialExtensions?.([TREE_WIND]); m.userData.rtsWind = true }
+        }
         this._trees = trees.map(p => new ChunkedInstances(this.root, p))
         this._stones = stones.map(p => new ChunkedInstances(this.root, p))
         this._ores = ores.map(p => new ChunkedInstances(this.root, p, {colours: true}))
