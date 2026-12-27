@@ -14,6 +14,7 @@ const phone = {viewport: {width: 393, height: 660}, deviceScaleFactor: 2, hasTou
 const checks = [
     ['game', {viewport: {width: 1280, height: 800}}, '?start=1&seed=7&size=128', () => window.__game?.ready],
     ['board', phone, 'board/', () => /not yet/.test(document.getElementById('info')?.textContent ?? '')],
+    ['field', phone, 'field/', () => window.__field?.grass.triangles > 1000],
     ['part', phone, 'examples/grammar-rts/review/index.html?piece=kit-house/hearth&part=/oak', () => document.querySelector('#rules li')],
 ]
 let bad = 0

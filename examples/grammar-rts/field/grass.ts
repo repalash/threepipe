@@ -1,0 +1,200 @@
+import {
+    Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, type ICamera, type IMaterial, InstancedMesh, type MaterialExtension, Matrix4, Object3D, type PerspectiveCamera,
+    PhysicalMaterial, Quaternion, Vector3, Vector4,
+} from 'threepipe'
+import {random} from '../looklab/plants.js'
+import {dressMaterial, KIND} from '../looklab/style.js'
+
+// The field's grass: the look lab's turf (looklab/scene.ts: a triangle a blade, dark at the foot and light at the tip,
+// longer in the lush patches) over a whole map. Blades grow in tiles where the camera looks. Each knows its rank: far
+// off, where a blade is thinner than a pixel, only the first ranks stand, wider, so the field stays as full; a blade
+// shrinks away as its rank goes, and nothing pops. What a blade looks like depends on where it stands, not on its tile.
+
+/** metres a side of a tile, blades a square metre close up (the lab's), tiles different from one another */
+const TILE = 4, DENSE = 640, KINDS = 3
+/** the share of the blades a batch draws, most to least */
+const SHARES = [1, 0.5, 0.25, 0.11]
+
+/** how much of the close-up grass stands at a place, by the pixels a metre has there; the ground reckons with it too */
+const SHARE = /* glsl */`
+uniform float grassPixels; // pixels a metre has at one metre from the camera
+uniform float grassDense;
+uniform vec4 grassDeep; // how much light there is: at a blade's foot, on the ground under thick grass, and where none stands; how blue the dark is
+float grassShare(float px) { return clamp(pow(px / 62.0, 1.35), 0.0, 1.0) * grassDense; }
+vec3 grassDark(float k) { return k * mix(vec3(1.0), vec3(0.72, 1.0, 1.28), grassDeep.w * (1.0 - k)); }
+`
+const BROAD = /* glsl */`
+#include <color_fragment>
+labBroad = 1.0 - smoothstep(16.0, 80.0, grassPixels / max(1.0, length(vViewPosition)));
+`
+const PARS = SHARE + /* glsl */`
+varying float vGrassUp;
+attribute vec4 blade; // a tip's lean (x, z), its height, 1; a foot's place across (x, z), 0, 0
+attribute float rank;
+`
+const PLACE = /* glsl */`
+#include <begin_vertex>
+{
+    vec3 at = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+    float share = grassShare(grassPixels / max(1.0, distance(at, cameraPosition)));
+    // it goes over the last tenth of its rank
+    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank);
+    float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
+    float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
+    // (its rhythm, every few metres, would be a quilt from far off)
+    lush = mix(0.55, lush, smoothstep(0.22, 0.75, share / max(0.05, grassDense)));
+    float tall = (blade.z + lush * lush * 0.12) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
+    vec2 turned = blade.w > 0.5 ? blade.xy * tall * 0.9 : blade.xy * wide;
+    vGrassUp = blade.w * mix(0.75, 1.0, smoothstep(0.06, 0.16, tall));
+    transformed = position + vec3(turned.x, blade.w * tall, turned.y);
+}
+`
+
+/** Between the blades little of the sky is seen: dark and blue at the foot, full light at the tips */
+const DEEP = /* glsl */`
+{
+    vec3 deep = mix(grassDark(grassDeep.x), vec3(1.0), smoothstep(0.0, 0.7, vGrassUp));
+    diffuseColor.rgb *= deep;
+    labShadeAlbedo *= deep;
+}
+#include <roughnessmap_fragment>
+`
+/** And under them: the ground as dark as the grass over it is thick; where none stands, the colour the grass has from there */
+const UNDER = /* glsl */`
+{
+    float share = grassShare(grassPixels / max(1.0, length(vViewPosition)));
+    vec3 deep = mix(vec3(grassDeep.z), grassDark(grassDeep.y), smoothstep(0.0, 0.8, share));
+    diffuseColor.rgb *= deep;
+    labShadeAlbedo *= deep;
+}
+#include <roughnessmap_fragment>
+`
+
+/** One tile's blades, in the order they go */
+function tile(seed: number): BufferGeometry {
+    const rand = random(seed), n = Math.round(TILE * TILE * DENSE), p = new Float32Array(n * 9), b = new Float32Array(n * 12), c = new Float32Array(n * 9), r = new Float32Array(n * 3), nn = new Float32Array(n * 9)
+    for (let i = 0; i < n; i++) {
+        const x = rand() * TILE, z = rand() * TILE, a = rand() * Math.PI * 2, w = 0.012 + rand() * 0.01, h = 0.06 + rand() * 0.08, t = 0.72 + rand() * 0.5, dx = Math.cos(a) * w, dz = Math.sin(a) * w
+        for (let k = 0; k < 3; k++) {
+            p.set([x, 0, z], i * 9 + k * 3)
+            nn.set([0, 1, 0], i * 9 + k * 3)
+            r[i * 3 + k] = i / n
+            b.set(k === 0 ? [-dx, -dz, 0, 0] : k === 1 ? [dx, dz, 0, 0] : [rand() - 0.5, rand() - 0.5, h, 1], i * 12 + k * 4)
+            c.set(k < 2 ? [0.066 * t, 0.11 * t, 0.028 * t] : [0.18 * t, 0.3 * t, 0.075 * t], i * 9 + k * 3)
+        }
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(p, 3))
+    g.setAttribute('normal', new Float32BufferAttribute(nn, 3))
+    g.setAttribute('color', new Float32BufferAttribute(c, 3))
+    g.setAttribute('blade', new Float32BufferAttribute(b, 4))
+    g.setAttribute('rank', new Float32BufferAttribute(r, 1))
+    return g
+}
+
+export class Grass {
+    readonly root = new Object3D()
+    readonly material: PhysicalMaterial
+    readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}}
+    /** by kind of tile, then by share */
+    private _meshes: InstancedMesh[][] = []
+    private _key = ''
+
+    /** `grows`: whether there is grass at a tile (its centre, its half size); `dense` 0..1 (a phone grows fewer) */
+    constructor(readonly size: number, dense = 1, public grows: (x: number, z: number, half: number) => boolean = () => true) {
+        this.root.name = 'Grass'
+        this.uniforms.grassDense.value = dense
+        const m = this.material = new PhysicalMaterial({vertexColors: true, side: DoubleSide, roughness: 1})
+        m.name = 'Field turf'
+        m.userData.disposeOnIdle = false
+        ;(m as unknown as IMaterial).registerMaterialExtensions([{
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-5', isCompatible: () => true,
+            parsFragmentSnippet: SHARE + 'varying float vGrassUp;',
+            shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
+                s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', PLACE)
+                s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', DEEP).replace('#include <color_fragment>', BROAD)
+            },
+        } as MaterialExtension])
+        dressMaterial(m as unknown as IMaterial, {kind: KIND.green, ref: 0.17})
+        for (let k = 0; k < KINDS; k++) {
+            const whole = tile(101 + k)
+            this._meshes.push(SHARES.map((s, i) => {
+                const g = i ? whole.clone() : whole
+                // (the same buffers, fewer of them drawn)
+                if (i) for (const [n, a] of Object.entries(whole.attributes)) g.setAttribute(n, a)
+                g.setDrawRange(0, Math.ceil(whole.attributes.position.count / 3 * s) * 3)
+                const mesh = new InstancedMesh(g, m, 900)
+                mesh.name = `Grass ${k} ${s}`
+                mesh.count = 0
+                mesh.castShadow = false
+                mesh.receiveShadow = true
+                mesh.frustumCulled = false
+                mesh.userData.userSelectable = false
+                this.root.add(mesh)
+                return mesh
+            }))
+        }
+    }
+
+    /** The ground under the grass: shaded by it (its material, dressed already) */
+    cover(m: PhysicalMaterial) {
+        ;(m as unknown as IMaterial).registerMaterialExtensions([{
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-3', isCompatible: () => true,
+            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD) },
+        } as MaterialExtension])
+    }
+
+    /** triangles drawn now */
+    get triangles() { return this._meshes.flat().reduce((s, m) => s + m.count * m.geometry.drawRange.count / 3, 0) }
+
+    /** The tiles in sight, as the camera stands; true when they changed */
+    update(camera: ICamera, height: number): boolean {
+        const c = camera as unknown as PerspectiveCamera, px = height / (2 * Math.tan(c.fov * Math.PI / 360))
+        c.updateMatrixWorld()
+        const key = [...c.position.toArray(), ...c.quaternion.toArray(), c.fov, c.aspect, height].map(v => v.toFixed(3)).join()
+        if (key === this._key) return false
+        this._key = key
+        this.uniforms.grassPixels.value = px
+        // the ground in the picture: its corners' rays down to it
+        const v = new Vector3(), box = new Box3()
+        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            v.set(x, y, 0.5).applyMatrix4(c.projectionMatrixInverse).applyMatrix4(c.matrixWorld).sub(c.position).normalize()
+            // (a ray that hardly falls: as far as grass shows at all)
+            const t = v.y < -0.02 ? Math.min(-c.position.y / v.y, 420) : 420
+            box.expandByPoint(v.multiplyScalar(t).add(c.position))
+        }
+        const planes = c.projectionMatrix.clone().multiply(c.matrixWorldInverse), dense = this.uniforms.grassDense.value
+        const counts = this._meshes.map(m => m.map(() => 0)), at = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), q = new Vector3(), half = this.size / 2
+        for (let tz = Math.floor(Math.max(-half, box.min.z - 1) / TILE); tz * TILE < Math.min(half, box.max.z + 1); tz++) for (let tx = Math.floor(Math.max(-half, box.min.x - 1) / TILE); tx * TILE < Math.min(half, box.max.x + 1); tx++) {
+            const x = tx * TILE, z = tz * TILE
+            // out of the picture on one side: all four corners past it
+            let l = 0, r = 0, d = 0, u = 0, near = Infinity
+            for (let k = 0; k < 4; k++) {
+                p.set(x + (k & 1) * TILE, 0, z + (k >> 1) * TILE)
+                near = Math.min(near, p.distanceTo(c.position))
+                q.copy(p).applyMatrix4(c.matrixWorldInverse)
+                if (q.z > 0) continue
+                p.applyMatrix4(planes)
+                if (p.x < -1.02) l++
+                if (p.x > 1.02) r++
+                if (p.y < -1.04) d++
+                if (p.y > 1.02) u++
+            }
+            if (l === 4 || r === 4 || d === 4 || u === 4 || !this.grows(x + TILE / 2, z + TILE / 2, TILE / 2)) continue
+            const share = Math.min(1, Math.pow(px / Math.max(1, near) / 62, 1.35)) * dense
+            if (share < 0.012) continue
+            let s = 0
+            while (s < SHARES.length - 1 && SHARES[s + 1] >= share) s++
+            const h = Math.abs((tx * 73856093) ^ (tz * 19349663)), kind = h % KINDS, quarter = (h >> 4) % 4
+            // turned by quarters about its own middle, so that the few tiles do not show
+            turn.setFromAxisAngle(UP, quarter * Math.PI / 2)
+            const mesh = this._meshes[kind][s], i = counts[kind][s]
+            if (i >= mesh.instanceMatrix.count) continue
+            p.set(-TILE / 2, 0, -TILE / 2).applyQuaternion(turn).add(q.set(x + TILE / 2, 0, z + TILE / 2))
+            mesh.setMatrixAt(i, at.compose(p, turn, one))
+            counts[kind][s]++
+        }
+        this._meshes.forEach((m, k) => m.forEach((mesh, s) => { mesh.count = counts[k][s]; mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true }))
+        return true
+    }
+}

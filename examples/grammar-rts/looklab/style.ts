@@ -51,6 +51,8 @@ const vec3 LAB_LUMA = vec3(0.2126, 0.7152, 0.0722);
 // (what a material's own shader may say first: view/terrain.ts)
 float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0;
 #endif
+// (from far off a meadow's small patches would be camouflage: 1 broad slow tones in their place; field/grass.ts)
+float labBroad = 0.0;
 float labHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float labNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -122,8 +124,14 @@ vec3 labShadeAlbedo;
         base = mix(base, soft, labSimple);
         vec3 deep = labKind == 2 ? vec3(0.055, 0.215, 0.070) : vec3(0.080, 0.255, 0.065);
         vec3 warm = labKind == 2 ? vec3(0.135, 0.320, 0.085) : vec3(0.250, 0.360, 0.085);
-        vec3 green = mix(deep, warm, smoothstep(0.38, 0.76, brush));
+        float sunny = smoothstep(0.38, 0.76, brush);
+        if (labBroad > 0.0) sunny = mix(sunny, 0.06 + 0.50 * smoothstep(0.22, 0.85, labNoise(labWorld.xz / 34.0 + 5.0) * 0.6 + labNoise(labWorld.xz / 13.0) * 0.3 + brush * 0.1), labBroad);
+        vec3 green = mix(deep, warm, sunny);
         float k = clamp(dot(base, LAB_LUMA) / labRef, 0.35, 1.7);
+#ifdef USE_MAP
+        // (nor does the texture's repeat show from there)
+        k = mix(k, 0.96, labBroad * 0.9);
+#endif
         // tips and young leaves (the lighter ones) are yellower too
         green = mix(green, warm * 1.1, smoothstep(1.05, 1.6, k) * 0.75);
         base = mix(base, green * k, labGreens);
@@ -219,7 +227,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-7',
+        computeCacheKey: 'look-lab-9',
         isCompatible: () => true,
     } as MaterialExtension])
 }

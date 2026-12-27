@@ -345,7 +345,7 @@ async function init() {
     fit(close)
     await build(first_)
     settle()
-    setShow(q.get('show') === 'auto' ? 'auto' : 'full')
+    setShow(q.get('show') === 'full' ? 'full' : 'auto')
     let draws = 0
     const count = (o: Object3D) => { if ((o as any).isMesh) draws++ }
     for (const l of Object.values(layers)) l?.traverse(count)

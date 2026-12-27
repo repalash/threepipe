@@ -160,6 +160,8 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
 
     // ── the look lab's cottage with its garden, first of the homes, and the garden's things
     groups.unshift({section: 'Homes', name: 'Cottage with garden', items: [item('The demo', LOT, LOT, 8, async i => {
+        // the one finished design (Palash, 2026-12-27): the others are sketches until each is looked at again
+        i.final = true
         i.full = [await cottage()]
         i.sketch = [await sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3)]
     }, () => sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3))]})
@@ -183,10 +185,10 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
     const kitItems: Item[] = [], kitHouses: Item[] = []
     const kitOf = (into: Item[], label: string, params: Record<string, string | number>, w: number, d: number, h: number) => {
         const made_ = item(label, w, d, h, async i => {
-            const family = params.family, kit = await import(/* @vite-ignore */ KIT + 'building.js')
+            const kit = await import(/* @vite-ignore */ KIT + 'building.js')
             const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: light, buildings: [{params: {lod: 3, era: 1500, owner: '#3f6fd8', ...params}, seed: 7, matrix: new Matrix4()}]})
             const box = new T.Box3().setFromObject(object), s = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3())
-            Object.assign(i, {h: s.y, final: family === 'house' && !params.Age, full: [object], sketch: [solid([[new BoxGeometry(s.x * 0.9, s.y, s.z * 0.9), c.x, s.y / 2, c.z]])]})
+            Object.assign(i, {h: s.y, full: [object], sketch: [solid([[new BoxGeometry(s.x * 0.9, s.y, s.z * 0.9), c.x, s.y / 2, c.z]])]})
         }, () => solid([[new BoxGeometry((w - 1) * 0.9, h, (d - 1) * 0.9), 0, h / 2, 0]]))
         const apart = made_.apart
         made_.apart = async path => { const a = await apart(path); await kitRules(a, KIT + 'building.js', String(params.family)).catch(e => console.warn('kit rules:', e)); return a }

@@ -19,8 +19,8 @@ const viewer = {import: async(u: string) => {
     return u.endsWith('.pmat') ? new tp.PhysicalMaterial() : new tp.Group().add(new tp.Mesh(new tp.BoxGeometry(2, 3, 2), new tp.PhysicalMaterial()))
 }}
 
-async function build(name: string, params: Record<string, unknown>) {
-    const {text, registry} = readGrammar(name)
+async function build(name: string, params: Record<string, unknown>, final?: unknown) {
+    const {text, registry: own} = readGrammar(name), registry = final ? {...own, final} : own
     const mod = grammarModule(text, registry, {name})
     const all = Object.fromEntries(Object.entries(mod.generator.params).map(([k, p]) => [k, p.default]))
     return mod.generate({params: {...all, ...params}, seed: 7, viewer, provided: {threepipe: tp}} as any)
@@ -63,8 +63,11 @@ describe('the sketch', () => {
         expect(drawn).toBe(24) // each of the 12 edges by the two faces it is between
     })
     test('auto: the house is as made in its final ages, a sketch after them', async() => {
-        expect((await build('rts-house', {show: 'auto', Age: 0})).extras.show).toBe('full')
-        expect((await build('rts-house', {show: 'auto', Age: 2})).extras.show).toBe('sketch')
+        const early = {Age: [0, 1]}
+        expect((await build('rts-house', {show: 'auto', Age: 0}, early)).extras.show).toBe('full')
+        expect((await build('rts-house', {show: 'auto', Age: 2}, early)).extras.show).toBe('sketch')
+        // none of the game's own is marked final now
+        for (const name of grammarNames().filter((n: string) => n.startsWith('rts-'))) expect(readGrammar(name).registry.final, name).toBeUndefined()
     })
     test('every grammar has a sketch and a block: one material, nothing loaded, its height kept', async() => {
         for (const name of grammarNames()) {
