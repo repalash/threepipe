@@ -37,6 +37,7 @@ import {
 } from './bevel-types'
 import {co, facePointInsideTest, faceVertShareLoop, fno, loopsOfVert, setCo} from './bevel-bmquery'
 import {chooseRepFace} from './bevel-boundary'
+import {faceCreateKnownEdges} from './face-known-edges'
 
 // region output flags (`:754-778`)
 
@@ -459,17 +460,23 @@ export function frepForCenterPoly(bp: BevelParams, bv: BevVert): BMFace | null {
  *   is saved, moved onto the edge, interpolated, and restored; without it a corner that sits just
  *   off an original edge picks up data extrapolated from outside the source face.
  * @param doInterp run `BM_loop_interp_from_face` at all.
+ * @param knownEdges not in Blender: edges the face must be built on where they join two of its vertices, so a parallel
+ *   edge between the same vertices is not taken in their place (see `faceCreateKnownEdges`). The face rebuild passes
+ *   the original edges of the corners it keeps.
  */
 export function bevCreateNgon(
     bp: BevelParams, bm: BMesh, vertArr: BMVert[], totv: number,
     faceArr: (BMFace | null)[] | null, facerep: BMFace | null,
     snapEdgeArr: (BMEdge | null)[] | null, bv: BMVert | null,
     nvBvMap: Map<BMVert, BMVert> | null, matNr: number, doInterp: boolean,
+    knownEdges: readonly (BMEdge | null)[] | null = null,
 ): BMFace | null {
     const verts = vertArr.slice(0, totv)
     let f: BMFace
     try {
-        f = bm.faceCreate(verts, facerep ?? undefined)
+        f = knownEdges
+            ? faceCreateKnownEdges(bm, verts, knownEdges, facerep ?? undefined)
+            : bm.faceCreate(verts, facerep ?? undefined)
     } catch {
         // `BM_face_create_verts` returns null on a degenerate vertex list; the kernel throws.
         return null

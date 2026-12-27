@@ -154,12 +154,15 @@ export function bevRebuildPolygon(
     }
     if (doRebuild) {
         const n = vv.length
-        const fNew = bevCreateNgon(bp, bm, vv, n, null, f, null, null, nvBvMap, -1, true)
+        const fNew = bevCreateNgon(bp, bm, vv, n, null, f, null, null, nvBvMap, -1, true, ee)
 
-        // Copy attributes from the old edges.
+        // Copy attributes from the old edges: onto the new face's own edges, in its loop order (the order of `vv`),
+        // not whichever edge joins the two vertices, which could be a parallel one. Blender looks them up by vertices
+        // (`BM_edge_exists`), which is what is left when the face could not be made.
+        const newEdges = fNew ? [...fNew.eachLoop()].map(l => l.e!) : null
         let bmePrev = ee[n - 1]
         for (let k = 0; k < n; k++) {
-            const bmeNew = diskEdgeExists(vv[k], vv[(k + 1) % n])
+            const bmeNew = newEdges ? newEdges[k] : diskEdgeExists(vv[k], vv[(k + 1) % n])
             if (ee[k] && bmeNew && ee[k] !== bmeNew) {
                 copyElemAttrs(ee[k]!, bmeNew, bm.edata)
                 bmeNew.hflag = (bmeNew.hflag & ElemFlag.Select) | (ee[k]!.hflag & ~ElemFlag.Select)

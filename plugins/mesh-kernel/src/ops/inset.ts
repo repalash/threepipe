@@ -48,6 +48,7 @@ import {faceInterpFromFace} from '../bmesh/interp'
 import {ElemFlag} from '../constants'
 import {faceSelectSet, selectNone} from '../bmesh/marking'
 import {Vec3, v3add, v3cross, v3dot, v3len, v3mul, v3normalize, v3sub} from '../math'
+import {faceCreateKnownEdges} from './face-known-edges'
 
 // region math_geom_inline.cc - shell thickness
 
@@ -318,11 +319,6 @@ function edgeCreateFrom(bm: BMesh, v1: BMVert, v2: BMVert, example: BMEdge, noDo
         if (existing) return existing
     }
     return bm.edgeCreate(v1, v2, example)
-}
-
-/** `BM_face_create_verts(bm, varr, len, f_example, BM_CREATE_NOP, true)`. */
-function faceCreateFrom(bm: BMesh, verts: BMVert[], example: BMFace): BMFace {
-    return bm.faceCreate(verts, example)
 }
 
 /**
@@ -735,9 +731,10 @@ function faceInsetIndividual(bm: BMesh, f: BMFace, opts: ResolvedOptions, out: B
             const vOther = verts[i]
             const vOtherNext = verts[(i + 1) % len]
 
-            edgeCreateFrom(bm, vOther, vOtherNext, lIter.e!, true)
+            const outer = edgeCreateFrom(bm, vOther, vOtherNext, lIter.e!, true)
 
-            const fNewOuter = faceCreateFrom(bm, [vOther, vOtherNext, lIter.next.v, lIter.v], f)
+            // On the face's own edge and the outer edge just found or made, not on whichever edges join the vertices.
+            const fNewOuter = faceCreateKnownEdges(bm, [vOther, vOtherNext, lIter.next.v, lIter.v], [outer, lIter.e!], f)
             out.push(fNewOuter)
 
             // Copy loop data. `l_other` is the rim face's loop along the shared edge, so stepping
@@ -1380,7 +1377,8 @@ export function insetRegion(
             continue
         }
 
-        const f = faceCreateFrom(bm, varr.slice(0, j), es.l.f)
+        // On the split edge's old and new halves, not on whichever edges join the vertices.
+        const f = faceCreateKnownEdges(bm, varr.slice(0, j), [es.eNew, es.eOld], es.l.f)
         newFaces.push(f)
 
         /* Copy loop data, otherwise UVs and vertex colours are no good. Blender notes it could

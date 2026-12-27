@@ -41,11 +41,12 @@
 import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
 import {diskEdgeExists} from '../bmesh/structure'
-import {copyElemAttrs, copyElemHeader, getComponent, setComponent} from '../bmesh/customdata'
+import {copyElemAttrs, getComponent, setComponent} from '../bmesh/customdata'
 import {AttrName, ElemFlag, ElemType} from '../constants'
 import {faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
 import {Vec3, v3add, v3dot, v3len, v3mul, v3normalize} from '../math'
 import {angleNormalized, angleSignedOnAxis, midAngleWeighted, shellNormalizedToDist} from './solidifyMath'
+import {faceCreateKnownEdges} from './face-known-edges'
 
 /** `FLT_EPSILON`. Blender clamps corner angles and the clamp offset against it. */
 const FLT_EPSILON = 1.1920928955078125e-7
@@ -439,24 +440,30 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
      * Without this reversal the copy faces the same way the input does, so the finished shell has its
      * lining pointing the same way as its skin. It validates and it renders; it is inside out.
      */
+    // The inner copy of each input edge, one per edge (Blender's second edge block), attributes and flags included:
+    // a sharp edge or seam is one on the copy too. Made per edge rather than found by its vertices, so two parallel
+    // input edges keep two copies; the shell's faces, the bevel weights and the rim all use these.
+    const innerEdges = new Map<BMEdge, BMEdge>()
+    const innerEdge = (src: BMEdge): BMEdge => {
+        let c = innerEdges.get(src)
+        if (!c) {
+            c = bm.edgeCreate(dupVerts[vertIndex.get(src.v1)!]!, dupVerts[vertIndex.get(src.v2)!]!, src)
+            innerEdges.set(src, c)
+        }
+        return c
+    }
     const innerFaces: BMFace[] = []
     if (doShell) {
         for (const f of region) {
             const src = [...f.eachLoop()]
             const order = [src[0], ...src.slice(1).reverse()]
-            const nf = bm.faceCreate(order.map(l => dupVerts[vertIndex.get(l.v)!]!), f)
+            // Corner i of the reversed copy runs from order[i] to order[i + 1], which the input walks as
+            // order[i + 1]'s loop: that loop's edge is its source.
+            const nf = bm.faceCreateWithEdges(order.map(l => dupVerts[vertIndex.get(l.v)!]!),
+                order.map((_, i) => innerEdge(order[(i + 1) % order.length].e!)), f)
             nf.hflag &= ~ElemFlag.Select
             const dst = [...nf.eachLoop()]
             for (let i = 0; i < order.length; i++) copyElemAttrs(order[i], dst[i], bm.ldata)
-            // The copy's edges are copies of the input's edges, attributes and flags included (Blender copies
-            // the edge domain into its second block, so a sharp edge or seam is one on the copy too). Corner i
-            // of the reversed copy runs from order[i] to order[i + 1], which the input walks as order[i + 1]'s
-            // loop: that loop's edge is its source. faceCreate made the copy's edges plain.
-            for (let i = 0; i < order.length; i++) {
-                const srcEdge = order[(i + 1) % order.length].e!
-                copyElemHeader(srcEdge, dst[i].e!, 'edge')
-                copyElemAttrs(srcEdge, dst[i].e!, bm.edata)
-            }
             // `dst_material_index.span[faces_num + i] += mat_ofs; CLAMP(..., 0, mat_nr_max)`.
             if (matOfs) nf.matNr = Math.max(0, Math.min(matNrMax, nf.matNr + matOfs))
             innerFaces.push(nf)
@@ -614,7 +621,7 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
             setComponent(e, bm.edata, layer, 0, outer)
             if (doShell) {
                 // The same edge on the inner surface, which folds the other way, hence the flipped test.
-                const inner = diskEdgeExists(dupVerts[vertIndex.get(e.v1)!]!, dupVerts[vertIndex.get(e.v2)!]!)
+                const inner = innerEdges.get(e)
                 if (inner) {
                     const w = Math.max(0, Math.min(1,
                         getComponent(inner, layer) + (angle > Math.PI ? convexAdd : concaveAdd)))
@@ -802,17 +809,16 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
              * `b' -> a'` because it was reversed, the rim walks `a' -> b'`, so they agree too. Get it
              * backwards and the rim is the only part of the shell facing inward.
              */
-            const rim = bm.faceCreate([b, a, a2, b2], l.f)
+            // On `e` and its own inner copy, not on whichever edges join the vertices.
+            const rim = faceCreateKnownEdges(bm, [b, a, a2, b2], [e, innerEdge(e)], l.f)
             rim.hflag &= ~ElemFlag.Select
             // `corner_interp.copy(k2/k1/k1/k2, ...)` at `:1057`: `k2` is the corner the edge arrives
             // at and `k1` the one it leaves from, which are `l.next` and `l`.
             const dst = [...rim.eachLoop()]
             const src = [l.next, l, l, l.next]
             for (let i = 0; i < 4; i++) copyElemAttrs(src[i], dst[i], bm.ldata)
-            // `a2 -> b2` is the copy of `e` (Blender's second edge block). With a shell it was copied with the
-            // shell's faces; with Rim Only the rim makes it, plain.
-            copyElemHeader(e, dst[2].e!, 'edge')
-            copyElemAttrs(e, dst[2].e!, bm.edata)
+            // `a2 -> b2` is the copy of `e` (Blender's second edge block): made by `innerEdge`, with the shell or, with
+            // Rim Only, here.
             if (matOfsRim) rim.matNr = Math.max(0, Math.min(matNrMax, rim.matNr + matOfsRim))
             rimFaces.push(rim)
 
@@ -835,7 +841,7 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
                     Math.min(1, getComponent(e, creaseLayer) + creaseOuter))
             }
             if (creaseLayer && creaseInner) {
-                const inner = diskEdgeExists(a2, b2)
+                const inner = innerEdges.get(e)
                 if (inner) {
                     setComponent(inner, bm.edata, creaseLayer, 0,
                         Math.min(1, getComponent(inner, creaseLayer) + creaseInner))

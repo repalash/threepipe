@@ -17,6 +17,7 @@ import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
 import {diskEdgeExists, diskEdges, edgeIsBoundary, radialLoops} from '../bmesh/structure'
 import {copyElemAttrs, copyElemHeader} from '../bmesh/customdata'
+import {faceCreateKnownEdges} from './face-known-edges'
 import {faceNormalFlip} from '../bmesh/flip'
 import {ElemFlag} from '../constants'
 import {edgeSelectSet, faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
@@ -335,7 +336,8 @@ export function extrudeEdgeOnly(
 
     const sideFaces: BMFace[] = []
     const edgeMap = new Map<BMEdge, BMEdge>()
-    for (const e of edges) {
+    // each edge once: an edge given twice would otherwise get two rims and two sides
+    for (const e of new Set(edges)) {
         const a = e.v1
         const b = e.v2
         // Create both duplicates before deciding the winding, so the order vertices are created in
@@ -343,34 +345,27 @@ export function extrudeEdgeOnly(
         const a2 = ensure(a)
         const b2 = ensure(b)
 
+        // The rim: Blender's extrude_edge_only duplicates the edges first (`bmo_edge_copy`), so every input edge gets
+        // its own copy, oriented like it, with its seam, sharp flag and custom data (creases, bevel weights). It is
+        // made here rather than found: two parallel input edges between the same vertices keep two rims.
+        const rim = bm.edgeCreate(a2, b2, e)
+
         // Port of the winding decision in `bmo_extrude_face_region_exec` (`bmo_extrude.cc:518`).
-        // `eNew` is Blender's `e_new`, the duplicate of `e`; it normally does not exist yet, which is
-        // the `e_new->l == null` arm of the original expression.
-        const eNew = diskEdgeExists(a2, b2)
+        // `rim` is Blender's `e_new`, the fresh duplicate of `e`: it has no faces yet, which is the
+        // `e_new->l == null` arm of the original expression.
         const edgeNormalFlip = useNormalFromAdjacent
             ? !(e.l !== null && e.v1 !== e.l.v)
-            : !(eNew && eNew.l ? eNew.l.v === eNew.v1 : (!e.l || !(e.l.v === e.v1)))
+            : !(rim.l ? rim.l.v === rim.v1 : (!e.l || !(e.l.v === e.v1)))
 
+        // The side is built on `e` and its own rim, not on whichever edges join the vertices.
         const face = edgeNormalFlip === useNormalFlip
-            ? bm.faceCreate([a, b, b2, a2])
-            : bm.faceCreate([b, a, a2, b2])
+            ? faceCreateKnownEdges(bm, [a, b, b2, a2], [e, rim])
+            : faceCreateKnownEdges(bm, [b, a, a2, b2], [e, rim])
         face.hflag &= ~ElemFlag.Select
         sideFaces.push(face)
 
-        // The far rim, which is what a chained extrusion has to be handed next. Looking it up by
-        // endpoint afterwards is not equivalent: `faceCreate` stores it in whichever direction the
-        // quad happened to walk it.
-        const rim = diskEdgeExists(a2, b2)
-        if (rim) {
-            // Blender's extrude_edge_only duplicates the edges first, so the rim is a copy of `e`: its seam, sharp
-            // flag and custom data (creases, bevel weights) carry on. Only a rim made here; one that was already
-            // there keeps its own.
-            if (!eNew) {
-                copyElemHeader(e, rim, 'edge')
-                copyElemAttrs(e, rim, bm.edata)
-            }
-            edgeMap.set(e, rim)
-        }
+        // The far rim, which is what a chained extrusion has to be handed next.
+        edgeMap.set(e, rim)
     }
 
     // The vertices and edges of the output, as EDBM_extrude_edges_indiv selects them from geom.out: the rim stays
