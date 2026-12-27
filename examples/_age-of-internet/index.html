@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Age of Internet: the start</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <!-- Not an example: the prototype of a strategy game, from an empty map to the second era. sim.ts is the rules (no 3D,
+         tested in tests/unit/age-of-internet.test.ts), view.ts and models.ts the picture, script.ts the controls. -->
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@500;700&display=swap">
+    <style>
+        :root { --ink: #10201f; --deep: #073d40; --yellow: #ffcf1a; --paper: #f5f4ef; --putty: #dedacd; }
+        /* the interface ages with the company: a text terminal, then raised windows */
+        body { --bg: #0d2118f0; --fg: #b4f7cb; --soft: #7fc79b; --line: #3f9f6a; --well: #17402c; --hot: #93f2b5; --hotfg: #0d2118; --edge: 1px solid #3f9f6a; --round: 3px; --face: 'IBM Plex Mono', Menlo, monospace; }
+        body.pc { --bg: #d9d3c2; --fg: #1b1b18; --soft: #55503f; --line: #857e69; --well: #c4bca6; --hot: #2b6468; --hotfg: #fff; --edge: 2px solid; --round: 2px; --face: Archivo, Verdana, sans-serif; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #0b5c5f; font: 16px/1.35 Archivo, 'Helvetica Neue', Arial, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+        #mcanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+        button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 1px; }
+        [hidden] { display: none !important; }
+        p, h1, h2 { margin: 0; }
+        h1 { font-size: clamp(34px, 6vw, 62px); line-height: .98; font-weight: 850; font-stretch: 120%; letter-spacing: -.02em; } h2 { font-size: 28px; line-height: 1.1; font-weight: 800; font-stretch: 112%; }
+        .panel { background: var(--bg); color: var(--fg); font-family: var(--face); border: var(--edge); border-color: var(--line); border-radius: var(--round); }
+        .pc .panel, .pc .cmd { border-color: #f7f2e4 #857e69 #857e69 #f7f2e4; }
+
+        #top { position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+        #stock { display: flex; gap: 4px 22px; padding: 7px 16px; align-items: center; flex-wrap: wrap; }
+        #stock div { display: flex; align-items: center; gap: 8px; line-height: 1.1; } #stock img { width: 38px; height: 32px; object-fit: contain; }
+        #stock b { font-size: 21px; font-weight: 700; display: block; font-variant-numeric: tabular-nums; } #stock small { font-size: 13px; color: var(--soft); } #stock .bump b { color: var(--hot); } #stock .short b { color: #ff8a70; } .pc #stock .short b { color: #b02a10; }
+        #right { display: flex; gap: 8px; } #right button { pointer-events: auto; height: 46px; padding: 0 14px; font-weight: 600; }
+
+        #goal { position: fixed; left: 12px; top: calc(74px + env(safe-area-inset-top)); width: min(330px, 46vw); padding: 12px 16px 14px; pointer-events: none; }
+        #goal small { font-size: 13px; color: var(--soft); } #goal b { display: block; font-size: 18px; line-height: 1.25; margin: 2px 0 4px; } #goal p { font-size: 15px; } #goal i { display: block; height: 6px; background: var(--well); margin-top: 10px; } #goal i u { display: block; height: 100%; background: var(--hot); transition: width .3s; }
+        #goal.done { animation: done .7s; } @keyframes done { 30% { background: var(--yellow); color: #10201f; } }
+
+        #bottom { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+        #bottom > * { pointer-events: auto; }
+        #info { flex: 1 1 auto; max-width: 860px; min-height: 104px; padding: 12px 14px; display: flex; gap: 16px; align-items: center; }
+        #who { display: flex; gap: 10px; align-items: center; flex: 1 1 0; min-width: 0; } #who img { width: 72px; height: 72px; object-fit: contain; flex: none; } #who b { font-size: 19px; line-height: 1.15; display: block; } #who span { font-size: 14px; color: var(--soft); display: block; margin-top: 2px; }
+        #cmds { display: flex; gap: 7px; margin-left: auto; flex: none; }
+        .cmd { width: 92px; min-height: 80px; background: var(--well); color: var(--fg); border: var(--edge); border-color: var(--line); border-radius: var(--round); padding: 4px 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 13px; line-height: 1.15; font-weight: 600; position: relative; text-align: center; }
+        .cmd img { width: 52px; height: 38px; object-fit: contain; } .cmd span { font-size: 13px; color: var(--soft); font-weight: 500; } .cmd.no { opacity: .55; } .cmd.point { outline: 4px solid var(--yellow); animation: beat 1s infinite; } .cmd.hot { background: var(--hot); color: var(--hotfg); } .cmd.hot span { color: inherit; }
+        @keyframes beat { 50% { outline-offset: 5px; } }
+        #queue { display: flex; gap: 5px; margin-top: 6px; } #queue button { width: 40px; height: 40px; background: var(--well); border: 0; padding: 0; position: relative; overflow: hidden; border-radius: var(--round); } #queue img { width: 38px; height: 38px; object-fit: contain; } #queue u { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--hot); }
+        #side { display: flex; flex-direction: column; gap: 8px; } #side button { min-height: 48px; padding: 0 14px; font-weight: 650; font-size: 15px; white-space: nowrap; } #side .wake { background: var(--yellow); color: #10201f; border-color: #10201f; }
+        #map { width: 172px; height: 150px; padding: 6px; flex: none; } #map canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+        #float { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+        #float b { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 18px; white-space: nowrap; color: #fff; text-shadow: 0 1px 3px #0009, 0 0 2px #0009; animation: up 1.1s ease-out forwards; }
+        @keyframes up { from { translate: -50% -30%; scale: .7; } 15% { scale: 1.1; } to { translate: -50% -260%; scale: 1; opacity: 0; } }
+        #toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); translate: -50% 0; background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 6px; font-weight: 650; pointer-events: none; text-align: center; }
+        #box { position: fixed; border: 2px solid #fff; background: #ffffff30; pointer-events: none; }
+        #hand { position: fixed; left: 0; top: 0; width: 60px; height: 60px; pointer-events: none; filter: drop-shadow(0 3px 3px #0008); }
+        .sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #073d4066; } .card { background: var(--paper); border-radius: 10px; padding: clamp(20px, 3vw, 34px); width: min(660px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 18px; font-size: 18px; }
+        .wrap { display: flex; flex-wrap: wrap; gap: 10px; } .go { background: var(--yellow); font-weight: 800; font-size: 20px; min-height: 58px; padding: 0 28px; border-radius: 6px; } .soft { background: var(--putty); min-height: 58px; padding: 0 20px; font-weight: 650; border-radius: 6px; }
+        @media (max-width: 900px) { #info { flex-wrap: wrap; } #who { flex-basis: 100%; } #cmds { margin-left: 0; flex-wrap: wrap; flex: 1; } .cmd { width: 78px; min-height: 70px; } #map { width: 124px; height: 110px; } #stock { gap: 4px 12px; padding: 6px 10px; } #stock b { font-size: 17px; } #stock img { width: 28px; } #goal { width: min(280px, 60vw); } }
+        @media (max-width: 620px) { #map { display: none; } #stock small { display: none; } #who img { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .cmd.point, #goal.done { animation: none; } }
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<canvas id="mcanvas"></canvas>
+<div id="float" aria-hidden="true"></div>
+<div id="box" hidden></div>
+<div id="hud" hidden>
+    <div id="top"><div id="stock" class="panel"></div><div id="right"><button type="button" id="mute" class="panel" aria-pressed="false">Sound on</button><button type="button" id="menu" class="panel">Menu</button></div></div>
+    <div id="goal" class="panel" role="status"></div>
+    <div id="bottom"><div id="info" class="panel"><div id="who"></div><div id="cmds"></div></div>
+        <div id="side"><button type="button" id="lazy" class="panel"></button><button type="button" id="home" class="panel">Garage</button></div>
+        <div id="map" class="panel"><canvas width="168" height="168" aria-label="The whole map. Tap to go there"></canvas></div></div>
+</div>
+<svg id="hand" viewBox="0 0 48 48" aria-hidden="true" hidden><path d="M17 23V8a4 4 0 0 1 8 0v11l2-.6a4 4 0 0 1 5 1.6 4 4 0 0 1 5 1.4 4 4 0 0 1 5 3.800V33c0 7-5 12-12 12h-3c-4 0-7-1.500-9.500-4.500L7 28a3.600 3.600 0 0 1 5.500-4.700Z" fill="#fff" stroke="#10201f" stroke-width="2.500" stroke-linejoin="round"/></svg>
+<div id="toast" role="status" hidden></div>
+<div id="sheet" class="sheet"><div class="card"><h1>Age of Internet</h1><p id="wait">Getting the garage ready…</p></div></div>
+</body>
+</html>
