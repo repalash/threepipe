@@ -36,6 +36,12 @@ describe('the figures', () => {
         for (const k of ['position', 'normal', 'color']) for (const v of (g.attributes[k] as BufferAttribute).array) expect(Number.isFinite(v)).toBe(true)
     })
 
+    test.each(FIGURE_KINDS)('%s far: under half the near figure', kind => {
+        const near = buildFigure(kind).index!.count / 3, far = buildFigure(kind, true).index!.count / 3
+        expect(far, kind).toBeLessThan(near * 0.55)
+        expect(far, kind).toBeGreaterThan(near * 0.2)
+    })
+
     test('items fit the mask (24 bits, exact in a float)', () => {
         for (const v of Object.values(ITEM)) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(24) }
         expect(new Set(Object.values(ITEM)).size).toBe(Object.values(ITEM).length)

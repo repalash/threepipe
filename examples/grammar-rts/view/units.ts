@@ -45,6 +45,8 @@ export const UNIT_CREDITS = 'people: the period figures of Palash Bansal\'s Mead
 
 /** The period figures (figure-rig.ts): their size (1.73 m figures a little larger than life, to read from above, as the Kenney ones were), a rider's */
 const FIG = 1.13, RIDER = 1.0
+/** the camera's distance from which the lighter (far) figures are drawn */
+const FAR_FIGURES = 40
 /** A stride of the figures' walk: 1.264 m at their own size */
 const STRIDE = 1.264
 /** Each unit type's figure, its clips (stance, walk, blow), and the soldiers' kit by age */
@@ -267,6 +269,7 @@ export class UnitsView {
     zoom: () => number = () => 16
     /** the size people and horses are drawn at: 1 at the closest zoom (16 m), up to 1.35 from 60 m */
     private _upscale = 1
+    private _far = false
 
     /** units drawn last frame (for the stats) */
     drawn = 0
@@ -451,6 +454,8 @@ export class UnitsView {
         const w = this._world
         this.drawn = 0
         this._upscale = 1 + 0.35 * Math.min(1, Math.max(0, (this.zoom() - 16) / 44))
+        // the lighter figures from 40 m (a figure is then ~30 px tall: the small details are under a pixel)
+        this._far = this.zoom() > FAR_FIGURES
         for (const u of w.units.values()) {
             if (u.inside !== undefined) continue
             const x = u.px + (u.x - u.px) * alpha, z = u.pz + (u.z - u.pz) * alpha
@@ -603,7 +608,7 @@ export class UnitsView {
             // astride: the hips on the saddle
             base = seat.multiply(_m2.makeTranslation(0, -0.8 * RIDER, -0.05)).multiply(_m.makeScale(RIDER, RIDER, RIDER))
         } else base = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.setScalar(FIG * this._upscale))
-        F.push(l.kind, base, F.row(clip, ct), l)
+        F.push(l.kind, base, F.row(clip, ct), l, this._far)
     }
 
     /** the skinned horses (crowd.ts), when loaded */
@@ -845,7 +850,7 @@ export class UnitsView {
             const l = this._lookOf(c)
             const base = new Matrix4().compose(_v.set(c.x, y, c.z), _q.setFromAxisAngle(UP, c.angle), _s.setScalar(FIG * this._upscale))
             if (c.type === 'folk') l.mask = l.base
-            this._figures.push(l.kind, base, this._figures.row('die', c.t), l)
+            this._figures.push(l.kind, base, this._figures.row('die', c.t), l, this._far)
             if (look.mount) this._proc.get('horse-body')!.push(new Matrix4().compose(_v.set(c.x + Math.cos(c.angle) * 1.2, y + 0.35, c.z - Math.sin(c.angle) * 1.2), _q.setFromAxisAngle(UP, c.angle).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)), _s.set(1, 1, 1)))
             if (c.t > 5.9) this._looks.delete(c.id)
             return

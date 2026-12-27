@@ -14,7 +14,10 @@ import {BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, E
 // port-tailor.js: a garment is a loft of horizontal bands (elevation, half-width, half-depth, forward offset, in
 // metres on a 1.73 m figure), pleated, its seams and hems shaded through the vertex colours
 
-function loft(bands: number[][], pleat = 0, N = 12, arc = Math.PI): BufferGeometry {
+/** the loft's segments round, times this (the far figures' shapes are made at half) */
+let LOFT_DETAIL = 1
+function loft(bands: number[][], pleat = 0, N0 = 12, arc = Math.PI): BufferGeometry {
+    const N = Math.max(6, Math.round(N0 * LOFT_DETAIL / 2) * 2)
     const points: number[] = [], indices: number[] = [], colors: number[] = []
     for (const [j, [y, w, d, z = 0]] of bands.entries()) {
         for (let i = 0; i <= N; i++) {
@@ -47,7 +50,7 @@ function loft(bands: number[][], pleat = 0, N = 12, arc = Math.PI): BufferGeomet
 }
 
 /** port-tailor.js `clothing`'s shapes, and the game's armour and headgear in the same manner */
-const SHAPES: Record<string, BufferGeometry> = {
+const makeShapes = (): Record<string, BufferGeometry> => ({
     tabard: loft([[0.168, 0.352, 0.378], [0.201, 0.354, 0.375], [0.351, 0.308, 0.322], [0.678, 0.278, 0.241], [0.878, 0.229, 0.185], [1.016, 0.187, 0.168]], 0.034, 14, 0.627),
     gorget: loft([[1.279, 0.221, 0.153, 0.016], [1.328, 0.201, 0.147, 0.012], [1.379, 0.136, 0.119], [1.409, 0.092, 0.096]], 0.042, 20, 1.21),
     mantle: loft([[0.437, 0.299, 0.208, -0.157], [0.461, 0.318, 0.214, -0.153], [0.511, 0.311, 0.208, -0.146], [0.839, 0.281, 0.182, -0.114], [1.108, 0.263, 0.183, -0.069], [1.259, 0.293, 0.167, -0.04], [1.343, 0.244, 0.147, -0.013], [1.391, 0.126, 0.106]], 0.054, 28),
@@ -75,7 +78,12 @@ const SHAPES: Record<string, BufferGeometry> = {
     nasal: loft([[1.555, 0.112, 0.124], [1.585, 0.118, 0.13], [1.66, 0.104, 0.114], [1.74, 0.06, 0.064], [1.8, 0.012, 0.012], [1.805, 0, 0]], 0, 18),
     aventail: loft([[1.31, 0.19, 0.155, -0.01], [1.36, 0.15, 0.13, -0.015], [1.45, 0.118, 0.115, -0.02], [1.56, 0.115, 0.122, -0.01]], 0.02, 20, 2.35),
     greathelm: loft([[1.395, 0.108, 0.13, 0.012], [1.42, 0.12, 0.145, 0.012], [1.62, 0.124, 0.15, 0.01], [1.71, 0.12, 0.14, 0.004], [1.745, 0.092, 0.108], [1.752, 0, 0]], 0, 20),
-}
+})
+const SHAPES = makeShapes()
+LOFT_DETAIL = 0.5
+/** the far figures' garments: half the segments round */
+const SHAPES_FAR = makeShapes()
+LOFT_DETAIL = 1
 
 // ---------------------------------------------------------------------------------------------------------------
 // the joints
@@ -402,6 +410,8 @@ interface Chunk {g: BufferGeometry, m: Matrix4, color: Color, slot: number, join
 export class FigureBuilder {
     private _base = new Matrix4()
     private _chunks: Chunk[] = []
+    /** the far version: half-round garments, six-sided rods, twenty-face balls, pieces under 6 cm left out */
+    constructor(readonly far = false) {}
     /** the joint and the item the next pieces belong to */
     joint: number = J.base
     item = 0
@@ -415,7 +425,8 @@ export class FigureBuilder {
 
     put(kind: string, x: number, y: number, z: number, w: number, h: number, d: number, c: Paint, q?: Quaternion) {
         if (w <= 0 || h <= 0 || d <= 0) return
-        const g = SHAPES[kind] ?? PRIMS[kind] ?? cube
+        if (this.far && !SHAPES[kind] && Math.max(w, h, d) * Math.cbrt(Math.abs(this._base.determinant())) < 0.06) return
+        const g = this.far ? SHAPES_FAR[kind] ?? (kind === 'ball' ? pebble : kind === 'rod' || kind === 'cone' ? thin : PRIMS[kind]) ?? cube : SHAPES[kind] ?? PRIMS[kind] ?? cube
         const m = new Matrix4().compose(_p.set(x, y, z), q ?? _q.identity(), _d.set(w, h, d)).premultiply(this._base)
         const slot = typeof c === 'number' ? SLOT.fixed : c.slot
         const color = typeof c === 'number' ? new Color(c) : new Color().setScalar(c.shade ?? 1)
@@ -690,9 +701,9 @@ function roundShield(b: FigureBuilder, r: number) {
     })
 }
 
-/** One figure kind's geometry */
-export function buildFigure(kind: FigureKind): BufferGeometry {
-    const b = new FigureBuilder()
+/** One figure kind's geometry (`far`: the lighter one for the distant view) */
+export function buildFigure(kind: FigureKind, far = false): BufferGeometry {
+    const b = new FigureBuilder(far)
     const soldier = !['folkMan', 'folkWoman'].includes(kind)
     const dress = kind === 'folkWoman'
     body(b, {dress, coatSlot: soldier ? cloth : coat, sleeves: soldier ? cloth : dress ? linen : coat, legs: soldier ? 0x4e4038 : cloth, buttons: !soldier && !dress})

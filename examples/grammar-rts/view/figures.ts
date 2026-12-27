@@ -89,6 +89,8 @@ class KindMesh {
 export class FigureCrowds {
     readonly meshes: InstancedMesh[] = []
     private _kinds = new Map<FigureKind, KindMesh>()
+    /** the lighter figures for the distant view (half-round garments, no small details) */
+    private _far = new Map<FigureKind, KindMesh>()
     private _clips: Map<string, BakedClip>
     readonly texture: DataTexture
     readonly triangles = new Map<FigureKind, number>()
@@ -126,15 +128,15 @@ export class FigureCrowds {
             shader.vertexShader = PARS + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SKIN + 'transformed = (figM * vec4(transformed, 1.0)).xyz;')
         }
         depth.userData.disposeOnIdle = false
-        for (const kind of FIGURE_KINDS) {
-            const geometry = buildFigure(kind)
+        for (const far of [false, true]) for (const kind of FIGURE_KINDS) {
+            const geometry = buildFigure(kind, far)
             geometry.userData.disposeOnIdle = false
-            this.triangles.set(kind, geometry.index!.count / 3)
+            if (!far) this.triangles.set(kind, geometry.index!.count / 3)
             const make = (n: number) => {
                 const g = geometry.clone()
                 g.userData.disposeOnIdle = false
                 const m = new InstancedMesh(g, material, n)
-                m.name = 'Figures ' + kind
+                m.name = 'Figures ' + kind + (far ? ' far' : '')
                 m.count = 0
                 m.frustumCulled = false
                 m.castShadow = m.receiveShadow = true
@@ -143,7 +145,7 @@ export class FigureCrowds {
                 this.meshes.push(m)
                 return m
             }
-            this._kinds.set(kind, new KindMesh(make, capacity))
+            ;(far ? this._far : this._kinds).set(kind, new KindMesh(make, capacity))
         }
     }
 
@@ -156,12 +158,12 @@ export class FigureCrowds {
     }
 
     /** One figure this frame: its matrix (its feet's place, turn and size), its frame row and its look */
-    push(kind: FigureKind, matrix: Matrix4, row: number, look: FigureLook) {
-        this._kinds.get(kind)!.push(matrix, row, look)
+    push(kind: FigureKind, matrix: Matrix4, row: number, look: FigureLook, far = false) {
+        (far ? this._far : this._kinds).get(kind)!.push(matrix, row, look)
     }
 
     /** The meshes in use (a mesh grown for more room replaces its old one) */
-    get live(): InstancedMesh[] { return [...this._kinds.values()].map(k => k.mesh) }
+    get live(): InstancedMesh[] { return [...this._kinds.values(), ...this._far.values()].map(k => k.mesh) }
 
-    flush() { for (const k of this._kinds.values()) k.flush() }
+    flush() { for (const k of [...this._kinds.values(), ...this._far.values()]) k.flush() }
 }
