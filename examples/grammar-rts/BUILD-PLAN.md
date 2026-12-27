@@ -69,7 +69,9 @@ Nothing is modelled here. In this order; the builder agent makes them, the main 
 | 10 | **Around it**: start menu, saves here and on the server, sound, the guide, touch, settings | one starts, saves, loads and ends a game on a laptop and a phone |
 
 Made so far: 1 (`play/match.ts` on `sim/world.ts`), 2 (`items/older.ts`; what is `older` is an asset to be made anew, what is `later` is in the rules but
-not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch.ts`: a sketch is made from the thing itself, piece by piece).
+not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch.ts`: a sketch is made from the thing itself, piece by piece),
+4 (`play/made.ts`: a land from a seed, item *Made map*; `items/woods.ts` draws what stands on it), 5 (`items/buildings.ts` draws what is built, `play/match.ts` has
+`fit`, `build`, `help`), 6 (fields, stores, ore, deer, the market, idle villagers; `tests/unit/grammar-rts/town.test.ts` plays half an hour).
 
 Each step is published when it works, at the one link. After step 10 Palash plays it and marks.
 

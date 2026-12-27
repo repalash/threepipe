@@ -8,6 +8,7 @@ import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
+import type {MadeLike} from '../play/made.js'
 import {grainLike, SandGrains} from './sand.js'
 import {GroundState, type Stroke, TICK, type Tool} from './state.js'
 import {carve, course, rocks, Streams} from './stream.js'
@@ -36,7 +37,7 @@ export class Field {
     grass!: Grass
     grains!: SandGrains
     private _soil!: PhysicalMaterial
-    private _in: {sand: boolean, pond: [x: number, z: number] | null} = {sand: true, pond: null}
+    private _in: {sand: boolean, pond: [x: number, z: number] | null, /** a land made from a seed, instead of the one drawn by hand */ made?: MadeLike | null} = {sand: true, pond: null}
     private _stood: Parameters<GroundMesh['clear']>[0] = []
     /** which sand it has: an item that is a variant of *Sand* */
     sandKind = 'dry-sand'
@@ -93,10 +94,10 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
-    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
+    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand && !this._in.made ? l.sand : 0, made: this._in.made ?? null, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
     /** what of the land is in: its round of sand, a pond and where */
-    compose(what: {sand: boolean, pond: [x: number, z: number] | null}) {
-        if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond)) return
+    compose(what: Field['_in']) {
+        if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond) && JSON.stringify(what.made ?? null) === JSON.stringify(this._in.made ?? null)) return
         this._in = {...what}
         this.apply()
     }
@@ -127,7 +128,7 @@ export class Field {
         } else this.grass.set(like)
         if (landNew) {
             // (what was changed by hand stays, as long as the cells are the same ones)
-            const hand = this.land?.changes ?? []
+            const hand = this.land && JSON.stringify(this.land.like.made) === JSON.stringify(lie.made) ? this.land.changes : []
             this._lies = lies
             this.land = new Land(lie)
             if (hand.length) this.land.restore(hand)

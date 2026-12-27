@@ -4020,6 +4020,67 @@
    }
   },
   {
+   "id": "made-map",
+   "name": "Made map",
+   "kind": "place",
+   "from": "table",
+   "says": "A land made from a seed: its hills, its woods, and berries, stone, ore and deer round the town. Out of scratch, the game is played on it.",
+   "see": "A land made from the numbers beside it, all of it, without a town.",
+   "made": [
+    {
+     "item": "ground"
+    },
+    {
+     "item": "grass-blades"
+    },
+    {
+     "item": "small-tree"
+    },
+    {
+     "item": "berry-bush"
+    },
+    {
+     "item": "stone-outcrop"
+    },
+    {
+     "item": "ore-outcrop"
+    },
+    {
+     "item": "deer"
+    }
+   ],
+   "settings": {
+    "seed": {
+     "value": 7,
+     "min": 1,
+     "max": 200,
+     "step": 1,
+     "label": "One of many: which"
+    },
+    "land": {
+     "value": "valley",
+     "options": [
+      "valley",
+      "hills"
+     ],
+     "label": "How it lies"
+    },
+    "woods": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Woods: a share"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A rule: heights and places worked out from one number, the same each time",
+    "object": "made",
+    "file": "play/made.ts"
+   }
+  },
+  {
    "id": "field",
    "name": "Field",
    "kind": "place",
@@ -4268,7 +4329,7 @@
    "from": "table",
    "says": "What is in the stores when the game begins.",
    "steps": [
-    "When the game begins, the stores hold {food} food, {wood} wood and {stone} stone."
+    "When the game begins, the stores hold {food} food, {wood} wood, {stone} stone and {ore} ore."
    ],
    "settings": {
     "food": {
@@ -4291,6 +4352,13 @@
      "max": 1000,
      "step": 10,
      "label": "Stone"
+    },
+    "ore": {
+     "value": 50,
+     "min": 0,
+     "max": 1000,
+     "step": 10,
+     "label": "Ore"
     }
    },
    "code": {
@@ -4383,10 +4451,10 @@
    "name": "Gathering rule",
    "kind": "rule",
    "from": "table",
-   "says": "How a villager gets wood, food and stone.",
+   "says": "How a villager gets wood, food, stone and ore.",
    "steps": [
-    "Tap a tree, a berry bush or a boulder with villagers picked: they go to it.",
-    "There they work with the right tool. One wood takes {wood} s, one food {food} s, one stone {stone} s. With {carry} in hand they are full.",
+    "Tap a tree, a berry bush, a boulder or a rock with ore, with villagers picked: they go to it.",
+    "There they work with the right tool. One wood takes {wood} s, one food {food} s, one stone {stone} s; one ore takes as long as its own page says. With {carry} in hand they are full.",
     "A tree has {tree} wood, a bush {bush} food, an outcrop {outcrop} stone. Empty, it is gone.",
     "Then they look for the nearest other one, no further than {looks} m."
    ],
@@ -4465,13 +4533,13 @@
    "from": "table",
    "says": "How what is gathered gets into the stores.",
    "steps": [
-    "With full hands they go to the nearest side of the town centre.",
+    "With full hands they go to the nearest side of the nearest place that takes it: the town centre takes all, a granary food, a sawmill wood, a quarry stone and ore.",
     "What they carry is added to the stock.",
     "They go back for more."
    ],
    "code": {
     "type": "Rule",
-    "is": "A walk to the town centre and back",
+    "is": "A walk to the nearest store and back",
     "file": "sim/world.ts"
    }
   },
@@ -4538,7 +4606,8 @@
    "from": "table",
    "says": "How many people there is room for.",
    "steps": [
-    "There is room for {room} people. With no room left, nobody new can be trained."
+    "The town centre has room for {room} people. A family house has room for more: its own page says how many.",
+    "With no room left, nobody new can be trained."
    ],
    "settings": {
     "room": {
@@ -4546,12 +4615,13 @@
      "min": 1,
      "max": 60,
      "step": 1,
-     "label": "Room for so many"
+     "label": "The town centre has room for"
     }
    },
    "code": {
     "type": "Rule",
-    "is": "One number, asked before anyone is trained",
+    "is": "A sum over the buildings, asked before anyone is trained",
+    "object": "updatePop",
     "file": "sim/world.ts"
    }
   },
@@ -4828,6 +4898,21 @@
     },
     {
      "item": "patrol-rule"
+    },
+    {
+     "item": "building-rule"
+    },
+    {
+     "item": "repairing-rule"
+    },
+    {
+     "item": "farming-rule"
+    },
+    {
+     "item": "hunting-rule"
+    },
+    {
+     "item": "trading-rule"
     }
    ],
    "code": {
@@ -4863,6 +4948,12 @@
     },
     {
      "item": "menu-panel"
+    },
+    {
+     "item": "building-panel"
+    },
+    {
+     "item": "trading-panel"
     }
    ],
    "code": {
@@ -8380,7 +8471,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "wood": {
      "value": 30,
@@ -8389,7 +8480,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -8398,7 +8489,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -8407,7 +8498,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "time": {
      "value": 20,
@@ -8417,7 +8508,7 @@
      "label": "One villager builds it in",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "from-age": {
      "value": "timber",
@@ -8439,7 +8530,7 @@
      "label": "Room for so many people",
      "none": "none",
      "group": "In the game",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "health": {
      "value": 550,
@@ -8458,7 +8549,7 @@
      "label": "It sees so far",
      "unit": "m",
      "group": "In the game",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     }
    },
    "code": {
@@ -9584,7 +9675,7 @@
      "max": 2000,
      "step": 10,
      "label": "Ore in it",
-     "waits": "Counts once there is a map with it"
+     "in": "game"
     },
     "seconds": {
      "value": 1.89,
@@ -9593,7 +9684,7 @@
      "step": 0.01,
      "label": "One ore takes",
      "unit": "s",
-     "waits": "Counts once there is a map with it"
+     "in": "game"
     }
    },
    "code": {
@@ -9634,7 +9725,7 @@
      "max": 500,
      "step": 5,
      "label": "Food from one",
-     "waits": "Counts once there is a map with it"
+     "in": "game"
     },
     "seconds": {
      "value": 1.05,
@@ -9643,7 +9734,7 @@
      "step": 0.01,
      "label": "One food takes",
      "unit": "s",
-     "waits": "Counts once there is a map with it"
+     "in": "game"
     }
    },
    "code": {
@@ -11087,7 +11178,7 @@
    "id": "building-rule",
    "name": "Building rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How a building comes to stand.",
    "steps": [
     "Choose a building and where it goes: on open, fairly level ground that has been seen, with nothing in the way. It is paid at once.",
@@ -11107,7 +11198,7 @@
    "id": "repairing-rule",
    "name": "Repairing rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How a damaged building is mended.",
    "steps": [
     "Send villagers to a damaged building of yours: they give it 4 health a second, a wall three times that.",
@@ -11124,25 +11215,49 @@
    "id": "farming-rule",
    "name": "Farming rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How a field gives food.",
    "steps": [
-    "Two villagers can work on a field; a larger one takes more.",
-    "One food takes them about 1.7 s. A field holds 300 food.",
-    "Empty, it is sown again for 40 wood, by itself if you like."
+    "Send villagers to a field: two can work on it.",
+    "One food takes each of them {seconds} s, as long as grain stands. A field holds {food} food.",
+    "Empty, it is sown again for {seed} wood, by itself. Without that much wood it lies empty."
    ],
    "code": {
     "type": "Rule",
     "is": "A job each farmer keeps",
     "object": "_reseed",
     "file": "sim/world.ts"
+   },
+   "settings": {
+    "seconds": {
+     "value": 1.7,
+     "min": 0.3,
+     "max": 6,
+     "step": 0.1,
+     "label": "One food takes",
+     "unit": "s"
+    },
+    "food": {
+     "value": 300,
+     "min": 20,
+     "max": 1000,
+     "step": 10,
+     "label": "Food in a field"
+    },
+    "seed": {
+     "value": 40,
+     "min": 0,
+     "max": 200,
+     "step": 5,
+     "label": "Sowing it again costs, in wood"
+    }
    }
   },
   {
    "id": "hunting-rule",
    "name": "Hunting rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How villagers get food from deer.",
    "steps": [
     "Send villagers to a deer: they kill it first, then bring its meat home as other food.",
@@ -11159,7 +11274,7 @@
    "id": "trading-rule",
    "name": "Trading rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How goods are bought and sold at the market.",
    "steps": [
     "With a market, a hundred food, wood or stone can be bought or sold for ore.",
@@ -11322,9 +11437,9 @@
    "id": "building-panel",
    "name": "Building panel",
    "kind": "panel",
-   "from": "later",
+   "from": "table",
    "says": "What villagers can build, what each costs, and why one cannot be built now.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "see": "What one can build, what it costs, and what is still missing for it.",
    "made": [
     {
      "item": "panel-colour"
@@ -11338,9 +11453,9 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "A part of the page",
-    "object": "build",
-    "file": "ui/hud.ts"
+    "is": "Buttons that ask the rules; then the place is chosen on the land",
+    "object": "building-panel",
+    "file": "items/interface.ts"
    }
   },
   {
@@ -11372,9 +11487,9 @@
    "id": "trading-panel",
    "name": "Trading panel",
    "kind": "panel",
-   "from": "later",
+   "from": "table",
    "says": "What the market buys and sells, and for how much.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "see": "What the market buys and sells, and for how much.",
    "made": [
     {
      "item": "panel-colour"
@@ -11388,9 +11503,9 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "A part of the page",
-    "object": "trade",
-    "file": "ui/hud.ts"
+    "is": "Buttons that ask the Trading rule",
+    "object": "trading-panel",
+    "file": "items/interface.ts"
    }
   },
   {
@@ -11850,6 +11965,9 @@
    "made": [
     {
      "item": "world"
+    },
+    {
+     "item": "made-map"
     },
     {
      "item": "town-centre"

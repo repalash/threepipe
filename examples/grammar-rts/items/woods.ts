@@ -1,0 +1,187 @@
+import {BufferGeometry, type Camera, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {deerShapes, poseDeer} from '../view/units.js'
+import {bushOf, crownsOf, leaves, rocksOf, treeOf} from './general.js'
+import {deerSkins, oreRock} from './older.js'
+import {sketchOf} from './sketch.js'
+import type {Table} from './table.js'
+
+// What stands on the land in great numbers: woods, berry bushes, stone, ore; and the deer. All alike in a square of the map are
+// drawn at once, and the farther off that square is, the simpler: near, every leaf; then fewer and larger ones over a dark
+// crown; far off the crown and a few. As a sketch they are paper and ink at any distance.
+
+const SQUARE = 40
+/** metres off, up to which each of the three is drawn */
+const FAR = [30, 95, Infinity]
+
+interface Part {geometry: BufferGeometry, material: Material}
+/** how one shape is drawn: from near to far, and as a sketch */
+export interface Look {levels: Part[][], paper?: Part[]}
+export interface Still {id: number, look: string, x: number, y: number, z: number, size: number, turn: number}
+interface Square {look: string, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number}
+
+const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
+
+/** a geometry moved: its corners as plain numbers first (a model's are packed small, and would be cut off) */
+function moved(g: BufferGeometry, m: Matrix4) {
+    const out = g.clone()
+    for (const k of ['position', 'normal']) { const a = g.attributes[k]; if (a) out.setAttribute(k, new Float32BufferAttribute(Array.from({length: a.count * 3}, (_, i) => a.getComponent(Math.floor(i / 3), i % 3)), 3)) }
+    return keep(out.applyMatrix4(m))
+}
+
+/** every so many leaves of the far ones (looklab/plants.ts leafy(): two triangles each), so much larger */
+function thin(g: BufferGeometry, every: number, grow: number): {p: number[], n: number[], c: number[]} {
+    const at = g.attributes.position.array, nn = g.attributes.normal.array, cc = g.attributes.color.array, out = {p: [] as number[], n: [] as number[], c: [] as number[]}
+    for (let k = 0; k * 18 < at.length; k += every) for (let q = 0; q < 6; q++) {
+        const i = k * 18 + q * 3
+        for (let a = 0; a < 3; a++) { out.p.push(at[k * 18 + a] + (at[i + a] - at[k * 18 + a]) * grow); out.n.push(nn[i + a]); out.c.push(cc[i + a]) }
+    }
+    return out
+}
+const DARK = new Color(0.05, 0.135, 0.03)
+/** the dark of a crown behind its leaves, lumpy */
+function heart(out: ReturnType<typeof thin>, [x, y, z, r]: number[], share: number, fine: number, bright = 1) {
+    const g = new IcosahedronGeometry(1, fine), p = g.attributes.position
+    for (let k = 0; k < p.count; k++) {
+        const a = p.getX(k), b = p.getY(k), c = p.getZ(k), q = r * share * (0.92 + 0.12 * Math.sin(a * 4.1 + x * 3) * Math.cos(c * 3.7 + z * 5) + 0.06 * Math.sin(b * 7 + y)), light = bright * (0.75 + 0.5 * Math.max(0, b))
+        out.p.push(x + a * q, y + b * q * 0.9, z + c * q)
+        out.n.push(a, b, c)
+        out.c.push(DARK.r * light, DARK.g * light, DARK.b * light)
+    }
+    g.dispose()
+}
+const mesh = (t: ReturnType<typeof thin>) => { const g = new BufferGeometry(); for (const [k, a] of [['position', t.p], ['normal', t.n], ['color', t.c]] as const) g.setAttribute(k, new Float32BufferAttribute(a, 3)); return keep(g) }
+
+/** the table with another number for which one of many it is */
+const other = (t: Table, seed: number) => ({number: (id: string, k: string) => k === 'seed' ? t.number(id, k) + seed : t.number(id, k), choice: (id: string, k: string) => t.choice(id, k), colour: (id: string, k: string) => t.colour(id, k)}) as unknown as Table
+
+/** a tree or a bush, its leaves from near to far */
+function grown(o: Object3D, crowns: number[][]): Look {
+    let lod: LOD | undefined
+    const rest: Part[] = []
+    o.traverse(c => { if ((c as LOD).isLOD) lod = c as LOD; else if ((c as Mesh).isMesh && c.parent !== lod) rest.push({geometry: keep((c as Mesh).geometry), material: (c as Mesh).material as Material}) })
+    const light = (lod!.levels[1].object as Mesh).geometry, material = leaves() as Material
+    const near = keep(light), mid = thin(light, 3, 1.55), far = thin(light, 18, 2.8)
+    for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35) }
+    return {levels: [[{geometry: near, material}, ...rest], [{geometry: mesh(mid), material}, ...rest], [{geometry: mesh(far), material}, ...rest]]}
+}
+/** what a thing of the made land looks like: `tree.0` … `ore.2` */
+export async function lookOf(t: Table, kind: string, shape: number): Promise<Look> {
+    const s = other(t, shape * 7)
+    if (kind === 'tree') return grown(treeOf(s, 'small-tree'), crownsOf(s, 'small-tree'))
+    if (kind === 'berry') { const r = t.number('berry-bush', 'size'); return grown(bushOf(s, 'berry-bush'), [[0, r * 0.62, 0, r * 0.95]]) }
+    const o = kind === 'stone' ? rocksOf(s, 'stone-outcrop') : await oreRock(shape), parts: Part[] = []
+    o.updateMatrixWorld(true)
+    o.traverse(c => { const m = c as Mesh; if (m.isMesh) parts.push({geometry: moved(m.geometry, m.matrixWorld), material: m.material as Material}) })
+    return {levels: [parts, parts, parts]}
+}
+/** its sketch, from the look itself (the sketches' style is loaded: sketch.ts) */
+export function draw(l: Look, green: boolean): Part[] {
+    if (!l.paper) {
+        const o = new Object3D()
+        for (const p of l.levels[0]) o.add(new Mesh(p.geometry, p.material as PhysicalMaterial))
+        l.paper = (sketchOf(o, green).children as Mesh[]).map(m => ({geometry: keep(m.geometry), material: m.material as Material}))
+    }
+    return l.paper
+}
+
+const m4 = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), one = new Vector3(), eye = new Vector3()
+
+export class Woods {
+    readonly root = new Object3D()
+    private _squares: Square[] = []
+    private _of = new Map<number, Square>()
+    /** which looks are drawn as sketches */
+    private _paper: (look: string) => boolean = () => false
+
+    constructor(private _looks: Map<string, Look>) { this.root.name = 'Woods' }
+
+    /** All of them anew */
+    fill(all: Still[]) {
+        this.clear()
+        const by = new Map<string, Square>()
+        for (const s of all) {
+            const i = Math.floor(s.x / SQUARE), j = Math.floor(s.z / SQUARE), key = `${s.look} ${i} ${j}`
+            let c = by.get(key)
+            if (!c) { by.set(key, c = {look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1}); this._squares.push(c) }
+            c.all.push(s)
+            this._of.set(s.id, c)
+        }
+        for (const c of this._squares) this._build(c)
+    }
+    private _build(c: Square) {
+        const l = this._looks.get(c.look)!
+        for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() }
+        const seen = c.shown
+        c.meshes = [...l.levels, l.paper ?? []].map((parts, k) => parts.map(p => {
+            const m = new InstancedMesh(p.geometry, p.material, c.all.length)
+            m.name = 'Woods ' + c.look
+            c.all.forEach((s, i) => m.setMatrixAt(i, m4.compose(at.set(s.x, s.y, s.z), q.setFromAxisAngle(up, s.turn), one.setScalar(s.size))))
+            m.castShadow = m.receiveShadow = true
+            m.userData.__keepShadowDef = true
+            m.userData.userSelectable = false
+            m.visible = k === seen
+            m.computeBoundingSphere()
+            this.root.add(m)
+            return m
+        }))
+    }
+    /** one of them is gone */
+    remove(id: number) {
+        const c = this._of.get(id)
+        if (!c) return
+        this._of.delete(id)
+        c.all = c.all.filter(s => s.id !== id)
+        if (c.all.length) this._build(c)
+        else { for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = this._squares.filter(o => o !== c) }
+    }
+    /** which are sketches now (each look's own is made: `draw`) */
+    drawn(paper: (look: string) => boolean) { this._paper = paper; for (const c of this._squares) { if (c.meshes[3].length === 0 && paper(c.look)) this._build(c); c.shown = -1 } }
+    /** Each frame: how each square is drawn, by how far off it is. Whether anything changed */
+    update(camera: Camera): boolean {
+        eye.setFromMatrixPosition(camera.matrixWorld)
+        let changed = false
+        for (const c of this._squares) {
+            const far = Math.max(0, Math.hypot(eye.x - c.x, eye.y, eye.z - c.z) - SQUARE * 0.7), was = c.shown
+            let k = this._paper(c.look) ? 3 : FAR.findIndex(f => far < f)
+            // (it does not go to and fro at the border)
+            if (k !== was && was >= 0 && was < 3 && k < 3 && Math.abs(far - FAR[Math.min(k, was)]) < 3) k = was
+            if (k === was) continue
+            c.shown = k
+            c.meshes.forEach((l, n) => { for (const m of l) m.visible = n === k })
+            changed = true
+        }
+        return changed
+    }
+    clear() { for (const c of this._squares) for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = []; this._of.clear() }
+    get triangles() { let n = 0; for (const c of this._squares) if (c.shown >= 0) for (const m of c.meshes[c.shown]) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; return n }
+}
+
+/** The deer: a few parts each, posed anew each frame (view/units.ts has the animal) */
+export class Herd {
+    readonly root = new Object3D()
+    private _parts = new Map<string, {made: InstancedMesh, paper?: InstancedMesh}>()
+    constructor(private _most = 64) {
+        this.root.name = 'Deer'
+        const {coat, horn} = deerSkins()
+        for (const [k, g] of Object.entries(deerShapes())) this._parts.set(k, {made: this._mesh(keep(g), k === 'deer-antler' ? horn : coat, k)})
+    }
+    private _mesh(g: BufferGeometry, m: Material, part: string) {
+        const o = new InstancedMesh(g, m, this._most * (part === 'deer-leg' ? 4 : part === 'deer-antler' ? 2 : 1))
+        o.count = 0
+        o.frustumCulled = false
+        o.castShadow = o.receiveShadow = true
+        this.root.add(o)
+        return o
+    }
+    /** `step`: the moment of its walk (null: it stands); `lies`: shot, being cut up: its share left */
+    draw(all: {x: number, y: number, z: number, angle: number, step: number | null, graze: boolean, antlers: boolean, lies: number | null}[], paper: boolean) {
+        const count = new Map<string, number>()
+        for (const [k, p] of this._parts) if (paper && !p.paper) { const s = sketchOf(new Mesh(p.made.geometry, p.made.material as PhysicalMaterial), false).children[0] as Mesh; p.paper = this._mesh(keep(s.geometry), s.material as Material, k) }
+        const put = (k: string, m: Matrix4) => { const p = this._parts.get(k)!, o = paper ? p.paper! : p.made, n = count.get(k) ?? 0; if (n < o.instanceMatrix.count) { o.setMatrixAt(n, m); count.set(k, n + 1) } }
+        for (const d of all) {
+            if (d.lies !== null) { const s = 0.6 + 0.4 * d.lies; put('deer-body', new Matrix4().compose(new Vector3(d.x, d.y + 0.2, d.z), new Quaternion().setFromAxisAngle(up, d.angle).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)), new Vector3(s, s, s))); continue }
+            poseDeer(put, new Matrix4().makeRotationY(d.angle).setPosition(d.x, d.y, d.z), d.step, d.graze, d.antlers)
+        }
+        for (const [k, p] of this._parts) for (const o of [p.made, p.paper]) if (o) { o.count = o === (paper ? p.paper : p.made) ? count.get(k) ?? 0 : 0; o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true }
+    }
+}

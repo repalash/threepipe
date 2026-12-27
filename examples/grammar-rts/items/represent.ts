@@ -1,5 +1,5 @@
 import type {Mesh, Object3D, PhysicalMaterial, Texture} from 'threepipe'
-import type {Match} from '../play/match.js'
+import {BUILT, ITEM_OF, type Match} from '../play/match.js'
 import {rowsOf} from '../view/figure-rig.js'
 import {doing, PANELS} from './interface.js'
 import {type Place, WALKERS} from './places.js'
@@ -62,15 +62,17 @@ export function represent(i: Item, table: Table, o: {shape?: Object3D, play: Mat
         is = 'A rule: steps that are followed many times a second, with these numbers.'
         const by = s.people.filter(p => p.why.startsWith(i.id))
         if (o.inGame && by.length) objects = {of: 'Following it now', head: ['who', 'step', 'does'], rows: by.map(p => [`${p.kind} ${p.id}`, p.why.split('.')[1], doing(p, o.play)])}
-        if (i.id === 'starting-stock-rule') objects = {of: 'In stock now', head: ['food', 'wood', 'stone'], rows: [[s.stock.food, s.stock.wood, s.stock.stone].map(String)]}
+        if (i.id === 'starting-stock-rule') objects = {of: 'In stock now', head: ['food', 'wood', 'stone', 'ore'], rows: [[s.stock.food, s.stock.wood, s.stock.stone, s.stock.ore].map(String)]}
         if (i.id === 'training-rule' && s.town) objects = {of: 'Waiting to come out', head: ['who', 'seconds left'], rows: s.town.queue.map(q => [q.kind, num(q.left)])}
     } else if ((PANELS as readonly string[]).includes(i.id)) {
         is = 'A panel: a part of the page over the picture. It keeps nothing itself; it reads the game and shows it.'
         const reads: Record<string, [string, string][]> = {
-            'stock-panel': [['reads', `stock: food ${s.stock.food}, wood ${s.stock.wood}, stone ${s.stock.stone}; people: ${s.people.length}`]],
+            'stock-panel': [['reads', `stock: food ${s.stock.food}, wood ${s.stock.wood}, stone ${s.stock.stone}, ore ${s.stock.ore}; people: ${s.people.length}`]],
             'map-panel': [['reads', `the land from above; places of ${s.people.length} people and ${s.sources.filter(q => q.left > 0).length} things to gather; what the camera sees`]],
             'picked-panel': [['reads', `picked: ${s.townPicked ? 'the town centre' : s.picked.length ? s.picked.map(id => `person ${id}`).join(', ') : 'nobody'}`]],
             'order-panel': [['asks', 'the Training rule for a new person; the Picking rule for all villagers']],
+            'building-panel': [['asks', 'the Building rule what can be built now, and what is missing'], ['gives', 'a kind of building and a place for it, to the Building rule']],
+            'trading-panel': [['reads', `prices for a hundred, in ore: food ${s.prices.food.buy}, wood ${s.prices.wood.buy}, stone ${s.prices.stone.buy}`], ['asks', 'the Trading rule to buy or to sell']],
             'message-panel': [['reads', `the last message: ${s.said || 'none yet'}`]],
             'menu-panel': [['asks', 'the game to begin again']],
         }
@@ -79,6 +81,10 @@ export function represent(i: Item, table: Table, o: {shape?: Object3D, play: Mat
         is = 'A class: every one of them is made of the same parts and follows the same rules. Each one of them is an object, with its own values.'
         objects = {of: 'Its objects in the game', head: i.id === 'villager' ? ['nr', 'x', 'z', 'faces', 'does', 'carries', 'by rule, step'] : ['nr', 'x', 'z', 'faces', 'does', 'by rule, step'],
             rows: s.people.filter(p => p.kind === i.id).map(p => [String(p.id), num(p.x), num(p.z), deg(p.angle), doing(p, o.play), ...i.id === 'villager' ? [p.carrying ? `${p.carrying.amount} ${p.carrying.what}` : '–'] : [], p.why ? `${table.get(p.why.split('.')[0]).name}, ${p.why.split('.')[1]}` : DEFAULT_RULE])}
+    } else if (BUILT.some(k => ITEM_OF[k] === i.id)) {
+        const own = s.houses.filter(h => h.item === i.id && h.looks)
+        is = `A class: ${is.charAt(0).toLowerCase()}${is.slice(1)} Each one that is built is an object, with its own place, its own health, and how far it is up.`
+        if (o.inGame) objects = {of: 'Its objects in the game', head: ['nr', 'x', 'z', 'built', 'health', ...i.id === 'farm-field' ? ['food', 'at work'] : []], rows: own.map((h, k) => [String(k + 1), num(h.x), num(h.z), `${Math.round(h.progress * 100)}%`, `${Math.round(h.health * 100)}%`, ...i.id === 'farm-field' ? [String(h.food), String(h.workers)] : []])}
     } else if (o.places) {
         is = `A class: ${is.charAt(0).toLowerCase()}${is.slice(1)} Each one that stands in the world is an object: a copy of it with its own place.`
         const src = s.sources.filter(q => q.item === i.id), town = i.id === 'town-centre' ? s.town : null
@@ -88,7 +94,7 @@ export function represent(i: Item, table: Table, o: {shape?: Object3D, play: Mat
         fields.push(['each has', 'height (metres), edge (0 smooth, 1 bank, 2 step), cover (0 grass, 1 bare, 2 sand)'], ['how many', `${o.land().n} × ${o.land().n}, side by side, over ${o.land().size} m`])
     } else if (i.id === 'gablecrown') {
         is = 'The game: its state, and the rules that change it. The state is plain data; this is all of it.'
-        objects = {of: 'The state now', head: ['what', 'is'], rows: [['time', `${num(s.time)} s`], ['stock', `food ${s.stock.food}, wood ${s.stock.wood}, stone ${s.stock.stone}`], ['people', s.people.map(p => `${p.kind} ${p.id}`).join(', ') || 'none'], ['things to gather', `${s.sources.filter(q => q.left > 0).length} of ${s.sources.length}`], ['town centre', s.town ? `at ${num(s.town.x)}, ${num(s.town.z)}; ${s.town.queue.length} in training` : 'none'], ['picked', s.townPicked ? 'the town centre' : s.picked.join(', ') || 'nobody'], ['last said', s.said || 'nothing']]}
+        objects = {of: 'The state now', head: ['what', 'is'], rows: [['time', `${num(s.time)} s`], ['stock', `food ${s.stock.food}, wood ${s.stock.wood}, stone ${s.stock.stone}, ore ${s.stock.ore}`], ['buildings', s.houses.map(h => `${o.play.nameOf(h.type)}${h.done ? '' : ` (${Math.round(h.progress * 100)}% built)`}`).join(', ') || 'none'], ['people', s.people.map(p => `${p.kind} ${p.id}`).join(', ') || 'none'], ['things to gather', `${s.sources.filter(q => q.left > 0).length} of ${s.sources.length}`], ['town centre', s.town ? `at ${num(s.town.x)}, ${num(s.town.z)}; ${s.town.queue.length} in training` : 'none'], ['picked', s.townPicked ? 'the town centre' : s.picked.join(', ') || 'nobody'], ['last said', s.said || 'nothing']]}
     }
     if (triangles && i.kind !== 'shape' && i.kind !== 'material' && i.kind !== 'rule') fields.push(['drawn with', `${meshes} mesh${meshes > 1 ? 'es' : ''}, ${Math.round(triangles).toLocaleString('en')} triangles, ${mats.size} material${mats.size > 1 ? 's' : ''}`])
     return {is, fields, objects}

@@ -1,0 +1,73 @@
+/** Half an hour of a town on a made land by the table's own numbers, played by a simple script: it feeds itself and grows. */
+import {readFileSync} from 'node:fs'
+import {describe, expect, test} from 'vitest'
+import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
+import {type Gives, made} from '../../../examples/grammar-rts/play/made.js'
+import {Match, type Source, type What} from '../../../examples/grammar-rts/play/match.js'
+import type {BuildingType} from '../../../examples/grammar-rts/sim/defs.js'
+
+const table = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
+const LAND: Record<Gives, [item: string, what: What, wide: number, amount: number]> = {
+    tree: ['small-tree', 'wood', 0.9, table.number('gathering-rule', 'tree')], berry: ['berry-bush', 'food', 1.7, table.number('gathering-rule', 'bush')], stone: ['stone-outcrop', 'stone', 3.2, table.number('gathering-rule', 'outcrop')],
+    ore: ['ore-outcrop', 'ore', 2.6, table.number('ore-outcrop', 'ore')], deer: ['deer', 'food', 1, table.number('deer', 'food')],
+}
+function town(kind: 'vale' | 'highlands', seed: number) {
+    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), r => r !== 'advancing-rule', 256)
+    const sources: Omit<Source, 'id'>[] = land.given.filter(g => Math.hypot(g.x - x, g.z - z) > 18).map((g, part) => ({item: LAND[g.kind][0], what: LAND[g.kind][1], wide: LAND[g.kind][2], left: LAND[g.kind][3], index: -1, part, kind: g.kind, x: g.x, z: g.z}))
+    const house = {x0: x - 7.3, z0: z - 5.7, x1: x + 7.3, z1: z + 8.4}
+    p.restart({
+        yard: {x, z: z - 13}, round: [[x - 15, z - 16], [x + 18, z + 16]], villagers: 4, scouts: 1, sources, height: land.height, shut: land.steep,
+        buildings: [{type: 'hall', turn: 0, lot: {x0: x - 12.5, z0: z - 12, x1: x + 12.5, z1: z + 12}, house, solid: [], door: [x, z - 6.6]}],
+    })
+    return p
+}
+/** what a careful player does every few seconds; `hard`: what somebody could not get to */
+function play(p: Match, hard: Set<number>) {
+    if (/no way/.test(p.state.said)) { p.state.said = ''; for (const n of p.world.nodes.values()) if (n.noWay) hard.add(n.id) }
+    const s = p.state, t = s.town!, folk = s.people.filter(q => q.kind === 'villager'), count = (k: BuildingType) => s.houses.filter(h => h.type === k).length, open = s.houses.filter(h => !h.done)
+    const place = (k: BuildingType, x: number, z: number, from: number) => {
+        if (open.length || p.cannotBuild(k)) return false
+        for (let r = from; r < 60; r += 2) for (let a = 0; a < 6.28; a += 0.3) if (!p.fit(k, x + Math.cos(a) * r, z + Math.sin(a) * r).no) { p.pick([]); return p.build(k, x + Math.cos(a) * r, z + Math.sin(a) * r) }
+        return false
+    }
+    const nearest = (what: What) => s.sources.filter(o => o.what === what && o.left > 0 && p.seen(o.x, o.z) && !hard.has(o.id)).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0]
+    if (!p.cannot('villager') && t.queue.length < 2 && folk.length < 60) p.train('villager')
+    if (s.room !== null && s.room - s.people.length < 5) place('house', t.x, t.z, 18)
+    const fields = s.houses.filter(h => h.type === 'farm'), berries = nearest('food')
+    if (fields.length < folk.length / 3.6 && folk.length > 7) place('farm', t.x, t.z, 18)
+    for (const [k, what, from] of [['lumber', 'wood', 10], ['granary', 'food', 8], ['quarry', 'stone', 12]] as const) { const o = nearest(what); if (!count(k) && folk.length > from && o) place(k, o.x, o.z, 6) }
+    if (!count('market') && folk.length > 24) place('market', t.x, t.z, 18)
+    for (const q of p.idle) {
+        p.pick([q.id])
+        const f = fields.find(h => h.done && h.workers < 2 && s.people.filter(o => o.at === h.id).length < 2), at = (w: What) => s.people.filter(o => o.job && o.job !== 'stay' && o.job.what === w).length
+        if (open[0] && s.people.filter(o => o.at === open[0].id).length < 2) p.help(open[0].id)
+        else if (f) p.help(f.id)
+        else { const w: What = berries && at('food') < 3 + folk.length * 0.12 ? 'food' : at('stone') < folk.length * 0.1 ? 'stone' : at('ore') < folk.length * 0.1 ? 'ore' : 'wood', o = nearest(w) ?? nearest('wood'); if (o) p.gather(o.id) }
+    }
+    p.pick([])
+}
+
+describe('a town by itself', () => {
+    test.each([['vale', 7], ['vale', 3], ['highlands', 12]] as const)('%s %i: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed) => {
+        const p = town(kind, seed), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
+        let longest = 0
+        for (let k = 0; k < 18000; k++) {
+            p.step(0.1)
+            if (k % 30 === 0) play(p, hard)
+            if (k % 50 === 0) for (const q of p.state.people) {
+                // (someone on the way who does not get anywhere)
+                const w = still.get(q.id)
+                if (q.doing !== 'walk' || !w || Math.hypot(q.x - w.x, q.z - w.z) > 0.8) still.set(q.id, {x: q.x, z: q.z, since: p.state.time})
+                else longest = Math.max(longest, p.state.time - w.since)
+            }
+        }
+        const s = p.state, g = p.world.players[0].stats.gathered
+        expect(s.people.length).toBeGreaterThan(35)
+        expect(s.houses.filter(h => h.type === 'farm' && h.done && h.workers > 0).length).toBeGreaterThan(5)
+        for (const r of ['food', 'wood', 'stone', 'ore'] as const) expect(g[r], r).toBeGreaterThan(200)
+        // fields and herds bring in more than all it needs
+        expect(s.stock.food).toBeGreaterThan(300)
+        expect(longest).toBeLessThan(20)
+        expect(s.houses.every(h => h.done || h.progress > 0 || s.time < 1800)).toBe(true)
+    }, 60_000)
+})

@@ -1,5 +1,6 @@
 import type {Table} from '../items/table.js'
 import {circle, type Outline, Shares} from './border.js'
+import {made, type MadeLike} from '../play/made.js'
 import {type Coast, dunes, inland, sea, shore} from './sands.js'
 import {type CliffLike, Relief} from './cliffs.js'
 import {pond, type PondLike} from './water.js'
@@ -47,6 +48,8 @@ export interface LandLike {
     coast?: Coast | null
     /** a rocky coast instead of all of it: a relief worn by water, the sea towards −z of `z`, its level 0 */
     relief?: CliffLike & {z: number} | null
+    /** made from a seed instead: its hills, bare where it is steep (play/made.ts) */
+    made?: MadeLike | null
 }
 /** the pond's middle, if it is not moved: past the cottage's lane, on nearly level ground */
 export const POND_AT: [x: number, z: number] = [42, 3]
@@ -128,6 +131,11 @@ export class Land {
     /** the land as it lies: a hill to the back, a terrace beside it, a hollow in front; flat where the cottage is to stand */
     private _lie() {
         const {n, like: l} = this, q = l.step
+        if (l.made) {
+            const m = made(l.made)
+            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, z] = this.middle(i, j), k = j * n + i; this.level[k] = m.height(x, z); this.cover[k] = m.steep(x, z) ? 1 : 0 }
+            return
+        }
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
             const [x, z] = this.middle(i, j), k = j * n + i
             // a slope up a round hill
@@ -166,7 +174,7 @@ export class Land {
     /** the gentle waves of all of it, nothing where the cottage is to stand nor at the edge */
     private _waves(x: number, z: number) {
         const {rolling, size} = this.like
-        if (!rolling) return 0
+        if (!rolling || this.like.made) return 0
         const w = Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.038 + 0.4) * 0.6 + Math.sin(x * 0.09 - z * 0.07 + 2) * 0.4
         return rolling * w * smooth(24, 50, Math.hypot(x - 26, z - 22)) * this._rim(x, z, size)
     }

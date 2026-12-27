@@ -37,7 +37,7 @@ describe('the older game in the table', () => {
     })
     test('what does nothing yet says from when it does', () => {
         const drawn = ['plan', 'age', 'people', 'level', 'wear', 'wealth', 'seed', 'growth', 'arms', 'shown', 'antlers']
-        for (const i of t.items.values()) if (i.from === 'older' || i.from === 'later') for (const [k, s] of Object.entries(i.settings ?? {})) expect(!!s.waits, `${i.id}.${k}`).toBe(!drawn.includes(k))
+        for (const i of t.items.values()) if (i.from === 'older' || i.from === 'later') for (const [k, s] of Object.entries(i.settings ?? {})) expect(!!s.waits || s.in === 'game', `${i.id}.${k}`).toBe(!drawn.includes(k))
     })
     test('a setting of a building changes it, or is off and says why', () => {
         const wrong: string[] = []

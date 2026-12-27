@@ -12,30 +12,39 @@ let lib: Lib | undefined
 const coming = () => import(/* @vite-ignore */ GENERATORS + 'lib/grammar/index.js').then(l => { lib = l as Lib })
 let ready: Promise<void> | undefined
 export const sketches = () => ready ??= coming()
+/** whether there can be sketches yet */
+export const sketchesNow = () => !!lib
 
 const GROWS = /^(leaf|leaves|bush|bloom|blossom|stems|moss|garden leaves)/i
 const v = new Vector3(), m4 = new Matrix4(), at = new Matrix4()
 
-/** The triangles of an object, by what they are of: solid, or growing (each mesh of that by itself) */
+/** What keeps its colour in a sketch: the cloth of whoever a thing belongs to, and what tells what can be gathered */
+const COLOURED: [RegExp, string | null][] = [[/^(banner|flag cloth|hall cloth|engine pennant)/i, null], [/^berries/i, '#e0364f'], [/^ore/i, '#d98a6c'], [/^cropgreen|^crop$/i, '#a6cf6a'], [/^(crop|ears|grain)/i, '#f0cd6c']]
+/** the player's colour, for what is in it (game.ts) */
+export const team = {colour: '#4f8cf0'}
+const papers = new Map<string, T.Material>()
+
+/** The triangles of an object, by what they are of: solid, growing (each mesh of that by itself), or of a colour that stays */
 function triangles(o: Object3D) {
-    const solid: number[] = [], grown: Box3[] = []
+    const solid: number[] = [], grown: Box3[] = [], coloured = new Map<string, number[]>()
     o.updateWorldMatrix(true, true)
     const back = new Matrix4().copy(o.matrixWorld).invert()
     const read = (g: BufferGeometry, m: Matrix4, start: number, count: number, out: (x: Vector3) => void) => { const p = g.attributes.position, ix = g.index; for (let k = start; k < start + count; k++) out(v.fromBufferAttribute(p, ix ? ix.getX(k) : k).applyMatrix4(m)) }
     o.traverse(c => {
         const mesh = c as Mesh & {isBatchedMesh?: boolean, _drawInfo?: {active: boolean, geometryIndex: number}[], getMatrixAt(i: number, m: Matrix4): Matrix4, getGeometryRangeAt?(i: number): {start: number, count: number}}
         if (!mesh.isMesh || c.userData.sketch) return
-        const g = mesh.geometry, all = g.index?.count ?? g.attributes.position.count, grows = GROWS.test((mesh.material as T.Material).name), box = new Box3()
-        const put = grows ? (x: Vector3) => { box.expandByPoint(x) } : (x: Vector3) => { solid.push(x.x, x.y, x.z) }, from = solid.length
+        const g = mesh.geometry, all = g.index?.count ?? g.attributes.position.count, grows = GROWS.test((mesh.material as T.Material).name), box = new Box3(), keeps = COLOURED.find(([r]) => r.test((mesh.material as T.Material).name)), into = keeps ? coloured.get(keeps[1] ?? team.colour) ?? [] : solid
+        if (keeps) coloured.set(keeps[1] ?? team.colour, into)
+        const put = grows ? (x: Vector3) => { box.expandByPoint(x) } : (x: Vector3) => { into.push(x.x, x.y, x.z) }, from = into.length
         m4.multiplyMatrices(back, mesh.matrixWorld)
         if (mesh.isBatchedMesh) mesh._drawInfo!.forEach((d, i) => { if (!d.active) return; const r = mesh.getGeometryRangeAt!(d.geometryIndex); mesh.getMatrixAt(i, at); read(g, at.premultiply(m4), r.start, r.count, put) })
         else if ((mesh as unknown as InstancedMesh).isInstancedMesh) for (let i = 0; i < (mesh as unknown as InstancedMesh).count; i++) { mesh.getMatrixAt(i, at); read(g, at.premultiply(m4), 0, all, put) }
         else read(g, m4, g.drawRange.start, Math.min(all, g.drawRange.count), put)
         if (grows && !box.isEmpty()) grown.push(box)
         // (a cloth is seen from both sides; paper has only one)
-        if (/cloth|washing/i.test((mesh.material as T.Material).name)) for (let k = from, end = solid.length; k < end; k += 9) solid.push(...solid.slice(k, k + 3), ...solid.slice(k + 6, k + 9), ...solid.slice(k + 3, k + 6))
+        if (/cloth|washing|banner|pennant/i.test((mesh.material as T.Material).name)) for (let k = from, end = into.length; k < end; k += 9) into.push(...into.slice(k, k + 3), ...into.slice(k + 6, k + 9), ...into.slice(k + 3, k + 6))
     })
-    return {solid, grown}
+    return {solid, grown, coloured}
 }
 
 /** The solid pieces: triangles joined by their corners. Those that are main shapes of a thing so large, as one list */
@@ -59,20 +68,41 @@ export function main(p: number[]): number[] {
     return out
 }
 
-/** A thing's sketch: one mesh, at its place. `green`: it is a plant, what grows on it is all of it */
-export function sketchOf(o: Object3D, green: boolean): Mesh {
-    const {solid, grown} = triangles(o), p = solid.length ? main(solid) : []
+/** A thing's sketch, at its place: one mesh, and one more for each colour it keeps. `green`: it is a plant, what grows on it is all of it */
+export function sketchOf(o: Object3D, green: boolean): Object3D {
+    const {solid, grown, coloured} = triangles(o), p = solid.length ? main(solid) : []
     if (green) for (const b of grown) {
         const s = b.getSize(new Vector3()), c = b.getCenter(new Vector3()), g = new DodecahedronGeometry(0.5).scale(s.x * 1.02, s.y * 1.02, s.z * 1.02).translate(c.x, c.y, c.z)
         p.push(...g.attributes.position.array as Float32Array)
         g.dispose()
     }
-    const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(p, 3))
-    const m = lib!.sketchObject(T, new Mesh(g)) as Mesh
-    g.dispose()
-    m.name = 'Sketch'
-    m.userData.sketch = true
-    m.castShadow = m.receiveShadow = true
+    const out = new T.Object3D()
+    out.name = 'Sketch'
+    out.userData.sketch = true
+    for (const [colour, q] of [['', p], ...coloured] as [string, number[]][]) {
+        if (!q.length) continue
+        const g = new BufferGeometry()
+        g.setAttribute('position', new Float32BufferAttribute(q, 3))
+        const m = lib!.sketchObject(T, new Mesh(g)) as Mesh
+        g.dispose()
+        if (colour) m.material = tinted(m.material as T.PhysicalMaterial, colour) as T.PhysicalMaterial
+        m.userData.sketch = true
+        m.castShadow = m.receiveShadow = true
+        out.add(m)
+    }
+    return out
+}
+/** the paper in a colour: the same ink on it */
+function tinted(paper: T.PhysicalMaterial, colour: string): T.Material {
+    let m = papers.get(colour) as T.PhysicalMaterial | undefined
+    if (!m) {
+        papers.set(colour, m = new T.PhysicalMaterial({roughness: 1, metalness: 0}))
+        m.name = 'Sketch ' + colour
+        m.color.set(colour).multiplyScalar(0.75)
+        m.emissive.set(colour)
+        m.emissiveIntensity = 0.35
+        m.userData.disposeOnIdle = false
+        ;(m as unknown as T.IMaterial).registerMaterialExtensions?.((paper as unknown as T.IMaterial).materialExtensions ?? [])
+    }
     return m
 }

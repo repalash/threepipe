@@ -1,4 +1,5 @@
 import {POND_AT} from '../field/land.js'
+import type {Gives} from '../play/made.js'
 
 // Where in the game each thing stands (game.ts): the approved cottage scene's places (looklab/scene.ts: its x + 1, its z - 3)
 
@@ -18,9 +19,11 @@ export const PLACES: Record<string, Place[]> = {
     'grass-tuft': [[17.6, 17, 0], [17.7, 21.6, 1], [34.4, 19.6, 2], [34.3, 26.6, 0], [23, 33, 1], [28.6, 33.2, 2], [40, 16, 1], [12, 16, 2]],
 }
 /** those of the field and the light, that are there or not without a thing at a place; and a group, there with its parts */
-export const THERE = new Set(['dry-sand', 'ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'field', 'world', 'gablecrown', 'game-rules', 'game-interface'])
+export const THERE = new Set(['made-map', 'dry-sand', 'ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'field', 'world', 'gablecrown', 'game-rules', 'game-interface'])
 /** parts of the game itself, not of its world: the world's own page is without them */
 export const OF_GAME = ['town-centre', 'tree-grove', 'berry-bush', 'stone-outcrop', 'villager', 'scout']
+/** where these are, the made map says (play/made.ts) */
+export const ON_LAND: Record<string, Gives> = {'ore-outcrop': 'ore', 'deer': 'deer'}
 /** where to look for one that is not at its own middle: so far from it */
 export const LOOK: Record<string, [x: number, z: number]> = {'garden-fence': [-4, -6.4], 'paved-lane': [-2, 0]}
 /** they walk about: no places to give them */
@@ -30,7 +33,7 @@ export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall', 'cottage-plot
 /** nowhere yet by itself, though it is a thing or a place: a stream has to cross the map, and to lower it; the flag and the town hall are parts of the town centre; and the sixteen homes of the library */
 export const NOWHERE = [
     // the older game's: they come with building, and with a map that has them
-    'family-house', 'farm-field', 'granary', 'sawmill', 'quarry', 'training-yard', 'watchtower', 'town-wall', 'town-gate', 'archery-range', 'forge', 'market', 'stable', 'siege-workshop', 'lantern-spire', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower', 'ore-outcrop', 'deer',
+    'family-house', 'farm-field', 'granary', 'sawmill', 'quarry', 'training-yard', 'watchtower', 'town-wall', 'town-gate', 'archery-range', 'forge', 'market', 'stable', 'siege-workshop', 'lantern-spire', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower',
     'stream', 'dune-sand', 'beach-sand', 'rocky-coast', 'ground-cell', 'player-flag', 'town-hall',
     'timber-cottage', 'reed-roundhouse', 'octagonal-watch-lodge', 'clay-hall', 'victorian-villa', 'copper-conservatory', 'mansard-residence', 'queen-anne-turret', 'suburban-house', 'zinc-barrel-house', 'terrace-bungalow', 'terracotta-pavilion', 'solar-house', 'glass-rotunda', 'wave-house', 'sky-garden']
 /** the scout's round */

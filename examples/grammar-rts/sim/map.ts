@@ -17,6 +17,8 @@ export interface MapOptions {
     players: number
     seed: number
     kind?: MapKind
+    /** no water: a vale without its river, no fords, no fish */
+    dry?: boolean
 }
 
 /** Ground classes of a tile */
@@ -95,7 +97,7 @@ export function generateMap(opts: MapOptions): GameMap {
     const perm = permutation(opts.seed), perm2 = permutation(opts.seed + 101), perm3 = permutation(opts.seed + 202)
     const heights = new Float32Array(W * (h + 1))
     const ground = new Uint8Array(w * h)
-    const waterLevel = 0
+    const waterLevel = opts.dry ? -99 : 0
     const cx = w / 2, cz = h / 2
 
     // ── The starts: a ring round the centre, evenly spaced from a random turn
@@ -127,7 +129,7 @@ export function generateMap(opts: MapOptions): GameMap {
             const wander = (perlin2(perm2, along / 30, 0.5) - perlin2(perm2, -along / 30, 0.5)) * 9
             const d = Math.abs(across - wander)
             const bank = Math.min(1, d / 6)
-            y = y * (0.3 + 0.7 * bank * bank) - (1 - Math.min(1, d / 3.2)) * 3.2
+            y = y * (0.3 + 0.7 * bank * bank) - (opts.dry ? 0 : (1 - Math.min(1, d / 3.2)) * 3.2)
             y += Math.max(0, fbm(perm3, x * s * 0.8, z * s * 0.8, 3)) * 6
         }
         if (kind === 'fens') {
@@ -183,7 +185,7 @@ export function generateMap(opts: MapOptions): GameMap {
         if (!connected(m, starts[0], starts[i])) carveFord(m, starts[0], starts[i])
     }
     // a vale's river gets fords every ~40 tiles along it anyway (more crossings: more paths to raid and defend)
-    if (kind === 'vale') {
+    if (kind === 'vale' && !opts.dry) {
         for (let k = -2; k <= 2; k++) {
             const t = k * 0.22 * w
             const ax = cx + ra[0] * t, az = cz + ra[1] * t

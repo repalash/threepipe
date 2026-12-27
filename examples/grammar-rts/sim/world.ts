@@ -231,6 +231,8 @@ export interface ResourceNode {
     alive: boolean
     /** how wide it is (metres), where it stands anywhere; without it: its tile */
     wide?: number
+    /** with `Life`: somebody could not get to it: until when nobody else tries by themselves */
+    noWay?: number
     homeX: number
     homeZ: number
     px: number
@@ -492,7 +494,7 @@ export class World {
     // ── Entities
 
     /** `wide`: it stands just there, so wide, however many share its tile */
-    addNode(type: NodeType, x: number, z: number, amount: number, variant: number, wide: number) { return this._addNode(type, x, z, Math.floor(x / TILE), Math.floor(z / TILE), amount, variant, wide) }
+    addNode(type: NodeType, x: number, z: number, amount: number, variant: number, wide?: number) { return this._addNode(type, x, z, Math.floor(x / TILE), Math.floor(z / TILE), amount, variant, wide) }
     private _addNode(type: NodeType, x: number, z: number, tx: number, tz: number, amount: number, variant: number, wide?: number): ResourceNode {
         const n: ResourceNode = {id: this.nextId++, kind: 'node', type, x, z, tx, tz, amount, max: this.numbers.NODE_AMOUNT[type], variant, alive: type === 'deer' || type === 'tree',
             homeX: x, homeZ: z, px: x, pz: z, angle: (variant / 64) * Math.PI * 2, ...wide === undefined ? {} : {wide}}
@@ -1240,8 +1242,12 @@ export class World {
     whyOf(u: Unit): string {
         const o = u.order
         if (!o) return u.why ?? ''
-        if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
         if (o.kind === 'drop' && !this.life?.on('delivery-rule')) return ''
+        const t = o.target !== undefined ? this.entities.get(o.target) : undefined
+        if (o.kind === 'build') return t?.kind === 'building' && t.done ? 'repairing-rule.1' : 'building-rule.2'
+        if (t?.kind === 'node' && t.type === 'deer') return o.kind === 'attack' ? 'hunting-rule.1' : 'hunting-rule.2'
+        if (t?.kind === 'building' && t.type === 'farm') return u.anim === 'gather' ? 'farming-rule.2' : 'farming-rule.1'
+        if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
         return o.why ?? (o.kind === 'gather' ? 'gathering-rule.1' : o.kind === 'drop' ? 'delivery-rule.1' : o.kind === 'move' ? 'sending-rule.1' : '')
     }
 
@@ -1431,6 +1437,8 @@ export class World {
     private _onBuilt(b: Building, silent = false) {
         b.done = true
         b.progress = 1
+        // (whole, not a hair less that someone would mend)
+        if (this.life && b.hp > b.maxHp * 0.99) b.hp = b.maxHp
         b.builtAt = this.time
         const p = this.players[b.owner]
         if (b.type === 'farm') { b.food = this.farmFood(b.owner, b); b.ripen = 0 }
@@ -1460,7 +1468,7 @@ export class World {
     }
 
     private _reseed(b: Building) {
-        const cost = {wood: 40}
+        const cost = {wood: this.life?.num('farming-rule', 'seed') ?? 40}
         if (!this.canAfford(b.owner, cost)) return false
         this._pay(b.owner, cost)
         b.food = this.farmFood(b.owner, b)
@@ -1560,6 +1568,8 @@ export class World {
             const c = this._cell, w = this.grid.w, sx = Math.floor(u.x / c), sz = Math.floor(u.z / c)
             const [x0, z0, x1, z1] = rect ?? [Math.floor(gx / c), Math.floor(gz / c), Math.floor(gx / c), Math.floor(gz / c)]
             const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, (u.type === 'folk' ? 6000 : 9000) * this._fine * this._fine)
+            // (in a thicket whose trees close every square about it: out of there first)
+            if (!r && this.life && !this._free(u.x, u.z, u.owner)) { this._unstick(u); u.wantPath = true; return false }
             if (!r) { u.path = []; u.pathI = 0; return true }
             let end: [number, number] | undefined = rect ? undefined : [gx, gz]
             if (rect && !r.partial) {
@@ -1954,10 +1964,11 @@ export class World {
             this._walk(u, t.x, t.z, this._rectOf(t), 1)
             if (u.path && u.pathI * 2 >= u.path.length) {
                 // cannot reach it (boxed in): something else of the kind
-                u.stuckN++
+                u.stuckN += this.life ? 2 : 1
                 u.path = null
                 if (u.stuckN > 3) {
-                    if (this.life) this.events.push({e: 'blocked', id: u.id})
+                    // (nobody else tries it for a while)
+                    if (this.life) { this.events.push({e: 'blocked', id: u.id}); if (t.kind === 'node') t.noWay = this.time + 60 }
                     const n = this.findWork(u, t.id)
                     if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
                     if (this.life && u.carryN > 0) return this._setOrder(u, {kind: 'drop'})
@@ -2020,7 +2031,7 @@ export class World {
         const match = (n: ResourceNode) => n.type === type || NODE_RES[n.type] === type
         if (type === 'deer' || type === 'food' || this._loose) {
             for (const n of this.nodes.values()) {
-                if (n.id === except || !match(n)) continue
+                if (n.id === except || !match(n) || (n.noWay ?? 0) > this.time) continue
                 const d = Math.hypot(n.x - x, n.z - z) + (penalty?.(n) ?? 0)
                 if (d < r && d < bd && this.players[p].explored[n.tz * this.map.w + n.tx]) { bd = d; best = n }
             }
@@ -2103,7 +2114,7 @@ export class World {
         if (!b || b.owner !== u.owner || (b.done && b.hp >= b.maxHp)) {
             // done: the next foundation near, else work by it (a drop site: its resource; a field: farm it)
             if (b && b.done && !u.queue.length) {
-                if (b.type === 'farm') return this._setOrder(u, {kind: 'gather', target: b.id})
+                if (b.type === 'farm' && (this.life?.on('farming-rule') ?? true)) return this._setOrder(u, {kind: 'gather', target: b.id})
                 const near = this._nearbyFoundation(u)
                 if (near) return this._setOrder(u, {kind: 'build', target: near.id})
                 const drop = this.numbers.BUILDINGS[b.type].drop

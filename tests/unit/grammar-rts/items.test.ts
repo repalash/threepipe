@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
 import {NAMES} from '../../../examples/grammar-rts/items/names.js'
-import {NOWHERE, PLACES, THERE} from '../../../examples/grammar-rts/items/places.js'
+import {NOWHERE, ON_LAND, PLACES, THERE} from '../../../examples/grammar-rts/items/places.js'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 const data = JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]}
@@ -53,11 +53,11 @@ describe('the table', () => {
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {
         // (the kit's houses are built by the table's numbers, of the kit's own materials)
-        for (const i of data.items) if (i.from === 'table' && !i.of && i.kind !== 'general' && i.id !== 'gablecrown') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
+        for (const i of data.items) if (i.from === 'table' && !i.of && i.kind !== 'general' && i.id !== 'gablecrown') for (const m of i.made ?? []) expect(['table', 'older'], i.id + ' > ' + m.item).toContain(t.get(m.item).from)
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
-        const elsewhere = ['person', 'home', 'soldier', 'axe-fighter', 'spear-fighter', 'archer', 'rider', /* (a land of it) */ 'sandy-ground', 'dry-sand', 'dune-sand', 'beach-sand', 'rocky-coast', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
+        const elsewhere = ['person', 'home', 'soldier', 'axe-fighter', 'spear-fighter', 'archer', 'rider', /* (a land of it) */ 'sandy-ground', 'dry-sand', 'dune-sand', 'beach-sand', 'rocky-coast', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'made-map', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
         for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
             const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
             for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])
@@ -81,8 +81,8 @@ describe('the table', () => {
         expect(new Set(data.items.flatMap(i => i.was ? [i.was] : [])).size).toBe(data.items.filter(i => i.was).length)
     })
     test('each thing has a place in the game for when it leaves scratch', () => {
-        for (const id of [...Object.keys(PLACES), ...THERE, ...NOWHERE]) expect(t.items.has(id), id).toBe(true)
-        for (const i of data.items) if (['thing', 'place', 'light'].includes(i.kind)) expect(!!PLACES[i.id] || THERE.has(i.id) || NOWHERE.includes(i.id), i.id).toBe(true)
+        for (const id of [...Object.keys(PLACES), ...THERE, ...NOWHERE, ...Object.keys(ON_LAND)]) expect(t.items.has(id), id).toBe(true)
+        for (const i of data.items) if (['thing', 'place', 'light'].includes(i.kind)) expect(!!PLACES[i.id] || THERE.has(i.id) || NOWHERE.includes(i.id) || !!ON_LAND[i.id], i.id).toBe(true)
     })
     test('a variant is of a general thing: that one is a part of it, and its numbers are in range', () => {
         const general = data.items.filter(i => i.kind === 'general')
