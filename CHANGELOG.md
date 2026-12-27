@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `IMaterial.dispose(force?)` is now forwarded by all core material classes and `FSShadowMaterial`, so `userData.disposeOnIdle = false` is honored when disposing with `force: false` (e.g. shadow map bake materials no longer recompile every frame).
+
 ### Added
 
 - `RootScene.backgroundFollowsEnvironment` (Rotate Background in the scene UI, saved with the scene): with `background = 'environment'`, whether the background turns with `environmentRotation`. `true` by default, as the new three-modded does; `false` keeps an HDR or blurred background still, as before. The config format version is now `3`: a file with an older version and the environment as its background loads with `false`, so it looks the same

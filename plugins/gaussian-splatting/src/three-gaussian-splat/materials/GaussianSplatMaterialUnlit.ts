@@ -18,9 +18,10 @@ export class GaussianSplatMaterialUnlit extends UnlitMaterial {
         this.registerMaterialExtensions([this.gsplatExtension])
     }
 
-    dispose() {
+    dispose(force = true): this {
+        if (!force && this.userData?.disposeOnIdle === false) return this
         this.gsplatExtension.dispose()
-        return super.dispose()
+        return super.dispose(force)
     }
 }
 

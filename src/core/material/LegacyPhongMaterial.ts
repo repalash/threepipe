@@ -43,7 +43,7 @@ export class LegacyPhongMaterial<TE extends IMaterialEventMap = IMaterialEventMa
 
     readonly appliedMeshes: Set<IObject3D> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
-    dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}
+    dispose(force = true): this {return iMaterialCommons.dispose(super.dispose).call(this, force)}
     clone(track = false): this {return iMaterialCommons.clone(super.clone).call(this, track)}
 
     envMap: ITexture | null = null
