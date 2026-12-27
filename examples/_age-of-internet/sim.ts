@@ -1,7 +1,7 @@
 /**
- * The rules, with no 3D in them: a field, a garage, and you. Nothing happens by itself. A computer is there because you
- * took an old television, brought it to the bench, took it apart, put a computer together and carried it out. The same
- * orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
+ * The rules, with no 3D in them: a field, a garage, you, and a house where Rosa lives. Nothing happens by itself. A
+ * computer is there because you took an old television, brought it to the bench, took it apart, put a computer together
+ * and carried it out. Cash is there because Rosa walked over and paid with savings of her own. The same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
 export const TICKS = 20
 /** The field is SIZE × SIZE metres */
@@ -26,10 +26,17 @@ export const TV_SPOTS: Point[] = [-3200, -1800, -400].map(x => ({x: MID.x + x, y
 /** Where finished computers are put, in front of the garage */
 export const YARD: Point[] = [-300, -1900, -3500].map(x => ({x: MID.x + x, y: MID.y + 4700}))
 
+/** Rosa's house, and the table beside it where she writes */
+export const HOUSE: Rect = {x: 9500, y: 22000, w: 6000, h: 5000}
+export const TABLE: Rect = {x: 12950, y: 27900, w: 900, h: 1400}
+export const SEAT: Point = {x: 14500, y: 28600}
+/** What a computer costs, and what Rosa has saved */
+export const PRICE = 40, SAVINGS = 60
+
 /** What a computer is made of, in the order it goes in. All of it was in the television */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 /** How long things take (ticks) */
-export const TIME = {lift: 12, apart: 56, piece: 38, on: 26}
+export const TIME = {lift: 12, apart: 56, piece: 38, on: 26, notice: 30, pay: 22}
 
 export interface Bench {
     /** What lies on it: a television, its pieces with the computer they become, or a computer that works */
@@ -39,39 +46,56 @@ export interface Bench {
     /** Ticks of work done on the present step. It stays when you walk away */
     done: number
 }
-export interface You extends Point {
+export interface Person extends Point {
     /** Points still to walk to, the next one first */
     path: Point[]
-    /** Building a computer, until it stands outside */
-    making: boolean
     carries?: 'tv' | 'computer'
     /** Ticks into lifting something, or putting it down */
     lift: number
-    /** At work on the bench now */
-    busy: boolean
     faceX: number
     faceY: number
+    cash: number
+}
+export interface You extends Person {
+    /** Building a computer until it stands outside, or on the way to Rosa to sell one */
+    job?: 'make' | 'sell'
+    /** At work on the bench now */
+    busy: boolean
+}
+export interface Rosa extends Person {
+    /** Writes on the typewriter, comes over, waits for you, pays, fetches the computer, brings it home, writes on it */
+    doing: 'types' | 'comes' | 'waits' | 'pays' | 'fetches' | 'brings' | 'uses'
+    /** Ticks into noticing a computer, or into paying */
+    wait: number
+    /** The place in the yard of the computer she wants */
+    spot: number
 }
 export interface Game {
     tick: number
     you: You
+    rosa: Rosa
     /** Old televisions left in the garage */
     tvs: number
     bench: Bench
-    /** Computers that stand outside */
-    computers: number
+    /** The places in the yard: a computer stands there, or not */
+    yard: boolean[]
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty'
-export type Order = {type: 'go', x: number, y: number} | {type: 'make'}
+export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'asks' | 'sold' | 'home'
+export type Order = {type: 'go', x: number, y: number} | {type: 'make'} | {type: 'sell'}
 
 export const createGame = (): Game => ({
-    tick: 0, tvs: TV_SPOTS.length, computers: 0, events: [], bench: {has: 'nothing', pieces: 0, done: 0},
-    you: {x: MID.x + 2300, y: MID.y + 6200, path: [], making: false, lift: 0, busy: false, faceX: 0, faceY: 1000},
+    tick: 0, tvs: TV_SPOTS.length, yard: YARD.map(() => false), events: [], bench: {has: 'nothing', pieces: 0, done: 0},
+    you: {x: MID.x + 2300, y: MID.y + 6200, path: [], lift: 0, busy: false, faceX: 0, faceY: 1000, cash: 0},
+    rosa: {...SEAT, path: [], lift: 0, faceX: -1000, faceY: 0, cash: SAVINGS, doing: 'types', wait: 0, spot: 0},
 })
 
 const within = (p: Point, r: Rect, by = 0) => p.x > r.x - by && p.x < r.x + r.w + by && p.y > r.y - by && p.y < r.y + r.h + by
 export const isInside = (p: Point) => within(p, GARAGE)
+/** Computers that stand outside */
+export const computers = (g: Game) => g.yard.filter(Boolean).length
+/** Rosa stands there, and wants to buy */
+export const canSell = (g: Game) => g.rosa.doing === 'waits'
 /** There is a television or half a computer to go on with */
 export const canMake = (g: Game) => g.tvs > 0 || g.bench.has !== 'nothing' || !!g.you.carries
 /** How far the computer on the bench is, 0 to 1 */
@@ -93,7 +117,7 @@ function blocked(g: Game, p: Point): boolean {
     }
     // so wide that there is no way between them and the wall behind them
     const near = (s: Point) => Math.abs(s.x - p.x) < 800 && Math.abs(s.y - p.y) < 1000
-    return within(p, BENCH, by) || TV_SPOTS.slice(0, g.tvs).some(near) || YARD.slice(0, g.computers).some(near)
+    return [BENCH, HOUSE, TABLE].some(o => within(p, o, by)) || TV_SPOTS.slice(0, g.tvs).some(near) || YARD.some((s, i) => g.yard[i] && near(s))
 }
 
 function clear(g: Game, a: Point, b: Point): boolean {
@@ -150,14 +174,14 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
 
 // ── a tick ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function face(u: You, x: number, y: number) {
+function face(u: Person, x: number, y: number) {
     const dx = x - u.x, dy = y - u.y, d = Math.sqrt(dx * dx + dy * dy)
     if (!d) return
     u.faceX = Math.round(dx * 1000 / d)
     u.faceY = Math.round(dy * 1000 / d)
 }
 
-function walk(u: You) {
+function walk(u: Person) {
     let left = SPEED
     while (u.path.length && left > 0) {
         const p = u.path[0], dx = p.x - u.x, dy = p.y - u.y, d = Math.sqrt(dx * dx + dy * dy)
@@ -175,37 +199,38 @@ function walk(u: You) {
 }
 
 /** Stands at `p` (else: sets off for it) */
-function isAt(g: Game, p: Point): boolean {
-    const u = g.you
+function isAt(g: Game, u: Person, p: Point): boolean {
     if (u.x === p.x && u.y === p.y) return true
     u.path = findPath(g, u, p)
     return false
 }
 
 /** Lifting something, or putting it down, takes a moment */
-function lifted(u: You): boolean {
+function lifted(u: Person): boolean {
     if (++u.lift < TIME.lift) return false
     u.lift = 0
     return true
 }
 
+const frontOf = (s: Point): Point => ({x: s.x, y: s.y + 1150})
+
 /** The next thing to do for a computer: it follows from what there is, so you can leave and come back at any time */
 function make(g: Game) {
     const u = g.you, b = g.bench
     if (u.carries === 'computer') {
-        const spot = YARD[g.computers]
-        if (!isAt(g, {x: spot.x, y: spot.y + 1150})) return
+        const n = g.yard.indexOf(false), spot = YARD[n]
+        if (!isAt(g, u, frontOf(spot))) return
         face(u, spot.x, spot.y)
         if (!lifted(u)) return
         u.carries = undefined
-        u.making = false
-        g.computers++
+        u.job = undefined
+        g.yard[n] = true
         g.events.push('made')
         return
     }
     if (b.has === 'nothing' && !u.carries) {
         const spot = TV_SPOTS[g.tvs - 1]
-        if (!isAt(g, {x: spot.x, y: spot.y + 1150})) return
+        if (!isAt(g, u, frontOf(spot))) return
         face(u, spot.x, spot.y)
         if (!lifted(u)) return
         g.tvs--
@@ -213,7 +238,7 @@ function make(g: Game) {
         g.events.push('took')
         return
     }
-    if (!isAt(g, AT_BENCH)) return
+    if (!isAt(g, u, AT_BENCH)) return
     face(u, u.x, u.y + 1)
     if (u.carries) {
         if (!lifted(u)) return
@@ -245,24 +270,75 @@ function make(g: Game) {
     }
 }
 
+/** You go over to Rosa, and she pays */
+function sell(g: Game) {
+    const u = g.you, r = g.rosa, spot = YARD[r.spot]
+    if (!isAt(g, u, {x: spot.x + 1600, y: spot.y + 2300})) return
+    face(u, r.x, r.y)
+    face(r, u.x, u.y)
+    r.doing = 'pays'
+    if (++r.wait < TIME.pay) return
+    r.wait = 0
+    r.doing = 'fetches'
+    r.cash -= PRICE
+    u.cash += PRICE
+    u.job = undefined
+    g.events.push('sold')
+}
+
+/** Rosa writes, until she sees a computer. She has one wish, and savings of her own */
+function live(g: Game) {
+    const r = g.rosa, spot = YARD[r.spot]
+    if (r.path.length) return walk(r)
+    if (r.doing === 'types') {
+        if (!computers(g) || ++r.wait < TIME.notice) return
+        r.wait = 0
+        r.spot = g.yard.indexOf(true)
+        r.doing = 'comes'
+    } else if (r.doing === 'comes') {
+        if (!isAt(g, r, {x: spot.x, y: spot.y + 2400})) return
+        face(r, spot.x, spot.y)
+        r.doing = 'waits'
+        g.events.push('asks')
+    } else if (r.doing === 'fetches') {
+        if (!isAt(g, r, frontOf(spot))) return
+        face(r, spot.x, spot.y)
+        if (!lifted(r)) return
+        g.yard[r.spot] = false
+        r.carries = 'computer'
+        r.doing = 'brings'
+    } else if (r.doing === 'brings') {
+        if (!isAt(g, r, SEAT)) return
+        face(r, r.x - 1, r.y)
+        if (!lifted(r)) return
+        r.carries = undefined
+        r.doing = 'uses'
+        g.events.push('home')
+    }
+}
+
 /** One tick (1/20 s) */
 export function step(g: Game, orders: Order[] = []): Game {
     const u = g.you
     g.tick++
     g.events = []
-    for (const o of orders) {
+    // while Rosa counts out the cash, you stay
+    for (const o of g.rosa.doing === 'pays' ? [] : orders) {
         if (o.type === 'go') {
-            u.making = false
+            u.job = undefined
             u.lift = 0
             u.path = findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)})
-        } else if (!canMake(g)) g.events.push('empty')
-        else if (!u.making) {
-            u.making = true
+        } else if (o.type === 'make' && !canMake(g)) g.events.push('empty')
+        else if (u.job !== o.type && (o.type === 'make' || canSell(g))) {
+            u.job = o.type
+            u.lift = 0
             u.path = []
         }
     }
     u.busy = false
     if (u.path.length) walk(u)
-    else if (u.making) make(g)
+    else if (u.job === 'make') make(g)
+    else if (u.job === 'sell') sell(g)
+    live(g)
     return g
 }

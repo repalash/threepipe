@@ -3,17 +3,23 @@ import {
     BufferGeometry, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
-import {benchGeometry, flowerGeometry, garageGeometry, glowGeometry, lidGeometry, pieceGeometry, Pose, tuftGeometry, tvGeometry, youGeometry} from './models.js'
-import {BENCH, Game, GARAGE, isInside, PIECES, Point, SIZE, TIME, TV_SPOTS, YARD} from './sim.js'
+import {
+    benchGeometry, coinsGeometry, deskGeometry, flowerGeometry, garageGeometry, glowGeometry, houseGeometry, lidGeometry, personGeometry, pieceGeometry,
+    Pose, ROSA, tuftGeometry, tvGeometry, typewriterGeometry, YOU,
+} from './models.js'
+import {BENCH, Game, GARAGE, HOUSE, isInside, Person, PIECES, Point, SIZE, TABLE, TIME, TV_SPOTS, YARD} from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
 /** The camera looks from the south-east, down: it moves and zooms, and never turns */
 const YAW = 0.62, PITCH = 0.72
 const TALL = 0.78, BENCH_TOP = 1.02
-const POSES: Pose[] = ['stand', 'stepLeft', 'stepRight', 'carry', 'carryLeft', 'carryRight', 'workLeft', 'workRight']
+const WALKS: Pose[] = ['stand', 'stepLeft', 'stepRight', 'carry', 'carryLeft', 'carryRight']
 
 /** A computer with its pieces to show one by one */
 interface Computer {all: Object3D, pieces: Mesh[], glow: Mesh}
+
+/** Somebody, with what they hold */
+interface Figure {all: Object3D, poses: Map<Pose, Mesh>, computer: Computer, tv: Mesh, coins: Mesh, angle: number, from: Point, to: Point}
 
 export class GameView {
     readonly viewer: ThreeViewer
@@ -28,21 +34,18 @@ export class GameView {
     private _sun = new DirectionalLight2(0xfff1dc, 2.7)
     private _lid!: Mesh
     private _open = 0
-    private _you = new Object3D()
-    private _poses = new Map<Pose, Mesh>()
-    private _angle = 0
+    private _you!: Figure
+    private _rosa!: Figure
+    private _typewriter!: Mesh
+    private _desk!: Computer
     private _tvs: Mesh[] = []
     private _benchTv!: Mesh
     private _loose: Mesh[] = []
     private _making!: Computer
     private _yard: Computer[] = []
-    private _carriedTv!: Mesh
-    private _carried!: Computer
     private _ring!: Mesh
     private _ringAge = 1
     private _time = 0
-    private _from: Point = {x: 0, y: 0}
-    private _to: Point = {x: 0, y: 0}
     /** When the newest piece went in: it drops into its place */
     private _dropped = -9
     private _pieces = 0
@@ -74,6 +77,37 @@ export class GameView {
         return {all, pieces, glow}
     }
 
+    private _figure(look: typeof YOU, poses: Pose[]): Figure {
+        const all = new Object3D(), hands = new Object3D()
+        all.scale.setScalar(TALL)
+        hands.position.set(0, 1.25, 0.85)
+        all.add(hands)
+        this._root.add(all)
+        const f: Figure = {
+            all, poses: new Map(poses.map(p => [p, this._mesh(personGeometry(look, p), all)])), tv: this._mesh(tvGeometry(), hands), computer: this._computer(hands),
+            coins: this._mesh(coinsGeometry(), hands), angle: 0, from: {x: 0, y: 0}, to: {x: 0, y: 0},
+        }
+        for (const o of [f.tv, f.computer.all]) o.scale.setScalar(1 / TALL)
+        f.coins.position.y = 0.2
+        return f
+    }
+
+    /** Where somebody is, which way they look and what they hold. `busy`: a pose for what they do on the spot */
+    private _move(f: Figure, u: Person, part: number, dt: number, busy?: Pose) {
+        const moves = f.from.x !== f.to.x || f.from.y !== f.to.y, x = f.from.x + (f.to.x - f.from.x) * part, y = f.from.y + (f.to.y - f.from.y) * part
+        let turn = Math.atan2(u.faceX, u.faceY) - f.angle
+        turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2
+        f.angle += turn * Math.min(1, dt * 12)
+        const beat = this._time * 7.5, left = Math.sin(beat) > 0, steps = moves && Math.abs(Math.sin(beat)) > 0.35
+        const pose = !moves && busy || (u.carries ? steps ? left ? 'carryLeft' : 'carryRight' : 'carry' : u.lift ? 'carry' : steps ? left ? 'stepLeft' : 'stepRight' : 'stand')
+        for (const [p, m] of f.poses) m.visible = p === pose
+        f.all.position.set(x * mm, (isInside({x, y}) ? 0.08 : 0) + (moves ? Math.abs(Math.sin(beat)) * 0.07 : 0), y * mm)
+        f.all.rotation.y = f.angle
+        f.tv.visible = u.carries === 'tv'
+        f.computer.all.visible = u.carries === 'computer'
+        return isInside({x, y})
+    }
+
     private _build() {
         const flat = (color: string) => new PhysicalMaterial({color, roughness: 1, metalness: 0})
         const land = this._mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), this._root, flat(GRASS))
@@ -88,7 +122,7 @@ export class GameView {
                 do {
                     x = -14 + rand() * (SIZE + 28)
                     z = -14 + rand() * (SIZE + 28)
-                } while (shadow && x > GARAGE.x * mm - 0.8 && x < (GARAGE.x + GARAGE.w) * mm + 0.8 && z > GARAGE.y * mm - 0.8 && z < (GARAGE.y + GARAGE.h) * mm + 3)
+                } while (shadow && [GARAGE, HOUSE].some(b => x > b.x * mm - 0.8 && x < (b.x + b.w) * mm + 0.8 && z > b.y * mm - 0.8 && z < (b.y + b.h) * mm + 3))
                 o.setMatrixAt(i, m.compose(new Vector3(x, y + i * 0.00002, z), q.setFromAxisAngle(up, rand() * 6.28), new Vector3(...size())))
             }
             o.frustumCulled = false
@@ -139,15 +173,23 @@ export class GameView {
             this._yard.push(c)
         }
 
-        this._root.add(this._you)
-        for (const p of POSES) this._poses.set(p, this._mesh(youGeometry(p), this._you))
-        this._you.scale.setScalar(TALL)
-        const hands = new Object3D()
-        hands.position.set(0, 1.25, 0.85)
-        this._you.add(hands)
-        this._carriedTv = this._mesh(tvGeometry(), hands)
-        this._carried = this._computer(hands)
-        for (const o of [this._carriedTv, this._carried.all]) o.scale.setScalar(1 / TALL)
+        const house = this._mesh(houseGeometry())
+        house.position.set((HOUSE.x + HOUSE.w / 2) * mm, 0, (HOUSE.y + HOUSE.h / 2) * mm)
+        const desk = new Object3D()
+        desk.position.set((TABLE.x + TABLE.w / 2) * mm, 0.06, (TABLE.y + TABLE.h / 2) * mm)
+        this._root.add(desk)
+        this._mesh(deskGeometry(), desk)
+        // Rosa sits at its right, and what she writes on looks at her
+        this._typewriter = this._mesh(typewriterGeometry(), desk)
+        this._desk = this._computer(desk)
+        for (const o of [this._typewriter, this._desk.all]) {
+            o.position.set(0, 0.92, -0.1)
+            o.rotation.y = Math.PI / 2
+        }
+        this._desk.all.scale.setScalar(0.85)
+
+        this._you = this._figure(YOU, [...WALKS, 'workLeft', 'workRight'])
+        this._rosa = this._figure(ROSA, [...WALKS, 'sitLeft', 'sitRight'])
 
         this._ring = this._mesh(new RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffffff', transparent: true}))
         this._ring.castShadow = this._ring.receiveShadow = false
@@ -161,7 +203,7 @@ export class GameView {
     private _aim() {
         this.x = Math.max(6, Math.min(SIZE - 6, this.x))
         this.y = Math.max(6, Math.min(SIZE - 6, this.y))
-        this.zoom = Math.max(9, Math.min(36, this.zoom))
+        this.zoom = Math.max(9, Math.min(60, this.zoom))
         const cam = this._camera, d = 90
         cam.position.set(this.x + Math.sin(YAW) * Math.cos(PITCH) * d, Math.sin(PITCH) * d, this.y + Math.cos(YAW) * Math.cos(PITCH) * d)
         cam.target.set(this.x, 0, this.y)
@@ -192,14 +234,27 @@ export class GameView {
 
     /** The garage, up to its roof, is under a point of the page */
     onGarage(clientX: number, clientY: number): boolean {
-        const top = this._open > 0.5 ? 2 : 4.6
-        for (let h = 0; h <= top; h += 0.4) if (isInside(this.ground(clientX, clientY, h))) return true
+        return this._on(GARAGE, this._open > 0.5 ? 2 : 4.6, clientX, clientY)
+    }
+
+    /** Rosa, her house or her table is under a point of the page */
+    onRosa(clientX: number, clientY: number): boolean {
+        const p = this.over('rosa', 1.1)
+        return Math.hypot(p.x - clientX, p.y - clientY) < Math.max(34, 1.3 * this.viewer.canvas.clientHeight / this.zoom) || this._on(HOUSE, 4, clientX, clientY) || this._on(TABLE, 1.4, clientX, clientY)
+    }
+
+    private _on(o: typeof HOUSE, top: number, clientX: number, clientY: number) {
+        for (let h = 0; h <= top; h += 0.4) {
+            const p = this.ground(clientX, clientY, h)
+            if (p.x > o.x && p.x < o.x + o.w && p.y > o.y && p.y < o.y + o.h) return true
+        }
         return false
     }
 
-    /** Where you are on the page, some metres up */
-    you(height: number) {
-        return this.page(this._you.position.x / mm, this._you.position.z / mm, height)
+    /** The point of the page over somebody, some metres up */
+    over(who: 'you' | 'rosa', height: number) {
+        const p = (who === 'you' ? this._you : this._rosa).all.position
+        return this.page(p.x / mm, p.z / mm, height)
     }
 
     /** A ring where somebody was sent */
@@ -209,7 +264,10 @@ export class GameView {
     }
 
     reset(g: Game) {
-        this._from = this._to = {x: g.you.x, y: g.you.y}
+        for (const [f, u] of [[this._you, g.you], [this._rosa, g.rosa]] as [Figure, Person][]) {
+            f.from = f.to = {x: u.x, y: u.y}
+            f.angle = Math.atan2(u.faceX, u.faceY)
+        }
         this._pieces = 0
         this._open = 0
         this._ringAge = 1
@@ -217,38 +275,35 @@ export class GameView {
 
     /** After every tick: where you were, and are */
     stepped(g: Game) {
-        this._from = this._to
-        this._to = {x: g.you.x, y: g.you.y}
+        for (const [f, u] of [[this._you, g.you], [this._rosa, g.rosa]] as [Figure, Person][]) {
+            f.from = f.to
+            f.to = {x: u.x, y: u.y}
+        }
         if (g.bench.pieces > this._pieces) this._dropped = this._time
         this._pieces = g.bench.pieces
     }
 
-    /** `part`: how much of the next tick has gone by */
+    /** `part`: how much of the next tick has gone by. `dt`: seconds for all that moves by itself */
     draw(g: Game, part: number, dt: number) {
         this._time += dt
-        const u = g.you, moves = this._from.x !== this._to.x || this._from.y !== this._to.y, now = this._time
-        const x = (this._from.x + (this._to.x - this._from.x) * part) * mm, z = (this._from.y + (this._to.y - this._from.y) * part) * mm
-        let turn = Math.atan2(u.faceX, u.faceY) - this._angle
-        turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2
-        this._angle += turn * Math.min(1, dt * 12)
-        const beat = now * 7.5, left = Math.sin(beat) > 0, steps = moves && Math.abs(Math.sin(beat)) > 0.35
-        const pose: Pose = u.busy ? Math.sin(now * 9) > 0 ? 'workLeft' : 'workRight' : u.carries ? steps ? left ? 'carryLeft' : 'carryRight' : 'carry' : u.lift ? 'carry' : steps ? left ? 'stepLeft' : 'stepRight' : 'stand'
-        for (const [p, m] of this._poses) m.visible = p === pose
-        this._you.position.set(x, isInside({x: x / mm, y: z / mm}) ? 0.08 : 0, z)
-        this._you.position.y += moves ? Math.abs(Math.sin(beat)) * 0.07 : 0
-        this._you.rotation.y = this._angle
+        const u = g.you, now = this._time, r = g.rosa, writes = r.doing === 'types' || r.doing === 'uses'
+        const inside = this._move(this._you, u, part, dt, u.busy ? Math.sin(now * 9) > 0 ? 'workLeft' : 'workRight' : undefined)
+        this._move(this._rosa, r, part, dt, writes ? Math.sin(now * 13) > 0 ? 'sitLeft' : 'sitRight' : r.doing === 'pays' ? 'carry' : undefined)
+        if (writes) this._rosa.all.position.y = 0.06
+        this._rosa.coins.visible = r.doing === 'pays'
+        this._you.coins.visible = false
+        this._typewriter.visible = r.doing !== 'uses'
+        this._desk.all.visible = r.doing === 'uses'
 
         // the roof and the near walls go while you are inside
-        const open = isInside({x: x / mm, y: z / mm}) ? 1 : 0
+        const open = inside ? 1 : 0
         this._open += Math.max(-dt * 3.5, Math.min(dt * 3.5, open - this._open))
         this._lidMaterial.opacity = 1 - this._open
         this._lid.visible = this._open < 0.98
         this._lid.castShadow = this._open < 0.5
 
         this._tvs.forEach((m, i) => m.visible = i < g.tvs)
-        this._yard.forEach((c, i) => c.all.visible = i < g.computers)
-        this._carriedTv.visible = u.carries === 'tv'
-        this._carried.all.visible = u.carries === 'computer'
+        this._yard.forEach((c, i) => c.all.visible = g.yard[i])
         const b = g.bench
         this._benchTv.visible = b.has === 'tv'
         // it shakes a little as you take it apart
