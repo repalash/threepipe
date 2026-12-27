@@ -29,6 +29,8 @@ export interface GameOptions {
     outlaws?: boolean
     /** squares one walks on to a tile's side (default 1: the tiles themselves); 2 lets one through a gate in a fence */
     walk?: number
+    /** a town without an end: nobody wins or is beaten */
+    peace?: boolean
 }
 
 /** a box on the ground (metres) */
@@ -41,6 +43,21 @@ export interface Shapes {
     house?(b: Building): Box
     /** where those it trains come out; without it: beside the lot */
     door?(b: Building): [x: number, z: number]
+    /** ground nobody walks on that is no building: water, what stands about */
+    shut?(x: number, z: number): boolean
+}
+/**
+ * The rules as items (items/items.json), each switched on by itself, and what people do that nobody has told anything.
+ * With it whatever one does says which step of which rule it is from (`World.whyOf`). The older game has none of this.
+ */
+export interface Life {
+    /** a rule counts (it is out of scratch); else it does nothing */
+    on(rule: string): boolean
+    /** a number of a rule's settings */
+    num(rule: string, key: string): number
+    /** where villagers stroll, and the scout's round */
+    yard: {x: number, z: number}
+    round: [x: number, z: number][]
 }
 
 /** What a page plays by instead of the older game's. Not in a saved game: whoever loads one hands it in again */
@@ -49,6 +66,7 @@ export interface Own {
     shapes?: Shapes
     /** its map (it is changed: a building levels its ground), instead of one made from the seed */
     map?: GameMap
+    life?: Life
 }
 
 export interface Stats {
@@ -96,6 +114,9 @@ export interface Order {
     target?: number
     /** a move that fights what it meets */
     attackMove?: boolean
+    /** the step of the rule it is from (`Life`), and how long one stays when it is done */
+    why?: string
+    stay?: number
     /** a group's pace (m/s): an attack-move keeps the group together at its slowest's speed */
     pace?: number
 }
@@ -142,6 +163,11 @@ export interface Unit {
     inside?: number
     /** what it was doing before it went in (it goes back to it when it comes out) */
     resume?: Order
+    // with `Life`, while nobody has told it anything: the step it is at, until when, the work it acts out, the point of its round
+    why?: string
+    until?: number
+    mime?: string
+    turn?: number
 }
 
 export interface Job {kind: 'unit' | 'tech', id: string, t: number, total: number}
@@ -203,6 +229,8 @@ export interface ResourceNode {
     variant: number
     /** a deer that still runs (gatherers hunt it first); a tree that stands (felled at its first cut) */
     alive: boolean
+    /** how wide it is (metres), where it stands anywhere; without it: its tile */
+    wide?: number
     homeX: number
     homeZ: number
     px: number
@@ -250,6 +278,10 @@ export type GameEvent =
     | {e: 'fell', id: number}
     | {e: 'hunt', id: number}
     | {e: 'depleted', id: number, type: NodeType}
+    /** with `Life`: no more of it near; nowhere to bring it; no way there */
+    | {e: 'none', id: number, res: Res}
+    | {e: 'full', id: number, res: Res}
+    | {e: 'blocked', id: number}
     | {e: 'drop', id: number, res: Res, amount: number, owner: number}
     | {e: 'reseed', id: number, owner: number}
     | {e: 'fallow', id: number, owner: number}
@@ -392,6 +424,9 @@ export class World {
 
     readonly numbers: Numbers
     readonly shapes: Shapes
+    readonly life: Life | undefined
+    /** what can be gathered stands anywhere, not a tile each */
+    private _loose = false
     /** walking squares to a tile's side, and a square's own side (metres) */
     private _fine: number
     private _cell: number
@@ -400,6 +435,7 @@ export class World {
         this.options = options
         this.numbers = own.numbers ?? NUMBERS
         this.shapes = own.shapes ?? {}
+        this.life = own.life
         this._fine = Math.max(1, Math.round(options.walk ?? 1))
         this._cell = TILE / this._fine
         this.rng = new Rng(options.seed * 31 + 7)
@@ -411,6 +447,7 @@ export class World {
             const g = this.map.ground[i]
             if (g === Ground.Water || g === Ground.Rock) this._block(i, BLOCK_TERRAIN)
         }
+        if (this.shapes.shut) for (let z = 0, k = 0; z < this.grid.h; z++) for (let x = 0; x < this.grid.w; x++, k++) if (this.shapes.shut((x + 0.5) * this._cell, (z + 0.5) * this._cell)) this.grid.block[k] |= BLOCK_TERRAIN
         options.players.forEach((p, i) => this.players.push(this._newPlayer(i, p)))
         if (options.outlaws !== false && options.players.length > 1) {
             const o = this._newPlayer(options.players.length, {name: 'Outlaws of the Fen', folk: 'fell', colour: 7, team: -1})
@@ -454,16 +491,12 @@ export class World {
 
     // ── Entities
 
-    private _addNode(type: NodeType, x: number, z: number, tx: number, tz: number, amount: number, variant: number): ResourceNode {
+    /** `wide`: it stands just there, so wide, however many share its tile */
+    addNode(type: NodeType, x: number, z: number, amount: number, variant: number, wide: number) { return this._addNode(type, x, z, Math.floor(x / TILE), Math.floor(z / TILE), amount, variant, wide) }
+    private _addNode(type: NodeType, x: number, z: number, tx: number, tz: number, amount: number, variant: number, wide?: number): ResourceNode {
         const n: ResourceNode = {id: this.nextId++, kind: 'node', type, x, z, tx, tz, amount, max: this.numbers.NODE_AMOUNT[type], variant, alive: type === 'deer' || type === 'tree',
-            homeX: x, homeZ: z, px: x, pz: z, angle: (variant / 64) * Math.PI * 2}
-        this.entities.set(n.id, n)
-        this.nodes.set(n.id, n)
-        if (type !== 'deer') {
-            const i = tz * this.map.w + tx
-            this.nodeAt[i] = n.id
-            if (type !== 'fish') this._block(i, BLOCK_NODE)
-        }
+            homeX: x, homeZ: z, px: x, pz: z, angle: (variant / 64) * Math.PI * 2, ...wide === undefined ? {} : {wide}}
+        this.insertNode(n)
         return n
     }
 
@@ -502,7 +535,8 @@ export class World {
     private _removeNode(n: ResourceNode) {
         this.entities.delete(n.id)
         this.nodes.delete(n.id)
-        if (n.type !== 'deer') {
+        if (n.wide !== undefined) this._lay(n, true)
+        else if (n.type !== 'deer') {
             const i = n.tz * this.map.w + n.tx
             if (this.nodeAt[i] === n.id) this.nodeAt[i] = 0
             this._open(i, BLOCK_NODE)
@@ -560,9 +594,9 @@ export class World {
         return {ok: true, tiles: [tx, tz, w, h]}
     }
 
-    /** Places a building (a foundation, or done at once): flattens its ground, blocks its tiles */
-    placeBuilding(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, done = false, size?: [number, number], cells?: number[], outline?: [number, number][]): Building | null {
-        if (!cells) {
+    /** Places a building (a foundation, or done at once): flattens its ground, blocks its tiles; `anyway`: whatever the ground (what stands at the start) */
+    placeBuilding(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, done = false, size?: [number, number], cells?: number[], outline?: [number, number][], anyway = false): Building | null {
+        if (!cells && !anyway) {
             const check = this.canPlace(owner, type, tx, tz, rot, true, size)
             if (!check.ok) return null
         }
@@ -648,11 +682,23 @@ export class World {
     insertNode(n: ResourceNode) {
         this.entities.set(n.id, n)
         this.nodes.set(n.id, n)
-        if (n.type !== 'deer') {
+        if (n.wide !== undefined) this._lay(n)
+        else if (n.type !== 'deer') {
             const i = n.tz * this.map.w + n.tx
             this.nodeAt[i] = n.id
             if (n.type !== 'fish') this._block(i, BLOCK_NODE)
         }
+    }
+    /** the squares under a node that stands anywhere, and the tiles it is on */
+    private _lay(n: ResourceNode, off = false) {
+        const [x0, z0, x1, z1] = this._rectOf(n)!, g = this.grid, f = this._fine
+        this._loose = true
+        for (let z = Math.max(0, z0); z <= Math.min(g.h - 1, z1); z++) for (let x = Math.max(0, x0); x <= Math.min(g.w - 1, x1); x++) {
+            const k = z * g.w + x, i = Math.floor(z / f) * this.map.w + Math.floor(x / f)
+            if (off) { g.block[k] &= ~BLOCK_NODE; if (this.nodeAt[i] === n.id) this.nodeAt[i] = 0 } else { g.block[k] |= BLOCK_NODE; this.nodeAt[i] = n.id }
+        }
+        // (what stands beside it closes its own ground again)
+        if (off) for (const o of this.nodes.values()) if (o.wide !== undefined && Math.abs(o.x - n.x) < (o.wide + n.wide!) / 2 + TILE * 2 && Math.abs(o.z - n.z) < (o.wide + n.wide!) / 2 + TILE * 2) this._lay(o)
     }
 
     insertBuilding(b: Building) {
@@ -884,6 +930,9 @@ export class World {
         this._pending.push(c)
     }
 
+    /** Does it at once: for a page with no other players to keep in step with */
+    obey(c: Command) { this._apply(c) }
+
     private _own(p: number, ids: number[]): Unit[] {
         const out: Unit[] = []
         for (const id of ids) {
@@ -1007,7 +1056,7 @@ export class World {
             if (b && b.owner === c.p) b.rally = {x: c.x, z: c.z, target: c.target}
             break
         }
-        case 'stop': for (const u of this._own(c.p, c.ids)) this._stop(u); break
+        case 'stop': for (const u of this._own(c.p, c.ids)) { this._stop(u); if (this.life) this._stay(u, 10) } break
         case 'delete': {
             for (const id of c.ids) {
                 const e = this.entities.get(id)
@@ -1051,7 +1100,7 @@ export class World {
         const d = this.numbers.UNITS[t]
         if (!this.numbers.BUILDINGS[b.type].trains?.includes(t)) return false
         if (d.age > this.players[p].age) return false
-        if (b.queue.length >= 5) return false
+        if (b.queue.length >= (this.life?.num('training-rule', 'queue') ?? 5)) return false
         return this.canAfford(p, d.cost)
     }
 
@@ -1118,12 +1167,12 @@ export class World {
         const cols = Math.max(1, Math.ceil(Math.sqrt(units.length * 1.6)))
         // an attack-move goes together: rams and riders arrive with the rest (a plain move: each at its own speed)
         const pace = attackMove && units.length > 1 ? Math.min(...units.map(u => this.numbers.UNITS[u.type].speed)) : undefined
-        const space = 1.7
+        const space = this.life?.num('sending-rule', 'apart') ?? 1.7
         sorted.forEach((u, i) => {
             const row = Math.floor(i / cols), col = i % cols
             const across = (col - (Math.min(cols, sorted.length - row * cols) - 1) / 2) * space, back = -row * space
             const ox = units.length === 1 ? 0 : -dz * across + dx * back, oz = units.length === 1 ? 0 : dx * across + dz * back
-            this._give(u, {kind: 'move', x: x + ox, z: z + oz, attackMove, ...pace ? {pace} : {}}, queue)
+            this._give(u, {kind: 'move', x: x + ox, z: z + oz, attackMove, ...pace ? {pace} : {}, ...this.life ? {stay: this.life.num('sending-rule', 'stay')} : {}}, queue)
         })
     }
 
@@ -1164,6 +1213,7 @@ export class World {
         u.stuckN = 0
         u.stuckT = 0
         u.slot = undefined
+        if (this.life) { u.why = undefined; u.mime = undefined; u.until = undefined }
         if (!o) { this._setAnim(u, 'idle'); u.idleSince = this.time }
         if (o?.kind === 'gather') {
             const t = this.entities.get(o.target!)
@@ -1178,8 +1228,21 @@ export class World {
     }
 
     private _next(u: Unit) {
-        const o = u.queue.shift()
+        const o = u.queue.shift(), was = u.order
         this._setOrder(u, o ?? null)
+        if (this.life && !o && was?.stay) this._stay(u, was.stay)
+    }
+
+    /** it stays where it was told to go (sending-rule 2), then other rules may tell it something */
+    private _stay(u: Unit, seconds: number) { u.why = 'sending-rule.2'; u.until = this.time + seconds }
+
+    /** The step of the rule a unit follows now ('': none tells it anything) */
+    whyOf(u: Unit): string {
+        const o = u.order
+        if (!o) return u.why ?? ''
+        if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
+        if (o.kind === 'drop' && !this.life?.on('delivery-rule')) return ''
+        return o.why ?? (o.kind === 'gather' ? 'gathering-rule.1' : o.kind === 'drop' ? 'delivery-rule.1' : o.kind === 'move' ? 'sending-rule.1' : '')
     }
 
     private _setAnim(u: Unit, a: Anim) {
@@ -1268,7 +1331,7 @@ export class World {
         if (!b.done) return
         if (b.queue.length) {
             const job = b.queue[0]
-            if (job.kind === 'unit') {
+            if (job.kind === 'unit' && this.life && !this.life.on('training-rule')) { /* it waits for the rule */ } else if (job.kind === 'unit') {
                 // a unit waits for room in the houses
                 if (p.pop >= p.popCap) {
                     if (this.tick % (TICK_RATE * 6) === 0) this.events.push({e: 'housing', owner: b.owner})
@@ -1333,7 +1396,11 @@ export class World {
             const t = b.rally.target !== undefined ? this.entities.get(b.rally.target) : undefined
             if (t && t.kind === 'node' && type === 'folk') this._give(u, {kind: 'gather', target: t.id}, false)
             else if (t && t.kind === 'building' && t.type === 'farm' && type === 'folk') this._give(u, {kind: 'gather', target: t.id}, false)
-            else this._give(u, {kind: 'move', x: b.rally.x + (this.rng.next() - 0.5) * 2, z: b.rally.z + (this.rng.next() - 0.5) * 2}, false)
+            else this._give(u, {kind: 'move', ...this.life ? {why: 'training-rule.3', stay: 6} : {}, x: b.rally.x + (this.rng.next() - 0.5) * 2, z: b.rally.z + (this.rng.next() - 0.5) * 2}, false)
+        } else if (this.life) {
+            // a few steps from the door, out of the way of the next
+            const h = this.houseOf(b), dx = x - (h.x0 + h.x1) / 2, dz = z - (h.z0 + h.z1) / 2, d = Math.hypot(dx, dz) || 1, on = 2.5 + this.rng.next() * 2, side = (this.rng.next() - 0.5) * 4
+            this._give(u, {kind: 'move', x: x + dx / d * on - dz / d * side, z: z + dz / d * on + dx / d * side, why: 'training-rule.3', stay: 6}, false)
         }
         this.updatePop()
     }
@@ -1423,12 +1490,44 @@ export class World {
 
     /** An idle unit: soldiers answer enemies in sight; everyone stays clear of solid tiles */
     private _idle(u: Unit) {
-        this._unstick(u)
+        if (this.life?.on('path-rule') ?? true) this._unstick(u)
+        if (this.life) { if (u.type === 'folk') return this._wander(u); if (u.type === 'pathfinder') return this._patrol(u) }
         if (u.type === 'folk') return
         if ((this.tick + u.id) % 5 !== 0) return
         const d = this.numbers.UNITS[u.type]
         const t = d.siegeOnly ? this.nearestEnemyBuilding(u.owner, u.x, u.z, this.sightOf(u)) : this.nearestEnemy(u.owner, u.x, u.z, this.sightOf(u), false)
         if (t) this._setOrder(u, {kind: 'attack', target: t.id})
+    }
+
+    /** A villager nobody has told anything: stands, strolls, acts out some work (the Wandering rule) */
+    private _wander(u: Unit) {
+        const l = this.life!, r = () => this.rng.next(), at = u.why, until = u.until ?? 0
+        if (at === 'sending-rule.2' && this.time < until) return
+        if (!l.on('wandering-rule')) { u.why = undefined; u.mime = undefined; return }
+        const stand = () => { u.why = 'wandering-rule.1'; u.mime = undefined; u.until = this.time + l.num('wandering-rule', 'stands') * (0.5 + r()) }
+        if (at !== 'wandering-rule.1' && at !== 'wandering-rule.3') return stand()
+        if (this.time < until) return
+        if (at === 'wandering-rule.3') return stand()
+        if (r() < l.num('wandering-rule', 'strolls')) {
+            const wide = l.num('wandering-rule', 'wide'), x = l.yard.x + (r() - 0.5) * 2 * wide, z = l.yard.z + (r() - 0.5) * wide
+            return this._setOrder(u, {kind: 'move', x, z, why: 'wandering-rule.2'})
+        }
+        u.why = 'wandering-rule.3'
+        u.mime = MIMES[Math.floor(r() * MIMES.length)]
+        u.until = this.time + 4 + r() * 5
+    }
+    /** A scout nobody has told anything: from point to point of its round, a rest at some (the Patrol rule) */
+    private _patrol(u: Unit) {
+        const l = this.life!
+        if (u.why === 'sending-rule.2' && this.time < (u.until ?? 0)) return
+        if (!l.on('patrol-rule') || !l.round.length) { u.why = undefined; return }
+        if (u.why === 'patrol-rule.2') { if (this.time < (u.until ?? 0)) return } else if (u.why === undefined && u.turn !== undefined && this.rng.next() < l.num('patrol-rule', 'rests')) {
+            u.why = 'patrol-rule.2'
+            u.until = this.time + 3 + this.rng.next() * 3
+            return
+        }
+        u.turn = ((u.turn ?? -1) + 1) % l.round.length
+        this._setOrder(u, {kind: 'move', x: l.round[u.turn][0], z: l.round[u.turn][1], why: 'patrol-rule.1'})
     }
 
     /** A unit standing on a blocked tile (a foundation placed on it) steps off */
@@ -1450,6 +1549,14 @@ export class World {
     private _walk(u: Unit, gx: number, gz: number, rect?: [number, number, number, number], reach = 0): boolean {
         if (u.wantPath || !u.path) {
             u.wantPath = false
+            if (this.life && !this.life.on('path-rule')) {
+                // straight ahead, through whatever there is: to a place, or to the near side of a box
+                const c = this._cell, pad = this.numbers.UNITS[u.type].radius + 0.2
+                u.path = rect ? [Math.min(Math.max(u.x, rect[0] * c - pad), (rect[2] + 1) * c + pad), Math.min(Math.max(u.z, rect[1] * c - pad), (rect[3] + 1) * c + pad)] : [gx, gz]
+                u.pathI = 0
+                u.stuckT = 0
+                return false
+            }
             const c = this._cell, w = this.grid.w, sx = Math.floor(u.x / c), sz = Math.floor(u.z / c)
             const [x0, z0, x1, z1] = rect ?? [Math.floor(gx / c), Math.floor(gz / c), Math.floor(gx / c), Math.floor(gz / c)]
             const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, (u.type === 'folk' ? 6000 : 9000) * this._fine * this._fine)
@@ -1585,6 +1692,9 @@ export class World {
             const d = Math.sqrt(d2), k = (min - d) / min * 0.25
             px += (u.x - o.x) / d * k
             pz += (u.z - o.z) / d * k
+            // (on one line towards each other they would stand there for good: each a step to the right)
+            const hx = Math.sin(u.angle), hz = Math.cos(u.angle)
+            if (this.life && ((o.x - u.x) * hx + (o.z - u.z) * hz) / d > 0.6) { px -= hz * 0.08; pz += hx * 0.08 }
         })
         if (!px && !pz) return
         const nx = u.x + px, nz = u.z + pz
@@ -1609,19 +1719,24 @@ export class World {
         const r = this.numbers.UNITS[u.type].radius
         if (e.kind === 'unit') return Math.hypot(e.x - u.x, e.z - u.z) - r - this.numbers.UNITS[e.type].radius
         if (e.kind === 'building') {
-            const {x0, x1, z0, z1} = this.houseOf(e)
-            const dx = Math.max(x0 - u.x, 0, u.x - x1), dz = Math.max(z0 - u.z, 0, u.z - z1)
-            return Math.hypot(dx, dz) - r
+            return this._from(u, this._rectOf(e)!) - r
         }
         if (e.type === 'deer') return Math.hypot(e.x - u.x, e.z - u.z) - r - 0.6
+        if (e.wide !== undefined) return this._from(u, this._rectOf(e)!) - r
         const x0 = e.tx * TILE, z0 = e.tz * TILE
         const dx = Math.max(x0 - u.x, 0, u.x - x0 - TILE), dz = Math.max(z0 - u.z, 0, u.z - z0 - TILE)
         return Math.hypot(dx, dz) - r
     }
 
+    /** how far from the walking squares something closes (one stands beside those, not beside its walls) */
+    private _from(u: Unit, [x0, z0, x1, z1]: [number, number, number, number]): number {
+        const c = this._cell
+        return Math.hypot(Math.max(x0 * c - u.x, 0, u.x - (x1 + 1) * c), Math.max(z0 * c - u.z, 0, u.z - (z1 + 1) * c))
+    }
     private _rectOf(e: Entity): [number, number, number, number] | undefined {
         const n = this._fine, c = this._cell
         if (e.kind === 'building') { const h = this.houseOf(e); return [Math.floor(h.x0 / c), Math.floor(h.z0 / c), Math.ceil(h.x1 / c) - 1, Math.ceil(h.z1 / c) - 1] }
+        if (e.kind === 'node' && e.wide !== undefined) return [Math.floor((e.x - e.wide / 2) / c), Math.floor((e.z - e.wide / 2) / c), Math.ceil((e.x + e.wide / 2) / c) - 1, Math.ceil((e.z + e.wide / 2) / c) - 1]
         if (e.kind === 'node' && e.type !== 'deer') return [e.tx * n, e.tz * n, e.tx * n + n - 1, e.tz * n + n - 1]
         return undefined
     }
@@ -1780,14 +1895,15 @@ export class World {
         if (!valid) {
             // gone: the nearest of the same kind, else drop what is carried
             const n = this.findWork(u)
-            if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
+            if (n) return this._setOrder(u, {kind: 'gather', target: n.id, ...this.life ? {why: 'gathering-rule.4'} : {}})
+            if (this.life && u.gatherType) this.events.push({e: 'none', id: u.id, res: u.gatherType === 'farm' ? 'food' : NODE_RES[u.gatherType]})
             if (u.carryN > 0) return this._setOrder(u, {kind: 'drop'})
             return this._next(u)
         }
         const res: Res = t.kind === 'node' ? NODE_RES[t.type] : 'food'
         // carrying something else, or full: to the drop site first
         if ((u.carryN > 0 && u.carry !== res) || u.carryN >= this.carryCap(u.owner)) {
-            u.queue.unshift({kind: 'gather', target: t.id})
+            u.queue.unshift({kind: 'gather', target: t.id, ...this.life ? {why: 'delivery-rule.3'} : {}})
             return this._setOrder(u, {kind: 'drop'})
         }
         if (t.kind === 'node' && t.type === 'deer' && t.alive) {
@@ -1841,8 +1957,10 @@ export class World {
                 u.stuckN++
                 u.path = null
                 if (u.stuckN > 3) {
+                    if (this.life) this.events.push({e: 'blocked', id: u.id})
                     const n = this.findWork(u, t.id)
                     if (n) return this._setOrder(u, {kind: 'gather', target: n.id})
+                    if (this.life && u.carryN > 0) return this._setOrder(u, {kind: 'drop'})
                     return this._next(u)
                 }
             }
@@ -1855,6 +1973,8 @@ export class World {
     }
 
     private _work(u: Unit, t: ResourceNode | Building, what: NodeType | 'farm', res: Res, amount: number) {
+        // (no more than fits in the hands; the older game takes a little too much)
+        if (this.life) amount = Math.min(amount, this.carryCap(u.owner) - u.carryN)
         this._setAnim(u, 'gather')
         u.carry = res
         u.carryN += amount
@@ -1864,7 +1984,7 @@ export class World {
         } else t.food -= amount
         if ((this.tick + u.id) % 15 === 0) this.events.push({e: 'work', id: u.id, what, x: t.x, z: t.z})
         if (u.carryN >= this.carryCap(u.owner) - 1e-6) {
-            u.queue.unshift({kind: 'gather', target: t.id})
+            u.queue.unshift({kind: 'gather', target: t.id, ...this.life ? {why: 'delivery-rule.3'} : {}})
             this._setOrder(u, {kind: 'drop'})
         }
     }
@@ -1891,14 +2011,14 @@ export class World {
         const type = u.gatherType
         if (!type) return undefined
         if (type === 'farm') return this._findFarm(u)
-        return this.nearestNode(u.owner, type, u.x, u.z, 24, except, n => this.crowd(n, u) * 3)
+        return this.nearestNode(u.owner, type, u.x, u.z, this.life?.num('gathering-rule', 'looks') ?? 24, except, n => this.crowd(n, u) * 3)
     }
 
     /** The nearest node of a type within r metres (a known one: explored), on the tile grid in rings */
     nearestNode(p: number, type: NodeType | Res, x: number, z: number, r: number, except?: number, penalty?: (n: ResourceNode) => number): ResourceNode | undefined {
         let best: ResourceNode | undefined, bd = Infinity
         const match = (n: ResourceNode) => n.type === type || NODE_RES[n.type] === type
-        if (type === 'deer' || type === 'food') {
+        if (type === 'deer' || type === 'food' || this._loose) {
             for (const n of this.nodes.values()) {
                 if (n.id === except || !match(n)) continue
                 const d = Math.hypot(n.x - x, n.z - z) + (penalty?.(n) ?? 0)
@@ -1944,10 +2064,11 @@ export class World {
 
     private _doDrop(u: Unit, o: Order) {
         if (!u.carry || u.carryN <= 0) return this._next(u)
+        if (this.life && !this.life.on('delivery-rule')) { this._full(u); return }
         let b = o.target !== undefined ? this.buildings.get(o.target) : undefined
         if (!b || b.owner !== u.owner || !b.done) {
             b = this.nearestDrop(u.owner, u.carry, u.x, u.z)
-            if (!b) { this._setAnim(u, 'idle'); return }
+            if (!b) { if (this.life) this._full(u); this._setAnim(u, 'idle'); return }
             o.target = b.id
             u.wantPath = true
         }
@@ -1965,6 +2086,15 @@ export class World {
         u.carryN = 0
         u.carry = null
         this._next(u)
+    }
+
+    /** hands full and nowhere to go with it: said now and then */
+    private _full(u: Unit) {
+        this._setAnim(u, 'idle')
+        u.path = null
+        if (this.time < (u.until ?? 0)) return
+        u.until = this.time + 9
+        this.events.push({e: 'full', id: u.id, res: u.carry!})
     }
 
     private _doBuild(u: Unit, o: Order) {
@@ -2230,6 +2360,7 @@ export class World {
     }
 
     private _checkDefeat() {
+        if (this.options.peace) return
         for (const p of this.players) {
             if (!p.alive || p.neutral) continue
             let halls = 0, any = 0
@@ -2300,6 +2431,9 @@ export function faceRot(bx: number, bz: number, tx: number, tz: number): number 
     if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3
     return dz < 0 ? 0 : 2
 }
+
+/** the works a villager acts out with nothing to do (`Life`): field/people.ts has their movements */
+const MIMES = ['chop', 'mine', 'build', 'hoe', 'pick']
 
 const cellKey = (x: number, z: number) => Math.floor(z / SPATIAL) * 4096 + Math.floor(x / SPATIAL)
 

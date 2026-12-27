@@ -35,9 +35,8 @@ in `DESIGN.md` from "The game in one paragraph" on. Where they differ: LOOK.md f
     Playing it, Palash marks things final or says what to improve.
 
 ## Decided for the build (technical)
-1. **One set of rules: the older simulation** (`sim/world.ts`), not the small `play/play.ts`. It has everything and its tests.
-   It gets its numbers from the table, and a rule in scratch does nothing, as now. `play/play.ts` goes when all it does
-   (strolling, the scout's round, `why`: the step of the rule a person follows) is in there.
+1. **One set of rules: the older simulation** (`sim/world.ts`). `play/match.ts` runs it for the new game: it hands in the table's
+   numbers, the land, what stands on it and which rules are out of scratch (`Own`, `Life`), and gives the page a plain state to read.
    The older page keeps its own numbers: `defs.ts` stays the default, the table's are handed in.
 2. **Buildings:** in part one the older `rts-*` grammars, one item each, their settings (people, age, level, wear) those of the
    grammar. In part two each is replaced, under the same item, by the new way: its house (*Timber building* with a plan,
@@ -54,7 +53,7 @@ in `DESIGN.md` from "The game in one paragraph" on. Where they differ: LOOK.md f
 
 # Part one: the whole game, with the assets there are
 
-Nothing is modelled here. In this order; the main session makes 1 to 3, then the builder agent goes on from 4.
+Nothing is modelled here. In this order; the builder agent makes them, the main session checks each.
 
 | | What | Done when |
 |---|---|---|

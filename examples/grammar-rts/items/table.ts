@@ -39,7 +39,7 @@ export interface Item {
     of?: string
     set?: Record<string, number | string>
     settings?: Record<string, Setting>
-    /** a rule's: what is done, step by step (play/play.ts does just that; {…}: a number of its settings) */
+    /** a rule's: what is done, step by step (sim/world.ts does just that; {…}: a number of its settings) */
     steps?: string[]
     /** what it is in the code: in words, the class if it is one object, and the file that makes it (from examples/grammar-rts, or an address) */
     code?: {type: typeof TYPES[number], is: string, object?: string, file: string}

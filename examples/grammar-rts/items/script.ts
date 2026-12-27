@@ -110,7 +110,7 @@ async function init() {
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
         look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) },
         restart: () => game.begin(),
-        on: rule => game.has(rule), seen: (x, z) => game.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
+        on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
     // ── a number changed, by a scale or by a grip: kept, its scales moved, and the picture after it. 50 steps to go back

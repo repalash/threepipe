@@ -3967,7 +3967,7 @@
    "code": {
     "type": "Rule",
     "is": "Three numbers, copied into the game's state at the start",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4046,7 +4046,7 @@
    "code": {
     "type": "Rule",
     "is": "A place for each, and the way there",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4126,7 +4126,7 @@
    "code": {
     "type": "Rule",
     "is": "A job each villager keeps until it is done",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4143,7 +4143,7 @@
    "code": {
     "type": "Rule",
     "is": "A walk to the town centre and back",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4199,7 +4199,7 @@
    "code": {
     "type": "Rule",
     "is": "A row of those who wait, kept by the town centre",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4223,7 +4223,7 @@
    "code": {
     "type": "Rule",
     "is": "One number, asked before anyone is trained",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4291,7 +4291,7 @@
    "code": {
     "type": "Rule",
     "is": "A toss each time they have nothing to do",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4316,7 +4316,7 @@
    "code": {
     "type": "Rule",
     "is": "Seven points round the town centre, one after another",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4503,8 +4503,8 @@
    "code": {
     "type": "Rule",
     "is": "The rules, run one after another thirty to sixty times a second",
-    "object": "Play",
-    "file": "play/play.ts"
+    "object": "World",
+    "file": "sim/world.ts"
    }
   },
   {

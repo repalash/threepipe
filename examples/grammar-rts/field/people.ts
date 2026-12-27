@@ -1,6 +1,6 @@
 import {BufferAttribute, BufferGeometry, Color, DoubleSide, GLTFMeshOptDecodePlugin, type IMaterial, type InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, type ThreeViewer, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
-import type {Play} from '../play/play.js'
+import type {Match} from '../play/match.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {SkinnedCrowd} from '../view/crowd.js'
@@ -9,7 +9,7 @@ import {FigureCrowds, type FigureLook} from '../view/figures.js'
 import {HORSE} from '../view/units.js'
 
 // The people of the new game, by the table (items/: `villager`, `scout` and all they are made of): what each looks like, and
-// how they are drawn as the rules have them (play/play.ts).
+// how they are drawn as the rules have them (play/match.ts).
 // The bodies, clothes and movements are the older game's own (view/figure-rig.ts), here taken apart.
 
 /** a step pair of the walk is so many metres */
@@ -104,20 +104,20 @@ export function piece(p: Person, item: number): Mesh {
     return new Mesh(out, plain)
 }
 
-/** The people of a running game (play/play.ts), drawn as they are now */
+/** The people of a running game (play/match.ts), drawn as they are now */
 export class Folk {
     private _looks = new Map<number, Person>()
     private _last = ''
     constructor(readonly people: People, private _table: Table) {}
 
-    draw(play: Play, height: (x: number, z: number) => number, look: string) {
+    draw(play: Match, height: (x: number, z: number) => number, look: string) {
         const t = this._table, time = play.state.time, size = t.number('person-body-shape', 'height'), ride = t.number('scout', 'speed')
         // (their looks made again when a colour or a share changed)
         if (look !== this._last) { this._last = look; this._looks.clear() }
         for (const p of play.state.people) {
             let l = this._looks.get(p.id)
             if (!l) this._looks.set(p.id, l = p.kind === 'villager' ? villager(t, p.id) : scout(t, p.id))
-            const y = height(p.x, p.z), going = p.path.length > 0
+            const y = height(p.x, p.z), going = p.doing === 'walk'
             if (p.kind === 'scout') {
                 this.people.horse(l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
                 continue
