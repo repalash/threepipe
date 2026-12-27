@@ -1,5 +1,6 @@
 import type {Table} from '../items/table.js'
 import {circle, type Outline, Shares} from './border.js'
+import {pond, type PondLike} from './water.js'
 
 // The land under the field, by its cells: squares two metres a side, never seen as such. Each has a height, what grows
 // on it, and how it goes down to lower neighbours: smooth (a slope), a bank (round, over a metre or so) or a step
@@ -36,7 +37,11 @@ export interface LandLike {
     hollow: number
     /** a round of sand, an exact one: its radius (0: none) */
     sand: number
+    /** a pond at `POND_AT` */
+    pond?: PondLike | null
 }
+/** the pond's middle: past the cottage's lane, on nearly level ground */
+export const POND_AT: [x: number, z: number] = [42, 3]
 /** the middle of that round */
 export const SAND_AT: [x: number, z: number] = [2, 6]
 export const landLike = (t: Table): LandLike => ({
@@ -65,6 +70,9 @@ export class Land {
     private _even: Float32Array
     /** the edge a cell takes part in: its own, or that of one near it (the foot of a step is the step's too) */
     private _near: Uint8Array
+    /** the pond in it: how much lower each place is for it, and its water, a square sheet at a level */
+    private _pond: Outline | null = null
+    water: {at: [x: number, z: number], side: number, level: number} | null = null
     private _hand = new Map<number, Change>()
 
     /** `sampled` false: to ask for `surface` here and there only (a picture of a few cells), not to draw and grow on */
@@ -81,6 +89,12 @@ export class Land {
         this.samples = new Float32Array(sampled ? this.side * this.side * 2 : 0)
         this.sand = new Float32Array(sampled ? this.side * this.side : 0)
         if (like.sand > 0) this._shapes.push({of: circle(...SAND_AT, like.sand), about: [...SAND_AT, like.sand]})
+        if (like.pond) {
+            const [x, z] = POND_AT, p = pond(like.pond), ground = this.surface(x, z)[0]
+            this.water = {at: POND_AT, side: like.pond.across * 1.3, level: ground + p.level}
+            this._pond = (a, b) => p.bed(a - x, b - z)
+            if (like.pond.sand > 0) this._shapes.push({of: (a, b) => p.sandy(a - x, b - z), about: [x, z, like.pond.across * 0.7 + like.pond.sand]})
+        }
         if (sampled) this._sample(0, 0, this.side - 1, this.side - 1)
     }
 
@@ -157,7 +171,7 @@ export class Land {
             const off = (t - low - 0.5) / Math.max(0.02, Math.hypot(gx, gz) / (l.step * l.cell)) + wander
             height += ((low + smooth(-wide, wide, off)) * l.step - height) * gathered
         }
-        return [height * this._rim(x, z, l.size) + this._waves(x, z), grown]
+        return [height * this._rim(x, z, l.size) + this._waves(x, z) + (this._pond && Math.hypot(x - POND_AT[0], z - POND_AT[1]) < l.pond!.across ? this._pond(x, z) : 0), grown]
     }
 
     private _sample(i0: number, j0: number, i1: number, j1: number) {

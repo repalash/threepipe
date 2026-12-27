@@ -1,4 +1,5 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGFormat} from 'threepipe'
+import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGFormat} from 'threepipe'
+import type {Outline} from './border.js'
 import {Land} from './land.js'
 
 // The land drawn: a mesh in pieces of 32 m, fine where it steps, coarse where it is even, each as fine as its neighbour
@@ -10,7 +11,7 @@ export class GroundMesh {
     readonly root = new Object3D()
     /** height and cover, half floats */
     readonly map: DataTexture
-    /** how far inside sand, half floats */
+    /** how far inside sand, and whether something stands there that no grass grows through; half floats */
     readonly sand: DataTexture
     private _data: Uint16Array<ArrayBuffer>
     private _sandy: Uint16Array<ArrayBuffer>
@@ -24,14 +25,12 @@ export class GroundMesh {
         const n = land.side
         this._data = new Uint16Array(n * n * 2)
         this.map = new DataTexture(this._data, n, n, RGFormat, HalfFloatType)
-        this._sandy = new Uint16Array(n * n)
-        this.sand = new DataTexture(this._sandy, n, n, RedFormat, HalfFloatType)
+        this._sandy = new Uint16Array(n * n * 2)
+        this.sand = new DataTexture(this._sandy, n, n, RGFormat, HalfFloatType)
         for (const t of [this.map, this.sand]) {
             t.minFilter = t.magFilter = LinearFilter
             t.wrapS = t.wrapT = ClampToEdgeWrapping
             t.generateMipmaps = false
-            // (rows of any length: 2 bytes a sample)
-            t.unpackAlignment = 2
             t.userData.disposeOnIdle = false
         }
         this._tiles = Math.ceil(land.like.size / 4)
@@ -67,7 +66,7 @@ export class GroundMesh {
     /** the part of the samples that changed: [i0, j0, i1, j1] */
     update([i0, j0, i1, j1]: [number, number, number, number]) {
         const {land, _data: d} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
-        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) { const k = (j * n + i) * 2; d[k] = DataUtils.toHalfFloat(s[k]); d[k + 1] = DataUtils.toHalfFloat(s[k + 1]); this._sandy[j * n + i] = DataUtils.toHalfFloat(land.sand[j * n + i]) }
+        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) { const k = (j * n + i) * 2; d[k] = DataUtils.toHalfFloat(s[k]); d[k + 1] = DataUtils.toHalfFloat(s[k + 1]); this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i]) }
         this.map.needsUpdate = this.sand.needsUpdate = true
         const t = 4 * F
         for (let b = Math.floor(c(j0) / t); b <= Math.min(this._tiles - 1, Math.floor(c(j1) / t)); b++) for (let a = Math.floor(c(i0) / t); a <= Math.min(this._tiles - 1, Math.floor(c(i1) / t)); a++) {
@@ -79,6 +78,16 @@ export class GroundMesh {
         const pieces = Math.ceil(land.like.size / PIECE), q = PIECE * F
         // (one more all round: an edge goes with its neighbour's)
         for (let b = Math.max(0, Math.floor((c(j0) - 1) / q) - 1); b <= Math.min(pieces - 1, Math.floor((c(j1) + 1) / q) + 1); b++) for (let a = Math.max(0, Math.floor((c(i0) - 1) / q) - 1); a <= Math.min(pieces - 1, Math.floor((c(i1) + 1) / q) + 1); a++) this._add(a + ',' + b, this._piece(a, b))
+    }
+
+    private _stood: number[] = []
+    /** where things stand: no blades there */
+    clear(places: {of: Outline, about: [x: number, z: number, reach: number]}[]) {
+        const n = this.land.side, F = Land.FINE, s = this.land.like.size / 2, one = DataUtils.toHalfFloat(1), c = (v: number) => Math.min(n - 1, Math.max(0, Math.round((v + s) * F)))
+        for (const k of this._stood) this._sandy[k] = 0
+        this._stood = []
+        for (const {of, about: [x, z, r]} of places) for (let j = c(z - r); j <= c(z + r); j++) for (let i = c(x - r); i <= c(x + r); i++) if (of(i / F - s, j / F - s) > -0.05) { const k = (j * n + i) * 2 + 1; this._sandy[k] = one; this._stood.push(k) }
+        this.sand.needsUpdate = true
     }
 
     /** how many samples a side of its squares spans: 1 where the land steps, 4 on slopes */

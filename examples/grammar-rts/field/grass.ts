@@ -100,7 +100,7 @@ const PLACE = /* glsl */`
     at.y = ground;
     float share = grassShare(grassPixels / max(1.0, distance(at, cameraPosition)));
     // it goes over the last tenth of its rank
-    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise) * (1.0 - borderShare(borderMetres(at.xz), 0.08));
+    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise) * (1.0 - borderShare(borderMetres(at.xz), 0.08)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
     vGrassAt = at;
     float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
     float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
@@ -207,7 +207,7 @@ export class Grass {
         m.name = 'Field turf'
         m.userData.disposeOnIdle = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-12', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-13', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)

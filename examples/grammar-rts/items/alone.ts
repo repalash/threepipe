@@ -5,7 +5,7 @@ import {
 import {borderOf, borderUniforms, both, box, circle, type Outline, Shares, way, without} from '../field/border.js'
 import {type Edge, Land, landLike, SAND_AT} from '../field/land.js'
 import {grainLike, grainMesh, scatter} from '../field/sand.js'
-import {heights, pond, waterMaterial, waterUniforms} from '../field/water.js'
+import {heights, pond, pondLike, waterMaterial, waterUniforms} from '../field/water.js'
 import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
@@ -332,7 +332,7 @@ export class Alone {
             return m
         }
         case 'pond': {
-            const w = t.number('pond', 'across'), side = w * 1.5, {bed, sandy, level, inside} = pond({shape: t.choice('pond', 'shape'), across: w, depth: t.number('pond', 'depth'), shore: t.number('pond', 'shore'), under: t.number('pond', 'under'), sand: t.number('pond', 'sand')}), half = side / 2, o = this._block({surface: (x, z) => [bed(x, z)]}, -half, -half, half, half, 150, w * 0.05, 1, this._meet(new Shares([0, 0, 0, 0], 2, half), t.number('pond', 'sand') > 0 ? (x, z) => sandy(x - half, z - half) : undefined))
+            const w = t.number('pond', 'across'), side = w * 1.5, {bed, sandy, level, inside} = pond(pondLike(t)), half = side / 2, o = this._block({surface: (x, z) => [bed(x, z)]}, -half, -half, half, half, 150, w * 0.05, 1, this._meet(new Shares([0, 0, 0, 0], 2, half), t.number('pond', 'sand') > 0 ? (x, z) => sandy(x - half, z - half) : undefined))
             // (the sheet ends inside the block: the ground is over it there)
             const sheet = this._water(bed, side * 0.94, level), at = new Vector3(0, level, 0)
             o.add(sheet)

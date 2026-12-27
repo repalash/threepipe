@@ -75,6 +75,13 @@ export async function cottage(): Promise<Object3D> {
     return out
 }
 
+/** The fence, all the way round the plot */
+export async function wholeFence(): Promise<Object3D> {
+    const out = new Object3D(), r = LOT / 2 + 1
+    ;(await made()).root.traverse(c => { if (c.name === 'Fence' && (c as Mesh).isMesh) { const o = cutOut(c as Mesh, [HOME.x - r, HOME.x + r, HOME.z - r, HOME.z + r], HOME.x, HOME.z); if (o) out.add(o) } })
+    return out
+}
+
 /** One thing of the garden, without the plants and pots that stand by it (but for the plants and pots themselves) */
 export async function gardenPiece(name: string, [x0, x1, z0, z1, y0]: Cut): Promise<Object3D> {
     const {root} = await made(), out = new Object3D(), others = name === 'Round bush' ? /Hewn|Fence|Cloth|Washing|Blossom/ : /bush|pot/i.test(name) ? /Hewn|Fence|Cloth|Washing/ : name === 'Fence' ? /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches|Cloth/ : /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches/

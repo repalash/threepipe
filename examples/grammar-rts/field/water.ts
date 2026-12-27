@@ -1,4 +1,5 @@
 import {ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, type IMaterial, LinearFilter, type MaterialExtension, PhysicalMaterial, RedFormat, Vector2} from 'threepipe'
+import type {Table} from '../items/table.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {circle, type Outline, way} from './border.js'
 
@@ -14,6 +15,8 @@ export interface PondLike {
     under: number
     sand: number
 }
+
+export const pondLike = (t: Table): PondLike => ({shape: t.choice('pond', 'shape'), across: t.number('pond', 'across'), depth: t.number('pond', 'depth'), shore: t.number('pond', 'shore'), under: t.number('pond', 'under'), sand: t.number('pond', 'sand')})
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** both of two shapes, the corner between them filled as far as `k` metres */

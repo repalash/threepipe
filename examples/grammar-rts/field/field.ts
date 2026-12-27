@@ -1,4 +1,4 @@
-import {type IMaterial, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
+import {BoxGeometry, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
@@ -6,6 +6,7 @@ import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
 import {type Change, Land, landLike} from './land.js'
 import {grainLike, SandGrains} from './sand.js'
+import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
 // The field, made from its items (items/items.json): the land by its cells, its soil, the grass, the light, the view.
 // A setting changed in the table and `apply` again: the field as it says.
@@ -24,6 +25,12 @@ export class Field {
     grass!: Grass
     grains!: SandGrains
     private _soil!: PhysicalMaterial
+    private _in = {sand: true, pond: false}
+    private _stood: Parameters<GroundMesh['clear']>[0] = []
+    /** a sheet of water, where the land has any */
+    water: Mesh | null = null
+    private _wet = waterUniforms()
+    private _waterMat?: PhysicalMaterial
     private _lies = ''
     private _map!: Texture
     /** where it looks, how far off (the light and the sharpness follow) */
@@ -46,9 +53,19 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
+    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? pondLike(t) : null} }
+    /** what of the land is in: its round of sand, a pond */
+    compose(what: {sand: boolean, pond: boolean}) {
+        if (what.sand === this._in.sand && what.pond === this._in.pond) return
+        this._in = {...what}
+        this.apply()
+    }
+    /** where things stand on it, that no grass grows through */
+    clear(places: Parameters<GroundMesh['clear']>[0]) { if (!places.length && !this._stood.length) return; this._stood = places; this.ground.clear(places); this._v.viewer.setDirty() }
+
     /** The field as the table says now */
     apply() {
-        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = landLike(t), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify(lie)
+        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify(lie)
         this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
         if (soilNew) {
@@ -81,6 +98,12 @@ export class Field {
         u.borderSand.value.set(t.colour('sand-soil', 'colour'))
         u.sandRipple.value = t.number('sand-soil', 'ripple')
         u.sandApart.value = t.number('sand-soil', 'apart')
+        const w = this._wet
+        w.waterDeep.value.set(t.colour('water', 'deep'))
+        w.waterPale.value.set(t.colour('water', 'pale'))
+        w.waterSand.value.set(t.colour('sand-soil', 'colour'))
+        w.waterClear.value = t.number('water', 'clear')
+        w.waterFoam.value = t.number('water', 'foam')
         u.borderFade.value = t.number('soil-border', 'fade')
         u.borderRough.value = t.number('soil-border', 'rough')
         u.borderWave.value = t.number('soil-border', 'wave')
@@ -100,6 +123,21 @@ export class Field {
         u.borderSize.value = this.land.side / Land.FINE
         u.landSize.value.set(this.land.like.size, this.land.side, u.landSize.value.z)
         u.landCell.value = this.land.like.cell
+        this.ground.clear(this._stood)
+        this.water?.removeFromParent()
+        this.water?.geometry.dispose()
+        this.water = null
+        if (this.land.water) {
+            const {at: [x, z], side, level} = this.land.water, w = this._wet
+            w.waterBed.value = this.ground.map
+            w.waterFrom.value.copy(u.borderFrom.value)
+            w.waterSize.value = u.borderSize.value
+            w.waterLevel.value = level
+            this.water = new Mesh(new BoxGeometry(side, 0.001, side), this._waterMat ??= waterMaterial(w))
+            this.water.position.set(x, level, z)
+            this.water.receiveShadow = true
+            this.ground.root.add(this.water)
+        }
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
@@ -123,7 +161,7 @@ export class Field {
     }
     /** without what was changed by hand */
     reset() {
-        this.land = new Land(landLike(this.table))
+        this.land = new Land(this._like())
         this._ground()
         this._v.viewer.renderManager.resetShadows()
         this._v.viewer.setDirty()

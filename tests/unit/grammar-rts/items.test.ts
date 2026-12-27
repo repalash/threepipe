@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
 import {NAMES} from '../../../examples/grammar-rts/items/names.js'
+import {NOWHERE, PLACES, THERE} from '../../../examples/grammar-rts/items/places.js'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 const data = JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]}
@@ -73,6 +74,10 @@ describe('the table', () => {
         }
         expect(t.find('meadow-soil')!.name).toBe('Grass soil')
         expect(new Set(data.items.flatMap(i => i.was ? [i.was] : [])).size).toBe(data.items.filter(i => i.was).length)
+    })
+    test('each thing has a place in the game for when it leaves scratch', () => {
+        for (const id of [...Object.keys(PLACES), ...THERE, ...NOWHERE]) expect(t.items.has(id), id).toBe(true)
+        for (const i of data.items) if (['thing', 'place', 'light'].includes(i.kind)) expect(!!PLACES[i.id] || THERE.has(i.id) || NOWHERE.includes(i.id), i.id).toBe(true)
     })
     test('a wrong table says what is wrong', () => {
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]})]})).toThrow(/a is made of b/)

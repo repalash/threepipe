@@ -4,7 +4,7 @@ import {swatch} from '../board/parts.js'
 import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
 import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
-import {SAND_AT} from '../field/land.js'
+import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item} from './table.js'
 import {bit, ITEM} from '../view/figure-rig.js'
 import {FigureCrowds} from '../view/figures.js'
@@ -30,8 +30,8 @@ export interface Shown {
 
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
-    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 185, at: [38, 40], tilt: 24}, 'camera-view': {far: 37}, 'gablecrown': {far: 185, at: [38, 40], tilt: 24},
-    'pond': {far: 40, note: 'Not in the field yet'},
+    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 105, at: [27, 15], tilt: 32}, 'camera-view': {far: 37}, 'gablecrown': {far: 105, at: [27, 15], tilt: 32},
+    'pond': {far: 40, at: POND_AT}, 'water': {far: 24, at: POND_AT},
     'sand-soil': {far: 34, at: SAND_AT}, 'sand-grains': {far: 15, at: SAND_AT}, 'sand-grain-shape': {far: 8, at: SAND_AT}, 'sand-grain-colour': {far: 8, at: SAND_AT}, 'soil-border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
     'smooth-edge': {far: 70, at: [-40, 40], tilt: 20}, 'bank-edge': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'step-edge': {far: 24, at: [53, 30], tilt: 28}, 'bare-soil': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'map-shape': {far: 185, at: [0, 0]},
 }
@@ -69,7 +69,7 @@ const larger = (o: Object3D, k: number, y = 0, x = 0) => {
 }
 
 let all: Promise<Object3D> | undefined
-const stones = (rows: number, wide: number) => {
+export const stones = (rows: number, wide: number) => {
     const t = new Tris(), rand = random(4)
     for (let z = 0; z < rows; z++) for (let x = -wide / 2; x < wide / 2 - 0.2;) { const w = Math.min(wide / 2 - x, 0.42 + rand() * 0.36); flag(t, rand, x, (z - rows / 2) * 0.44, w - 0.035, 0.4, 0.08); x += w }
     return t.mesh('Flagstones', STONE())
@@ -118,6 +118,14 @@ const MADE: Record<string, () => Shown> = {
 const single = (name: string, s: Surface) => { const m = mat(name, s); m.vertexColors = false; return m }
 const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'}), trunkMat = () => single('Bark', {kind: KIND.painted, clean: '#a07a62'})
 
+/** the cottage is one, wherever it is shown: whoever shows it now takes it */
+export function hold(own: Object3D) {
+    const s = own.userData.shares as {it: Object3D, whole: boolean} | undefined
+    if (!s) return
+    for (const c of s.it.children) c.visible = s.whole || !!(c as any).isBatchedMesh
+    own.add(s.it)
+}
+
 export async function preview(i: Item): Promise<Shown> {
     if (FIELD[i.id]) return FIELD[i.id]
     if (i.id === 'sun-light' || i.id === 'sky-light') {
@@ -138,8 +146,10 @@ export async function preview(i: Item): Promise<Shown> {
     }
     if (s?.cottage) {
         const o = await (all ??= cottage()), whole = s.cottage === 'all'
-        for (const c of o.children) c.visible = whole || !!(c as any).isBatchedMesh
-        return {object: o, far: whole ? 44 : 34, clear: whole ? 6.6 : 3.2}
+        const holder = new Object3D()
+        holder.userData.shares = {it: o, whole}
+        hold(holder)
+        return {object: holder, far: whole ? 44 : 34, clear: whole ? 6.6 : 3.2}
     }
     return {far: 30, note: i.from === 'none' ? 'Not made yet' : 'No picture of it alone yet'}
 }
