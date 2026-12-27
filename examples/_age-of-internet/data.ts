@@ -76,7 +76,7 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canFetch' | 'canSell' | 'canBuy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canFetch' | 'canSell' | 'canBuy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -93,6 +93,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     energy: {name: 'Energy', in: 'person', one: 'energy', level: 'Energy', most: 100, perHour: {awake: -2, carrying: -6, resting: 4, asleep: 11}, restsTo: 30, walkAt: [[0, 0.4], [30, 1]], low: 30},
     canBuild: {name: 'Build a computer', in: 'skills', one: 'building computers'},
     canStand: {name: 'Build a stand', in: 'skills', one: 'building stands'},
+    canStock: {name: 'Fill the stand', in: 'skills', one: 'filling stands'},
     canFetch: {name: 'Get old TVs', in: 'skills', one: 'getting old TVs'},
     canSell: {name: 'Sell', in: 'skills', one: 'selling'},
     canBuy: {name: 'Buy food', in: 'skills', one: 'buying food'},
@@ -136,7 +137,7 @@ export const FLOWS = {
     grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
     fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch'} as Move,
-    stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand'} as Move,
+    stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock'} as Move,
 }
 export type FlowId = keyof typeof FLOWS
 export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}[FlowId]

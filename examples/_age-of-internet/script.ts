@@ -1,8 +1,8 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    amount, asking, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isBuilt, isConvinced, isInside, isLow, isOpen, isOut,
-    isResting, isTired, isTooHard, lifeOf, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, questionOf, ResourceId, RESOURCES, step, TICKS, VISITORS, walkSpeed,
+    amount, asking, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, Flow, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isBuilt, isConvinced, isInside, isLow, isOpen, isOut,
+    isResting, isTired, isTooHard, Job, lifeOf, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, PLANS, progress, questionOf, ResourceId, RESOURCES, step, stepOf, things, TICKS, trait, TypeId, TYPES, VISITORS, walkSpeed, What,
     wantsMeal, waresOf, workSpeed,
 } from './sim.js'
 import {GameView} from './view.js'
@@ -17,12 +17,15 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** What a computer costs */
 const PRICE = priceOf('computers')
 const cashOf = (p: Person) => amount(p.has, 'money'), foodOf = (p: Person) => amount(p.has, 'food'), scrapOf = (g: Game) => count(g.places.heap, 'computerParts'), tvsOf = (g: Game) => count(g.places.garage, 'computerParts')
-/** Pictures of the skills, 48 wide */
+/** Pictures of the skills, and of what everybody can, 48 wide */
 const ICONS: Record<string, string> = {
     canBuild: '<rect x="8" y="7" width="32" height="26" rx="4" fill="#e3d9bd"/><rect x="12" y="11" width="24" height="16" rx="2" fill="#0d3a22"/><path d="M15 16h12M15 21h8" stroke="#7dffa8" stroke-width="2.500"/><rect x="5" y="35" width="38" height="7" rx="2.500" fill="#cfc4a2"/>',
     canStand: '<path d="M10 14v27M38 14v27" stroke="#8a5a33" stroke-width="3.500"/><rect x="4" y="5" width="40" height="14" rx="2" fill="#fffdf5" stroke="#c43a2c" stroke-width="2.500"/><path d="M10 12h28" stroke="#c43a2c" stroke-width="4" stroke-dasharray="5 2.500"/><rect x="4" y="27" width="40" height="6" rx="1.500" fill="#d3a062"/>',
+    canStock: '<rect x="14" y="17" width="20" height="15" rx="3" fill="#e3d9bd"/><rect x="17" y="20" width="14" height="9" rx="1.500" fill="#0d3a22"/><path d="M24 2v11M18.500 8l5.500 5.500L29.500 8" fill="none" stroke="#2f7d3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 36v9M38 36v9" stroke="#8a5a33" stroke-width="3.500"/><rect x="4" y="32" width="40" height="6" rx="1.500" fill="#d3a062"/>',
     canFetch: '<path d="M17 4l7 9 7-9" fill="none" stroke="#5a6468" stroke-width="2.500"/><rect x="5" y="13" width="38" height="27" rx="4" fill="#8a5a33"/><rect x="9" y="17" width="23" height="19" rx="4" fill="#5b6f6c"/><circle cx="37.500" cy="21" r="2.500" fill="#efe4c8"/><circle cx="37.500" cy="29" r="2.500" fill="#efe4c8"/>',
     canSell: '<ellipse cx="18" cy="35" rx="13" ry="6" fill="#c98f0c"/><ellipse cx="18" cy="31" rx="13" ry="6" fill="#ffcf1a"/><ellipse cx="18" cy="26" rx="13" ry="6" fill="#c98f0c"/><ellipse cx="18" cy="22" rx="13" ry="6" fill="#ffcf1a"/><path d="M37 20V6M31 12l6-6 6 6" fill="none" stroke="#2f7d3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+    eat: '<path d="M24 14c-9-6-18 0-16 12 2 11 9 17 16 13 7 4 14-2 16-13 2-12-7-18-16-12z" fill="#c4372a"/><path d="M24 14c0-5 2-8 6-10" fill="none" stroke="#6b4a2a" stroke-width="3" stroke-linecap="round"/>',
+    sleep: '<path d="M5 12v28M43 28v12" stroke="#8a5a33" stroke-width="4" stroke-linecap="round"/><rect x="5" y="25" width="38" height="10" rx="2" fill="#3f7fc0"/><rect x="8" y="18" width="13" height="8" rx="3" fill="#fff" stroke="#c9c3ae"/>',
     canBuy: '<circle cx="17" cy="17" r="7" fill="#c4372a"/><circle cx="30" cy="16" r="7" fill="#a9bf3a"/><path d="M8 19h32l-3 23H11z" fill="#d9b98a"/><path d="M8 19h32l-1 5H9z" fill="#c19f6d"/>',
 }
 const PIECE_SAYS: Record<typeof PIECES[number], string> = {
@@ -47,7 +50,7 @@ function says(g: Game): string {
     if (u.job === 'fetch') return held === 'tv' ? 'You carry the old TV to your garage.' : u.path.length ? 'You walk to the scrap heap.' : 'You pull out an old TV.'
     if (u.job === 'stock') return held ? 'You put the computer on the stand.' : 'You get the computer from the grass.'
     if (u.job === 'build') {
-        if (held === 'computer') return isBuilt(g) ? 'It works! You bring it to your stand.' : 'It works! You carry it outside.'
+        if (held === 'computer') return 'It works! You carry it outside.'
         if (held) return `You bring ${held === 'tv' ? 'the old TV' : RESOURCES[held].one} to your bench.`
         if (!b.work && !b.ready) return `You go and get what you need for ${RESOURCES.computer.one}.`
         if (b.ready) return 'It works!'
@@ -70,8 +73,8 @@ function says(g: Game): string {
     if (Object.keys(b.lies).length) return 'What you need lies on your bench. Tap the garage to go on.'
     if (b.work) return 'Your computer is not finished. Tap the garage to go on.'
     if (s && !isBuilt(g)) return 'Your stand is not finished. Tap it to go on.'
-    if (grass) return s ? 'A computer still stands on the grass. Tap your stand to put it there.' : 'It works, and here it stands. But nobody knows that it is for sale.'
     if (onStand(g)) return 'Your stand is closed. People can only buy while you stand there.'
+    if (grass) return s ? `Your stand is empty. Put ${grass > 1 ? 'the computers' : 'the computer'} on it, so that people can buy ${grass > 1 ? 'them' : 'it'}.` : 'It works, and here it stands. But nobody knows that it is for sale.'
     if (sold === g.npcs.length) return `Everybody here has a computer now, and earns more with it. You have ${cashOf(u)} cash.`
     if (!tvsOf(g)) return scrapOf(g) ? 'You have no old TVs left. People throw them on the scrap heap: tap it to get more.' : 'There are no old TVs left, not even on the scrap heap.'
     if (!sold) return 'This is you, and this is your garage. Tap the garage to build a computer.'
@@ -201,6 +204,14 @@ async function init() {
         noteUntil = performance.now() + 5000
         return true
     }
+    const build = () => {
+        if (tired('build')) return
+        if (canMake(game)) return void queue.push({type: 'build'})
+        note = noBuild()
+        noteUntil = performance.now() + 5000
+    }
+    /** Why you cannot build one now */
+    const noBuild = () => onGrass(game) >= game.places.grass.length ? `There is no room on the grass for another computer. ${game.stand ? 'Put some on your stand' : 'Build a stand'} first.` : 'You need an old TV for that. There are some on the scrap heap.'
     const fetch = () => {
         own = false
         if (tired('fetch')) return
@@ -221,7 +232,7 @@ async function init() {
         if (view.onStand(game.stand, p.x, p.y) && !(isBuilt(game) && !onGrass(game) && (isOpen(game) || !onStand(game)))) {
             own = false
             sound.play('select')
-            const type = !isBuilt(game) ? 'stand' : onGrass(game) && canMove(game, 'stock') ? 'stock' : 'tend'
+            const type = !isBuilt(game) ? 'stand' : can(game, {type: 'stock'}) ? 'stock' : 'tend'
             if (type === 'tend') tend()
             else if (!tired(type)) queue.push({type})
             return
@@ -234,7 +245,7 @@ async function init() {
         if (view.onGarage(p.x, p.y)) {
             own = false
             sound.play('select')
-            if (!tired('build')) queue.push({type: 'build'})
+            build()
             return
         }
         const who = view.onNeighbour(p.x, p.y)
@@ -322,18 +333,55 @@ async function init() {
     }
     /** For each: can it be done now, why not, and doing it */
     const SKILLS: [ResourceId, () => boolean, () => string, () => void][] = [
-        ['canBuild', () => canMake(game), () => 'You need an old TV for that. There are some on the scrap heap.', () => {
-            if (!tired('build')) queue.push({type: 'build'})
-        }],
+        ['canBuild', () => canMake(game), noBuild, build],
         ['canStand', () => !!game.stand && !game.stand.open, () => 'You have a stand already, and there is no more wood for a second one.', () => {
             if (!tired('stand')) queue.push({type: 'stand'})
         }],
+        ['canStock', () => can(game, {type: 'stock'}), () => !isBuilt(game) ? 'You need a stand for that.' : onGrass(game) ? 'Your stand is full.' : 'There is no computer on the grass.', () => {
+            if (!tired('stock')) queue.push({type: 'stock'})
+        }],
+        ['canSell', () => can(game, {type: 'tend'}), () => isBuilt(game) ? 'There is nothing on your stand. Put a computer on it first.' : 'You need a stand for that.', tend],
         ['canFetch', () => canMove(game, 'fetch'), () => scrapOf(game) ? 'There is no room for more old TVs in your garage.' : 'There are no old TVs left on the heap.', () => fetch()],
-        ['canSell', () => can(game, {type: 'tend'}), () => isBuilt(game) ? 'There is nothing on your stand. Build a computer first.' : 'You need a stand for that.', tend],
         ['canBuy', () => can(game, {type: 'buy'}), () => 'You have no cash for food.', () => need('buy')()],
     ]
     /** Which job of yours a skill is */
-    const jobOf: Partial<Record<ResourceId, string>> = {canBuild: 'build', canStand: 'stand', canFetch: 'fetch', canSell: 'tend', canBuy: 'buy'}
+    const jobOf: Partial<Record<ResourceId, string>> = {canBuild: 'build', canStand: 'stand', canStock: 'stock', canFetch: 'fetch', canSell: 'tend', canBuy: 'buy'}
+    /** What goes into each job, and what comes out: from the tables */
+    const nameOf = (what: string) => {
+        const all = things(what as What)
+        // a group with one thing in it goes by the name of that
+        return all.length === 1 ? RESOURCES[all[0]].name : TYPES[what as TypeId].name
+    }
+    const pills = (a: Record<string, number>) => Object.entries(a).map(([k, n]) => `<i style="background:${trait(k as What, 'color')};color:${k === 'cash' ? 'var(--ink)' : '#fff'}">${n > 0 ? n + ' ' : ''}${nameOf(k)}</i>`).join('')
+    const flowOf = (job: Job) => {
+        if (job === 'tend') return `${pills({computer: 1})} → ${pills({cash: PRICE})}`
+        if (job === 'sleep') return `→ ${pills({energy: 0})}`
+        if (job === 'buy') return `${pills({cash: priceOf(waresOf(grower(game)))})} → ${pills({[waresOf(grower(game))]: packOf(waresOf(grower(game)))})}`
+        const f = FLOWS[job] as Flow
+        return f.kind === 'move' ? `${pills({[f.what]: 0})} ${PLACES[f.from].name} → ${PLACES[f.to].name}` : `${pills(f.takes as Record<string, number>)} → ${Object.keys(f.gives).length ? pills(f.gives as Record<string, number>) : '<i>The stand</i>'}`
+    }
+    let shownJob: Job | undefined | '' = ''
+    /** The job you are at, and which of its steps */
+    const showJob = () => {
+        const {job} = game.you, card = $('now')
+        card.hidden = !!placing || !tapped
+        if (job !== shownJob) {
+            shownJob = job
+            // what was said before is over
+            if (job) noteUntil = 0
+            const skill = SKILLS.find(([id]) => jobOf[id] === job)?.[0]
+            card.className = job ? '' : 'idle'
+            card.innerHTML = job ? `<div><svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[skill ?? job]}</svg><b>${skill ? RESOURCES[skill].name : job === 'eat' ? 'Eat' : 'Sleep'}</b><span>${flowOf(job)}</span></div><ol>${PLANS[job].map(([name]) => `<li>${name}</li>`).join('')}</ol>` : '<div><b></b></div>'
+        }
+        if (job) card.querySelectorAll('li').forEach((el, i) => {
+            const at = stepOf(game, job), is = i < at ? 'done' : i === at ? 'at' : ''
+            if (el.className !== is) el.className = is
+        })
+        else {
+            const idle = game.you.path.length ? 'Walking' : 'Waiting for you to choose'
+            if (card.textContent !== idle) card.querySelector('b')!.textContent = idle
+        }
+    }
     const skillButtons = SKILLS.map(([id, now, why, run]) => {
         const {name} = RESOURCES[id], el = $('skills').appendChild(Object.assign(document.createElement('button'), {type: 'button', className: 'paper', hidden: true}))
         el.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[id]}</svg><span>${name}</span><b></b>`
@@ -360,6 +408,13 @@ async function init() {
         el.classList.toggle('on', game.you.job === jobOf[id])
         if (el.lastElementChild!.textContent !== String(n)) el.lastElementChild!.textContent = String(n)
     })
+    const fill = $('fill')
+    fill.onclick = () => {
+        sound.play('select')
+        tapped = true
+        own = false
+        if (!tired('stock')) queue.push({type: 'stock'})
+    }
     offer.onclick = () => {
         sound.play('select')
         tapped = true
@@ -430,6 +485,7 @@ async function init() {
         // the way on when the garage is empty
         const empty = !tvsOf(game) && canMove(game, 'fetch') && !game.bench.work && !game.bench.ready && !game.you.job && !game.you.holds && !all && !placing
         $('fetch').hidden = !empty
+        fill.hidden = !!you.job || !!placing || !can(game, {type: 'stock'})
         offer.hidden = !!you.job || !!placing || !can(game, {type: 'tend'})
         plan.hidden = !!game.stand || !!game.you.job || !onGrass(game)
         const does = !placing ? 'Build a stand' : fits ? 'Build it here' : 'It does not fit here'
@@ -447,6 +503,7 @@ async function init() {
             hand.style.transform = `translate(${at.x - 20}px, ${at.y + Math.abs(Math.sin(time * 4)) * 14}px)`
         }
         showSkills()
+        showJob()
         me.hidden = tapped
         if (!tapped) put(me, view.over('you', 2.7))
         // everybody's name and cash; and one of them speaks: who you tapped, else who is in the yard for a computer

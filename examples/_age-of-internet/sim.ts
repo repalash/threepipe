@@ -64,8 +64,8 @@ const MAKES: MakeId = 'build'
 const toBench = (g: Game) => (Object.keys(missing(g.bench.lies, MAKES)) as What[]).find(k => find(g, 'garage', k) >= 0)
 /** Too tired for work: one has to rest or sleep first */
 export const isTired = (p: Person) => energyOf(p) < 5
-/** All that is needed is in the garage or on the bench, or there is something to go on with */
-export const canMake = (g: Game) => !!g.bench.work || !!g.bench.ready || !!g.you.holds || Object.entries(missing(g.bench.lies, MAKES)).every(([k, n]) => count(g.places.garage, k as What) >= n)
+/** There is a place on the grass for the next computer. All that is needed is in the garage or on the bench, or there is something to go on with */
+export const canMake = (g: Game) => room(g, 'grass') >= 0 && (!!g.bench.work || !!g.bench.ready || !!g.you.holds || Object.entries(missing(g.bench.lies, MAKES)).every(([k, n]) => count(g.places.garage, k as What) >= n))
 /** All that they wanted to know is answered */
 export const isConvinced = (n: Npc) => n.convinced >= questionsOf(n).length
 export const canPay = (n: Npc) => amount(n.has, 'money') >= priceOf('computers')
@@ -165,12 +165,8 @@ const atSite = (s: Point): Point => ({x: s.x, y: s.y + 1200})
 
 /** Where each type of thing belongs that you hold: true when your hands are empty */
 const BELONGS: Partial<Record<What, (g: Game, u: You) => boolean>> = {
-    // on the stand if there is one with room, else on the grass
-    computers(g, u) {
-        const open = isBuilt(g) && room(g, 'stand') >= 0
-        if (!put(g, u, open ? 'stand' : 'grass')) return false
-        return true
-    },
+    // on the stand when that is what you are doing, else on the grass
+    computers: (g, u) => put(g, u, u.job === 'stock' && room(g, 'stand') >= 0 ? 'stand' : 'grass'),
     // where the stand will be
     materials(g, u) {
         const s = g.stand!
@@ -208,8 +204,6 @@ function works(g: Game, u: You, w: Work): boolean {
     return done === 'made'
 }
 
-/** What you go on with by yourself, when one is done: who has built a stand fills it, and who has filled it stays there */
-const NEXT: Partial<Record<Job, Job>> = {stand: 'stock', stock: 'tend'}
 /** Carries things from one place to another, while there are some and there is room */
 const carries = (id: 'fetch' | 'stock') => (g: Game, u: You) => {
     const {what, from, teaches} = FLOWS[id] as Move
@@ -217,12 +211,13 @@ const carries = (id: 'fetch' | 'stock') => (g: Game, u: You) => {
         const right = isA(u.holds.what, what)
         if (!unload(g, u)) return
         if (right && teaches) gain(g, u, teaches, 1)
-        if (!canMove(g, id)) u.job = NEXT[id]
+        if (!canMove(g, id)) u.job = undefined
     } else if (canMove(g, id)) take(g, u, from, what)
-    else u.job = NEXT[id]
+    else u.job = undefined
 }
 
-/** What you can be told to do: when that is possible, and a tick of it. You can leave anything and come back to it later */
+/** What you can be told to do: when that is possible, and a tick of it. One order is one job: at its end you have none, and wait
+ * for the next order. You can leave anything and come back to it later */
 const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): void}> = {
     build: {
         can: canMake,
@@ -230,7 +225,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             const b = g.bench, held = u.holds?.what
             if (held) {
                 // the finished one is out: done
-                if (unload(g, u) && isA(held, 'computers')) u.job = onStand(g) && !onGrass(g) ? 'tend' : undefined
+                if (unload(g, u) && isA(held, 'computers')) u.job = undefined
             } else if (!b.work && !b.ready) {
                 const what = toBench(g)
                 if (what) take(g, u, 'garage', what)
@@ -249,25 +244,25 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             }
         },
     },
-    // planks from beside the garage, then a table and a sign, then what there is to sell
+    // planks from beside the garage, then a table and a sign
     stand: {
         can: (g, o) => g.stand ? !g.stand.open : o.type === 'stand' && o.x !== undefined && o.y !== undefined && canPlace(o.x, o.y),
         run(g, u) {
             const s = g.stand!
-            if (s.open) u.job = NEXT.stand
-            else if (u.holds) unload(g, u)
+            if (u.holds) unload(g, u)
             else if (!s.work) take(g, u, 'woodpile', 'materials')
             else if (isAt(g, u, atSite(s))) {
                 face(u, s.x, s.y)
                 if (!works(g, u, s.work)) return
                 s.work = undefined
                 s.open = true
+                u.job = undefined
                 g.events.push('stand')
             }
         },
     },
     fetch: {can: g => canMove(g, 'fetch') || g.you.job === 'fetch', run: carries('fetch')},
-    stock: {can: isBuilt, run: carries('stock')},
+    stock: {can: g => isBuilt(g) && (canMove(g, 'stock') || !!g.you.holds && isA(g.you.holds.what, 'computers') && room(g, 'stand') >= 0), run: carries('stock')},
     // at your place beside the stand, until you want something else. The rest is up to who comes
     tend: {
         can: g => isBuilt(g) && onStand(g) > 0,
@@ -333,6 +328,21 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
 /** Hard work: not when you are too tired */
 const HARD: Job[] = ['build', 'stand', 'fetch', 'stock']
 export const isTooHard = (g: Game, job: Job) => HARD.includes(job) && isTired(g.you)
+/** The steps of each job, in words. The one you are at is the last one that is true; the first always is */
+export const PLANS: Record<Job, [name: string, now?: (g: Game, u: You) => boolean][]> = {
+    build: [['Get old TV'], ['To the bench', (_g, u) => !!u.holds], ['Take apart', g => g.bench.work?.step === 0], ['Put together', g => (g.bench.work?.step ?? 0) > 0],
+        ['Switch on', g => !!g.bench.ready || g.bench.work?.step === (FLOWS[MAKES] as Make).steps.length - 1], ['Carry out', (_g, u) => !!u.holds && isA(u.holds.what, 'computers')]],
+    stand: [['Get wood'], ['Carry it there', (_g, u) => !!u.holds], ['Build a table', g => !!g.stand?.work], ['Put up a sign', g => (g.stand?.work?.step ?? 0) > 1]],
+    stock: [['Get computer'], ['Put on the stand', (_g, u) => !!u.holds]],
+    tend: [['Go to the stand'], ['Wait for people', isOpen], ['Answer questions', g => g.npcs.some(n => n.doing === 'asks')], ['Get the cash', g => g.npcs.some(n => n.doing === 'pays')]],
+    fetch: [['Walk to the heap'], ['Pull one out', (_g, u) => !!u.lift && !u.holds], ['Carry to garage', (_g, u) => !!u.holds]],
+    buy: [['Walk there'], ['Buy a bag', (_g, u) => u.lift > 0]],
+    eat: [['Go to your food'], ['Eat', (_g, u) => u.lift > 0]],
+    sleep: [['Go to bed'], ['Sleep', (_g, u) => u.asleep]],
+}
+/** Which step of your job you are at */
+export const stepOf = (g: Game, job: Job) => PLANS[job].reduce((at, [, now], i) => now?.(g, g.you) ? i : at, 0)
+
 /** Can be done now */
 export function can(g: Game, o: Order): boolean {
     if (o.type === 'go') return true
