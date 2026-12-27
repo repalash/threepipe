@@ -12,6 +12,7 @@ import {modelParts} from '../view/instances.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {HORSE} from '../view/units.js'
 import {dress} from './dress.js'
+import {cottage, GARDEN, gardenPiece, LOT} from './garden.js'
 
 // Everything the game draws, as the board's groups of items: each item has what it is as made (`full`) and what stands
 // for it while its design is not finished (`sketch`, in paper and ink: generators/src/lib/grammar/sketch.ts).
@@ -33,16 +34,16 @@ export interface Item {
     place?: (at: Matrix4) => void
     /** makes it: fills in what is above (once; the board makes them all, the review page one at a time) */
     load: () => Promise<void>
-    /** a sketch of it at once, before its materials are there (the buildings) */
-    quick?: () => Promise<Object3D>
+    /** a sketch of it at once, before its files are there */
+    quick: () => Promise<Object3D> | Object3D
 }
-function item(name: string, w: number, d: number, h: number, make: (i: Item) => Promise<void> | void, place?: Item['place']): Item {
+function item(name: string, w: number, d: number, h: number, make: (i: Item) => Promise<void> | void, quick: Item['quick'], place?: Item['place']): Item {
     let made: Promise<void> | undefined
-    const i: Item = {name, w, d, h, final: false, full: [], sketch: [], place, load: () => made ??= Promise.resolve(make(i)).catch(e => { made = undefined; throw e })}
+    const i: Item = {name, w, d, h, final: false, full: [], sketch: [], place, quick, load: () => made ??= Promise.resolve(make(i)).catch(e => { made = undefined; throw e })}
     return i
 }
 export interface Group {section: string, name: string, items: Item[]}
-export interface Made {groups: Group[], /** what draws the people and horses: their meshes, then what flushes them */ crowds: Object3D[]}
+export interface Made {groups: Group[], /** the crowd of figures, made when first asked for */ people: () => FigureCrowds, /** what draws the people and horses: their meshes, then what flushes them */ crowds: Object3D[]}
 
 const CULTURES = ['Meadowfolk', 'Fellmark', 'Sunreach']
 export {CULTURES}
@@ -98,6 +99,8 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         const auto = await load('auto'), final = auto.userData.generator?.extras?.show === 'full' || !isSketch(auto)
         return final ? {final, full: bushes(auto), sketch: await load('sketch')} : {final, full: bushes(await load('full')), sketch: auto}
     }
+    const sketchOf = async(type: string, params: Record<string, number | string>, seed: number) =>
+        (await viewer.import(GENERATORS + 'model-grammar-rts-' + type + '.js', {fileExtension: 'tpgen', params: {...params, show: 'sketch'}, seed} as any)) as unknown as Object3D
     for (const [section, types] of SECTIONS) for (const type of types) {
         const def = BUILDINGS[type], [w, d] = lotOf(type), grammar = def.grammar.replace('rts-', '')
         const base = {Level: 0, Wear: 0.05, Wealth: 0.4, Culture: culture, Stone: 0.4, Grass: 0, width: w, depth: d}
@@ -106,59 +109,75 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         for (const [name, extra, ages] of rows) {
             const items: Item[] = []
             const add = (label: string, params: Record<string, number>, seed: number) => {
-                const i = item(label, w, d, 0, async x => {
+                items.push(item(label, w, d, 0, async x => {
                     const b = await build(grammar, {...base, ...extra, ...params}, seed)
                     Object.assign(x, {final: b.final, full: [b.full], sketch: [b.sketch]})
-                })
-                i.quick = async() => (await viewer.import(GENERATORS + 'model-grammar-rts-' + grammar + '.js', {fileExtension: 'tpgen', params: {...base, ...extra, ...params, show: 'sketch'}, seed} as any)) as unknown as Object3D
-                items.push(i)
+                }, () => sketchOf(grammar, {...base, ...extra, ...params}, seed)))
             }
             if (type === 'farm') for (const [label, Growth] of [['Tilled', 0], ['Growing', 0.4], ['Ripening', 0.8], ['Ripe', 1]] as const) add(label, {Age: 1, Growth}, 5)
             else if (type === 'wall') {
                 // a run of three pieces and a corner, at each age
+                const run = [[0, -3, 0, {E: 1}], [1, -1, 0, {E: 1, W: 1}], [2, 1, 0, {E: 1, W: 1}], [3, 3, 0, {W: 1, S: 1}], [4, 3, 2, {N: 1}]] as const
                 for (const a of ages) items.push(item(AGES[a].short, 8, 5, 0, async i => {
                     const full = new Object3D(), sketch = new Object3D()
                     let final = true
-                    for (const [k, x, z, links] of [[0, -3, 0, {E: 1}], [1, -1, 0, {E: 1, W: 1}], [2, 1, 0, {E: 1, W: 1}], [3, 3, 0, {W: 1, S: 1}], [4, 3, 2, {N: 1}]] as const) {
+                    for (const [k, x, z, links] of run) {
                         const b = await build(grammar, {...base, N: 0, E: 0, S: 0, W: 0, ...links, Age: a}, 5 + k)
                         for (const [o, to] of b.full === b.sketch ? [[b.full, full]] as const : [[b.full, full], [b.sketch, sketch]] as const) { o.position.x += x; o.position.z += z; to.add(o) }
                         final &&= b.final
                     }
                     Object.assign(i, {final, full: [full], sketch: [sketch]})
+                }, async() => {
+                    const o = new Object3D()
+                    for (const [k, x, z, links] of run) { const s = await sketchOf(grammar, {...base, N: 0, E: 0, S: 0, W: 0, ...links, Age: a}, 5 + k); s.position.x += x; s.position.z += z; o.add(s) }
+                    return o
                 }))
             } else for (const a of ages) add(AGES[a].short, {Age: a}, type === 'house' ? 3 + a : 5)
             groups.push({section, name, items})
         }
     }
 
+    // ── the look lab's cottage with its garden, first of the homes, and the garden's things
+    groups.unshift({section: 'Homes', name: 'Cottage with garden', items: [item('The demo', LOT, LOT, 8, async i => {
+        i.full = [await cottage()]
+        i.sketch = [await sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3)]
+    }, () => sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3))]})
+    groups.push({section: 'Nature', name: 'Garden things', items: GARDEN.map(([name, cut, w, d, h]) => {
+        const stand = () => solid([[new BoxGeometry(w * 0.7, h, d * 0.6), 0, h / 2, 0]])
+        return item(name, w, d, h, async i => { i.full = [await gardenPiece(name, cut)]; i.sketch = [stand()] }, stand)
+    })})
+
     // ── siege engines
     for (const [name, g] of [['Gatebreaker', 'ram'], ['Stonecaster', 'caster']]) {
         const items: Item[] = []
-        for (const a of [2, 3]) items.push(item(AGES[a].short, 5, 6, 0, async i => { const b = await build(g, {Age: a, Wear: 0.1}, 3); Object.assign(i, {final: b.final, full: [b.full], sketch: [b.sketch]}) }))
+        for (const a of [2, 3]) items.push(item(AGES[a].short, 5, 6, 0, async i => { const b = await build(g, {Age: a, Wear: 0.1}, 3); Object.assign(i, {final: b.final, full: [b.full], sketch: [b.sketch]}) }, () => sketchOf(g, {Age: a, Wear: 0.1}, 3)))
         groups.push({section: 'Army', name, items})
     }
 
     // ── the architecture kit's families (ChatGPT's, on our grammar engine)
     const kitItems: Item[] = [], kitHouses: Item[] = []
-    const kitOf = (into: Item[], label: string, params: Record<string, string | number>) => into.push(item(label, 12, 12, 0, async i => {
+    const kitOf = (into: Item[], label: string, params: Record<string, string | number>, w: number, d: number, h: number) => into.push(item(label, w, d, h, async i => {
         const family = params.family, kit = await import(/* @vite-ignore */ KIT + 'building.js')
         const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: false, buildings: [{params: {lod: 3, era: 1500, owner: '#3f6fd8', ...params}, seed: 7, matrix: new Matrix4()}]})
         const box = new T.Box3().setFromObject(object), s = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3())
-        Object.assign(i, {w: s.x + 1, d: s.z + 1, h: s.y, final: family === 'house' && !params.Age, full: [object], sketch: [solid([[new BoxGeometry(s.x * 0.9, s.y, s.z * 0.9), c.x, s.y / 2, c.z]])]})
-    }))
-    for (const [a, age] of AGES.entries()) kitOf(kitHouses, age.short, {family: 'house', Age: a, ...a > 1 ? {floors: 2} : {}})
-    for (const f of ['hall', 'barracks', 'stable', 'workshop', 'smithy', 'market', 'granary', 'mill', 'tower']) kitOf(kitItems, f[0].toUpperCase() + f.slice(1), {family: f})
+        Object.assign(i, {h: s.y, final: family === 'house' && !params.Age, full: [object], sketch: [solid([[new BoxGeometry(s.x * 0.9, s.y, s.z * 0.9), c.x, s.y / 2, c.z]])]})
+    }, () => solid([[new BoxGeometry((w - 1) * 0.9, h, (d - 1) * 0.9), 0, h / 2, 0]])))
+    for (const [a, age] of AGES.entries()) kitOf(kitHouses, age.short, {family: 'house', Age: a, ...a > 1 ? {floors: 2} : {}}, 10.6, 9.7, a > 1 ? 11.3 : 8.6)
+    // (their sizes measured: the board is laid out before they are made)
+    for (const [f, w, d, h] of [['hall', 22.9, 14.7, 22.3], ['barracks', 18.9, 10.5, 8.1], ['stable', 14.9, 9.4, 6.4], ['workshop', 11.3, 8.8, 6.8], ['smithy', 10.9, 8.1, 8.8], ['market', 14.7, 9.7, 6.5], ['granary', 10.2, 10, 9.7],
+        ['mill', 13, 8.7, 15.4], ['tower', 8.8, 8.8, 12.3]] as const) kitOf(kitItems, f[0].toUpperCase() + f.slice(1), {family: f}, w, d, h)
     groups.push({section: 'Kit', name: 'Kit house', items: kitHouses}, {section: 'Kit', name: 'Kit buildings', items: kitItems})
 
     // ── people, horses
     const man = () => solid([[new CapsuleGeometry(0.24, 0.85, 2, 8), 0, 0.68, 0], [new SphereGeometry(0.15, 8, 6), 0, 1.62, 0]])
     let crowd: FigureCrowds
     const people = () => {
-        if (crowd) return
+        if (crowd) return crowd
         crowd = new FigureCrowds(dress, 96)
         crowds.push(...crowd.meshes, Object.assign(new Object3D(), {flush: () => crowd.flush()}))
+        return crowd
     }
-    const person = (kind: FigureKind, name: string, clip: string, mask: number, i: number, soldier: boolean) => item(name, 1.9, 2, 1.9, x => { people(); x.sketch = [man()] },
+    const person = (kind: FigureKind, name: string, clip: string, mask: number, i: number, soldier: boolean) => item(name, 1.9, 2, 1.9, x => { people(); x.sketch = [man()] }, man,
         at => crowd.push(kind, at.clone().multiply(new Matrix4().makeRotationY(Math.PI + 0.35)), crowd.row(clip, 0.35), {
             mask, coat: teamCoat(new Color(TEAM_COLOURS[0]), WOOLS[i % WOOLS.length], soldier ? 0.85 : 0.5), skin: new Color(['#c98f6b', '#e1b18a', '#99623f', '#d19a72'][i % 4]),
             hair: new Color(['#5a3a26', '#7a4c2c', '#3a2920', '#8a6a52'][i % 4]), cloth: new Color(soldier ? '#c9ccd6' : '#efe6d8'),
@@ -183,9 +202,9 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         return horses
     })()
     for (const [n, clip, t] of [['Horse', 'idle', 0], ['Walking', 'walk', 0.3], ['Galloping', 'run', 0.2], ['Grazing', 'eat', 1]] as const) {
-        herd.push(item(n, 3, 4, 2.4, async i => { await horse(); i.sketch = [beast()] }, at => { herder.horses!.push(at.clone().multiply(new Matrix4().makeRotationY(Math.PI)), clip, t) }))
+        herd.push(item(n, 3, 4, 2.4, async i => { await horse(); i.sketch = [beast()] }, beast, at => { herder.horses!.push(at.clone().multiply(new Matrix4().makeRotationY(Math.PI)), clip, t) }))
     }
-    herd.push(item('Deer', 3, 3, 2, i => { i.full = [beast()]; i.sketch = [beast()] }))
+    herd.push(item('Deer', 3, 3, 2, i => { i.full = [beast()]; i.sketch = [beast()] }, beast))
     groups.push({section: 'Nature', name: 'Animals', items: herd})
 
     // ── trees, plants, rocks
@@ -197,7 +216,7 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         const root = new Object3D()
         for (const p of modelParts(o, a.height)) { const m = new T.Mesh(p.geometry, p.material); m.matrixAutoUpdate = false; m.matrix.copy(p.matrix); root.add(m) }
         Object.assign(i, {full: [root], sketch: [stand()]})
-    })
+    }, stand)
     const word = (k: string) => k.replace(/^treegen\//, '').replace(/-young$/, '').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())
     const list = (name: string, assets: {key: string, url: string, height: number}[], room: number, stand: (h: number) => Object3D) => {
         groups.push({section: 'Nature', name, items: assets.map(a => model(a, word(a.key), room, () => stand(a.height)))})
@@ -206,13 +225,14 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
     list('Trees for phones', NATURE_ASSETS.lightTrees, 8, tree)
     list('Stone and ore', [...NATURE_ASSETS.stone, ...NATURE_ASSETS.ore], 5, rock)
     const plants: Item[] = []
+    const standIn = (r: number, isTree: number) => isTree ? tree(4.5) : solid([[new IcosahedronGeometry(r * 1.1, 1), 0, r * 0.8, 0]])
     for (const [name, r, isTree] of [['Small shrub', 0.4, 0], ['Shrub', 0.55, 0], ['Large shrub', 0.7, 0], ['Garden tree', 1.8, 1]] as const) plants.push(item(name, isTree ? 5 : 2.5, 3, isTree ? 4.5 : 1.2, i => {
         const g = new GardenPlants(mats, 3 + Math.round(r * 10))
         if (isTree) g.tree(0, 0, 0, r)
         else g.shrub(0, 0, 0, r)
         g.finish()
-        Object.assign(i, {full: [g.root], sketch: [isTree ? tree(4.5) : solid([[new IcosahedronGeometry(r * 1.1, 1), 0, r * 0.8, 0]])]})
-    }))
+        Object.assign(i, {full: [g.root], sketch: [standIn(r, isTree)]})
+    }, () => standIn(r, isTree)))
     plants.push(model(NATURE_ASSETS.berry[0], 'Berry bush', 3.5, () => solid([[new IcosahedronGeometry(0.95, 1), 0, 0.9, 0]])))
     groups.push({section: 'Nature', name: 'Bushes', items: plants})
     if (!lazy) {
@@ -228,7 +248,7 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         }
         await Promise.all([work(), work(), work(), work()])
     }
-    return {groups: groups.filter(g => g.items.length), crowds}
+    return {groups: groups.filter(g => g.items.length), crowds, people}
 }
 
 function isSketch(o: Object3D): boolean {
@@ -244,6 +264,8 @@ export function batched(objects: Object3D[], prepare: (m: Material) => void): Ob
     const sets = new Map<string, Set>()
     for (const o of objects) {
         o.updateMatrixWorld(true)
+        // (a mesh batched already moves into the batch: its object remembers it, to be batched again)
+        if (o.userData.lent) root.userData.kept = [...root.userData.kept ?? [], ...o.userData.lent]
         o.traverse(c => {
             const m = c as Mesh
             if (!m.isMesh) return
@@ -252,6 +274,7 @@ export function batched(objects: Object3D[], prepare: (m: Material) => void): Ob
                 prepare(material)
                 const keep = m
                 keep.userData.at = m.matrixWorld.clone()
+                o.userData.lent = [...o.userData.lent ?? [], keep]
                 root.userData.kept = [...root.userData.kept ?? [], keep]
                 return
             }

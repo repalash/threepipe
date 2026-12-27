@@ -427,6 +427,38 @@
     "garden-tree",
     "berry-bush"
    ]
+  },
+  "cottage-with-garden": {
+   "src": [
+    "examples/grammar-rts/looklab/scene.ts",
+    "examples/grammar-rts/looklab/plants.ts",
+    "examples/grammar-rts/looklab/style.ts"
+   ],
+   "passes": 3,
+   "outside": 2,
+   "note": "The cottage demo: the kit house in the look lab garden",
+   "pieces": [
+    "the-demo"
+   ]
+  },
+  "garden-things": {
+   "src": [
+    "examples/grammar-rts/looklab/scene.ts",
+    "examples/grammar-rts/looklab/plants.ts"
+   ],
+   "passes": 3,
+   "pieces": [
+    "washing-line",
+    "kitchen-bed",
+    "flower-pot",
+    "bench",
+    "barrels",
+    "woodpile",
+    "fence",
+    "round-bush",
+    "tall-bush",
+    "flowering-bush"
+   ]
   }
  },
  "agents": {
@@ -545,6 +577,17 @@
   "hearthhall/hearth": 2,
   "hearthhall/kiln": 1,
   "hearthhall/guild": 2,
-  "hearthhall/crown": 1
+  "hearthhall/crown": 1,
+  "cottage-with-garden/the-demo": 1,
+  "garden-things/washing-line": 1,
+  "garden-things/kitchen-bed": 1,
+  "garden-things/flower-pot": 1,
+  "garden-things/bench": 1,
+  "garden-things/barrels": 1,
+  "garden-things/woodpile": 1,
+  "garden-things/fence": 1,
+  "garden-things/round-bush": 1,
+  "garden-things/tall-bush": 1,
+  "garden-things/flowering-bush": 1
  }
 }

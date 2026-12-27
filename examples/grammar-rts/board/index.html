@@ -14,6 +14,7 @@
         }
     }
     </script>
+    <link rel="stylesheet" href="./ink.css">
     <style>
         html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #cfe3f6; }
         #mcanvas { touch-action: none; display: block; }
@@ -35,17 +36,19 @@
         #bar .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 3px 0; justify-content: safe center; }
         #bar button { flex: none; min-height: 40px; padding: 0 13px; font: inherit; font-weight: 600; border: 1px solid #c4c8dc; border-radius: 9px; background: #fff; color: inherit; cursor: pointer; }
         #bar button[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
-        #info { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .92); font: 13px/1.35 system-ui, sans-serif; color: #23263a; max-width: 45vw; }
+        #bar button:disabled { opacity: .4; }
+        #info { --done: 0%; background-image: linear-gradient(90deg, #ffe08a var(--done), transparent var(--done)) !important; position: fixed; left: 12px; top: 12px; z-index: 10; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .92); font: 13px/1.35 system-ui, sans-serif; color: #23263a; max-width: 45vw; }
         @media (max-width: 640px) { #bar .row { justify-content: flex-start; } #info { max-width: 34vw; } #card { max-width: 52vw; } }
         body.clean #bar, body.clean #info { display: none; }
     </style>
 </head>
 <body>
 <div id="canvas-container"><canvas id="mcanvas"></canvas></div>
+<div id="ink" style="position: fixed" aria-hidden="true"><svg viewBox="0 0 300 220"><path pathLength="1" d="M8 200H292"/><path pathLength="1" d="M58 200V118M212 200V118M58 118H212"/><path pathLength="1" d="M40 126L78 48H196L232 126Z"/><path pathLength="1" d="M160 48V22H184V48"/><path pathLength="1" d="M120 200V146H150V200M144 174H145"/><path pathLength="1" d="M74 142H104V168H74ZM89 142V168M74 155H104"/><path pathLength="1" d="M166 142H196V168H166ZM181 142V168M166 155H196"/><g class="hammer"><path d="M262 178L240 150M230 158L250 142L244 134L224 150Z"/></g></svg></div>
 <div id="tags"></div>
-<div id="info">Loading…</div>
+<div id="info">Calling the builders…</div>
 <div id="card" hidden></div>
 <div id="bar"><div class="row" id="places"></div><div class="row" id="modes"></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./items.ts;./store.ts;./ledger.ts;./map-controls.ts;./dress.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./items.ts;./show.ts;./store.ts;./ledger.ts;./map-controls.ts;./dress.ts"></script>
 </body>
 </html>

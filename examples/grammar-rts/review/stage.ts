@@ -92,7 +92,7 @@ export class Stages {
         }
         add(stones.mesh('Flagstones', this._mat('Flagstones', {color: '#ead9be', map: rockMap, vertexColors: true}, {kind: KIND.paving, clean: '#aca2ac'})))
 
-        const inLot = small ? (x: number, z: number) => x * x + z * z < 0.12 : (x: number, z: number) => abs(x) < hw + 0.05 && abs(z) < hd + 0.05
+        const inLot = small ? (x: number, z: number) => x * x + z * z < 0.01 : (x: number, z: number) => abs(x) < hw + 0.05 && abs(z) < hd + 0.05
         const onPath = (x: number, z: number) => z > laneZ0 - 0.05 && z < laneZ1 + 0.05 || !small && abs(x) < 0.62 && z < 0 && z > laneZ1 - 0.1
         const free = (x: number, z: number) => !inLot(x, z) && !onPath(x, z) && z > bank(x) + 0.1
         const leaf = this._mat('Bush leaves', {vertexColors: true, side: DoubleSide}, {kind: KIND.leaf, ref: 0.19}), grass = this._mat('Turf', {vertexColors: true, side: DoubleSide, roughness: 1}, {kind: KIND.green, ref: 0.17})

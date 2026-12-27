@@ -26,6 +26,8 @@ export class MapControls {
     private _press = {x: 0, y: 0, moved: false}
     private _keys = new Set<string>()
     private _ease = 16
+    /** someone has moved the camera: it should not be taken elsewhere on its own */
+    touched = false
     private _time = 0
 
     constructor(private _viewer: ThreeViewer, private _camera: ICamera, private _canvas: HTMLCanvasElement,
@@ -47,11 +49,11 @@ export class MapControls {
     get distance() { return this._at.dist }
 
     /** goes there smoothly (or at once) */
-    flyTo(to: Partial<View>, now = false) {
+    flyTo(to: Partial<View>, now = false, ease = 5.5) {
         Object.assign(this.goal, to)
         this._speed.x = this._speed.z = 0
         this._limit()
-        this._ease = 5.5
+        this._ease = ease
         if (now) Object.assign(this._at, this.goal)
         this._apply()
     }
@@ -98,6 +100,7 @@ export class MapControls {
     }
 
     private _down = (e: PointerEvent) => {
+        this.touched = true
         ;(document.activeElement as HTMLElement | null)?.blur?.()
         this._press = {x: e.clientX, y: e.clientY, moved: this._fingers.size > 0}
         if (e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey)) {
@@ -185,6 +188,7 @@ export class MapControls {
     private _device = {wheelDevice: null as 'mouse' | 'trackpad' | null}
     private _wheel = (e: WheelEvent) => {
         e.preventDefault()
+        this.touched = true
         const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
         this._ease = 16
         if (e.ctrlKey) return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -60, 60) * 0.012))
@@ -216,6 +220,7 @@ export class MapControls {
         const now = performance.now(), dt = min(0.05, (now - this._time) / 1000), g = this.goal, v = this._at
         this._time = now
         if (this._keys.size) {
+            this.touched = true
             const k = this._keys, right = +(k.has('arrowright') || k.has('d')) - +(k.has('arrowleft') || k.has('a')), ahead = +(k.has('arrowup') || k.has('w')) - +(k.has('arrowdown') || k.has('s'))
             const step = g.dist * 0.7 * dt
             g.x += (-cos(g.yaw) * right - sin(g.yaw) * ahead) * step

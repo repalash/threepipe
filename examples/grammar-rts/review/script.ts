@@ -2,6 +2,7 @@ import {_testFinish, _testStart, Box3, Matrix4, type Mesh, type Object3D, Vector
 import {batched, type Group, type Item, makeItems} from '../board/items.js'
 import {dress} from '../board/dress.js'
 import {Ledger, slug} from '../board/ledger.js'
+import {calm, Crew, Rise, type Site, Work} from '../board/show.js'
 import {Store} from '../board/store.js'
 import {makeViewer} from './look.js'
 import {plainModel} from './model.js'
@@ -22,6 +23,41 @@ async function init() {
     const [made] = await Promise.all([makeItems(viewer, Number(q.get('folk') ?? 0), () => { /* one at a time here */ }, true), ledger.load(),
         notes.load().catch(e => status('Your notes did not load: ' + e.message))])
     const stages = new Stages(phone)
+
+    // ── the wait: the sketch goes up as its files come, builders at it, then the real thing rises out of it
+    const work = new Work(viewer, () => { if (rising && !rising.full) busy(work.text + '…', work.progress) }), crew = new Crew()
+    let site: Site & {leave: number, key: string} | null = null, rising: {sketch: Rise, full?: Rise, since: number, k: number, end?: () => void} | null = null, last = performance.now(), dusty = false
+    const busy = (text: string, done = 0) => { el('busy').textContent = text; el('busy').style.setProperty('--done', Math.round(done * 100) + '%'); el('busy').classList.remove('off') }
+    viewer.addEventListener('preFrame', () => {
+        const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        if (!site && !rising && !dusty) return
+        if (rising) {
+            if (!rising.full) {
+                // the sketch as far up as the files are, never stopping quite still
+                rising.k += (Math.min(1, 0.22 + work.progress * 0.78) - rising.k) * Math.min(1, dt * 3.5)
+                rising.sketch.set(rising.k)
+            } else {
+                const t = (now - rising.since) / 1500
+                rising.full.set(t)
+                rising.sketch.set(t * 1.05)
+                if (site) site.leave = Math.max(0, Math.min(1, t * 1.6 - 0.9))
+                if (t >= 1.2) { const e = rising.end; rising.full.done(); rising = null; site = null; e?.() }
+            }
+            viewer.renderManager.resetShadows()
+        }
+        if (site) {
+            const crowd = made.people()
+            for (const m of crowd.live) if (!m.parent) { m.castShadow = m.receiveShadow = true; viewer.scene.addObject(m as any, {addToRoot: true}) }
+            crew.push(crowd, [site], now / 1000)
+            crowd.flush()
+            viewer.renderManager.resetShadows()
+        } else if (crewed) { made.people().flush() }
+        crewed = !!site
+        dusty = crew.step(dt)
+        viewer.setDirty()
+    })
+    let crewed = false
 
     const pieces: Piece[] = made.groups.flatMap((group, n) => group.items.map((item, i) => ({group, item, id: slug(group.name) + '/' + slug(item.name), code: `${n + 1}${'abcdefghijkl'[i]}`})))
     const where = el<HTMLSelectElement>('where')
@@ -98,14 +134,18 @@ async function init() {
         aimed = pieces[at].id
     }
 
+    /** the ink drawing gives way to the scene */
+    const ready_ = () => el('ink').classList.add('off')
     async function show() {
         const p = pieces[at], me = ++turn, n = notes.of(p.id)
         where.value = p.id
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
         facts()
         files()
-        el('busy').textContent = `Loading ${p.group.name}…`
-        el('busy').classList.remove('off')
+        // (what was going up for the piece before stops)
+        rising = null
+        site = null
+        work.restart()
         history.replaceState(null, '', '?' + new URLSearchParams({...Object.fromEntries(q), piece: p.id}))
         try {
             // while its materials come: the garden, and the building as a sketch in it
@@ -116,8 +156,17 @@ async function init() {
                 if (me !== turn) return
                 await place(lot)
                 if (!p.item.full.length) {
-                    swap(batched([o], () => undefined))
+                    const drawn = batched([o], () => undefined)
+                    swap(drawn)
                     aim([o])
+                    if (!crew.dust.parent) viewer.scene.addObject(crew.dust as any, {addToRoot: true})
+                    if (!calm()) {
+                        rising = {sketch: new Rise(drawn), since: 0, k: 0}
+                        rising.sketch.set(0)
+                        site = {x: 0, z: 0, w: p.item.w, d: p.item.d, hands: p.item.w > 9 ? 5 : 3, leave: 0, key: p.id}
+                    }
+                    busy(work.text + '…', work.progress)
+                    ready_()
                     ;(window as any).__review.first ??= performance.now()
                 }
             }
@@ -126,21 +175,41 @@ async function init() {
             if (me !== turn) return
             await place(lot)
             facts()
-            // people and horses are drawn by their crowd: this one only (or none)
-            if (p.item.place && !sketch) p.item.place(new Matrix4())
-            for (const c of made.crowds as any[]) {
-                if (c.isMesh && !c.parent) { c.castShadow = c.receiveShadow = true; viewer.scene.addObject(c, {addToRoot: true}) }
-                c.flush?.()
+            const next = batched(sketch ? p.item.sketch : p.item.full, m => { if (m.name !== 'Sketch') dress(m) }), show_ = rising as typeof rising
+            if (show_ && !sketch) {
+                // out of the sketch, from the ground up
+                const old = shown
+                shown = next
+                show_.sketch.done()
+                Object.assign(show_, {sketch: new Rise(old!, true), full: new Rise(next), since: performance.now(), end: () => { drop(old) }})
+                show_.full!.set(0)
+                viewer.scene.addObject(next as any, {addToRoot: true})
+                crew.ring({x: 0, z: 0, w: p.item.w, d: p.item.d, hands: 0})
+                busy('Ready!', 1)
+            } else {
+                rising = null
+                site = null
+                crewed = false
+                // people and horses are drawn by their crowd: this one only (or none)
+                if (p.item.place && !sketch) p.item.place(new Matrix4())
+                for (const c of made.crowds as any[]) {
+                    if (c.isMesh && !c.parent) { c.castShadow = c.receiveShadow = true; viewer.scene.addObject(c, {addToRoot: true}) }
+                    c.flush?.()
+                }
+                swap(next)
             }
-            swap(batched(sketch ? p.item.sketch : p.item.full, m => { if (m.name !== 'Sketch') dress(m) }))
+            ready_()
             aim(sketch || !p.item.full.length ? p.item.sketch : p.item.full)
-            el('busy').classList.add('off')
+            setTimeout(() => { if (me === turn) el('busy').classList.add('off') }, show_ ? 900 : 0)
             seen = window.setTimeout(() => { if (me === turn && ledger.look(p.id)) facts() }, 2000)
             // the next one ready before it is asked for
             setTimeout(() => { if (me === turn) pieces[(at + 1) % pieces.length].item.load().catch(() => undefined) }, 600)
         } catch (e) {
             console.error(e)
-            if (me === turn) el('busy').textContent = 'This piece did not load. Try the next one.'
+            rising = null
+            site = null
+            ready_()
+            if (me === turn) busy('This piece did not load. Try the next one.')
         }
         ;(window as any).__review.shown = p.id
     }

@@ -9,6 +9,7 @@ import {dress} from './dress.js'
 import {Ledger, slug} from './ledger.js'
 import {MapControls} from './map-controls.js'
 import {Store} from './store.js'
+import {calm, Crew, Rise, type Site, Work} from './show.js'
 import {batched, CULTURES, type Group, type Item, makeItems} from './items.js'
 
 // Everything Gablecrown draws, laid out on one plane in the game's look (looklab): each kind of building at every age,
@@ -57,14 +58,10 @@ async function init() {
     viewer.scene.addObject(sky, {addToRoot: true})
 
     const store = new Store(), ledger = await new Ledger(store).load()
-    const made = await makeItems(viewer, culture, s => { info.textContent = s })
-
-    // what Palash marked on the review page counts over the grammars' own word
-    const marked: Record<string, {finished?: boolean}> = JSON.parse(await store.get('board-notes').catch(() => null) ?? '{}')
-    for (const g of made.groups) for (const i of g.items) i.final = marked[slug(g.name) + '/' + slug(i.name)]?.finished ?? i.final
+    const made = await makeItems(viewer, culture, () => { /* shown as it is built, below */ }, true)
 
     // ── laid out: a section a band, its groups in rows of up to about 95 m, from the front (-z) back; +x is left
-    interface Placed {item: Item, group: Group, id: string, code: string, x: number, z: number, h: number, tag: HTMLElement}
+    interface Placed {item: Item, group: Group, at: Matrix4, section: string, id: string, code: string, x: number, z: number, h: number, tag: HTMLElement}
     const placed: Placed[] = [], heads: {x: number, y: number, z: number, tag: HTMLElement}[] = [], names: typeof heads = [], sections = new Map<string, Box3>()
     // (the low before the tall: nothing hides what is behind it)
     const order = ['People', 'Nature', 'Homes', 'Work', 'Army', 'Town', 'Kit', 'Defence'], tags = el('tags')
@@ -84,12 +81,9 @@ async function init() {
             heads.push(head)
             for (const [i, item] of g.items.entries()) {
                 const px = MAX / 2 - x - item.w / 2, pz = z + item.d / 2, at = new Matrix4().makeTranslation(px, 0, pz)
-                for (const o of new Set([...item.full, ...item.sketch])) o.applyMatrix4(at)
-                let h = item.h
-                if (!h) { h = box.setFromObject(item.full[0]).max.y }
+                const h = item.h || 7
                 if (!i) head.y = h + 0.7
-                item.place?.(at)
-                placed.push({item, group: g, id: slug(g.name) + '/' + slug(item.name), code: `${number}${'abcdefghijkl'[i]}`, x: px, z: pz, h, tag: tag('item', '')})
+                placed.push({item, group: g, at, section, id: slug(g.name) + '/' + slug(item.name), code: `${number}${'abcdefghijkl'[i]}`, x: px, z: pz, h, tag: tag('item', '')})
                 bounds.expandByPoint(v.set(px - item.w / 2, 0, z)).expandByPoint(v.set(px + item.w / 2, h, z + item.d))
                 x += item.w + gap
                 deep = Math.max(deep, item.d)
@@ -100,18 +94,6 @@ async function init() {
         names.push({x: bounds.max.x + 4, y: 0, z: (bounds.min.z + bounds.max.z) / 2, tag: tag('group', section)})
         z += deep + 9
     }
-    for (const c of made.crowds) (c as any).flush?.()
-
-    // ── three layers: the finished, the unfinished as made, the unfinished as sketches
-    info.textContent = 'Putting them together…'
-    const done = placed.filter(p => p.item.final), open = placed.filter(p => !p.item.final), none = () => {}
-    const layers = {
-        final: batched(done.flatMap(p => p.item.full), dress), open: batched(open.flatMap(p => p.item.full), m => { if (m.name !== 'Sketch') dress(m) }),
-        sketch: batched(open.flatMap(p => p.item.sketch), none), finalSketch: new Object3D(), people: new Object3D(),
-    }
-    for (const c of made.crowds) if ((c as any).isMesh) { c.castShadow = c.receiveShadow = true; layers.people.add(c) }
-    for (const l of Object.values(layers)) viewer.scene.addObject(l as any, {addToRoot: true})
-
     const ground = new Mesh(new PlaneGeometry(WIDE + 260, z + 260, 1, 1).rotateX(-Math.PI / 2).translate(0, -0.06, z / 2), new PhysicalMaterial({color: new Color('#8fa968'), roughness: 1}))
     ground.material.name = 'Lawn'
     dressMaterial(ground.material as unknown as IMaterial, {kind: KIND.painted, clean: '#83bd66'})
@@ -127,7 +109,7 @@ async function init() {
     cam.updateProjectionMatrix()
     const map = new MapControls(viewer, cam, el('mcanvas') as HTMLCanvasElement, {x0: -WIDE / 2 - 10, x1: WIDE / 2 + 10, z0: -12, z1: z + 6})
     let first = true
-    const fit = (b: Box3, pitch = 38 * Math.PI / 180) => {
+    const fit = (b: Box3, pitch = 38 * Math.PI / 180, ease = 5.5) => {
         const s = b.getSize(new Vector3()), aspect = innerWidth / innerHeight, t = Math.tan(26 * Math.PI / 360)
         b.getCenter(target).setY(1)
         // a tall screen shows a section's left part close, not all of it far away
@@ -136,7 +118,7 @@ async function init() {
         if (across < s.x) target.x = b.max.x - across / 2
         const dist = Math.max(across / (2 * t * aspect) * 1.08, (s.z * 0.75 + s.y) / (2 * t) * 1.15, 18), yaw = 0.18
         target.z -= dist * (pitch > 0.8 ? -0.03 : 0.06)
-        map.flyTo({x: target.x, z: target.z, dist, yaw, pitch}, first)
+        map.flyTo({x: target.x, z: target.z, dist, yaw, pitch}, first, ease)
         first = false
     }
     let shadowKey = '', named = true
@@ -150,6 +132,132 @@ async function init() {
         sun.lookAt(to)
         sun.shadowFrustum = size
         viewer.renderManager.resetShadows()
+    }
+
+    // ── the building of it: every piece a sketch at once, in a wave from where you look; then crews go from site to site,
+    // and each piece rises out of its sketch as its files are in (show.ts)
+    const lively = !calm(), crew = new Crew(), sites = new Map<Placed, Site & {leave: number, key: string}>(), rises: {rise: Rise, from: number, ms: number, end?: () => void}[] = []
+    const standing = new Map<Placed, Object3D>(), here: Placed[] = []
+    let ready = 0, shade = 0, building = true, last = performance.now()
+    const tell = () => {
+        if (!building) return
+        info.textContent = `${work.text}… ${ready} of ${placed.length}`
+        info.style.setProperty('--done', Math.round(ready / placed.length * 100) + '%')
+    }
+    const work = new Work(viewer, tell)
+    viewer.scene.addObject(crew.dust as any, {addToRoot: true})
+    const rise = (o: Object3D, ms: number, down = false, end?: () => void) => {
+        if (!lively) { end?.(); return }
+        const r = new Rise(o, down)
+        r.set(0)
+        rises.push({rise: r, from: performance.now(), ms, end: () => { if (!down) r.done(); end?.() }})
+    }
+    const add = (o: Object3D) => { viewer.scene.addObject(o as any, {addToRoot: true}); return o }
+    const drop = (o: Object3D | undefined) => { o?.removeFromParent(); o?.traverse(c => { if ((c as any).isBatchedMesh && !c.userData.at) (c as Mesh).geometry.dispose() }) }
+    /** people and horses in their places, the builders in theirs */
+    const crowd = (now: number) => {
+        for (const c of made.crowds as any[]) if (c.isMesh && !c.parent) { c.castShadow = c.receiveShadow = true; people.add(c) }
+        for (const p of here) p.item.place!(p.at)
+        if (sites.size) crew.push(made.people(), [...sites.values()], now / 1000)
+        for (const c of made.crowds as any[]) c.flush?.()
+    }
+    const people = add(new Object3D())
+    const work_ = () => {
+        const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        for (const r of [...rises]) {
+            const t = (now - r.from) / r.ms
+            r.rise.set(t)
+            if (t >= 1.13) { rises.splice(rises.indexOf(r), 1); r.end?.() }
+        }
+        for (const [p, s] of sites) if (s.leave > 0 && (s.leave += dt * 0.9) >= 1) sites.delete(p)
+        crowd(now)
+        crew.step(dt)
+        // (the shadows of what moves, a few times a second: they are most of a frame)
+        if (now - shade > (rises.length ? 110 : 260)) { viewer.renderManager.resetShadows(); shade = now }
+        viewer.setDirty()
+    }
+    async function build(start: string) {
+        viewer.addEventListener('preFrame', work_)
+        // all of it moves: drawn a little coarser until it stands, so that the frames leave time for the work
+        const scale = viewer.renderManager.renderScale
+        viewer.renderManager.renderScale = Math.min(scale, 1)
+        ssao.enabled = bloom.enabled = false
+        // what stands is drawn together, a dozen pieces at a time (each on its own is a dozen draws)
+        const up: Placed[] = [], gather = () => {
+            const some = up.splice(0), o = add(batched(some.flatMap(p => p.item.full), m => { if (m.name !== 'Sketch') dress(m) }))
+            for (const p of some) { drop(standing.get(p)); standing.set(p, o) }
+        }
+        // from the section in view outward
+        const o0 = Math.max(0, order.indexOf(start)), rank = (p: Placed) => Math.abs(order.indexOf(p.section) - o0) + (order.indexOf(p.section) < o0 ? 0.5 : 0)
+        // (what needs no files first: people, bushes; then outward)
+        const heavy = (p: Placed) => +(!p.item.place || p.section !== 'People') * +(p.group.name !== 'Bushes')
+        const line = [...placed].sort((a, b) => rank(a) - rank(b)), marked: Record<string, {finished?: boolean}> = JSON.parse(await store.get('board-notes').catch(() => null) ?? '{}')
+        const quick = new Map<Placed, Object3D>(), frame = () => new Promise(requestAnimationFrame)
+        let t = performance.now()
+        for (const p of line) {
+            const o = await p.item.quick()
+            o.applyMatrix4(p.at)
+            quick.set(p, o)
+            const s = add(batched([o], () => { /* paper and ink */ }))
+            standing.set(p, s)
+            rise(s, 420)
+            el('ink').classList.add('off')
+            if (performance.now() - t > 14) { await frame(); t = performance.now() }
+        }
+        const first3 = new Map(standing)
+        let back = false
+        // the crews; what does not load keeps its sketch
+        const todo = [...line].sort((a, b) => heavy(a) - heavy(b))
+        const team = async() => {
+            for (let p = todo.shift(); p; p = todo.shift()) {
+                const {item} = p, slow = !item.place && item.w > 4, site = {x: p.x, z: p.z, w: item.w, d: item.d, hands: item.w > 9 ? 3 : 2, leave: 0, key: p.id}
+                if (lively && slow) sites.set(p, site)
+                try { await item.load() } catch (e) { console.warn('board:', p.id, 'did not load', e); item.full = item.sketch = [quick.get(p)!] }
+                item.final = marked[p.id]?.finished ?? item.final
+                for (const o of new Set([...item.full, ...item.sketch])) if (o !== quick.get(p)) o.applyMatrix4(p.at)
+                if (item.full.length) p.h = box.setFromObject(item.full[0]).max.y - p.at.elements[13]
+                const old = standing.get(p)
+                if (item.place) { here.push(p); drop(old) } else {
+                    const o = add(batched(item.full, m => { if (m.name !== 'Sketch') dress(m) }))
+                    standing.set(p, o)
+                    rise(o, 850, false, () => { up.push(p!); if (up.length >= 12) gather() })
+                    if (lively) rise(old!, 850, true, () => drop(old)) ; else drop(old)
+                    if (lively && slow) crew.ring(site)
+                }
+                site.leave = 0.01
+                ready++
+                // (all of the section in view stands: back, to see it, unless you went somewhere yourself)
+                if (!back && !map.touched && placed.every(x => x.section !== start || (standing.get(x) ?? null) !== first3.get(x))) { back = true; fit(sections.get(start)!, undefined, 1.6) }
+                tell()
+                if (performance.now() - t > 14) { await frame(); t = performance.now() }
+            }
+        }
+        await Promise.all(Array.from({length: phone ? 4 : 8}, team))
+        // the last ones up and the builders gone home
+        while (rises.length || sites.size) await frame()
+        viewer.removeEventListener('preFrame', work_)
+        viewer.renderManager.renderScale = scale
+        ssao.enabled = bloom.enabled = true
+        building = false
+        info.style.setProperty('--done', '0%')
+    }
+
+    let layers = {} as Record<'final' | 'open' | 'sketch' | 'people', Object3D>, done: Placed[] = [], open: Placed[] = []
+    /** all of it as a few batches, by what is shown when: the finished, the unfinished as made, the unfinished as sketches */
+    const settle = () => {
+        done = placed.filter(p => p.item.final)
+        open = placed.filter(p => !p.item.final)
+        const single = new Set(standing.values())
+        layers = {
+            final: add(batched(done.flatMap(p => p.item.full), dress)), open: add(batched(open.flatMap(p => p.item.full), m => { if (m.name !== 'Sketch') dress(m) })),
+            sketch: add(batched(open.flatMap(p => p.item.sketch), () => { /* paper and ink */ })), people,
+        }
+        for (const o of single) drop(o)
+        standing.clear()
+        crew.step(9)
+        crowd(performance.now())
+        for (const m of el('modes').children) (m as HTMLButtonElement).disabled = false
     }
 
     let show = 'full' as Show
@@ -226,8 +334,16 @@ async function init() {
         for (const h of heads) put(h.tag, h.x, h.y, h.z, near)
         for (const h of names) put(h.tag, h.x, 0, h.z, !near)
     })
+    for (const p of placed) p.tag.textContent = p.tag.dataset.name = `${p.code} ${p.item.name}`
+    for (const m of el('modes').children) (m as HTMLButtonElement).disabled = true
+    const first_ = sections.has(q.get('at') ?? '') ? q.get('at')! : 'Homes'
+    // close to the first few, where the builders can be seen; back to all of the section when it stands
+    const near_ = placed.filter(p => p.section === first_).slice(0, phone ? 1 : 3), close = new Box3()
+    for (const p of near_) close.expandByPoint(v.set(p.x - p.item.w / 2, 0, p.z - p.item.d / 2)).expandByPoint(v.set(p.x + p.item.w / 2, p.h, p.z + p.item.d / 2))
+    fit(close)
+    await build(first_)
+    settle()
     setShow(q.get('show') === 'auto' ? 'auto' : 'full')
-    fit(sections.get(q.get('at') ?? '') ?? (phone ? sections.get('Homes')! : all))
     let draws = 0
     const count = (o: Object3D) => { if ((o as any).isMesh) draws++ }
     for (const l of Object.values(layers)) l.traverse(count)

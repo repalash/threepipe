@@ -1,4 +1,5 @@
 import {type BufferGeometry, Object3D2, type InstancedMesh, type Material, Matrix4, mergeGeometries, Mesh2, type Object3D, PhysicalMaterial} from 'threepipe'
+import {instancesOf, rangeOf} from '../board/batch.js'
 
 // A piece as an ordinary model for a GLB: its instanced and batched parts made plain, one mesh a material.
 
@@ -16,24 +17,26 @@ export function plainModel(objects: Object3D[]): Object3D2 {
     const x = new Matrix4()
     for (const o of objects) {
         o.updateMatrixWorld(true)
-        o.traverse(c => {
-            const m = c as any
-            if (!m.isMesh) return
+        // (with the meshes it lent to the batch on show: ../board/items.ts)
+        const parts: any[] = [...o.userData.lent ?? []]
+        o.traverse(c => { if ((c as any).isMesh) parts.push(c) })
+        for (const m of parts) {
+            const world = m.userData.at ?? m.matrixWorld
             const material = (Array.isArray(m.material) ? m.material[0] : m.material) as Material
             if (m.isBatchedMesh) {
                 const all = m.geometry as BufferGeometry
-                for (let i = 0; i < m.instanceCount; i++) {
+                for (const [i, id] of instancesOf(m).entries()) {
                     m.getMatrixAt(i, x)
-                    const r = m.getGeometryRangeAt(m.getGeometryIdAt(i)), part = all.clone()
+                    const r = rangeOf(m, id), part = all.clone()
                     part.setIndex(Array.from({length: r.count}, (_, k) => all.index ? all.index.getX(r.start + k) : r.start + k))
-                    add(material, part, x.premultiply(m.matrixWorld))
+                    add(material, part, x.premultiply(world))
                 }
             } else for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
                 if (m.isInstancedMesh) (m as InstancedMesh).getMatrixAt(i, x)
                 else x.identity()
-                add(material, m.geometry, x.premultiply(m.matrixWorld))
+                add(material, m.geometry, x.premultiply(world))
             }
-        })
+        }
     }
     const root = new Object3D2()
     for (const [m, list] of sets) {

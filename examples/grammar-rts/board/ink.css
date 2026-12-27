@@ -1,0 +1,12 @@
+/* the page's first moments: a cottage drawing itself in ink on paper, before there is anything else to show */
+#ink { position: absolute; inset: 0; display: grid; place-items: center; background: #fdfbf6; z-index: 6; transition: opacity .45s; }
+#ink.off { opacity: 0; pointer-events: none; }
+#ink svg { width: min(300px, 62%); overflow: visible; }
+#ink path { fill: none; stroke: #24406e; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink-draw 3.6s ease-in-out infinite; }
+#ink path:nth-of-type(2) { animation-delay: .22s; } #ink path:nth-of-type(3) { animation-delay: .44s; } #ink path:nth-of-type(4) { animation-delay: .66s; }
+#ink path:nth-of-type(5) { animation-delay: .82s; } #ink path:nth-of-type(6) { animation-delay: .96s; } #ink path:nth-of-type(7) { animation-delay: 1.08s; }
+#ink .hammer { transform-origin: 262px 178px; animation: ink-hit .52s cubic-bezier(.5, 0, .9, .4) infinite alternate; }
+#ink .hammer path { stroke-dashoffset: 0; animation: none; }
+@keyframes ink-draw { 0% { stroke-dashoffset: 1; } 38%, 82% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes ink-hit { from { transform: rotate(14deg); } to { transform: rotate(-30deg); } }
+@media (prefers-reduced-motion: reduce) { #ink path, #ink .hammer { animation: none; stroke-dashoffset: 0; } }
