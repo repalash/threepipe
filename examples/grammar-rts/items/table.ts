@@ -2,7 +2,7 @@
 // (materials, shapes) up to the game itself. What is `from` the table is drawn from here: the field (field/) takes its settings
 // from its items. Things that name the same item share it: a change to it shows in all of them.
 
-export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', general: 'General things', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', rule: 'Rules', panel: 'Interface', game: 'The game'} as const
+export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', general: 'General things', style: 'Styles', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', rule: 'Rules', panel: 'Interface', game: 'The game'} as const
 /** where an item stands; only Palash moves one: made or changed it is scratch, seen it is in the game but not ready, then final */
 export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Final'} as const
 /** what draws it for now */
@@ -15,7 +15,7 @@ export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Paint
 export type Stage = keyof typeof STAGES
 export type Surface = keyof typeof SURFACES
 /** a number with its range, one of a few choices, or a colour */
-export type Setting = ({value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}) & {/** seen only there: off in the item's own picture */ in?: 'game'} & {/** the heading it stands under (scales.ts) */ group?: string}
+export type Setting = ({value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}) & {/** seen only there: off in the item's own picture */ in?: 'game'} & {/** the heading it stands under (scales.ts) */ group?: string, /** what 0 is called */ none?: string, /** does nothing while another choice of the item is this one */ unless?: {key: string, is: string, why: string}}
 export interface Item {
     /** its name in small letters: what it belongs to, and with the last word what it is (tests/unit/grammar-rts/items.test.ts) */
     id: string

@@ -60,20 +60,30 @@ export function derive(params: Partial<Params>): {p: Home, model: ShapeModel} {
 /** where the house stands in its lot */
 export const siteOf = (p: Home): Site => { const own = p.style === 1 && !p.form; return {left: (p.width - p.W) / 2, z: (p.depth - p.D - (own ? 0.2 : 0)) * 0.65 + (own ? 0.1 : 0), D: p.D, path: p.width / 2} }
 
-async function materials(tp: Threepipe, p: Home): Promise<Pal> {
+async function materials(tp: Threepipe, p: Home, colours?: Record<string, string>): Promise<Pal> {
     const pal = await palette(tp, p.wear, weatherExtension)
     await decor(tp, p, pal)
-    pal.finishes = finishes(tp, pal)
+    pal.finishes = finishes(tp, pal, colours)
     return pal
 }
 
 /** One of its finishes as a material of its own */
-export async function finish(tp: Threepipe, name: string): Promise<Material> { return finishes(tp, await palette(tp, 0.05, weatherExtension))[name] }
+export async function finish(tp: Threepipe, name: string, colour?: string): Promise<Material> { return finishes(tp, await palette(tp, 0.05, weatherExtension), colour ? {[name]: colour} : {})[name] }
 
-/** A home of these numbers. `show`: of SHOWS */
-export async function buildHome(tp: Threepipe, params: Partial<Params>, show = 'home'): Promise<Object3D> {
+/** A board and a ball in one of the builders' own materials: the plain ones of kit.ts (oak, brass, iron …), those of the rooms and
+ *  the garden of decor.ts (joinery, linen, mosaic …) */
+export async function sample(tp: Threepipe, colour: string): Promise<Object3D> {
+    const p = resolve({style: 1}), o: Object3D = new tp.Group(), k = kit(tp, o, await materials(tp, p), p)
+    k.box(colour, -0.35, 0.7, 0.35, 1.5, 1.4, 0.14)
+    k.ball(colour, 0.45, 0.42, -0.35, 0.42)
+    k.finish()
+    return o
+}
+
+/** A home of these numbers. `show`: of SHOWS; `margin`: metres of meadow round its lot; `colours`: of its finishes, by name */
+export async function buildHome(tp: Threepipe, params: Partial<Params>, show = 'home', {margin = 12, colours}: {margin?: number, colours?: Record<string, string>} = {}): Promise<Object3D> {
     const thing = THINGS[show], {p, model} = derive(show === 'woven-fence' ? {...params, style: 1, form: 0, profile: 0} : thing ? {...params, open: 0, garden: 1} : params)
-    const {width, depth, Seed: seed} = p, pal = await materials(tp, p), site = siteOf(p), own = p.style === 1 && !p.form
+    const {width, depth, Seed: seed} = p, pal = await materials(tp, p, colours), site = siteOf(p), own = p.style === 1 && !p.form
     if (thing || show === 'woven-fence') {
         const o: Object3D = new tp.Group(), k = kit(tp, o, pal, p)
         if (thing) thing(k, p, site)
@@ -125,7 +135,7 @@ export async function buildHome(tp: Threepipe, params: Partial<Params>, show = '
     k.part('')
     evolve(k, p, site, terms)
     k.finish()
-    if (whole) garden(tp, object, terms, pal, {...p, Grass: p.Grass * (1.33 - 0.42 * p.Maintenance)}, seed, site)
+    if (whole) garden(tp, object, terms, pal, {...p, Grass: p.Grass * (1.33 - 0.42 * p.Maintenance)}, seed, site, false, margin)
     else if (p.planters?.length) garden(tp, object, [], pal, {...p, Grass: 0}, seed, site, true)
     object.position.set(-width / 2, 0, -depth / 2)
     object.userData.home = {style: styles[p.style], changes: p.changes, terms: terms.length}

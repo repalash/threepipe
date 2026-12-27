@@ -4455,6 +4455,2875 @@
    }
   },
   {
+   "id": "wheat-thatch",
+   "name": "Wheat thatch",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Reed or straw, laid in thick courses.",
+   "from": "table",
+   "photo": "reeds.png of the Meadow study",
+   "settings": {
+    "colour": {
+     "value": "#efce95",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "straw",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "fired-clay",
+   "name": "Fired clay",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Red clay tiles, one over the other.",
+   "from": "table",
+   "photo": "White Plaster 02, Poly Haven (CC0)",
+   "settings": {
+    "colour": {
+     "value": "#da7751",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "terracotta",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "blue-slate",
+   "name": "Blue slate",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Split stone, small and dark.",
+   "from": "table",
+   "photo": "Rock Boulder Dry, Poly Haven (CC0)",
+   "settings": {
+    "colour": {
+     "value": "#555d68",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "shale",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "oiled-cedar",
+   "name": "Oiled cedar",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Boards of a warm soft wood.",
+   "from": "table",
+   "photo": "Rough Wood, Poly Haven (CC0)",
+   "settings": {
+    "colour": {
+     "value": "#edbf89",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "larch",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "red-copper",
+   "name": "Red copper",
+   "kind": "material",
+   "surface": "painted",
+   "says": "New copper in sheets with standing seams.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#d88756",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "redCopper",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "aged-verdigris",
+   "name": "Aged verdigris",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Copper gone green with the years.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#499b87",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "patina",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "brushed-zinc",
+   "name": "Brushed zinc",
+   "kind": "material",
+   "surface": "painted",
+   "says": "A pale metal in sheets.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#98aabc",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "silver",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "blackened-steel",
+   "name": "Blackened steel",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Dark metal in sheets.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#343c46",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "graphite",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "clear-glass",
+   "name": "Clear glass",
+   "kind": "material",
+   "surface": "painted",
+   "says": "One sees the rooms through it.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#90b5b7",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "crystal",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "sage-ceramic",
+   "name": "Sage ceramic",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Glazed panels, a soft green.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#84aa95",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "celadon",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "pearl-titanium",
+   "name": "Pearl titanium",
+   "kind": "material",
+   "surface": "painted",
+   "says": "A metal nearly white, with a shimmer.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#e3dbd2",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "pearl",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "dichroic-glass",
+   "name": "Dichroic glass",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Glass that changes its colour with the side it is seen from.",
+   "from": "table",
+   "settings": {
+    "colour": {
+     "value": "#7bc1cf",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "prism",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "honey-limestone",
+   "name": "Honey limestone",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Pale yellow stone.",
+   "from": "table",
+   "photo": "Rock Boulder Dry, Poly Haven (CC0)",
+   "settings": {
+    "colour": {
+     "value": "#ece0c2",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "limestone",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "warm-brick",
+   "name": "Warm brick",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Brick in a running bond.",
+   "from": "table",
+   "photo": "White Plaster 02, Poly Haven (CC0)",
+   "settings": {
+    "colour": {
+     "value": "#bd6b4f",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "stock",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "lime-plaster",
+   "name": "Lime plaster",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Smooth and white.",
+   "from": "table",
+   "photo": "White Plaster 02, Poly Haven (CC0)",
+   "settings": {
+    "colour": {
+     "value": "#fff4e4",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Image material",
+    "is": "A finish for the walls or the roof of a home",
+    "object": "chalk",
+    "file": "../../generators/src/home/finishes.ts"
+   }
+  },
+  {
+   "id": "joinery-wood",
+   "name": "Joinery wood",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Fine pale wood: tables, shelves, floors.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "joinery",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "walnut-wood",
+   "name": "Walnut wood",
+   "kind": "material",
+   "surface": "photo",
+   "says": "The same, dark and red.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "lampwood",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "parquet-wood",
+   "name": "Parquet wood",
+   "kind": "material",
+   "surface": "photo",
+   "says": "The floor of a room.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "parquet",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "flag-stone",
+   "name": "Flag stone",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Large flat stones: a terrace, the rim of a fountain.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "flags",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "mosaic-tile",
+   "name": "Mosaic tile",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Small blue tiles, under the water.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "mosaic",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "linen-cloth",
+   "name": "Linen cloth",
+   "kind": "material",
+   "surface": "photo",
+   "says": "White and coarse: curtains, a parasol, a rug.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "linen",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "wool-cloth",
+   "name": "Wool cloth",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Rust red: a blanket, a seat.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "throw",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "velvet-cloth",
+   "name": "Velvet cloth",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Dark green: a seat of 1900, a carpet.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "velvet",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "cotton-cloth",
+   "name": "Cotton cloth",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Nearly white: cushions, sheets.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "cushion",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "white-ceramic",
+   "name": "White ceramic",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Plates, cups and bowls.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "A material of the rooms and the garden",
+    "object": "slip",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "lamp-glow",
+   "name": "Lamp glow",
+   "kind": "material",
+   "surface": "painted",
+   "says": "What shines by itself in a lamp.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "A material of the rooms and the garden",
+    "object": "warm",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "pond-water",
+   "name": "Pond water",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Still and dark, a pale skin on it.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "A material of the rooms and the garden",
+    "object": "waterline",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "room-picture",
+   "name": "Room picture",
+   "kind": "material",
+   "surface": "photo",
+   "says": "A picture of a furnished room, behind a window from outside.",
+   "from": "table",
+   "photo": "made by AI for the Meadow study",
+   "code": {
+    "type": "Image material",
+    "is": "A material of the rooms and the garden",
+    "object": "'room'",
+    "file": "../../generators/src/home/decor.ts"
+   }
+  },
+  {
+   "id": "frame-oak",
+   "name": "Frame oak",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Beams, posts, the legs of a chair.",
+   "from": "table",
+   "photo": "Poly Haven (CC0): Rough Wood",
+   "code": {
+    "type": "Image material",
+    "is": "One of the builders' plain colours",
+    "object": "oak",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "polished-brass",
+   "name": "Polished brass",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Handles, lamps, taps.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "One of the builders' plain colours",
+    "object": "brass",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "wrought-iron",
+   "name": "Wrought iron",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Hinges, railings, lamp posts.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "One of the builders' plain colours",
+    "object": "iron",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "plant-clay",
+   "name": "Plant clay",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Flower pots, chimney pots.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "One of the builders' plain colours",
+    "object": "clay",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "white-trim",
+   "name": "White trim",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Painted wood round windows and doors.",
+   "from": "table",
+   "photo": "Poly Haven (CC0): White Plaster 02",
+   "code": {
+    "type": "Image material",
+    "is": "One of the builders' plain colours",
+    "object": "trim",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "dressed-stone",
+   "name": "Dressed stone",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Sills, steps and lintels.",
+   "from": "table",
+   "photo": "Poly Haven (CC0): White Plaster 02",
+   "code": {
+    "type": "Image material",
+    "is": "One of the builders' plain colours",
+    "object": "sand",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "dark-glass",
+   "name": "Dark glass",
+   "kind": "material",
+   "surface": "painted",
+   "says": "A window from far off.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "One of the builders' plain colours",
+    "object": "panes",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "roof-slate",
+   "name": "Roof slate",
+   "kind": "material",
+   "surface": "photo",
+   "says": "Small dark stones over a bay window.",
+   "from": "table",
+   "photo": "Poly Haven (CC0): Rock Boulder Dry",
+   "code": {
+    "type": "Image material",
+    "is": "One of the builders' plain colours",
+    "object": "slate",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "detail-colour",
+   "name": "Detail colour",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Many small plain colours: leaves, flowers, fruit, book spines, a duck, fish.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "One of the builders' plain colours",
+    "object": "fern",
+    "file": "../../generators/src/home/kit.ts"
+   }
+  },
+  {
+   "id": "round-footprint",
+   "name": "Round footprint",
+   "kind": "shape",
+   "says": "A circle.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The line the walls of a home stand on, storey over storey",
+    "object": "plan",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "oval-footprint",
+   "name": "Oval footprint",
+   "kind": "shape",
+   "says": "A circle drawn out.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The line the walls of a home stand on, storey over storey",
+    "object": "plan",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "octagonal-footprint",
+   "name": "Octagonal footprint",
+   "kind": "shape",
+   "says": "Eight straight sides.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The line the walls of a home stand on, storey over storey",
+    "object": "plan",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "pavilion-footprint",
+   "name": "Pavilion footprint",
+   "kind": "shape",
+   "says": "A rectangle with walls that open to the garden.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The line the walls of a home stand on, storey over storey",
+    "object": "plan",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "soft-footprint",
+   "name": "Soft footprint",
+   "kind": "shape",
+   "says": "A rectangle with rounded corners.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The line the walls of a home stand on, storey over storey",
+    "object": "plan",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "hipped-roof",
+   "name": "Hipped roof",
+   "kind": "shape",
+   "says": "It slopes from every side to one point: on a round house a cone.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "courses",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "domed-roof",
+   "name": "Domed roof",
+   "kind": "shape",
+   "says": "Half a ball.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "GlazedDome",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "mansard-roof",
+   "name": "Mansard roof",
+   "kind": "shape",
+   "says": "Steep below and flat above, so that one can live in it.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "Mansard",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "terrace-roof",
+   "name": "Terrace roof",
+   "kind": "shape",
+   "says": "Flat, with a rail and plants, and a room on top.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "Terrace",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "barrel-roof",
+   "name": "Barrel roof",
+   "kind": "shape",
+   "says": "Half a barrel, windows at its ends.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "vault",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "wave-roof",
+   "name": "Wave roof",
+   "kind": "shape",
+   "says": "One long curve, up and down again.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "vault",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "spire-roof",
+   "name": "Spire roof",
+   "kind": "shape",
+   "says": "High and pointed, wide at its foot.",
+   "from": "table",
+   "code": {
+    "type": "Shape",
+    "is": "The section of a roof, carried round any footprint",
+    "object": "Spire",
+    "file": "../../generators/src/home/pavilion.ts"
+   }
+  },
+  {
+   "id": "timber-style",
+   "name": "Timber style",
+   "kind": "style",
+   "says": "An oak frame with plaster between, thatch, small leaded windows: 1500.",
+   "from": "table",
+   "code": {
+    "type": "Rule",
+    "is": "A grammar: rules that divide a lot into a house and its garden, the house into storeys, the storeys into bays",
+    "object": "TIMBER",
+    "file": "../../generators/src/home/rules.ts"
+   }
+  },
+  {
+   "id": "victorian-style",
+   "name": "Victorian style",
+   "kind": "style",
+   "says": "Brick, a bay window under its own gable, a porch: 1900.",
+   "from": "table",
+   "code": {
+    "type": "Rule",
+    "is": "A grammar: rules that divide a lot into a house and its garden, the house into storeys, the storeys into bays",
+    "object": "VICTORIAN",
+    "file": "../../generators/src/home/rules.ts"
+   }
+  },
+  {
+   "id": "suburban-style",
+   "name": "Suburban style",
+   "kind": "style",
+   "says": "Two storeys, wide windows, a garage: 2000.",
+   "from": "table",
+   "code": {
+    "type": "Rule",
+    "is": "A grammar: rules that divide a lot into a house and its garden, the house into storeys, the storeys into bays",
+    "object": "SUBURBAN",
+    "file": "../../generators/src/home/rules.ts"
+   }
+  },
+  {
+   "id": "solar-style",
+   "name": "Solar style",
+   "kind": "style",
+   "says": "Glass and curved timber, two wings of roof with solar panels and plants: 2100.",
+   "from": "table",
+   "code": {
+    "type": "Rule",
+    "is": "A grammar: rules that divide a lot into a house and its garden, the house into storeys, the storeys into bays",
+    "object": "SOLAR",
+    "file": "../../generators/src/home/rules.ts"
+   }
+  },
+  {
+   "id": "home-chair",
+   "name": "Home chair",
+   "kind": "part",
+   "says": "A seat, four legs, a back.",
+   "from": "table",
+   "see": "A seat, four legs, a back.",
+   "made": [
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "walnut-wood"
+    },
+    {
+     "item": "velvet-cloth"
+    },
+    {
+     "item": "cotton-cloth"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "victorian",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "chair",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "home-table",
+   "name": "Home table",
+   "kind": "part",
+   "says": "Laid for a meal, chairs round it.",
+   "from": "table",
+   "see": "Laid for a meal, chairs round it.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "plant-clay"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "dressed-stone"
+    },
+    {
+     "item": "brushed-zinc"
+    },
+    {
+     "item": "linen-cloth"
+    },
+    {
+     "item": "white-ceramic"
+    },
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "sage-ceramic"
+    },
+    {
+     "item": "walnut-wood"
+    },
+    {
+     "item": "velvet-cloth"
+    },
+    {
+     "item": "cotton-cloth"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "table",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "home-sofa",
+   "name": "Home sofa",
+   "kind": "part",
+   "says": "Three seats, a cushion at each end.",
+   "from": "table",
+   "see": "Three seats, a cushion at each end.",
+   "made": [
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "wool-cloth"
+    },
+    {
+     "item": "velvet-cloth"
+    },
+    {
+     "item": "walnut-wood"
+    },
+    {
+     "item": "cotton-cloth"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "suburban",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "sofa",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "low-table",
+   "name": "Low table",
+   "kind": "part",
+   "says": "Before a sofa: books and a plant on it.",
+   "from": "table",
+   "see": "Before a sofa: books and a plant on it.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "plant-clay"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "white-ceramic"
+    },
+    {
+     "item": "wool-cloth"
+    },
+    {
+     "item": "velvet-cloth"
+    },
+    {
+     "item": "walnut-wood"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "lowTable",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "home-bed",
+   "name": "Home bed",
+   "kind": "part",
+   "says": "A double bed, a small table with a lamp on each side.",
+   "from": "table",
+   "see": "A double bed, a small table with a lamp on each side.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "cotton-cloth"
+    },
+    {
+     "item": "joinery-wood"
+    },
+    {
+     "item": "walnut-wood"
+    },
+    {
+     "item": "linen-cloth"
+    },
+    {
+     "item": "wool-cloth"
+    },
+    {
+     "item": "lamp-glow"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "bed",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "home-shelves",
+   "name": "Home shelves",
+   "kind": "part",
+   "says": "Books, or pots in a cottage.",
+   "from": "table",
+   "see": "Books, or pots in a cottage.",
+   "made": [
+    {
+     "item": "plant-clay"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "walnut-wood"
+    },
+    {
+     "item": "white-ceramic"
+    },
+    {
+     "item": "lamp-glow"
+    },
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "shelves",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "pendant-lamp",
+   "name": "Pendant lamp",
+   "kind": "part",
+   "says": "Hangs from the ceiling: one, or three together.",
+   "from": "table",
+   "see": "Hangs from the ceiling: one, or three together.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "lamp-glow"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "pendant",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "kitchen-island",
+   "name": "Kitchen island",
+   "kind": "part",
+   "says": "Drawers, a sink, a hob, a bowl of fruit.",
+   "from": "table",
+   "see": "Drawers, a sink, a hob, a bowl of fruit.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "lime-plaster"
+    },
+    {
+     "item": "blackened-steel"
+    },
+    {
+     "item": "brushed-zinc"
+    },
+    {
+     "item": "joinery-wood"
+    },
+    {
+     "item": "white-ceramic"
+    },
+    {
+     "item": "velvet-cloth"
+    },
+    {
+     "item": "walnut-wood"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "kitchen",
+    "file": "../../generators/src/home/joinery.ts"
+   }
+  },
+  {
+   "id": "potted-plant",
+   "name": "Potted plant",
+   "kind": "part",
+   "says": "Large leaves on long stems.",
+   "from": "table",
+   "see": "Large leaves on long stems.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "plant-clay"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "white-ceramic"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "plant",
+    "file": "../../generators/src/home/furniture.ts"
+   }
+  },
+  {
+   "id": "home-window",
+   "name": "Home window",
+   "kind": "part",
+   "says": "Its frame, its panes, curtains, a box of flowers.",
+   "from": "table",
+   "see": "A window from outside, as the wall holds it.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "white-trim"
+    },
+    {
+     "item": "linen-cloth"
+    },
+    {
+     "item": "room-picture"
+    },
+    {
+     "item": "dressed-stone"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "window",
+    "file": "../../generators/src/home/facades.ts"
+   }
+  },
+  {
+   "id": "home-door",
+   "name": "Home door",
+   "kind": "part",
+   "says": "The way in: a frame, a step, lamps beside it.",
+   "from": "table",
+   "see": "The way in: a frame, a step, lamps beside it.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "dressed-stone"
+    },
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "dark-glass"
+    },
+    {
+     "item": "white-trim"
+    },
+    {
+     "item": "lamp-glow"
+    },
+    {
+     "item": "frame-oak"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "door",
+    "file": "../../generators/src/home/facades.ts"
+   }
+  },
+  {
+   "id": "bay-window",
+   "name": "Bay window",
+   "kind": "part",
+   "says": "Three windows that stand out of the wall, under a small roof.",
+   "from": "table",
+   "see": "Three windows that stand out of the wall, under a small roof.",
+   "made": [
+    {
+     "item": "white-trim"
+    },
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "dressed-stone"
+    },
+    {
+     "item": "roof-slate"
+    },
+    {
+     "item": "linen-cloth"
+    },
+    {
+     "item": "room-picture"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "bay",
+    "file": "../../generators/src/home/facades.ts"
+   }
+  },
+  {
+   "id": "window-box",
+   "name": "Window box",
+   "kind": "part",
+   "says": "Flowers and what hangs over the edge.",
+   "from": "table",
+   "see": "Flowers and what hangs over the edge.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "joinery-wood"
+    },
+    {
+     "item": "pearl-titanium"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "windowGarden",
+    "file": "../../generators/src/home/floristry.ts"
+   }
+  },
+  {
+   "id": "door-lantern",
+   "name": "Door lantern",
+   "kind": "part",
+   "says": "A light on the wall by the door.",
+   "from": "table",
+   "see": "A light on the wall by the door.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "lamp-glow"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "lantern",
+    "file": "../../generators/src/home/floristry.ts"
+   }
+  },
+  {
+   "id": "garden-pond",
+   "name": "Garden pond",
+   "kind": "part",
+   "says": "Reeds, lilies, stones; ducks or fish in it.",
+   "from": "table",
+   "see": "Reeds, lilies, stones; ducks or fish in it.",
+   "made": [
+    {
+     "item": "detail-colour"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "pond-water"
+    },
+    {
+     "item": "flag-stone"
+    },
+    {
+     "item": "mosaic-tile"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "pond",
+    "file": "../../generators/src/home/yard.ts"
+   }
+  },
+  {
+   "id": "garden-fountain",
+   "name": "Garden fountain",
+   "kind": "part",
+   "says": "Three bowls, water from one to the next.",
+   "from": "table",
+   "see": "Three bowls, water from one to the next.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "dressed-stone"
+    },
+    {
+     "item": "honey-limestone"
+    },
+    {
+     "item": "flag-stone"
+    },
+    {
+     "item": "pond-water"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "fountain",
+    "file": "../../generators/src/home/yard.ts"
+   }
+  },
+  {
+   "id": "garden-lamp",
+   "name": "Garden lamp",
+   "kind": "part",
+   "says": "A low light beside the path.",
+   "from": "table",
+   "see": "A low light beside the path.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "lamp-glow"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Shown as in this style"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "lamp",
+    "file": "../../generators/src/home/yard.ts"
+   }
+  },
+  {
+   "id": "garden-parasol",
+   "name": "Garden parasol",
+   "kind": "part",
+   "says": "Twelve ribs, white cloth.",
+   "from": "table",
+   "see": "Twelve ribs, white cloth.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "joinery-wood"
+    },
+    {
+     "item": "linen-cloth"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "parasol",
+    "file": "../../generators/src/home/yard.ts"
+   }
+  },
+  {
+   "id": "garden-grill",
+   "name": "Garden grill",
+   "kind": "part",
+   "says": "For meat, on a terrace of 2000.",
+   "from": "table",
+   "see": "For meat, on a terrace of 2000.",
+   "made": [
+    {
+     "item": "polished-brass"
+    },
+    {
+     "item": "wrought-iron"
+    },
+    {
+     "item": "blackened-steel"
+    },
+    {
+     "item": "brushed-zinc"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "bbq",
+    "file": "../../generators/src/home/yard.ts"
+   }
+  },
+  {
+   "id": "wood-shed",
+   "name": "Wood shed",
+   "kind": "part",
+   "says": "Logs under a small roof.",
+   "from": "table",
+   "see": "Logs under a small roof.",
+   "made": [
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "joinery-wood"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "woodshed",
+    "file": "../../generators/src/home/yard.ts"
+   }
+  },
+  {
+   "id": "woven-fence",
+   "name": "Woven fence",
+   "kind": "part",
+   "says": "Hazel rods woven round stakes, and its gate.",
+   "from": "table",
+   "see": "Hazel rods woven round stakes, and its gate.",
+   "made": [
+    {
+     "item": "frame-oak"
+    },
+    {
+     "item": "wrought-iron"
+    }
+   ],
+   "code": {
+    "type": "Group",
+    "is": "A function that builds it from boxes, rods, balls and cushions",
+    "object": "wattle",
+    "file": "../../generators/src/home/wattle.ts"
+   }
+  },
+  {
+   "id": "home",
+   "name": "Home",
+   "kind": "general",
+   "says": "A house in its garden, of any year from 1100 to 2500: its footprint, its roof, its style, what it is finished with, what stands in it, and what the years add.",
+   "from": "table",
+   "see": "A home with the numbers beside it. Pull the grips: blue the lot, green the house, orange the roof.",
+   "made": [
+    {
+     "item": "round-footprint"
+    },
+    {
+     "item": "oval-footprint"
+    },
+    {
+     "item": "octagonal-footprint"
+    },
+    {
+     "item": "pavilion-footprint"
+    },
+    {
+     "item": "soft-footprint"
+    },
+    {
+     "item": "hipped-roof"
+    },
+    {
+     "item": "domed-roof"
+    },
+    {
+     "item": "mansard-roof"
+    },
+    {
+     "item": "terrace-roof"
+    },
+    {
+     "item": "barrel-roof"
+    },
+    {
+     "item": "wave-roof"
+    },
+    {
+     "item": "spire-roof"
+    },
+    {
+     "item": "timber-style"
+    },
+    {
+     "item": "victorian-style"
+    },
+    {
+     "item": "suburban-style"
+    },
+    {
+     "item": "solar-style"
+    },
+    {
+     "item": "home-chair"
+    },
+    {
+     "item": "home-table"
+    },
+    {
+     "item": "home-sofa"
+    },
+    {
+     "item": "low-table"
+    },
+    {
+     "item": "home-bed"
+    },
+    {
+     "item": "home-shelves"
+    },
+    {
+     "item": "pendant-lamp"
+    },
+    {
+     "item": "kitchen-island"
+    },
+    {
+     "item": "potted-plant"
+    },
+    {
+     "item": "home-window"
+    },
+    {
+     "item": "home-door"
+    },
+    {
+     "item": "bay-window"
+    },
+    {
+     "item": "window-box"
+    },
+    {
+     "item": "door-lantern"
+    },
+    {
+     "item": "garden-pond"
+    },
+    {
+     "item": "garden-fountain"
+    },
+    {
+     "item": "garden-lamp"
+    },
+    {
+     "item": "garden-parasol"
+    },
+    {
+     "item": "garden-grill"
+    },
+    {
+     "item": "wood-shed"
+    },
+    {
+     "item": "woven-fence"
+    },
+    {
+     "item": "wheat-thatch"
+    },
+    {
+     "item": "fired-clay"
+    },
+    {
+     "item": "blue-slate"
+    },
+    {
+     "item": "oiled-cedar"
+    },
+    {
+     "item": "red-copper"
+    },
+    {
+     "item": "aged-verdigris"
+    },
+    {
+     "item": "brushed-zinc"
+    },
+    {
+     "item": "blackened-steel"
+    },
+    {
+     "item": "clear-glass"
+    },
+    {
+     "item": "sage-ceramic"
+    },
+    {
+     "item": "pearl-titanium"
+    },
+    {
+     "item": "dichroic-glass"
+    },
+    {
+     "item": "honey-limestone"
+    },
+    {
+     "item": "warm-brick"
+    },
+    {
+     "item": "lime-plaster"
+    },
+    {
+     "item": "parquet-wood"
+    }
+   ],
+   "settings": {
+    "form": {
+     "value": "original-plan",
+     "options": [
+      "original-plan",
+      "round",
+      "oval",
+      "octagonal",
+      "garden-pavilion",
+      "soft-rectangle"
+     ],
+     "label": "Footprint",
+     "group": "Architecture"
+    },
+    "profile": {
+     "value": "original-roof",
+     "options": [
+      "original-roof",
+      "hip-or-cone",
+      "domed-skylight",
+      "mansard",
+      "planted-terrace",
+      "barrel-vault",
+      "wave-canopy",
+      "spire"
+     ],
+     "label": "Roof shape",
+     "unless": {
+      "key": "view",
+      "is": "cutaway",
+      "why": "The cutaway has no roof and one floor"
+     },
+     "group": "Architecture"
+    },
+    "style": {
+     "value": "automatic",
+     "options": [
+      "automatic",
+      "timber",
+      "victorian",
+      "suburban",
+      "solar"
+     ],
+     "label": "Style",
+     "group": "Architecture"
+    },
+    "region": {
+     "value": "england",
+     "options": [
+      "england",
+      "scotland",
+      "wales"
+     ],
+     "label": "Region",
+     "group": "Architecture"
+    },
+    "type": {
+     "value": "detached-home",
+     "options": [
+      "detached-home",
+      "compact-lodge",
+      "country-house"
+     ],
+     "label": "Type",
+     "group": "Architecture"
+    },
+    "Span": {
+     "value": 1,
+     "min": 0.56,
+     "max": 1.62,
+     "step": 0.01,
+     "label": "House width",
+     "unit": "×",
+     "group": "Architecture"
+    },
+    "Aspect": {
+     "value": 1,
+     "min": 0.54,
+     "max": 1.72,
+     "step": 0.01,
+     "label": "House depth",
+     "unit": "×",
+     "group": "Architecture"
+    },
+    "WallH": {
+     "value": 2.95,
+     "min": 1.8,
+     "max": 5.5,
+     "step": 0.05,
+     "label": "Storey height",
+     "unit": "m",
+     "group": "Architecture"
+    },
+    "Floors": {
+     "value": 2,
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "label": "Floors",
+     "unless": {
+      "key": "view",
+      "is": "cutaway",
+      "why": "The cutaway has no roof and one floor"
+     },
+     "group": "Architecture"
+    },
+    "RoofH": {
+     "value": 3,
+     "min": 0.55,
+     "max": 13,
+     "step": 0.05,
+     "label": "Roof rise",
+     "unit": "m",
+     "unless": {
+      "key": "view",
+      "is": "cutaway",
+      "why": "The cutaway has no roof and one floor"
+     },
+     "group": "Architecture"
+    },
+    "Eave": {
+     "value": 0.45,
+     "min": 0.05,
+     "max": 1.6,
+     "step": 0.05,
+     "label": "Eaves",
+     "unit": "m",
+     "unless": {
+      "key": "view",
+      "is": "cutaway",
+      "why": "The cutaway has no roof and one floor"
+     },
+     "group": "Architecture"
+    },
+    "Bays": {
+     "value": 0,
+     "min": 0,
+     "max": 36,
+     "step": 1,
+     "label": "Facade bays",
+     "none": "Auto",
+     "group": "Architecture"
+    },
+    "width": {
+     "value": 14,
+     "min": 5.5,
+     "max": 84,
+     "step": 0.25,
+     "label": "Lot width",
+     "unit": "m",
+     "group": "Lot"
+    },
+    "depth": {
+     "value": 13,
+     "min": 5,
+     "max": 72,
+     "step": 0.25,
+     "label": "Lot depth",
+     "unit": "m",
+     "group": "Lot"
+    },
+    "skin": {
+     "value": "era-palette",
+     "options": [
+      "era-palette",
+      "wheat-thatch",
+      "fired-clay",
+      "blue-slate",
+      "oiled-cedar",
+      "red-copper",
+      "aged-verdigris",
+      "brushed-zinc",
+      "blackened-steel",
+      "clear-glass",
+      "sage-ceramic",
+      "pearl-titanium",
+      "dichroic-glass",
+      "honey-limestone",
+      "warm-brick",
+      "lime-plaster"
+     ],
+     "label": "Walls",
+     "group": "Materials"
+    },
+    "finish": {
+     "value": "era-palette",
+     "options": [
+      "era-palette",
+      "wheat-thatch",
+      "fired-clay",
+      "blue-slate",
+      "oiled-cedar",
+      "red-copper",
+      "aged-verdigris",
+      "brushed-zinc",
+      "blackened-steel",
+      "clear-glass",
+      "sage-ceramic",
+      "pearl-titanium",
+      "dichroic-glass",
+      "honey-limestone",
+      "warm-brick",
+      "lime-plaster"
+     ],
+     "label": "Roof finish",
+     "unless": {
+      "key": "view",
+      "is": "cutaway",
+      "why": "The cutaway has no roof and one floor"
+     },
+     "group": "Materials"
+    },
+    "furniture": {
+     "value": "furnished",
+     "options": [
+      "empty",
+      "furnished"
+     ],
+     "label": "Rooms",
+     "group": "Living"
+    },
+    "garden": {
+     "value": "landscaped",
+     "options": [
+      "simple",
+      "landscaped"
+     ],
+     "label": "Garden",
+     "group": "Living"
+    },
+    "Grass": {
+     "value": 1.3,
+     "min": 0,
+     "max": 15,
+     "step": 0.05,
+     "label": "Grass / m²",
+     "group": "Living"
+    },
+    "Seed": {
+     "value": 7,
+     "min": 0,
+     "max": 999,
+     "step": 1,
+     "label": "Seed",
+     "group": "Living"
+    },
+    "built": {
+     "value": 1900,
+     "min": 1100,
+     "max": 2500,
+     "step": 1,
+     "label": "Built",
+     "group": "Time & character"
+    },
+    "year": {
+     "value": 1900,
+     "min": 1100,
+     "max": 2500,
+     "step": 1,
+     "label": "Viewed",
+     "group": "Time & character"
+    },
+    "Wealth": {
+     "value": 0.7,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "label": "Wealth",
+     "group": "Time & character"
+    },
+    "Maintenance": {
+     "value": 0.85,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "label": "Maintenance",
+     "group": "Time & character"
+    },
+    "Wear": {
+     "value": 0.05,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "label": "Weathering",
+     "group": "Time & character"
+    },
+    "view": {
+     "value": "exterior",
+     "options": [
+      "exterior",
+      "cutaway"
+     ],
+     "label": "View",
+     "group": "Scene"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A grammar divides the lot; builders make what its rules name",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "timber-cottage",
+   "name": "Timber cottage",
+   "kind": "thing",
+   "says": "A home of 1500: the style's own plan and roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "timber-style"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 1500,
+    "year": 1500,
+    "style": "timber",
+    "Floors": 1,
+    "WallH": 2.6,
+    "RoofH": 3.3,
+    "depth": 12,
+    "Grass": 1.8
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "reed-roundhouse",
+   "name": "Reed roundhouse",
+   "kind": "thing",
+   "says": "A home of 1500: round footprint, hipped roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "timber-style"
+    },
+    {
+     "item": "round-footprint"
+    },
+    {
+     "item": "hipped-roof"
+    },
+    {
+     "item": "lime-plaster"
+    },
+    {
+     "item": "wheat-thatch"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 1500,
+    "year": 1500,
+    "style": "timber",
+    "Floors": 1,
+    "WallH": 2.6,
+    "RoofH": 4.1,
+    "depth": 14,
+    "Grass": 1.8,
+    "form": "round",
+    "profile": "hip-or-cone",
+    "skin": "lime-plaster",
+    "finish": "wheat-thatch"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "octagonal-watch-lodge",
+   "name": "Octagonal watch lodge",
+   "kind": "thing",
+   "says": "A home of 1500: octagonal footprint, spire roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "timber-style"
+    },
+    {
+     "item": "octagonal-footprint"
+    },
+    {
+     "item": "spire-roof"
+    },
+    {
+     "item": "honey-limestone"
+    },
+    {
+     "item": "blue-slate"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 1500,
+    "year": 1500,
+    "style": "timber",
+    "Floors": 3,
+    "WallH": 2.45,
+    "RoofH": 5.8,
+    "Grass": 1.8,
+    "width": 12,
+    "form": "octagonal",
+    "profile": "spire",
+    "skin": "honey-limestone",
+    "finish": "blue-slate"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "clay-hall",
+   "name": "Clay hall",
+   "kind": "thing",
+   "says": "A home of 1500: pavilion footprint, hipped roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "timber-style"
+    },
+    {
+     "item": "pavilion-footprint"
+    },
+    {
+     "item": "hipped-roof"
+    },
+    {
+     "item": "lime-plaster"
+    },
+    {
+     "item": "fired-clay"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 1500,
+    "year": 1500,
+    "style": "timber",
+    "Floors": 1,
+    "WallH": 3.65,
+    "RoofH": 3.45,
+    "Grass": 1.8,
+    "width": 21,
+    "form": "garden-pavilion",
+    "profile": "hip-or-cone",
+    "skin": "lime-plaster",
+    "finish": "fired-clay"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "victorian-villa",
+   "name": "Victorian villa",
+   "kind": "thing",
+   "says": "A home of 1900: the style's own plan and roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "victorian-style"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "style": "victorian"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "copper-conservatory",
+   "name": "Copper conservatory",
+   "kind": "thing",
+   "says": "A home of 1900: oval footprint, domed roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "victorian-style"
+    },
+    {
+     "item": "oval-footprint"
+    },
+    {
+     "item": "domed-roof"
+    },
+    {
+     "item": "warm-brick"
+    },
+    {
+     "item": "aged-verdigris"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "style": "victorian",
+    "width": 18,
+    "depth": 15,
+    "RoofH": 3.6,
+    "form": "oval",
+    "profile": "domed-skylight",
+    "skin": "warm-brick",
+    "finish": "aged-verdigris"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "mansard-residence",
+   "name": "Mansard residence",
+   "kind": "thing",
+   "says": "A home of 1900: pavilion footprint, mansard roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "victorian-style"
+    },
+    {
+     "item": "pavilion-footprint"
+    },
+    {
+     "item": "mansard-roof"
+    },
+    {
+     "item": "honey-limestone"
+    },
+    {
+     "item": "blue-slate"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "style": "victorian",
+    "width": 16,
+    "depth": 14,
+    "Floors": 3,
+    "RoofH": 3.9,
+    "form": "garden-pavilion",
+    "profile": "mansard",
+    "skin": "honey-limestone",
+    "finish": "blue-slate"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "queen-anne-turret",
+   "name": "Queen Anne turret",
+   "kind": "thing",
+   "says": "A home of 1900: octagonal footprint, spire roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "victorian-style"
+    },
+    {
+     "item": "octagonal-footprint"
+    },
+    {
+     "item": "spire-roof"
+    },
+    {
+     "item": "warm-brick"
+    },
+    {
+     "item": "red-copper"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "style": "victorian",
+    "width": 13,
+    "depth": 14,
+    "Floors": 3,
+    "RoofH": 4.8,
+    "form": "octagonal",
+    "profile": "spire",
+    "skin": "warm-brick",
+    "finish": "red-copper"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "suburban-house",
+   "name": "Suburban house",
+   "kind": "thing",
+   "says": "A home of 2000: the style's own plan and roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "suburban-style"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2000,
+    "year": 2000,
+    "style": "suburban",
+    "WallH": 2.65,
+    "RoofH": 2.8,
+    "Grass": 0.55,
+    "depth": 15
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "zinc-barrel-house",
+   "name": "Zinc barrel house",
+   "kind": "thing",
+   "says": "A home of 2000: pavilion footprint, barrel roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "suburban-style"
+    },
+    {
+     "item": "pavilion-footprint"
+    },
+    {
+     "item": "barrel-roof"
+    },
+    {
+     "item": "oiled-cedar"
+    },
+    {
+     "item": "brushed-zinc"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2000,
+    "year": 2000,
+    "style": "suburban",
+    "WallH": 2.65,
+    "RoofH": 2.6,
+    "Grass": 0.55,
+    "depth": 14,
+    "width": 17,
+    "form": "garden-pavilion",
+    "profile": "barrel-vault",
+    "skin": "oiled-cedar",
+    "finish": "brushed-zinc"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "terrace-bungalow",
+   "name": "Terrace bungalow",
+   "kind": "thing",
+   "says": "A home of 2000: soft footprint, terrace roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "suburban-style"
+    },
+    {
+     "item": "soft-footprint"
+    },
+    {
+     "item": "terrace-roof"
+    },
+    {
+     "item": "lime-plaster"
+    },
+    {
+     "item": "blackened-steel"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2000,
+    "year": 2000,
+    "style": "suburban",
+    "WallH": 3.45,
+    "RoofH": 1.7,
+    "Grass": 0.55,
+    "depth": 16,
+    "width": 22,
+    "Floors": 1,
+    "form": "soft-rectangle",
+    "profile": "planted-terrace",
+    "skin": "lime-plaster",
+    "finish": "blackened-steel"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "terracotta-pavilion",
+   "name": "Terracotta pavilion",
+   "kind": "thing",
+   "says": "A home of 2000: octagonal footprint, hipped roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "suburban-style"
+    },
+    {
+     "item": "octagonal-footprint"
+    },
+    {
+     "item": "hipped-roof"
+    },
+    {
+     "item": "honey-limestone"
+    },
+    {
+     "item": "fired-clay"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2000,
+    "year": 2000,
+    "style": "suburban",
+    "WallH": 2.65,
+    "RoofH": 3.35,
+    "Grass": 0.55,
+    "depth": 17,
+    "width": 17,
+    "Floors": 1,
+    "form": "octagonal",
+    "profile": "hip-or-cone",
+    "skin": "honey-limestone",
+    "finish": "fired-clay"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "solar-house",
+   "name": "Solar house",
+   "kind": "thing",
+   "says": "A home of 2100: the style's own plan and roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "solar-style"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2100,
+    "year": 2100,
+    "style": "solar",
+    "WallH": 3,
+    "RoofH": 1.6,
+    "Grass": 2.2,
+    "width": 15,
+    "depth": 14
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "glass-rotunda",
+   "name": "Glass rotunda",
+   "kind": "thing",
+   "says": "A home of 2100: round footprint, domed roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "solar-style"
+    },
+    {
+     "item": "round-footprint"
+    },
+    {
+     "item": "domed-roof"
+    },
+    {
+     "item": "clear-glass"
+    },
+    {
+     "item": "dichroic-glass"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2100,
+    "year": 2100,
+    "style": "solar",
+    "WallH": 3,
+    "RoofH": 3.2,
+    "Grass": 2.2,
+    "width": 17,
+    "depth": 19,
+    "Floors": 3,
+    "form": "round",
+    "profile": "domed-skylight",
+    "skin": "clear-glass",
+    "finish": "dichroic-glass"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "wave-house",
+   "name": "Wave house",
+   "kind": "thing",
+   "says": "A home of 2100: soft footprint, wave roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "solar-style"
+    },
+    {
+     "item": "soft-footprint"
+    },
+    {
+     "item": "wave-roof"
+    },
+    {
+     "item": "dichroic-glass"
+    },
+    {
+     "item": "pearl-titanium"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2100,
+    "year": 2100,
+    "style": "solar",
+    "WallH": 3,
+    "RoofH": 2.5,
+    "Grass": 2.2,
+    "width": 22,
+    "depth": 16,
+    "form": "soft-rectangle",
+    "profile": "wave-canopy",
+    "skin": "dichroic-glass",
+    "finish": "pearl-titanium"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "sky-garden",
+   "name": "Sky garden",
+   "kind": "thing",
+   "says": "A home of 2100: oval footprint, terrace roof.",
+   "from": "table",
+   "see": "One of sixteen homes: a variant of the home, with numbers of its own.",
+   "made": [
+    {
+     "item": "home"
+    },
+    {
+     "item": "solar-style"
+    },
+    {
+     "item": "oval-footprint"
+    },
+    {
+     "item": "terrace-roof"
+    },
+    {
+     "item": "clear-glass"
+    },
+    {
+     "item": "sage-ceramic"
+    }
+   ],
+   "of": "home",
+   "set": {
+    "built": 2100,
+    "year": 2100,
+    "style": "solar",
+    "WallH": 3,
+    "RoofH": 2.1,
+    "Grass": 2.2,
+    "width": 18,
+    "depth": 16,
+    "Floors": 4,
+    "form": "oval",
+    "profile": "planted-terrace",
+    "skin": "clear-glass",
+    "finish": "sage-ceramic"
+   },
+   "code": {
+    "type": "Group",
+    "is": "A variant: the home with numbers of its own",
+    "object": "buildHome",
+    "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
    "id": "gablecrown",
    "name": "Gablecrown",
    "was": "game",

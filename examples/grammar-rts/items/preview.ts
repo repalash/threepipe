@@ -7,6 +7,7 @@ import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
 import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rocksOf, treeOf} from './general.js'
+import {homeOf, homePiece, ofHomes} from './homes.js'
 import {grammarEngine, layout, type PlotLike} from './plot.js'
 import {GROVE, type House, timberBuilding, townPart} from './town.js'
 
@@ -80,7 +81,7 @@ const shared = (it: Object3D) => { const o = new Object3D(); o.userData.shares =
 /** the ones made here, of the scene's own parts */
 /** the general things (general.ts), by their own numbers or those of a variant */
 const GENERAL: Record<string, (t: Table, id: string) => Object3D | Promise<Object3D>> = {
-    'timber-building': async(t, id) => shared(await timberBuilding(t, id as House)), 'bush': bushOf, 'tree': treeOf, 'rock-pile': rocksOf, 'paving': pavingOf, 'flag': flagOf, 'plot': plotOf,
+    'timber-building': async(t, id) => shared(await timberBuilding(t, id as House)), 'bush': bushOf, 'tree': treeOf, 'rock-pile': rocksOf, 'paving': pavingOf, 'flag': flagOf, 'plot': plotOf, 'home': homeOf,
     'rail-fence': async(t, id) => fenceOf(t, id, (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial),
 }
 /** the table, but for a few numbers */
@@ -168,6 +169,7 @@ export async function preview(i: Item, t: Table): Promise<Shown> {
         const ball = new Mesh(new IcosahedronGeometry(0.7, 6).translate(-1, 0.72, 0), single('White', {kind: KIND.plaster, clean: '#f3e6cc'})), post = new Mesh(new CylinderGeometry(0.12, 0.12, 2.4, 20).translate(1, 1.2, 0), PLAIN())
         return {object: group(ball, post), far: 14, note: 'A ball and a post to see it by'}
     }
+    if (ofHomes(i.id)) { const p = await homePiece(t, i.id); if (p.material) { const o = swatch(p.material); o.userData.asMade = true; return {object: o, far: 10} } return {object: p.object, far: 12} }
     const own = await MADE[i.id]?.(t)
     const general = own ? undefined : GENERAL[i.of ?? i.id]
     if (general) return {object: await general(t, i.id), far: 12}

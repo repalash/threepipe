@@ -1,3 +1,4 @@
+import {HOME_NAMES} from './home-names.js'
 import {Box3, Matrix4, type Mesh, type Object3D, Vector3} from 'threepipe'
 
 // What is named in the picture of an item, and where: each of its parts that can be seen, and nothing that is no part of it
@@ -15,6 +16,7 @@ const n = (id: string, x: number, y: number, z: number, on?: RegExp): Named => (
 const m = (id: string, x: number, y: number, z: number): Named => ({id, at: [x, y, z], metres: true})
 
 export const NAMES: Record<string, Named[]> = {
+    ...HOME_NAMES,
     // the general things, and the variants made of them
     'timber-building': [n('building-chimney', 0.85, 0.9, 0.55, /brick/), n('building-roof', 0.6, 0.75, 0.3, /thatch|slate/), n('building-wall', 0.97, 0.35, 0.6, /lime/), n('building-window', 0.3, 0.4, 0.05, /Glass/), n('building-door', 0.5, 0.15, 0.05, /paint/), n('building-base', 0.95, 0.02, 0.05, /stone/), n('building-tower', 0.5, 1, 0.5, /tower/)],
     'cottage': [n('timber-building', 0.6, 0.85, 0.3)], 'town-hall': [n('timber-building', 0.6, 0.75, 0.3)],
@@ -83,8 +85,10 @@ export function placeNames(id: string, o: Object3D, box: Box3, ground?: (x: numb
             }
         }
         o.traverse(x => {
-            const c = x as Mesh & {isBatchedMesh?: boolean, isInstancedMesh?: boolean, /* (r168 has no public way to a piece's range) */ _drawInfo: {active: boolean, geometryIndex: number}[], _drawRanges: {start: number, count: number}[], getMatrixAt(i: number, m: Matrix4): void}
-            if (!c.isMesh || c.isInstancedMesh || !c.visible || !on!.test((c.material as any).name + ' ' + c.name)) return
+            const c = x as Mesh & {count: number, isBatchedMesh?: boolean, isInstancedMesh?: boolean, /* (r168 has no public way to a piece's range) */ _drawInfo: {active: boolean, geometryIndex: number}[], _drawRanges: {start: number, count: number}[], getMatrixAt(i: number, m: Matrix4): void}
+            if (!c.isMesh || !c.visible || !on!.test((c.material as any).name + ' ' + c.name)) return
+            // (many of one shape: the nearest of them, by its middle)
+            if (c.isInstancedMesh) { for (let i = 0; i < c.count; i++) { c.getMatrixAt(i, mat4); const d = v.setFromMatrixPosition(mat4).applyMatrix4(c.matrixWorld).distanceToSquared(want); if (d < near) { near = d; best.copy(v) } } return }
             if (c.isBatchedMesh) {
                 for (let i = 0; i < c._drawInfo.length; i++) { if (!c._drawInfo[i].active) continue; const r = c._drawRanges[c._drawInfo[i].geometryIndex]; c.getMatrixAt(i, mat4); look(c, mat4.premultiply(c.matrixWorld), r.start, r.count) }
             } else { const all = c.geometry.index?.count ?? c.geometry.attributes.position.count, r = c.geometry.drawRange; look(c, c.matrixWorld, r.start, Math.min(all, r.count)) }

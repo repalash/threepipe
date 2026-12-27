@@ -1,9 +1,11 @@
 import {BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, type ICamera, Matrix4, Mesh, MeshBasicMaterial, Object3D, PhysicalMaterial, PlaneGeometry, type ThreeViewer, Vector3} from 'threepipe'
 import type {Box3} from 'threepipe'
+import * as threepipe from 'threepipe'
+import {HOME_GRIPS, homeAnchor, type HomeGrip, homeLike, homeSide, homesNow} from './homes.js'
 import {seenBox} from './names.js'
 import type {Piece} from './plot.js'
 import {pull} from './pull.js'
-import {svg as drawn} from './scales.js'
+import {svg as drawn, SWATCHES} from './scales.js'
 import type {Item, Setting, Table} from './table.js'
 
 // Changing a thing by dragging it: round grips that sit on the thing itself, each for one of its numbers. Ported from the
@@ -13,7 +15,7 @@ import type {Item, Setting, Table} from './table.js'
 
 type P3 = [number, number, number]
 /** what the grips go by: half sizes and heights in the thing's own metres */
-interface Size {w: number, h: number, d: number, x: number, z: number}
+interface Size {w: number, h: number, d: number, x: number, z: number, /** its middle's height (none: half of h) */ y?: number}
 interface Spec {
     /** whose number: the item, and the number's name */
     of: string, key: string
@@ -24,6 +26,11 @@ interface Spec {
     axis?: 0 | 1 | 2
     /** pulled up, not sideways */
     up?: boolean
+    /** dots of the screen for a step of it, and of the second */
+    dots?: number
+    dots2?: number
+    /** not there while this is so */
+    off?: () => boolean
     icon: keyof typeof ICONS
     /** where it is, were its number `v` */
     at: (v: number, sx: number, sz: number) => P3
@@ -38,11 +45,14 @@ interface Drag {g: Grip, x: number, y: number, dir: [number, number], key?: stri
 const LAND = '#126bc0', SIDE = '#11725f', UP = '#b4501b', MANY = '#853e1c', DARK = '#143e32', SUN = '#ffdc8d'
 const ICONS = {
     arrow: 'M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5', many: 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5', leaf: 'M12 21v-9m0 5C4 17 3 13 3 8c6 0 9 3 9 8m0-4C12 5 16 3 21 3c0 5-2 9-9 9', chip: '',
+    bays: 'M3 5h18v14H3zM9 5v14m6-14v14', chair: 'M6 12V5q0-2 2-2h8q2 0 2 2v7M4 20v-6q0-2 2-2h12q2 0 2 2v6M4 16h16',
     sun: 'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0',
 }
 /** the height of the stone foot of a house (the building kit's) */
 const FOOT = 0.55
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+/** the numbers that change its shape: blocks show them */
+const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'front', 'path', 'fence', 'flag', 'green', 'beds', 'work', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
 /** the general item it is or is a variant of */
 export const sort = (i: Item) => i.set ? i.of! : i.kind === 'general' || i.id === 'sun-light' ? i.id : ''
 
@@ -69,6 +79,15 @@ function gripsOf(t: Table, i: Item, box: () => Box3, house: () => Piece | undefi
     }
     switch (sort(i)) {
     case 'timber-building': return building(i.id, () => [0, 0])
+    case 'home': {
+        const h = homesNow()
+        if (!h) return []
+        const plan = (key?: string, v = 0) => h.resolve(key ? {...homeLike(t, of), [key]: v} : homeLike(t, of)), open = () => t.choice(of, 'view') === 'cutaway'
+        const color: Partial<Record<HomeGrip, string>> = {width: LAND, depth: LAND, Span: SIDE, Aspect: SIDE, WallH: UP, RoofH: UP, Eave: UP, Floors: MANY, Bays: '#1d463a'}, axis: Partial<Record<HomeGrip, 0 | 1 | 2>> = {width: 0, Span: 0, depth: 2, Aspect: 2, Eave: 2, WallH: 1, RoofH: 1}
+        const second: Partial<Record<HomeGrip, [string, number]>> = {skin: ['form', 26], finish: ['profile', 23], Grass: ['garden', 22]}, dots: Partial<Record<HomeGrip, number>> = {Floors: 32, Bays: 12, skin: 14, finish: 14, Grass: 15, furniture: 22}
+        return HOME_GRIPS.map(key => ({of, key, second: second[key]?.[0], dots2: second[key]?.[1], dots: dots[key], color: color[key] ?? DARK, axis: axis[key], up: key === 'Floors', icon: key === 'Floors' ? 'many' : key === 'Bays' ? 'bays' : key === 'skin' || key === 'finish' ? 'chip' : key === 'Grass' ? 'leaf' : key === 'furniture' ? 'chair' : 'arrow',
+            at: (v, sx, sz) => homeAnchor(key, plan(key, v), sx, sz), size: () => homeSide(key, plan()), off: () => open() ? ['RoofH', 'Eave', 'Floors', 'finish'].includes(key) : key === 'furniture'}))
+    }
     case 'plot': {
         const size = (): Size => ({w: n('wide'), h: 0.92, d: n('deep'), x: 0, z: 0}), at = () => { const h = house(); return [h?.x ?? 0, h?.z ?? 0] as [number, number] }
         return [
@@ -172,15 +191,15 @@ export class Handles {
     get shown() { return !!this._blocks }
     /** blocks stand in for the thing: it need not be built while it is pulled */
     get plain() { return !!this._drag && this._heavy }
-    private get _heavy() { const s = this._item ? sort(this._item) : ''; return s === 'timber-building' || s === 'plot' }
-    static has(i: Item) { return ['timber-building', 'plot', 'bush', 'tree', 'rock-pile', 'paving', 'rail-fence', 'flag', 'sun-light'].includes(sort(i)) }
+    private get _heavy() { const s = this._item ? sort(this._item) : ''; return s === 'timber-building' || s === 'plot' || s === 'home' }
+    static has(i: Item) { return ['timber-building', 'plot', 'bush', 'tree', 'rock-pile', 'paving', 'rail-fence', 'flag', 'sun-light', 'home'].includes(sort(i)) }
 
-    /** On this thing, as it stands (null: none). Called again whenever it was built anew */
-    show(item: Item | null, target?: Object3D | null) {
+    /** On this thing, as it stands (null: none). Called again whenever it was built anew. `grips`: with them, or only its blocks */
+    show(item: Item | null, target?: Object3D | null, grips = true) {
         const on = !!item && !!target && Handles.has(item)
         if (this._drag && (!on || item.id !== this._item?.id)) this._end(false)
         this._clear()
-        this._layer.hidden = !on
+        this._layer.hidden = !on || !grips
         this.root.visible = on
         this._item = on ? item : null
         this._target = on ? target! : null
@@ -208,7 +227,7 @@ export class Handles {
         const t = this._table, i = this._item!
         this._grips = gripsOf(t, i, () => this._box!, () => this._hands.pieces(i.id).find(p => p.name === 'House')).map(spec => {
             const el = document.createElement('div'), s = this._set(spec.of, spec.key), g: Grip = {spec, el, sx: 1, sz: 1, x: 0, y: 0, point: [0, 0, 0], dir: [1, 0], angle: 0}
-            el.className = 'grip' + (spec.icon === 'chip' ? ' surface' : spec.icon === 'many' ? ' many' : spec.color === LAND ? ' land' : spec.icon === 'sun' ? ' sun' : '')
+            el.className = 'grip' + (spec.icon === 'chip' ? ' surface' : spec.icon === 'many' || spec.icon === 'bays' ? ' many' : spec.color === LAND ? ' land' : spec.icon === 'sun' ? ' sun' : '')
             el.dataset.grip = `${spec.of}.${spec.key}`
             el.style.setProperty('--ink3', spec.color)
             el.tabIndex = 0
@@ -216,7 +235,7 @@ export class Handles {
             el.setAttribute('aria-label', (spec.of === i.id ? '' : t.get(spec.of).name + ': ') + s.label + (spec.second ? ' and ' + this._set(spec.of, spec.second).label : ''))
             el.setAttribute('aria-valuemin', String(s.options ? 0 : s.min))
             el.setAttribute('aria-valuemax', String(s.options ? s.options.length - 1 : s.max))
-            el.innerHTML = spec.icon === 'chip' ? '<i></i>' : drawn(ICONS[spec.icon]) + (spec.icon === 'many' ? '<b></b>' : '')
+            el.innerHTML = spec.icon === 'chip' ? '<i></i>' : drawn(ICONS[spec.icon]) + (spec.icon === 'many' || spec.icon === 'bays' ? '<b></b>' : '')
             if (spec.axis !== undefined) {
                 g.pad = document.createElementNS('http://www.w3.org/2000/svg', 'polygon')
                 g.pad.setAttribute('fill', spec.color)
@@ -256,9 +275,9 @@ export class Handles {
         const eye = this._camera.position.clone().applyMatrix4(this._to.copy(this.root.matrix).invert()), {left, right, top, bottom} = this._hands.frame(), small = right - left < 470 || bottom - top < 360, gap = small ? 34 : 41, used: Grip[] = []
         for (const g of this._grips) {
             // (no room for them all on a small picture: what is no measure stays a scale only)
-            const off = small && g.spec.icon === 'chip' && this._drag?.g !== g
+            const off = this._drag?.g !== g && (small && g.spec.icon === 'chip' || !!g.spec.off?.())
             g.el.hidden = off
-            if (off) continue
+            if (off) { if (g.pad) g.pad.style.display = 'none'; continue }
             if (this._drag?.g !== g) { g.sx = eye.x < 0 ? -1 : 1; g.sz = eye.z < 0 ? -1 : 1 }
             const point = g.point = g.spec.corner ? [right - gap, top + gap * 1.1, 0] as P3 : this._screen(this._at(g)), a = clamp(point[0], left + gap * 0.6, right - gap * 0.6), b = clamp(point[1], top + gap * 0.6, bottom - gap * 0.6)
             let x = a, y = b
@@ -286,7 +305,7 @@ export class Handles {
 
     /** the side a grip pulls: its middle and its two lengths */
     private _face(g: Grip) {
-        const s = g.spec.size(), axis = g.spec.axis!, m: P3 = [s.x, s.h / 2, s.z]
+        const s = g.spec.size(), axis = g.spec.axis!, m: P3 = [s.x, s.y ?? s.h / 2, s.z]
         m[axis] = this._at(g)[axis]
         return {axis, m, a: axis === 0 ? s.d : s.w, b: axis === 1 ? s.d : s.h}
     }
@@ -336,8 +355,8 @@ export class Handles {
         for (const {spec: {of, key, icon}, el} of this._grips) {
             el.setAttribute('aria-valuenow', String(this._value(of, key)))
             el.setAttribute('aria-valuetext', this._text(of, key))
-            if (icon === 'many') el.querySelector('b')!.textContent = String(this._value(of, key))
-            if (icon === 'chip') el.style.setProperty('--chip', key === 'plan' ? this._table.choice(of, 'plan') === 'hall' ? '#7d84a0' : '#e9c878' : ['#f3e6cc', '#d8c6a4', '#b29a7c', '#8a7a6c'][this._value(of, key)] ?? '#f3e6cc')
+            if (icon === 'many' || icon === 'bays') el.querySelector('b')!.textContent = String(this._value(of, key) || 'A')
+            if (icon === 'chip') el.style.setProperty('--chip', key === 'skin' || key === 'finish' ? SWATCHES[this._table.choice(of, key)] : key === 'plan' ? this._table.choice(of, 'plan') === 'hall' ? '#7d84a0' : '#e9c878' : ['#f3e6cc', '#d8c6a4', '#b29a7c', '#8a7a6c'][this._value(of, key)] ?? '#f3e6cc')
         }
     }
 
@@ -382,7 +401,7 @@ export class Handles {
         }
         const gain = e.shiftKey ? 0.16 : 1, s = this._set(of, d.key)
         if (d.scale) d.next = d.scale((dx * d.dir[0] - dy * d.dir[1]) * gain)
-        else { const steps = s.options ? 1 / 44 : up ? 1 / 30 : (s.max - s.min) / 170; d.next = this._snap(of, d.key, (d.key === key ? d.from : d.second) + (up || d.key === second ? dy : dx) * gain * steps) }
+        else { const own = d.key === key ? d.g.spec.dots : d.g.spec.dots2, steps = own ? (s.options ? 1 : s.step) / own : s.options ? 1 / 44 : up ? 1 / 30 : (s.max - s.min) / 170; d.next = this._snap(of, d.key, (d.key === key ? d.from : d.second) + (up || d.key === second ? dy : dx) * gain * steps) }
     }
     private _paint(d: Drag) {
         if (!d.key || d.value === d.next) return
@@ -412,7 +431,12 @@ export class Handles {
     private _plainly() {
         const i = this._item!, t = this._table
         this._empty()
-        this._blocks = sort(i) === 'plot' ? plotBlocks(t, i.id, this._hands.pieces(i.id)) : houseBlocks(t, i.id)
+        if (sort(i) === 'home') {
+            const live = this._live ??= homesNow()?.liveBlocks(threepipe)
+            if (!live) return
+            live.update(homeLike(t, i.id))
+            this._blocks = live.mesh
+        } else this._blocks = sort(i) === 'plot' ? plotBlocks(t, i.id, this._hands.pieces(i.id)) : houseBlocks(t, i.id)
         this.root.add(this._blocks)
         if (this._target) this._target.visible = false
         this._viewer.renderManager.resetShadows()
@@ -423,6 +447,9 @@ export class Handles {
         this._blocks?.removeFromParent()
         this._blocks = null
     }
+    /** A scale of it is pulled: blocks now, if its shape changes with that number. False: nothing to see of it in them */
+    follow(key: string): boolean { if (!this._item || !this._heavy || !SHAPES.has(key)) return false; this._plainly(); this._say(); this._project(true); return true }
+    private _live?: ReturnType<NonNullable<ReturnType<typeof homesNow>>['liveBlocks']>
     private _clear() {
         if (!this._blocks) return
         this._empty()

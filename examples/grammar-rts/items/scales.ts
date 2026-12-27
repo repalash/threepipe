@@ -96,11 +96,15 @@ export function scale(o: ScaleOf): Scale {
 
 /** what a choice looks like, by its name: all of a scale's have one, or it has dots */
 export const GLYPHS: Record<string, string> = {
+    // (footprints and roofs: the editor's own)
+    'original-plan': 'M3 21V10l9-7 9 7v11z', 'oval': 'M12 5a10 7 0 1 0 .01 0', 'octagonal': 'M8 3h8l5 5v8l-5 5H8l-5-5V8z', 'garden-pavilion': 'M2 5h20v14H2z', 'soft-rectangle': 'M8 5h8a6 6 0 0 1 6 6v2a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6v-2a6 6 0 0 1 6-6z', 'original-roof': 'M2 16l10-9 10 9M5 14v6h14v-6', 'hip-or-cone': 'M2 17l7-9h6l7 9z', 'domed-skylight': 'M2 17a10 10 0 0 1 20 0zM12 7v10', 'mansard': 'M2 18l4-10 6-2 6 2 4 10z', 'planted-terrace': 'M2 13h20v4H2zm6 0V8m0 3-3-3m3 3 3-4', 'barrel-vault': 'M2 17v-3q10-14 20 0v3z', 'wave-canopy': 'M2 15q5-12 10-5t10 0v7H2z', 'spire': 'M3 19l9-16 9 16z',
     'round': 'M12 3a9 9 0 1 0 .01 0', 'tall': 'M12 2a6 10 0 1 0 .01 0', 'long': 'M12 6a10 6 0 1 0 .01 0', 'bean': 'M4 13C3 7 9 5 12 8s9 0 9 6-7 7-10 4-6 1-7-5z', 'odd': 'M5 8c3-6 6-1 9-3s8 3 6 7 1 8-5 8-5-3-8-2-5-6-2-10z',
     'square': 'M4 4h16v16H4z', 'smooth': 'M2 17c8 0 12-10 20-10', 'bank': 'M2 17h6l8-10h6', 'step': 'M2 17h10V7h10',
     'house': 'M4 20v-9l8-7 8 7v9zM10 20v-5h4v5', 'hall': 'M2 20v-9l5-5h10l5 5v9zM10 6V3h4v3M10 20v-5h4v5', 'line': 'M2 9h20M2 14h20M5 6v13M12 6v13M19 6v13', 'plot': 'M4 5h16v15H4zM4 11h16m-8-6v15',
     'cottage': 'M4 20v-9l8-7 8 7v9zM10 20v-5h4v5', 'town-hall': 'M2 20v-9l5-5h10l5 5v9zM10 6V3h4v3M10 20v-5h4v5',
 }
+/** a finish as a swatch */
+export const SWATCHES: Record<string, string> = {'era-palette': 'linear-gradient(130deg,#e9cc89 33%,#9e5942 33% 66%,#688777 66%)', 'wheat-thatch': '#d3a456', 'fired-clay': '#ba5633', 'blue-slate': '#4d5b70', 'oiled-cedar': '#915636', 'red-copper': 'linear-gradient(110deg,#87422a,#fab882,#a44b28)', 'aged-verdigris': '#609c91', 'brushed-zinc': 'linear-gradient(115deg,#7f8b90,#e5eaed,#889195)', 'blackened-steel': '#303333', 'clear-glass': 'linear-gradient(130deg,#61859a,#d8fbff,#62909e)', 'sage-ceramic': '#98ab8b', 'pearl-titanium': 'linear-gradient(115deg,#e4e9ef,#fff8ea,#aca7a9)', 'dichroic-glass': 'linear-gradient(115deg,#64d9cd,#f3c7ee,#7985cf)', 'honey-limestone': '#d0b795', 'warm-brick': '#9e4936', 'lime-plaster': '#efe1cc'}
 /** the headings of a thing's numbers */
 export const HEADS: Record<string, string> = {
     'Architecture': 'M3 20v-9l9-8 9 8v9h-7v-6h-4v6Z', 'Lot': 'M4 5h16v15H4zM4 11h16m-8-6v15', 'Materials': 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5', 'Living': 'M12 22V10m0 6C2 16 2 8 3 5c5 1 9 3 9 8m0-3C12 5 16 3 21 2c1 7-2 11-9 11',

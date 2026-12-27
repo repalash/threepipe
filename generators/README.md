@@ -52,6 +52,7 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 
 | Grammars | |
 | --- | --- |
+| `model-home` | a home in its garden, 1100 to 2500: four styles, five more footprints, seven more roof shapes, fifteen finishes, furnished rooms, what the years add; sixteen presets (Wave house, Mansard residence, …), and `show` for a part or one piece alone |
 | `model-grammar-cottage` | a first-age cottage in its yard: a timber frame on a stone plinth, a plank door, shuttered windows, a thatched roof, a sooty stone chimney; a fence, a woodpile, barrels, a well, grass, a tree and a shrub; of generated pieces and catalog materials, weathered; Wear, Grass |
 | `model-grammar-house` | a family of first-age houses: the seed picks the plan (rectangle, outshut, L, T, side annex), the storeys (1, 1½ with dormers, 2, jettied), the roof (gable, hip, half-hip, saltbox; thatch, old thatch, shingles, turf), the walls (timber frame with lime, ochre, rose or blue plaster or brick, stone, logs; braces, studs, crosses), the door, porch and chimneys, the windows and the yard; Wealth, Culture (Lowland, Northern, Southern presets) |
 | `model-grammar-ruins` | a ruined temple compound: broken walls, a colonnade, a well or an apse, rubble; Fresh or Ancient |

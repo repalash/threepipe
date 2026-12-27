@@ -1,3 +1,4 @@
+import {AS_MADE} from './homes.js'
 import {
     BoxGeometry, BufferGeometry, Color, DataUtils, DirectionalLight, DoubleSide, Float32BufferAttribute, HalfFloatType, HemisphereLight, type IMaterial, LinearFilter, type MaterialExtension, Mesh, Object3D,
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
@@ -129,7 +130,9 @@ export class Alone {
         // the object is not taken out of the page's scene: only drawn from here too
         this._scene.children = [this._sun, this._sky, o]
         this._scene.environment = this._viewer.scene.environment as Texture | null
-        this._scene.environmentIntensity = 0.12
+        const own = !!o.userData.asMade, light = [this._sun.intensity, this._sky.intensity]
+        this._scene.environmentIntensity = own ? AS_MADE.around : 0.12
+        if (own) { this._sun.intensity = AS_MADE.strength; this._sky.intensity = 0.0001 }
         const gl = this._viewer.renderManager.webglRenderer, was = {target: gl.getRenderTarget(), auto: gl.autoClear, shadows: gl.shadowMap.autoUpdate, need: gl.shadowMap.needsUpdate, colour: gl.getClearColor(new Color()), alpha: gl.getClearAlpha()}, seen = o.visible
         o.visible = true
         gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false
@@ -147,6 +150,7 @@ export class Alone {
             gl.shadowMap.autoUpdate = was.shadows
             gl.shadowMap.needsUpdate = was.need
             this._scene.children = []
+            ;[this._sun.intensity, this._sky.intensity] = light
         }
         const raw = this._raw, out = this._image.data, px = new Float32Array(3), half = DataUtils.fromHalfFloat
         for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {

@@ -42,6 +42,13 @@ describe('homes', () => {
         expect(ids({...preset(2100), form: 5, profile: 6})).toContain('Wave')
         expect(resolve({...preset(1500), year: 2100}).changes).toEqual(['Brick addition', 'Sash inserts', 'Electric service', 'Modern plumbing', 'Paved access', 'Solar retrofit', 'Secondary glazing', 'Rainwater storage'])
     })
+    test('what shares an image with others stays within its own part of it', async() => {
+        for (const show of ['sofa', 'kitchen', 'bed', 'low-table']) for (const m of meshes(await buildHome(tp, preset(2100), show))) {
+            if (!['joinery', 'linen', 'lampwood', 'cushion', 'throw', 'velvet'].includes(m.name)) continue
+            const uv = m.geometry.attributes.uv.array as Float32Array
+            expect([Math.min(...uv) >= -1e-6, Math.max(...uv) <= 1 + 1e-6], show + ' ' + m.name).toEqual([true, true])
+        }
+    })
     test('plain blocks at once, and as large', () => {
         const live = liveBlocks(tp)
         for (const [y, k] of names) expect(live.update(home(y, k))).toBeGreaterThan(20)

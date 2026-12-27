@@ -9,11 +9,12 @@ import {icon} from '../ui/icons.js'
 import {Game} from './game.js'
 import {Blend} from './blend.js'
 import {Handles} from './handles.js'
+import {AS_MADE, idleNow, release, rulesOf} from './homes.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
 import {layoutNow, PLOT_GRAMMAR} from './plot.js'
 import {pulling} from './pull.js'
 import {represent} from './represent.js'
-import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, TOOLS} from './scales.js'
+import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from './scales.js'
 import {LOOK, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
@@ -62,7 +63,8 @@ async function init() {
             cam.updateProjectionMatrix()
             field.look(target, d)
             if (orbit.on) itemLight()
-            else if (inGame) { if (!game.has('sun-light')) made.sun.intensity = 0; if (!game.has('sky-light')) made.sky.intensity = 0 }
+            else viewer.scene.environmentIntensity = 0.12
+            if (!orbit.on && inGame) { if (!game.has('sun-light')) made.sun.intensity = 0; if (!game.has('sky-light')) made.sky.intensity = 0 }
         }
         const now = performance.now(), tick = orbit.on ? alone.object?.userData.tick as ((t: number) => void) | undefined : undefined
         if (tick) tick(now / 1000)
@@ -117,7 +119,8 @@ async function init() {
         if (v === own.get(key)) delete tried[key]; else tried[key] = v
         for (const o of scales.get(key) ?? []) o.sync()
         idle()
-        follow(key.split('.')[0])
+        // (while it is pulled blocks follow, where there are any)
+        if (!pulling() || handles.plain || key.split('.')[0] !== at.id || !handles.follow(key.split('.')[1])) follow(key.split('.')[0])
         if (key === 'camera-view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true)
         kept()
     }
@@ -168,7 +171,7 @@ async function init() {
         const can = Handles.has(at) && !paperOn && (orbit.on || inGame && !!game.one(at.id, spotted))
         el('handles').hidden = !can
         el('handles').setAttribute('aria-pressed', String(grips()))
-        handles.show(can && grips() ? at : null, orbit.on ? alone.object : inGame ? game.one(at.id, spotted) : null)
+        handles.show(can ? at : null, orbit.on ? alone.object : inGame ? game.one(at.id, spotted) : null, grips())
     }
     /** what is on show in place of a picture: the steps of a rule, a panel by itself */
     const paper = () => {
@@ -191,6 +194,10 @@ async function init() {
     /** the light on an item alone: all of it sharp; a light shows what it does by itself */
     function itemLight() {
         made.dof.enabled = false
+        // (the homes of the library in the light they were made in)
+        const asMade = !!alone.object?.userData.asMade
+        viewer.scene.environmentIntensity = asMade ? AS_MADE.around : 0.12
+        if (asMade) { made.sky.intensity = 0; made.sun.color.set(AS_MADE.sun); made.sun.intensity = AS_MADE.strength }
         if (at.id === 'sun-light') made.sky.intensity = 0
         if (at.id === 'sky-light') made.sun.intensity = 0
         // a wide one (all of the land): the sun far enough off to be over all of it
@@ -244,7 +251,7 @@ async function init() {
             const f = alone.frame, {left, right, top, bottom} = free(), h = Math.max(1, canvas.clientHeight), again = was && seen === at.id && !refit, half = Math.tan((cam.fov ?? 20) * Math.PI / 360), part = Math.max(0.2, Math.min((bottom - top) / h, (right - left) / h))
             orbit.shift = (top + bottom - h) / (2 * h)
             // (still during a pull: bigger looks bigger; it fits when that is let go)
-            if (!again || !orbit.touched && !pulling()) orbit.frame(f.middle, f.reach / Math.sin(Math.atan(half * part)) * (named.length ? 1.2 : 1.04), again ? undefined : f.turn, again ? undefined : f.tilt, again || refit)
+            if (!again || !orbit.touched && !pulling()) orbit.frame(f.middle, f.reach / Math.sin(Math.atan(half * part)) * (named.length ? 1.2 : 1.04), again ? undefined : f.turn, again ? undefined : at.settings?.view && table.choice(at.id, 'view') === 'cutaway' ? 1.12 : f.tilt, again || refit)
             refit = false
             orbit.apply()
             // (the shade in corners by the thing's own size: a blade of grass is ten centimetres)
@@ -445,7 +452,7 @@ async function init() {
         if (me !== turn) return
         const p = await preview(at, table).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
-        if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
+        if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22; if (shown !== p.object) release(shown) }
         shown = p.object
         if (shown) {
             shown.traverse(o => { if ((o as any).isMesh) o.castShadow = o.receiveShadow = true })
@@ -570,6 +577,8 @@ async function init() {
     el('next').onclick = () => step(1)
     addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, select, input')) return; if (e.key === '[') step(-1); if (e.key === ']') step(1) })
 
+    /** the first few by name, how many more */
+    const some = (l: Item[]) => l.length > 7 ? `${l.slice(0, 5).map(i => i.name).join(', ')} and ${l.length - 5} more` : l.map(i => i.name).join(', ')
     function panel() {
         const n = marks(at), users = table.usedIn(at.id)
         el('name').textContent = at.name
@@ -578,7 +587,7 @@ async function init() {
         for (const b of el('stages').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.stage === stage(at)))
         const w = waits(at)
         for (const b of el('stages').children) (b as HTMLButtonElement).disabled = !!w.length && !['scratch', stage(at)].includes((b as HTMLElement).dataset.stage!)
-        el('waits').textContent = said || (w.length ? marked(at) === 'scratch' ? `Waits for its parts to leave scratch: ${w.map(i => i.name).join(', ')}.` : `It is in the game, as you moved it out. New in it, not seen by you yet: ${w.map(i => i.name).join(', ')}.` : '')
+        el('waits').textContent = said || (w.length ? marked(at) === 'scratch' ? `Waits for its parts to leave scratch: ${some(w)}.` : `It is in the game, as you moved it out. New in it, not seen by you yet: ${some(w)}.` : '')
         el('waits').hidden = !el('waits').textContent
         said = ''
         el('type').replaceChildren(make('span', 'tag', at.code?.type ?? 'Not made yet'), ...at.code?.object && at.code.object !== at.code.type ? [make('code', '', at.code.object)] : [])
@@ -586,15 +595,15 @@ async function init() {
         el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
         // a general thing and its variants
         const kinds = table.variants(at.id), of = at.of ? table.get(at.of) : null
-        el('kin').replaceChildren(...kinds.length ? [make('h2', '', 'Its variants, used in the game'), make('div', 'chips', ...kinds.map(v => chip(v))), make('p', '', at.settings ? 'Each has a name and numbers of its own. The sliders here change only this picture.' : 'Each is this, and more.')] : of ? [make('h2', '', 'A variant of'), make('div', 'chips', chip(of)), make('p', '', at.set ? `It is the general ${of.name.toLowerCase()} with the numbers below. They change this variant only.` : `It is a ${of.name.toLowerCase()}, with more.`)] : [])
+        el('kin').replaceChildren(...kinds.length ? [make('h2', '', at.id === 'home' ? 'Its variants' : 'Its variants, used in the game'), make('div', 'chips', ...kinds.map(v => chip(v))), make('p', '', at.settings ? 'Each has a name and numbers of its own. The sliders here change only this picture.' : 'Each is this, and more.')] : of ? [make('h2', '', 'A variant of'), make('div', 'chips', chip(of)), make('p', '', at.set ? `It is the general ${of.name.toLowerCase()} with the numbers below. They change this variant only.` : `It is a ${of.name.toLowerCase()}, with more.`)] : [])
         // (what has left scratch and has a place stands in the world: said on both pages)
         const standing = game.standing
         if (at.id === 'world' && standing.length) el('made').append(make('h2', '', 'Standing in it now'), make('div', 'chips', ...standing.map(([id, many]) => chip(table.get(id), many > 1 ? many : undefined))), make('p', '', 'You moved these out of scratch, so each is in the world at its place. Move one back and it is gone.'))
         const used = [...users, ...standing.some(([id]) => id === at.id) ? [table.get('world')] : []]
         el('used').replaceChildren(...used.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...used.map(u => chip(u)))] : [])
         // what it is in the code
-        const c = at.code, file = c && make('a', '', c.file.startsWith('https:') ? 'building.js, in the kit' : c.file) as HTMLAnchorElement | undefined
-        if (file) Object.assign(file, {href: c!.file.startsWith('https:') ? c!.file : 'https://github.com/repalash/threepipe/blob/feat/grammar-rts/examples/grammar-rts/' + c!.file, target: '_blank', rel: 'noopener'})
+        const c = at.code, file = c && make('a', '', c.file.startsWith('https:') ? 'building.js, in the kit' : c.file.replace('../../', '')) as HTMLAnchorElement | undefined
+        if (file) Object.assign(file, {href: c!.file.startsWith('https:') ? c!.file : new URL(c!.file, 'https://github.com/repalash/threepipe/blob/feat/grammar-rts/examples/grammar-rts/').href, target: '_blank', rel: 'noopener'})
         const entry = {...at, settings: at.settings && Object.fromEntries(Object.entries(at.settings).map(([k, s]) => [k, s.value]))}
         el('code').replaceChildren(make('h2', '', 'In the code'),
             make('p', '', c ? c.is + '.' : 'Not made yet.', ...c?.object ? [' Its class: ', make('code', '', c.object), '.'] : []), ...file ? [make('p', '', 'Made in ', file)] : [],
@@ -609,7 +618,8 @@ async function init() {
         const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
         placesOf()
         el('steps').replaceChildren(...at.steps ? [make('h2', '', 'Its steps'), steps(at)] : [])
-        el('rules').replaceChildren(...(at.of ?? at.id) === 'plot' ? [make('details', '', make('summary', '', 'Its grammar: the rules that lay it out'), make('pre', '', PLOT_GRAMMAR.trim()))] : [])
+        const grammar = (at.of ?? at.id) === 'plot' ? PLOT_GRAMMAR : at.kind === 'style' || (at.of ?? at.id) === 'home' ? rulesOf(table, at.id) : null
+        el('rules').replaceChildren(...grammar ? [make('details', '', make('summary', '', 'Its grammar: the rules that lay it out'), make('pre', '', grammar.trim()))] : [])
         represented()
         el('partly').replaceChildren(...parts.length ? [make('details', '', make('summary', '', `Settings of its parts (${parts.length})`), make('p', '', 'A change here changes the part everywhere it is used.'),
             ...parts.map(p => make('section', '', make('h3', '', p.name), ...Object.entries(p.settings!).map(([k, s]) => row(p.id + '.' + k, s)))))] : [])
@@ -635,7 +645,13 @@ async function init() {
     /** what is seen in the game only is off in the item's own picture */
     const gameOnly = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('.show[data-key$=".sight"]')) b.disabled = !inGame; idle() }
     /** a setting that does nothing (another is 0, it is for the game, or the item is not built from the table): off for as long */
-    const idle = () => { for (const [key, list] of scales) { const s = setting(key)!, [id] = key.split('.'); for (const o of list) o.off(table.get(id).from !== 'table' || 'with' in s && !!s.with && table.number(id, s.with) === 0 || s.in === 'game' && !inGame) } }
+    const idle = () => {
+        for (const [key, list] of scales) {
+            const s = setting(key)!, [id, k] = key.split('.'), i = table.get(id)
+            const why = s.unless && table.choice(id, s.unless.key) === s.unless.is ? s.unless.why : (i.of ?? id) === 'home' ? idleNow(table, id, k) : null
+            for (const o of list) { o.off(!!why || i.from !== 'table' || 'with' in s && !!s.with && table.number(id, s.with) === 0 || s.in === 'game' && !inGame); o.root.title = why ?? '' }
+        }
+    }
     /** one setting: a scale, or for a colour its swatch */
     function row(key: string, s: Setting): HTMLElement {
         const name = s.label + (s.in === 'game' ? ' (seen in the game)' : ''), more = 'options' in s && s.options.length < 2 ? [] : showing(key, s.label)
@@ -649,13 +665,14 @@ async function init() {
             scales.set(key, [...scales.get(key) ?? [], {root, id: key, sync: say, off: () => { /* its own */ }}])
             return more.length ? make('div', 'with', root, ...more) : root
         }
-        const stops: Stop[] | undefined = 'options' in s ? s.options.map(o => ({value: o, label: o[0].toUpperCase() + o.slice(1).replace(/-/g, ' '), icon: s.options.every(v => GLYPHS[v]) ? GLYPHS[o] : undefined})) : undefined, unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
+        const stops: Stop[] | undefined = 'options' in s ? s.options.map(o => ({value: o, label: o[0].toUpperCase() + o.slice(1).replace(/-/g, ' '), icon: s.options.every(v => GLYPHS[v]) ? GLYPHS[o] : undefined, color: s.options.every(v => SWATCHES[v]) ? SWATCHES[o] : undefined})) : undefined, unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
         const o = scale({
             id: key, label: name, stops, ...'min' in s ? {min: s.min, max: s.max, step: s.step} : {min: 0, max: 0, step: 1},
             value: () => stops ? stops.findIndex(p => p.value === s.value) : s.value as number,
-            text: () => stops ? stops.find(p => p.value === s.value)?.label ?? '' : 'min' in s && s.min === 0 && s.max === 1 && !unit ? Math.round(s.value * 100) + '%' : `${+(s.value as number).toFixed(3)}${unit}`,
+            text: () => stops ? stops.find(p => p.value === s.value)?.label ?? '' : s.value === 0 && s.none ? s.none : 'min' in s && s.min === 0 && s.max === 1 && !unit ? Math.round(s.value * 100) + '%' : `${+(s.value as number).toFixed(3)}${unit}`,
             begin, set: v => put(key, stops ? stops[v].value : v),
-            end: changed => { ended(); if (changed) { if (orbit.on && madeBy(at.id)) { clearTimeout(building); void show(true) } else if (orbit.on) itself(); settle() } },
+            // (a cutaway is looked into from above)
+            end: changed => { ended(); if (changed && key.endsWith('.view')) refit = true; if (changed) { if (orbit.on && madeBy(at.id)) { clearTimeout(building); void show(true) } else if (orbit.on) itself(); settle() } },
         })
         scales.set(key, [...scales.get(key) ?? [], o])
         return more.length ? make('div', 'with', o.root, ...more) : o.root
@@ -699,7 +716,7 @@ async function init() {
         if (box.hidden) { box.replaceChildren(); return }
         let to = k
         const o = scale({id: 'timeline', label: 'Variants', kind: 'home', stops: all.map(i => ({value: i.id, label: i.name})), min: 0, max: 0, step: 1, value: () => to, text: () => all[to].name, begin: () => { /* */ }, set: v => { to = v; el('design').textContent = all[v].name; el('era').textContent = `${v + 1} / ${all.length}` }, end: changed => { if (changed) go(all[to]) }})
-        box.replaceChildren(o.root, make('div', 'epochs', ...all.map((i, j) => make('span', j === k ? 'current' : '', i.name))))
+        box.replaceChildren(o.root, make('div', 'epochs', ...(all.length > 8 ? [] : all).map((i, j) => make('span', j === k ? 'current' : '', i.name))))
     }
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set('item:' + at.id, {text: text.value})

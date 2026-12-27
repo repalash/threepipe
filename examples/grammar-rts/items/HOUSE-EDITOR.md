@@ -26,18 +26,21 @@ Done in this order; a line is ticked when it was looked at on a GPU and has a te
 - [x] the look: paper cards, ink and pine, Georgia headings, in the panel, the grid and on a phone
 
 ## 3. The library: what the editor can make, each an item
-The generator runs on our own grammar engine (`generators/src/lib/grammar`), not on its bundled copy.
-- [ ] *Home* (general): the whole generator with its 25 numbers and choices
-- [ ] 16 homes, variants of it: Timber cottage, Reed roundhouse, Octagonal watch lodge, Clay hall; Victorian villa, Copper conservatory, Mansard residence, Queen Anne turret; Suburban house, Zinc barrel house, Terrace bungalow, Terracotta pavilion; Solar house, Glass rotunda, Wave house, Sky garden
-- [ ] 6 footprints: original plan, round, oval, octagonal, garden pavilion, soft rectangle
-- [ ] 8 roof shapes: original, hip or cone, domed skylight, mansard, planted terrace, barrel vault, wave canopy, spire
-- [ ] 4 styles, each with its grammar: timber cottage, Victorian villa, suburban house, solar house
-- [ ] 15 materials: wheat thatch, fired clay, blue slate, oiled cedar, copper, verdigris, brushed zinc, blackened steel, clear glass, sage ceramic, pearl titanium, dichroic glass, honey limestone, warm brick, lime plaster
-- [ ] garden pieces: woven fence, pond, fountain, garden lamp, parasol, grill, woodshed, window box, lantern
-- [ ] room pieces: chair, table, sofa, low table, bed, shelves, pendant lamp, kitchen island, potted plant
-- [ ] regions (England, Scotland, Wales) and house types (detached, lodge, country house) are choices of *Home*, no items
-- [ ] later changes with age (brick addition 1820, wiring 1920, plumbing and paving 1960, solar 2040) are numbers of *Home*: built, viewed
+The generator is `generators/src/home` (`generators/dist/model-home.js` loads it anywhere), on our own grammar engine and not on its
+bundled copy. Compared with the original mesh by mesh for 21 homes: the same, but for the raggedness of the thatch of the timber
+cottage. One fault of the original is mended: cushions and boards showed a strip of the picture beside theirs.
+- [x] *Home* (general): the whole generator with its 25 numbers and choices
+- [x] 16 homes, variants of it: Timber cottage, Reed roundhouse, Octagonal watch lodge, Clay hall; Victorian villa, Copper conservatory, Mansard residence, Queen Anne turret; Suburban house, Zinc barrel house, Terrace bungalow, Terracotta pavilion; Solar house, Glass rotunda, Wave house, Sky garden
+- [x] 5 footprints (the original plan is the style's own): round, oval, octagonal, garden pavilion, soft rectangle
+- [x] 7 roof shapes (the original roof is the style's own): hip or cone, domed skylight, mansard, planted terrace, barrel vault, wave canopy, spire
+- [x] 4 styles, each with its grammar: timber cottage, Victorian villa, suburban house, solar house
+- [x] 15 materials: wheat thatch, fired clay, blue slate, oiled cedar, copper, verdigris, brushed zinc, blackened steel, clear glass, sage ceramic, pearl titanium, dichroic glass, honey limestone, warm brick, lime plaster
+- [x] 22 materials of the builders': wood, cloth, metal, stone, water
+- [x] garden pieces: woven fence, pond, fountain, garden lamp, parasol, grill, woodshed, window box, lantern
+- [x] room pieces: chair, table, sofa, low table, bed, shelves, pendant lamp, kitchen island, potted plant
+- [x] regions (England, Scotland, Wales) and house types (detached, lodge, country house) are choices of *Home*, no items
+- [x] later changes with age (brick addition 1820, wiring 1920, plumbing and paving 1960, solar 2040) are numbers of *Home*: built, viewed
 
 ## Open, for Palash
-- The game's look is bright and painted, these materials are closer to photographs. Items show them as they were made.
+- The game's look is bright and painted (LOOK.md), these materials are closer to photographs. Items show them as they were made, in the light they were made in.
 - *Timber building* (the building kit) and *Home* both make a timber cottage: which one the game's cottage is made with.
