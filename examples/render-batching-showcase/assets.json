@@ -1,0 +1,2110 @@
+{
+  "boulder_01": {
+    "url": "https://files.threepipe.org/a/967591a82cac8db2/",
+    "from": "boulder_01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/boulder_01",
+    "triangles": 66122,
+    "levels": [
+      66122,
+      21702,
+      7110,
+      2200
+    ]
+  },
+  "cannon_01": {
+    "url": "https://files.threepipe.org/a/2233afed4e29e8a7/",
+    "from": "cannon_01",
+    "authors": [
+      "Yann Kervran",
+      "James Ray Cock"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cannon_01",
+    "triangles": 41444,
+    "levels": [
+      41444,
+      13812,
+      4584,
+      1520
+    ]
+  },
+  "cheiridopsis_succulent_a": {
+    "url": "https://files.threepipe.org/a/1d8a06faa1325737/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 1567,
+    "levels": [
+      1567,
+      522,
+      173,
+      57
+    ]
+  },
+  "cheiridopsis_succulent_b": {
+    "url": "https://files.threepipe.org/a/25ea46a6ca933056/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 2566,
+    "levels": [
+      2566,
+      854,
+      283,
+      93
+    ]
+  },
+  "cheiridopsis_succulent_c": {
+    "url": "https://files.threepipe.org/a/bcf80e89997fb553/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 3936,
+    "levels": [
+      3936,
+      1311,
+      437,
+      145
+    ]
+  },
+  "cheiridopsis_succulent_d": {
+    "url": "https://files.threepipe.org/a/7d8ae38e1cd2e05c/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 8470,
+    "levels": [
+      8470,
+      2822,
+      939,
+      311
+    ]
+  },
+  "cheiridopsis_succulent_e": {
+    "url": "https://files.threepipe.org/a/25047ad3ab3b90f0/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 10458,
+    "levels": [
+      10458,
+      3591,
+      1318,
+      483
+    ]
+  },
+  "cheiridopsis_succulent_f": {
+    "url": "https://files.threepipe.org/a/25a328322a33cec4/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 10128,
+    "levels": [
+      10128,
+      3413,
+      1174,
+      358
+    ]
+  },
+  "cheiridopsis_succulent_g": {
+    "url": "https://files.threepipe.org/a/8dde3103eed613f0/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 12620,
+    "levels": [
+      12620,
+      4210,
+      1368,
+      431
+    ]
+  },
+  "cheiridopsis_succulent_h": {
+    "url": "https://files.threepipe.org/a/b4d54184e05aeb48/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 16216,
+    "levels": [
+      16216,
+      5436,
+      1846,
+      581
+    ]
+  },
+  "cheiridopsis_succulent_i": {
+    "url": "https://files.threepipe.org/a/313826c0a7b28155/",
+    "from": "cheiridopsis_succulent",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/cheiridopsis_succulent",
+    "triangles": 16477,
+    "levels": [
+      16477,
+      5524,
+      1925,
+      608
+    ]
+  },
+  "coast_land_rocks_02": {
+    "url": "https://files.threepipe.org/a/a6e561c35d9f4680/",
+    "from": "coast_land_rocks_02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_land_rocks_02",
+    "triangles": 1291146,
+    "levels": [
+      599982,
+      119988,
+      23993,
+      5000
+    ]
+  },
+  "coast_land_rocks_03": {
+    "url": "https://files.threepipe.org/a/39ca6eec5abccf72/",
+    "from": "coast_land_rocks_03",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_land_rocks_03",
+    "triangles": 1096655,
+    "levels": [
+      599999,
+      119999,
+      24000,
+      4996
+    ]
+  },
+  "coast_land_rocks_04": {
+    "url": "https://files.threepipe.org/a/a9b9dfab0960a25c/",
+    "from": "coast_land_rocks_04",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_land_rocks_04",
+    "triangles": 1086668,
+    "levels": [
+      600000,
+      119999,
+      24000,
+      4998
+    ]
+  },
+  "coast_line_01": {
+    "url": "https://files.threepipe.org/a/4313e0ce1839078c/",
+    "from": "coast_line_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_line_01",
+    "triangles": 539491,
+    "levels": [
+      539491,
+      119987,
+      23984,
+      4989
+    ]
+  },
+  "coast_line_02": {
+    "url": "https://files.threepipe.org/a/b678bbadf41c229a/",
+    "from": "coast_line_02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_line_02",
+    "triangles": 756940,
+    "levels": [
+      599999,
+      119989,
+      24000,
+      5000
+    ]
+  },
+  "coast_rocks_01": {
+    "url": "https://files.threepipe.org/a/6387d1dd0bda156f/",
+    "from": "coast_rocks_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_rocks_01",
+    "triangles": 679936,
+    "levels": [
+      599999,
+      119968,
+      23995,
+      5000
+    ]
+  },
+  "coast_rocks_02": {
+    "url": "https://files.threepipe.org/a/8be235e2aed1d103/",
+    "from": "coast_rocks_02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_rocks_02",
+    "triangles": 1260423,
+    "levels": [
+      600000,
+      119948,
+      23983,
+      4993
+    ]
+  },
+  "coast_rocks_03": {
+    "url": "https://files.threepipe.org/a/7775926c4ab83775/",
+    "from": "coast_rocks_03",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_rocks_03",
+    "triangles": 813464,
+    "levels": [
+      600000,
+      119983,
+      23996,
+      4998
+    ]
+  },
+  "coast_rocks_05": {
+    "url": "https://files.threepipe.org/a/bc59c6de0b792c49/",
+    "from": "coast_rocks_05",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coast_rocks_05",
+    "triangles": 771724,
+    "levels": [
+      599997,
+      119997,
+      23989,
+      4993
+    ]
+  },
+  "coastal_cliff_01": {
+    "url": "https://files.threepipe.org/a/56233b9c6ae1e7f5/",
+    "from": "coastal_cliff_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coastal_cliff_01",
+    "triangles": 461824,
+    "levels": [
+      461824,
+      119999,
+      23994,
+      4998
+    ]
+  },
+  "coastal_cliff_02": {
+    "url": "https://files.threepipe.org/a/169364f5a48b5fae/",
+    "from": "coastal_cliff_02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coastal_cliff_02",
+    "triangles": 943284,
+    "levels": [
+      599998,
+      119991,
+      23995,
+      4997
+    ]
+  },
+  "coastal_cliff_04": {
+    "url": "https://files.threepipe.org/a/d35cf230b1120cfb/",
+    "from": "coastal_cliff_04",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/coastal_cliff_04",
+    "triangles": 1537926,
+    "levels": [
+      599993,
+      119978,
+      23994,
+      4997
+    ]
+  },
+  "dead_tree_trunk": {
+    "url": "https://files.threepipe.org/a/59d1344c283adf7e/",
+    "from": "dead_tree_trunk",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/dead_tree_trunk",
+    "triangles": 101802,
+    "levels": [
+      101802,
+      33934,
+      11304,
+      3768
+    ]
+  },
+  "dead_tree_trunk_02": {
+    "url": "https://files.threepipe.org/a/36e7ab2d97ec8428/",
+    "from": "dead_tree_trunk_02",
+    "authors": [
+      "Jenelle van Heerden",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "triangles": 83128,
+    "levels": [
+      83128,
+      27704,
+      9224,
+      3068
+    ]
+  },
+  "didelta_spinosa_large": {
+    "url": "https://files.threepipe.org/a/2b80e5cb27dc886e/",
+    "from": "didelta_spinosa",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/didelta_spinosa",
+    "triangles": 234552,
+    "levels": [
+      234552,
+      77995,
+      23487,
+      4885
+    ]
+  },
+  "didelta_spinosa_medium": {
+    "url": "https://files.threepipe.org/a/12a27c1832882296/",
+    "from": "didelta_spinosa",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/didelta_spinosa",
+    "triangles": 143747,
+    "levels": [
+      143747,
+      47835,
+      15721,
+      4921
+    ]
+  },
+  "didelta_spinosa_small": {
+    "url": "https://files.threepipe.org/a/007bc2810b4d4f5a/",
+    "from": "didelta_spinosa",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/didelta_spinosa",
+    "triangles": 38888,
+    "levels": [
+      38888,
+      12946,
+      4281,
+      1393
+    ]
+  },
+  "dry_branches_medium_01": {
+    "url": "https://files.threepipe.org/a/618164252dbdd946/",
+    "from": "dry_branches_medium_01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/dry_branches_medium_01",
+    "triangles": 16803,
+    "levels": [
+      16803,
+      5599,
+      2089,
+      665
+    ]
+  },
+  "dutch_ship_large_01": {
+    "url": "https://files.threepipe.org/a/a924d039145e69c4/",
+    "from": "dutch_ship_large_01",
+    "authors": [
+      "James Ray Cock",
+      "Rico Cilliers",
+      "Nicol\u00f2 Zubbini"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/dutch_ship_large_01",
+    "triangles": 110616,
+    "levels": [
+      110616,
+      36815,
+      12108,
+      3909
+    ]
+  },
+  "dutch_ship_large_02": {
+    "url": "https://files.threepipe.org/a/bfe7130ca6f0d8d4/",
+    "from": "dutch_ship_large_02",
+    "authors": [
+      "James Ray Cock",
+      "Rico Cilliers",
+      "Nicol\u00f2 Zubbini"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/dutch_ship_large_02",
+    "triangles": 96506,
+    "levels": [
+      96506,
+      32121,
+      10544,
+      3334
+    ]
+  },
+  "dutch_ship_medium": {
+    "url": "https://files.threepipe.org/a/f56c1b7c34a057ea/",
+    "from": "dutch_ship_medium",
+    "authors": [
+      "James Ray Cock",
+      "Rico Cilliers",
+      "Nicol\u00f2 Zubbini"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/dutch_ship_medium",
+    "triangles": 69162,
+    "levels": [
+      69162,
+      22956,
+      7515,
+      2276
+    ]
+  },
+  "fern_02": {
+    "url": "https://files.threepipe.org/a/03bbfd269b84c89d/",
+    "from": "fern_02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fern_02",
+    "triangles": 6232,
+    "levels": [
+      6232,
+      2074,
+      689,
+      263
+    ]
+  },
+  "fir_sapling": {
+    "url": "https://files.threepipe.org/a/6973bd4037d24e77/",
+    "from": "fir_sapling",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling",
+    "triangles": 433021,
+    "levels": [
+      433021,
+      119986,
+      24066,
+      5301
+    ]
+  },
+  "fir_sapling_a": {
+    "url": "https://files.threepipe.org/a/075fb2d40dc4bb50/",
+    "from": "fir_sapling",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling",
+    "triangles": 157402,
+    "levels": [
+      157402,
+      52434,
+      17291,
+      4759
+    ]
+  },
+  "fir_sapling_b": {
+    "url": "https://files.threepipe.org/a/b4d6768219e789f3/",
+    "from": "fir_sapling",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling",
+    "triangles": 150876,
+    "levels": [
+      150876,
+      50215,
+      16558,
+      4779
+    ]
+  },
+  "fir_sapling_c": {
+    "url": "https://files.threepipe.org/a/729f792afdd2df9d/",
+    "from": "fir_sapling",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling",
+    "triangles": 124743,
+    "levels": [
+      124743,
+      41512,
+      13673,
+      4358
+    ]
+  },
+  "fir_sapling_medium_a": {
+    "url": "https://files.threepipe.org/a/d2ceb68c744301be/",
+    "from": "fir_sapling_medium",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling_medium",
+    "triangles": 685046,
+    "levels": [
+      598574,
+      118293,
+      22807,
+      5143
+    ]
+  },
+  "fir_sapling_medium_b": {
+    "url": "https://files.threepipe.org/a/96decb3772373126/",
+    "from": "fir_sapling_medium",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling_medium",
+    "triangles": 420822,
+    "levels": [
+      420822,
+      120118,
+      24783,
+      5253
+    ]
+  },
+  "fir_sapling_medium_c": {
+    "url": "https://files.threepipe.org/a/9cf58708d08e7248/",
+    "from": "fir_sapling_medium",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_sapling_medium",
+    "triangles": 427645,
+    "levels": [
+      427645,
+      120170,
+      24164,
+      5274
+    ]
+  },
+  "fir_tree_01_a": {
+    "url": "https://files.threepipe.org/a/ec37a678076a8cbb/",
+    "from": "fir_tree_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_tree_01",
+    "triangles": 4176819,
+    "levels": [
+      599710,
+      119557,
+      23903,
+      5053
+    ]
+  },
+  "fir_tree_01_b": {
+    "url": "https://files.threepipe.org/a/f3e5bfcd6674c2b9/",
+    "from": "fir_tree_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_tree_01",
+    "triangles": 2300624,
+    "levels": [
+      600440,
+      120283,
+      24403,
+      5032
+    ]
+  },
+  "fir_tree_01_c": {
+    "url": "https://files.threepipe.org/a/5532beec1e4a6af5/",
+    "from": "fir_tree_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fir_tree_01",
+    "triangles": 505494,
+    "levels": [
+      505494,
+      123168,
+      24700,
+      5480
+    ]
+  },
+  "grass_bermuda_01": {
+    "url": "https://files.threepipe.org/a/892342bed5496471/",
+    "from": "grass_bermuda_01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_bermuda_01",
+    "triangles": 941,
+    "levels": [
+      941,
+      308,
+      94,
+      20
+    ]
+  },
+  "grass_medium_01_large_a": {
+    "url": "https://files.threepipe.org/a/97804c3040c77596/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 6422,
+    "levels": [
+      6422,
+      2138,
+      702,
+      244
+    ]
+  },
+  "grass_medium_01_large_b": {
+    "url": "https://files.threepipe.org/a/95cbd1c44deb749c/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 4626,
+    "levels": [
+      4626,
+      1542,
+      514,
+      171
+    ]
+  },
+  "grass_medium_01_large_c": {
+    "url": "https://files.threepipe.org/a/560e785e2c25405c/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 5945,
+    "levels": [
+      5945,
+      1972,
+      674,
+      254
+    ]
+  },
+  "grass_medium_01_mid_a": {
+    "url": "https://files.threepipe.org/a/e4ce282007cfcfce/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 2287,
+    "levels": [
+      2287,
+      762,
+      254,
+      84
+    ]
+  },
+  "grass_medium_01_mid_b": {
+    "url": "https://files.threepipe.org/a/4975f5624200434f/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 1257,
+    "levels": [
+      1257,
+      419,
+      139,
+      46
+    ]
+  },
+  "grass_medium_01_mid_c": {
+    "url": "https://files.threepipe.org/a/8f894c8fb9d8feba/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 1466,
+    "levels": [
+      1466,
+      488,
+      162,
+      54
+    ]
+  },
+  "grass_medium_01_small_a": {
+    "url": "https://files.threepipe.org/a/4fb075dda8d0bfe7/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 833,
+    "levels": [
+      833,
+      277,
+      92,
+      30
+    ]
+  },
+  "grass_medium_01_small_b": {
+    "url": "https://files.threepipe.org/a/012d9334a4476826/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 653,
+    "levels": [
+      653,
+      217,
+      72,
+      24
+    ]
+  },
+  "grass_medium_01_tall_a": {
+    "url": "https://files.threepipe.org/a/bec285e8008bdcac/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 290,
+    "levels": [
+      290,
+      96,
+      32,
+      10
+    ]
+  },
+  "grass_medium_01_tall_b": {
+    "url": "https://files.threepipe.org/a/596d93e3b2a3e9ea/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 310,
+    "levels": [
+      310,
+      103,
+      34,
+      11
+    ]
+  },
+  "grass_medium_01_tall_c": {
+    "url": "https://files.threepipe.org/a/f8bb65030828229e/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 340,
+    "levels": [
+      340,
+      113,
+      37,
+      12
+    ]
+  },
+  "grass_medium_01_tiny_a": {
+    "url": "https://files.threepipe.org/a/d2cc24a94153acab/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 79,
+    "levels": [
+      79,
+      26,
+      8,
+      2
+    ]
+  },
+  "grass_medium_01_tiny_b": {
+    "url": "https://files.threepipe.org/a/439971e0daacd422/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 28,
+    "levels": [
+      28,
+      9,
+      3,
+      1
+    ]
+  },
+  "grass_medium_01_tiny_c": {
+    "url": "https://files.threepipe.org/a/5eebc2a9ca63a53e/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 40,
+    "levels": [
+      40,
+      13,
+      4,
+      1
+    ]
+  },
+  "grass_medium_01_tiny_d": {
+    "url": "https://files.threepipe.org/a/05235e63b15e99dc/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 32,
+    "levels": [
+      32,
+      10,
+      3,
+      1
+    ]
+  },
+  "grass_medium_01_tiny_e": {
+    "url": "https://files.threepipe.org/a/76a9f33ab4cc1d1d/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 62,
+    "levels": [
+      62,
+      20,
+      6,
+      2
+    ]
+  },
+  "grass_medium_01_tiny_f": {
+    "url": "https://files.threepipe.org/a/c0cc2601ca6ab373/",
+    "from": "grass_medium_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "triangles": 60,
+    "levels": [
+      60,
+      20,
+      6,
+      2
+    ]
+  },
+  "grass_medium_02": {
+    "url": "https://files.threepipe.org/a/11dcf5a482d54c77/",
+    "from": "grass_medium_02",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_medium_02",
+    "triangles": 7842,
+    "levels": [
+      7842,
+      2612,
+      868,
+      286
+    ]
+  },
+  "leipoldtia_schultzei_Large": {
+    "url": "https://files.threepipe.org/a/638817552b34c3d1/",
+    "from": "leipoldtia_schultzei",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/leipoldtia_schultzei",
+    "triangles": 228992,
+    "levels": [
+      228992,
+      76258,
+      23948,
+      4832
+    ]
+  },
+  "leipoldtia_schultzei_Medium": {
+    "url": "https://files.threepipe.org/a/f18cde40ff3d144d/",
+    "from": "leipoldtia_schultzei",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/leipoldtia_schultzei",
+    "triangles": 102592,
+    "levels": [
+      102592,
+      34175,
+      11389,
+      3738
+    ]
+  },
+  "leipoldtia_schultzei_Small": {
+    "url": "https://files.threepipe.org/a/865a4f752f961b8e/",
+    "from": "leipoldtia_schultzei",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/leipoldtia_schultzei",
+    "triangles": 53920,
+    "levels": [
+      53920,
+      17906,
+      5964,
+      1916
+    ]
+  },
+  "modular_fort_01": {
+    "url": "https://files.threepipe.org/a/3f1634c65712247a/",
+    "from": "modular_fort_01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/modular_fort_01",
+    "triangles": 28218,
+    "levels": [
+      28218,
+      9533,
+      3077,
+      1318
+    ]
+  },
+  "modular_wooden_pier": {
+    "url": "https://files.threepipe.org/a/de222f4f7b5e7d3a/",
+    "from": "modular_wooden_pier",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/modular_wooden_pier",
+    "triangles": 84780,
+    "levels": [
+      84780,
+      28252,
+      9395,
+      3058
+    ]
+  },
+  "moss_01_a": {
+    "url": "https://files.threepipe.org/a/2ac2e228565e43f9/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 24,
+    "levels": [
+      24,
+      8,
+      2,
+      0
+    ]
+  },
+  "moss_01_b": {
+    "url": "https://files.threepipe.org/a/501465b5c731c4a7/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 16,
+    "levels": [
+      16,
+      5,
+      1,
+      0
+    ]
+  },
+  "moss_01_c": {
+    "url": "https://files.threepipe.org/a/efcd397437be9d7c/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 24,
+    "levels": [
+      24,
+      8,
+      2,
+      0
+    ]
+  },
+  "moss_01_d": {
+    "url": "https://files.threepipe.org/a/e873d7da9d3cd919/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 16,
+    "levels": [
+      16,
+      5,
+      1,
+      0
+    ]
+  },
+  "moss_01_e": {
+    "url": "https://files.threepipe.org/a/17c75e4971af8bd3/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 20,
+    "levels": [
+      20,
+      5,
+      1,
+      0
+    ]
+  },
+  "moss_01_f": {
+    "url": "https://files.threepipe.org/a/7214988d7ee29777/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 20,
+    "levels": [
+      20,
+      6,
+      2,
+      0
+    ]
+  },
+  "moss_01_g": {
+    "url": "https://files.threepipe.org/a/189adbf7eea3ac68/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 16,
+    "levels": [
+      16,
+      5,
+      1,
+      0
+    ]
+  },
+  "moss_01_h": {
+    "url": "https://files.threepipe.org/a/434aece8a3ba1487/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 6,
+    "levels": [
+      6,
+      2,
+      0,
+      0
+    ]
+  },
+  "moss_01_i": {
+    "url": "https://files.threepipe.org/a/42e4cc11b96606ac/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 6,
+    "levels": [
+      6,
+      2,
+      0,
+      0
+    ]
+  },
+  "moss_01_j": {
+    "url": "https://files.threepipe.org/a/99151bf54522c5f5/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 8,
+    "levels": [
+      8,
+      2,
+      0,
+      0
+    ]
+  },
+  "moss_01_tall_a": {
+    "url": "https://files.threepipe.org/a/d5ef64babaeb58d3/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 24,
+    "levels": [
+      24,
+      8,
+      2,
+      0
+    ]
+  },
+  "moss_01_tall_b": {
+    "url": "https://files.threepipe.org/a/2dd479e28e6999d9/",
+    "from": "moss_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/moss_01",
+    "triangles": 24,
+    "levels": [
+      24,
+      8,
+      2,
+      0
+    ]
+  },
+  "mountainside": {
+    "url": "https://files.threepipe.org/a/60638702c2765fb2/",
+    "from": "mountainside",
+    "authors": [
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/mountainside",
+    "triangles": 153472,
+    "levels": [
+      153472,
+      51157,
+      17051,
+      5000
+    ]
+  },
+  "namaqualand_boulder_02": {
+    "url": "https://files.threepipe.org/a/9e034c33914c3c10/",
+    "from": "namaqualand_boulder_02",
+    "authors": [
+      "Greg Zaal",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+    "triangles": 97964,
+    "levels": [
+      97964,
+      32646,
+      10879,
+      3625
+    ]
+  },
+  "namaqualand_boulder_03": {
+    "url": "https://files.threepipe.org/a/7dec7a0949f6dd4d/",
+    "from": "namaqualand_boulder_03",
+    "authors": [
+      "Jenelle van Heerden",
+      "Dario Barresi"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_03",
+    "triangles": 64826,
+    "levels": [
+      64826,
+      21608,
+      7202,
+      2400
+    ]
+  },
+  "namaqualand_boulder_04": {
+    "url": "https://files.threepipe.org/a/73c7e441228eb583/",
+    "from": "namaqualand_boulder_04",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_04",
+    "triangles": 59066,
+    "levels": [
+      59066,
+      19688,
+      6562,
+      2186
+    ]
+  },
+  "namaqualand_boulder_06": {
+    "url": "https://files.threepipe.org/a/2cdbb5df59065d5d/",
+    "from": "namaqualand_boulder_06",
+    "authors": [
+      "Greg Zaal",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_06",
+    "triangles": 109114,
+    "levels": [
+      109114,
+      36364,
+      12120,
+      4040
+    ]
+  },
+  "namaqualand_boulders_01": {
+    "url": "https://files.threepipe.org/a/fcd1d96d1c036561/",
+    "from": "namaqualand_boulders_01",
+    "authors": [
+      "Greg Zaal",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_boulders_01",
+    "triangles": 40850,
+    "levels": [
+      40850,
+      13616,
+      4536,
+      1510
+    ]
+  },
+  "namaqualand_cliff_01": {
+    "url": "https://files.threepipe.org/a/d6384a7dfab79903/",
+    "from": "namaqualand_cliff_01",
+    "authors": [
+      "Jenelle van Heerden",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_cliff_01",
+    "triangles": 94369,
+    "levels": [
+      94369,
+      31456,
+      10481,
+      3493
+    ]
+  },
+  "namaqualand_cliff_02": {
+    "url": "https://files.threepipe.org/a/857be9f4aee5599e/",
+    "from": "namaqualand_cliff_02",
+    "authors": [
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_cliff_02",
+    "triangles": 194080,
+    "levels": [
+      194080,
+      64683,
+      21557,
+      4999
+    ]
+  },
+  "namaqualand_rocks_01": {
+    "url": "https://files.threepipe.org/a/dc1087849d4c87de/",
+    "from": "namaqualand_rocks_01",
+    "authors": [
+      "Greg Zaal",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_rocks_01",
+    "triangles": 85716,
+    "levels": [
+      85716,
+      28566,
+      9518,
+      3170
+    ]
+  },
+  "namaqualand_stones_01": {
+    "url": "https://files.threepipe.org/a/cd497b599cdf9cc6/",
+    "from": "namaqualand_stones_01",
+    "authors": [
+      "Greg Zaal",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/namaqualand_stones_01",
+    "triangles": 70124,
+    "levels": [
+      70124,
+      23352,
+      7778,
+      2586
+    ]
+  },
+  "othonna_cerarioides": {
+    "url": "https://files.threepipe.org/a/b7f027d211fdcc95/",
+    "from": "othonna_cerarioides",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/othonna_cerarioides",
+    "triangles": 118149,
+    "levels": [
+      118149,
+      39664,
+      13002,
+      4152
+    ]
+  },
+  "pine_roots": {
+    "url": "https://files.threepipe.org/a/9883b538cbf7ae47/",
+    "from": "pine_roots",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_roots",
+    "triangles": 162693,
+    "levels": [
+      162693,
+      54219,
+      18040,
+      4996
+    ]
+  },
+  "pine_sapling_medium_a": {
+    "url": "https://files.threepipe.org/a/d1913dfe03c1e843/",
+    "from": "pine_sapling_medium",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_sapling_medium",
+    "triangles": 2662894,
+    "levels": [
+      601460,
+      120108,
+      23137,
+      4405
+    ]
+  },
+  "pine_sapling_medium_b": {
+    "url": "https://files.threepipe.org/a/0e81020c10949cd3/",
+    "from": "pine_sapling_medium",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_sapling_medium",
+    "triangles": 1872357,
+    "levels": [
+      599096,
+      118593,
+      23357,
+      4336
+    ]
+  },
+  "pine_sapling_medium_c": {
+    "url": "https://files.threepipe.org/a/8e16c2b724c0fd81/",
+    "from": "pine_sapling_medium",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_sapling_medium",
+    "triangles": 1502888,
+    "levels": [
+      600054,
+      122007,
+      23108,
+      4611
+    ]
+  },
+  "pine_sapling_small": {
+    "url": "https://files.threepipe.org/a/240762bc940cd3bf/",
+    "from": "pine_sapling_small",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_sapling_small",
+    "triangles": 398144,
+    "levels": [
+      398144,
+      126525,
+      27012,
+      4584
+    ]
+  },
+  "pine_tree_01_a": {
+    "url": "https://files.threepipe.org/a/d5646c2af4cd9543/",
+    "from": "pine_tree_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_tree_01",
+    "triangles": 6951524,
+    "levels": [
+      597418,
+      118165,
+      22063,
+      4500
+    ]
+  },
+  "pine_tree_01_b": {
+    "url": "https://files.threepipe.org/a/f59a160d12b883ee/",
+    "from": "pine_tree_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_tree_01",
+    "triangles": 4234432,
+    "levels": [
+      598014,
+      117466,
+      24133,
+      5316
+    ]
+  },
+  "pine_tree_01_c": {
+    "url": "https://files.threepipe.org/a/63667b826331a0f1/",
+    "from": "pine_tree_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/pine_tree_01",
+    "triangles": 5996296,
+    "levels": [
+      599909,
+      116713,
+      22307,
+      4437
+    ]
+  },
+  "quiver_tree_01": {
+    "url": "https://files.threepipe.org/a/7c4f145b884b0618/",
+    "from": "quiver_tree_01",
+    "authors": [
+      "James Ray Cock",
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/quiver_tree_01",
+    "triangles": 150124,
+    "levels": [
+      150124,
+      50038,
+      16669,
+      4996
+    ]
+  },
+  "quiver_tree_02": {
+    "url": "https://files.threepipe.org/a/11a85ed6d65a89e1/",
+    "from": "quiver_tree_02",
+    "authors": [
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/quiver_tree_02",
+    "triangles": 82074,
+    "levels": [
+      82074,
+      27349,
+      9113,
+      3036
+    ]
+  },
+  "rock_07": {
+    "url": "https://files.threepipe.org/a/e7c67bd8618c1063/",
+    "from": "rock_07",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_07",
+    "triangles": 14844,
+    "levels": [
+      14844,
+      4948,
+      1642,
+      546
+    ]
+  },
+  "rock_09": {
+    "url": "https://files.threepipe.org/a/d0e4d9e41aaa468a/",
+    "from": "rock_09",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_09",
+    "triangles": 12416,
+    "levels": [
+      12416,
+      4138,
+      1376,
+      458
+    ]
+  },
+  "rock_face_01": {
+    "url": "https://files.threepipe.org/a/64ff85caab540c35/",
+    "from": "rock_face_01",
+    "authors": [
+      "Dario Barresi"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_face_01",
+    "triangles": 20174,
+    "levels": [
+      20174,
+      6723,
+      2241,
+      746
+    ]
+  },
+  "rock_face_02": {
+    "url": "https://files.threepipe.org/a/4b815e35c0aa7c6e/",
+    "from": "rock_face_02",
+    "authors": [
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_face_02",
+    "triangles": 29566,
+    "levels": [
+      29566,
+      9855,
+      3282,
+      1093
+    ]
+  },
+  "rock_moss_set_01": {
+    "url": "https://files.threepipe.org/a/ff92c20174344db4/",
+    "from": "rock_moss_set_01",
+    "authors": [
+      "Kless Gyzen"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_moss_set_01",
+    "triangles": 63127,
+    "levels": [
+      63127,
+      21032,
+      7002,
+      2328
+    ]
+  },
+  "rock_moss_set_02": {
+    "url": "https://files.threepipe.org/a/d65a321c65f875ee/",
+    "from": "rock_moss_set_02",
+    "authors": [
+      "Kless Gyzen"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_moss_set_02",
+    "triangles": 57647,
+    "levels": [
+      57647,
+      19208,
+      6394,
+      2120
+    ]
+  },
+  "root_cluster_01": {
+    "url": "https://files.threepipe.org/a/10e7cd44963e4e85/",
+    "from": "root_cluster_01",
+    "authors": [
+      "Jenelle van Heerden",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/root_cluster_01",
+    "triangles": 225261,
+    "levels": [
+      225261,
+      75075,
+      23951,
+      4990
+    ]
+  },
+  "root_cluster_02": {
+    "url": "https://files.threepipe.org/a/d48a3db4af751833/",
+    "from": "root_cluster_02",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/root_cluster_02",
+    "triangles": 339641,
+    "levels": [
+      339641,
+      113204,
+      23964,
+      4990
+    ]
+  },
+  "sand_rocks_small_01": {
+    "url": "https://files.threepipe.org/a/0a76bf1f6c25220d/",
+    "from": "sand_rocks_small_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/sand_rocks_small_01",
+    "triangles": 739469,
+    "levels": [
+      599999,
+      119992,
+      23992,
+      4999
+    ]
+  },
+  "searsia_burchellii_large": {
+    "url": "https://files.threepipe.org/a/90e1eae7bdce0b51/",
+    "from": "searsia_burchellii",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_burchellii",
+    "triangles": 361558,
+    "levels": [
+      361558,
+      120453,
+      24018,
+      5019
+    ]
+  },
+  "searsia_burchellii_medium": {
+    "url": "https://files.threepipe.org/a/929dc98b6074e30b/",
+    "from": "searsia_burchellii",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_burchellii",
+    "triangles": 210262,
+    "levels": [
+      210262,
+      70440,
+      23549,
+      5203
+    ]
+  },
+  "searsia_burchellii_small": {
+    "url": "https://files.threepipe.org/a/61eb47f89c895d5d/",
+    "from": "searsia_burchellii",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_burchellii",
+    "triangles": 44516,
+    "levels": [
+      44516,
+      14880,
+      5020,
+      1668
+    ]
+  },
+  "searsia_lucida_a": {
+    "url": "https://files.threepipe.org/a/664dd514988cc78b/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 113405,
+    "levels": [
+      113405,
+      37587,
+      12563,
+      4020
+    ]
+  },
+  "searsia_lucida_b": {
+    "url": "https://files.threepipe.org/a/893d3be5d7af1bdf/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 88629,
+    "levels": [
+      88629,
+      29212,
+      9375,
+      3108
+    ]
+  },
+  "searsia_lucida_c": {
+    "url": "https://files.threepipe.org/a/02600d096c0e13ba/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 77603,
+    "levels": [
+      77603,
+      25596,
+      8387,
+      2660
+    ]
+  },
+  "searsia_lucida_d": {
+    "url": "https://files.threepipe.org/a/09f95f7b4f6798d0/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 56320,
+    "levels": [
+      56320,
+      18698,
+      6406,
+      2275
+    ]
+  },
+  "searsia_lucida_e": {
+    "url": "https://files.threepipe.org/a/a6743cb7084c7798/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 27701,
+    "levels": [
+      27701,
+      9129,
+      2964,
+      966
+    ]
+  },
+  "searsia_lucida_f": {
+    "url": "https://files.threepipe.org/a/74ea4375abb0abe5/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 7232,
+    "levels": [
+      7232,
+      2399,
+      849,
+      353
+    ]
+  },
+  "searsia_lucida_g": {
+    "url": "https://files.threepipe.org/a/06a4854da9ea4bc4/",
+    "from": "searsia_lucida",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/searsia_lucida",
+    "triangles": 6302,
+    "levels": [
+      6302,
+      2065,
+      633,
+      180
+    ]
+  },
+  "ship_pinnace": {
+    "url": "https://files.threepipe.org/a/664f704c37cbd2af/",
+    "from": "ship_pinnace",
+    "authors": [
+      "James Ray Cock",
+      "Rico Cilliers",
+      "Nicol\u00f2 Zubbini",
+      "Yann Kervran"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/ship_pinnace",
+    "triangles": 168317,
+    "levels": [
+      168317,
+      56491,
+      18472,
+      4499
+    ]
+  },
+  "treasure_chest": {
+    "url": "https://files.threepipe.org/a/e075f79e41f2719d/",
+    "from": "treasure_chest",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/treasure_chest",
+    "triangles": 103330,
+    "levels": [
+      103330,
+      34438,
+      11470,
+      3787
+    ]
+  },
+  "tree_stump_01": {
+    "url": "https://files.threepipe.org/a/a2bfd2aeb30adea7/",
+    "from": "tree_stump_01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/tree_stump_01",
+    "triangles": 41046,
+    "levels": [
+      41046,
+      13682,
+      4555,
+      1517
+    ]
+  },
+  "tree_stump_02": {
+    "url": "https://files.threepipe.org/a/f94120b0f42dd8fe/",
+    "from": "tree_stump_02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/tree_stump_02",
+    "triangles": 62345,
+    "levels": [
+      62345,
+      20780,
+      6924,
+      2308
+    ]
+  },
+  "wild_rooibos_bush": {
+    "url": "https://files.threepipe.org/a/0c6cc14612ef046d/",
+    "from": "wild_rooibos_bush",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/wild_rooibos_bush",
+    "triangles": 27519,
+    "levels": [
+      27519,
+      9181,
+      3031,
+      1125
+    ]
+  },
+  "wooden_barrels_01": {
+    "url": "https://files.threepipe.org/a/456305bc48e3b268/",
+    "from": "wooden_barrels_01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/wooden_barrels_01",
+    "triangles": 33142,
+    "levels": [
+      33142,
+      11075,
+      4840,
+      1374
+    ]
+  },
+  "wooden_crate_01": {
+    "url": "https://files.threepipe.org/a/f151befde7733383/",
+    "from": "wooden_crate_01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/wooden_crate_01",
+    "triangles": 6576,
+    "levels": [
+      6576,
+      2190,
+      752,
+      266
+    ]
+  }
+}
