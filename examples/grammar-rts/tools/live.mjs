@@ -15,6 +15,7 @@ const checks = [
     ['game', {viewport: {width: 1280, height: 800}}, '?start=1&seed=7&size=128', () => window.__game?.ready],
     ['board', phone, 'board/', () => /not yet/.test(document.getElementById('info')?.textContent ?? '')],
     ['field', phone, 'field/', () => window.__field?.grass.triangles > 1000],
+    ['items', phone, 'items/?item=bench', () => window.__items?.shown === 'bench'],
     ['part', phone, 'examples/grammar-rts/review/index.html?piece=kit-house/hearth&part=/oak', () => document.querySelector('#rules li')],
 ]
 let bad = 0

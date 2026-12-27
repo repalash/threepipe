@@ -1,0 +1,99 @@
+import {Box3, CylinderGeometry, DoubleSide, type IMaterial, IcosahedronGeometry, Mesh, Object3D, PhysicalMaterial, Vector3} from 'threepipe'
+import {cottage, GARDEN, gardenPiece, sceneMaterial} from '../board/garden.js'
+import {swatch} from '../board/parts.js'
+import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
+import {board, flag} from '../looklab/scene.js'
+import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
+import type {Item} from './table.js'
+
+// An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
+// still the cottage scene's is taken from there. Small things are shown larger, and say so.
+
+export interface Shown {
+    object?: Object3D
+    /** metres from it */
+    far: number
+    /** a round without grass for it to stand in */
+    clear?: number
+    /** the grass away, the ground bare */
+    bare?: boolean
+    note?: string
+}
+
+/** the field itself, from how near */
+const FIELD: Record<string, Shown> = {
+    'blade': {far: 2.2}, 'grass-green': {far: 16}, 'grass': {far: 7}, 'meadow-soil': {far: 9, bare: true}, 'ground': {far: 60, bare: true}, 'field': {far: 37}, 'world': {far: 60}, 'view': {far: 37}, 'game': {far: 60},
+}
+
+const mats = new Map<string, PhysicalMaterial>()
+const mat = (name: string, s: Surface, colour = '#ffffff') => {
+    let m = mats.get(name)
+    if (!m) {
+        mats.set(name, m = new PhysicalMaterial({color: colour, vertexColors: true, side: DoubleSide, roughness: 0.9}))
+        m.name = name
+        m.userData.disposeOnIdle = false
+        dressMaterial(m as unknown as IMaterial, s)
+    }
+    return m
+}
+const LEAF = () => mat('Leaf', {kind: KIND.leaf, ref: 0.19}), BLOOM = () => mat('Bloom', {kind: KIND.flower}), WOOD = () => mat('Wood', {kind: KIND.painted, clean: '#bd8a68'}), STONE = () => mat('Paving', {kind: KIND.paving, clean: '#aca2ac'})
+const PLAIN = () => mat('Plain', {kind: KIND.painted, clean: '#e9e2da'})
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
+const group = (...o: Object3D[]) => { const g = new Object3D(); g.add(...o); return g }
+/** drawn `k` times its size, its middle `y` over the ground */
+const larger = (o: Object3D, k: number, y = 0, x = 0) => {
+    const m = o as Mesh, p = m.geometry.attributes.position, n = Math.min(p.count, m.geometry.drawRange.count), b = new Box3(), v = new Vector3()
+    for (let i = 0; i < n; i++) b.expandByPoint(v.fromBufferAttribute(p, i))
+    o.scale.setScalar(k)
+    o.position.set(x, y, x).addScaledVector(b.getCenter(v), -k)
+    return group(o)
+}
+
+let all: Promise<Object3D> | undefined
+const stones = (rows: number, wide: number) => {
+    const t = new Tris(), rand = random(4)
+    for (let z = 0; z < rows; z++) for (let x = -wide / 2; x < wide / 2 - 0.2;) { const w = Math.min(wide / 2 - x, 0.42 + rand() * 0.36); flag(t, rand, x, (z - rows / 2) * 0.44, w - 0.035, 0.4, 0.08); x += w }
+    return t.mesh('Flagstones', STONE())
+}
+
+/** the ones made here, of the scene's own parts */
+const MADE: Record<string, () => Shown> = {
+    'leaf': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
+    'sprig': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 60); return {object: larger(m, 4.5, 0.7), far: 8, clear: 0.9, note: 'About five times its size'} },
+    'blossom': () => { const t = new Tris(); blossom(t, V(0, 0, 0), V(0.3, 0.6, -0.7).normalize(), 0.06, 0.4); return {object: larger(t.mesh('Blossom', BLOOM()), 6, 0.6, 0.45), far: 8, clear: 1.2, note: 'Six times its size'} },
+    'flower': () => { const t = new Tris(), g = new Tris(), r = random(5); for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 1.1, z = (r() - 0.5) * 1.1, h = 0.18 + r() * 0.16; blossom(t, V(x, h, z), V((r() - 0.5) * 0.7, 1, -r() * 0.7).normalize(), 0.05 + r() * 0.03, r() * 6); tuft(g, r, x, 0, z, h, 6) } return {object: group(t.mesh('Blossom', BLOOM()), g.mesh('Stems', mat('Stems', {kind: KIND.green, ref: 0.17}))), far: 5} },
+    'board': () => { const t = new Tris(), r = random(3); board(t, r, V(-0.9, 0.35, 0), V(0.9, 0.42, 0.1), 0.14, 0.06); board(t, r, V(-0.75, 0, 0.1), V(-0.72, 0.8, 0.1), 0.12, 0.12, V(1, 0, 0)); return {object: t.mesh('Boards', WOOD()), far: 7, clear: 1} },
+    'flagstone': () => ({object: larger(stones(1, 0.6), 2.2, 0.1), far: 7, clear: 1.1, note: 'Twice its size'}),
+    'rounded-stone': () => { const g = new IcosahedronGeometry(0.6, 4).scale(1.2, 0.7, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const q = 0.86 + 0.16 * Math.sin(p.getX(k) * 4.7) * Math.cos(p.getZ(k) * 5.1 + 2); p.setXYZ(k, p.getX(k) * q, p.getY(k) * q, p.getZ(k) * q) } g.computeVertexNormals(); return {object: new Mesh(g.translate(0, 0.3, 0), river()), far: 7, clear: 0.7} },
+    'grass-tuft': () => { const t = new Tris(), r = random(8); for (let i = 0; i < 3; i++) tuft(t, r, (i - 1) * 0.5, 0, (i % 2) * 0.3, 0.42); return {object: t.mesh('Tufts', mat('Stems', {kind: KIND.green, ref: 0.17})), far: 6, clear: 0.95} },
+    'small-tree': () => { const t = new Tris(), r = random(11); for (const [x, y, z, k] of [[-0.4, 2.2, -0.4, 0.95], [0.6, 2.6, 0.1, 0.9], [-0.9, 2.8, 0.6, 0.95], [0, 3.4, 0, 0.9]]) bush(t, new Tris(), r, 'round', x, y, z, k); const trunk = new Mesh(new CylinderGeometry(0.08, 0.15, 3, 9).translate(-0.2, 1.5, 0), trunkMat()); return {object: group(t.mesh('Crown', LEAF()), trunk), far: 20, clear: 0.2} },
+    'path': () => ({object: stones(8, 1.12), far: 14, clear: 1.9}),
+    'lane': () => ({object: stones(5, 7), far: 22, clear: 3.6}),
+}
+const single = (name: string, s: Surface) => { const m = mat(name, s); m.vertexColors = false; return m }
+const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'}), trunkMat = () => single('Bark', {kind: KIND.painted, clean: '#a07a62'})
+
+export async function preview(i: Item): Promise<Shown> {
+    if (FIELD[i.id]) return FIELD[i.id]
+    if (i.id === 'sun' || i.id === 'sky') {
+        // the light needs something to fall on
+        const ball = new Mesh(new IcosahedronGeometry(0.7, 6).translate(-1, 0.72, 0), single('White', {kind: KIND.plaster, clean: '#f3e6cc'})), post = new Mesh(new CylinderGeometry(0.12, 0.12, 2.4, 20).translate(1, 1.2, 0), PLAIN())
+        return {object: group(ball, post), far: 14, note: 'A ball and a post to see it by'}
+    }
+    const s = i.scene
+    if (s?.material) {
+        const m = await sceneMaterial(s.material)
+        if (m) return {object: swatch(m), far: 10, clear: 1.15}
+    }
+    if (s?.thing) {
+        const [name, cut, w, d, h] = GARDEN.find(g => g[0] === s.thing)!
+        return {object: await gardenPiece(name, cut), far: 6 + Math.max(w, d, h) * 2.6, clear: Math.min(w, d) * 0.32}
+    }
+    if (s?.cottage) {
+        const o = await (all ??= cottage()), whole = s.cottage === 'all'
+        for (const c of o.children) c.visible = whole || !!(c as any).isBatchedMesh
+        return {object: o, far: whole ? 44 : 34, clear: whole ? 6.6 : 3.2}
+    }
+    const f = MADE[i.id]?.()
+    return f?.object ? f : {far: 30, note: i.state === 'planned' ? 'Not made yet' : 'No picture of it alone yet'}
+}

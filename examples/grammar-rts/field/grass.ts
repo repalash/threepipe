@@ -1,6 +1,6 @@
 import {
     Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, type ICamera, type IMaterial, InstancedMesh, type MaterialExtension, Matrix4, Object3D, type PerspectiveCamera,
-    PhysicalMaterial, Quaternion, Vector3, Vector4,
+    PhysicalMaterial, Quaternion, Vector2, Vector3, Vector4,
 } from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
@@ -10,8 +10,24 @@ import {dressMaterial, KIND} from '../looklab/style.js'
 // off, where a blade is thinner than a pixel, only the first ranks stand, wider, so the field stays as full; a blade
 // shrinks away as its rank goes, and nothing pops. What a blade looks like depends on where it stands, not on its tile.
 
-/** metres a side of a tile, blades a square metre close up (the lab's), tiles different from one another */
-const TILE = 4, DENSE = 640, KINDS = 3
+/** metres a side of a tile, tiles different from one another */
+const TILE = 4, KINDS = 3
+
+/** What grass is like (items/: `grass`, `blade`, `grass-green`); metres */
+export interface GrassLike {
+    perMetre: number
+    /** the shortest and tallest blades, how much longer they are in lush patches */
+    low: number
+    high: number
+    lush: number
+    width: number
+    lean: number
+    /** the light at a blade's foot, and on the ground between them (0..1) */
+    foot: number
+    between: number
+    /** deep, sunny, in the shade */
+    greens: [string, string, string]
+}
 /** the share of the blades a batch draws, most to least */
 const SHARES = [1, 0.5, 0.25, 0.11]
 
@@ -19,6 +35,8 @@ const SHARES = [1, 0.5, 0.25, 0.11]
 const SHARE = /* glsl */`
 uniform float grassPixels; // pixels a metre has at one metre from the camera
 uniform float grassDense;
+uniform vec4 grassLike; // the lush patches' extra height, the lean, and a round place without grass: its radius
+uniform vec2 grassClear; // (its middle)
 uniform vec4 grassDeep; // how much light there is: at a blade's foot, on the ground under thick grass, and where none stands; how blue the dark is
 float grassShare(float px) { return clamp(pow(px / 62.0, 1.35), 0.0, 1.0) * grassDense; }
 vec3 grassDark(float k) { return k * mix(vec3(1.0), vec3(0.72, 1.0, 1.28), grassDeep.w * (1.0 - k)); }
@@ -38,13 +56,13 @@ const PLACE = /* glsl */`
     vec3 at = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
     float share = grassShare(grassPixels / max(1.0, distance(at, cameraPosition)));
     // it goes over the last tenth of its rank
-    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank);
+    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001);
     float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
     float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
     // (its rhythm, every few metres, would be a quilt from far off)
     lush = mix(0.55, lush, smoothstep(0.22, 0.75, share / max(0.05, grassDense)));
-    float tall = (blade.z + lush * lush * 0.12) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
-    vec2 turned = blade.w > 0.5 ? blade.xy * tall * 0.9 : blade.xy * wide;
+    float tall = (blade.z + lush * lush * grassLike.x) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
+    vec2 turned = blade.w > 0.5 ? blade.xy * tall * grassLike.y : blade.xy * wide;
     vGrassUp = blade.w * mix(0.75, 1.0, smoothstep(0.06, 0.16, tall));
     transformed = position + vec3(turned.x, blade.w * tall, turned.y);
 }
@@ -71,10 +89,10 @@ const UNDER = /* glsl */`
 `
 
 /** One tile's blades, in the order they go */
-function tile(seed: number): BufferGeometry {
-    const rand = random(seed), n = Math.round(TILE * TILE * DENSE), p = new Float32Array(n * 9), b = new Float32Array(n * 12), c = new Float32Array(n * 9), r = new Float32Array(n * 3), nn = new Float32Array(n * 9)
+function tile(seed: number, like: GrassLike): BufferGeometry {
+    const rand = random(seed), n = Math.round(TILE * TILE * like.perMetre), p = new Float32Array(n * 9), b = new Float32Array(n * 12), c = new Float32Array(n * 9), r = new Float32Array(n * 3), nn = new Float32Array(n * 9)
     for (let i = 0; i < n; i++) {
-        const x = rand() * TILE, z = rand() * TILE, a = rand() * Math.PI * 2, w = 0.012 + rand() * 0.01, h = 0.06 + rand() * 0.08, t = 0.72 + rand() * 0.5, dx = Math.cos(a) * w, dz = Math.sin(a) * w
+        const x = rand() * TILE, z = rand() * TILE, a = rand() * Math.PI * 2, w = like.width * (0.353 + rand() * 0.294), h = like.low + rand() * (like.high - like.low), t = 0.72 + rand() * 0.5, dx = Math.cos(a) * w, dz = Math.sin(a) * w
         for (let k = 0; k < 3; k++) {
             p.set([x, 0, z], i * 9 + k * 3)
             nn.set([0, 1, 0], i * 9 + k * 3)
@@ -95,29 +113,41 @@ function tile(seed: number): BufferGeometry {
 export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
-    readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}}
+    readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()}}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
 
     /** `grows`: whether there is grass at a tile (its centre, its half size); `dense` 0..1 (a phone grows fewer) */
-    constructor(readonly size: number, dense = 1, public grows: (x: number, z: number, half: number) => boolean = () => true) {
+    constructor(readonly size: number, private _like: GrassLike, dense = 1, public grows: (x: number, z: number, half: number) => boolean = () => true) {
         this.root.name = 'Grass'
         this.uniforms.grassDense.value = dense
         const m = this.material = new PhysicalMaterial({vertexColors: true, side: DoubleSide, roughness: 1})
         m.name = 'Field turf'
         m.userData.disposeOnIdle = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-5', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-6', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', PLACE)
                 s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', DEEP).replace('#include <color_fragment>', BROAD)
             },
         } as MaterialExtension])
-        dressMaterial(m as unknown as IMaterial, {kind: KIND.green, ref: 0.17})
+        dressMaterial(m as unknown as IMaterial, {kind: KIND.green, ref: 0.17, greens: _like.greens})
+        this._grow()
+    }
+
+    private _grow() {
+        const m = this.material, l = this._like
+        this.uniforms.grassDeep.value.x = l.foot
+        this.uniforms.grassDeep.value.y = l.between
+        this.uniforms.grassLike.value.x = l.lush
+        this.uniforms.grassLike.value.y = l.lean
+        for (const o of this._meshes.flat()) { o.removeFromParent(); o.geometry.dispose(); o.dispose() }
+        this._meshes = []
+        this._key = ''
         for (let k = 0; k < KINDS; k++) {
-            const whole = tile(101 + k)
+            const whole = tile(101 + k, l)
             this._meshes.push(SHARES.map((s, i) => {
                 const g = i ? whole.clone() : whole
                 // (the same buffers, fewer of them drawn)
@@ -136,10 +166,27 @@ export class Grass {
         }
     }
 
+    /** Other grass from here on (its greens are its material's: new ones need a new Grass) */
+    set(like: GrassLike) {
+        const same = (['perMetre', 'low', 'high', 'width'] as const).every(k => like[k] === this._like[k])
+        this._like = like
+        if (!same) { this._grow(); return }
+        this.uniforms.grassDeep.value.x = like.foot
+        this.uniforms.grassDeep.value.y = like.between
+        this.uniforms.grassLike.value.x = like.lush
+        this.uniforms.grassLike.value.y = like.lean
+    }
+
+    /** No grass within r metres of a place (r 0: everywhere) */
+    clear(x: number, z: number, r: number) {
+        this.uniforms.grassClear.value.set(x, z)
+        this.uniforms.grassLike.value.z = r ? r : -1
+    }
+
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-3', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-4', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD) },
         } as MaterialExtension])
     }

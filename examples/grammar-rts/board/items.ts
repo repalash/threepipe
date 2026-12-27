@@ -160,8 +160,6 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
 
     // ── the look lab's cottage with its garden, first of the homes, and the garden's things
     groups.unshift({section: 'Homes', name: 'Cottage with garden', items: [item('The demo', LOT, LOT, 8, async i => {
-        // the one finished design (Palash, 2026-12-27): the others are sketches until each is looked at again
-        i.final = true
         i.full = [await cottage()]
         i.sketch = [await sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3)]
     }, () => sketchOf('house', {Age: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Culture: 0, Stone: 0.4, Grass: 0, width: LOT, depth: LOT}, 3))]})

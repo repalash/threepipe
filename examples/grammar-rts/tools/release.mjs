@@ -63,11 +63,12 @@ for (const f of readdirSync(join(out, 'examples'), {recursive: true}).filter(x =
         if (to.startsWith('.') && (relative(out, file).startsWith('..') || !existsSync(file))) throw new Error(`${f}: its import map's ${to} is not in the copy`)
     }
 }
-// short addresses: the game at the version's own, its asset browser at board/, the game begun again at field/
+// short addresses: the game at the version's own, its asset browser at board/, the game begun again at field/, the table of its items at items/
 const to = (where, dir) => { mkdirSync(join(out, dir), {recursive: true}); writeFileSync(join(out, dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Gablecrown</title><script>location.replace(new URL(${JSON.stringify(where)}, location.href).href + location.search + location.hash)</script>\n`) }
 to('examples/grammar-rts/index.html', '.')
 to('../examples/grammar-rts/board/index.html', 'board')
 to('../examples/grammar-rts/field/index.html', 'field')
+to('../examples/grammar-rts/items/index.html', 'items')
 
 // ── no keys in it
 const files = readdirSync(out, {recursive: true}).map(f => join(out, f)).filter(f => statSync(f).isFile())

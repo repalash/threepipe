@@ -14,6 +14,8 @@ export interface Surface {
     clean?: string
     /** the pure colour it takes as an accent (sRGB) */
     accent?: string
+    /** a green's own three (sRGB): deep, sunny, in the shade (the look's when not given) */
+    greens?: [string, string, string]
     /** a green's usual luminance (linear): its lights and darks are kept round the look's green */
     ref?: number
     /** metres one repeat of the surface's texture covers (thatch: its strokes and courses are laid in metres) */
@@ -45,6 +47,9 @@ uniform vec3 labUp;
 uniform float labShore;
 uniform vec3 labClean;
 uniform vec3 labAccent;
+uniform vec3 labDeep;
+uniform vec3 labSunny;
+uniform vec3 labCool;
 const vec3 LAB_LUMA = vec3(0.2126, 0.7152, 0.0722);
 #ifndef LAB_GIVEN
 #define LAB_GIVEN
@@ -122,8 +127,7 @@ vec3 labShadeAlbedo;
         labShadeAlbedo = base;
     } else if (labKind == 1 || labKind == 2) {
         base = mix(base, soft, labSimple);
-        vec3 deep = labKind == 2 ? vec3(0.055, 0.215, 0.070) : vec3(0.080, 0.255, 0.065);
-        vec3 warm = labKind == 2 ? vec3(0.135, 0.320, 0.085) : vec3(0.250, 0.360, 0.085);
+        vec3 deep = labDeep, warm = labSunny;
         float sunny = smoothstep(0.38, 0.76, brush);
         if (labBroad > 0.0) sunny = mix(sunny, 0.06 + 0.50 * smoothstep(0.22, 0.85, labNoise(labWorld.xz / 34.0 + 5.0) * 0.6 + labNoise(labWorld.xz / 13.0) * 0.3 + brush * 0.1), labBroad);
         vec3 green = mix(deep, warm, sunny);
@@ -135,7 +139,7 @@ vec3 labShadeAlbedo;
         // tips and young leaves (the lighter ones) are yellower too
         green = mix(green, warm * 1.1, smoothstep(1.05, 1.6, k) * 0.75);
         base = mix(base, green * k, labGreens);
-        labShadeAlbedo = mix(base, vec3(0.016, 0.200, 0.125) * k, labGreens);
+        labShadeAlbedo = mix(base, labCool * k, labGreens);
     } else if (labKind == 6) {
         // a flower's colour by its own patch of ground: yellow, coral, white, a little blue
         float pick = labHash(floor(labWorld.xz * 1.1));
@@ -210,6 +214,13 @@ const linear = (hex: string | undefined) => {
     return c ? new Vector3(c.r, c.g, c.b) : new Vector3(-1, -1, -1)
 }
 
+/** the lab's greens (linear): grass, and leaves */
+const GREENS = {grass: [[0.080, 0.255, 0.065], [0.250, 0.360, 0.085], [0.016, 0.200, 0.125]], leaf: [[0.055, 0.215, 0.070], [0.135, 0.320, 0.085], [0.016, 0.200, 0.125]]}
+const greensOf = (s: Surface) => {
+    const [a, b, c] = s.greens ? s.greens.map(linear) : GREENS[s.kind === KIND.leaf ? 'leaf' : 'grass'].map(v => new Vector3(...v as [number, number, number]))
+    return {labDeep: {value: a}, labSunny: {value: b}, labCool: {value: c}}
+}
+
 /** Puts the lab's shading on a material (once) */
 export function dressMaterial(m: IMaterial, s: Surface) {
     // (an unlit helper, a disc, a ring: nothing to light)
@@ -219,6 +230,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
             labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            ...greensOf(s),
         },
         parsFragmentSnippet: PARS,
         shaderExtender: (shader: {fragmentShader: string}) => {
@@ -227,7 +239,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-9',
+        computeCacheKey: 'look-lab-10',
         isCompatible: () => true,
     } as MaterialExtension])
 }

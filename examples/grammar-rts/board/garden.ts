@@ -1,4 +1,4 @@
-import {type BufferGeometry, Matrix4, Mesh, Object3D} from 'threepipe'
+import {type BufferGeometry, type Material, Matrix4, Mesh, Object3D} from 'threepipe'
 import {buildScene, HOME} from '../looklab/scene.js'
 
 // The look lab's cottage and garden (looklab/scene.ts) as pieces: all of its lot, and each thing of the garden, cut out of
@@ -42,7 +42,14 @@ function cutOut(mesh: Mesh, [x0, x1, z0, z1, y0 = -9]: Cut, cx: number, cz: numb
     return o
 }
 
-/** The cottage with all of its garden */
+/** A material of the scene, by its name or that of a mesh in it */
+export async function sceneMaterial(name: string): Promise<Material | undefined> {
+    let found: Material | undefined
+    ;(await made()).root.traverse(c => { const m = (c as Mesh).material as Material | undefined; if (m && (m.name === name || !found && c.name.toLowerCase() === name.toLowerCase())) found = m })
+    return found
+}
+
+/** The cottage with all of its garden (its house, the batched meshes, is moved out of the scene: once a page) */
 export async function cottage(): Promise<Object3D> {
     const {root} = await made(), out = new Object3D(), h = LOT / 2 - 0.1
     const house: Mesh[] = []

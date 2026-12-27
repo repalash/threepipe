@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gablecrown: what it is made of</title>
+    <link rel="help" type="text/plain" href="../../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../../plugins/webgi-plugins/dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html, body { height: 100%; margin: 0; overflow: hidden; background: #7fa860; color: #23263a; font: 16px/1.4 system-ui, sans-serif; }
+        body { display: flex; flex-direction: column; height: 100dvh; }
+        #stage { position: relative; flex: 1; min-height: 0; }
+        #canvas-container, #mcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+        #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; background: rgba(255, 255, 255, .92); font-size: 14px; white-space: nowrap; }
+        #note { position: absolute; left: 14px; bottom: 12px; padding: 5px 12px; border-radius: 99px; background: rgba(35, 38, 58, .82); color: #fff; font-size: 13px; }
+        #note:empty { display: none; }
+        #panel { flex: none; height: 54dvh; overflow-y: auto; overscroll-behavior: contain; background: #fff; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 14px rgba(30, 34, 70, .13); z-index: 1; }
+        button, select { font: inherit; font-weight: 600; min-height: 44px; border: 1px solid #c4c8dc; border-radius: 11px; background: #fff; color: inherit; cursor: pointer; padding: 0 14px; }
+        button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid #8b95e6; outline-offset: 1px; }
+        .bar { display: flex; gap: 8px; }
+        .bar select { flex: 1; min-width: 0; font-size: 18px; }
+        #prev, #next { flex: 0 0 48px; font-size: 24px; padding: 0; line-height: 1; }
+        #says { margin: 12px 0 8px; }
+        h2 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: #5b6080; }
+        p { margin: 0 0 8px; }
+        #made p, #settings p { color: #5b6080; font-size: 14px; }
+        .state { display: inline-block; padding: 3px 11px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #eceef7; }
+        .state.built { background: #d5f0dd; color: #14542d; }
+        .state.scene { background: #ffedc9; color: #6a4300; }
+        .state.planned { background: #e4e6f2; color: #43486a; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip { min-height: 40px; border-radius: 99px; font-size: 15px; font-weight: 500; }
+        .chip.built { background: #eaf8ee; border-color: #9fd6b1; }
+        .chip.scene { background: #fff7e6; border-color: #ecca86; }
+        .chip.planned { background: #fff; border-style: dashed; color: #5b6080; }
+        .row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 8px; margin-bottom: 10px; }
+        .row output { font-variant-numeric: tabular-nums; color: #5b6080; font-size: 15px; }
+        .row .back { min-height: 32px; padding: 0 10px; }
+        .row input { grid-column: 1 / -1; width: 100%; height: 34px; margin: 0; accent-color: #3b4488; }
+        .row input[type=color] { border: 1px solid #c4c8dc; border-radius: 9px; padding: 3px; background: #fff; }
+        #text { font: inherit; width: 100%; height: 84px; resize: none; border: 1px solid #c4c8dc; border-radius: 11px; padding: 10px 12px; background: #fbfbfe; color: inherit; display: block; margin-bottom: 8px; }
+        #final[aria-pressed=true] { background: #1d8a4d; border-color: #1d8a4d; color: #fff; }
+        #status { font-size: 13px; color: #5b6080; min-height: 1.4em; margin-top: 8px; }
+        #all { position: fixed; inset: 0; z-index: 5; background: #fff; overflow-y: auto; padding: 16px 18px calc(28px + env(safe-area-inset-bottom)); }
+        #all .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        h1 { font-size: 21px; margin: 0; }
+        .counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        #sheet { max-width: 1000px; }
+        /* a computer, an iPad on its side: the panel at the right */
+        @media (min-width: 900px) and (orientation: landscape) { body { flex-direction: row; } #panel { width: 380px; height: auto; padding: 18px; } #text { height: 120px; } }
+    </style>
+</head>
+<body>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div></div>
+<div id="panel">
+    <div class="bar"><button id="prev" aria-label="The item before">‹</button><select id="where" aria-label="Choose an item"></select><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
+    <p id="says"></p>
+    <span id="state" class="state"></span>
+    <div id="made"></div>
+    <div id="used"></div>
+    <div id="settings"></div>
+    <h2>Your notes</h2>
+    <textarea id="text" aria-label="Notes" placeholder="What should change?"></textarea>
+    <button id="final" aria-pressed="false">Not final</button>
+    <div id="status" role="status"></div>
+</div>
+<div id="all" hidden><div class="head"><h1>Everything, from the base up</h1><button id="close">Close</button></div><div id="sheet"></div></div>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./table.ts;./preview.ts;./items.json;../field/field.ts;../field/grass.ts"></script>
+</body>
+</html>

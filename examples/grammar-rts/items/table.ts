@@ -1,0 +1,77 @@
+// The table of everything the game is made of (items.json): each thing once, by what it is made of, from the base
+// (materials, shapes) up to the game itself. What is `built` is drawn from here: the field (field/) takes its settings
+// from its items. Things that name the same item share it: a change to it shows in all of them.
+
+export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', light: 'Light and view', thing: 'Things', place: 'Places', game: 'The game'} as const
+export const STATES = {built: 'Built from this table', scene: 'In the cottage scene only', planned: 'Planned'} as const
+export type Kind = keyof typeof KINDS
+export type State = keyof typeof STATES
+/** a number with its range, or a colour */
+export type Setting = {value: number, min: number, max: number, step: number, label: string, unit?: string} | {value: string, label: string}
+export interface Item {
+    id: string
+    name: string
+    kind: Kind
+    state: State
+    /** in a sentence */
+    says: string
+    made?: {item: string, count?: number}[]
+    settings?: Record<string, Setting>
+    /** where it is in the cottage scene's code, until it is built from here */
+    scene?: {material?: string, thing?: string, cottage?: 'house' | 'all'}
+    /** only Palash says so */
+    final?: boolean
+}
+
+export class Table {
+    readonly items = new Map<string, Item>()
+    private _users = new Map<string, Item[]>()
+
+    constructor(data: {items: Item[]}) {
+        const fail = (s: string) => { throw new Error('items: ' + s) }
+        for (const i of data.items) {
+            if (!/^[a-z][a-z0-9-]*$/.test(i.id)) fail(`${i.id} is not an id`)
+            if (this.items.has(i.id)) fail(`${i.id} is there twice`)
+            if (!KINDS[i.kind]) fail(`${i.id}: no kind ${i.kind}`)
+            if (!STATES[i.state]) fail(`${i.id}: no state ${i.state}`)
+            for (const [k, s] of Object.entries(i.settings ?? {})) {
+                if (typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
+            }
+            this.items.set(i.id, i)
+            this._users.set(i.id, [])
+        }
+        for (const i of data.items) for (const m of i.made ?? []) (this._users.get(m.item) ?? fail(`${i.id} is made of ${m.item}, which is not there`) as never).push(i)
+        for (const i of data.items) this.level(i.id)
+    }
+
+    get(id: string): Item {
+        const i = this.items.get(id)
+        if (!i) throw new Error('items: no ' + id)
+        return i
+    }
+
+    /** what it is a part of */
+    usedIn(id: string): Item[] { return this._users.get(id) ?? [] }
+
+    private _levels = new Map<string, number>()
+    /** how far it is from the base: 0 made of nothing else, else one more than the highest it is made of */
+    level(id: string, above: string[] = []): number {
+        if (above.includes(id)) throw new Error('items: a ring: ' + [...above, id].join(' > '))
+        let l = this._levels.get(id)
+        if (l === undefined) {
+            l = Math.max(-1, ...(this.get(id).made ?? []).map(m => this.level(m.item, [...above, id]))) + 1
+            this._levels.set(id, l)
+        }
+        return l
+    }
+
+    number(id: string, key: string): number { return this._value(id, key, 'number') as number }
+    colour(id: string, key: string): string { return this._value(id, key, 'string') as string }
+    private _value(id: string, key: string, type: string) {
+        const v = this.get(id).settings?.[key]?.value
+        if (typeof v !== type) throw new Error(`items: ${id} has no ${key}`)
+        return v
+    }
+}
+
+export const loadTable = async() => new Table(await fetch(new URL('./items.json', import.meta.url).href).then(async r => r.json()))

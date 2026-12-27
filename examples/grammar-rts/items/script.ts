@@ -1,0 +1,156 @@
+import {_testFinish, _testStart, Box3, type Object3D, Vector3} from 'threepipe'
+import {MapControls} from '../board/map-controls.js'
+import {Store} from '../board/store.js'
+import {Field} from '../field/field.js'
+import {makeViewer} from '../review/look.js'
+import {Notes} from '../review/notes.js'
+import {preview} from './preview.js'
+import {type Item, KINDS, loadTable, type Setting, STATES} from './table.js'
+
+// The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
+// used, its settings to try on the field at once, Palash's notes. #<id> or ?item=<id>; #me=<key> keeps notes and settings.
+
+const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
+
+async function init() {
+    const q = new URLSearchParams(location.search), canvas = el<HTMLCanvasElement>('mcanvas'), phone = Math.min(innerWidth, innerHeight) < 640
+    const store = new Store(), status = (s: string) => { el('status').textContent = s }, notes = new Notes(store, status)
+    const [made, table] = await Promise.all([makeViewer(canvas, phone, phone ? 12 : 24), loadTable(), notes.load().catch(() => notes)]), {viewer} = made
+    const items = [...table.items.values()], order = Object.keys(KINDS)
+    items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || table.level(a.id) - table.level(b.id))
+
+    // ── settings tried here: over the table's, kept for the agents to put in it
+    const own = new Map(items.flatMap(i => Object.entries(i.settings ?? {}).map(([k, s]) => [i.id + '.' + k, s.value] as const))), SLOT = 'items-settings'
+    const tried: Record<string, number | string> = JSON.parse(await store.get(SLOT).catch(() => null) ?? '{}')
+    const setting = (key: string): Setting | undefined => { const [id, k] = key.split('.'); return table.items.get(id)?.settings?.[k] }
+    for (const [key, v] of Object.entries(tried)) { const s = setting(key); if (s && typeof s.value === typeof v) s.value = v as never; else delete tried[key] }
+    let keep = 0
+    const kept = () => { status('Saving…'); clearTimeout(keep); keep = window.setTimeout(() => void store.put(SLOT, JSON.stringify(tried), 'Items: settings tried', true).then(() => status(store.key ? 'Saved' : 'Saved on this device only'), e => status('Not saved: ' + e.message)), 800) }
+
+    const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('ground', 'size')
+    cam.autoNearFar = false
+    const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
+    let looked = ''
+    viewer.addEventListener('preFrame', () => {
+        const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d].map(v => v.toFixed(2)).join()
+        if (key !== looked) {
+            looked = key
+            cam.near = Math.max(0.1, d * 0.12)
+            cam.far = d * 4 + 60
+            cam.updateProjectionMatrix()
+            field.look(target, d)
+        }
+        field.update()
+    })
+    // (settings while a slider moves: at most one change a frame)
+    let due = false
+    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens() }) }
+    const lens = () => { cam.fov = table.number('view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
+
+    let at = table.items.get(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
+    const go = (i: Item, push = true) => {
+        at = i
+        const s = new URLSearchParams({...Object.fromEntries(q), item: i.id})
+        history[push ? 'pushState' : 'replaceState']({item: i.id}, '', '?' + s + store.tail)
+        el('all').hidden = true
+        panel()
+        void show()
+    }
+    addEventListener('popstate', e => { if (e.state?.item) go(table.get(e.state.item), false) })
+
+    async function show() {
+        const me = ++turn
+        el('note').textContent = ''
+        const p = await preview(at).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
+        if (me !== turn) return
+        shown?.removeFromParent()
+        shown = p.object
+        if (shown) {
+            shown.traverse(o => { if ((o as any).isMesh) o.castShadow = o.receiveShadow = true })
+            viewer.scene.addObject(shown as any, {addToRoot: true})
+            shown.updateMatrixWorld(true)
+            // (all of it in the picture, up to its top)
+            const b = new Box3().setFromObject(shown), s = b.getSize(new Vector3())
+            if (s.lengthSq() === 0) console.warn('items: nothing to see of', at.id)
+            p.far = Math.max(p.far, b.max.y * 5.8, Math.hypot(s.x, s.z) * 3)
+        }
+        field.grass.root.visible = !p.bare
+        field.grass.clear(0, 0, shown ? p.clear ?? 0 : 0)
+        el('note').textContent = p.note ?? ''
+        // a long picture shows a thing from further off
+        const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
+        lens()
+        controls.flyTo({x: 0, z: 0, dist: p.far * (shown ? tall : 1), yaw: 0.6, pitch: (at.id === 'blade' ? 24 : table.number('view', 'tilt')) * Math.PI / 180}, true)
+        viewer.renderManager.resetShadows()
+        viewer.setDirty()
+        ;(window as any).__items.shown = at.id
+    }
+
+    // ── the panel
+    const chip = (i: Item, count?: number) => { const b = make('button', 'chip ' + i.state, i.name + (count ? ` ×${count}` : '')); b.onclick = () => go(i); return b }
+    const where = el<HTMLSelectElement>('where')
+    for (const [k, name] of Object.entries(KINDS)) { const g = document.createElement('optgroup'); g.label = name; for (const i of items.filter(x => x.kind === k)) g.append(new Option(i.name, i.id)); where.append(g) }
+    where.onchange = () => go(table.get(where.value))
+    const step = (d: number) => go(items[(items.indexOf(at) + d + items.length) % items.length])
+    el('prev').onclick = () => step(-1)
+    el('next').onclick = () => step(1)
+    addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, select, input')) return; if (e.key === '[') step(-1); if (e.key === ']') step(1) })
+
+    function panel() {
+        const id = 'item:' + at.id, n = notes.of(id), users = table.usedIn(at.id)
+        where.value = at.id
+        el('says').textContent = at.says
+        el('state').textContent = STATES[at.state]
+        el('state').className = 'state ' + at.state
+        el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', 'Nothing else: it is part of the base.')])
+        el('used').replaceChildren(...users.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...users.map(u => chip(u)))] : [])
+        const rows = Object.entries(at.settings ?? {}).map(([k, s]) => row(at.id + '.' + k, s))
+        el('settings').replaceChildren(...rows.length ? [make('h2', '', 'Settings'), ...at.state === 'built' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
+        el<HTMLTextAreaElement>('text').value = n.text ?? ''
+        const f = el('final')
+        f.setAttribute('aria-pressed', String(!!(n.finished ?? at.final)))
+        f.textContent = n.finished ?? at.final ? 'Final ✓' : 'Not final'
+        el('panel').scrollTop = 0
+    }
+    function row(key: string, s: Setting) {
+        const input = document.createElement('input'), out = make('output'), was = own.get(key)!, back = make('button', 'back', '↺')
+        input.id = 's-' + key
+        input.disabled = at.state !== 'built'
+        const unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
+        const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
+        if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
+        input.value = String(s.value)
+        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); apply(); kept() }
+        input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
+        back.title = 'Back to the table\'s'
+        back.setAttribute('aria-label', 'Back to the table\'s value')
+        back.onclick = () => { change(was); input.value = String(was) }
+        say()
+        const label = make('label', '', s.label)
+        label.setAttribute('for', input.id)
+        return make('div', 'row', label, out, back, input)
+    }
+    const text = el<HTMLTextAreaElement>('text')
+    text.oninput = () => notes.set('item:' + at.id, {text: text.value})
+    text.onblur = () => void notes.flush()
+    el('final').onclick = () => { const id = 'item:' + at.id; notes.set(id, {finished: !(notes.of(id).finished ?? at.final)}); panel() }
+
+    // ── all of them, from the base up
+    el('list').onclick = () => {
+        const counts = Object.keys(STATES).map(s => make('span', 'state ' + s, `${items.filter(i => i.state === s).length} ${STATES[s as keyof typeof STATES].toLowerCase()}`)), finals = items.filter(i => notes.of('item:' + i.id).finished ?? i.final).length
+        el('sheet').replaceChildren(make('div', 'counts', ...counts, make('span', 'state', `${finals} final`)), ...Object.entries(KINDS).map(([k, name]) => make('section', '', make('h2', '', name), make('div', 'chips', ...items.filter(i => i.kind === k).map(i => chip(i))))))
+        el('all').hidden = false
+    }
+    el('close').onclick = () => { el('all').hidden = true }
+    if (!store.key) status('Open your own link to keep notes and settings for the agents.')
+    ;(window as any).__items = {viewer, table, field, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: ''}
+    go(at, false)
+    el('busy').remove()
+}
+
+_testStart()
+init().catch(e => {
+    console.error(e)
+    el('busy').textContent = 'Could not start: ' + (e?.message ?? e)
+}).finally(_testFinish)

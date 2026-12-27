@@ -60,5 +60,5 @@ export async function makeViewer(canvas: HTMLCanvasElement, phone: boolean, fram
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
-    return {viewer, setLook}
+    return {viewer, setLook, sun, sky, dof}
 }
