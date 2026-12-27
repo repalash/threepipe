@@ -60,7 +60,12 @@ follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told
 last told apart for sure, kept in storage `gablecrown.wheelDevice`); Settings "Scroll wheel" Auto / Zoom / Pan. A
 right-drag pans (past 6 px; a right click still orders). Edge-pan only with the pointer on the game itself
 (`elementFromPoint`), at 0.6 × distance + 12 m/s (37 m/s at 40 m). Checks: tests/unit/grammar-rts/camera-wheel.test.ts,
-tools/controls.mjs (GPU browser, or LOCAL=1): ALL OK (9 checks). Real hardware (Palash's trackpad, a Safari mouse,
+tools/controls.mjs (GPU browser, or LOCAL=1): ALL OK (9 checks). Checks on the controls head (ae3167874): unit 873
+pass, lint clean, tutorial ALL STEPS OK, smoke ALL OK, mobile webkit ALL OK, e2e 4 passed + 1 flaky (the play-save-
+load test passed on its retry), mobile chromium ALL OK in 2 of 5 runs: each failing run missed a different check once
+(✓ places it; the drag from a selected Folk; the guide's touch text read at load) — timing under software GL, not
+reproduced twice; mobile.mjs now logs the drag's state (the selected unit near the finger, what the end picks, the
+orders before and after) and accepts the drag's order whether a move or work at its end. Real hardware (Palash's trackpad, a Safari mouse,
 whose wheel can send fractional pixel deltas and would read as a trackpad: the setting is the way out) is the last check.
 
 **Next, in this order** (approved by the coordinator; on hold for the key art):
