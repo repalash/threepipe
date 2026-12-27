@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
 ### Fixed
 
 - A key or pointer event sent to the window or the document (by a script) threw in the plugin's listeners: they called `contains()` on the event target, which is not a node there (`TypeError: parameter 1 is not of type 'Node'`). Such an event is now on the page, like one on the body

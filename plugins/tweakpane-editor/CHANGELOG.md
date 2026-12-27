@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 ### Added
 
 - A Pen button in the tool bar when the `PathToolPlugin` of threepipe is added: a new path (`pathTool.draw`, the key in the tooltip); while the pen is on, done; while a path is edited, the pen on. It looks selected while the pen is on. A threepipe without the plugin has no button (a type-only import).
