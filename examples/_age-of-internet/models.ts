@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BENCH, DOOR, GARAGE, Goods, HOMES, Name, PIECES, STAND, WALL} from './sim.js'
+import {BED, BENCH, DOOR, FOOD_BOX, GARAGE, GARDENS, Goods, HOMES, Name, PIECES, STAND, WALL} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -106,6 +106,14 @@ function front(from: number, to: number): Part[] {
     const left = doorX - doorW / 2 + W / 2, right = W / 2 - doorX - doorW / 2, h = to - from, z = D / 2 - T / 2
     return [box(left, h, T, BRICK, -W / 2 + left / 2, from, z), box(right, h, T, BRICK, W / 2 - right / 2, from, z)]
 }
+/** Your corner at the back of the garage: a bed, and a box for food. From the middle of the garage */
+export function cornerGeometry(): BufferGeometry {
+    const mx = GARAGE.x + GARAGE.w / 2, my = GARAGE.y + GARAGE.h / 2, x = (BED.x + BED.w / 2 - mx) / 1000, z = (BED.y + BED.h / 2 - my) / 1000, w = BED.w / 1000, d = BED.h / 1000, fx = (FOOD_BOX.x - mx) / 1000, fz = (FOOD_BOX.y - my) / 1000
+    return merge([
+        box(w, 0.3, d, '#8a5a33', x, 0.08, z), box(w, 0.75, 0.1, '#6f4526', x, 0.08, z - d / 2 + 0.05), box(w - 0.1, 0.2, d - 0.15, '#f3ead6', x, 0.36, z + 0.03), box(w - 0.3, 0.16, 0.42, '#fffdf5', x, 0.54, z - d / 2 + 0.38),
+        box(w, 0.1, d * 0.58, '#4a7fc0', x, 0.52, z + d * 0.2), box(w + 0.02, 0.12, 0.2, '#f3ead6', x, 0.52, z - d * 0.1), box(1, 0.45, 0.65, '#c99250', fx, 0.08, fz), box(1.06, 0.06, 0.7, '#8a5a33', fx, 0.5, fz),
+    ])
+}
 /** What goes out of the way while you are inside: the roof and the two near walls */
 export function lidGeometry(): BufferGeometry {
     const over = 0.45, half = D / 2 + over, slope = Math.atan2(RISE, half), long = Math.hypot(half, RISE), left = doorX - doorW / 2 + W / 2
@@ -171,6 +179,12 @@ export function houseGeometry(name: Name): BufferGeometry {
 const chair = (x: number, side: number) => [
     box(0.62, 0.08, 0.62, '#8a5a33', x, 0.42, 0), box(0.08, 0.75, 0.62, '#8a5a33', x + side * 0.3, 0.42, 0), ...[-1, 1].flatMap(i => [-1, 1].map(z => box(0.07, 0.42, 0.07, '#6f4526', x + i * 0.26, 0, z * 0.26))),
 ]
+/** Windows with a light behind them */
+export const windowsGeometry = () => {
+    const {house} = HOMES[0], w = house.w / 1000, d = house.h / 1000
+    return merge([...[0.2, 1.9].map(x => box(1.02, 0.86, 0.02, '#ffd977', x, 1.1, d / 2 + 0.075)), ...[-1.1, 1.1].map(z => box(0.02, 0.86, 0.92, '#ffd977', w / 2 + 0.075, 1.1, z))])
+}
+export const lampGeometry = () => merge([box(0.05, 0.42, 0.05, '#fff1b8'), ball(0.13, '#fff1b8', 0, 0.48, 0)])
 /** The table, and what stays beside it whatever happens */
 export function tableGeometry(name: Name): BufferGeometry {
     const w = HOMES[0].table.w / 1000, d = HOMES[0].table.h / 1000, table = [box(w, 0.1, d, '#c98f52', 0, 0.82, 0), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.1, 0.82, 0.1, '#8a5a33', x * (w / 2 - 0.08), 0, z * (d / 2 - 0.08))))]
@@ -243,6 +257,34 @@ export const goodsGeometry = (what: Goods): BufferGeometry => {
 export const crateGeometry = () => merge([box(1.16, 0.42, 0.56, '#c99250'), ...[0.04, 0.24].map(y => box(1.2, 0.13, 0.6, PLANK, 0, y)), box(1.24, 0.05, 0.64, '#8a5a33', 0, 0.42)])
 /** The way to the town, and a sign that says so */
 export const signpostGeometry = () => merge([box(0.13, 2.1, 0.13, POST), box(2.15, 0.72, 0.09, '#fffdf5', -0.15, 1.45, 0.08), ...words('TOWN', 0.105, '#33434d', 1.55, 0.14).map(p => ({...p, geometry: p.geometry.translate(-0.15, 0, 0)})), part(new CylinderGeometry(0.51, 0.51, 0.09, 3), '#fffdf5', [-1.4, 1.81, 0.08], [Math.PI / 2, -Math.PI / 6, 0])])
+const bench = (x: number, z: number, turn: number): Part[] => [
+    box(1.2, 0.09, 0.42, '#b9804a', 0, 0.42), box(1.2, 0.4, 0.07, '#b9804a', 0, 0.6, -0.2), ...[-0.48, 0.48].map(i => box(0.09, 0.42, 0.38, '#5a6468', i)),
+].map(p => ({...p, geometry: p.geometry.rotateY(turn).translate(x, 0, z)}))
+const bush = (x: number, z: number, r: number, color: string) => ball(r, color, x, r * 0.6, z, [1, 0.85, 1])
+/** A garden, from its middle: a hedge with a way in on each side, benches, and a pond or flowers. The first has the pond */
+export function gardenGeometry(i: number): BufferGeometry {
+    const g = GARDENS[i], w = g.w / 1000, d = g.h / 1000, mw = g.middle.w / 2000, md = g.middle.h / 2000, out: Part[] = [], colors = ['#f0502f', '#ffcf1a', '#fffaf0', '#c45fb0']
+    out.push(box(w, 0.03, d, '#b9cc74'), part(new CylinderGeometry(1, 1, 0.03, 36), '#dfcf9d', [0, 0.03, 0], undefined, [mw + 1, 1, md + 1]))
+    for (const s of [-1, 1]) for (let x = -w / 2; x <= w / 2; x += 0.55) if (Math.abs(x) > 1.1) out.push(bush(x, s * d / 2, 0.36, x * 7 % 2 > 1 ? '#5f8c3e' : '#6d9c48'))
+    for (const s of [-1, 1]) for (let z = -d / 2 + 0.5; z < d / 2 - 0.3; z += 0.55) if (Math.abs(z) > 1.1) out.push(bush(s * w / 2, z, 0.36, z * 7 % 2 > 1 ? '#6d9c48' : '#5f8c3e'))
+    if (i === 0) {
+        out.push(part(new CylinderGeometry(1, 1.04, 0.16, 32), '#cfc6b2', [0, 0.08, 0], undefined, [mw + 0.1, 1, md + 0.1]), part(new CylinderGeometry(1, 1, 0.02, 32), '#5fb4cf', [0, 0.165, 0], undefined, [mw - 0.06, 1, md - 0.06]))
+        for (const [x, z] of [[-0.6, 0.2], [0.5, -0.3], [0.2, 0.45]]) out.push(tube(0.2, 0.2, 0.02, '#6d9c48', x, 0.185, z), ball(0.07, '#fff0f5', x + 0.05, 0.22, z))
+    } else {
+        out.push(box(mw * 2, 0.24, md * 2, '#8a5a33'), box(mw * 2 - 0.16, 0.05, md * 2 - 0.16, '#5f4026', 0, 0.22))
+        for (let k = 0; k < 40; k++) {
+            const x = (k % 8 - 3.5) * 0.3, z = ((k >> 3) - 2) * 0.32
+            out.push(tube(0.02, 0.02, 0.3, '#5f8c3e', x, 0.4, z, undefined, 5), ball(0.11, colors[(k >> 3) % 4], x, 0.56 + k % 3 * 0.04, z))
+        }
+    }
+    for (const b of g.benches) {
+        const x = (b.x - g.x) / 1000 - w / 2, z = (b.y - g.y) / 1000 - d / 2, turn = Math.atan2(b.looks.x, b.looks.y)
+        out.push(...bench(x - Math.sin(turn) * 0.5, z - Math.cos(turn) * 0.5, turn))
+    }
+    // a tree in a corner
+    out.push(tube(0.13, 0.2, 1.3, '#7a5636', w / 2 - 0.9, 0.65, -d / 2 + 0.9), ball(0.85, '#6d9c48', w / 2 - 0.9, 1.9, -d / 2 + 0.9), ball(0.6, '#7aab52', w / 2 - 1.35, 1.65, -d / 2 + 1.25))
+    return merge(out)
+}
 export const appleGeometry = () => merge([ball(0.1, '#c4372a', 0, 0.1, 0), box(0.02, 0.07, 0.02, '#5f3c20', 0, 0.18, 0)])
 export const bagGeometry = () => merge([box(0.5, 0.5, 0.34, '#d9b98a'), ball(0.13, '#c4372a', -0.12, 0.54, 0.02), ball(0.13, '#c4372a', 0.12, 0.55, -0.03), ball(0.12, '#b8c94a', 0, 0.6, 0.06)])
 /** Looked at from +z */
