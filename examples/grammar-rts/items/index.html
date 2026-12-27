@@ -32,8 +32,11 @@
         #name { flex: 1; min-width: 0; font-size: 19px; line-height: 1.2; text-align: center; }
         body.clean #panel, body.clean #all, body.clean #note { display: none !important; }
         #inside p { color: #5b6080; font-size: 14px; }
-        #alone { width: 100%; max-width: 340px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 14px; background: #eef0f7; touch-action: pan-y; cursor: grab; }
-        #alone:active { cursor: grabbing; }
+        #views { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; border-radius: 12px; overflow: hidden; border: 1px solid #c4c8dc; background: #fff; }
+        #views button { border: 0; border-radius: 0; min-height: 42px; padding: 0 14px; font-size: 15px; }
+        #views button[aria-pressed=true] { background: #3b4488; color: #fff; }
+        #views button:disabled { opacity: .4; }
+        body.clean #views { display: none; }
         .photos { display: flex; gap: 8px; margin-bottom: 8px; }
         figure { margin: 0; flex: 1; max-width: 120px; }
         figure canvas { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; }
@@ -42,6 +45,9 @@
         #says { margin: 12px 0 8px; }
         h2 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: #5b6080; }
         p { margin: 0 0 8px; }
+        #partly summary { cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 600; font-size: 15px; }
+        #partly p { color: #5b6080; font-size: 14px; }
+        h3 { font-size: 15px; margin: 14px 0 8px; }
         #code p { color: #3e4363; font-size: 15px; }
         #code a { color: #2f3fae; }
         #code code { background: #eef0f7; padding: 1px 6px; border-radius: 6px; font-size: 14px; }
@@ -112,7 +118,7 @@
     </style>
 </head>
 <body>
-<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div></div>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="field">In the field</button></div></div>
 <div id="panel">
     <div class="bar"><button id="prev" aria-label="The item before">‹</button><h1 id="name"></h1><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>
@@ -120,11 +126,11 @@
     <div id="stages" role="group" aria-label="Where it stands"></div>
     <p id="waits" role="status" hidden></p>
     <p id="from"></p>
-    <div id="itself" hidden><h2>The item alone</h2><canvas id="alone" aria-label="The item by itself. Drag to turn it."></canvas></div>
     <div id="inside"></div>
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>
+    <div id="partly"></div>
     <div id="code"></div>
     <h2>Your notes</h2>
     <textarea id="text" aria-label="Notes" placeholder="What should change?"></textarea>

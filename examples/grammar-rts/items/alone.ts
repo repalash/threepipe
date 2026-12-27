@@ -2,14 +2,14 @@ import {
     BoxGeometry, BufferGeometry, Color, DataUtils, DirectionalLight, DoubleSide, Float32BufferAttribute, HalfFloatType, HemisphereLight, type IMaterial, LinearFilter, type MaterialExtension, Mesh, Object3D,
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
 } from 'threepipe'
-import {Land} from '../field/land.js'
+import {Land, landLike} from '../field/land.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import type {Item, Table} from './table.js'
 
-// An item by itself: nothing round it, on plain paper, turned by a drag. Drawn by the page's own renderer into a small
-// target and copied to a canvas of its own, so that no image or shape is on the graphics card twice.
+// An item by itself, nothing round it: the object of it, for the page's big view (script.ts), and its small picture for the
+// grid, drawn by the page's own renderer into a small target.
 
 const SIZE = 360
 
@@ -27,6 +27,7 @@ function develop(c: Float32Array, exposure: number, contrast: number) {
 }
 
 export class Alone {
+    private _canvas = document.createElement('canvas')
     private _scene = new Scene()
     private _camera = new PerspectiveCamera(24, 1, 0.01, 2000)
     private _sun = new DirectionalLight('#fff3e2', 5)
@@ -34,45 +35,50 @@ export class Alone {
     private _target: WebGLRenderTarget
     private _raw = new Uint16Array(SIZE * SIZE * 4)
     private _image = new ImageData(SIZE, SIZE)
+    /** what it shows now */
+    get object() { return this._object }
+    get frame() { return {middle: this._middle, reach: this._reach, turn: this._turn, tilt: this._tilt} }
     private _object?: Object3D
+    private _own?: Object3D
     private _box = new Box3()
+    /** the frame it is seen in: its middle, how far round it reaches. It stays while a setting changes, so that bigger looks bigger */
+    private _middle = new Vector3()
+    private _reach = 1
+    private _id = ''
     private _turn = 0.6
     private _tilt = 0.42
-    private _due = false
     private _mats = new Map<string, PhysicalMaterial>()
 
-    constructor(private _viewer: ThreeViewer, private _field: Field, private _table: Table, private _canvas: HTMLCanvasElement) {
-        _canvas.width = _canvas.height = SIZE
+    constructor(private _viewer: ThreeViewer, private _field: Field, private _table: Table) {
+        this._canvas.width = this._canvas.height = SIZE
         this._target = new WebGLRenderTarget(SIZE, SIZE, {type: HalfFloatType, samples: 4, minFilter: LinearFilter, magFilter: LinearFilter})
         this._scene.matrixWorldAutoUpdate = false
-        let from: {x: number, y: number} | null = null
-        _canvas.addEventListener('pointerdown', e => { from = {x: e.clientX, y: e.clientY}; _canvas.setPointerCapture(e.pointerId) })
-        _canvas.addEventListener('pointermove', e => {
-            if (!from) return
-            this._turn += (e.clientX - from.x) * 0.011
-            this._tilt = Math.min(1.45, Math.max(-0.3, this._tilt + (e.clientY - from.y) * 0.008))
-            from = {x: e.clientX, y: e.clientY}
-            this.draw()
-        })
-        const let_ = () => { from = null }
-        _canvas.addEventListener('pointerup', let_)
-        _canvas.addEventListener('pointercancel', let_)
     }
 
     /** Shows an item: made for this, or the object the page has of it. False: it is nothing by itself */
     show(i: Item, object?: Object3D): boolean {
-        const made = this._make(i)
+        // (the one made before is done with: its shape, not its material)
+        const old = this._own, made = this._make(i)
+        this._own = made ?? undefined
+        old?.removeFromParent()
+        old?.traverse(o => { (o as Mesh).geometry?.dispose() })
         this._object = made === undefined ? object : made ?? undefined
         if (!this._object) return false
         if (made) made.updateMatrixWorld(true)
         this._box.makeEmpty().expandByObject(this._object)
         if (this._box.isEmpty()) return false
-        // (an edge from its low side, its face to the light)
-        this._turn = i.id.startsWith('edge-') ? -0.6 : 0.6
-        this._tilt = ['ground', 'land', 'ground-cell'].includes(i.id) ? 0.62 : 0.42
+        const reach = this._box.getSize(new Vector3()).length() / 2, again = this._id === i.id
+        if (!again || reach > this._reach * 1.25 || reach < this._reach * 0.4) this._reach = reach
+        this._box.getCenter(this._middle)
+        this._id = i.id
+        if (!again) {
+            // (a block of ground from the sunny side, an edge from its low side)
+            const land = ['ground', 'land', 'ground-cell'].includes(i.id)
+            this._turn = land || i.id.startsWith('edge-') ? -0.6 : 0.6
+            this._tilt = land ? 0.62 : 0.42
+        }
         this._sun.intensity = i.id === 'sky' ? 0.0001 : this._table.number('sun', 'strength')
         this._sky.intensity = i.id === 'sun' ? 0.0001 : this._table.number('sky', 'strength') * 1.4
-        this.draw()
         return true
     }
 
@@ -88,16 +94,10 @@ export class Alone {
         return c.toDataURL('image/jpeg', 0.86)
     }
 
-    draw() {
-        if (this._due) return
-        this._due = true
-        requestAnimationFrame(() => { this._due = false; this._draw() })
-    }
-
     private _draw() {
         const o = this._object
         if (!o) return
-        const c = this._box.getCenter(new Vector3()), r = this._box.getSize(new Vector3()).length() / 2, d = r / Math.sin(12 * Math.PI / 180) * 0.96, cam = this._camera, t = this._turn, p = this._tilt
+        const c = this._middle, r = this._reach, d = r / Math.sin(12 * Math.PI / 180) * 0.96, cam = this._camera, t = this._turn, p = this._tilt
         cam.position.set(c.x + Math.sin(t) * Math.cos(p) * d, c.y + Math.sin(p) * d, c.z - Math.cos(t) * Math.cos(p) * d)
         cam.near = d * 0.05
         cam.far = d * 4
@@ -143,9 +143,11 @@ export class Alone {
 
     // ── what the field has no object of
     private _mat(key: string, o: ConstructorParameters<typeof PhysicalMaterial>[0], s: Surface, before?: MaterialExtension) {
-        const k = key + JSON.stringify([s, (o as {color?: string}).color])
+        const k = key + JSON.stringify([s, (o as {color?: string}).color, before?.computeCacheKey])
         let m = this._mats.get(k)
         if (!m) {
+            // (one of a kind is enough: the one before had another colour)
+            for (const [o0, old] of this._mats) if (o0.startsWith(key + '{') || o0.startsWith(key + '[')) { this._mats.delete(o0); old.dispose() }
             this._mats.set(k, m = new PhysicalMaterial({roughness: 0.95, side: DoubleSide, ...o}))
             m.name = 'Alone ' + key
             m.userData.disposeOnIdle = false
@@ -204,7 +206,7 @@ export class Alone {
             ;(steep ? sides : tops).push(a, c, b, b, c, d)
         }
         const wall = (i0: number, j0: number, i1: number, j1: number) => { const b = p.length / 3; for (const [i, j] of [[i0, j0], [i1, j1]]) { const [x, z] = at(i, j), y = p[q(j, i) * 3 + 1]; p.push(x, y, z, x, low - under, z); uv.push(x + z, y, x + z, low - under) } sides.push(b, b + 1, b + 2, b + 2, b + 1, b + 3) }
-        for (let k = 0; k < n; k++) { wall(k, 0, k + 1, 0); wall(k, n, k + 1, n); wall(0, k, 0, k + 1); wall(n, k, n, k + 1) }
+        for (let k = 0; k < n; k++) { /* (each facing out) */ wall(k + 1, 0, k, 0); wall(k, n, k + 1, n); wall(0, k, 0, k + 1); wall(n, k + 1, n, k) }
         const o = new Object3D()
         for (const [idx, m] of [[tops, this._lawn()], [sides, this._earth()]] as const) {
             if (!idx.length) continue
@@ -229,13 +231,13 @@ export class Alone {
         case 'grass': return this._blades(1, Math.round(t.number('grass', 'perMetre')))
         case 'sun': case 'sky': return new Mesh(new SphereGeometry(1, 64, 40), this._mat('white', {color: '#f3efe8', roughness: 1}, {kind: KIND.plain}))
         case 'edge-smooth': case 'edge-bank': case 'edge-step': {
-            const e = i.id.slice(5) as 'smooth' | 'bank' | 'step', l = new Land({...this._field.land.like, size: 32, rolling: 0, hill: 0, terrace: 0, hollow: 0}), up = []
+            const e = i.id.slice(5) as 'smooth' | 'bank' | 'step', l = new Land({...landLike(t), /* (a whole number of cells, an even one: the edge is in the middle) */ size: 16 * t.number('ground-cell', 'size'), rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
             for (let z = 0; z < l.n; z++) for (let x = l.n / 2; x < l.n; x++) up.push({x, z, height: l.like.step, edge: e})
             l.change(up)
             return this._block(l, -3.5, -1.5, 3.5, 1.5, 84, 0.5)
         }
-        case 'ground-cell': { const c = t.number('ground-cell', 'size'); return this._block(new Land({...this._field.land.like, size: 32, rolling: 0, hill: 0, terrace: 0, hollow: 0}), 0, 0, c, c, 6, 0.6) }
-        case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(this._field.land, -s, -s, s, s, 128, 6, 3) }
+        case 'ground-cell': { const c = t.number('ground-cell', 'size'); /* as thick as one step is high */ return this._block(new Land({...landLike(t), size: 16 * c, rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), 0, 0, c, c, 6, t.number('ground-cell', 'step')) }
+        case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(new Land(landLike(t), false), -s, -s, s, s, 96, 6, 3) }
         case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
         default: return undefined
         }

@@ -55,7 +55,8 @@ export class Land {
     private _near: Uint8Array
     private _hand = new Map<number, Change>()
 
-    constructor(readonly like: LandLike) {
+    /** `sampled` false: to ask for `surface` here and there only (a picture of a few cells), not to draw and grow on */
+    constructor(readonly like: LandLike, sampled = true) {
         const n = this.n = Math.round(like.size / like.cell)
         this.level = new Float32Array(n * n)
         this.edge = new Uint8Array(n * n)
@@ -65,8 +66,8 @@ export class Land {
         this._lie()
         this._evenOut(0, 0, n - 1, n - 1)
         this.side = Math.round(like.size * Land.FINE) + 1
-        this.samples = new Float32Array(this.side * this.side * 2)
-        this._sample(0, 0, this.side - 1, this.side - 1)
+        this.samples = new Float32Array(sampled ? this.side * this.side * 2 : 0)
+        if (sampled) this._sample(0, 0, this.side - 1, this.side - 1)
     }
 
     /** the land as it lies: a hill to the back, a terrace beside it, a hollow in front; flat where the cottage is to stand */
@@ -177,7 +178,7 @@ export class Land {
         const f = cell * Land.FINE, r: [number, number, number, number] = [Math.floor((i0 - 3.5) * f), Math.floor((j0 - 3.5) * f), Math.ceil((i1 + 4.5) * f), Math.ceil((j1 + 4.5) * f)]
         if (i1 >= 0) {
             this._evenOut(i0 - 2, j0 - 2, i1 + 2, j1 + 2)
-            this._sample(...r)
+            if (this.samples.length) this._sample(...r)
         }
         return r
     }

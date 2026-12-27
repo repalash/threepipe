@@ -1,10 +1,11 @@
-import {_testFinish, _testStart, Box3, type Mesh, type Object3D, type PhysicalMaterial, Vector3} from 'threepipe'
+import {_testFinish, _testStart, Box3, type Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
 import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {Alone} from './alone.js'
+import {Orbit} from './orbit.js'
 import {preview} from './preview.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
@@ -34,6 +35,7 @@ async function init() {
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
     controls.ground = (x, z) => field.land.height(x, z)
     let looked = ''
+    const orbit = new Orbit(cam, canvas, () => { orbit.apply(); viewer.setDirty() })
     viewer.addEventListener('preFrame', () => {
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d].map(v => v.toFixed(2)).join()
         if (key !== looked) {
@@ -42,15 +44,65 @@ async function init() {
             cam.far = d * 4 + 60
             cam.updateProjectionMatrix()
             field.look(target, d)
+            if (orbit.on) itemLight()
         }
-        field.update()
+        if (!orbit.on) field.update()
     })
-    // (settings while a slider moves: at most one change a frame)
+    // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
+    // lens cost nothing: at once
+    const LIGHT = new Set(['sun', 'sky', 'view'])
+    let soon = false, late = false
+    const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself() }) }
+    const settle = () => { if (late && !orbit.on) { late = false; apply() } }
     let due = false
-    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); itself() }) }
+    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); if (orbit.on) itself() }) }
     const lens = () => { cam.fov = table.number('view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
-    const alone = new Alone(viewer, field, table, el<HTMLCanvasElement>('alone'))
+    const alone = new Alone(viewer, field, table)
+    // ── the big view: just the item, or the item in the field
+    let just = q.get('view') !== 'field'
+    const ssao = viewer.getPlugin(SSAOPlugin)!.pass!, around = ssao.occlusionWorldRadius
+    /** the light on an item alone: all of it sharp; a light shows what it does by itself */
+    function itemLight() {
+        made.dof.enabled = false
+        if (at.id === 'sun') made.sky.intensity = 0
+        if (at.id === 'sky') made.sun.intensity = 0
+    }
+    /** the item by itself in the big view, if that is asked for and there is anything to see; made again when a setting changes */
+    function itself() {
+        const has = alone.show(at, shown), on = just && has, was = orbit.on
+        for (const b of el('views').children) { const mine = (b as HTMLElement).dataset.view === 'item'; b.setAttribute('aria-pressed', String(mine === on)); if (mine) (b as HTMLButtonElement).disabled = !has }
+        orbit.on = on
+        controls.on = !on
+        const o = alone.object
+        field.ground.root.visible = !on
+        field.grass.root.visible = !on && !bare
+        if (shown) shown.visible = !on || o === shown
+        viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
+        el('note').hidden = on && o !== shown
+        if (on && o) {
+            if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
+            o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
+            const f = alone.frame, tall = Math.max(1, canvas.clientHeight / Math.max(1, canvas.clientWidth)), far = f.reach / Math.sin((cam.fov ?? 20) * Math.PI / 360) * 1.02 * tall, again = was && seen === at.id
+            orbit.frame(f.middle, far, again ? undefined : f.turn, again ? undefined : f.tilt)
+            orbit.apply()
+            // (the shade in corners by the thing's own size: a blade of grass is ten centimetres)
+            ssao.occlusionWorldRadius = Math.min(around, f.reach * 0.4)
+        } else {
+            if (o && o !== shown) o.removeFromParent()
+            ssao.occlusionWorldRadius = around
+            if (was) place()
+            // (what was changed while only the item was on show)
+            if (late) { late = false; apply() }
+        }
+        seen = at.id
+        looked = ''
+        viewer.renderManager.resetShadows()
+        viewer.setDirty()
+    }
+    let seen = '', bare = false, place = () => { /* the camera to where the item is in the field */ }
+    const look = (item: boolean) => { just = item; itself() }
+    for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
     let at = table.items.get(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
         at = i
@@ -81,13 +133,14 @@ async function init() {
             if (s.lengthSq() === 0) console.warn('items: nothing to see of', at.id)
             p.far = Math.max(p.far, b.max.y * 5.8, Math.hypot(s.x, s.z) * 3)
         }
-        field.grass.root.visible = !p.bare
+        bare = !!p.bare
         field.grass.clear(26, 22, shown ? p.clear ?? 0 : 0)
         el('note').textContent = p.note ?? ''
         // a long picture shows a thing from further off
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
-        controls.flyTo({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * (shown ? tall : 1), yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180}, true)
+        place = () => controls.flyTo({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * (shown ? tall : 1), yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180}, true)
+        if (!just) place()
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         inside()
@@ -95,8 +148,6 @@ async function init() {
         Object.assign((window as any).__items, {shown: at.id, pictured: !!p.object || !p.note})
     }
 
-    /** the item by itself */
-    function itself() { el('itself').hidden = !alone.show(at, shown) }
     /** a material's insides, off the one on show: its photos, how it shines */
     function inside() {
         const box = el('inside')
@@ -166,29 +217,38 @@ async function init() {
             make('details', '', make('summary', '', 'Its entry in items.json'), make('pre', '', JSON.stringify(entry, null, 2))))
         const rows = Object.entries(at.settings ?? {}).map(([k, s]) => row(at.id + '.' + k, s))
         el('settings').replaceChildren(...rows.length ? [make('h2', '', 'Settings'), ...at.from === 'table' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
+        // those of its parts, and of theirs: the same settings, wherever a part is used
+        const below = (i: Item, out = new Map<string, Item>()): Map<string, Item> => { for (const m of i.made ?? []) if (!out.has(m.item)) { const p = table.get(m.item); out.set(p.id, p); below(p, out) } return out }
+        const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
+        el('partly').replaceChildren(...parts.length ? [make('details', '', make('summary', '', `Settings of its parts (${parts.length})`), make('p', '', 'A change here changes the part everywhere it is used.'),
+            ...parts.map(p => make('section', '', make('h3', '', p.name), ...Object.entries(p.settings!).map(([k, s]) => row(p.id + '.' + k, s)))))] : [])
+        // (a few: open; the whole world's: when asked for)
+        const few = el('partly').querySelector('details')
+        if (few) few.open = parts.length <= 6
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
         el('panel').scrollTop = 0
     }
     function row(key: string, s: Setting) {
         if ('options' in s) {
             // a choice: a button each
-            const set = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1)); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; apply(); kept(); panel() }; return b }))
+            const set = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1)); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; follow(key.split('.')[0]); settle(); kept(); panel() }; return b }))
             set.setAttribute('role', 'group')
             set.setAttribute('aria-label', s.label)
             return make('div', 'row', make('span', '', s.label), set)
         }
         const input = document.createElement('input'), out = make('output'), was = own.get(key)!, back = make('button', 'back', '↺')
         input.id = 's-' + key
-        input.disabled = at.from !== 'table'
+        input.disabled = table.get(key.split('.')[0]).from !== 'table'
         const unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
         const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
         if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
         input.value = String(s.value)
-        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); apply(); kept() }
+        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); follow(key.split('.')[0]); kept() }
         input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
+        input.onchange = settle
         back.title = 'Back to the table\'s'
         back.setAttribute('aria-label', 'Back to the table\'s value')
-        back.onclick = () => { change(was); input.value = String(was) }
+        back.onclick = () => { change(was); input.value = String(was); settle() }
         say()
         const label = make('label', '', s.label)
         label.setAttribute('for', input.id)
@@ -240,7 +300,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
-    ;(window as any).__items = {viewer, table, field, alone, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: ''}
+    ;(window as any).__items = {viewer, table, field, alone, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

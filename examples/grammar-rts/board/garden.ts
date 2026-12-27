@@ -42,10 +42,15 @@ function cutOut(mesh: Mesh, [x0, x1, z0, z1, y0 = -9]: Cut, cx: number, cz: numb
     return o
 }
 
+/** the house, once `cottage` has moved it out of the scene: its materials are still asked for */
+const moved: Mesh[] = []
+
 /** A material of the scene, by its name or that of a mesh in it */
 export async function sceneMaterial(name: string): Promise<Material | undefined> {
     let found: Material | undefined
-    ;(await made()).root.traverse(c => { const m = (c as Mesh).material as Material | undefined; if (m && (m.name === name || !found && c.name.toLowerCase() === name.toLowerCase())) found = m })
+    const look = (c: Object3D) => { const m = (c as Mesh).material as Material | undefined; if (m && (m.name === name || !found && c.name.toLowerCase() === name.toLowerCase())) found = m }
+    ;(await made()).root.traverse(look)
+    moved.forEach(look)
     return found
 }
 
@@ -65,6 +70,7 @@ export async function cottage(): Promise<Object3D> {
         m.matrix.multiplyMatrices(new Matrix4().makeTranslation(-HOME.x, 0, -HOME.z), m.matrixWorld)
         m.matrixAutoUpdate = false
         out.add(m)
+        moved.push(m)
     }
     return out
 }
