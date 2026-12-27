@@ -234,7 +234,7 @@ export class Alone {
             l.change(up)
             return this._block(l, -3.5, -1.5, 3.5, 1.5, 84, 0.5)
         }
-        case 'ground-cell': { const c = t.number('ground-cell', 'size'), o = this._block(new Land({...this._field.land.like, size: 32, rolling: 0, hill: 0, terrace: 0, hollow: 0}), 0, 0, c, c, 6, 0.6), g = this._blades(c, Math.round(c * c * t.number('grass', 'perMetre'))); g.position.set(c / 2, 0, c / 2); o.add(g); return o }
+        case 'ground-cell': { const c = t.number('ground-cell', 'size'); return this._block(new Land({...this._field.land.like, size: 32, rolling: 0, hill: 0, terrace: 0, hollow: 0}), 0, 0, c, c, 6, 0.6) }
         case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(this._field.land, -s, -s, s, s, 128, 6, 3) }
         case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
         default: return undefined

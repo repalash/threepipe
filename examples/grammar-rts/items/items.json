@@ -852,13 +852,19 @@
    "name": "Wild flower",
    "kind": "part",
    "from": "scene",
-   "says": "A blossom on a stem in the grass.",
+   "says": "A blossom, with a few blades for its stem and leaves.",
    "made": [
     {
      "item": "blossom"
     },
     {
      "item": "petal"
+    },
+    {
+     "item": "blade"
+    },
+    {
+     "item": "grass-green"
     }
    ],
    "code": {

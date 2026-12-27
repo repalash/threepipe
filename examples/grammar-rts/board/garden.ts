@@ -71,10 +71,10 @@ export async function cottage(): Promise<Object3D> {
 
 /** One thing of the garden, without the plants and pots that stand by it (but for the plants and pots themselves) */
 export async function gardenPiece(name: string, [x0, x1, z0, z1, y0]: Cut): Promise<Object3D> {
-    const {root} = await made(), out = new Object3D(), others = /bush|pot/i.test(name) ? /Hewn|Fence|Cloth|Washing/ : /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches/
+    const {root} = await made(), out = new Object3D(), others = name === 'Round bush' ? /Hewn|Fence|Cloth|Washing|Blossom/ : /bush|pot/i.test(name) ? /Hewn|Fence|Cloth|Washing/ : name === 'Fence' ? /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches|Cloth/ : /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches/
     root.traverseVisible(c => {
         const m = c as Mesh
-        if (!m.isMesh || (m as any).isBatchedMesh || /Figures|Stream|Lane|Lawn|Turf|Tufts|Flagstones|Bed leaves|Meadow/.test(m.name + (m.material as any).name) || others.test(m.name || (m.material as any).name)) return
+        if (!m.isMesh || (m as any).isBatchedMesh || /Figures|Stream|Lane|Lawn|Turf|Tufts|Flagstones|Bed leaves|Meadow blades|Wildflowers/.test(m.name + (m.material as any).name) || others.test(m.name || (m.material as any).name)) return
         const o = cutOut(m, [x0, x1, z0, z1, y0], (x0 + x1) / 2, (z0 + z1) / 2)
         if (o) out.add(o)
     })
