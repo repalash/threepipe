@@ -28,7 +28,14 @@
         button, select { font: inherit; font-weight: 600; min-height: 44px; border: 1px solid #c4c8dc; border-radius: 11px; background: #fff; color: inherit; cursor: pointer; padding: 0 14px; }
         button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid #8b95e6; outline-offset: 1px; }
         .bar { display: flex; gap: 8px; }
-        .bar select { flex: 1; min-width: 0; font-size: 18px; }
+        .bar { align-items: center; }
+        #name { flex: 1; min-width: 0; font-size: 19px; line-height: 1.2; text-align: center; }
+        body.clean #panel, body.clean #all, body.clean #note { display: none !important; }
+        #inside p { color: #5b6080; font-size: 14px; }
+        .photos { display: flex; gap: 8px; margin-bottom: 8px; }
+        figure { margin: 0; flex: 1; max-width: 120px; }
+        figure canvas { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; }
+        figcaption { font-size: 13px; text-align: center; color: #5b6080; margin-top: 3px; }
         #prev, #next { flex: 0 0 48px; font-size: 24px; padding: 0; line-height: 1; }
         #says { margin: 12px 0 8px; }
         h2 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: #5b6080; }
@@ -41,6 +48,18 @@
         #stages .scratch[aria-pressed=true], .count.scratch, .chip.scratch { background: var(--scratch); border: 1.5px dashed var(--scratch-line); color: var(--scratch-ink); }
         #stages .not-ready[aria-pressed=true], .count.not-ready, .chip.not-ready { background: var(--not-ready); border: 1.5px solid var(--not-ready-line); color: var(--not-ready-ink); }
         #stages .final[aria-pressed=true], .count.final, .chip.final { background: var(--final); border: 1.5px solid var(--final-line); color: var(--final-ink); }
+        /* the grid: a picture each, its name on its stage's colour */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+        .card { padding: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; border-radius: 13px; border-width: 2px; text-align: center; }
+        .card img, .card .none { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+        .card .none { display: grid; place-items: center; font-size: 12px; font-weight: 500; color: #6a6f8c; background: #f7f8fb; padding: 8px; }
+        .card .label { flex: 1; width: 100%; padding: 6px 5px 7px; font-size: 13px; line-height: 1.2; display: grid; place-items: center; }
+        .card.scratch { border: 2px dashed var(--scratch-line); background: var(--scratch); color: var(--scratch-ink); }
+        .card.scratch img { filter: saturate(.55); opacity: .82; }
+        .card.not-ready { border: 2px solid var(--not-ready-line); background: var(--not-ready); color: var(--not-ready-ink); }
+        .card.final { border: 2px solid var(--final-line); background: var(--final); color: var(--final-ink); }
+        .card.leaf { position: relative; }
+        .card.leaf::after { content: ''; position: absolute; right: 7px; top: 7px; width: 11px; height: 11px; border-radius: 50%; background: #3b4488; border: 2px solid #fff; }
         .count { min-height: 40px; border-radius: 99px; font-size: 15px; }
         .count[aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px #3b4488; }
         .chip.leaf::before, .count.leaf::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3b4488; margin-right: 8px; vertical-align: 1px; }
@@ -58,7 +77,8 @@
         #all .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         h1 { font-size: 21px; margin: 0; }
         .counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-        #sheet { max-width: 1000px; }
+        #sheet { max-width: 1180px; }
+        @media (min-width: 900px) { .grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); } }
         /* a computer, an iPad on its side: the panel at the right */
         @media (min-width: 900px) and (orientation: landscape) { body { flex-direction: row; } #panel { width: 380px; height: auto; padding: 18px; } #text { height: 120px; } }
     </style>
@@ -66,10 +86,11 @@
 <body>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div></div>
 <div id="panel">
-    <div class="bar"><button id="prev" aria-label="The item before">‹</button><select id="where" aria-label="Choose an item"></select><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
+    <div class="bar"><button id="prev" aria-label="The item before">‹</button><h1 id="name"></h1><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>
     <div id="stages" role="group" aria-label="Where it stands"></div>
     <p id="from"></p>
+    <div id="inside"></div>
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>

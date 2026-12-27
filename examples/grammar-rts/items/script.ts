@@ -1,4 +1,4 @@
-import {_testFinish, _testStart, Box3, type Object3D, Vector3} from 'threepipe'
+import {_testFinish, _testStart, Box3, type Mesh, type Object3D, type PhysicalMaterial, Vector3} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
@@ -88,15 +88,35 @@ async function init() {
         controls.flyTo({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * (shown ? tall : 1), yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180}, true)
         viewer.renderManager.resetShadows()
         viewer.setDirty()
-        ;(window as any).__items.shown = at.id
+        inside()
+        Object.assign((window as any).__items, {shown: at.id, pictured: !!p.object || !p.note})
+    }
+
+    /** a material's insides, off the one on show: its photos, how it shines */
+    function inside() {
+        const box = el('inside')
+        box.replaceChildren()
+        if (at.kind !== 'material') return
+        let m: PhysicalMaterial | undefined
+        const grounds = ['meadow-soil', 'bare-earth', 'grass-green'].includes(at.id)
+        ;(grounds ? field.ground.root : shown)?.traverse(o => { m ??= (o as Mesh).material as PhysicalMaterial })
+        if (!m) return
+        const photos = ([['Colour', m.map], ['Bumps', m.normalMap], ['Roughness', m.roughnessMap]] as const).flatMap(([name, t]) => {
+            const image = at.id === 'bare-earth' || at.id === 'grass-green' ? null : t?.image as CanvasImageSource & {width: number} | undefined
+            if (!image) return []
+            const c = document.createElement('canvas')
+            c.width = c.height = 160
+            c.getContext('2d')!.drawImage(image, 0, 0, image.width / 2, image.width / 2, 0, 0, 160, 160)
+            return [make('figure', '', c, make('figcaption', '', name))]
+        })
+        const says = photos.length === 3 ? 'A full PBR material: three photos of one real surface. The look paints over the colour photo in clean tones.' : photos.length ? 'One photo, of its colour. Its bumps and roughness are not there: it is even all over.' : 'No photo: a clean colour with painted strokes over it.'
+        const shine = m.roughness < 0.3 ? 'glossy' : m.roughness < 0.65 ? 'satin' : 'matt'
+        box.append(make('h2', '', 'What it is made with'), make('p', '', says), ...photos.length ? [make('div', 'photos', ...photos)] : [], make('p', '', `Surface: ${shine}${m.metalness > 0.4 ? ', metal' : ''}.`))
     }
 
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
     const stage = (i: Item): Stage => { const s = notes.of('item:' + i.id).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
     const chip = (i: Item, count?: number) => { const b = make('button', `chip ${stage(i)}${table.leaf(i.id) ? ' leaf' : ''}`, i.name + (count ? ` ×${count}` : '')); b.onclick = () => go(i); return b }
-    const where = el<HTMLSelectElement>('where')
-    for (const [k, name] of Object.entries(KINDS)) { const g = document.createElement('optgroup'); g.label = name; for (const i of items.filter(x => x.kind === k)) g.append(new Option(i.name, i.id)); where.append(g) }
-    where.onchange = () => go(table.get(where.value))
     const step = (d: number) => go(items[(items.indexOf(at) + d + items.length) % items.length])
     el('prev').onclick = () => step(-1)
     el('next').onclick = () => step(1)
@@ -104,7 +124,8 @@ async function init() {
 
     function panel() {
         const n = notes.of('item:' + at.id), users = table.usedIn(at.id)
-        where.value = at.id
+        el('name').textContent = at.name
+        el('name').className = stage(at)
         el('says').textContent = at.says
         for (const b of el('stages').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.stage === stage(at)))
         el('from').textContent = FROM[at.from]
@@ -140,19 +161,31 @@ async function init() {
     for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => move(s); el('stages').append(b) }
 
     // ── all of them, from the base up
+    // (tools/pictures.mjs takes them)
+    const pictures = new Set<string>(await fetch(new URL('./pictures/list.json', import.meta.url).href).then(async r => r.json()).catch(() => []))
+    const card = (i: Item) => {
+        const b = make('button', `card ${stage(i)}${table.leaf(i.id) ? ' leaf' : ''}`)
+        if (pictures.has(i.id)) { const m = document.createElement('img'); m.src = new URL(`./pictures/${i.id}.jpg`, import.meta.url).href; m.alt = ''; m.loading = 'lazy'; b.append(m) } else b.append(make('span', 'none', 'No picture yet'))
+        b.append(make('span', 'label', i.name))
+        b.onclick = () => go(i)
+        return b
+    }
     let only: Stage | 'leaf' | null = null
     const sheet = () => {
         const has = (i: Item, f: typeof only) => !f || (f === 'leaf' ? table.leaf(i.id) : stage(i) === f)
         const pick = (f: Stage | 'leaf', name: string) => { const b = make('button', 'count ' + f, `${items.filter(i => has(i, f)).length} ${name}`); b.setAttribute('aria-pressed', String(only === f)); b.onclick = () => { only = only === f ? null : f; sheet() }; return b }
         const shown_ = items.filter(i => has(i, only))
         el('sheet').replaceChildren(make('div', 'counts', ...Object.entries(STAGES).map(([k, name]) => pick(k as Stage, name.toLowerCase())), pick('leaf', 'leaves')),
-            ...Object.entries(KINDS).flatMap(([k, name]) => { const l = shown_.filter(i => i.kind === k); return l.length ? [make('section', '', make('h2', '', name), make('div', 'chips', ...l.map(i => chip(i))))] : [] }), ...shown_.length ? [] : [make('p', '', 'None yet.')])
+            ...Object.entries(KINDS).flatMap(([k, name]) => { const l = shown_.filter(i => i.kind === k); return l.length ? [make('section', '', make('h2', '', name), make('div', 'grid', ...l.map(card)))] : [] }), ...shown_.length ? [] : [make('p', '', 'None yet.')])
     }
     el('list').onclick = () => { sheet(); el('all').hidden = false }
     el('close').onclick = () => { el('all').hidden = true }
+    if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
     ;(window as any).__items = {viewer, table, field, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: ''}
     go(at, false)
+    // (the table first, unless the address names an item)
+    if (!q.has('item')) { sheet(); el('all').hidden = false }
     el('busy').remove()
 }
 

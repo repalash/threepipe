@@ -1,0 +1,32 @@
+// The item table's pictures (items/pictures): each item as its page shows it, on the Mac's GPU browser. After an item has
+// changed, its picture again:  node examples/grammar-rts/tools/pictures.mjs [id …]   (all of them without ids)
+// It needs a static server of the repo root on 9231 (npm run test:e2e:serve -- -p 9231).
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+
+const out = new URL('../items/pictures/', import.meta.url), list = new URL('list.json', out)
+mkdirSync(out, {recursive: true})
+const {chromium} = createRequire(import.meta.url)('/tmp/pw/node_modules/playwright')
+const browser = await chromium.connect(readFileSync(process.env.HOME + '/.aibox/host/browser.url', 'utf8').split('\n')[0], {headers: {Host: '127.0.0.1:3145'}})
+let have = new Set()
+try { have = new Set(JSON.parse(readFileSync(list, 'utf8'))) } catch { /* the first time */ }
+try {
+    const page = await (await browser.newContext({viewport: {width: 480, height: 480}, deviceScaleFactor: 0.5})).newPage()
+    page.on('pageerror', e => console.log('error', e.message.slice(0, 200)))
+    await page.goto((process.env.BASE ?? 'http://9231.threepipe.aibox.localhost/') + 'examples/grammar-rts/items/index.html?clean=1&item=field')
+    await page.waitForFunction(() => window.__items?.shown, null, {timeout: 60000, polling: 100})
+    const all = await page.evaluate(() => window.__items.ids), ids = process.argv.length > 2 ? process.argv.slice(2) : all
+    let bytes = 0
+    for (const id of ids) {
+        await page.evaluate(i => window.__items.go(i), id)
+        await page.waitForFunction(i => window.__items.shown === i, id, {timeout: 60000, polling: 50})
+        if (!await page.evaluate(() => window.__items.pictured)) { have.delete(id); continue }
+        await page.waitForTimeout(550)
+        const jpg = await page.screenshot({type: 'jpeg', quality: 84})
+        writeFileSync(new URL(id + '.jpg', out), jpg)
+        bytes += jpg.length
+        have.add(id)
+    }
+    writeFileSync(list, JSON.stringify(all.filter(i => have.has(i))) + '\n')
+    console.log(`${ids.length} looked at, ${have.size} pictures, ${Math.round(bytes / 1024)} KB taken; none of: ${all.filter(i => !have.has(i)).join(', ')}`)
+} finally { await browser.close() }

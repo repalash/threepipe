@@ -69,7 +69,8 @@
    },
    "scene": {
     "material": "oak"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "lime-plaster",
@@ -85,7 +86,8 @@
    },
    "scene": {
     "material": "lime"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "thatch",
@@ -101,7 +103,8 @@
    },
    "scene": {
     "material": "thatch"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "house-stone",
@@ -117,7 +120,8 @@
    },
    "scene": {
     "material": "stone"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "brick",
@@ -133,7 +137,8 @@
    },
    "scene": {
     "material": "brick"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "iron",
