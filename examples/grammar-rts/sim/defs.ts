@@ -187,3 +187,7 @@ export const TEAM_NAMES = ['Azure', 'Crimson', 'Saffron', 'Verdant', 'Violet', '
 export function costText(c: Cost): string {
     return RESOURCES.filter(r => c[r]).map(r => `${c[r]} ${r}`).join(', ')
 }
+
+/** All the numbers a match is played by. A page may hand in its own (sim/world.ts: `Own`); these are the older game's */
+export const NUMBERS = {AGES, BUILDINGS, CARRY, FARM_FOOD, FARM_WORKERS, FOLK, GATHER_RATE, MAX_POP, NODE_AMOUNT, START_RESOURCES, TECHS, UNITS}
+export type Numbers = typeof NUMBERS

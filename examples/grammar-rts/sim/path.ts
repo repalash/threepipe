@@ -23,7 +23,8 @@ export class PathGrid {
     /** nodes expanded by the last search (for the tests and the budget) */
     expanded = 0
 
-    constructor(readonly w: number, readonly h: number) {
+    /** `cell`: a square's side in metres */
+    constructor(readonly w: number, readonly h: number, readonly cell = TILE) {
         const n = w * h
         this.block = new Uint8Array(n)
         this.gate = new Int8Array(n).fill(-1)
@@ -149,13 +150,14 @@ export class PathGrid {
 
     /** The tiles a segment crosses (Amanatides and Woo's traversal), all passable */
     private _ray(ax: number, az: number, bx: number, bz: number, owner: number): boolean {
-        let tx = Math.floor(ax / TILE), tz = Math.floor(az / TILE)
-        const ex = Math.floor(bx / TILE), ez = Math.floor(bz / TILE)
+        const C = this.cell
+        let tx = Math.floor(ax / C), tz = Math.floor(az / C)
+        const ex = Math.floor(bx / C), ez = Math.floor(bz / C)
         const dx = bx - ax, dz = bz - az
         const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1
-        const tdx = dx !== 0 ? Math.abs(TILE / dx) : Infinity, tdz = dz !== 0 ? Math.abs(TILE / dz) : Infinity
-        let tmx = dx !== 0 ? ((dx > 0 ? (tx + 1) * TILE - ax : ax - tx * TILE) / Math.abs(dx)) : Infinity
-        let tmz = dz !== 0 ? ((dz > 0 ? (tz + 1) * TILE - az : az - tz * TILE) / Math.abs(dz)) : Infinity
+        const tdx = dx !== 0 ? Math.abs(C / dx) : Infinity, tdz = dz !== 0 ? Math.abs(C / dz) : Infinity
+        let tmx = dx !== 0 ? ((dx > 0 ? (tx + 1) * C - ax : ax - tx * C) / Math.abs(dx)) : Infinity
+        let tmz = dz !== 0 ? ((dz > 0 ? (tz + 1) * C - az : az - tz * C) / Math.abs(dz)) : Infinity
         for (let k = 0; k < 400; k++) {
             if (!this.passable(tx, tz, owner)) return false
             if (tx === ex && tz === ez) return true
@@ -169,10 +171,11 @@ export class PathGrid {
      * of the last kept (string pulling), the last point `end` when given
      */
     smooth(tiles: number[], fromX: number, fromZ: number, owner: number, end?: [number, number]): number[] {
+        const C = this.cell
         const pts: number[] = []
         for (let k = 1; k < tiles.length; k++) {
             const i = tiles[k], x = i % this.w, z = (i - x) / this.w
-            pts.push((x + 0.5) * TILE, (z + 0.5) * TILE)
+            pts.push((x + 0.5) * C, (z + 0.5) * C)
         }
         if (end) {
             if (pts.length) { pts[pts.length - 2] = end[0]; pts[pts.length - 1] = end[1] } else pts.push(end[0], end[1])

@@ -4,7 +4,7 @@
 
 import {createAi, type AiState} from './ai.js'
 import {flatten} from './map.js'
-import {type Building, type GameOptions, type Player, type ResourceNode, type Unit, World} from './world.js'
+import {type Building, type GameOptions, type Own, type Player, type ResourceNode, type Unit, World} from './world.js'
 
 export const SAVE_VERSION = 1
 
@@ -63,9 +63,10 @@ export function saveWorld(w: World): SaveData {
     }))
 }
 
-export function loadWorld(d: SaveData): World {
+/** `own`: what the page plays by instead of the older game's (its map as it was made, before anything stood on it) */
+export function loadWorld(d: SaveData, own?: Own): World {
     if (d.v !== SAVE_VERSION) throw new Error(`a save of version ${d.v}, this game reads ${SAVE_VERSION}`)
-    const w = new World(d.options, true)
+    const w = new World(d.options, true, own)
     // each flatten replayed with its level and ring: the same heights as placeBuilding made
     for (const [tx, tz, fw, fh, y, ring] of d.flattens) flatten(w.map, tx, tz, fw, fh, ring, y)
     w.flattens = d.flattens.map(f => [...f] as [number, number, number, number, number, number])

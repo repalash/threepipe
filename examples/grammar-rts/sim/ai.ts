@@ -4,7 +4,7 @@
 // advances, trains an army that answers what it has seen of the enemy, defends what is attacked, and sends waves
 // that grow with time and difficulty.
 
-import {AGES, BUILDINGS, type BuildingType, type Cost, type Res, RESOURCES, TECHS, type TechId, TILE, UNITS, type UnitType} from './defs.js'
+import {type BuildingType, type Cost, type Res, RESOURCES, type TechId, TILE, type UnitType} from './defs.js'
 import {type AiLevel, type Building, faceRot, type Unit, type World} from './world.js'
 
 interface Tuning {
@@ -108,7 +108,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     // what it has seen of the enemy: their soldiers by class (for its counters)
     for (const u of w.units.values()) {
         if (!w.enemies(p, u.owner) || !me.visible[Math.floor(u.z / TILE) * w.map.w + Math.floor(u.x / TILE)]) continue
-        const c = UNITS[u.type].cls
+        const c = w.numbers.UNITS[u.type].cls
         s.seen[c] = (s.seen[c] ?? 0) * 0.995 + 1
     }
 
@@ -128,7 +128,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     if (hall?.done && w.time > 20 && !units.some(u => u.type === 'pathfinder') && w.time < 900 && me.res.food > 300 && hallQueue < 1) w.command({c: 'train', p, building: hall.id, unit: 'pathfinder'})
 
     // houses ahead of the cap
-    const producing = mine.filter(b => b.done && BUILDINGS[b.type].trains).length
+    const producing = mine.filter(b => b.done && w.numbers.BUILDINGS[b.type].trains).length
     const housing = foundations.filter(b => b.type === 'house').length
     if (me.popCap < 150 && me.popCap - me.pop < 3 + producing * 2 && housing < (me.pop > 40 ? 2 : 1) && w.time - s.lastHouse > 6) {
         if (w.canAfford(p, w.costOf(p, 'house'))) {
@@ -239,20 +239,20 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
             break
         }
         const age = `age${me.age + 1}` as TechId
-        if (hall?.done && prog.have >= AGES[me.age + 1].needs && vilOk && w.canResearch(p, hall, age)) w.command({c: 'research', p, building: hall.id, tech: age})
+        if (hall?.done && prog.have >= w.numbers.AGES[me.age + 1].needs && vilOk && w.canResearch(p, hall, age)) w.command({c: 'research', p, building: hall.id, tech: age})
     }
     const advancing = hall?.queue.some(j => j.id.startsWith('age'))
     // saving for the next age: its buildings are missing, or the villagers are there and the advance waits for its cost
-    const missing = me.age < 3 && plan.some(t => count(t) === 0) && prog.have < AGES[me.age + 1].needs
+    const missing = me.age < 3 && plan.some(t => count(t) === 0) && prog.have < w.numbers.AGES[me.age + 1].needs
     const saving = me.age < 3 && !advancing && (missing || vilOk) && w.time > 240
 
     // techs: the economy's first, when there is something to spare
     if (!advancing && !saving) {
         for (const b of mine) {
             if (!b.done || b.queue.length) continue
-            for (const t of BUILDINGS[b.type].techs ?? []) {
+            for (const t of w.numbers.BUILDINGS[b.type].techs ?? []) {
                 if (t.startsWith('age')) continue
-                const cost = TECHS[t].cost
+                const cost = w.numbers.TECHS[t].cost
                 const spare = RESOURCES.every(r => me.res[r] - (cost[r] ?? 0) > (r === 'food' ? 150 : 60))
                 if (spare && w.canResearch(p, b, t)) { w.command({c: 'research', p, building: b.id, tech: t}); break }
             }
@@ -288,10 +288,10 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         // starved two towns that had lost their villagers: neither could grow back, and the war went on for an hour)
         if (folk.length < vilTarget * 0.85) keep.food = Math.max(keep.food ?? 0, 60)
         if (mine.some(b => b.type === 'farm' && b.done && b.food <= 0)) keep.wood = Math.max(keep.wood ?? 0, 45)
-        const affordable = (t: UnitType) => RESOURCES.every(r => me.res[r] - (UNITS[t].cost[r] ?? 0) >= (keep[r] ?? 0))
+        const affordable = (t: UnitType) => RESOURCES.every(r => me.res[r] - (w.numbers.UNITS[t].cost[r] ?? 0) >= (keep[r] ?? 0))
         for (const b of mine) {
-            if (!b.done || !BUILDINGS[b.type].trains || b.type === 'hall' || b.queue.length >= 2) continue
-            const options = counters.filter(t => BUILDINGS[b.type].trains!.includes(t) && w.canTrain(p, b, t) && affordable(t))
+            if (!b.done || !w.numbers.BUILDINGS[b.type].trains || b.type === 'hall' || b.queue.length >= 2) continue
+            const options = counters.filter(t => w.numbers.BUILDINGS[b.type].trains!.includes(t) && w.canTrain(p, b, t) && affordable(t))
             if (options.length && me.pop < me.popCap) {
                 w.command({c: 'train', p, building: b.id, unit: options[0]})
                 // gather by the hall's front
@@ -346,10 +346,10 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     if (s.level !== 'easy') {
         const raiders = s.raidIds.map(id => w.units.get(id)).filter((u): u is Unit => !!u)
         if (!raiders.length && w.time > s.nextRaid && !heldBack) {
-            const fast = army.filter(u => (UNITS[u.type].cls === 'cavalry' || u.type === 'hewer') && !s.waveIds.includes(u.id) && (!u.order || u.order.kind === 'move'))
+            const fast = army.filter(u => (w.numbers.UNITS[u.type].cls === 'cavalry' || u.type === 'hewer') && !s.waveIds.includes(u.id) && (!u.order || u.order.kind === 'move'))
             const target = workSite(w, p, home)
             if (fast.length >= 4 && target) {
-                const pick = fast.sort((a, b) => UNITS[b.type].speed - UNITS[a.type].speed).slice(0, 6)
+                const pick = fast.sort((a, b) => w.numbers.UNITS[b.type].speed - w.numbers.UNITS[a.type].speed).slice(0, 6)
                 s.raidIds = pick.map(u => u.id)
                 s.raidTarget = target
                 w.command({c: 'move', p, ids: s.raidIds, x: target[0], z: target[1]})
@@ -425,7 +425,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
                     const sideshow = !cur || (cur.kind === 'unit' && cur.type === 'folk' && Math.hypot(cur.x - u.x, cur.z - u.z) > 4) || (cur.kind === 'building' && cur.type !== 'hall' && cur.type !== 'tower')
                     if (!sideshow) continue
                     const foeHall = [...w.buildings.values()].find(o => o.type === 'hall' && w.enemies(p, o.owner) && Math.hypot(o.x - u.x, o.z - u.z) < 45 && me.explored[o.tz * w.map.w + o.tx])
-                    const soldier = UNITS[u.type].siegeOnly ? undefined : w.nearestEnemyUnit(p, u.x, u.z, 14)
+                    const soldier = w.numbers.UNITS[u.type].siegeOnly ? undefined : w.nearestEnemyUnit(p, u.x, u.z, 14)
                     if (soldier && soldier.type !== 'folk') { if (soldier.id !== cur?.id) w.command({c: 'attack', p, ids: [u.id], target: soldier.id}); continue }
                     if (foeHall && foeHall.id !== cur?.id) w.command({c: 'attack', p, ids: [u.id], target: foeHall.id})
                     continue
@@ -434,7 +434,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
                 if (!close && u.order) continue
                 // at the target: enemies near first, else the buildings (siege always the buildings)
                 // (soldiers near; Folk only when close: a wave that chases Folk round the fields never reaches the hall)
-                let foe = UNITS[u.type].siegeOnly ? undefined : w.nearestEnemyUnit(p, u.x, u.z, 16)
+                let foe = w.numbers.UNITS[u.type].siegeOnly ? undefined : w.nearestEnemyUnit(p, u.x, u.z, 16)
                 if (foe && foe.type === 'folk' && Math.hypot(foe.x - u.x, foe.z - u.z) > 6) foe = undefined
                 const b = w.nearestEnemyBuilding(p, u.x, u.z, 60)
                 const hallNear = [...w.buildings.values()].find(o => o.type === 'hall' && w.enemies(p, o.owner) && Math.hypot(o.x - u.x, o.z - u.z) < 50 && me.explored[o.tz * w.map.w + o.tx])
@@ -513,8 +513,8 @@ function assign(w: World, p: number, u: Unit, r: Res, mine: Building[], home: [n
 function reserveFor(w: World, p: number, plan: BuildingType[], count: (t: BuildingType) => number): Cost {
     const me = w.players[p]
     if (me.age >= 3) return {}
-    const out: Cost = {...AGES[me.age + 1].cost}
-    const need = AGES[me.age + 1].needs - w.ageProgress(p).have
+    const out: Cost = {...w.numbers.AGES[me.age + 1].cost}
+    const need = w.numbers.AGES[me.age + 1].needs - w.ageProgress(p).have
     for (const t of plan.filter(b => count(b) === 0).slice(0, Math.max(0, need))) {
         const c = w.costOf(p, t)
         for (const r of RESOURCES) if (c[r]) out[r] = (out[r] ?? 0) + c[r]!
@@ -525,7 +525,7 @@ function reserveFor(w: World, p: number, plan: BuildingType[], count: (t: Buildi
 /** The costs of what it wants next (the advance, or its plan's next building) */
 function nextGoalCost(w: World, p: number) {
     const me = w.players[p]
-    if (me.age < 3) return AGES[me.age + 1].cost
+    if (me.age < 3) return w.numbers.AGES[me.age + 1].cost
     return w.costOf(p, 'monument')
 }
 
@@ -582,7 +582,7 @@ function pickUnits(w: World, p: number, s: AiState): UnitType[] {
     const seen = s.seen
     const cav = seen.cavalry ?? 0, rng = seen.ranged ?? 0, inf = seen.infantry ?? 0
     const out: UnitType[] = []
-    const can = (t: UnitType) => UNITS[t].age <= age
+    const can = (t: UnitType) => w.numbers.UNITS[t].age <= age
     if (cav > inf && cav > rng && can('pikeward')) out.push('pikeward')
     if (rng > inf && can('outrider')) out.push('outrider')
     if (inf >= rng && can('yewbow')) out.push('yewbow')
@@ -592,7 +592,7 @@ function pickUnits(w: World, p: number, s: AiState): UnitType[] {
     for (let k = 0; k < mix.length; k++) out.push(mix[(turn + k) % mix.length])
     const mine = [...w.units.values()].filter(u => u.owner === p)
     const rams = mine.filter(u => u.type === 'gatebreaker').length, casters = mine.filter(u => u.type === 'stonecaster').length
-    const soldiers = mine.filter(u => u.type !== 'folk' && UNITS[u.type].cls !== 'siege').length
+    const soldiers = mine.filter(u => u.type !== 'folk' && w.numbers.UNITS[u.type].cls !== 'siege').length
     // rams with the waves: one for every five soldiers (the hall falls to them, not to arrows)
     if (age >= 2 && s.level !== 'easy' && soldiers >= 5 && rams < Math.min(s.level === 'hard' ? 7 : 5, Math.ceil(soldiers / 5))) out.unshift('gatebreaker')
     if (age >= 3 && s.level !== 'easy' && soldiers >= 8 && casters < Math.min(s.level === 'hard' ? 5 : 4, Math.ceil(soldiers / 6))) out.unshift('stonecaster')
