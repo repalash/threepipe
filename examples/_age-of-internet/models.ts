@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     Vector3,
 } from 'threepipe'
-import {BENCH, DOOR, GARAGE, HOMES, Name, PIECES, WALL} from './sim.js'
+import {BENCH, DOOR, GARAGE, HOMES, Name, PIECES, STAND, WALL} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -199,6 +199,26 @@ export function workGeometry(name: Name): BufferGeometry {
     if (name === 'Omar') return merge([[-0.3, 0.05, 0.4], [0, -0.2, -0.3], [0.25, 0.1, 0.8], [-0.05, 0.2, 1.4]].map(([x, z, a], i) => box(0.2, 0.012, 0.16, i % 2 ? '#fffdf5' : '#efe4c8', x, 0.02 + i * 0.004, z, [0, a, 0])))
     return typewriterGeometry()
 }
+/** Words of little blocks: five rows of three */
+const LETTERS: Record<string, string> = {F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', E: '111100110100111'}
+const words = (text: string, k: number, color: string, y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
+    on === '1' ? [box(k * 0.98, k * 0.98, 0.06, color, (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
+const PLANK = '#d3a062', POST = '#8a5a33'
+/** The stand, in the order you build it */
+export const STAND_TOP = 0.95
+export const standGeometries = (): BufferGeometry[] => {
+    const w = STAND.w / 1000, d = STAND.h / 1000
+    return [
+        [-1, 0, 1].flatMap(x => [-1, 1].map(z => box(0.14, STAND_TOP - 0.1, 0.14, POST, x * (w / 2 - 0.12), 0, z * (d / 2 - 0.12)))),
+        [-1, 0, 1].map(i => box(w, 0.1, d / 3 - 0.02, i ? PLANK : '#c99250', 0, STAND_TOP - 0.1, i * d / 3)),
+        [-1, 1].map(x => box(0.13, 2.45, 0.13, POST, x * (w / 2 - 0.35), STAND_TOP, -d / 2 + 0.1)),
+        [box(w + 0.5, 1.05, 0.1, '#fffdf5', 0, 2.5, -d / 2 + 0.2), box(w + 0.6, 0.1, 0.12, '#c43a2c', 0, 3.52, -d / 2 + 0.2), box(w + 0.6, 0.1, 0.12, '#c43a2c', 0, 2.42, -d / 2 + 0.2)],
+        words('FOR SALE', 0.14, '#c43a2c', 2.68, -d / 2 + 0.27),
+    ].map(merge)
+}
+/** Planks against the side of the garage */
+export const woodGeometry = () => merge([0, 1, 2, 3, 4, 5].map(i => part(new BoxGeometry(0.1, 2.2 + i % 3 * 0.15, 0.3), i % 2 ? PLANK : '#c99250', [0.1 - i % 2 * 0.1, 1.02, -0.95 + i * 0.36], [0, 0, 0.32])))
+export const planksGeometry = () => merge([0, 1, 2, 3, 4].map(i => box(2.3 - i % 2 * 0.2, 0.09, 0.28, i % 2 ? '#c99250' : PLANK, i % 2 * 0.06, (i >> 1) * 0.1, (i % 2 - 0.5) * 0.3)))
 export const appleGeometry = () => merge([ball(0.1, '#c4372a', 0, 0.1, 0), box(0.02, 0.07, 0.02, '#5f3c20', 0, 0.18, 0)])
 export const bagGeometry = () => merge([box(0.5, 0.5, 0.34, '#d9b98a'), ball(0.13, '#c4372a', -0.12, 0.54, 0.02), ball(0.13, '#c4372a', 0.12, 0.55, -0.03), ball(0.12, '#b8c94a', 0, 0.6, 0.06)])
 /** Looked at from +z */

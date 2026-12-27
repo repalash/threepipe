@@ -5,9 +5,9 @@ import {
 } from 'threepipe'
 import {
     appleGeometry, bagGeometry, benchGeometry, coinsGeometry, flowerGeometry, garageGeometry, glowGeometry, houseGeometry, lidGeometry, LOOKS, personGeometry,
-    pieceGeometry, Pose, tableGeometry, tuftGeometry, tvGeometry, workGeometry, YOU,
+    pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, tuftGeometry, tvGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
-import {APPLES, BENCH, Game, GARAGE, HOMES, isInside, Name, Person, PIECES, Point, SIZE, TIME, TV_SPOTS, YARD} from './sim.js'
+import {APPLES, BENCH, Game, GARAGE, HOMES, isInside, Name, Person, PIECES, PLACES, Point, SIZE, STAND, TIME, TV_SPOTS, WOOD, YARD} from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
 /** The camera looks from the south-east, down: it moves and zooms, and never turns */
@@ -19,7 +19,7 @@ const WALKS: Pose[] = ['stand', 'stepLeft', 'stepRight', 'carry', 'carryLeft', '
 interface Computer {all: Object3D, pieces: Mesh[], glow: Mesh}
 
 /** Somebody, with what they hold */
-interface Figure {all: Object3D, poses: Map<Pose, Mesh>, computer: Computer, tv: Mesh, coins: Mesh, bag: Mesh, angle: number, from: Point, to: Point}
+interface Figure {all: Object3D, poses: Map<Pose, Mesh>, computer: Computer, tv: Mesh, coins: Mesh, bag: Mesh, planks: Mesh, angle: number, from: Point, to: Point}
 
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
 interface Shown {figure: Figure, thing: Mesh, computer: Computer}
@@ -42,6 +42,13 @@ export class GameView {
     private _you!: Figure
     private _neighbours: Shown[] = []
     private _apples: Mesh[] = []
+    private _wood!: Mesh
+    private _stand = new Object3D()
+    private _standParts: Mesh[] = []
+    private _planks!: Mesh
+    private _shelf: Computer[] = []
+    private _ghost = new Object3D()
+    private _ghostMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false})
     private _tvs: Mesh[] = []
     private _benchTv!: Mesh
     private _loose: Mesh[] = []
@@ -59,7 +66,7 @@ export class GameView {
         const scene = this.viewer.scene
         scene.backgroundColor = new Color(GRASS)
         scene.addObject(this._root as any)
-        this._solid.vertexColors = this._lidMaterial.vertexColors = this._bright.vertexColors = true
+        this._solid.vertexColors = this._lidMaterial.vertexColors = this._bright.vertexColors = this._ghostMaterial.vertexColors = true
         this._sun.castShadow = true
         this._sun.shadowMapSize.setScalar(2048)
         scene.addObject(this._sun)
@@ -89,9 +96,9 @@ export class GameView {
         this._root.add(all)
         const f: Figure = {
             all, poses: new Map(poses.map(p => [p, this._mesh(personGeometry(look, p), all)])), tv: this._mesh(tvGeometry(), hands), computer: this._computer(hands),
-            coins: this._mesh(coinsGeometry(), hands), bag: this._mesh(bagGeometry(), hands), angle: 0, from: {x: 0, y: 0}, to: {x: 0, y: 0},
+            coins: this._mesh(coinsGeometry(), hands), bag: this._mesh(bagGeometry(), hands), planks: this._mesh(planksGeometry(), hands), angle: 0, from: {x: 0, y: 0}, to: {x: 0, y: 0},
         }
-        for (const o of [f.tv, f.computer.all, f.bag]) o.scale.setScalar(1 / TALL)
+        for (const o of [f.tv, f.computer.all, f.bag, f.planks]) o.scale.setScalar(1 / TALL)
         f.coins.position.y = 0.2
         return f
     }
@@ -110,6 +117,7 @@ export class GameView {
         f.tv.visible = u.carries === 'tv'
         f.computer.all.visible = u.carries === 'computer'
         f.bag.visible = u.carries === 'apples'
+        f.planks.visible = u.carries === 'wood'
         return isInside({x, y})
     }
 
@@ -178,6 +186,26 @@ export class GameView {
             this._yard.push(c)
         }
 
+        this._wood = this._mesh(woodGeometry())
+        this._wood.position.set(WOOD.x * mm - 0.25, 0, WOOD.y * mm)
+        // the stand, piece by piece, and the picture of it while you choose a place
+        const pieces = standGeometries()
+        this._root.add(this._stand, this._ghost)
+        this._standParts = pieces.map(p => this._mesh(p, this._stand))
+        this._planks = this._mesh(planksGeometry(), this._stand)
+        this._planks.position.set(0, 0, 0.1)
+        for (const p of pieces) {
+            // over everything: also where a house would hide it
+            const m = this._mesh(p, this._ghost, this._ghostMaterial)
+            m.castShadow = false
+            m.renderOrder = 10
+        }
+        for (const x of PLACES) {
+            const c = this._computer(this._stand)
+            c.all.position.set(x * mm, STAND_TOP, 0.06)
+            c.all.scale.setScalar(0.95)
+            this._shelf.push(c)
+        }
         this._you = this._figure(YOU, [...WALKS, 'workLeft', 'workRight'])
         this._neighbours = HOMES.map(({name, house, table}) => {
             const walls = this._mesh(houseGeometry(name)), desk = new Object3D()
@@ -203,6 +231,7 @@ export class GameView {
         this._ring = this._mesh(new RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffffff', transparent: true}))
         this._ring.castShadow = this._ring.receiveShadow = false
         this._ring.visible = false
+        this.ghost()
     }
 
     private get _camera() {
@@ -256,6 +285,19 @@ export class GameView {
         // of two houses under it, the one in front
         const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, 4, clientX, clientY) || this._on(h.table, 1.4, clientX, clientY)}))
         return all.filter(o => o.on).sort((a, b) => b.front - a.front)[0]?.i ?? -1
+    }
+
+    /** The stand is under a point of the page */
+    onStand(s: Point | undefined, clientX: number, clientY: number): boolean {
+        return !!s && this._on({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}, 3.5, clientX, clientY)
+    }
+
+    /** Shows the stand where it might be, red where it does not fit */
+    ghost(at?: Point, fits = true) {
+        this._ghost.visible = !!at
+        if (!at) return
+        this._ghost.position.set(at.x * mm, 0.03, at.y * mm)
+        this._ghostMaterial.color.set(fits ? '#ffffff' : '#ff6a50')
     }
 
     private _on(o: typeof GARAGE, top: number, clientX: number, clientY: number) {
@@ -326,6 +368,15 @@ export class GameView {
         this._lid.castShadow = this._open < 0.5
 
         this._tvs.forEach((m, i) => m.visible = i < g.tvs)
+        const s = g.stand
+        this._wood.visible = !s?.wood && u.carries !== 'wood'
+        this._stand.visible = !!s?.wood
+        if (s) {
+            this._stand.position.set(s.x * mm, 0, s.y * mm)
+            this._standParts.forEach((m, i) => m.visible = s.built >= TIME.stand * (i + 1) / this._standParts.length)
+            this._planks.visible = s.built < TIME.stand * 0.6
+            this._shelf.forEach((c, i) => c.all.visible = s.shelf[i])
+        }
         this._yard.forEach((c, i) => c.all.visible = g.yard[i])
         const b = g.bench
         this._benchTv.visible = b.has === 'tv'
