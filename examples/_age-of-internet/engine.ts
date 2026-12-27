@@ -1,5 +1,5 @@
 /** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
-import {Amounts, FlowId, FLOWS, HOUR, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
+import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, Routine, RoutineId, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
 import type {Point} from './map.js'
 
 /** Work that somebody has begun: which step, and how far in it (ticks at normal speed). It stays when they walk away */
@@ -19,7 +19,6 @@ export interface Person extends Point {
     faceX: number
     faceY: number
 }
-export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
 export interface You extends Person {
     job?: Job
     asleep: boolean
@@ -29,6 +28,13 @@ export interface You extends Person {
     opened: boolean
     /** At work now */
     busy: boolean
+    /** What you do by yourself. `was`: it has begun, and waits until that is over. One that is not here is removed */
+    routines: Partial<Record<RoutineId, {on: boolean, was: boolean}>>
+    /** The one that you follow now, and the one that could not be done at its time */
+    routine?: RoutineId
+    skipped?: RoutineId
+    /** What you go on with afterwards */
+    back?: {job: Job, again: boolean, routine?: RoutineId} | Point
 }
 export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
 export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
@@ -100,11 +106,17 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'stopped' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'stopped' | 'routine' | 'skipped' | 'left' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Ticks since midnight before the first day */
+/** When a routine begins, in words */
+export function whenOf({when}: Routine): string {
+    if ('at' in when) return `At ${when.at}:00`
+    if ('low' in when) return `When ${(trait(when.low, 'level') ?? RESOURCES[when.low].name).toLowerCase()} is ${when.to}`
+    return `When somebody has waited ${when.asked} hours for an answer`
+}
 export const clock = (g: Game) => g.tick + START * HOUR
 /** The hour of the day, 0 to 24 */
 export const hourOf = (g: Game) => clock(g) % DAY / HOUR

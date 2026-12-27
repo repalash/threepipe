@@ -5,6 +5,7 @@
  * - a type of resources: a row in TYPES
  * - something about a person that goes up and down (energy; later: tiredness): a resource too, `in` the type `person`
  * - something that turns goods into others (one, or several together), uses them up, or carries them: a row in FLOWS
+ * - a routine: a row in ROUTINES, with what starts it and the job
  * - a skill: a resource `in` the type `skills`, and `teaches` in the flow one learns it from
  * - a place where things lie: a row in PLACES, and where that is in `map.ts`
  * - a person: a row in NPCS, of a kind in PEOPLE
@@ -154,7 +155,24 @@ export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 
 /** How long other things take (ticks) */
-export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 24, visit: 28 * TICKS, patience: 160, /** so long they wait for what you say. Then you just say something */ answers: 2 * HOUR}
+export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 24, visit: 28 * TICKS, patience: 160, /** so long they wait for what you say, and then they go */ waits: 4 * HOUR}
+
+// ── routines ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** What you can be told to do */
+export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
+/** When it is so late, when there is only so much of something in you, or when somebody has waited so many hours for what you say */
+export type Trigger = {at: number} | {low: ResourceId, to: number} | {asked: number}
+/** Something that you do by yourself when something happens, whatever you are doing. You can pause and remove it */
+export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** then you go on with what you were doing */ back?: boolean}
+export type RoutineId = 'night' | 'morning' | 'hungry' | 'tired' | 'answer'
+export const ROUTINES: Table<RoutineId, Routine> = {
+    night: {when: {at: 22}, does: 'sleep'},
+    morning: {when: {at: START}, does: 'tend'},
+    hungry: {when: {low: 'fed', to: 0}, does: 'eat', back: true},
+    tired: {when: {low: 'energy', to: 0}, does: 'sleep'},
+    answer: {when: {asked: 2}, does: 'answer'},
+}
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 

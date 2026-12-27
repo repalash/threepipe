@@ -1,7 +1,13 @@
 import {ResourceId, trait} from './sim.js'
 
+/** What is no thing, but has a picture */
+type Sign = 'clock' | 'question' | 'say'
+
 /** Pictures of what there is, 48 wide. Something without one is a square in its colour */
-const PICTURES: Partial<Record<ResourceId, string>> = {
+const PICTURES: Partial<Record<ResourceId | Sign, string>> = {
+    clock: '<circle cx="24" cy="24" r="19" fill="#fff" stroke="#33586b" stroke-width="4"/><path d="M24 12v12l8 5" fill="none" stroke="#33586b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+    question: '<path d="M6 8h36v25H23l-9 9v-9H6z" fill="#33586b" stroke="#33586b" stroke-width="3" stroke-linejoin="round"/><text x="24" y="28.500" text-anchor="middle" font-size="23" font-weight="800" fill="#fff">?</text>',
+    say: '<path d="M6 8h36v25H25l9 9v-9H6z" fill="#0e8a86" stroke="#0e8a86" stroke-width="3" stroke-linejoin="round"/><path d="M13 17h22M13 24h15" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>',
     cash: '<ellipse cx="24" cy="37" rx="17" ry="7" fill="#c98f0c"/><ellipse cx="24" cy="32" rx="17" ry="7" fill="#ffcf1a"/><ellipse cx="24" cy="25" rx="17" ry="7" fill="#c98f0c"/><ellipse cx="24" cy="20" rx="17" ry="7" fill="#ffcf1a"/><ellipse cx="24" cy="13" rx="17" ry="7" fill="#c98f0c"/><ellipse cx="24" cy="9" rx="17" ry="7" fill="#ffcf1a"/>',
     apples: '<path d="M24 14c-9-6-18 0-16 12 2 11 9 17 16 13 7 4 14-2 16-13 2-12-7-18-16-12z" fill="#c4372a"/><path d="M24 14c0-5 2-8 6-10" fill="none" stroke="#6b4a2a" stroke-width="3" stroke-linecap="round"/>',
     computer: '<rect x="8" y="7" width="32" height="26" rx="4" fill="#e3d9bd"/><rect x="12" y="11" width="24" height="16" rx="2" fill="#0d3a22"/><path d="M15 16h12M15 21h8" stroke="#7dffa8" stroke-width="2.500"/><rect x="5" y="35" width="38" height="7" rx="2.500" fill="#cfc4a2"/>',
@@ -23,6 +29,6 @@ const PICTURES: Partial<Record<ResourceId, string>> = {
     canSleep: '<path d="M5 12v28M43 28v12" stroke="#8a5a33" stroke-width="4" stroke-linecap="round"/><rect x="5" y="25" width="38" height="10" rx="2" fill="#3f7fc0"/><rect x="8" y="18" width="13" height="8" rx="3" fill="#fff" stroke="#c9c3ae"/>',
     canBuy: '<circle cx="17" cy="17" r="7" fill="#c4372a"/><circle cx="30" cy="16" r="7" fill="#a9bf3a"/><path d="M8 19h32l-3 23H11z" fill="#d9b98a"/><path d="M8 19h32l-1 5H9z" fill="#c19f6d"/>',
 }
-export const icon = (what: ResourceId) => `<svg viewBox="0 0 48 48" aria-hidden="true">${PICTURES[what] ?? `<rect x="7" y="7" width="34" height="34" rx="7" fill="${trait(what, 'color')}"/>`}</svg>`
+export const icon = (what: ResourceId | Sign) => `<svg viewBox="0 0 48 48" aria-hidden="true">${PICTURES[what] ?? `<rect x="7" y="7" width="34" height="34" rx="7" fill="${trait(what as ResourceId, 'color')}"/>`}</svg>`
 /** Again and again */
 export const AGAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 2.500v6.500h-6.500z" fill="currentColor"/></svg>'

@@ -141,6 +141,8 @@ describe('Age of Internet: adding to the tables', () => {
             d.RESOURCES.rest = {name: 'Calm', in: 'person', one: 'rest', most: 100, perHour: -100 / 48, speedAt: [[0, 0.25], [50, 1]], low: 50}
             d.PEOPLE.main.owns.rest = 100
         }), g = sim.createGame(1), you = g.you
+        // nothing by yourself
+        you.routines = {}
         expect([you.has.rest, sim.workSpeed(you)]).toEqual([100, 1])
         minutes(sim, g, 9)
         expect([sim.amount(you.has, 'rest'), sim.fedOf(you), sim.workSpeed(you)]).toEqual([0, 0, 0.25 * 0.5])

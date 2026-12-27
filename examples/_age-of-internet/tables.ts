@@ -1,6 +1,6 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
-import {ASKS, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TIME, TypeId, TYPES, VISITORS, What} from './data.js'
-import {amount, groups, kinds, levels as levelsOf, trait} from './engine.js'
+import {ASKS, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, VISITORS, What} from './data.js'
+import {amount, groups, kinds, levels as levelsOf, trait, whenOf} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const nameOf = (w: What) => (w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]).name
@@ -93,5 +93,6 @@ document.getElementById('all')!.innerHTML = `
 <h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => !trait(r, 'personal') || trait(r, 'level') && groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns items into others, or carries them. For you, one tap is one of these, once: then you stop, and choose the next. What can repeat goes on until something stops you, if you want. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
-<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers. If you have not chosen after ${TIME.answers / HOUR} hours, you say any of them.</p>${table(['', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.asks ?? ASKS).map((q, i) => [i ? '' : esc(n.name), esc(q.asks), esc(q.answers[0])])))}
+<h2>Routines</h2><p>What the main character does without being told, when something happens. Each can be paused, removed and added again.</p>${table(['', 'Does', 'And then'], (Object.values(ROUTINES)).map(o => [esc(whenOf(o)), o.does === 'answer' ? 'Says any of the answers' : esc((FLOWS[o.does] as Flow).does), o.back ? 'Goes on with what it was doing' : '–']))}
+<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers. Nobody waits longer than ${TIME.waits / HOUR} hours.</p>${table(['', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.asks ?? ASKS).map((q, i) => [i ? '' : esc(n.name), esc(q.asks), esc(q.answers[0])])))}
 <h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`

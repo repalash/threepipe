@@ -1,9 +1,15 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, asking, canMake, canMove, canPlace, clock, count, createGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isTired, Job, Make, NPCS, onGrass, onPath, onStand,
-    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, SIZE, step, stepOf, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, YARD, yours,
+    amount, asking, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isTired, Job, Make, NPCS, onGrass, onPath, onStand,
+    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, YARD, yours,
 } from '../../examples/_age-of-internet/sim'
 
+/** A game in which you do nothing by yourself, but for these routines */
+const createGame = (seed?: number, ...routines: RoutineId[]) => {
+    const g = newGame(seed)
+    g.you.routines = Object.fromEntries(routines.map(k => [k, {on: true, was: false}]))
+    return g
+}
 const PRICE = priceOf('computers'), MEALS = packOf('food'), SCRAP = PLACES.heap.room
 const computers = (g: Game) => onGrass(g) + onStand(g), tvs = (g: Game) => count(g.places.garage, 'tv')
 const cash = (p: Person) => amount(p.has, 'money'), food = (p: Person) => amount(p.has, 'food'), give = (p: Person, what: ResourceId, n: number) => p.has[what] = n
@@ -31,8 +37,8 @@ const openStand = (g: Game, at = HERE) => {
     run(g, isOpen, tend)
 }
 /** With a stand, and a computer on it */
-const opened = (seed = 1) => {
-    const g = createGame(seed)
+const opened = (seed = 1, ...routines: RoutineId[]) => {
+    const g = createGame(seed, ...routines)
     run(g, o => onGrass(o) === 1, make)
     openStand(g)
     return g
@@ -544,17 +550,17 @@ describe('Age of Internet: you and a garage', () => {
         expect(no).toEqual([])
     })
 
-    it('who walks past looks, and asks you something; if you do not choose for two hours, you say any of the answers', () => {
+    it('who walks past looks, and asks you something; with the routine for it you say any of the answers after two hours', () => {
         const said = new Set<number>(), ends = new Set<string>()
         for (let seed = 1; seed <= 12; seed++) {
-            const g = opened(seed), events = run(g, someoneAsks, [], 1200)
+            const g = opened(seed, 'answer'), events = run(g, someoneAsks, [], 1200)
             expect(events).toContain('sees')
             expect(events[events.length - 1]).toBe('asks')
             const [n] = asking(g), q = questionOf(n)!
-            expect([q.answers.length, q.good >= 0, owns(n, 'computers'), onStand(g), cash(g.you), timeLeft(n)]).toEqual([3, true, false, 1, 0, 1])
-            for (let i = 1; i < TIME.answers; i++) step(g)
+            expect([q.answers.length, q.good >= 0, owns(n, 'computers'), onStand(g), cash(g.you), timeLeft(g, n)]).toEqual([3, true, false, 1, 0, 1])
+            for (let i = 0; i < 2 * HOUR; i++) step(g)
             expect([n.doing, n.heard]).toEqual(['asks', undefined])
-            expect(timeLeft(n)).toBeCloseTo(0, 1)
+            expect(timeLeft(g, n)).toBeCloseTo(0, 1)
             expect(step(g).events).toContain('blurted')
             const at = q.answers.indexOf(n.heard!.words)
             expect([at >= 0, n.heard!.chosen]).toEqual([true, false])
@@ -564,6 +570,16 @@ describe('Age of Internet: you and a garage', () => {
         }
         // any of them, good or poor
         expect([said.size > 1, ends.size]).toEqual([true, 2])
+    })
+
+    it('without that routine they wait four hours for what you say, and go on', () => {
+        const g = opened()
+        run(g, someoneAsks, [], 1200)
+        const [n] = asking(g)
+        for (let i = 1; i < TIME.waits; i++) step(g)
+        expect([n.doing, n.heard]).toEqual(['asks', undefined])
+        step(g)
+        expect([n.doing, n.spot, onStand(g)]).toEqual(['strolls', -1, 1])
     })
 
     it('good answers sell it: their cash becomes yours, and the computer goes home with them', () => {
@@ -706,5 +722,153 @@ describe('Age of Internet: you and a garage', () => {
             expect(cash(g.you)).toBeGreaterThan(3 * PRICE)
         }
         expect(Math.max(...times), times.join()).toBeLessThan(1500)
+    })
+})
+
+describe('Age of Internet: your routines', () => {
+    const until = (g: Game, hour: number) => run(g, o => hourOf(o) === hour, [], 300)
+    /** Neither hungry nor tired */
+    const fine = (g: Game) => {
+        give(g.you, 'fed', 100)
+        give(g.you, 'energy', 100)
+    }
+
+    it('all of them are there at the start, each with a job that you can do', () => {
+        const g = newGame()
+        expect(Object.keys(g.you.routines)).toEqual(Object.keys(ROUTINES))
+        for (const o of Object.values(ROUTINES)) if (o.does !== 'answer') expect(FLOWS[o.does], o.does).toBeTruthy()
+    })
+
+    it('at ten in the evening you stop what you are doing and go to sleep; at seven you open the stand', () => {
+        const g = opened(1, 'night', 'morning')
+        until(g, 20.5)
+        fine(g)
+        run(g, o => !!o.bench.work, make)
+        until(g, 22)
+        expect([g.you.job, g.you.routine, !!g.bench.work]).toEqual(['sleep', 'night', true])
+        run(g, o => o.you.asleep)
+        const part = progress(g.bench.work)
+        until(g, 7)
+        expect([g.you.job, g.you.routine, g.you.asleep]).toEqual(['tend', 'morning', false])
+        run(g, isOpen)
+        // what was half done is still there
+        expect([progress(g.bench.work), onStand(g)]).toEqual([part, 1])
+        // and nobody makes you build again
+        expect(g.you.back).toBeUndefined()
+    })
+
+    it('with nothing to sell the stand stays closed in the morning, and the game says so once', () => {
+        const g = createGame(1, 'morning'), events: GameEvent[] = []
+        for (let i = 0; i < 2 * DAY; i++) events.push(...step(g).events)
+        expect(events.filter(e => e === 'skipped').length).toBe(2)
+        expect([g.you.job, g.you.skipped]).toEqual([undefined, 'morning'])
+    })
+
+    it('with a food level of 0 you eat, and go on with what you were doing', () => {
+        const g = createGame(1, 'hungry')
+        run(g, o => o.bench.work?.step === 1, [{type: 'build', again: true}])
+        give(g.you, 'fed', 0.01)
+        run(g, o => o.you.job === 'eat')
+        expect(g.you.routine).toBe('hungry')
+        run(g, o => o.you.job !== 'eat')
+        expect([food(g.you), fedOf(g.you) > 45, g.you.job, g.you.again, g.you.routine]).toEqual([3, true, 'build', true, undefined])
+        // also when you were on a walk
+        const w = createGame(1, 'hungry'), to = {x: 45000, y: 40000}
+        step(w, [{type: 'go', ...to}])
+        give(w.you, 'fed', 0)
+        run(w, o => o.you.job === 'eat')
+        run(w, o => !o.you.job && !o.you.path.length)
+        expect(Math.hypot(w.you.x - to.x, w.you.y - to.y)).toBeLessThan(1000)
+    })
+
+    it('nobody gets up at night to eat, and nobody at the stand is left standing', () => {
+        const g = createGame(1, 'hungry')
+        until(g, 22)
+        run(g, o => o.you.asleep, [{type: 'sleep'}])
+        give(g.you, 'fed', 0)
+        for (let i = 0; i < 6 * HOUR; i++) if (!step(g).you.asleep) throw new Error('up at ' + hourOf(g))
+        run(g, o => o.you.job === 'eat', [], 60)
+        const o = opened(1, 'hungry')
+        run(o, someoneAsks, [], 1200)
+        give(o.you, 'fed', 0)
+        for (let i = 0; i < HOUR; i++) step(o)
+        expect([o.you.job, asking(o).length]).toEqual(['tend', 1])
+        run(o, a => a.you.job === 'eat', answer(o, false))
+        run(o, isOpen)
+    })
+
+    it('with no food at 0 you go on; as soon as there is some you eat', () => {
+        const g = createGame(1, 'hungry')
+        g.you.has = {energy: 90}
+        for (let i = 0; i < HOUR; i++) step(g)
+        expect(g.you.job).toBeUndefined()
+        give(g.you, 'apples', 1)
+        step(g)
+        expect(g.you.job).toBe('eat')
+    })
+
+    it('with an energy of 0 you sleep, also in the middle of work', () => {
+        const g = createGame(1, 'tired')
+        run(g, o => o.bench.work?.step === 1, make)
+        give(g.you, 'energy', 0.5)
+        run(g, o => o.you.job === 'sleep')
+        expect([g.you.routine, !!g.bench.work]).toEqual(['tired', true])
+        run(g, o => o.you.asleep)
+        run(g, o => !o.you.asleep, [], 300)
+        expect(energyOf(g.you)).toBeGreaterThan(95)
+    })
+
+    it('what you tap comes first: a routine does not begin a second time', () => {
+        const g = createGame(1, 'night', 'tired')
+        until(g, 22)
+        expect(g.you.job).toBe('sleep')
+        step(g, make)
+        expect([g.you.job, g.you.routine]).toEqual(['build', undefined])
+        run(g, o => !o.you.job)
+        expect(onGrass(g)).toBe(1)
+        give(g.you, 'energy', 0.01)
+        step(g, [{type: 'go', x: 45000, y: 40000}])
+        run(g, o => o.you.job === 'sleep')
+        expect(g.you.routine).toBe('tired')
+        run(g, o => !o.you.path.length, [{type: 'go', x: 26300, y: 30000}])
+        expect([g.you.job, g.you.asleep]).toEqual([undefined, false])
+    })
+
+    it('a routine that is paused or removed does nothing, until you turn it on or add it again', () => {
+        const g = newGame()
+        fine(g)
+        step(g, [{type: 'routine', id: 'night', set: 'pause'}, {type: 'routine', id: 'morning', set: 'remove'}])
+        expect([g.you.routines.night?.on, g.you.routines.morning]).toEqual([false, undefined])
+        until(g, 23)
+        expect(g.you.job).toBeUndefined()
+        // this does not stop what you are doing
+        step(g, make)
+        step(g, [{type: 'routine', id: 'night', set: 'on'}, {type: 'routine', id: 'morning', set: 'on'}])
+        expect([g.you.job, g.you.routines.night?.on, g.you.routines.morning?.on]).toEqual(['build', true, true])
+        run(g, o => o.you.job === 'sleep', [], 300)
+        expect(hourOf(g)).toBe(22)
+    })
+
+    it('with all of them a day goes by itself: with a stand and computers you sell some, eat and sleep, and need no tap', () => {
+        const sold: number[] = []
+        for (let seed = 1; seed <= 6; seed++) {
+            const g = newGame(seed)
+            for (let i = 0; i < 2; i++) run(g, o => !o.you.job && onGrass(o) === i + 1, make, 300)
+            run(g, isBuilt, stand)
+            run(g, o => !o.you.job, fillUp)
+            let slept = 0, ate = 0, awake = 0
+            for (let i = 0; i < 6 * DAY; i++) {
+                const {events, you} = step(g)
+                if (events.includes('awake')) slept++
+                if (events.includes('ate')) ate++
+                if (!you.asleep && (hourOf(g) >= 22.5 || hourOf(g) < 7)) awake++
+            }
+            sold.push(2 - computers(g))
+            expect(slept, `map ${seed}`).toBeGreaterThanOrEqual(6)
+            expect(ate, `map ${seed}`).toBeGreaterThanOrEqual(3)
+            expect(awake, `map ${seed}`).toBe(0)
+            expect(cash(g.you)).toBe(sold[sold.length - 1] * PRICE)
+        }
+        expect(Math.min(...sold), sold.join()).toBeGreaterThan(0)
     })
 })
