@@ -19,6 +19,14 @@
         #mcanvas { touch-action: none; display: block; }
         #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
         #tags div { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 12px/1 system-ui, sans-serif; border-radius: 7px; padding: 4px 7px; }
+        #tags .item { pointer-events: auto; cursor: pointer; }
+        #tags .item::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: #ff9b8a; }
+        #tags .item[data-stage='worked on']::before { background: #ffd24a; }
+        #tags .item[data-stage=advanced]::before { background: #6fb7ff; }
+        #tags .item[data-stage=finished]::before { background: #62d48a; }
+        #card { position: fixed; right: 12px; top: 12px; z-index: 11; display: grid; gap: 5px; padding: 12px 16px; border-radius: 11px; background: #fff; color: #23263a; font: 14px/1.3 system-ui, sans-serif; box-shadow: 0 4px 18px rgba(30, 34, 70, .2); max-width: min(300px, 70vw); cursor: pointer; }
+        #card[hidden] { display: none; }
+        #card small { color: #5b6080; }
         #tags .item { background: rgba(35, 38, 58, .82); color: #fff; }
         #tags .item.sketch { background: #fff; color: #24406e; box-shadow: inset 0 0 0 1.5px #24406e; }
         #tags .group { background: #fff; color: #23263a; font-size: 14px; padding: 6px 10px; }
@@ -26,7 +34,7 @@
         #bar .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 3px 0; justify-content: safe center; }
         #bar button { flex: none; min-height: 40px; padding: 0 13px; font: inherit; font-weight: 600; border: 1px solid #c4c8dc; border-radius: 9px; background: #fff; color: inherit; cursor: pointer; }
         #bar button[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
-        #info { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .92); font: 13px/1.35 system-ui, sans-serif; color: #23263a; max-width: 75vw; }
+        #info { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .92); font: 13px/1.35 system-ui, sans-serif; color: #23263a; max-width: 45vw; }
         body.clean #bar, body.clean #info { display: none; }
     </style>
 </head>
@@ -34,7 +42,8 @@
 <div id="canvas-container"><canvas id="mcanvas"></canvas></div>
 <div id="tags"></div>
 <div id="info">Loading…</div>
+<div id="card" hidden></div>
 <div id="bar"><div class="row" id="places"></div><div class="row" id="modes"></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./items.ts;./dress.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./items.ts;./ledger.ts;./dress.ts"></script>
 </body>
 </html>

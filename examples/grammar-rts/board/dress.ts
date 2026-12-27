@@ -8,7 +8,8 @@ const painted = (clean: string): Surface => ({kind: KIND.painted, clean})
 const RULES: [RegExp, Surface][] = [
     [/^PlasterOchre/, {kind: KIND.painted, clean: '#f0cf8e'}], [/^PlasterRose/, {kind: KIND.painted, clean: '#f0b9a4'}], [/^PlasterBlue/, {kind: KIND.painted, clean: '#b9cfe6'}],
     [/^(Plaster|lime|Canvas|Dial)/, {kind: KIND.plaster, clean: '#f3e6cc'}],
-    [/^(Thatch|Reed|Hay|Ridge|thatch|Wicker)/, painted('#d3ad72')], [/^(CropGold|CropRipening|Ears|Grain)/, painted('#efc65c')], [/^(CropGreen|Crop$|Greens)/, {kind: KIND.green, ref: 0.16}],
+    [/^thatch/, {kind: KIND.thatch, clean: '#d3ad72'}], [/^Reed/, {kind: KIND.thatch, clean: '#d3ad72', span: 1.72}], [/^ThatchOld/, {kind: KIND.thatch, clean: '#c9a56e', span: 0.54}],
+    [/^Thatch/, {kind: KIND.thatch, clean: '#d3ad72', span: 2.5}], [/^(Hay|Ridge|Wicker)/, painted('#d3ad72')], [/^(CropGold|CropRipening|Ears|Grain)/, painted('#efc65c')], [/^(CropGreen|Crop$|Greens)/, {kind: KIND.green, ref: 0.16}],
     [/^(SlateRoof|SlateCap|Slate|slate)/, painted('#7d84a0')], [/^(Tile|tile|clay|brick|Brick)/, painted('#d9775a')], [/^Shingle/, painted('#a89a8c')],
     [/^(Paving|Cobbles|Paver|Yard pavers)/, {kind: KIND.paving, clean: '#c4bcc4'}], [/^(Earth|Mud|Tilled|Sawdust|Pit)/, painted('#b98f76')],
     [/^(Turf|Yard$|Grass|Tuft|Lawn)/, {kind: KIND.green, ref: 0.15}], [/^(Leaves|leaf|Garden leaves|Bush)/i, {kind: KIND.leaf, ref: 0.18}], [/^Flowers/, {kind: KIND.flower}],

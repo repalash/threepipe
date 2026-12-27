@@ -1,0 +1,550 @@
+{
+ "since": "2026-12-27",
+ "kinds": {
+  "homestead": {
+   "src": [
+    "generators/grammars/rts-house.cga",
+    "generators/grammars/rts-house.json",
+    "generators/grammars/cottage.cga",
+    "generators/grammars/cottage.json",
+    "generators/src/stages/details.ts"
+   ],
+   "passes": 15,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ],
+   "note": "Also went through many passes as the cottage study, before it came to this repo"
+  },
+  "homestead-enlarged": {
+   "src": [
+    "generators/grammars/rts-house.cga",
+    "generators/grammars/rts-house.json",
+    "generators/grammars/cottage.cga",
+    "generators/grammars/cottage.json",
+    "generators/src/stages/details.ts"
+   ],
+   "passes": 15,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ],
+   "note": "Also went through many passes as the cottage study, before it came to this repo"
+  },
+  "field": {
+   "src": [
+    "generators/grammars/rts-farm.cga",
+    "generators/grammars/rts-farm.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "tilled",
+    "growing",
+    "ripening",
+    "ripe"
+   ]
+  },
+  "granary": {
+   "src": [
+    "generators/grammars/rts-granary.cga",
+    "generators/grammars/rts-granary.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "sawpit": {
+   "src": [
+    "generators/grammars/rts-lumber.cga",
+    "generators/grammars/rts-lumber.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "quarry-lodge": {
+   "src": [
+    "generators/grammars/rts-quarry.cga",
+    "generators/grammars/rts-quarry.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "forge": {
+   "src": [
+    "generators/grammars/rts-smithy.cga",
+    "generators/grammars/rts-smithy.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "market": {
+   "src": [
+    "generators/grammars/rts-market.cga",
+    "generators/grammars/rts-market.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "hearthhall": {
+   "src": [
+    "generators/grammars/rts-hall.cga",
+    "generators/grammars/rts-hall.json"
+   ],
+   "passes": 6,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "lantern-spire": {
+   "src": [
+    "generators/grammars/rts-monument.cga",
+    "generators/grammars/rts-monument.json"
+   ],
+   "passes": 2,
+   "pieces": [
+    "crown"
+   ]
+  },
+  "paddock": {
+   "src": [
+    "generators/grammars/rts-stable.cga",
+    "generators/grammars/rts-stable.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "guild",
+    "crown"
+   ]
+  },
+  "muster-yard": {
+   "src": [
+    "generators/grammars/rts-barracks.cga",
+    "generators/grammars/rts-barracks.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "fletchery": {
+   "src": [
+    "generators/grammars/rts-range.cga",
+    "generators/grammars/rts-range.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "siegeworks": {
+   "src": [
+    "generators/grammars/rts-workshop.cga",
+    "generators/grammars/rts-workshop.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "guild",
+    "crown"
+   ]
+  },
+  "watchtower": {
+   "src": [
+    "generators/grammars/rts-tower.cga",
+    "generators/grammars/rts-tower.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "wall": {
+   "src": [
+    "generators/grammars/rts-wall.cga",
+    "generators/grammars/rts-wall.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "gate": {
+   "src": [
+    "generators/grammars/rts-gate.cga",
+    "generators/grammars/rts-gate.json"
+   ],
+   "passes": 4,
+   "pieces": [
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "gatebreaker": {
+   "src": [
+    "generators/grammars/rts-ram.cga",
+    "generators/grammars/rts-ram.json"
+   ],
+   "passes": 1,
+   "pieces": [
+    "guild",
+    "crown"
+   ]
+  },
+  "stonecaster": {
+   "src": [
+    "generators/grammars/rts-caster.cga",
+    "generators/grammars/rts-caster.json"
+   ],
+   "passes": 1,
+   "pieces": [
+    "guild",
+    "crown"
+   ]
+  },
+  "kit-house": {
+   "src": [],
+   "passes": 0,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ],
+   "outside": 2,
+   "note": "Made in the ChatGPT chat: two releases, 1.0 and 1.1"
+  },
+  "kit-buildings": {
+   "src": [],
+   "passes": 0,
+   "pieces": [
+    "hall",
+    "barracks",
+    "stable",
+    "workshop",
+    "smithy",
+    "market",
+    "granary",
+    "mill",
+    "tower"
+   ],
+   "outside": 2,
+   "note": "Made in the ChatGPT chat: two releases, 1.0 and 1.1"
+  },
+  "folk-men": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "woodcutter",
+    "miner",
+    "builder",
+    "farmer",
+    "fisher",
+    "gatherer",
+    "with-wood",
+    "with-stone",
+    "with-food",
+    "resting"
+   ]
+  },
+  "folk-women": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "woodcutter",
+    "miner",
+    "builder",
+    "farmer",
+    "fisher",
+    "gatherer",
+    "with-wood",
+    "with-stone",
+    "with-food",
+    "resting"
+   ]
+  },
+  "hewers": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "pikewards": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "yewbows": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "outriders": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "guild",
+    "crown"
+   ]
+  },
+  "pathfinders": {
+   "src": [
+    "examples/grammar-rts/view/figure-rig.ts",
+    "examples/grammar-rts/view/figures.ts"
+   ],
+   "passes": 4,
+   "pieces": [
+    "hearth",
+    "kiln",
+    "guild",
+    "crown"
+   ]
+  },
+  "animals": {
+   "src": [
+    "examples/grammar-rts/view/crowd.ts"
+   ],
+   "passes": 1,
+   "pieces": [
+    "horse",
+    "walking",
+    "galloping",
+    "grazing",
+    "deer"
+   ]
+  },
+  "trees": {
+   "src": [],
+   "passes": 0,
+   "pieces": [
+    "english-oak",
+    "european-beech",
+    "silver-birch",
+    "scots-pine"
+   ],
+   "note": "From TreeGen Studio, used as it came"
+  },
+  "trees-for-phones": {
+   "src": [],
+   "passes": 0,
+   "pieces": [
+    "post-oak",
+    "black-oak",
+    "downy-birch",
+    "black-spruce"
+   ],
+   "note": "From TreeGen Studio, used as it came"
+  },
+  "stone-and-ore": {
+   "src": [],
+   "passes": 0,
+   "pieces": [
+    "granite-boulder",
+    "limestone-outcrop",
+    "desert-ironstone",
+    "banded-gneiss"
+   ],
+   "note": "From TreeGen Studio, used as it came"
+  },
+  "bushes": {
+   "src": [
+    "examples/grammar-rts/keyart/meadow.ts"
+   ],
+   "passes": 1,
+   "pieces": [
+    "small-shrub",
+    "shrub",
+    "large-shrub",
+    "garden-tree",
+    "berry-bush"
+   ]
+  }
+ },
+ "agents": {
+  "homestead/hearth": 5,
+  "homestead/kiln": 5,
+  "homestead/guild": 5,
+  "homestead/crown": 5,
+  "homestead-enlarged/hearth": 5,
+  "homestead-enlarged/kiln": 5,
+  "homestead-enlarged/guild": 5,
+  "homestead-enlarged/crown": 5,
+  "field/tilled": 4,
+  "field/growing": 4,
+  "field/ripening": 4,
+  "field/ripe": 4,
+  "granary/hearth": 4,
+  "granary/kiln": 4,
+  "granary/guild": 4,
+  "granary/crown": 4,
+  "sawpit/hearth": 4,
+  "sawpit/kiln": 4,
+  "sawpit/guild": 4,
+  "sawpit/crown": 4,
+  "quarry-lodge/hearth": 4,
+  "quarry-lodge/kiln": 4,
+  "quarry-lodge/guild": 4,
+  "quarry-lodge/crown": 4,
+  "forge/kiln": 4,
+  "forge/guild": 4,
+  "forge/crown": 4,
+  "market/kiln": 4,
+  "market/guild": 4,
+  "market/crown": 4,
+  "watchtower/hearth": 1,
+  "watchtower/kiln": 1,
+  "watchtower/guild": 1,
+  "watchtower/crown": 1,
+  "wall/hearth": 1,
+  "wall/kiln": 1,
+  "wall/guild": 1,
+  "wall/crown": 1,
+  "gate/kiln": 1,
+  "gate/guild": 1,
+  "gate/crown": 1,
+  "kit-house/hearth": 3,
+  "kit-house/kiln": 3,
+  "kit-house/guild": 3,
+  "kit-house/crown": 3,
+  "kit-buildings/hall": 3,
+  "kit-buildings/barracks": 3,
+  "kit-buildings/stable": 3,
+  "kit-buildings/workshop": 3,
+  "kit-buildings/smithy": 3,
+  "kit-buildings/market": 3,
+  "kit-buildings/granary": 3,
+  "kit-buildings/mill": 3,
+  "kit-buildings/tower": 3,
+  "folk-men/woodcutter": 3,
+  "folk-men/miner": 3,
+  "folk-men/builder": 3,
+  "folk-men/farmer": 3,
+  "folk-men/fisher": 3,
+  "folk-men/gatherer": 3,
+  "folk-men/with-wood": 3,
+  "folk-men/with-stone": 3,
+  "folk-men/with-food": 3,
+  "folk-men/resting": 3,
+  "folk-women/woodcutter": 3,
+  "folk-women/miner": 3,
+  "folk-women/builder": 3,
+  "folk-women/farmer": 3,
+  "folk-women/fisher": 3,
+  "folk-women/gatherer": 3,
+  "folk-women/with-wood": 3,
+  "folk-women/with-stone": 3,
+  "folk-women/with-food": 3,
+  "folk-women/resting": 3,
+  "hewers/hearth": 3,
+  "hewers/kiln": 3,
+  "hewers/guild": 3,
+  "hewers/crown": 3,
+  "pikewards/kiln": 3,
+  "pikewards/guild": 3,
+  "pikewards/crown": 3,
+  "yewbows/kiln": 3,
+  "yewbows/guild": 3,
+  "yewbows/crown": 3,
+  "outriders/guild": 3,
+  "outriders/crown": 3,
+  "pathfinders/hearth": 3,
+  "pathfinders/kiln": 3,
+  "pathfinders/guild": 3,
+  "pathfinders/crown": 3,
+  "animals/horse": 1,
+  "animals/walking": 1,
+  "animals/galloping": 1,
+  "animals/grazing": 1,
+  "animals/deer": 1,
+  "trees/english-oak": 1,
+  "trees/european-beech": 1,
+  "trees/silver-birch": 1,
+  "trees/scots-pine": 1,
+  "trees-for-phones/post-oak": 1,
+  "trees-for-phones/black-oak": 1,
+  "trees-for-phones/downy-birch": 1,
+  "trees-for-phones/black-spruce": 1,
+  "stone-and-ore/granite-boulder": 1,
+  "stone-and-ore/limestone-outcrop": 1,
+  "stone-and-ore/desert-ironstone": 1,
+  "stone-and-ore/banded-gneiss": 1,
+  "bushes/small-shrub": 1,
+  "bushes/shrub": 1,
+  "bushes/large-shrub": 1,
+  "bushes/garden-tree": 1,
+  "bushes/berry-bush": 1,
+  "hearthhall/hearth": 1,
+  "hearthhall/kiln": 1,
+  "hearthhall/guild": 1,
+  "hearthhall/crown": 1
+ }
+}

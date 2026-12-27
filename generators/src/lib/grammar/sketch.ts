@@ -137,10 +137,13 @@ float sketchWave(vec3 p) { return sin(p.x * 3.1 + p.y * 1.7) * 0.5 + sin(p.z * 2
         shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
 vec3 sketchD = vSketchEdge / max(fwidth(vSketchEdge), vec3(1e-6));
 float sketchLine = 1.0 - smoothstep(0.9, 2.0, min(sketchD.x, min(sketchD.y, sketchD.z)) - 0.45 * sketchWave(vSketchPos * 7.0));
+// far off, where a face is a few pixels, the lines thin out: a small thing stays paper, not a blot of ink
+vec3 sketchW = fwidth(vSketchEdge);
+sketchLine *= 1.0 - 0.8 * smoothstep(0.12, 0.5, max(sketchW.x, max(sketchW.y, sketchW.z)));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.052, 0.156), sketchLine);
 `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - sketchLine;')
     },
-    computeCacheKey: 'grammar-sketch-1',
+    computeCacheKey: 'grammar-sketch-2',
     isCompatible: (m: Material) => (m as {isMeshStandardMaterial?: boolean}).isMeshStandardMaterial === true,
 } as unknown as MaterialExtension
 
