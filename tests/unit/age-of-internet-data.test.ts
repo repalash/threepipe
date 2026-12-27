@@ -128,15 +128,15 @@ describe('Age of Internet: adding to the tables', () => {
         const sim: any = await load(d => {
             d.RESOURCES.keys = {name: 'Keyboard', in: 'computerParts', one: 'a keyboard'}
             d.FLOWS.build.takes = {tv: 1, keys: 1}
-            d.PLACES.garage.start = {tv: 1, keys: 1}
+            d.PLACES.parts.start = {tv: 1, keys: 1}
         }), g = sim.createGame(1)
         expect(sim.canMake(g)).toBe(true)
         sim.step(g, [{type: 'build'}])
         for (let i = 0; i < 60 * sim.TICKS && !sim.onGrass(g); i++) sim.step(g)
         expect(sim.onGrass(g)).toBe(1)
-        expect([g.places.garage.filter(Boolean).length, g.net.tv, g.net.keys, g.net.computer]).toEqual([0, -1, -1, 1])
+        expect([g.places.parts.filter(Boolean).length, g.net.tv, g.net.keys, g.net.computer]).toEqual([0, -1, -1, 1])
         // no keyboard, no computer
-        g.places.garage[0] = 'tv'
+        g.places.parts[0] = 'tv'
         expect(sim.canMake(g)).toBe(false)
     })
 
@@ -174,7 +174,7 @@ describe('Age of Internet: adding to the tables', () => {
 
     it('another person: a house, a craft and a day of their own', async() => {
         const sim: any = await load(d => {
-            d.NPCS.splice(8, 1, {kind: 'npc1', name: 'Lena', trade: 'writer', house: d.NPCS[8].house, seat: 'sits', craft: 'write', life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
+            d.NPCS.splice(8, 1, {kind: 'npc1', name: 'Lena', trade: 'writer', house: d.NPCS[8].house, building: 'house', floor: 0, family: 2, seat: 'sits', craft: 'write', life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
         }), g = sim.createGame(1), lena = g.npcs[8], did = new Set<string>()
         expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 3, fed: 50, energy: 90}])
         minutes(sim, g, 24, () => {
@@ -189,7 +189,7 @@ describe('Age of Internet: adding to the tables', () => {
     it('programs can be taken out with one switch: nothing of them is left, and the game goes on without them', async() => {
         const sim: any = await load(d => d.withoutPrograms()), g = sim.createGame(4), said = JSON.stringify([sim.TYPES, sim.RESOURCES, sim.FLOWS, sim.PLACES, sim.WISHES])
         expect(said).not.toMatch(/program|canCode|disk/i)
-        expect([sim.canCode(g), Object.keys(g.places)]).toEqual([false, ['heap', 'garage', 'grass', 'stand', 'posts', 'woodpile']])
+        expect([sim.canCode(g), Object.keys(g.places)]).toEqual([false, ['heap', 'parts', 'done', 'stand', 'posts', 'woodpile']])
         // from an old television to a neighbour who has all that they want
         const wants = [{type: 'build', once: true}, {type: 'stand', x: 28000, y: 29500}, {type: 'stock', once: true}, {type: 'tend'}]
         for (const o of wants) {

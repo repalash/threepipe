@@ -4,18 +4,19 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
 import {
-    closedGeometry, appleGeometry, benchGeometry, coinsGeometry, cornerGeometry, crateGeometry, flowerGeometry, garageGeometry, gardenGeometry, glowGeometry, heapGeometry, houseGeometry, lampGeometry, lidGeometry, lookOf, personGeometry,
-    deskGeometry, pieceGeometry, planksGeometry, Pose, inYours, STAND_TOP, standGeometries, tableGeometry, thingGeometry, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
+    appleGeometry, benchGeometry, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
+    personGeometry, pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    amount, BED, BENCH, POSTS, Worker, craftOf, EACH, FIELD, count, DESK, ON_DESK, RACK, things, FLOWS, FOOD_BOX, Game, GARAGE, GARDENS, HEAPS, HOMES, hourOf, isInside, isResting, lifeOf, MakeId, NPCS, onPath, owns, packs, PATHS, Person, PIECES,
-    PLACES, Point, ResourceId, SHELF, STAND, TradeId, trait, TV_SPOTS, waresOf, WOOD, YARD, Make, isBuilt, isOpen,
+    count, craftOf, Desk, EACH, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, inOffice, isBuilt, isOpen, isResting, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
+    ResourceId, SHELF, spotOf, STAND, TABLES, team, things, TradeId, trait, TREES, waresOf, WOOD,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
 /** The camera looks from the south-east, down: it moves and zooms, and never turns */
-const YAW = 0.62, PITCH = 0.72
-const TALL = 0.78, BENCH_TOP = 1.02
+export const YAW = 0.62
+const PITCH = 0.72
+const TALL = 0.78, BENCH_TOP = 1.02 + FLOOR
 const WALKS: Pose[] = ['stand', 'stepLeft', 'stepRight', 'carry', 'carryLeft', 'carryRight']
 
 /** A computer with its pieces to show one by one */
@@ -27,12 +28,16 @@ interface Spot {at: Object3D, things: Map<ResourceId, Object3D>, size: number}
 interface Figure {all: Object3D, poses: Map<Pose, Mesh>, hands: Spot, coins: Mesh, angle: number, from: Point, to: Point}
 
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
-interface Shown {figure: Figure, thing: Mesh, computer: Computer, /** the disk that they have bought */ disk: Spot, /** finished pieces beside the table */ goods: Mesh[], windows: Mesh, lamp: Object3D}
+interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the disk that they have bought */ disk: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
+/** A table in the office: what is made there, and the computer that somebody keeps on it */
+interface Bench {tv: Mesh, lies: Spot[], loose: Mesh[], making: Computer, own: Spot, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
+/** You, or somebody who works for you: their place in `npcs` */
+export type Mine = 'you' | number
 /** How fast hands move at the table: typing, thinking about a move, sums */
 const HASTE: Partial<Record<TradeId, number>> = {writer: 13, puzzler: 1.1, mapper: 6}
 
 /** Pieces of a computer that are in: the first step takes the television apart, the last one switches it on */
-const piecesIn = (g: Game) => g.bench.ready ? PIECES.length : Math.max(0, (g.bench.work?.step ?? 0) - 1)
+const piecesIn = (t: Desk) => t.ready ? PIECES.length : Math.max(0, (t.work?.step ?? 0) - 1)
 
 export class GameView {
     readonly viewer: ThreeViewer
@@ -42,17 +47,15 @@ export class GameView {
     zoom = 20
     private _root = new Object3D()
     private _solid = new PhysicalMaterial({color: '#ffffff', roughness: 0.95, metalness: 0})
-    private _lidMaterial = new PhysicalMaterial({color: '#ffffff', roughness: 0.95, metalness: 0, transparent: true})
     private _bright = new UnlitMaterial({color: '#ffffff'})
     private _sun = new DirectionalLight2(0xfff1dc, 2.7)
-    private _lid!: Mesh
-    private _open = 0
     private _you!: Figure
     private _npcs: Shown[] = []
     private _hemi = new HemisphereLight2(0xf4fbff, 0xb9ab8c, 2)
     private _glow = new UnlitMaterial({color: '#ffe08a', transparent: true, opacity: 0.32, depthWrite: false})
-    private _meals: Mesh[] = []
-    private _lamp = new Object3D()
+    private _light!: Mesh
+    /** The lit windows of each family */
+    private _windows: {mesh: Mesh, people: number[]}[] = []
     private _night = new Color('#7f9dff')
     private _day = new Color('#fff1dc')
     /** Those who work for you, in your colour, by their place in `npcs`: made when somebody is hired for the first time */
@@ -62,9 +65,9 @@ export class GameView {
     /** Shapes that are used more than once */
     private _shapes = new Map<string, BufferGeometry>()
     private _posts: Spot[] = []
-    private _chosen!: Mesh
-    /** The worker that you give a task to: a ring lies under them */
-    selected?: number
+    private _rings: Mesh[] = []
+    /** Who you give orders to: a ring lies under each */
+    selected = new Set<Mine>(['you'])
     private _wood!: Mesh
     private _scrap: Mesh[] = []
     private _stand = new Object3D()
@@ -73,29 +76,22 @@ export class GameView {
     private _planks!: Mesh
     private _shelf: Spot[] = []
     private _rack: Spot[] = []
-    private _own!: Spot
     private _disks: Spot[] = []
     private _ghost = new Object3D()
     private _ghostMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false})
     private _tvs: Spot[] = []
-    private _benchTv!: Mesh
-    private _onBench: Spot[] = []
-    private _loose: Mesh[] = []
-    private _making!: Computer
+    private _benches: Bench[] = []
     private _yard: Spot[] = []
     private _ring!: Mesh
     private _ringAge = 1
     private _time = 0
-    /** When the newest piece went in: it drops into its place */
-    private _dropped = -9
-    private _pieces = 0
 
     constructor(canvas: HTMLCanvasElement) {
         this.viewer = new ThreeViewer({canvas, msaa: true, renderScale: 'auto', tonemap: false, camera: {type: 'orthographic', controlsMode: ''}})
         const scene = this.viewer.scene
         scene.backgroundColor = new Color(GRASS)
         scene.addObject(this._root as any)
-        this._solid.vertexColors = this._lidMaterial.vertexColors = this._bright.vertexColors = this._ghostMaterial.vertexColors = true
+        this._solid.vertexColors = this._bright.vertexColors = this._ghostMaterial.vertexColors = true
         this._sun.castShadow = true
         this._sun.shadowMapSize.setScalar(2048)
         scene.addObject(this._sun)
@@ -163,10 +159,9 @@ export class GameView {
         const beat = this._time * 7.5, left = Math.sin(beat) > 0, steps = moves && Math.abs(Math.sin(beat)) > 0.35
         const pose = !moves && busy || (u.holds ? steps ? left ? 'carryLeft' : 'carryRight' : 'carry' : u.lift ? 'carry' : steps ? left ? 'stepLeft' : 'stepRight' : 'stand')
         for (const [p, m] of f.poses) m.visible = p === pose
-        f.all.position.set(x * mm, (isInside({x, y}) ? 0.08 : 0) + (moves ? Math.abs(Math.sin(beat)) * 0.07 : 0), y * mm)
+        f.all.position.set(x * mm, (inOffice({x, y}) && x > OFFICE.x && y < OFFICE.y + OFFICE.h ? FLOOR : 0) + (moves ? Math.abs(Math.sin(beat)) * 0.07 : 0), y * mm)
         f.all.rotation.set(0, f.angle, 0)
         this._put(f.hands, holds)
-        return isInside({x, y})
     }
 
     /** Many of the same, in squares of the field: only the squares in the picture are drawn */
@@ -201,7 +196,7 @@ export class GameView {
                 do {
                     x = FIELD.x * mm - 14 + rand() * (FIELD.w * mm + 28)
                     z = FIELD.y * mm - 14 + rand() * (FIELD.h * mm + 28)
-                } while (shadow && onPath({x: x / mm, y: z / mm}) || shadow && [GARAGE, ...HEAPS, ...GARDENS, ...HOMES.flatMap(h => [h.house, {...h.table, h: h.table.h + 1200}])].some(b => x > b.x * mm - 0.8 && x < (b.x + b.w) * mm + 0.8 && z > b.y * mm - 0.8 && z < (b.y + b.h) * mm + 3))
+                } while (shadow && onPath({x: x / mm, y: z / mm}) || shadow && [GARAGE, OFFICE, ...HEAPS, ...GARDENS, ...HOMES.flatMap(h => [h.house, {x: h.table.x - 600, y: h.house.y + h.house.h, w: 3500, h: 3000}])].some(b => x > b.x * mm - 0.8 && x < (b.x + b.w) * mm + 0.8 && z > b.y * mm - 0.8 && z < (b.y + b.h) * mm + 3))
                 all.push(new Matrix4().compose(new Vector3(x, y + i % 40 * 0.00005, z), q.setFromAxisAngle(up, rand() * 6.28), new Vector3(...size())))
             }
             this._many(g, material, all, shadow ? this._grass : this._root)
@@ -232,46 +227,42 @@ export class GameView {
         GARDENS.forEach((o, i) => this._mesh(gardenGeometry(i)).position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm))
 
         const mid = {x: (GARAGE.x + GARAGE.w / 2) * mm, y: (GARAGE.y + GARAGE.h / 2) * mm}
-        const garage = this._mesh(garageGeometry())
-        this._lid = this._mesh(lidGeometry(), this._root, this._lidMaterial)
-        // a lamp over your bench, for the night
-        const over = this._mesh(new CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), this._lamp, this._glow), bulb = this._mesh(lampGeometry(), this._lamp, this._bright)
-        over.castShadow = over.receiveShadow = bulb.castShadow = false
-        over.position.y = 0.12
-        bulb.position.set(1.15, 1.02, -0.35)
-        this._lamp.position.set((BENCH.x + BENCH.w / 2) * mm, 0, (BENCH.y + BENCH.h / 2) * mm)
-        this._root.add(this._lamp)
-        const corner = this._mesh(cornerGeometry())
-        for (let i = 0; i < 12; i++) {
-            // meals you have, on your box
-            const m = this._mesh(appleGeometry())
-            m.position.set(FOOD_BOX.x * mm + (i % 4 - 1.5) * 0.23, 0.56 + (i / 8 | 0) * 0.16, FOOD_BOX.y * mm + ((i >> 2) % 2 - 0.5) * 0.25)
-            m.scale.setScalar(1.15)
-            this._meals.push(m)
-        }
-        for (const m of [garage, corner, this._lid]) m.position.set(mid.x, 0, mid.y)
-        const bench = new Object3D(), top = new Object3D()
-        bench.position.set((BENCH.x + BENCH.w / 2) * mm, 0, (BENCH.y + BENCH.h / 2) * mm)
-        top.position.y = BENCH_TOP
-        bench.add(top)
-        this._root.add(bench)
-        this._mesh(benchGeometry(), bench)
-        this._benchTv = this._mesh(tvGeometry(), top)
-        this._onBench = [-0.9, 0, 0.9].map(x => this._spot(top, x, 0, 0, 0.7))
-        this._making = this._computer(top)
-        // the pieces wait at both ends of the bench until they go in
-        this._loose = PIECES.map((p, i) => {
-            const m = this._mesh(pieceGeometry(p), top)
-            m.scale.setScalar(0.5)
-            m.position.set([-1.05, 1, -1.05, 1.02][i], 0, [0.28, 0.32, -0.3, -0.25][i])
-            return m
+        this._light = this._mesh(garageLightGeometry(), this._root, this._bright)
+        for (const m of [this._mesh(garageGeometry()), this._light]) m.position.set(mid.x, 0, mid.y)
+        this._light.castShadow = false
+        // the office: a floor, and a table for everybody
+        this._mesh(officeGeometry()).position.set(OFFICE.x * mm, 0, OFFICE.y * mm)
+        this._benches = TABLES.map(at => {
+            const bench = new Object3D(), top = new Object3D(), lamp = new Object3D()
+            bench.position.set(at.x * mm, 0, at.y * mm)
+            // work on the left, and room for a computer to keep on the right
+            top.position.set(-0.42, BENCH_TOP, 0)
+            top.scale.setScalar(0.9)
+            bench.add(top, lamp)
+            this._root.add(bench)
+            this._mesh(this._shape('bench', benchGeometry), bench).position.y = FLOOR
+            const over = this._mesh(this._shape('over', () => new CircleGeometry(2.2, 40).rotateX(-Math.PI / 2) as any), lamp, this._glow), bulb = this._mesh(this._shape('lamp', lampGeometry), lamp, this._bright)
+            over.castShadow = over.receiveShadow = bulb.castShadow = false
+            over.position.y = 0.1
+            bulb.position.set(-1.08, BENCH_TOP, -0.32)
+            return {
+                tv: this._mesh(this._shape('tv', tvGeometry), top), lies: [-0.4, 0.4].map(x => this._spot(top, x, 0, 0, 0.7)), making: this._computer(top), own: this._spot(bench, 0.78, BENCH_TOP, 0, 0.72), lamp, dropped: -9, pieces: 0,
+                // the pieces wait at both ends until they go in
+                loose: PIECES.map((p, i) => {
+                    const m = this._mesh(this._shape(p, () => pieceGeometry(p)), top)
+                    m.scale.setScalar(0.45)
+                    m.position.set([-0.72, 0.72, -0.72, 0.72][i], 0, [0.28, 0.32, -0.3, -0.25][i])
+                    return m
+                }),
+            }
         })
-        const yours = 'desk' in PLACES ? this._mesh(deskGeometry()) : new Object3D(), middle = {x: (DESK.x + DESK.w / 2) * mm, z: (DESK.y + DESK.h / 2) * mm}
-        yours.position.set(middle.x, 0.02, middle.z)
-        this._own = this._spot(this._root, middle.x + ON_DESK.computer * mm, 0.94, middle.z, 0.8)
-        this._disks = ON_DESK.disks.map(x => this._spot(this._root, middle.x + x * mm, 0.94, middle.z))
-        this._tvs = TV_SPOTS.map(o => this._spot(this._root, o.x * mm, 0.08, o.y * mm))
-        this._yard = YARD.map(o => this._spot(this._root, o.x * mm, 0, o.y * mm))
+        this._disks = 'disks' in PLACES ? Array.from({length: PLACES.disks.room}, (_, i) => {
+            const p = spotOf({} as Game, 'disks', i)
+            return this._spot(this._root, p.x * mm, 0.88, p.y * mm)
+        }) : []
+        this._tvs = IN.map(o => this._spot(this._root, o.x * mm, FLOOR + 0.13, o.y * mm))
+        this._yard = OUT.map(o => this._spot(this._root, o.x * mm, FLOOR + 0.13, o.y * mm))
+        this._many(treeGeometry(), this._solid, TREES.map(({x, y, size}, i) => new Matrix4().compose(new Vector3(x * mm, 0, y * mm), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), i * 2.4), new Vector3(size, size, size))))
         // the last of them lie on top, and go first
         const lies = [...[[-0.95, -0.35], [-0.1, -0.65], [0.8, -0.45], [-0.75, 0.55], [0.15, 0.4], [1.0, 0.5], [-1.4, 0.2]].map(o => [...o, 0]), ...[[-0.5, -0.3], [0.4, -0.3], [-0.35, 0.35], [0.55, 0.3], [-1.0, 0.1]].map(o => [...o, 0.78]), ...[[0.05, -0.05], [-0.55, 0.1]].map(o => [...o, 1.5])]
         this._scrap = HEAPS.flatMap((o, k) => {
@@ -305,13 +296,32 @@ export class GameView {
         this._rack = RACK.map(x => this._spot(this._stand, x * mm, STAND_TOP, 0.3, 1.05))
         this._you = this._figure(YOU, [...WALKS, 'workLeft', 'workRight'])
         this._posts = POSTS.map(o => this._spot(this._root, o.x * mm, 0, o.y * mm))
-        this._chosen = this._mesh(new RingGeometry(0.62, 0.8, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffcf1a'}))
-        this._chosen.castShadow = this._chosen.receiveShadow = false
-        this._chosen.visible = false
-        this._npcs = HOMES.map(({house, table}, id) => {
-            const {trade, seat, craft} = NPCS[id], stands = seat === 'stands'
-            const walls = this._mesh(this._shape('house' + id % 7, () => houseGeometry(id))), desk = new Object3D()
-            walls.position.set((house.x + house.w / 2) * mm, 0, (house.y + house.h / 2) * mm)
+        const yellow = new UnlitMaterial({color: '#ffcf1a'})
+        this._rings = TABLES.map(() => {
+            const m = this._mesh(this._shape('under', () => new RingGeometry(0.62, 0.8, 36).rotateX(-Math.PI / 2) as any), this._root, yellow)
+            m.castShadow = m.receiveShadow = m.visible = false
+            return m
+        })
+        // every building once, and light on each floor for the family there
+        const built = new Map<string, number>()
+        HOMES.forEach(({house}, id) => {
+            const {house: {col, row}, building, floor, family} = NPCS[id], key = col + ',' + row, at = [(house.x + house.w / 2) * mm, 0, (house.y + house.h / 2) * mm] as const
+            if (!built.has(key)) {
+                const paint = built.size, tables = NPCS.filter((n, k) => n.house.col === col && n.house.row === row && HAS_TABLE[k] && !n.place).length
+                built.set(key, paint)
+                this._mesh(buildingGeometry(building, paint, tables)).position.set(...at)
+            }
+            const known = this._windows[family]
+            if (known) return void known.people.push(id)
+            const mesh = this._mesh(this._shape(`windows ${building} ${floor}`, () => windowsGeometry(building, floor)), this._root, this._bright)
+            mesh.position.set(...at)
+            mesh.castShadow = false
+            this._windows[family] = {mesh, people: [id]}
+        })
+        this._npcs = HOMES.map(({table}, id) => {
+            const {trade, seat, craft} = NPCS[id], stands = seat === 'stands', figure = this._figure(lookOf(id), [...WALKS, 'sitLeft', 'sitRight'])
+            if (!HAS_TABLE[id]) return {figure}
+            const desk = new Object3D()
             desk.position.set((table.x + table.w / 2) * mm, 0.06, (table.y + table.h / 2) * mm)
             this._root.add(desk)
             this._mesh(this._shape('table' + trade, () => tableGeometry(trade)), desk)
@@ -334,17 +344,15 @@ export class GameView {
                 else m.position.set(-0.38 + i % 2 * 0.54, 0.47 + (i >> 1) * (what === 'book' ? 0.15 : 0.085), 1.08)
                 return m
             })
-            // after dark: light in the windows, and a lamp on the table
-            const windows = this._mesh(this._shape('windows', windowsGeometry), this._root, this._bright), lamp = new Object3D(), pool = this._mesh(this._shape('pool', () => new CircleGeometry(1.9, 32).rotateX(-Math.PI / 2) as any), lamp, this._glow)
-            windows.position.copy(walls.position)
-            windows.castShadow = false
+            // after dark a lamp on the table
+            const lamp = new Object3D(), pool = this._mesh(this._shape('pool', () => new CircleGeometry(1.9, 32).rotateX(-Math.PI / 2) as any), lamp, this._glow)
             pool.castShadow = pool.receiveShadow = false
             pool.position.set(0.5, 0.05, 0.1)
             const light = this._mesh(this._shape('lamp', lampGeometry), lamp, this._bright)
             light.castShadow = false
             light.position.set(-0.3, 0.92, -0.55)
             desk.add(lamp)
-            return {thing, computer, disk, goods, windows, lamp, figure: this._figure(lookOf(id), [...WALKS, 'sitLeft', 'sitRight'])}
+            return {figure, table: {thing, computer, disk, goods, lamp}}
         })
 
         this._ring = this._mesh(new RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffffff', transparent: true}))
@@ -392,7 +400,12 @@ export class GameView {
 
     /** The garage, up to its roof, is under a point of the page */
     onGarage(clientX: number, clientY: number): boolean {
-        return this._on(GARAGE, this._open > 0.5 ? 2 : 4.6, clientX, clientY)
+        return this._on(GARAGE, 4.6, clientX, clientY)
+    }
+
+    /** The office is under a point of the page */
+    onOffice(clientX: number, clientY: number): boolean {
+        return this._on(OFFICE, 1.2, clientX, clientY)
     }
 
     /** Who, or whose house or table, is under a point of the page: a place in `npcs`, or -1 */
@@ -403,7 +416,7 @@ export class GameView {
             }), near = far.indexOf(Math.min(...far))
         if (far[near] < Math.max(30, 1.2 * this.viewer.canvas.clientHeight / this.zoom)) return near
         // of two houses under it, the one in front
-        const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, 4, clientX, clientY) || this._on(h.table, 1.4, clientX, clientY)}))
+        const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, NPCS[i].building === 'block' ? 11 : 4, clientX, clientY) || HAS_TABLE[i] && this._on(h.table, 1.4, clientX, clientY)}))
         return all.filter(o => o.on).sort((a, b) => b.front - a.front)[0]?.i ?? -1
     }
 
@@ -425,7 +438,7 @@ export class GameView {
         this._ghostMaterial.color.set(fits ? '#ffffff' : '#ff6a50')
     }
 
-    private _on(o: typeof GARAGE, top: number, clientX: number, clientY: number) {
+    private _on(o: Rect, top: number, clientX: number, clientY: number) {
         for (let h = 0; h <= top; h += 0.4) {
             const p = this.ground(clientX, clientY, h)
             if (p.x > o.x && p.x < o.x + o.w && p.y > o.y && p.y < o.y + o.h) return true
@@ -439,20 +452,31 @@ export class GameView {
         return this.page(p.x / mm, p.z / mm, height)
     }
 
+    /** One sees them: not when they are indoors, or work for you */
+    shows = (i: number) => this._npcs[i].figure.all.visible
+
     /** A ring where somebody was sent */
     mark(p: Point) {
         this._ring.position.set(p.x * mm, 0.05, p.y * mm)
         this._ringAge = 0
     }
 
-    /** Who works for you, under a point of the page */
-    onWorker(g: Game, clientX: number, clientY: number): Worker | undefined {
-        const reach = Math.max(26, 1.1 * this.viewer.canvas.clientHeight / this.zoom), far = (w: Worker) => {
-            const p = this.over(w, 1.1)
-            return Math.hypot(p.x - clientX, p.y - clientY)
-        }
-        // not through the roof
-        return g.workers.filter(w => !w.away && this._workers.has(w.id) && (this._open > 0.5 || !isInside(w)) && far(w) < reach).sort((a, b) => far(a) - far(b))[0]
+    /** You and all who work for you, as far as one sees them, and where on the page they are */
+    private _mine(g: Game): {who: Mine, at: Point}[] {
+        return team(g).flatMap(u => {
+            const w = g.workers.find(o => o === u)
+            if (w ? w.away || !this._workers.has(w.id) : u.asleep) return []
+            return [{who: w ? w.id : 'you', at: this.over(w ?? 'you', 1.1)}]
+        })
+    }
+    /** You, or who works for you, under a point of the page */
+    onMine(g: Game, clientX: number, clientY: number): Mine | undefined {
+        const reach = Math.max(26, 1.1 * this.viewer.canvas.clientHeight / this.zoom), far = ({at}: {at: Point}) => Math.hypot(at.x - clientX, at.y - clientY)
+        return this._mine(g).filter(o => far(o) < reach).sort((a, b) => far(a) - far(b))[0]?.who
+    }
+    /** The same for all in a box on the page */
+    within(g: Game, a: Point, b: Point): Mine[] {
+        return this._mine(g).filter(({at}) => at.x > Math.min(a.x, b.x) && at.x < Math.max(a.x, b.x) && at.y > Math.min(a.y, b.y) && at.y < Math.max(a.y, b.y)).map(o => o.who)
     }
     private _everybody(g: Game): [Figure, Person][] {
         const work = g.workers.flatMap(w => {
@@ -468,9 +492,8 @@ export class GameView {
             f.angle = Math.atan2(u.faceX, u.faceY)
         }
         for (const f of this._workers.values()) f.all.visible = false
-        this.selected = undefined
-        this._pieces = 0
-        this._open = 0
+        this.selected = new Set(['you'])
+        for (const b of this._benches) b.pieces = 0
         this._ringAge = 1
     }
 
@@ -487,9 +510,11 @@ export class GameView {
             f.from = f.to
             f.to = {x: u.x, y: u.y}
         }
-        const pieces = piecesIn(g)
-        if (pieces > this._pieces) this._dropped = this._time
-        this._pieces = pieces
+        this._benches.forEach((b, i) => {
+            const pieces = piecesIn(g.tables[i])
+            if (pieces > b.pieces) b.dropped = this._time
+            b.pieces = pieces
+        })
     }
 
     /** `part`: how much of the next tick has gone by. `dt`: seconds for all that moves by itself */
@@ -502,30 +527,29 @@ export class GameView {
         this._sun.color.copy(this._night).lerp(this._day, sunny)
         this._hemi.intensity = 0.75 + 1.25 * sunny
         this._hemi.color.copy(this._night).lerp(this._day, sunny)
-        const inside = this._move(this._you, u, part, dt, u.busy ? Math.sin(now * 9) > 0 ? 'workLeft' : 'workRight' : undefined, u.job === 'eat' && u.lift > 0 ? 'apples' : u.holds?.what)
-        if (u.asleep) {
-            // on the back, the head on the pillow
-            this._you.all.position.set((BED.x + BED.w / 2) * mm, 0.92, (BED.y + BED.h - 250) * mm)
-            this._you.all.rotation.set(-Math.PI / 2, 0, 0)
-        }
-        this._meals.forEach((m, i) => m.visible = i < amount(u.has, 'food'))
+        this._move(this._you, u, part, dt, u.busy ? Math.sin(now * 9) > 0 ? 'workLeft' : 'workRight' : undefined, u.job === 'eat' && u.lift > 0 ? 'apples' : u.holds?.what)
+        // in bed, behind the closed door
+        this._you.all.visible = !u.asleep
+        this._light.visible = dark && !u.asleep
         this._you.coins.visible = false
-        // who works in there while you look at them: the roof goes too
-        let look = false
         for (const [id, figure] of this._workers) {
             const w = g.workers.find(o => o.id === id), {all, coins} = figure
             all.visible = !!w && !w.away
             if (!w || w.away) continue
-            const works = w.busy ? Math.sin(now * 9 + id) > 0 ? 'workLeft' : 'workRight' : undefined, within = this._move(figure, w, part, dt, works, w.job === 'lunch' ? 'apples' : w.holds?.what)
+            const works = w.busy ? Math.sin(now * 9 + id) > 0 ? 'workLeft' : 'workRight' : undefined
+            this._move(figure, w, part, dt, works, w.job === 'lunch' ? 'apples' : w.holds?.what)
             coins.visible = w.job === 'shop' && w.wait > 0 && !w.path.length
-            if (w.id === this.selected && within) look = true
         }
-        const chosen = g.workers.find(w => w.id === this.selected && !w.away), under = chosen && this._workers.get(chosen.id)?.all.position
-        this._chosen.visible = !!under
-        if (under) this._chosen.position.set(under.x, under.y + 0.06, under.z)
+        const under = [...this.selected].map(k => k === 'you' ? this._you : this._workers.get(k)).filter(f => f?.all.visible)
+        this._rings.forEach((m, i) => {
+            const at = under[i]?.all.position
+            m.visible = !!at
+            if (at) m.position.set(at.x, at.y + 0.05, at.z)
+        })
+        for (const {mesh, people} of this._windows) mesh.visible = dark && people.some(i => g.npcs[i].doing !== 'sleeps' && (g.npcs[i].doing !== 'works' || !!g.workers.find(w => w.id === i)?.away && hour < 22 && hour > 6))
         this._posts.forEach((o, i) => this._put(o, g.places.posts[i]))
         g.npcs.forEach((n, i) => {
-            const {figure, thing, computer, disk, goods, windows, lamp} = this._npcs[i], pays = n.doing === 'pays' || n.doing === 'buys', eats = n.doing === 'eats', sits = (n.doing === 'home' || eats) && NPCS[i].seat === 'sits', rests = isResting(lifeOf(n), hour), own = owns(n, 'computers')
+            const {figure, table} = this._npcs[i], pays = n.doing === 'pays' || n.doing === 'buys', eats = n.doing === 'eats', sits = (n.doing === 'home' || eats) && NPCS[i].seat === 'sits' && !!table, rests = isResting(lifeOf(n), hour), own = owns(n, 'computers')
             this._move(figure, n, part, dt, sits ? Math.sin(now * (eats ? 5 : rests ? 0.6 : own ? 11 : HASTE[NPCS[i].trade] ?? 7)) > 0 ? 'sitLeft' : 'sitRight' : pays || eats ? 'carry' : undefined, eats ? 'apples' : n.holds?.what)
             // on a bench: back onto it, and still
             const bench = n.doing === 'strolls' && n.goal?.what === 'garden' && !n.path.length && n.x === n.goal.x && n.y === n.goal.y
@@ -536,8 +560,10 @@ export class GameView {
             }
             if (sits) figure.all.position.y = 0.06
             figure.coins.visible = pays
-            figure.all.visible = n.doing !== 'sleeps' && n.doing !== 'works'
-            windows.visible = dark && n.doing !== 'sleeps' && (n.doing !== 'works' || !!g.workers.find(w => w.id === i)?.away && hour < 22 && hour > 6)
+            // who has no table is indoors at home
+            figure.all.visible = n.doing !== 'sleeps' && n.doing !== 'works' && (!!table || n.doing !== 'home' && !eats)
+            if (!table) return
+            const {thing, computer, disk, goods, lamp} = table
             lamp.visible = dark && (n.doing === 'home' || eats)
             thing.visible = !own
             const lies = craftOf(n) ? packs(n, waresOf(n)) : 0
@@ -546,19 +572,10 @@ export class GameView {
             this._put(disk, things('programs').find(k => owns(n, k)))
         })
 
-        // the roof and the near walls go while you are inside
-        const open = inside || look ? 1 : 0
-        this._open += Math.max(-dt * 3.5, Math.min(dt * 3.5, open - this._open))
-        this._lidMaterial.opacity = 1 - this._open
-        this._lid.visible = this._open < 0.98
-        this._lid.castShadow = this._open < 0.5
-
-        this._tvs.forEach((o, i) => this._put(o, g.places.garage[i]))
+        this._tvs.forEach((o, i) => this._put(o, g.places.parts[i]))
         const s = g.stand
         this._scrap.forEach((m, i) => m.visible = !!g.places.heap[i])
-        // planks against the wall would be in the way when one looks in
-        this._wood.visible = count(g.places.woodpile) > 0 && this._open < 0.5
-        this._lamp.visible = dark && this._open > 0.5 && !u.asleep
+        this._wood.visible = count(g.places.woodpile) > 0
         this._stand.visible = !!s?.work || !!s?.open
         if (s) {
             this._stand.position.set(s.x * mm, 0, s.y * mm)
@@ -570,25 +587,28 @@ export class GameView {
             this._shelf.forEach((o, i) => this._put(o, g.places.stand[i]))
             this._rack.forEach((o, i) => this._put(o, g.places.rack?.[i]))
         }
-        this._yard.forEach((o, i) => this._put(o, g.places.grass[i]))
-        this._put(this._own, g.places.desk?.[0])
+        this._yard.forEach((o, i) => this._put(o, g.places.done[i]))
         this._disks.forEach((o, i) => this._put(o, g.places.disks?.[i]))
-        // on the bench: a television that is taken apart, its pieces, and the computer they become
-        const {work: w, ready} = g.bench, apart = !!w && w.step === 0, pieces = piecesIn(g)
-        this._benchTv.visible = apart
-        // goods that wait there for the others
-        const lies = (Object.entries(g.bench.lies) as [ResourceId, number][]).flatMap(([k, m]) => Array.from({length: m}, () => k))
-        this._onBench.forEach((o, i) => this._put(o, lies[i]))
-        // it shakes a little as you take it apart
-        this._benchTv.rotation.z = u.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w.done / 28) : 0
-        this._loose.forEach((m, i) => m.visible = !!w && !apart && i >= pieces)
-        this._making.pieces.forEach((m, i) => {
-            m.visible = i < pieces
-            const t = i === pieces - 1 && !ready ? Math.min(1, (now - this._dropped) / 0.3) : 1
-            m.position.y = (1 - t * t) * 0.9
+        const all = team(g)
+        // on each table: a television that is taken apart, its pieces, and the computer they become
+        this._benches.forEach(({tv, lies, loose, making, own, lamp, dropped}, k) => {
+            const t = g.tables[k], {work: w, ready} = t, apart = !!w && w.step === 0, pieces = piecesIn(t), who = all.find(o => o.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
+            tv.visible = apart
+            this._put(own, g.places.desk?.[k])
+            // goods that wait there for the others
+            lies.forEach((o, i) => this._put(o, rests[i]))
+            // it shakes a little as somebody takes it apart
+            tv.rotation.z = who?.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w.done / 28) : 0
+            loose.forEach((m, i) => m.visible = !!w && !apart && i >= pieces)
+            making.pieces.forEach((m, i) => {
+                m.visible = i < pieces
+                const drop = i === pieces - 1 && !ready ? Math.min(1, (now - dropped) / 0.3) : 1
+                m.position.y = (1 - drop * drop) * 0.9
+            })
+            // before it is on for good, it flickers
+            making.glow.visible = !!ready || !!w && pieces === PIECES.length && w.done > 6 && Math.sin(w.done * 1.7) > 0
+            lamp.visible = dark && !!who?.busy
         })
-        // before it is on for good, it flickers
-        this._making.glow.visible = !!ready || !!w && pieces === PIECES.length && w.done > 6 && Math.sin(w.done * 1.7) > 0
 
         this._ringAge = Math.min(1, this._ringAge + dt * 2)
         this._ring.visible = this._ringAge < 1

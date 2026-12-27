@@ -1,35 +1,38 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, blocked, counter, craftOf, createGame, DAY, doorOf, FIELD, findPath, GARDENS, HEAPS, HOMES, HOUR, isA, isLow, MID, NPCS, PLACES, RESOURCES, ResourceId, step, total, waresOf,
+    amount, AT_BED, AT_DISKS, atTable, blocked, BUILDINGS, counter, craftOf, createGame, DAY, doorOf, FIELD, findPath, GARDENS, HAS_TABLE, HEAPS, hired, HOMES, HOUR, isA, isLow, MID, NPCS, PLACES, RESOURCES, ResourceId, TICKS, step, TABLES, total, waresOf,
 } from '../../examples/_age-of-internet/sim'
 
 describe('Age of Internet: the field with everybody', () => {
     const far = (a: {x: number, y: number}, b: {x: number, y: number}) => Math.hypot(a.x - b.x, a.y - b.y) / 1000
 
-    it('forty people live there, far from each other, and each trade is there', () => {
-        expect(NPCS.length).toBe(40)
-        expect(new Set(NPCS.map(n => n.name)).size).toBe(40)
-        expect(NPCS.filter(n => !n.craft).length).toBe(8)
+    it('with you forty people live there, in houses and blocks far from each other, and each trade is there', () => {
+        expect(NPCS.length).toBe(39)
+        expect(new Set(NPCS.map(n => n.name)).size).toBe(39)
+        expect(NPCS.filter(n => !n.craft).length).toBeGreaterThan(6)
+        const families = Object.values(Object.groupBy(NPCS, n => n.family)) as typeof NPCS[]
+        for (const all of families) expect([all.length, new Set(all.map(n => [n.house.col, n.house.row, n.floor].join())).size]).toEqual([BUILDINGS[all[0].building].family, 1])
+        expect(new Set(NPCS.filter(n => n.building === 'block').map(n => n.floor)).size).toBe(BUILDINGS.block.floors)
         for (const what of ['food', 'treats', 'crafts'] as const) expect(NPCS.some(n => n.craft && isA(waresOf({id: NPCS.indexOf(n)} as any), what)), what).toBe(true)
-        HOMES.forEach((a, i) => HOMES.forEach((b, j) => i < j && expect(far(a.house, b.house), `${NPCS[i].name} and ${NPCS[j].name}`).toBeGreaterThan(12)))
+        HOMES.forEach((a, i) => HOMES.forEach((b, j) => i < j && a.house.x !== b.house.x && expect(far(a.house, b.house), `${NPCS[i].name} and ${NPCS[j].name}`).toBeGreaterThan(20)))
         // every cinema and café has somebody who runs it
         for (const o of GARDENS) if (o.what === 'cinema' || o.what === 'cafe') expect(craftOf(createGame().npcs[o.host!])).toBe(o.what === 'cafe' ? 'bake' : 'film')
         expect(PLACES.heap.room % HEAPS.length).toBe(0)
     })
 
     it('one gets to every door, table, seat and heap', () => {
-        const g = createGame(), all = [...HOMES.flatMap(h => [doorOf(h), counter(h), h.seat]), ...GARDENS.flatMap(o => o.benches)]
+        const g = createGame(), all = [...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [doorOf(h), counter(h), h.seat] : [doorOf(h), h.seat]), ...GARDENS.flatMap(o => o.benches), AT_BED, AT_DISKS, ...TABLES.map((_, i) => atTable(i))]
         for (const p of all) {
             expect(blocked(g, p), `${p.x}, ${p.y}`).toBe(false)
             expect(p.x > FIELD.x && p.y > FIELD.y && p.x < FIELD.x + FIELD.w && p.y < FIELD.y + FIELD.h).toBe(true)
-            const {x, y} = findPath(g, MID, p).pop()!
+            const {x, y} = findPath(g, {x: MID.x, y: MID.y + 9000}, p).pop()!
             expect([x, y]).toEqual([p.x, p.y])
         }
     })
 
     it('for six days they eat, spend time and cash in gardens, cinemas and cafés, and nothing is lost', () => {
         const g = createGame(3), start = createGame(3), bought: Record<string, number> = {}, sat = new Set<string>(), low = NPCS.map(() => 0)
-        const solid = HOMES.flatMap(h => [h.house, h.table])
+        const solid = HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])
         g.you.routines = {}
         for (let i = 0; i < 6 * DAY; i++) {
             // you live on
@@ -50,6 +53,31 @@ describe('Age of Internet: the field with everybody', () => {
         // on the whole they have enough to eat
         expect(low.reduce((a, b) => a + b) / NPCS.length / 6 / HOUR).toBeLessThan(4)
     }, 30000)
+
+    it('you start with three workers, each at a table, and some things to go on with', () => {
+        const g = createGame()
+        expect(hired(g).map(w => [w.table, w.x, w.y, w.task])).toEqual([1, 2, 3].map(i => [i, atTable(i).x, atTable(i).y, undefined]))
+        expect([amount(g.you.has, 'cash') > 50, g.places.done.filter(Boolean).length, g.places.parts.filter(Boolean).length]).toEqual([true, 2, 5])
+        // two of them build at the same time, each at their own table
+        step(g, hired(g).slice(0, 2).map(w => ({type: 'task', who: w.id, job: 'build'})))
+        let both = false
+        for (let i = 0; i < 60 * TICKS; i++) both ||= step(g).tables.filter(t => t.work).length === 2
+        expect(both).toBe(true)
+    })
+
+    it('a family shares its food: who has nothing takes from the others at home', () => {
+        const g = createGame(5), all = g.npcs.filter(n => NPCS[n.id].family === NPCS.find(o => o.building === 'house')!.family)
+        for (const n of all) n.has.apples = 0
+        all[0].has.apples = 12
+        const others = all.slice(1)
+        for (let i = 0; i < DAY; i++) {
+            for (const n of all) n.has.cash = 0
+            g.you.has.fed = 100
+            step(g)
+        }
+        for (const n of others) expect(amount(n.has, 'fed'), n.name).toBeGreaterThan(0)
+        expect(amount(all[0].has, 'apples')).toBeLessThan(9)
+    })
 
     it('the same start gives the same game', () => {
         const a = createGame(7), b = createGame(7)

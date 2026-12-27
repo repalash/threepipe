@@ -21,8 +21,10 @@ export interface Person extends Point {
 }
 /** A job to do, and the routine that began it */
 export interface Want {job: Job, routine?: RoutineId}
-/** Somebody who works in the garage: you, and those who work for you */
+/** Somebody who works in the office: you, and those who work for you */
 export interface Doer extends Person {
+    /** Which table is theirs */
+    table: number
     /** What they do now: the last of `todo`, else their `task`, as far as it can be done */
     job?: Job
     /** The job that they go on with, until you want another one */
@@ -107,6 +109,8 @@ export interface Npc extends Person {
     /** Has worked until there was nothing left, and rests now */
     tired: boolean
 }
+/** A table: what is being made there, or lies there finished, and what lies there until all is there that the work takes. And the program that somebody writes at the computer on it */
+export interface Desk {work?: Work, ready?: ResourceId, lies: Amounts, code?: Work}
 export interface Stand extends Point {
     /** The planks are there, and it is being built */
     work?: Work
@@ -122,10 +126,8 @@ export interface Game {
     /** The job post that you write now */
     notice: {work?: Work}
     places: Record<PlaceId, Spots>
-    /** What is being made on your bench, or lies there finished, and what lies there until all is there that the work takes */
-    bench: {work?: Work, ready?: ResourceId, lies: Amounts}
-    /** The program that you write now, at your own computer */
-    desk: {work?: Work}
+    /** The tables in your office: each belongs to one of those who work there */
+    tables: Desk[]
     /** You had nothing left to eat, and a food level of 0: nothing happens any more */
     over?: boolean
     /** What you sold last, and for how much */
@@ -226,11 +228,11 @@ export const count = (spots: Spots, what?: What) => spots.filter(o => o && (!wha
 export const room = (g: Game, place: PlaceId) => g.places[place].indexOf(undefined)
 /** The spot of the last one: from a heap one takes what lies on top */
 export const find = (g: Game, place: PlaceId, what: What) => g.places[place].findLastIndex(o => o && isA(o, what))
-/** What there is of it in the whole game: with people, in their hands, in every place, and on the bench */
+/** What there is of it in the whole game: with people, in their hands, in every place, and on the tables */
 export function total(g: Game, what: What): number {
     const people: Person[] = [g.you, ...g.npcs.filter(n => n.doing !== 'works'), ...g.workers]
     return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
-        Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + (g.bench.ready && isA(g.bench.ready, what) ? 1 : 0) + amount(g.bench.lies, what)
+        Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + g.tables.reduce((a, t) => a + (t.ready && isA(t.ready, what) ? 1 : 0) + amount(t.lies, what), 0)
 }
 /** From the hands to somewhere */
 export function lay(p: Person, to: Amounts) {

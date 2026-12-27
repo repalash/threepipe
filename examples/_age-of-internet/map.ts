@@ -1,5 +1,5 @@
 /** Where things are, and finding the way. Places are whole millimetres */
-import {NPCS, PLACES, PlaceId, PLAN, PLOT, PlotAt, plots} from './data.js'
+import {BUILDINGS, NPCS, PLACES, PlaceId, PLAN, PLOT, PlotAt, plots, WORKERS} from './data.js'
 import type {Game} from './engine.js'
 
 export const MM = 1000
@@ -19,25 +19,43 @@ export const FIELD: Rect = (() => {
     return {x: o.x - 4 * MM, y: o.y - 4 * MM, w: (PLAN[0].length * PLOT.w + 8) * MM, h: (PLAN.length * PLOT.h + 8) * MM}
 })()
 const COLS = Math.round(FIELD.w / CELL), ROWS = Math.round(FIELD.h / CELL)
-export const WALL = 300
 export const DOOR = {x: 24900, w: 2800}
 export const MID = {x: GARAGE.x + GARAGE.w / 2, y: GARAGE.y + GARAGE.h / 2}
-export const BENCH: Rect = {x: MID.x - 2900, y: MID.y + 300, w: 2800, h: 1200}
-export const AT_BENCH: Point = {x: MID.x - 1500, y: MID.y - 350}
-/** Where things stand in the garage, along the back wall */
-export const TV_SPOTS: Point[] = [-3200, -1800, -400].map(x => ({x: MID.x + x, y: MID.y - 2550}))
-/** Where finished computers are put, in front of the garage */
-export const YARD: Point[] = [-300, -1900, -3500].map(x => ({x: MID.x + x, y: MID.y + 4700}))
+/** Before the door of the garage: that is the way to bed */
+export const AT_BED: Point = {x: DOOR.x + DOOR.w / 2, y: GARAGE.y + GARAGE.h + 500}
 
-/** The house of somebody, the table where they do what they do, and the way they look there. Who runs a place has the table there */
+/** Your office: a floor without a roof, with a low wall at the back and at the left. Everybody who works there has a table */
+export const OFFICE: Rect = (() => {
+    const o = cornerOf(plots('O')[0])
+    return {x: o.x + 2 * MM, y: o.y + 2 * MM, w: 17 * MM, h: 13.5 * MM}
+})()
+const WALLS: Rect[] = [{x: OFFICE.x, y: OFFICE.y, w: OFFICE.w, h: 200}, {x: OFFICE.x, y: OFFICE.y, w: 200, h: 7500}]
+export const TABLE = {w: 2400, h: 950}
+/** The middle of each table, and where one stands behind it: the first is yours */
+export const TABLES: Point[] = Array.from({length: WORKERS.most + 1}, (_, i) => ({x: OFFICE.x + 2700 + i % 4 * 3900, y: OFFICE.y + 5000 + (i >> 2) * 3900}))
+export const atTable = (i: number): Point => ({x: TABLES[i].x, y: TABLES[i].y - 1000})
+/** Where things lie on its floor: old televisions along the back wall, finished computers at the front, and a shelf with disks */
+export const IN: Point[] = Array.from({length: PLACES.parts.room}, (_, i) => ({x: OFFICE.x + 1700 + i * 1500, y: OFFICE.y + 1100}))
+export const OUT: Point[] = Array.from({length: PLACES.done.room}, (_, i) => ({x: OFFICE.x + 3000 + i * 2100, y: OFFICE.y + OFFICE.h - 2100}))
+export const DISKS: Rect = {x: OFFICE.x + OFFICE.w - 2900, y: OFFICE.y + 500, w: 2300, h: 700}
+export const AT_DISKS: Point = {x: DISKS.x + DISKS.w / 2, y: DISKS.y + 1500}
+
+/** Where somebody lives, the table where they do what they do, and the way they look there. Who runs a place has the table there. In one building the tables stand in a row */
 export interface Home {house: Rect, table: Rect, seat: Point, looks: Point}
-/** Not in rows like soldiers: each a little to the side, always the same */
+/** Not in rows like soldiers: each building a little to the side, always the same */
 const aside = (i: number, most: number) => ((i * 7919 + 13) % 101 / 100 - 0.5) * 2 * most * MM
-export const HOMES: Home[] = NPCS.map(({house: plot, place, seat}, i) => {
-    const o = cornerOf(plot), x = Math.round(o.x + 6 * MM + aside(i, 2.5)), y = Math.round(o.y + 4.5 * MM + aside(i + 50, 1.2)), behind = seat === 'stands', at = place && cornerOf(place)
-    const table = at ? {x: at.x + 3300, y: at.y + 10600, w: 900, h: 1400} : {x: x + 3450, y: y + 5900, w: 900, h: 1400}
-    return {house: {x, y, w: 6000, h: 5000}, table, seat: behind ? {x: table.x + 450, y: table.y - 450} : {x: table.x + 1550, y: table.y + 700}, looks: behind ? {x: 0, y: 1000} : {x: -1000, y: 0}}
+const hasTable = (i: number) => !!NPCS[i].craft && !NPCS[i].place
+export const HOMES: Home[] = NPCS.map(({house: plot, building, place, seat}, i) => {
+    const o = cornerOf(plot), {w, h} = BUILDINGS[building], k = plot.row * PLAN[0].length + plot.col, x = Math.round(o.x + 2.5 * MM + aside(k, 1)), y = Math.round(o.y + 3 * MM + aside(k + 50, 0.8)), behind = seat === 'stands', at = place && cornerOf(place)
+    // who has no table of their own stands before the house
+    const row = NPCS.slice(0, i).filter((n, j) => n.house.col === plot.col && n.house.row === plot.row && hasTable(j)).length
+    const table = at ? {x: at.x + 3300, y: at.y + 10600, w: 900, h: 1400} : {x: x + 3450 + row * 3700, y: y + h * MM + 900, w: 900, h: 1400}
+    // without a table they are indoors when they are at home
+    if (!hasTable(i) && !at) return {house: {x, y, w: w * MM, h: h * MM}, table, seat: {x: x + 1300, y: y + h * MM + 450}, looks: {x: 0, y: 1000}}
+    return {house: {x, y, w: w * MM, h: h * MM}, table, seat: behind ? {x: table.x + 450, y: table.y - 450} : {x: table.x + 1550, y: table.y + 700}, looks: behind ? {x: 0, y: 1000} : {x: -1000, y: 0}}
 })
+/** Those with a table at home: only they have one there */
+export const HAS_TABLE = NPCS.map((n, i) => hasTable(i) || !!n.place)
 /** Before the door of a house */
 export const doorOf = (h: Home): Point => ({x: h.house.x + 1300, y: h.house.y + h.house.h + 450})
 /** Where one stands to buy from somebody: before their table */
@@ -77,17 +95,21 @@ export const PATHS: [number, number][][] = (() => {
         const c = cornerOf(p), x = c.x + PLOT.w / 2 * MM
         lines.push([[x, c.y + (p.what === 'T' ? 11 : p.what === 'C' ? 14.5 : 12.5) * MM], [x, line(p.row)]])
     }
-    lines.push([[26300, 25200], [26300, line(HOME.row)]])
+    // from your door, and to your office
+    lines.push([[AT_BED.x, 25200], [AT_BED.x, line(HOME.row)]], [[OFFICE.x + OFFICE.w / 2, OFFICE.y + OFFICE.h], [OFFICE.x + OFFICE.w / 2, line(HOME.row)]], [[AT_BED.x, 26400], [OFFICE.x + 1000, 26400]])
     return lines
 })()
 const HALF_PATH = 850
 
+/** Trees on the plots with nothing else */
+export const TREES: (Point & {size: number})[] = plots('.').flatMap(p => {
+    const o = cornerOf(p), k = p.row * PLAN[0].length + p.col
+    return Array.from({length: 5 + k % 4}, (_, i) => ({x: Math.round(o.x + (3 + (i * 37 + k * 13) % 15) * MM), y: Math.round(o.y + (3 + (i * 23 + k * 7) % 12) * MM), size: 0.85 + (i * 5 + k) % 7 / 12}))
+})
 /** Planks beside the garage */
 export const WOOD: Point = {x: 29300, y: 21500}
 /** Where job posts stand, beside the path from the town */
 export const POSTS: Point[] = [22300, 21200, 20100, 19000].map(x => ({x, y: 28900}))
-/** Where your workers wait, before the garage */
-export const WAITS: Point[] = [0, 1, 2, 3, 4, 5].map(i => ({x: 27900 + i % 3 * 900, y: 25900 + (i / 3 | 0) * 1000}))
 /** The scrap heaps: people throw their old televisions there. The nearest is the last one, and is used up first */
 export const HEAPS: Rect[] = plots('T').map(p => {
     const o = cornerOf(p)
@@ -102,26 +124,17 @@ export const SHELF = [0, -1350, 1350]
 /** From how far away one sees what is for sale */
 export const SIGHT = 11000
 
-/** Your bed and your box with food, at the back of the garage */
-export const BED: Rect = {x: MID.x + 2500, y: MID.y - 3000, w: 1500, h: 2150}
-export const FOOD_BOX: Point = {x: MID.x + 1150, y: MID.y - 2800}
-export const AT_BED: Point = {x: MID.x + 2050, y: MID.y - 1600}, AT_BOX: Point = {x: MID.x + 1150, y: MID.y - 1750}
-
-/** Your desk, with the computer that you keep. You stand before it */
-export const DESK: Rect = {x: MID.x + 2250, y: MID.y - 150, w: 1950, h: 850}
-export const AT_DESK: Point = {x: MID.x + 3000, y: MID.y + 1250}
-/** On the desk: the computer, and the disks beside it, from its middle */
-export const ON_DESK = {computer: -430, disks: [230, 530, 830]}
 /** Disks on the stand stand between the computers */
 export const RACK = [-675, 675, 1980]
 
 /** Where each spot of a place is */
 export function spotOf(g: Game, place: PlaceId, i: number): Point {
-    if (place === 'garage') return TV_SPOTS[i]
-    if (place === 'grass') return YARD[i]
+    if (place === 'parts') return IN[i]
+    if (place === 'done') return OUT[i]
     if (place === 'stand') return {x: g.stand!.x + SHELF[i], y: g.stand!.y}
     if (place === 'rack') return {x: g.stand!.x + RACK[i], y: g.stand!.y}
-    if (place === 'desk' || place === 'disks') return {x: DESK.x + DESK.w / 2 + (place === 'desk' ? ON_DESK.computer : ON_DESK.disks[i]), y: DESK.y + DESK.h / 2}
+    if (place === 'desk') return {x: TABLES[i].x + 750, y: TABLES[i].y}
+    if (place === 'disks') return {x: DISKS.x + 250 + i * 360, y: DISKS.y + DISKS.h / 2}
     if (place === 'posts') return POSTS[i]
     const o = HEAPS[Math.floor(i / EACH)]
     return place === 'heap' ? {x: o.x, y: o.y + o.h / 2} : WOOD
@@ -129,21 +142,24 @@ export function spotOf(g: Game, place: PlaceId, i: number): Point {
 /** Where one stands to put something there, or to take it */
 export function beside(g: Game, place: PlaceId, i: number): Point {
     const s = spotOf(g, place, i)
-    if (place === 'desk' || place === 'disks') return AT_DESK
+    if (place === 'desk') return atTable(i)
+    if (place === 'disks') return AT_DISKS
     return place === 'heap' ? {x: s.x - 700, y: s.y} : place === 'woodpile' ? {x: s.x + 1000, y: s.y} : {x: s.x, y: s.y + 1150}
 }
 
 export const within = (p: Point, r: Rect, by = 0) => p.x > r.x - by && p.x < r.x + r.w + by && p.y > r.y - by && p.y < r.y + r.h + by
-export const isInside = (p: Point) => within(p, GARAGE)
+/** In the office, or on the way in */
+export const inOffice = (p: Point) => within(p, OFFICE, 1000)
 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SOLID = [BENCH, BED, DESK, ...HEAPS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap(h => [h.house, h.table]), {x: WOOD.x - 350, y: WOOD.y - 1300, w: 700, h: 2600}]
+const TABLE_RECTS: Rect[] = TABLES.map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h}))
+const SOLID = [GARAGE, ...WALLS, DISKS, ...TABLE_RECTS, ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house]), {x: WOOD.x - 350, y: WOOD.y - 1300, w: 700, h: 2600}]
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
 /** The stand fits there: not on or right before anything, with room for people in front of it */
 export function canPlace(x: number, y: number): boolean {
     const o = standRect({x, y}), room = {x: o.x - 900, y: o.y - 900, w: o.w + 1800, h: o.h + 4200}
-    const others = [{x: 18400, y: 28300, w: 4500, h: 2000}, GARAGE, ...GARDENS, {x: GARAGE.x, y: GARAGE.y + GARAGE.h, w: GARAGE.w, h: 2900}, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
+    const others = [{x: 18400, y: 28300, w: 4500, h: 2000}, OFFICE, ...GARDENS, {x: GARAGE.x, y: GARAGE.y + GARAGE.h, w: GARAGE.w, h: 2900}, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
     if (room.x < FIELD.x + 3 * MM || room.y < FIELD.y + 3 * MM || room.x + room.w > FIELD.x + FIELD.w - 3 * MM || room.y + room.h > FIELD.y + FIELD.h - 3 * MM) return false
     return !others.some(b => room.x < b.x + b.w && b.x < room.x + room.w && room.y < b.y + b.h && b.y < room.y + room.h)
 }
@@ -151,11 +167,6 @@ const APART = 250
 /** What never moves is in the way: walls, houses, tables, the edge of the field */
 function fixed(p: Point): boolean {
     if (!within(p, FIELD, -MM)) return true
-    if (within(p, GARAGE, APART)) {
-        const inner = {x: GARAGE.x + WALL, y: GARAGE.y + WALL, w: GARAGE.w - 2 * WALL, h: GARAGE.h - 2 * WALL}
-        const inDoor = p.x > DOOR.x + APART && p.x < DOOR.x + DOOR.w - APART && p.y > MID.y
-        if (!within(p, inner, -APART) && !inDoor) return true
-    }
     return SOLID.some(o => within(p, o, APART))
 }
 const middleOf = (cell: number): Point => ({x: FIELD.x + (cell % COLS + 0.5) * CELL, y: FIELD.y + (Math.floor(cell / COLS) + 0.5) * CELL})
@@ -165,8 +176,8 @@ const FIXED = Array.from({length: COLS * ROWS}, (_, i) => fixed(middleOf(i)))
 /** What comes and goes is in the way: televisions, computers, the stand */
 function inTheWay(g: Game): (p: Point) => boolean {
     // so wide that there is no way between them and the wall behind them
-    const spots = [...TV_SPOTS.filter((_, i) => g.places.garage[i]), ...YARD.filter((_, i) => g.places.grass[i])], stand = g.stand?.work || g.stand?.open ? standRect(g.stand) : undefined
-    return p => !!stand && within(p, stand, APART) || spots.some(s => Math.abs(s.x - p.x) < 800 && Math.abs(s.y - p.y) < 1000)
+    const spots = [...IN.filter((_, i) => g.places.parts[i]), ...OUT.filter((_, i) => g.places.done[i])], stand = g.stand?.work || g.stand?.open ? standRect(g.stand) : undefined
+    return p => !!stand && within(p, stand, APART) || spots.some(s => Math.abs(s.x - p.x) < 700 && Math.abs(s.y - p.y) < 800)
 }
 export const blocked = (g: Game, p: Point) => fixed(p) || inTheWay(g)(p)
 

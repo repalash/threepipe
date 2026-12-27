@@ -124,17 +124,18 @@ export type Needs = Partial<Record<What, number>>
 
 // ── places ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type PlaceId = 'heap' | 'garage' | 'grass' | 'stand' | 'woodpile' | 'desk' | 'disks' | 'rack' | 'posts'
+export type PlaceId = 'heap' | 'parts' | 'done' | 'stand' | 'woodpile' | 'desk' | 'disks' | 'rack' | 'posts'
 /** Somewhere that things lie, one in each of its spots */
 export interface Place {name: string, room: number, start?: Amounts}
 export const PLACES: Table<PlaceId, Place> = {
     heap: {name: 'Scrap heaps', room: 42, start: {tv: 42}},
-    garage: {name: 'Garage', room: 3, start: {tv: 3}},
-    grass: {name: 'Grass before the garage', room: 3},
+    // both on the floor of the office: what comes in at the back, and what is ready to go out at the front
+    parts: {name: 'Office, at the back', room: 8, start: {tv: 5}},
+    done: {name: 'Office, at the front', room: 6, start: {computer: 2}},
     stand: {name: 'Stand', room: 3},
-    // the computer that you keep for yourself, and the disks beside it
-    desk: {name: 'Your desk', room: 1},
-    disks: {name: 'Beside your computer', room: 3},
+    // a computer that one keeps on the table to write programs with: one on each table
+    desk: {name: 'On a table', room: 8},
+    disks: {name: 'Office, on the shelf', room: 6},
     // between the computers
     rack: {name: 'Stand, for disks', room: 3},
     posts: {name: 'Beside the path', room: 4},
@@ -154,7 +155,7 @@ const step = (name: string, seconds: number) => ({name, ticks: Math.round(second
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Make => ({kind: 'make', does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild', lasts: true} as Make,
+    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 5.6), step('board', 3.8), step('power', 3.8), step('screen', 3.8), step('case', 3.8), step('on', 2.2)], teaches: 'canBuild', lasts: true} as Make,
     stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7)), teaches: 'canStand'} as Make,
     code: {kind: 'make', does: 'Writes a program', using: {computers: 1}, takes: {energy: 10}, gives: {program: 1}, steps: [step('think', 3), step('type', 5), step('try', 3), step('copy', 1.5)], teaches: 'canCode', lasts: true} as Make,
     write: craft('Writes a book', {book: 1}, 55, 10),
@@ -164,16 +165,16 @@ export const FLOWS = {
     bake: craft('Bakes cake', {cake: 2}, 14, 3, 8),
     grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
-    fetch: {kind: 'move', does: 'Gets an old TV', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch', lasts: true} as Move,
-    stock: {kind: 'move', does: 'Puts a computer on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock', lasts: true} as Move,
-    // the same job, with what lies beside your computer
+    fetch: {kind: 'move', does: 'Gets an old TV', what: 'computerParts', from: 'heap', to: 'parts', teaches: 'canFetch', lasts: true} as Move,
+    stock: {kind: 'move', does: 'Puts a computer on the stand', what: 'computers', from: 'done', to: 'stand', teaches: 'canStock', lasts: true} as Move,
+    // the same job, with the disks from the shelf
     show: {kind: 'move', does: 'Puts a program on the stand', what: 'programs', from: 'disks', to: 'rack', teaches: 'canStock', lasts: true} as Move,
     tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend', lasts: true} as Act,
     buy: {kind: 'act', does: 'Buys food', takes: {cash: RESOURCES.apples.price}, gives: {apples: TYPES.food.pack}, time: 'A bag', teaches: 'canBuy'} as Act,
     sleep: {kind: 'act', does: 'Sleeps', takes: {}, gives: {energy: 11}, time: 'Every hour'} as Act,
     // one post, one worker. Whoever looks for work and sees it takes it
     post: {kind: 'make', does: 'Puts up a job post', takes: {energy: 2}, gives: {post: 1}, steps: [step('write', 2), step('put up', 1.5)], teaches: 'canHire', stacks: true} as Make,
-    come: {kind: 'act', does: 'Comes to the garage', takes: {}, gives: {}, time: 'Once a day'} as Act,
+    come: {kind: 'act', does: 'Comes to the office', takes: {}, gives: {}, time: 'Once a day'} as Act,
     lunch: {kind: 'act', does: 'Eats what they brought', takes: {food: 1}, gives: {fed: 50}, time: 'Once a day'} as Act,
     shop: {kind: 'act', does: 'Gets paid, and buys food and something nice', takes: {}, gives: {cash: 10}, time: 'Once a day'} as Act,
     leave: {kind: 'act', does: 'Goes home, eats and sleeps', takes: {food: 1}, gives: {fed: 50}, time: 'Once a day'} as Act,
@@ -206,15 +207,15 @@ export const ROUTINES: Table<RoutineId, Routine> = {
 
 /** The day of a worker: what they do by themselves, each day. In between they do the task that you gave them */
 export const WORKDAY: {when: {at: number}, does: Job}[] = [{when: {at: 8}, does: 'come'}, {when: {at: 12}, does: 'lunch'}, {when: {at: 17}, does: 'shop'}, {when: {at: 17}, does: 'leave'}]
-/** So many work for you at most */
-export const WORKERS = {most: 6}
+/** So many work for you at most, each at a table of their own, and so many from the start */
+export const WORKERS = {most: 7, start: 3}
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type KindId = 'main' | 'npc1' | 'npc2'
 /** A kind of person: who decides for them, and what they own at the start */
 export const PEOPLE: Table<KindId, {name: string, control: 'you' | 'plan', owns: Amounts}> = {
-    main: {name: 'Main character', control: 'you', owns: {apples: 4, fed: 50, energy: 90}},
+    main: {name: 'Main character', control: 'you', owns: {cash: 100, apples: 6, fed: 80, energy: 100, canBuild: 2, canFetch: 2}},
     npc1: {name: 'NPC1', control: 'plan', owns: {cash: 60, apples: 3, fed: 50, energy: 90}},
     npc2: {name: 'NPC2', control: 'plan', owns: {cash: 60, apples: 3, fed: 50, energy: 90}},
 }
@@ -275,19 +276,24 @@ export const NAMES = ('Rosa Omar Kenji Ada Bela Carlo Dina Emil Fatma Goran Hana
 // ── the field ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The whole field from above, a letter for each plot: H a house, Y your garage, P a garden with a pond, F one with flowers, M a cinema, C a café,
- * T a scrap heap, and a dot for nothing. Change it as you like: everything else follows
+ * The whole field from above, a letter for each plot: H a house, B a block of flats, Y your garage and O your office beside it, P a garden with a
+ * pond, F one with flowers, M a cinema, C a café, T a scrap heap, and a dot for trees. Change it as you like: everything else follows
  */
 export const PLAN = [
-    'HHPHHHH',
-    'HHHHCHH',
-    'H.HHHFH',
-    'HHFYMHH',
-    'PHHCTHH',
-    'HHHHHTH',
-    'HMHPHHH',
-    'HTHHCHP',
+    'H.P.HT',
+    '.B.C.M',
+    'H.M.B.',
+    '.TYO.H',
+    '.C.F.P',
+    'H.TFB.',
 ]
+export type BuildingId = 'house' | 'block'
+/** Where people live. A family lives on each floor, and shares its food */
+export interface Building {name: string, letter: string, floors: number, /** so many in each family */ family: number, /** how big it is (m) */ w: number, h: number}
+export const BUILDINGS: Table<BuildingId, Building> = {
+    house: {name: 'House', letter: 'H', floors: 1, family: 3, w: 7, h: 5},
+    block: {name: 'Block of flats', letter: 'B', floors: 4, family: 2, w: 9, h: 6},
+}
 /** How big a plot is (m) */
 export const PLOT = {w: 21, h: 18}
 export interface PlotAt {what: string, col: number, row: number}
@@ -297,35 +303,50 @@ export interface NpcData extends Trade {
     name: string
     trade: TradeId
     life: Life
-    /** The plot of their house, and the one that they run */
+    /** The plot that they live on, in what kind of building and on which floor, and the plot that they run */
     house: PlotAt
+    building: BuildingId
+    floor: number
+    /** Everybody with the same number is one family */
+    family: number
     place?: PlotAt
 }
-/** Who lives in the houses: who runs a place lives near it, food grows near your garage, and the others are mixed */
+/** Who lives where: who runs a place lives near it, food grows near your garage, and the others are mixed. Who has no work lives in a block */
 export function peopleOf(plan: string[]): NpcData[] {
-    const houses = plots('H', plan), of: (TradeId | undefined)[] = houses.map(() => undefined), places: (PlotAt | undefined)[] = houses.map(() => undefined), you = plots('Y', plan)[0]
-    const nearest = (p: PlotAt) => houses.reduce((best, h, i) => of[i] || best >= 0 && apart(houses[best], p) <= apart(h, p) ? best : i, -1)
+    let families = 0
+    const homes = (Object.keys(BUILDINGS) as BuildingId[]).flatMap(building => {
+        const {letter, floors, family: n} = BUILDINGS[building], all = plots(letter, plan).map(house => Array.from({length: floors}, (_, floor) => {
+            const family = families++
+            return Array.from({length: n}, () => ({house, building, floor, family}))
+        }).flat())
+        // one from each building in turn, so that not all with the same trade live together
+        return Array.from({length: floors * n}, (_, i) => all.map(o => o[i])).flat()
+    })
+    const of: (TradeId | undefined)[] = homes.map(() => undefined), places: (PlotAt | undefined)[] = homes.map(() => undefined), you = plots('Y', plan)[0]
+    const nearest = (p: PlotAt, blocks = false) => homes.reduce((best, h, i) => of[i] || blocks && h.floor < 1 || best >= 0 && apart(homes[best].house, p) <= apart(h.house, p) ? best : i, -1)
     const take = (trade: TradeId, p: PlotAt, runs = false) => {
-        const i = nearest(p)
+        // their table is at the place: they need none at home
+        const i = runs && nearest(p, true) >= 0 ? nearest(p, true) : nearest(p)
         if (i < 0) return
         of[i] = trade
         if (runs) places[i] = p
     }
     for (const p of plots('M', plan)) take('cinema', p, true)
     for (const p of plots('C', plan)) take('cafe', p, true)
-    const left = Object.fromEntries((Object.keys(TRADES) as TradeId[]).map(k => [k, TRADES[k].many])) as Record<TradeId, number>
+    const left = Object.fromEntries((Object.keys(TRADES) as TradeId[]).filter(k => k !== 'none').map(k => [k, TRADES[k].many])) as Record<TradeId, number>
     take('grower', you)
     left.grower--
     // always the trade of which the most are still to come, so that they are spread all over
-    houses.forEach((_, i) => {
+    let last: TradeId | undefined
+    homes.forEach((_, i) => {
         if (of[i]) return
-        const k = (Object.keys(left) as TradeId[]).filter(t => t !== of[i - 1]).reduce((a, b) => left[b] / TRADES[b].many > left[a] / TRADES[a].many || !TRADES[a].many ? b : a)
-        of[i] = left[k] > 0 ? k : 'none'
+        const k = (Object.keys(left) as TradeId[]).filter(t => t !== last).reduce((a, b) => left[b] / TRADES[b].many > left[a] / TRADES[a].many || !TRADES[a].many ? b : a)
+        last = of[i] = left[k] > 0 ? k : 'none'
         left[k]--
     })
-    return houses.map((house, i) => {
+    return homes.map((home, i) => {
         const trade = of[i]!, late = (i * 7 % 5 - 2) / 4, l = LIVES[i * 3 % LIVES.length], life = {...l, wakes: l.wakes + late, dinner: l.dinner + late, sleeps: l.sleeps + late, goes: TRADES[trade].goes ?? l.goes, out: (TRADES[trade].turns ? [TRADES[trade].out![of.slice(0, i).filter(t => t === trade).length % TRADES[trade].out!.length]] : TRADES[trade].out ?? l.out).map(([a, b]) => [a + late, b + late] as [number, number])}
-        return {...TRADES[trade], name: NAMES[i % NAMES.length], trade, life, house, place: places[i], owns: {cash: 45 + i * 11 % 40, ...TRADES[trade].owns}}
+        return {...TRADES[trade], ...home, name: NAMES[i % NAMES.length], trade, life, place: places[i], owns: {cash: 45 + i * 11 % 40, ...TRADES[trade].owns}}
     })
 }
 export const NPCS: NpcData[] = peopleOf(PLAN)

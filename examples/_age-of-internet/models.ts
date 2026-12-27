@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BED, BENCH, DOOR, FOOD_BOX, GARAGE, Garden, GARDENS, HOMES, Point, TradeId, PIECES, ResourceId, STAND, WALL, DESK, isA} from './sim.js'
+import {BuildingId, BUILDINGS, DISKS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, isA, OFFICE, OUT, PIECES, Point, ResourceId, STAND, TABLE, TradeId} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -79,7 +79,7 @@ export function personGeometry({shirt, trousers, shoes, skin, hair, long}: Look,
 // ── the garage ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const BRICK = '#b0583f', DARK_BRICK = '#96482f', CREAM = '#efe4c8', ROOF = '#0f8a8d', ROOF_DARK = '#0b7376'
-const W = GARAGE.w / 1000, D = GARAGE.h / 1000, T = WALL / 1000, HIGH = 3.1, LOW = 0.4, RISE = 2.1
+const W = GARAGE.w / 1000, D = GARAGE.h / 1000, T = 0.3, HIGH = 3.1, RISE = 2.1
 const doorX = (DOOR.x + DOOR.w / 2 - GARAGE.x) / 1000 - W / 2, doorW = DOOR.w / 1000
 /** Rows of bricks on a wall, some darker */
 const bricks = (w: number, from: number, to: number, x: number, z: number, turned = false): Part[] => {
@@ -92,30 +92,13 @@ const bricks = (w: number, from: number, to: number, x: number, z: number, turne
     }
     return out
 }
-/** What always stands: the floor, the two far walls, and the feet of the two near ones */
-export const garageGeometry = () => merge([
-    box(W, 0.08, D, '#cfc6b2'), box(W, HIGH, T, BRICK, 0, 0, -D / 2 + T / 2), box(T, HIGH, D, BRICK, -W / 2 + T / 2, 0, 0),
-    box(T, LOW, D, BRICK, W / 2 - T / 2, 0, 0), ...front(0, LOW), box(doorW + 0.3, 0.1, 1.5, '#cfc6b2', doorX, 0, D / 2 + 0.7),
-    // tools on the back wall, a shelf, a lamp
-    box(3.4, 1.1, 0.06, '#c99a5b', -1.4, 1.75, -D / 2 + T + 0.03), box(0.12, 0.7, 0.05, '#5a6468', -2.6, 1.95, -D / 2 + T + 0.09), box(0.4, 0.16, 0.06, '#5a6468', -2.6, 2.55, -D / 2 + T + 0.09),
-    box(0.1, 0.75, 0.05, '#c43a2c', -2, 1.95, -D / 2 + T + 0.09), tube(0.2, 0.2, 0.05, '#ffcf1a', -1.4, 2.35, -D / 2 + T + 0.09, [Math.PI / 2, 0, 0]), box(0.55, 0.12, 0.05, '#5a6468', -0.7, 2.2, -D / 2 + T + 0.09),
-    box(1.5, 0.08, 0.5, '#8a5a33', 2.7, 1.9, -D / 2 + T + 0.25), box(0.4, 0.4, 0.35, '#d99a4e', 2.4, 1.98, -D / 2 + T + 0.25), box(0.35, 0.28, 0.35, '#4a7fc0', 2.95, 1.98, -D / 2 + T + 0.25),
-])
 function front(from: number, to: number): Part[] {
     const left = doorX - doorW / 2 + W / 2, right = W / 2 - doorX - doorW / 2, h = to - from, z = D / 2 - T / 2
     return [box(left, h, T, BRICK, -W / 2 + left / 2, from, z), box(right, h, T, BRICK, W / 2 - right / 2, from, z)]
 }
-/** Your corner at the back of the garage: a bed, and a box for food. From the middle of the garage */
-export function cornerGeometry(): BufferGeometry {
-    const mx = GARAGE.x + GARAGE.w / 2, my = GARAGE.y + GARAGE.h / 2, x = (BED.x + BED.w / 2 - mx) / 1000, z = (BED.y + BED.h / 2 - my) / 1000, w = BED.w / 1000, d = BED.h / 1000, fx = (FOOD_BOX.x - mx) / 1000, fz = (FOOD_BOX.y - my) / 1000
-    return merge([
-        box(w, 0.3, d, '#8a5a33', x, 0.08, z), box(w, 0.75, 0.1, '#6f4526', x, 0.08, z - d / 2 + 0.05), box(w - 0.1, 0.2, d - 0.15, '#f3ead6', x, 0.36, z + 0.03), box(w - 0.3, 0.16, 0.42, '#fffdf5', x, 0.54, z - d / 2 + 0.38),
-        box(w, 0.1, d * 0.58, '#4a7fc0', x, 0.52, z + d * 0.2), box(w + 0.02, 0.12, 0.2, '#f3ead6', x, 0.52, z - d * 0.1), box(1, 0.45, 0.65, '#c99250', fx, 0.08, fz), box(1.06, 0.06, 0.7, '#8a5a33', fx, 0.5, fz),
-    ])
-}
-/** What goes out of the way while you are inside: the roof and the two near walls */
-export function lidGeometry(): BufferGeometry {
-    const over = 0.45, half = D / 2 + over, slope = Math.atan2(RISE, half), long = Math.hypot(half, RISE), left = doorX - doorW / 2 + W / 2
+/** Your garage, from its middle: that is where you live. Its door is closed */
+export function garageGeometry(): BufferGeometry {
+    const over = 0.45, half = D / 2 + over, slope = Math.atan2(RISE, half), long = Math.hypot(half, RISE), left = doorX - doorW / 2 + W / 2, high = HIGH - 0.45
     const roof = (side: number) => part(new BoxGeometry(W + over * 2, 0.16, long + 0.08), side > 0 ? ROOF : ROOF_DARK, [0, HIGH + RISE / 2 - over * 0.25, side * half / 2], [side * slope, 0, 0])
     const seams = [-1, 1].flatMap(side => Array.from({length: 8}, (_, i) => part(new BoxGeometry(0.07, 0.08, long), ROOF_DARK, [-W / 2 + (i + 0.5) * W / 8, HIGH + RISE / 2 - over * 0.25 + 0.1, side * half / 2], [side * slope, 0, 0])))
     // the two ends under the roof, from thin steps
@@ -124,14 +107,47 @@ export function lidGeometry(): BufferGeometry {
         return [-1, 1].map(s => box(T, h + 0.01, w, BRICK, s * (W / 2 - T / 2), HIGH - 0.02 + i * h * 0.93, 0))
     })
     return merge([
-        roof(1), roof(-1), ...seams, ...ends, ...front(LOW, HIGH), box(doorW, 0.45, T, CREAM, doorX, HIGH - 0.45, D / 2 - T / 2), box(T, HIGH - LOW, D, BRICK, W / 2 - T / 2, LOW, 0),
+        box(W, HIGH, T, BRICK, 0, 0, -D / 2 + T / 2), ...[-1, 1].map(k => box(T, HIGH, D, BRICK, k * (W / 2 - T / 2), 0, 0)), box(doorW + 0.3, 0.06, 1.5, '#cfc6b2', doorX, 0, D / 2 + 0.7),
+        roof(1), roof(-1), ...seams, ...ends, ...front(0, HIGH), box(doorW, 0.45, T, CREAM, doorX, high, D / 2 - T / 2),
+        // the door, from five boards
+        ...[0, 1, 2, 3, 4].map(i => box(doorW, high / 5 - 0.03, 0.1, i % 2 ? '#e2d6b8' : CREAM, doorX, i * high / 5, D / 2 - 0.08)), box(0.5, 0.08, 0.08, '#5a6468', doorX, 0.75, D / 2),
         ...[-1, 1].map(s => box(0.16, HIGH, 0.1, CREAM, doorX + s * (doorW / 2 + 0.02), 0, D / 2 + 0.03)), box(doorW + 0.35, 0.16, 0.1, CREAM, doorX, HIGH - 0.5, D / 2 + 0.05),
         box(1.9, 1.15, 0.08, CREAM, -2, 1.25, D / 2 + 0.01), box(1.65, 0.9, 0.08, '#2f4d57', -2, 1.37, D / 2 + 0.03), box(0.08, 0.9, 0.1, CREAM, -2, 1.37, D / 2 + 0.04),
-        ...bricks(left - 0.4, LOW, 1.2, -W / 2 + left / 2, D / 2 + 0.01), ...bricks(D - 0.4, LOW, HIGH, W / 2 + 0.01, 0, true),
+        ...bricks(left - 0.4, 0.2, 1.2, -W / 2 + left / 2, D / 2 + 0.01), ...bricks(D - 0.4, 0.2, HIGH, W / 2 + 0.01, 0, true),
     ])
 }
+/** Light in its window */
+export const garageLightGeometry = () => merge([-0.42, 0.42].map(x => box(0.76, 0.86, 0.02, '#ffd977', -2 + x, 1.39, D / 2 + 0.08)))
+
+// ── the office ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** How high its floor is */
+export const FLOOR = 0.06
+/** The floor, two low walls, and what things lie on: from its corner at the back, on the left */
+export function officeGeometry(): BufferGeometry {
+    const w = OFFICE.w / 1000, d = OFFICE.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', cap = '#0f8a8d', [sx, sz] = at({x: DISKS.x + DISKS.w / 2, y: DISKS.y + DISKS.h / 2}), sw = DISKS.w / 1000, sd = DISKS.h / 1000
+    const tiles: Part[] = []
+    for (let x = 0; x < w; x++) for (let z = 0; z < Math.ceil(d); z++) {
+        const long = Math.min(1, d - z)
+        tiles.push(box(0.97, FLOOR, long - 0.03, (x + z) % 2 ? '#dcd7ca' : '#d3cdbe', x + 0.5, 0, z + long / 2))
+    }
+    const pallet = (p: Point, color: string) => {
+        const [x, z] = at(p)
+        return [box(1.36, 0.1, 1.1, color, x, FLOOR, z), ...[-1, 0, 1].map(i => box(1.36, 0.03, 0.26, '#d3a062', x, FLOOR + 0.1, z + i * 0.37))]
+    }
+    return merge([
+        box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...tiles,
+        box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
+        ...IN.flatMap(p => pallet(p, '#a9713c')), ...OUT.flatMap(p => pallet(p, '#0b7376')),
+        // a shelf for disks
+        box(sw, 0.08, sd, '#c98f52', sx, 0.8, sz), box(sw, 0.06, sd, '#c98f52', sx, 0.35, sz), ...[-1, 1].map(i => box(0.08, 0.9, sd, '#8a5a33', sx + i * (sw / 2 - 0.04), 0, sz)),
+        // its sign on the wall at the back
+        ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words('OFFICE', 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
+    ])
+}
+/** One of the tables in the office */
 export function benchGeometry(): BufferGeometry {
-    const w = BENCH.w / 1000, d = BENCH.h / 1000
+    const w = TABLE.w / 1000, d = TABLE.h / 1000
     return merge([box(w, 0.12, d, '#c98f52', 0, 0.9, 0), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.14, 0.9, 0.14, '#8a5a33', x * (w / 2 - 0.12), 0, z * (d / 2 - 0.12)))), box(w - 0.2, 0.08, d - 0.2, '#a9713c', 0, 0.3, 0)])
 }
 
@@ -163,27 +179,48 @@ export const flowerGeometry = () => merge([tube(0.02, 0.02, 0.32, '#7d9a45', 0, 
 
 // ── the houses, and what is beside them ───────────────────────────────────────────────────────────────────────────────
 
-export function houseGeometry(id: number): BufferGeometry {
-    const {house} = HOMES[0], [roof, dark, door] = paintOf(id), w = house.w / 1000, d = house.h / 1000, high = 2.7, rise = 1.7, over = 0.4, half = d / 2 + over, slope = Math.atan2(rise, half), long = Math.hypot(half, rise), wall = '#f3ead6', frame = '#fffdf5'
-    const pane = (x: number): Part[] => [box(1.3, 1.15, 0.08, frame, x, 0.95, d / 2 + 0.01), box(1.06, 0.9, 0.08, '#3d5f68', x, 1.08, d / 2 + 0.03), box(0.07, 0.9, 0.1, frame, x, 1.08, d / 2 + 0.04), box(1.4, 0.1, 0.22, dark, x, 0.85, d / 2 + 0.1)]
+const FLOOR_HIGH = 2.6, BASE = 0.5
+/** The windows of each floor, from the middle of the building: at the front, or at its right */
+const windowsOf = (kind: BuildingId, floor: number): {x: number, y: number, z: number, side: boolean}[] => {
+    const {w, h: d} = BUILDINGS[kind]
+    if (kind === 'house') return [...[0.4, 2.3].map(x => ({x, y: 1.08, z: d / 2, side: false})), ...[-1.1, 1.1].map(z => ({x: w / 2, y: 1.08, z, side: true}))]
+    // the door is in the way on the ground floor
+    return [...[-3.2, -1.1, 1.1, 3.2].slice(floor ? 0 : 1).map(x => ({x, y: BASE + floor * FLOOR_HIGH + 0.9, z: d / 2, side: false})), ...[-1.6, 1.6].map(z => ({x: w / 2, y: BASE + floor * FLOOR_HIGH + 0.9, z, side: true}))]
+}
+/** A building from its middle, in one of the colours, with room for so many tables before it */
+export function buildingGeometry(kind: BuildingId, paint: number, tables: number): BufferGeometry {
+    const {w, h: d, floors} = BUILDINGS[kind], [roof, dark, door] = paintOf(paint), frame = '#fffdf5', wide = Math.max(w + 1.2, tables ? 3.4 + tables * 3.7 : 0), slab = box(wide, FLOOR, 2.9, '#dccfb0', (wide - w) / 2 - 0.2, 0, d / 2 + 1.35)
+    const panes = Array.from({length: floors}, (_, f) => windowsOf(kind, f)).flat().flatMap(({x, y, z, side}) => side ?
+        [box(0.08, 1.15, 1.2, frame, x + 0.01, y - 0.13, z), box(0.08, 0.9, 0.96, '#3d5f68', x + 0.03, y, z)] :
+        [box(1.3, 1.15, 0.08, frame, x, y - 0.13, z + 0.01), box(1.06, 0.9, 0.08, '#3d5f68', x, y, z + 0.03), box(0.07, 0.9, 0.1, frame, x, y, z + 0.04), box(1.4, 0.1, 0.22, dark, x, y - 0.23, z + 0.1)])
+    const at = -w / 2 + 1.3, entry = [box(1.2, 2.1, 0.08, frame, at, 0, d / 2 + 0.01), box(0.98, 1.98, 0.08, door, at, 0, d / 2 + 0.03), ball(0.07, '#ffcf1a', at + 0.35, 1, d / 2 + 0.1)]
+    if (kind === 'block') {
+        const high = BASE + floors * FLOOR_HIGH, wall = ['#ecd9bd', '#e5c9b4', '#d8d6c6', '#dfd0c8'][paint % 4]
+        return merge([
+            slab, box(w, high, d, wall), box(w + 0.12, BASE, d + 0.12, '#b8ae9a'), ...panes, ...entry, box(1.7, 0.12, 1, roof, at, 2.35, d / 2 + 0.5),
+            // a band under each floor, and balconies
+            ...Array.from({length: floors - 1}, (_, f) => box(w + 0.1, 0.14, d + 0.1, dark, 0, BASE + (f + 1) * FLOOR_HIGH - 0.02, 0)),
+            ...Array.from({length: floors - 1}, (_, f) => f + 1).flatMap(f => [box(2.6, 0.12, 0.95, '#cfc6b2', 2.15, BASE + f * FLOOR_HIGH - 0.05, d / 2 + 0.5), box(2.6, 0.62, 0.07, roof, 2.15, BASE + f * FLOOR_HIGH + 0.05, d / 2 + 0.95), ...[-1, 1].map(k => box(0.07, 0.62, 0.9, roof, 2.15 + k * 1.27, BASE + f * FLOOR_HIGH + 0.05, d / 2 + 0.5))]),
+            // a flat roof with an edge, a way up, and a water tank
+            box(w + 0.4, 0.22, d + 0.4, dark, 0, high), box(w - 0.1, 0.06, d - 0.1, '#a49b8b', 0, high + 0.21), ...[-1, 1].map(k => box(w + 0.4, 0.3, 0.16, roof, 0, high + 0.2, k * (d / 2 + 0.12))), ...[-1, 1].map(k => box(0.16, 0.3, d + 0.4, roof, k * (w / 2 + 0.12), high + 0.2, 0)),
+            box(2, 1.5, 1.8, wall, -2.4, high + 0.2, -1), box(2.2, 0.12, 2, dark, -2.4, high + 1.7, -1), tube(0.75, 0.75, 1.2, '#8a5a33', 2.4, high + 1.35, -0.9, undefined, 14), part(new ConeGeometry(0.85, 0.5, 14), dark, [2.4, high + 2.2, -0.9]), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.1, 0.6, 0.1, '#5f3c20', 2.4 + x * 0.45, high + 0.2, -0.9 + z * 0.45))),
+        ])
+    }
+    const high = 2.7, rise = 1.7, over = 0.4, half = d / 2 + over, slope = Math.atan2(rise, half), long = Math.hypot(half, rise), wall = '#f3ead6'
     return merge([
-        box(w, high, d, wall), box(w + 0.1, 0.25, d + 0.1, '#cfc6b2'), box(w + 1.2, 0.06, 2.6, '#dccfb0', 0.4, 0, d / 2 + 1.2),
+        slab, box(w, high, d, wall), box(w + 0.1, 0.25, d + 0.1, '#cfc6b2'), ...panes, ...entry,
         ...[-1, 1].map(side => part(new BoxGeometry(w + over * 2, 0.18, long + 0.08), side > 0 ? roof : dark, [0, high + rise / 2 - over * 0.25, side * half / 2], [side * slope, 0, 0])),
         ...Array.from({length: 12}, (_, i) => box(w - 0.02, rise / 12 + 0.01, d * (1 - (i + 0.5) / 12) - 0.1, wall, 0, high - 0.02 + i * rise / 12 * 0.93)),
         box(0.7, 1.7, 0.7, '#b0583f', 1.6, high + 0.5, -0.9), box(0.84, 0.16, 0.84, '#8f4631', 1.6, high + 2.2, -0.9),
-        box(1.2, 2.1, 0.08, frame, -1.7, 0, d / 2 + 0.01), box(0.98, 1.98, 0.08, door, -1.7, 0, d / 2 + 0.03), ball(0.07, '#ffcf1a', -1.35, 1, d / 2 + 0.1), ...pane(0.2), ...pane(1.9),
-        ...[-1.1, 1.1].flatMap(z => [box(0.08, 1.15, 1.2, frame, w / 2 + 0.01, 0.95, z), box(0.08, 0.9, 0.96, '#3d5f68', w / 2 + 0.03, 1.08, z)]),
     ])
 }
+/** Light in the windows of one floor */
+export const windowsGeometry = (kind: BuildingId, floor: number) => merge(windowsOf(kind, floor).map(({x, y, z, side}) => side ? box(0.02, 0.86, 0.92, '#ffd977', x + 0.075, y + 0.02, z) : box(1.02, 0.86, 0.02, '#ffd977', x, y + 0.02, z + 0.085)))
+export const treeGeometry = () => merge([tube(0.16, 0.26, 1.7, '#7a5636', 0, 0.85, 0, undefined, 7), part(new SphereGeometry(1.3, 9, 7), '#6d9c48', [0, 2.5, 0], undefined, [1, 0.85, 1]), part(new SphereGeometry(0.85, 8, 6), '#7aab52', [-0.75, 2.2, 0.55]), part(new SphereGeometry(0.9, 8, 6), '#5f8c3e', [0.7, 2.6, -0.35]), part(new SphereGeometry(0.7, 8, 6), '#78a850', [0.3, 3.1, 0.3])])
+export const lampGeometry = () => merge([box(0.05, 0.42, 0.05, '#fff1b8'), ball(0.13, '#fff1b8', 0, 0.48, 0)])
 const chair = (x: number, side: number) => [
     box(0.62, 0.08, 0.62, '#8a5a33', x, 0.42, 0), box(0.08, 0.75, 0.62, '#8a5a33', x + side * 0.3, 0.42, 0), ...[-1, 1].flatMap(i => [-1, 1].map(z => box(0.07, 0.42, 0.07, '#6f4526', x + i * 0.26, 0, z * 0.26))),
 ]
-/** Windows with a light behind them */
-export const windowsGeometry = () => {
-    const {house} = HOMES[0], w = house.w / 1000, d = house.h / 1000
-    return merge([...[0.2, 1.9].map(x => box(1.02, 0.86, 0.02, '#ffd977', x, 1.1, d / 2 + 0.075)), ...[-1.1, 1.1].map(z => box(0.02, 0.86, 0.92, '#ffd977', w / 2 + 0.075, 1.1, z))])
-}
-export const lampGeometry = () => merge([box(0.05, 0.42, 0.05, '#fff1b8'), ball(0.13, '#fff1b8', 0, 0.48, 0)])
 /** The table, and what stays beside it whatever happens */
 export function tableGeometry(trade: TradeId): BufferGeometry {
     const w = HOMES[0].table.w / 1000, d = HOMES[0].table.h / 1000, table = [box(w, 0.1, d, '#c98f52', 0, 0.82, 0), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.1, 0.82, 0.1, '#8a5a33', x * (w / 2 - 0.08), 0, z * (d / 2 - 0.08))))]
@@ -224,7 +261,7 @@ export function workGeometry(trade: TradeId): BufferGeometry {
     return typewriterGeometry()
 }
 /** Words of little blocks: five rows of three */
-const LETTERS: Record<string, string> = {J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
+const LETTERS: Record<string, string> = {I: '111010010010111', J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
 const words = (text: string, k: number, color: string, y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
     on === '1' ? [box(k * 0.98, k * 0.98, 0.06, color, (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
 const PLANK = '#d3a062', POST = '#8a5a33'
@@ -269,11 +306,6 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     // a disk in its paper sleeve, leaning back
     if (isA(what, 'programs')) return merge([box(0.36, 0.36, 0.02, '#22292c', 0, 0.07, 0, [-0.16, 0, 0]), box(0.38, 0.26, 0.035, color, 0, 0, 0.012, [-0.16, 0, 0]), box(0.24, 0.1, 0.01, '#fffdf5', 0, 0.09, 0.022, [-0.16, 0, 0])])
     return merge([box(0.5, 0.4, 0.45, color), box(0.52, 0.06, 0.12, '#fffdf5', 0, 0.36)])
-}
-/** Your desk, for the computer that you keep */
-export function deskGeometry(): BufferGeometry {
-    const w = DESK.w / 1000, d = DESK.h / 1000
-    return merge([box(w, 0.09, d, '#d9b98a', 0, 0.83, 0), ...[-1, 1].map(x => box(0.09, 0.83, d - 0.1, '#b08a58', x * (w / 2 - 0.08), 0, 0)), box(w - 0.2, 0.42, 0.05, '#b08a58', 0, 0.4, -d / 2 + 0.08)])
 }
 /** The box beside a table where finished pieces lie */
 export const crateGeometry = () => merge([box(1.16, 0.42, 0.56, '#c99250'), ...[0.04, 0.24].map(y => box(1.2, 0.13, 0.6, PLANK, 0, y)), box(1.24, 0.05, 0.64, '#8a5a33', 0, 0.42)])
