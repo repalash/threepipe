@@ -1,8 +1,9 @@
 /** The new game (examples/grammar-rts/play/match.ts): the one set of rules by the table's own numbers, each rule switched on by itself. */
 import {readFileSync} from 'node:fs'
+import type {UnitType} from '../../../examples/grammar-rts/sim/defs.js'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 import {describe, expect, test} from 'vitest'
-import {AGE_ITEMS, BUILT, ITEM_OF, Match, TECH_OF, type RuleId, type Source, type Standing} from '../../../examples/grammar-rts/play/match.js'
+import {AGE_ITEMS, BUILT, ITEM_OF, type Kind, Match, type Soldier, TECH_OF, type RuleId, type Source, type Standing} from '../../../examples/grammar-rts/play/match.js'
 
 const NUM: Record<string, number> = {
     'villager.speed': 2, 'scout.speed': 3.4, 'villager.sight': 14, 'scout.sight': 24, 'sight-rule.town': 26, 'wandering-rule.stands': 2, 'wandering-rule.strolls': 0.5, 'wandering-rule.wide': 8, 'patrol-rule.rests': 0.3, 'sending-rule.apart': 1, 'sending-rule.stay': 20,
@@ -11,7 +12,7 @@ const NUM: Record<string, number> = {
 }
 // (the buildings as the table has them)
 const ITEMS = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
-for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
+for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS, ...ITEMS.variants('soldier').map(i => i.id), ...ITEMS.variants('siege-engine').map(i => i.id), 'raiding-rule'])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
 const num = (a: string, b: string) => { const v = NUM[a + '.' + b]; if (v === undefined) throw new Error(`no number ${a}.${b}`); return v }
 const tree = (x: number, z: number, left = 12): Omit<Source, 'id'> => ({item: 'small-tree', index: 0, part: 0, x, z, what: 'wood', kind: 'tree', left, wide: 1})
 const HOUSE = {x0: -5, z0: 6, x1: 5, z1: 14}
@@ -267,8 +268,8 @@ describe('the rules of the new game', () => {
         const p = game(['wandering-rule'], 3)
         Object.assign(p.world.players[0].res, {food: 1000, wood: 1000})
         const hall = p.state.houses[0].id, on = () => p.lessons(hall).find(l => l.id === 'age1')!
-        expect(p.state.next).toEqual({id: 'age1', item: 'tile-age', needs: 2, have: 0, missing: ['granary', 'sawmill', 'quarry']})
-        expect(on().no).toBe('Needs 2 of: granary, sawmill, quarry')
+        expect(p.state.next).toEqual({id: 'age1', item: 'tile-age', needs: 2, have: 0, missing: ['granary', 'sawmill', 'quarry', 'training yard']})
+        expect(on().no).toBe('Needs 2 of: granary, sawmill, quarry, training yard')
         p.pick([1, 2, 3])
         p.build('granary', -14, 2)
         run(p, 40)
@@ -346,4 +347,158 @@ describe('the rules of the new game', () => {
         expect(said.length).toBeGreaterThan(10)
         for (const [, id, n] of said) expect(items.find(i => i.id === id)?.steps?.[Number(n) - 1], `${id} step ${n}`).toBeTruthy()
     })
+})
+
+/** a field of battle: no town, all rules but those of the ages; so many of a kind for each side, face to face */
+const UNIT: Record<Soldier, UnitType> = {'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
+const field = (off: RuleId[] = []) => game(['wandering-rule', 'patrol-rule', 'advancing-rule', ...off], 0, [], [])
+const put = (p: Match, owner: number, kind: Soldier, x: number, z: number) => { const u = p.world.spawnUnit(owner, UNIT[kind], x + 64, z + 64); return u.id }
+const battle = (a: Soldier, na: number, b: Soldier, nb: number) => {
+    let won = 0
+    for (const seed of [1, 2, 3]) {
+        const p = field()
+        for (let k = 0; k < seed * 7; k++) p.world.rng.next()
+        for (let k = 0; k < na; k++) put(p, 0, a, -10, k * 1.3)
+        for (let k = 0; k < nb; k++) put(p, 1, b, 6, k * 1.3)
+        run(p, 90)
+        const left = (o: number) => [...p.world.units.values()].filter(u => u.owner === o && u.type !== 'pathfinder').reduce((n, u) => n + u.hp / p.world.maxHp(u), 0) / (o ? nb : na)
+        won += left(0) - left(1)
+    }
+    return won / 3
+}
+
+describe('fighting', () => {
+    const cost = (k: Soldier) => ['food', 'wood', 'ore', 'stone'].reduce((n, r) => n + NUM[k + '.' + r], 0), many = (k: Soldier) => Math.round(900 / cost(k))
+    test.each([['spear-fighter', 'rider'], ['rider', 'archer'], ['archer', 'axe-fighter'], ['axe-fighter', 'spear-fighter']] as const)('for the same cost %s beats %s', (a, b) => {
+        expect(battle(a, many(a), b, many(b))).toBeGreaterThan(0.1)
+    })
+    test('idle soldiers go for whom they see; hit, they hit back; the fallen are seen a while; not without the rule', () => {
+        const p = field()
+        put(p, 0, 'axe-fighter', 0, 0)
+        put(p, 1, 'archer', 9, 0)
+        let why = '', fell = 0, arrows = 0
+        run(p, 40, () => { why ||= p.state.people.find(q => q.doing === 'fight')?.why ?? ''; fell = Math.max(fell, p.state.fallen.length); arrows = Math.max(arrows, p.state.flying.length) })
+        expect([why, fell]).toEqual(['fighting-rule.1', 1])
+        expect(arrows).toBeGreaterThan(0)
+        expect(p.state.alarm).not.toBe(null)
+        const still = field(['fighting-rule'])
+        put(still, 0, 'axe-fighter', 0, 0)
+        const foe = put(still, 1, 'battering-ram', 5, 0)
+        run(still, 5)
+        still.pick(still.state.people.filter(q => q.kind === 'axe-fighter').map(q => q.id))
+        still.attack(foe)
+        expect(still.state.said).toMatch(/Fighting rule is in scratch/)
+        run(still, 5)
+        expect(still.world.units.get(foe)!.hp).toBe(NUM['battering-ram.health'])
+    })
+    test('foes are seen only where one looks', () => {
+        const p = field()
+        put(p, 0, 'axe-fighter', 0, 0)
+        put(p, 1, 'battering-ram', 50, 50)
+        put(p, 1, 'battering-ram', 8, 8)
+        run(p, 1)
+        expect(p.state.foes.map(f => [f.kind, f.foe])).toEqual([['battering-ram', true]])
+    })
+    test('trained at their buildings, for what their pages say; with room, and in their age', () => {
+        const p = game(['wandering-rule', 'advancing-rule'], 4)
+        Object.assign(p.world.players[0].res, {food: 500, wood: 500, ore: 500})
+        p.pick([1, 2, 3, 4])
+        p.build('barracks', -16, 0)
+        run(p, 40)
+        const id = p.state.houses.at(-1)!.id
+        expect(p.recruits(id).map(r => [r.kind, r.no])).toEqual([['axe-fighter', null], ['spear-fighter', null]])
+        const {ore} = p.state.stock
+        p.pickHouse(id)
+        p.train('axe-fighter', id)
+        expect(ore - p.state.stock.ore).toBe(NUM['axe-fighter.ore'])
+        expect(p.state.queue.map(q => q.kind)).toEqual(['axe-fighter'])
+        expect(p.recruits(id)[0].no).toMatch(/No room/)
+        run(p, NUM['axe-fighter.time'] + 1)
+        expect(p.state.people.at(-1)!.kind).toBe('axe-fighter')
+        expect(p.state.said).toBe('A new axe fighter has come out.')
+        const young = game(['wandering-rule'], 4)
+        Object.assign(young.world.players[0].res, {food: 500, wood: 500, ore: 500})
+        young.pick([1, 2, 3, 4])
+        young.build('barracks', -16, 0)
+        run(young, 40)
+        expect(young.recruits(young.state.houses.at(-1)!.id)[1].no).toBe('It comes with the tile age')
+    })
+    test('a wall drawn round a corner is closed; its gate lets one\'s own people through and no others', () => {
+        const p = game(['wandering-rule', 'patrol-rule', 'advancing-rule', 'sight-rule'], 4, [])
+        Object.assign(p.world.players[0].res, {wood: 900, stone: 900})
+        run(p, 1)
+        const line: [number, number][] = [[-15, -17], [15, -17], [15, -5]], w = p.wall(line)
+        expect([w.no, w.steps.every(s => s.ok), w.cost.wood]).toEqual([null, true, w.steps.length * NUM['town-wall.wood']])
+        for (const [k, s] of w.steps.entries()) if (k) expect(Math.abs(s.x - w.steps[k - 1].x) + Math.abs(s.z - w.steps[k - 1].z)).toBe(2)
+        expect(p.wall([[-60, -60], [-50, -60]]).no).toBe('Too far from the town')
+        p.pick([1, 2, 3, 4])
+        expect(p.buildWall(line)).toBe(true)
+        run(p, 120)
+        const walls = () => p.state.houses.filter(h => h.type === 'wall')
+        expect(walls().length).toBe(w.steps.length)
+        expect(walls().every(h => h.done)).toBe(true)
+        expect(p.fit('house', 0, -17).no).toBe('The town wall is in the way')
+        expect(p.fit('gate', 0, -17).no).toBe(null)
+        expect(p.build('gate', 0, -17)).toBe(true)
+        expect(walls().length).toBe(w.steps.length - 3)
+        run(p, 60)
+        expect(p.state.houses.at(-1)!.done).toBe(true)
+        p.pick([1])
+        p.send(0, -24)
+        const through: number[] = []
+        run(p, 30, () => { const q = one(p, 1); if (Math.abs(q.z + 17) < 0.8) through.push(q.x) })
+        expect(one(p, 1).z).toBeLessThan(-22)
+        for (const x of through) expect(Math.abs(x)).toBeLessThan(4)
+        const g = p.world.grid, at = [Math.floor(64), Math.floor(64 - 17)] as const
+        expect([g.passable(...at, 0), g.passable(...at, 1)]).toEqual([true, false])
+    })
+    test('a watchtower shoots; the horn: in, healed, and out again to work', () => {
+        const p = game(['wandering-rule', 'patrol-rule', 'advancing-rule'], 3)
+        Object.assign(p.world.players[0].res, {wood: 900, stone: 900})
+        p.pick([1, 2, 3])
+        p.build('tower', -14, -2)
+        run(p, 60)
+        expect(p.state.houses.at(-1)!.done).toBe(true)
+        const foe = put(p, 1, 'axe-fighter', -25, -2)
+        p.pick([2])
+        p.gather(p.state.sources[0].id)
+        p.world.units.get(2)!.hp = 10
+        p.sound()
+        expect(p.state.horn).toBe(true)
+        run(p, 34)
+        expect(p.state.houses.reduce((n, h) => n + h.inside, 0)).toBe(3)
+        expect(one(p, 2).why).toBe('sheltering-rule.2')
+        expect(one(p, 2).health).toBeGreaterThan(0.6)
+        expect(p.world.units.has(foe)).toBe(false)
+        p.sound()
+        run(p, 3)
+        expect(p.state.houses.reduce((n, h) => n + h.inside, 0)).toBe(0)
+        expect(one(p, 2).job).not.toBe(null)
+    })
+    test('engines break buildings and leave people alone; what falls is said', () => {
+        const p = game(['wandering-rule', 'patrol-rule', 'advancing-rule'], 1)
+        p.build('house', -14, 4)
+        run(p, 40)
+        const ram = put(p, 1, 'battering-ram', -26, 4)
+        p.world.obey({c: 'attack', p: 1, ids: [ram], target: p.state.houses.at(-1)!.id})
+        const {health} = p.state.houses.at(-1)!
+        run(p, 24)
+        expect(p.state.houses.at(-1)!.health).toBeLessThan(health)
+        run(p, 80)
+        expect(p.state.houses.map(h => h.type)).toEqual(['hall'])
+        expect(p.state.people.length).toBe(2)
+    })
+    test('raiders come out of the wilds when the rule says, and not without it', () => {
+        NUM['raiding-rule.first'] = 1
+        const p = game(['wandering-rule', 'patrol-rule'], 2), q = game(['raiding-rule'], 2)
+        const foes = (m: Match) => [...m.world.units.values()].filter(u => u.owner !== 0).length
+        p.world.run(50)
+        expect(foes(p)).toBe(0)
+        p.world.run(20)
+        expect(foes(p)).toBeGreaterThan(0)
+        q.world.run(70)
+        expect(foes(q)).toBe(0)
+        NUM['raiding-rule.first'] = 10
+    })
+    test('each who is in the game is an item', () => { for (const k of ['villager', 'scout', ...Object.keys(UNIT)] as Kind[]) expect(ITEMS.items.has(k), k).toBe(true) })
 })

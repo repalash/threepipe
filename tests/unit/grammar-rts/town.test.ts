@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 import {type Gives, made} from '../../../examples/grammar-rts/play/made.js'
-import {Match, type Source, type What} from '../../../examples/grammar-rts/play/match.js'
+import {isSoldier, Match, type Source, type What} from '../../../examples/grammar-rts/play/match.js'
 import type {BuildingType} from '../../../examples/grammar-rts/sim/defs.js'
 
 const table = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
@@ -11,8 +11,8 @@ const LAND: Record<Gives, [item: string, what: What, wide: number, amount: numbe
     tree: ['small-tree', 'wood', 0.9, table.number('gathering-rule', 'tree')], berry: ['berry-bush', 'food', 1.7, table.number('gathering-rule', 'bush')], stone: ['stone-outcrop', 'stone', 3.2, table.number('gathering-rule', 'outcrop')],
     ore: ['ore-outcrop', 'ore', 2.6, table.number('ore-outcrop', 'ore')], deer: ['deer', 'food', 1, table.number('deer', 'food')],
 }
-function town(kind: 'vale' | 'highlands', seed: number) {
-    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), () => true, 256)
+function town(kind: 'vale' | 'highlands', seed: number, raids: boolean) {
+    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), r => raids || r !== 'raiding-rule', 256)
     const sources: Omit<Source, 'id'>[] = land.given.filter(g => Math.hypot(g.x - x, g.z - z) > 18).map((g, part) => ({item: LAND[g.kind][0], what: LAND[g.kind][1], wide: LAND[g.kind][2], left: LAND[g.kind][3], index: -1, part, kind: g.kind, x: g.x, z: g.z}))
     const house = {x0: x - 7.3, z0: z - 5.7, x1: x + 7.3, z1: z + 8.4}
     p.restart({
@@ -39,6 +39,15 @@ function play(p: Match, hard: Set<number>) {
     for (const [k, what, from] of [['lumber', 'wood', 10], ['granary', 'food', 8], ['quarry', 'stone', 12]] as const) { const o = nearest(what); if (!count(k) && folk.length > from && o) place(k, o.x, o.z, 6) }
     if (!count('market') && folk.length > 24) place('market', t.x, t.z, 18)
     if (!count('smithy') && folk.length > 20) place('smithy', t.x, t.z, 18)
+    // soldiers: a few for each ten people, more as the raids grow; a watchtower; and the horn when it comes to it
+    const army = s.people.filter(q => isSoldier(q.kind)).length, foes = s.foes.length
+    if (!count('barracks') && folk.length > 14) place('barracks', t.x, t.z, 18)
+    for (const [k, from] of [['range', 24], ['stable', 30], ['workshop', 40]] as const) if (count('barracks') && !count(k) && folk.length > from) place(k, t.x, t.z, 18)
+    if (count('tower') < 1 + s.age && folk.length > 20) place('tower', t.x, t.z, 16)
+    if (army < 5 + folk.length / 5 && (!saving || army < 5)) for (const h of s.houses) for (const r of p.recruits(h.id)) if (isSoldier(r.kind) && !r.no && r.kind !== 'battering-ram' && s.stock.food > 200) { p.train(r.kind, h.id); break }
+    if (foes > 0 !== s.horn && (s.horn || s.foes.some(f => Math.hypot(f.x - t.x, f.z - t.z) < 45))) p.sound()
+    // (together, or not at all: else they stay by the tower and the town hall)
+    if (foes > 0 && s.time % 6 < 3.1) { const f = s.foes[0], go = army >= foes; p.pick(s.people.filter(q => isSoldier(q.kind) && q.doing !== 'fight').map(q => q.id)); p.send(go ? f.x : t.x, go ? f.z : t.z - 11) }
     // on to the next age first; what is left over goes into learning
     for (const h of s.houses) for (const l of p.lessons(h.id)) if (!l.no && (l.id.startsWith('age') || s.stock.food > 500 && s.stock.wood > 250)) p.learn(h.id, l.id)
     for (const q of p.idle) {
@@ -52,8 +61,8 @@ function play(p: Match, hard: Set<number>) {
 }
 
 describe('a town by itself', () => {
-    test.each([['vale', 7], ['vale', 3], ['highlands', 12]] as const)('%s %i: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed) => {
-        const p = town(kind, seed), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
+    test.each([['vale', 7, false], ['vale', 3, false], ['highlands', 12, false], ['vale', 7, true]] as const)('%s %i, raids: %s: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed, raids) => {
+        const p = town(kind, seed, raids), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
         let longest = 0
         for (let k = 0; k < 18000; k++) {
             p.step(0.1)

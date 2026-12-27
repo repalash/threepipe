@@ -11,7 +11,7 @@ import type {Table} from './table.js'
 
 interface Part {geometry: BufferGeometry, material: Material}
 /** one piece as the grammar set it: a post, a board, a wall */
-interface Piece extends Part {matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
+export interface Piece extends Part {/** what its grammar calls it */ id: string, matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
 interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>}
 /** how far a building is up, in so many steps */
 const STEPS = 6
@@ -22,7 +22,7 @@ const v = new Vector3()
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
 
 /** a building taken into its pieces */
-function pieces(o: Object3D): Model {
+export function pieces(o: Object3D): Model {
     const out: Piece[] = [], whole = new Box3()
     o.updateMatrixWorld(true)
     o.traverse(c => {
@@ -34,7 +34,7 @@ function pieces(o: Object3D): Model {
             if (m.isInstancedMesh) m.getMatrixAt(i, matrix)
             matrix.premultiply(m.matrixWorld)
             const box = m.geometry.boundingBox!.clone().applyMatrix4(matrix)
-            out.push({geometry: m.geometry, material: m.material as Material, matrix, box, when: 0})
+            out.push({id: (m.userData.meshIds as string[] | undefined)?.[i] ?? m.name, geometry: m.geometry, material: m.material as Material, matrix, box, when: 0})
             whole.union(box)
         }
     })
@@ -48,7 +48,7 @@ function pieces(o: Object3D): Model {
 }
 
 /** pieces of one material as one geometry */
-function joined(all: Piece[]): Part[] {
+export function joined(all: Piece[]): Part[] {
     const by = new Map<Material, Piece[]>()
     for (const p of all) { const l = by.get(p.material); if (l) l.push(p); else by.set(p.material, [p]) }
     return [...by].map(([material, l]) => {
@@ -102,7 +102,7 @@ function rows(all: Piece[]): Piece[] {
     const by = new Map<Material, number>(), whole = new Box3()
     for (const p of all) { by.set(p.material, (by.get(p.material) ?? 0) + 1); whole.union(p.box) }
     const material = [...by].sort((a, b) => b[1] - a[1])[0][0], s = whole.getSize(new Vector3()), c = whole.getCenter(new Vector3()), n = Math.max(2, Math.round(s.x / 1.5))
-    return Array.from({length: n}, (_, k) => { const x = whole.min.x + (k + 0.5) * s.x / n, matrix = new Matrix4().compose(new Vector3(x, c.y, c.z), new Quaternion(), new Vector3(s.x / n * 0.62, s.y, s.z)); return {geometry: BOX, material, matrix, box: whole, when: 1} })
+    return Array.from({length: n}, (_, k) => { const x = whole.min.x + (k + 0.5) * s.x / n, matrix = new Matrix4().compose(new Vector3(x, c.y, c.z), new Quaternion(), new Vector3(s.x / n * 0.62, s.y, s.z)); return {id: 'Row', geometry: BOX, material, matrix, box: whole, when: 1} })
 }
 
 interface Group {meshes: InstancedMesh[], by: string}

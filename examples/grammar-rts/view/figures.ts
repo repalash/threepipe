@@ -19,6 +19,7 @@ attribute vec3 aSkin;
 attribute vec3 aHair;
 attribute vec3 aCloth;
 varying float vFigPaper;
+varying vec3 vFigTint;
 mat4 figBone(int j, int y) {
     int x = j * 3;
     vec4 r0 = texelFetch(figBones, ivec2(x, y), 0), r1 = texelFetch(figBones, ivec2(x + 1, y), 0), r2 = texelFetch(figBones, ivec2(x + 2, y), 0);
@@ -37,6 +38,8 @@ const COLOR = /* glsl */`
 #if defined( USE_COLOR )
 int figSlot = int(aRig.y + 0.5);
 vFigPaper = aSkin.r > 1.5 ? 1.0 : 0.0;
+// (in a sketch the coat keeps its colour: one sees whose they are)
+vFigTint = vFigPaper > 0.5 && figSlot == 3 ? aCoat : vec3(1.0);
 vColor = vFigPaper > 0.5 ? vec3(1.0) : color.rgb * (figSlot == 1 ? aSkin : figSlot == 2 ? aHair : figSlot == 3 ? aCoat : figSlot == 4 ? aCloth : vec3(1.0));
 #endif
 `
@@ -45,11 +48,11 @@ vColor = vFigPaper > 0.5 ? vec3(1.0) : color.rgb * (figSlot == 1 ? aSkin : figSl
  * A figure as a sketch, where `on` is 1: paper, a little shaded, an ink line where its surface turns away. (The lines of
  * generators/src/lib/grammar/sketch.ts are drawn along edges; a body has none.)
  */
-export const paperAndInk = (fragment: string, on: string) => fragment.replace('#include <opaque_fragment>', /* glsl */`
+export const paperAndInk = (fragment: string, on: string, tint = 'vec3(1.0)') => fragment.replace('#include <opaque_fragment>', /* glsl */`
 if (${on} > 0.5) {
     float paperLit = clamp(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)) * 0.5, 0.0, 1.0);
     float paperTurn = abs(dot(normalize(normal), normalize(vViewPosition)));
-    outgoingLight = mix(vec3(0.018, 0.052, 0.156), vec3(0.98, 0.965, 0.92) * mix(0.62, 1.0, paperLit), smoothstep(0.16, 0.4, paperTurn));
+    outgoingLight = mix(vec3(0.018, 0.052, 0.156), vec3(0.98, 0.965, 0.92) * ${tint} * mix(0.62, 1.0, paperLit), smoothstep(0.16, 0.4, paperTurn));
 }
 #include <opaque_fragment>`)
 /** a figure's look that is drawn as a sketch: `skin` says so to the shader, no skin is that bright */
@@ -128,15 +131,15 @@ export class FigureCrowds {
         ;(material as any).registerMaterialExtensions?.([{
             extraUniforms: uniforms,
             parsVertexSnippet: PARS,
-            parsFragmentSnippet: 'varying float vFigPaper;\n',
+            parsFragmentSnippet: 'varying float vFigPaper;\nvarying vec3 vFigTint;\n',
             shaderExtender: (shader: {vertexShader: string, fragmentShader: string}) => {
-                shader.fragmentShader = paperAndInk(shader.fragmentShader, 'vFigPaper')
+                shader.fragmentShader = paperAndInk(shader.fragmentShader, 'vFigPaper', 'vFigTint')
                 shader.vertexShader = shader.vertexShader
                     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + SKIN + 'objectNormal = mat3(figM) * objectNormal;')
                     .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (figM * vec4(transformed, 1.0)).xyz;')
                     .replace('#include <color_vertex>', COLOR)
             },
-            computeCacheKey: 'rts-figures-2',
+            computeCacheKey: 'rts-figures-3',
             isCompatible: () => true,
         } as MaterialExtension])
         prepare(material)

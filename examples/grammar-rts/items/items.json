@@ -4548,10 +4548,10 @@
    "name": "Training rule",
    "kind": "rule",
    "from": "table",
-   "says": "How new people come.",
+   "says": "How new people come, soldiers too.",
    "steps": [
-    "Press the button at the town centre: a villager costs {villager} food, a scout {scout}. It is paid at once.",
-    "A villager takes {villagerTime} s, a scout {scoutTime} s. No more than {queue} can wait.",
+    "Press the button at the town centre: a villager costs {villager} food, a scout {scout}. Soldiers are trained at the training yard, the archery range, the stable and the siege workshop; what each costs its own page says. It is paid at once.",
+    "A villager takes {villagerTime} s, a scout {scoutTime} s. No more than {queue} can wait at a building.",
     "Then they come out at the door."
    ],
    "settings": {
@@ -4919,6 +4919,15 @@
     },
     {
      "item": "research-rule"
+    },
+    {
+     "item": "fighting-rule"
+    },
+    {
+     "item": "sheltering-rule"
+    },
+    {
+     "item": "raiding-rule"
     }
    ],
    "code": {
@@ -8548,7 +8557,7 @@
      "step": 50,
      "label": "Health",
      "group": "In the game",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "sight": {
      "value": 8,
@@ -8800,6 +8809,37 @@
     "is": "A variant: the town building with numbers of its own",
     "object": "Lot",
     "file": "../../generators/grammars/rts-tower.cga"
+   },
+   "settings": {
+    "attack": {
+     "value": 5,
+     "min": 0,
+     "max": 40,
+     "step": 1,
+     "label": "An arrow takes",
+     "group": "In a fight",
+     "in": "game"
+    },
+    "reach": {
+     "value": 14,
+     "min": 3,
+     "max": 40,
+     "step": 0.5,
+     "label": "It reaches",
+     "unit": "m",
+     "group": "In a fight",
+     "in": "game"
+    },
+    "every": {
+     "value": 2,
+     "min": 0.3,
+     "max": 8,
+     "step": 0.1,
+     "label": "One every",
+     "unit": "s",
+     "group": "In a fight",
+     "in": "game"
+    }
    }
   },
   {
@@ -8807,7 +8847,7 @@
    "name": "Town wall",
    "kind": "thing",
    "from": "older",
-   "says": "A fence of stakes in the first age, stone after that. Drawn along a line by hand.",
+   "says": "A fence of stakes in the first age, stone after that: then each step of it costs six stone instead. Drawn along a line by hand.",
    "see": "The town wall: a variant of the town building.",
    "made": [
     {
@@ -8839,7 +8879,7 @@
    "name": "Town gate",
    "kind": "thing",
    "from": "older",
-   "says": "A gate in the wall: its own people pass, others do not.",
+   "says": "A gate in the wall: its own people pass, others do not. Put into a wall it takes the place of that piece.",
    "see": "The town gate: a variant of the town building.",
    "made": [
     {
@@ -9114,7 +9154,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -9123,7 +9163,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -9132,7 +9172,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "ore": {
      "value": 20,
@@ -9141,7 +9181,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "time": {
      "value": 21,
@@ -9151,7 +9191,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "from-age": {
      "value": "timber",
@@ -9163,7 +9203,7 @@
      ],
      "label": "From which age",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "health": {
      "value": 55,
@@ -9172,7 +9212,7 @@
      "step": 1,
      "label": "Health",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "attack": {
      "value": 7,
@@ -9181,7 +9221,7 @@
      "step": 1,
      "label": "A blow or a shot takes",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "every": {
      "value": 2,
@@ -9191,7 +9231,7 @@
      "label": "One every",
      "unit": "s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "reach": {
      "value": 0.5,
@@ -9201,7 +9241,7 @@
      "label": "It reaches",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "armour": {
      "value": 1,
@@ -9211,7 +9251,7 @@
      "label": "Armour against blows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "shield": {
      "value": 0,
@@ -9221,7 +9261,7 @@
      "label": "Armour against arrows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "speed": {
      "value": 1.9,
@@ -9231,7 +9271,7 @@
      "label": "How fast",
      "unit": "m/s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "sight": {
      "value": 16,
@@ -9241,7 +9281,7 @@
      "label": "How far they see",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     }
    },
    "code": {
@@ -9449,7 +9489,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "wood": {
      "value": 160,
@@ -9458,7 +9498,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -9467,7 +9507,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "ore": {
      "value": 75,
@@ -9476,7 +9516,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "time": {
      "value": 36,
@@ -9486,7 +9526,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "from-age": {
      "value": "glass",
@@ -9498,7 +9538,7 @@
      ],
      "label": "From which age",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "health": {
      "value": 260,
@@ -9507,7 +9547,7 @@
      "step": 1,
      "label": "Health",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "attack": {
      "value": 40,
@@ -9516,7 +9556,7 @@
      "step": 1,
      "label": "A blow or a shot takes",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "every": {
      "value": 4,
@@ -9526,7 +9566,7 @@
      "label": "One every",
      "unit": "s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "reach": {
      "value": 0.5,
@@ -9536,7 +9576,7 @@
      "label": "It reaches",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "armour": {
      "value": 3,
@@ -9546,7 +9586,7 @@
      "label": "Armour against blows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "shield": {
      "value": 60,
@@ -9556,7 +9596,7 @@
      "label": "Armour against arrows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "speed": {
      "value": 1.1,
@@ -9566,7 +9606,7 @@
      "label": "How fast",
      "unit": "m/s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "sight": {
      "value": 10,
@@ -9576,7 +9616,7 @@
      "label": "How far they see",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     }
    },
    "code": {
@@ -11190,7 +11230,7 @@
    "from": "table",
    "says": "How a building comes to stand.",
    "steps": [
-    "Choose a building and where it goes: on open, fairly level ground that has been seen, with nothing in the way. It is paid at once.",
+    "Choose a building and where it goes: on open, fairly level ground that has been seen, with nothing in the way. A wall is drawn along a line. It is paid at once.",
     "Villagers go there and build. It rises in stages: the base, the frame, the walls, the roof.",
     "More of them are faster, though not twice as fast for twice as many.",
     "Finished, they look for the next one near, or for work beside it.",
@@ -11239,7 +11279,7 @@
    },
    "settings": {
     "seconds": {
-     "value": 1.7,
+     "value": 2.4,
      "min": 0.3,
      "max": 6,
      "step": 0.1,
@@ -11337,13 +11377,13 @@
    "id": "fighting-rule",
    "name": "Fighting rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "What happens when two meet.",
    "steps": [
-    "Each hits as often as its weapon allows, once in reach.",
-    "A hit takes its strength less the armour, and at least one. Some are much stronger against some.",
-    "Soldiers with nothing to do go for enemies they see. Hit, they hit back.",
-    "With no health left one falls."
+    "Send soldiers to an enemy, or to one of their buildings: they go for it. Sent anywhere else, they fight what they meet on the way.",
+    "Each hits as often as its weapon allows, once in reach. A hit takes its strength less the armour, and at least one.",
+    "Some are much stronger against some: spears against riders, riders against archers, archers against those on foot, axes against spears and buildings, engines against buildings only.",
+    "Soldiers with nothing to do go for enemies they see. Hit, they hit back. With no health left one falls."
    ],
    "code": {
     "type": "Rule",
@@ -11356,10 +11396,10 @@
    "id": "sheltering-rule",
    "name": "Sheltering rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How villagers get out of danger.",
    "steps": [
-    "Sound the horn: villagers near a shelter go in. The town hall takes 15, a watchtower 6, a house 3.",
+    "Sound the horn at the town centre: villagers near a shelter go in. The town centre takes 15, a watchtower 6, a house 3.",
     "Inside they heal, and more arrows are shot from there.",
     "At the second horn they go back to what they did."
    ],
@@ -11374,17 +11414,34 @@
    "id": "raiding-rule",
    "name": "Raiding rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "Who comes out of the wilds.",
    "steps": [
-    "From the tenth minute on a band of outlaws comes from the edge of the map every six minutes, larger each time.",
-    "They go for the towns. Nobody can win with them."
+    "From minute {first} on a band of outlaws comes from the edge of the map every {every} minutes, larger each time.",
+    "They go for the town. They cannot win the game themselves."
    ],
    "code": {
     "type": "Rule",
     "is": "A player of its own that cannot win",
     "object": "_outlawBands",
     "file": "sim/world.ts"
+   },
+   "settings": {
+    "first": {
+     "value": 10,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "The first band comes in minute"
+    },
+    "every": {
+     "value": 6,
+     "min": 1,
+     "max": 30,
+     "step": 1,
+     "label": "Then every",
+     "unit": "min"
+    }
    }
   },
   {
