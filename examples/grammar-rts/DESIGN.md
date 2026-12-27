@@ -43,7 +43,7 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
    for the standalone cottage module only if wanted); Guild and Crown houses stay the family's storeys until the
    shared architecture system (ARCHITECTURE-PLAN.md); a thatch material of the study's reeds as a catalog `.pmat` on
    files.threepipe.org/a/ (it is read from the share s/cottage-study-1afa442b7/ now) is Palash's call (paths).
-2. **People** from the Meadow port's figures (rp18.zip, extracted to /tmp/rp18: port-life.js `figure` builds a
+2. ~~**People**~~ (pass 11) from the Meadow port's figures (rp18.zip, extracted to /tmp/rp18: port-life.js `figure` builds a
    figure from lofted clothes (port-tailor.js `clothing`: tabard, doublet, skirt, cloak, slacks, boots, upper arms,
    cuffs, face, beard, hats) and blobs, bars and posts of port-kit.js's Batch, each part owned by a joint; its
    `update` poses the joints procedurally: base → chest (x-turn at y 0.933) → look (yaw at 1.42) → head; base → hip±
@@ -54,13 +54,38 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
    functions at 30 fps into crowd.ts's bone texture (one draw per kind, one shadow draw), and evaluate the same
    functions on the CPU for the hand (tools, weapons, shields: units.ts's grips) and the back (loads). Kenney stays
    the fallback (a rig that does not load). units.ts hard-codes Kenney's bone indices (armR 5, armL 4, torso 3).
-3. **Siege engines as rts grammars** (planks, logs, frame, post pieces; catalog rough_wood, an iron, a rope
+3. ~~**Siege engines as rts grammars**~~ (pass 11) (planks, logs, frame, post pieces; catalog rough_wood, an iron, a rope
    material), posed by the code in units.ts `_drawEngine` (wheels, ram, arm by node names).
 4. **Ground cover** (flowers, stones as meadow card kinds; mud and wear by paths and lots in the terrain splat),
    **tree LODs** (treegen lod0/1/2 by distance per chunk) and **wind** (a sway extension like meadow.ts's).
 - Open smaller items: deer stay procedural (no animated catalog deer); the waterfront's planar mirror not ported;
   intermittent WebKit misses of the one-finger field draw (mobile.mjs logs its state when it happens) and, once, of
   the drag from a selected Folk (it had walked off the touch point); the draw calls over budget (pass 10).
+
+**Pass 11 (people, siege engines)** — 2026-12-27 (in progress; see the list above for what is left)
+
+- **People are the Meadow study's period figures** (view/figure-rig.ts, view/figures.ts; rp18's port-tailor.js lofts and
+  port-life.js `figure` ported): each kind (Folk man, Folk woman, Hewer, Pikeward, Yewbow, Outrider, Pathfinder) is one
+  merged geometry whose vertices carry a joint (16: the port's base → chest → look → head, hips → knees → feet,
+  chest → arms → elbows, plus a wrist each side for what is held), a colour slot (fixed, skin, hair, coat, cloth) and an
+  item (0 always; tools, loads, hats, beards, helmets, tabards, plate: shown by a 24-bit mask per instance). The clips
+  (idle, walk, run, carry, guard ×3, march ×3, strike, thrust, shoot, chop, mine, hoe, hammer, gather, fish, ride,
+  ride-strike, die) are pose functions (the port's stride and idle, the rest in its manner) baked at 30 fps into one
+  bone texture shared by every kind; one InstancedMesh a kind skins rigidly in the vertex shader (crowd.ts's technique),
+  one shadow draw a kind. The owner's colour is mixed into coats (Folk 45 %, soldiers' tabards 82 %, the Hearth Age
+  levies' coats); the soldiers' kit goes by age (coif; kettle hat and tabard; nasal helm, aventail and mail; great helm,
+  plate). Kenney's characters stay as `?figures=0`. A figure preview page: examples/grammar-rts/preview/figures.html
+  (`?kinds=…&clips=…&t=…&age=…`). Credit: the study's figures (Palash's), on the Credits screen through UNIT_CREDITS.
+- **Siege engines are rts grammars** (generators/grammars/rts-ram.cga, rts-caster.cga, palette rts): the ram's sills,
+  cross beams, plank wheels, braced side frames (`frame` gen), plank-and-hide roof (iron `tiles` scales in the Crown
+  Age), the log (`post` gens, iron head and bands) on ropes, a pennant; the caster's A-frame trestles, iron axle, arm with
+  a crate of stones and a sling, shot, a winch. Built once an age (2 and 3) in view/units.ts `_grammarEngine`; wheels
+  (Wheel*, Hub) roll, the log (Ram*) is driven, the arm (Arm*) turns about the ArmAxle. Kenney's stay as the fallback.
+- **GPU** (M4 Pro, visual.mjs FRAMES 24, tmp/visual-figures; the people before the engines): still flicker 0-0.001 %,
+  60 fps, 246-299 draw calls (pass 10: 343-409; Kenney's units were ~50 draws of parts), 4.74-5.07 M triangles. Units
+  close and mid (tools: /tmp/gcs/units-shot.cjs): tmp/units-before (Kenney) vs tmp/units-after2, tmp/units-engines.
+- Tests: tests/unit/grammar-rts/figures.test.ts (budgets, attributes, finite rigid clips, feet on the ground, the fall),
+  grammars-engines.test.ts; the palette and module lists know the two engines.
 
 **Pass 10 (the Homestead is the cottage)** — 2026-12-27
 
