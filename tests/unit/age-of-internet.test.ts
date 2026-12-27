@@ -665,13 +665,16 @@ describe('Age of Internet: you and a garage', () => {
     it('you tell those you meet, and those at home where you walk past, about your stand', () => {
         const g = opened(), n = g.npcs[8], {house} = HOMES[8]
         for (const o of g.npcs) o.ties[0].visits = 0
-        Object.assign(n, {doing: 'home', wait: 0, path: []})
-        Object.assign(g.you, {x: house.x + 60000, y: house.y, path: [], job: undefined, todo: [], task: undefined})
-        for (let i = 0; i < TICKS; i++) step(g)
-        expect(n.ties[0].visits).toBe(0)
-        Object.assign(g.you, {x: house.x + 1000, y: house.y + house.h + 6000, path: []})
-        for (let i = 0; i <= TICKS; i++) step(g)
-        expect(n.ties[0].visits).toBe(1)
+        const stay = (x: number, y: number) => {
+            for (let i = 0; i <= TICKS; i++) {
+                // they are at home, and you stand there
+                Object.assign(n, {...HOMES[8].seat, doing: 'home', path: [], goal: undefined})
+                Object.assign(g.you, {x, y, path: [], job: undefined, todo: [], task: undefined})
+                step(g)
+            }
+            return n.ties[0].visits
+        }
+        expect([stay(house.x + 60000, house.y), stay(house.x + 1000, house.y + house.h + 6000)]).toEqual([0, 1])
     })
 
     it('without that routine they wait four hours for what you say, and go on', () => {
