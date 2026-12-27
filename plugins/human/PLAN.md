@@ -1,0 +1,189 @@
+# @threepipe/plugin-human: plan
+
+Detailed human faces in threepipe, for any face: skin, eyes and hair that render well on any head model, an open
+parametric head to make heads from, and a tool that turns portraits into a face asset.
+
+- **Phase 1: skin and eyes.** `SkinPlugin` and `EyePlugin`, material extensions for `PhysicalMaterial` on the WebGL
+  renderer. They work on any head with UVs: a scan, a game character, a generated head.
+- **Phase 2: the head model.** [GNM Head](https://github.com/google/gnm) (Apache-2.0) in threepipe: identity and
+  expression controls, one topology and one UV layout for every face.
+- **Phase 3: the fitter.** Portraits in, one GLB out: shape, skin maps and expression shapes. Runs offline on a GPU.
+- **Phase 4: strand hair.** Needs compute shaders, so it follows the WebGPU renderer.
+- **Phase 5: soft tissue** (skin that can be pulled). Optional, decided after phase 4.
+
+Nothing is built yet. Each phase is its own pull requests, and is useful without the ones after it.
+
+**The rule that keeps it general: no code for one face.** A fix is made in a map, in the settings of a region (nose,
+cheek, lip, ...) or in the shading model, so that every face gets it. A shader branch for one head is not merged.
+
+## Where this comes from
+
+[Nobody](https://github.com/EddizEge/nobody) (MIT, WebGPU) draws one invented man at a quality real-time faces in a
+browser rarely have. What its source shows:
+
+- The shading is known work, done carefully: skin colour from melanin and blood, scattering in UV space, two highlight
+  lobes with their own normals, pores in real millimetres.
+- The likeness is measured: tables of creases, spots and small grids, fitted to portraits. The scripts that measured
+  them are not published.
+- The last part of the quality is hand-made corrections at fixed places of this man's face, in the shader
+  (`src/cizici/yuzey.wgsl`: a highlight for one temple at one age, with 19 traced creases).
+
+The first can be ported. The second needs a fitter (phase 3). The third does not carry over to another face: a shared
+topology with regions (phase 2) replaces it.
+
+## Phase 1: skin and eyes
+
+### `SkinPlugin`
+
+A material extension, registered by the plugin, on when `material.userData._skin` is set. Saved in glTF as
+`WEBGI_materials_skin`, like `AnisotropyPlugin` and the other material extensions.
+
+| Part | What it does | Reference |
+|---|---|---|
+| Colour | Either the usual `map`, or a melanin and a blood map (with oxygen as a value) read through a 3D colour table. The table is computed once on the CPU: two-layer Kubelka-Munk over 31 wavelengths | Nobody `src/cizici/renk.ts`; absorption data of [OMLC](https://omlc.org/spectra/hemoglobin/) |
+| Scattering | The diffuse light is drawn into the UV space of the mesh, blurred per colour channel in millimetres, and read back in the main render | Burley's diffusion profile as a sum of Gaussians; d'Eon and Luebke, GPU Gems 3, chapter 14 |
+| Thin parts | Light through the ears and nostrils, from a thickness map | Same chapter |
+| Highlight | Two GGX lobes. The narrow one sees the pores, the wide one a smoother normal | Nobody `yuzey.wgsl` |
+| Fine relief | Close up, a 3D cell pattern cut by the surface, in millimetres: it does not stretch where the UVs do | Nobody `src/hucre/kubbe.wgsl` |
+| Regions | A region map sets oiliness, pore size, relief and scattering per region. Without one, one setting for the whole material | |
+| Fuzz | The soft edge of vellus hair at grazing angles, from three.js's `sheen` | |
+
+**Why the blur is in UV space, not on the screen.** It needs no G-buffer and no split of the forward render into
+diffuse and specular targets, it is steady under temporal anti-aliasing, and light can spread around a nose that hides
+part of the cheek. The cost: one more draw of the skin per frame, and the mesh needs UVs that do not overlap.
+
+Frame order, per skin mesh:
+
+1. Shadow maps only (`renderWithModes`, `sceneRender: false`), so that this frame's shadows are used.
+2. The skin into a half float target, `gl_Position` from the UVs: diffuse light without the albedo, coverage in alpha.
+3. The borders of the UV islands are filled, then the blur, separable, scaled by a map of millimetres per texel.
+4. The main render reads it instead of its own diffuse light. Specular light stays per pixel.
+
+### `EyePlugin`
+
+For a separate cornea and eyeball, as GNM and most game characters have: refraction of the view ray at the cornea, an
+iris with depth, a soft edge between iris and white, the wet line on the lower lid, and the shadow of the lids. One
+mesh with a painted iris gets the cornea highlight and refraction from an analytic eyeball.
+
+### Feasibility test (done)
+
+The question was whether a plugin can light skin in UV space, with shadows and environment light, without a change in
+the core. It can. A material extension and one extra draw, on released threepipe 0.7.0, with a head scan, a directional
+light, an environment and a ball that casts a shadow on the face:
+
+- The head with its diffuse light read from the UV map against normal shading, 8 bit per channel, over the head: median
+  difference 0, 95% within 1, 99% within 5. The map was 512 x 512.
+- With a blur the edge of the shadow turns soft, as on skin.
+
+What it showed that the plugin has to handle:
+
+- **UVs outside 0 to 1.** The scan's bust repeats its texture there and turned black. Wrap or offset per island, and
+  fall back to normal shading where the coverage is 0.
+- **Lights and layers.** three.js skips lights and shadow casters that the camera's layers exclude. The UV draw has to
+  select the skin mesh without losing them; the test changed the layers for the draw and put them back.
+- **Mirrored UVs** (from three.js's shader, the scan has none). Their triangles are back faces in UV space. Drawn double sided, three.js flips the normal, so the
+  extension must use the facing of the mesh, not `gl_FrontFacing`. Overlapping mirrored UVs (both halves of a face on
+  the same texels) can not hold two different lights: normal shading with a warning.
+
+**Not tested:** speed on a GPU (the test ran on a software renderer), skinned and morphed meshes, more than one light,
+rect area lights, `TransmissionPlugin` and the cascaded shadows with it, three.js r187.
+
+### Phase 1 steps
+
+1. Measure the UV draw and blur on a GPU, desktop and phone. Set the time budget from the numbers.
+2. `SkinPlugin`: scattering, two lobes, `map` colour. Saving and loading, UI, unit tests.
+3. Melanin and blood colour, with the table checked against published skin reflectance.
+4. Fine relief and regions.
+5. `EyePlugin`.
+6. Examples `skin-plugin` and `eye-plugin`, docs pages, e2e tests.
+
+No core change is planned. If one turns out to be needed, it is proposed on its own first.
+
+## Phase 2: the head model
+
+GNM Head v4, code and weights under Apache-2.0. Read from its data file:
+
+| | |
+|---|---|
+| Mesh | 17,821 vertices, 17,662 quads: skin (12,410 quads), eyeballs with separate corneas, teeth and gums, tongue |
+| Controls | 253 for identity (170 head, 3 eyes, 80 teeth), 383 for expression, 4 joints |
+| Regions | Vertex groups for forehead, brows, temples, eye sockets, cheeks, nose, lips, chin, ears and more |
+| UVs | One tile per part, not mirrored. A 4096 skin map has 0.12 mm per texel (median; 0.09 to 0.18 for the middle 90%) |
+| Not in it | Skin colour, pores, wrinkles, hair |
+
+What this gives: one region map and one set of region settings, made once, fit every GNM face.
+
+- **`GNMHead`**: the model in TypeScript, for the browser and Node.js. Google's
+  [XR Blocks sample](https://github.com/google/xrblocks/tree/main/samples/avatar_lab/gnm) (Apache-2.0) has a JavaScript
+  port to follow, with fitting to face landmarks.
+- **Download size.** The two bases are 136 MB as floats. Stored as int8 and gzipped they are 9.4 MB, with an error
+  of at most 0.23 mm in each (measured on 24 random faces and 24 random expressions). Loaded at runtime from a URL a user can set, not
+  part of the npm package.
+- **Subdivision.** Two steps give about 199,000 skin quads, for displacement of the larger wrinkles. Smaller ones are
+  normal maps and the fine relief: 0.12 mm per texel is too coarse for pores close up.
+- **Baked heads.** A face exports as a normal GLB with [68 OpenXR](https://github.com/google/gnm/blob/main/gnm/prediction/README.md)
+  expression shapes as morph targets, so it loads without GNM.
+
+Limits of the model, from its authors: trained with two gender labels and four broad groups of ancestry. The sliders
+and the docs say so, and the test set below is chosen to show where it fails.
+
+## Phase 3: the fitter
+
+An offline tool on a machine with a GPU. In: one or more portraits. Out: a GLB for phases 1 and 2.
+
+1. **Shape and expression:** GNM Prediction (Apache-2.0): 729 landmarks, a mesh regressor, a fitter that solves one
+   identity from several photos.
+2. **Finer shape:** offsets of the subdivided mesh, solved from the shading.
+3. **Removing the light:** albedo and lighting apart. The Marigold lighting model runs in the browser already
+   (`examples/marigold-relight`), but is not trained on faces. Whether it is good enough for skin is the first thing to
+   test. The license of its weights (OpenRAIL++-M) has use restrictions to pass on.
+4. **Skin maps:** melanin and blood from the albedo, by inverting the colour table of phase 1. Creases and spots as
+   strokes with a place, direction, size and strength, as Nobody stores them: sharp at any size, small to store.
+5. **What no photo shows** (the back of the head, behind the ears) is filled from the region settings and marked in a
+   confidence map.
+
+**This is the part with the most risk.** No face colour model was found that is clearly free for commercial use:
+
+| Source | Status |
+|---|---|
+| [AlbedoMM](https://github.com/waps101/AlbedoMM) | Academic research only |
+| [Controllable Biophysical Human Faces](https://arxiv.org/abs/2612.40133) (Meta) | The closest to this plan. No code or weights found |
+| [FFHQ-UV](https://github.com/csbhr/FFHQ-UV) | Not for commercial use: the code is MIT, but the photos it is made from (FFHQ) are CC BY-NC-SA |
+| XR Blocks `gnm_texture_from_photo.py` | Paints a GNM skin map with a Gemini image model: a second way to compare with |
+
+**Real people.** A face asset of a real person needs that person's consent. The tool says so, and examples use invented
+faces or scans with a license that allows it.
+
+## Phase 4: hair
+
+- **Now, in WebGL:** hair cards, brows, lashes and stubble with a hair highlight. Part of phase 1 if time allows.
+- **Strands:** drawn by a compute shader with exact pixel coverage. `feat/webgpu-renderer` does not run pipeline passes
+  or material extensions yet, so this starts after it does. References:
+  [frostbitten-hair-webgpu](https://github.com/Scthe/frostbitten-hair-webgpu) (MIT) and Nobody `src/kil/`.
+- Models that make strands from a photo: the ones found so far do not allow commercial use, or say nothing about it.
+
+`SkinPlugin` and `EyePlugin` need a TSL version for the WebGPU renderer. The maths stays in small functions with a
+TypeScript twin for the unit tests, so both versions are checked against the same numbers.
+
+## How it is checked
+
+- **Test heads:** at least 12, over four age groups and the 10 shades of the
+  [Monk Skin Tone scale](https://skintone.google/), in three lightings (studio, outdoor HDRI, one hard light). GNM
+  gives the shapes; the skin maps come from openly licensed scans first, from the fitter later.
+- **Same light:** without blur, the UV path matches normal shading (the numbers of the feasibility test, as an e2e test).
+- **Skin colour:** the colour table against published reflectance; the fitter's result against its portrait, in CIEDE2000.
+- **Blind comparison** with real photos at the same size and light, for each phase that changes the look. The pass
+  mark is set before the first one is run.
+- **A new head** that was not used while tuning is added for every release.
+
+## Licenses
+
+Every table, weight and scan that ships is listed in `NOTICE` with its source. Anything for research only stays out,
+also from the fitter and the tests.
+
+## Open questions
+
+- Should `SkinPlugin` and `EyePlugin` be in `@threepipe/webgi-plugins`, next to the other material extensions, with only
+  GNM and hair here? This plan keeps them together, as they share the regions and the eye geometry.
+- Where the fitter lives: it is Python with large models, so probably its own repository.
+- The terms of generated portraits as fitting input, for each image service.
