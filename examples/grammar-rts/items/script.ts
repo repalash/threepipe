@@ -700,7 +700,7 @@ async function init() {
         void game.show(on).then(() => { viewer.renderManager.resetShadows(); viewer.setDirty() })
     }
     const DRAWN = 'gablecrown-items-drawn'
-    for (const b of el('drawn').children as Iterable<HTMLButtonElement>) b.onclick = () => drawn(b.dataset.drawn === 'yes')
+    for (const b of el('drawn').children as Iterable<HTMLButtonElement>) b.onclick = () => drawn((b.dataset.drawn === 'yes') !== (b.getAttribute('aria-pressed') === 'true' && [...el('drawn').children].some(o => !(o as HTMLElement).offsetWidth)))
     drawn(readJson(DRAWN, true), false)
     // ── the tools over the picture
     for (const [id, label, f] of [

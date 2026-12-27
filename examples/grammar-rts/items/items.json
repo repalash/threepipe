@@ -4249,7 +4249,8 @@
    "code": {
     "type": "Rule",
     "is": "A square of the map is marked once someone has seen it",
-    "file": "items/game.ts"
+    "file": "sim/world.ts",
+    "object": "updateVision"
    }
   },
   {
@@ -4502,7 +4503,7 @@
    ],
    "code": {
     "type": "Rule",
-    "is": "The rules, run one after another thirty to sixty times a second",
+    "is": "The rules, run one after another ten times a second; the picture glides from one to the next",
     "object": "World",
     "file": "sim/world.ts"
    }

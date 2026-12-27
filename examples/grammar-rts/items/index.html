@@ -316,6 +316,9 @@
             #views button::first-letter { text-transform: uppercase; }
             #bar { gap: 5px; }
             #views, #drawn, #tools { padding: 3px; }
+            /* (one button that says how it is drawn now: a tap is the other) */
+            #drawn button[aria-pressed=false] { display: none; }
+            #drawn { min-width: 68px; }
             #kind, #headline + #timeline:not([hidden]) + #note:not(:has(input)) { display: none; }
             body.gaming #note { display: block !important; }
             #grips { --grip: 30px; }
