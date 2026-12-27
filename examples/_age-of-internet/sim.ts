@@ -8,7 +8,7 @@
  */
 import {Amounts, ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, TICKS, TIME, VISITORS, What} from './data.js'
 import {
-    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, hourOf, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor,
+    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, has, hourOf, Job, lay, missing, needs, newPerson, newPlaces, Npc, packs, pay, Person, pocket, rest, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor,
     Work, work, You,
 } from './engine.js'
 import {
@@ -48,6 +48,8 @@ export function canMove(g: Game, id: 'fetch' | 'stock'): boolean {
 const MAKES: MakeId = 'build'
 /** The next thing the bench needs that is in the garage */
 const toBench = (g: Game) => (Object.keys(missing(g.bench.lies, MAKES)) as What[]).find(k => find(g, 'garage', k) >= 0)
+/** You have not enough energy to begin with it. What is begun already is paid */
+export const tooTired = (g: Game, job: 'build' | 'stand') => !has(g.you, needs(job === 'build' ? MAKES : 'stand', true)) && !(job === 'build' ? g.bench.work || g.bench.ready : g.stand?.work)
 /** All that is needed is in the garage or on the bench, or there is something to go on with */
 export const canMake = (g: Game) => !!g.bench.work || !!g.bench.ready || !!g.you.holds || Object.entries(missing(g.bench.lies, MAKES)).every(([k, n]) => count(g.places.garage, k as What) >= n)
 /** Would buy it, now that they look at it: it is not too much, and they have thought about it */
@@ -56,6 +58,8 @@ export const likes = (n: Npc) => amount(n.has, 'money') >= priceOf('computers') 
 const MEAL = FLOWS.eat.gives.energy!, FULL = trait('energy', 'most')!
 export const energyOf = (p: Person) => amount(p.has, 'energy')
 export const wantsMeal = (p: Person) => energyOf(p) <= FULL - MEAL + 5
+/** At mealtimes people eat unless they are nearly full */
+const PECKISH = FULL - MEAL / 2
 
 export function createGame(seed = 1): Game {
     return {
@@ -166,6 +170,7 @@ const BELONGS: Partial<Record<What, (g: Game, u: You) => boolean>> = {
             // not enough energy for it: back to where they were
             g.places.woodpile[0] = 'wood'
             u.job = undefined
+            g.events.push('tired')
             return true
         }
         // from now on one walks around it
@@ -222,7 +227,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
                     b.work = begin(g, u, b.lies, MAKES)
                     if (!b.work) {
                         u.job = undefined
-                        g.events.push('empty')
+                        g.events.push('tired')
                     }
                 }
             } else if (isAt(g, u, AT_BENCH)) {
@@ -319,6 +324,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
                 if (hourOf(g) !== START) return
                 u.asleep = false
                 u.job = undefined
+                rest(g, u)
                 g.events.push('awake')
             }
         },
@@ -444,6 +450,7 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
     sleeps(g, n) {
         if (!isUp(lifeOf(n), hourOf(g))) return
         n.shopped = false
+        rest(g, n)
         next(n, 'back')
     },
     bed(g, n) {
@@ -458,8 +465,8 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         const life = lifeOf(n), hour = hourOf(g), now = planned(life, hour), out = isOut(life, hour), food = amount(n.has, 'food')
         if (!isUp(life, hour)) return next(n, 'bed')
         // after getting up and in the evening, or when they have hardly any energy left
-        const mealtime = now < life.wakes + 4 || now >= life.dinner || isLow(n, 'energy')
-        if (food && mealtime && wantsMeal(n)) return next(n, 'eats')
+        const mealtime = now < life.wakes + 4 || now >= life.dinner && now < life.dinner + 3
+        if (food && (mealtime && energyOf(n) <= PECKISH || isLow(n, 'energy'))) return next(n, 'eats')
         // food first, when it runs low; then something nice, if there is no computer to save for; then out for something else
         if ((food < 1 || out && food < 3) && n.wait % TICKS === 0 && goShopping(g, n, 'food')) return
         if (out) {

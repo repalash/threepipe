@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
     amount, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isInside, isLow, isOpen, isOut,
-    isResting, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, RESOURCES, step, TICKS, TIME, VISITORS,
+    isResting, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, needs, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, RESOURCES, step, TICKS, TIME, tooTired, VISITORS,
     waiting, wantsMeal, waresOf, workSpeed,
 } from './sim.js'
 import {GameView} from './view.js'
@@ -17,6 +17,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** What a computer costs */
 const PRICE = priceOf('computers')
 const cashOf = (p: Person) => amount(p.has, 'money'), foodOf = (p: Person) => amount(p.has, 'food'), scrapOf = (g: Game) => count(g.places.heap, 'computerParts'), tvsOf = (g: Game) => count(g.places.garage, 'computerParts')
+/** What a job takes out of you */
+const ENERGY = {build: needs('build', true).energy ?? 0, stand: needs('stand', true).energy ?? 0}
 const PIECE_SAYS: Record<typeof PIECES[number], string> = {
     board: 'You put in the board with the chips. It does the thinking.',
     power: 'You put in the power supply.',
@@ -60,6 +62,7 @@ function says(g: Game): string {
     if (takes) return `Sold for ${PRICE} cash! ${takes.name} takes the computer home.`
     if (held) return `You are holding ${RESOURCES[held].one}. Tap the garage to go on.`
     if (b.ready) return 'A finished computer is on your bench. Tap the garage to carry it out.'
+    if (Object.keys(b.lies).length) return `What you need lies on your bench. ${tooTired(g, 'build') ? `You need ${ENERGY.build} energy to begin: ${foodOf(u) ? 'eat' : 'sleep'} first.` : 'Tap the garage to go on.'}`
     if (b.work) return 'Your computer is not finished. Tap the garage to go on.'
     if (s && !isOpen(g)) return 'Your stand is not finished. Tap it to go on.'
     if (grass) return s ? 'A computer still stands on the grass. Tap your stand to put it there.' : 'It works, and here it stands. But nobody knows that it is for sale.'
@@ -179,6 +182,13 @@ async function init() {
         own = false
         queue.push({type: 'sell', to})
     }
+    /** Says so, when a job would take more energy than you have */
+    const tired = (job: 'build' | 'stand') => {
+        if (!tooTired(game, job)) return false
+        note = `You need ${ENERGY[job]} energy for that, and have ${Math.floor(energyOf(game.you))}. ${foodOf(game.you) ? 'Eat something first.' : 'A night of sleep gives you some.'}`
+        noteUntil = performance.now() + 5000
+        return true
+    }
     const fetch = () => {
         own = false
         if (canMove(game, 'fetch')) queue.push({type: 'fetch'})
@@ -198,7 +208,8 @@ async function init() {
         if (view.onStand(game.stand, p.x, p.y) && !(isOpen(game) && !onGrass(game))) {
             own = false
             sound.play('select')
-            queue.push({type: isOpen(game) ? 'stock' : 'stand'})
+            if (isOpen(game)) queue.push({type: 'stock'})
+            else if (!tired('stand')) queue.push({type: 'stand'})
             return
         }
         if (view.onHeap(p.x, p.y)) {
@@ -209,7 +220,7 @@ async function init() {
         if (view.onGarage(p.x, p.y)) {
             own = false
             sound.play('select')
-            queue.push({type: 'build'})
+            if (!tired('build')) queue.push({type: 'build'})
             return
         }
         const who = view.onNeighbour(p.x, p.y)
@@ -300,6 +311,7 @@ async function init() {
     plan.onclick = () => {
         sound.play('select')
         own = false
+        if (tired('stand')) return
         if (!placing) return place({x: 28000, y: 29500})
         if (!canPlace(placing.x, placing.y)) return
         queue.push({type: 'stand', ...placing})
@@ -394,8 +406,8 @@ async function init() {
         put(bubble, below ? {x: feet.x, y: feet.y + bubble.offsetHeight + 12} : view.over(speaks, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7))
     }
     /** What somebody just earned rises over them */
-    const rise = (who: 'you' | number, cash: number) => {
-        const el = $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'plus', textContent: `+${cash}`})), p = view.over(who, 3.3)
+    const rise = (who: 'you' | number, text: string) => {
+        const el = $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'plus', textContent: text})), p = view.over(who, 3.3)
         el.style.left = p.x + 'px'
         el.style.top = p.y + 'px'
         setTimeout(() => el.remove(), 1500)
@@ -404,9 +416,14 @@ async function init() {
         if (e === 'made') sound.play('free')
         else if (e === 'stand' || e === 'put' && game.you.job !== 'fetch') sound.play('hire')
         else if (e === 'asks') sound.play('order')
+        else if (e === 'laid') {
+            sound.play('click')
+            const cost = game.you.job === 'stand' ? ENERGY.stand : ENERGY.build
+            if (cost && (game.you.job === 'stand' ? game.stand?.work : game.bench.work)) rise('you', `−${cost} energy`)
+        } else if (e === 'tired') sound.play('lost')
         else if (e === 'sold') {
             sound.play('sale')
-            rise('you', PRICE)
+            rise('you', `+${PRICE}`)
             $('cash').parentElement!.classList.add('got')
             setTimeout(() => $('cash').parentElement!.classList.remove('got'), 900)
         } else if (e === 'home') sound.play('crowd')
@@ -461,7 +478,7 @@ async function init() {
             queue = []
             view.stepped(game)
             game.events.forEach(react)
-            for (const o of game.sales) rise(o.by, o.cash)
+            for (const o of game.sales) rise(o.by, `+${o.cash}`)
             // the small sound of tools
             if (game.you.busy && game.tick % 9 === 0) sound.play('click', 0.12)
         }

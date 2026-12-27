@@ -1,5 +1,5 @@
 /** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
-import {Amounts, FlowId, FLOWS, HOUR, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, START, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
+import {Amounts, FlowId, FLOWS, HOUR, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, RESTED, START, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
 import type {Point} from './map.js'
 
 /** Work that somebody has begun: which step, and how far in it (ticks at normal speed). It stays when they walk away */
@@ -90,7 +90,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'left' | 'awake'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'left' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -191,6 +191,10 @@ export function gain(g: Game, p: Person, what: ResourceId, n: number) {
 }
 /** The things that say something about `key`, with what they say */
 const saying = remembered((key: keyof Traits) => (Object.keys(RESOURCES) as ResourceId[]).flatMap(k => trait(k, key) === undefined ? [] : [[k, trait(k, key)] as [ResourceId, any]]))
+/** A night's sleep */
+export function rest(g: Game, p: Person) {
+    for (const [k, n] of each(RESTED)) gain(g, p, k, Math.max(0, n - amount(p.has, k)))
+}
 /** What a tick does to everybody */
 export function age(g: Game, p: Person) {
     for (const [k, perHour] of saying('perHour')) gain(g, p, k, perHour / HOUR)
@@ -222,7 +226,7 @@ function made(g: Game, a: Amounts, times = 1) {
 }
 const isPersonal = (what: What) => !!trait(what, 'personal')
 /** What a flow takes: the things for it, or what it takes out of who does it */
-const needs = (flow: FlowId, personal: boolean): Needs => Object.fromEntries(each((FLOWS[flow] as Make).takes).filter(([k]) => isPersonal(k) === personal))
+export const needs = (flow: FlowId, personal: boolean): Needs => Object.fromEntries(each((FLOWS[flow] as Make).takes).filter(([k]) => isPersonal(k) === personal))
 /** What things a flow still needs, beside what is there */
 export function missing(there: Amounts, flow: MakeId): Needs {
     return Object.fromEntries(each(needs(flow, false)).map(([k, n]) => [k, n - amount(there, k)]).filter(([, n]) => (n as number) > 0))

@@ -75,8 +75,8 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
     tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
     wood: {name: 'Wood', in: 'materials', one: 'wood'},
-    // a day uses up all of it. Below 40 work gets slower
-    energy: {name: 'Energy', in: 'body', one: 'energy', perHour: -100 / 24, speedAt: [[0, 0.5], [40, 1]], low: 40},
+    // two meals a day are for this: most of it goes with time, and the rest with work. Below 40 work gets slower
+    energy: {name: 'Energy', in: 'body', one: 'energy', perHour: -78 / 24, speedAt: [[0, 0.5], [40, 1]], low: 40},
 }
 /** A thing, or any of a type */
 export type What = ResourceId | TypeId
@@ -106,15 +106,15 @@ export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts,
 export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId}
 export type Flow = Make | Move
 const step = (name: string, seconds: number) => ({name, ticks: Math.round(seconds * TICKS)})
-/** What people do at their table, for as long as it takes */
-const craft = (does: string, gives: Amounts, seconds: number, most = 4): Make => ({kind: 'make', does, takes: {}, gives, steps: [step(does, seconds)], most})
+/** What people do at their table: how long one takes, and how much energy */
+const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Make => ({kind: 'make', does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)]} as Make,
-    stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7))} as Make,
-    write: craft('Writes a book', {book: 1}, 55),
-    puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38),
-    draw: craft('Draws a star map', {map: 1}, 62),
-    grow: craft('Picks apples', {apples: 3}, 24, 12),
+    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)]} as Make,
+    stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7))} as Make,
+    write: craft('Writes a book', {book: 1}, 55, 10),
+    puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38, 7),
+    draw: craft('Draws a star map', {map: 1}, 62, 11),
+    grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {energy: 50}, steps: [step('eat', 2.5)], even: true} as Make,
     fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage'} as Move,
     stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand'} as Move,
@@ -123,6 +123,9 @@ export type FlowId = keyof typeof FLOWS
 export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}[FlowId]
 /** What a computer is made of, in the order it goes in. All of it was in the television */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
+
+/** Who has slept until morning has at least so much of it: with no food and no cash one can always begin again */
+export const RESTED: Amounts = {energy: 20}
 
 /** How long other things take (ticks) */
 export const TIME = {lift: 12, pay: 22, look: 60, answer: 80, rest: 24, visit: 28 * TICKS, patience: 160, waits: 4 * HOUR}

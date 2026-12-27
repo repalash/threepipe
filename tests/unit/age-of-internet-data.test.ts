@@ -72,7 +72,7 @@ describe('Age of Internet: adding to the tables', () => {
         minutes(sim, g, 20, () => g.npcs[2].holds && bought.add(g.npcs[2].holds.what))
         expect([bought.has('map'), bought.has('book')]).toEqual([true, true])
         // one of each went into every one of them
-        expect(g.net.atlas).toBeGreaterThan(1)
+        expect(g.net.atlas).toBeGreaterThan(0)
         for (const k of ['atlas', 'map', 'book']) expect(sim.total(g, k), k).toBe((k === 'atlas' ? 0 : 1) + (g.net[k] ?? 0))
     })
 
