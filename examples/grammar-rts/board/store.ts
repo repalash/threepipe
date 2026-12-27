@@ -10,9 +10,16 @@ export class Store {
     readonly key: string | null
     constructor() {
         const m = /[#&]me=([A-Za-z0-9_-]{32,64})/.exec(location.hash)
-        if (m) { write(KEY, m[1]); history.replaceState(null, '', location.pathname + location.search) }
+        if (m) {
+            write(KEY, m[1])
+            // (a page that may keep nothing, as in the files host's sandbox: the key stays in its address)
+            if (read(KEY) === m[1]) history.replaceState(null, '', location.pathname + location.search)
+        }
         this.key = m?.[1] ?? read(KEY)
     }
+
+    /** what a link to another of these pages needs at its end for the key to go along */
+    get tail() { return this.key && read(KEY) !== this.key ? '#me=' + this.key : '' }
 
     async call(what: 'get' | 'put' | 'list' | 'delete', body: object, keepalive = false) {
         const r = await fetch(API + what, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({key: this.key, ...body}), keepalive})

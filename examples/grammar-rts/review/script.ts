@@ -146,7 +146,7 @@ async function init() {
         rising = null
         site = null
         work.restart()
-        history.replaceState(null, '', '?' + new URLSearchParams({...Object.fromEntries(q), piece: p.id}))
+        history.replaceState(null, '', '?' + new URLSearchParams({...Object.fromEntries(q), piece: p.id}) + store.tail)
         try {
             // while its materials come: the garden, and the building as a sketch in it
             const ready = p.item.load(), lot = stages.for(p.item.w, p.item.d, open(p))

@@ -287,7 +287,7 @@ async function init() {
         card.replaceChildren(...[
             ['b', `${p.code} ${p.group.name}: ${p.item.name}`], ['span', `Stage: ${ledger.stage(p.id, p.item)}`], ['span', `Improved: ${say(e.passes, 'pass', 'passes')}`],
             ['span', `Looked at by agents: ${say(e.agents, 'time')}`], ['span', `Looked at by you: ${say(e.you, 'time')}`], ...e.note ? [['small', e.note]] : [],
-        ].map(([t, text]) => Object.assign(document.createElement(t), {textContent: text})), Object.assign(document.createElement('a'), {href: '../review/index.html?piece=' + p.id, textContent: 'Open it on its own'}))
+        ].map(([t, text]) => Object.assign(document.createElement(t), {textContent: text})), Object.assign(document.createElement('a'), {href: '../review/index.html?piece=' + p.id + store.tail, textContent: 'Open it on its own'}))
     }
     const tap = (p: Placed) => { if (open_ === p.id && !card.hidden) card.hidden = true; else { look(p); showCard(p) } }
     placed.forEach(p => { p.tag.onclick = () => tap(p) })
