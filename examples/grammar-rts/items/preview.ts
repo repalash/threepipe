@@ -31,6 +31,14 @@ const FIELD: Record<string, Shown> = {
     'edge-smooth': {far: 70, at: [-40, 40], tilt: 20}, 'edge-bank': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'edge-step': {far: 24, at: [53, 30], tilt: 28}, 'bare-earth': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'land': {far: 185, at: [0, 0]},
 }
 
+/** where in the field a setting of a part of it is seen: by `item.setting`, or for all of an item's. (Two show nothing in an
+ * empty field, with no shadow in it and nothing to light from below.) */
+const SPOTS: Record<string, Shown> = {
+    'land.hill': FIELD['edge-smooth'], 'land.terrace': FIELD['ground-cell'], 'land.hollow': {...FIELD['edge-bank'], far: 60}, 'land.rolling': {far: 150, at: [-60, 0], tilt: 20}, 'ground.size': {far: 150, at: [118, 0]},
+    'ground-cell': FIELD['ground-cell'], 'edge-bank': FIELD['edge-bank'], 'edge-step': FIELD['edge-step'], 'bare-earth': FIELD['edge-step'], 'blade': FIELD.grass, 'grass': FIELD.grass, 'meadow-soil': {far: 12},
+}
+export const spot = (key: string): Shown | undefined => SPOTS[key] ?? SPOTS[key.split('.')[0]]
+
 const mats = new Map<string, PhysicalMaterial>()
 const mat = (name: string, s: Surface, colour = '#ffffff') => {
     let m = mats.get(name)

@@ -140,7 +140,7 @@ export class Field {
     }
 
     private _light() {
-        const t = this.table, {sun, sky, setLook, dof, viewer} = this._v, a = t.number('sun', 'height') * Math.PI / 180, s = t.number('sun', 'side') * Math.PI / 180
+        const t = this.table, {sun, sky, setLook, dof, band, viewer} = this._v, a = t.number('sun', 'height') * Math.PI / 180, s = t.number('sun', 'side') * Math.PI / 180
         setLook(true, this._at, this._far * 0.17)
         sun.color.set(t.colour('sun', 'colour'))
         sun.intensity = t.number('sun', 'strength')
@@ -153,6 +153,8 @@ export class Field {
         const blur = t.number('view', 'blur')
         dof.enabled = blur > 0
         Object.assign(dof.pass!, {nearBlurScale: 0.45 * blur, farBlurScale: 0.3 * blur})
+        // (more blur is also less that is sharp)
+        if (blur > 0) band.value /= blur * blur
         viewer.renderManager.resetShadows()
     }
 

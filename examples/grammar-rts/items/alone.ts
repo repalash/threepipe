@@ -2,7 +2,7 @@ import {
     BoxGeometry, BufferGeometry, Color, DataUtils, DirectionalLight, DoubleSide, Float32BufferAttribute, HalfFloatType, HemisphereLight, type IMaterial, LinearFilter, type MaterialExtension, Mesh, Object3D,
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
 } from 'threepipe'
-import {Land, landLike} from '../field/land.js'
+import {type Edge, Land, landLike} from '../field/land.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
@@ -192,6 +192,8 @@ export class Alone {
     }
     private _lawn() {
         const f = this._field, map = f.soilMap
+        // (the field's own image: it is given the same when it is next shown)
+        map.repeat.setScalar(1 / this._table.number('meadow-soil', 'repeat'))
         return this._mat('lawn', {color: this._table.colour('meadow-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()})
     }
 
@@ -220,23 +222,31 @@ export class Alone {
         return o
     }
 
+    /** where the land goes down by one step or bank, cut out: so far to each side of the line, so wide */
+    private _down(edge: Edge, far: number, wide: number) {
+        const l = new Land({...landLike(this._table), /* (an even number of whole cells: the line is in the middle) */ size: 16 * this._table.number('ground-cell', 'size'), rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
+        for (let z = 0; z < l.n; z++) for (let x = l.n / 2; x < l.n; x++) up.push({x, z, height: l.like.step, edge})
+        l.change(up)
+        return this._block(l, -far, -wide, far, wide, 84, 0.5)
+    }
+
     /** undefined: the page's own object will do; null: nothing to see by itself */
     private _make(i: Item): Object3D | null | undefined {
         const t = this._table
         switch (i.id) {
-        case 'meadow-soil': return this._swatch(this._lawn(), t.number('meadow-soil', 'repeat'))
+        case 'meadow-soil': return this._swatch(this._lawn(), 3.2)
         case 'bare-earth': return this._swatch(this._earth())
         case 'grass-green': return this._swatch(this._mat('green', {color: '#6a7d4c'}, {kind: KIND.green, ref: 0.17, greens: this._greens()}))
         case 'blade': return this._blades(0, 1)
         case 'grass': return this._blades(1, Math.round(t.number('grass', 'perMetre')))
         case 'sun': case 'sky': return new Mesh(new SphereGeometry(1, 64, 40), this._mat('white', {color: '#f3efe8', roughness: 1}, {kind: KIND.plain}))
-        case 'edge-smooth': case 'edge-bank': case 'edge-step': {
-            const e = i.id.slice(5) as 'smooth' | 'bank' | 'step', l = new Land({...landLike(t), /* (a whole number of cells, an even one: the edge is in the middle) */ size: 16 * t.number('ground-cell', 'size'), rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
-            for (let z = 0; z < l.n; z++) for (let x = l.n / 2; x < l.n; x++) up.push({x, z, height: l.like.step, edge: e})
-            l.change(up)
-            return this._block(l, -3.5, -1.5, 3.5, 1.5, 84, 0.5)
+        case 'edge-smooth': case 'edge-bank': case 'edge-step': return this._down(i.id.slice(5) as Edge, 3.5, 1.5)
+        case 'ground-cell': {
+            // a cell and a lower neighbour, for each of its ways down (alone it would have none), the step in front
+            const c = t.number('ground-cell', 'size'), o = new Object3D()
+            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2); b.position.z = (k - 1) * c * 1.7; o.add(b) })
+            return o
         }
-        case 'ground-cell': { const c = t.number('ground-cell', 'size'); /* as thick as one step is high */ return this._block(new Land({...landLike(t), size: 16 * c, rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), 0, 0, c, c, 6, t.number('ground-cell', 'step')) }
         case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(new Land(landLike(t), false), -s, -s, s, s, 96, 6, 3) }
         case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
         default: return undefined

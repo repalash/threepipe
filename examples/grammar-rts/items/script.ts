@@ -6,7 +6,7 @@ import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {Alone} from './alone.js'
 import {Orbit} from './orbit.js'
-import {preview} from './preview.js'
+import {preview, type Shown, spot} from './preview.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
 // The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
@@ -79,7 +79,8 @@ async function init() {
         field.grass.root.visible = !on && !bare
         if (shown) shown.visible = !on || o === shown
         viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
-        el('note').hidden = on && o !== shown
+        el('note').hidden = on && o !== shown && at.id !== 'ground-cell'
+        if (at.id === 'ground-cell') el('note').textContent = on ? 'A cell beside a lower one. From the front: a step, a bank, a smooth slope' : ''
         if (on && o) {
             if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
             o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
@@ -91,7 +92,9 @@ async function init() {
         } else {
             if (o && o !== shown) o.removeFromParent()
             ssao.occlusionWorldRadius = around
-            if (was) place()
+            // (to where this item is seen: once for each, whatever was on show before)
+            if (was || fresh) place()
+            fresh = false
             // (what was changed while only the item was on show)
             if (late) { late = false; apply() }
         }
@@ -100,7 +103,7 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
-    let seen = '', bare = false, place = () => { /* the camera to where the item is in the field */ }
+    let seen = '', bare = false, fresh = false, place = () => { /* the camera to where the item is in the field */ }
     const look = (item: boolean) => { just = item; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
     let at = table.items.get(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
@@ -113,6 +116,16 @@ async function init() {
         void show()
     }
     addEventListener('popstate', e => { if (e.state?.item) go(table.get(e.state.item), false) })
+
+    /** from where a place in the field is looked at */
+    const eye = (p: Shown, further = 1) => ({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * further, yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180})
+    /** what is looked at from close by (the setting whose Show was pressed), and the view to go back to */
+    let from: {key: string, view: typeof controls.goal} | null = null
+    const near = () => { for (const b of document.querySelectorAll<HTMLElement>('.row .show')) { const on = b.dataset.key === from?.key; b.textContent = on ? 'Back' : 'Show'; b.setAttribute('aria-pressed', String(on)) } }
+    const goNear = (key: string) => {
+        if (from?.key === key) { controls.flyTo(from.view); from = null } else { from = {key, view: from?.view ?? {...controls.goal}}; controls.flyTo(eye(spot(key)!)) }
+        near()
+    }
 
     async function show() {
         const me = ++turn
@@ -139,8 +152,9 @@ async function init() {
         // a long picture shows a thing from further off
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
-        place = () => controls.flyTo({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * (shown ? tall : 1), yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180}, true)
-        if (!just) place()
+        place = () => controls.flyTo(eye(p, shown ? tall : 1), true)
+        from = null
+        fresh = true
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         inside()
@@ -243,7 +257,7 @@ async function init() {
         const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
         if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
         input.value = String(s.value)
-        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); follow(key.split('.')[0]); kept() }
+        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); follow(key.split('.')[0]); if (key === 'view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true); kept() }
         input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
         input.onchange = settle
         back.title = 'Back to the table\'s'
@@ -252,7 +266,10 @@ async function init() {
         say()
         const label = make('label', '', s.label)
         label.setAttribute('for', input.id)
-        return make('div', 'row', label, out, back, input)
+        // (a big place: this may be out of the picture)
+        const there = ['field', 'world', 'game'].includes(at.id) && spot(key) ? make('button', 'show', from?.key === key ? 'Back' : 'Show') : null
+        if (there) { there.dataset.key = key; there.setAttribute('aria-label', `Show where ${s.label} is seen`); there.onclick = () => goNear(key) }
+        return make('div', 'row', label, out, back, ...there ? [there] : [], input)
     }
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set('item:' + at.id, {text: text.value})
