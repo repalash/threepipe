@@ -73,6 +73,22 @@ tmp/visual-keyart2): still flicker 0-0.001 %, 60 fps, 276-340 draw calls, 7.41-7
 ~890 draw calls: tree cards for the far woods would bring the triangles back to the ~4.6-5.3 M budget). Checks: unit 873
 pass (grammar-rts, grammar, grammar-draw), lint clean; e2e not run for this pass.
 
+**Key art round two (handover, 2026-12-27; the coordinator's brief: change the base, not the grade)**. Done: the
+flag rule (houses and walls without flags, owner-coloured doors at every age, tests updated, unit 873 pass, lint
+clean); the architecture kit reviewed on the GPU (tmp/kit-review: VERDICT.md, lods.jpg, families-ages.jpg; its
+house.js loads in the key-art page through RuntimeGeneratorPlugin: 8 meshes, 25.1k triangles at LOD 3). To do, in
+order: (1) port the cottage editor's scene into keyart/ (source as data in /tmp/cmsrc and /tmp/dl/meadow: its
+continuous meadow lawn with dense grass, garden.js, materials, light and post) and populate the town with it, no game
+budget; check each shot side by side against the editor's view at a similar distance (tmp/compare-after/side-by-side.jpg
+is the reference); (2) buildings: the kit's house.js at LOD 3 (thatch) for the early homes where it beats rts-house, its
+hall and market; not its mill (sails through a cottage gable) or tower (timber over stone); the 16 meadow-houses designs
+for variety; tiles from ambientCG RoofingTiles (desaturated scan) copied into keyart assets, listed for a catalog copy;
+(3) far woods as tree cards; (4) crop rows (wheat and barley cards by ripeness), coursed stone walls (small varied
+stones, mortar, batter, crenellations), figure cloth and kit detail with bossed rimmed shields, a pier (Codex's
+pier-kit-001), mill or bridge on the river; (5) the SSGI repro page (a box on a plane, the key art's plugin settings:
+config or bug; a bug goes to issues/open/ with screenshots, no core change). Kit bug seen: viewer.dispose() with its
+batch in the scene throws in BatchedMesh.dispose (tmp/kit-review/VERDICT.md has the repro steps).
+
 **Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
 follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts
 `wheelSource` (deltaMode lines → wheel; deltaX or a fraction → trackpad; whole steps ≥ 50 px → wheel; else the device

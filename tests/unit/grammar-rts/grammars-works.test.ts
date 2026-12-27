@@ -173,9 +173,9 @@ describe('every building', () => {
                     const b = boxOf(name, t), out = Math.max(-b.min[0], -b.min[2], b.max[0] - lot[0], b.max[2] - lot[1])
                     expect(out, `${name} Age ${Age} seed ${seed}: ${t.mesh_id} (${t.material?.id}) ${out.toFixed(2)} m out`).toBeLessThan(0.55)
                 }
-                // a banner of at least 1 by 0.6 m (a wall's palisade post: a pennant of 0.6 by 0.45)
-                const [w, h] = name === 'rts-wall' && Age === 0 ? [0.6, 0.45] : [1, 0.6]
-                expect(banners(m).some(([a, b]) => a >= w - 1e-9 && b >= h - 1e-9), `${name} Age ${Age}: ${JSON.stringify(banners(m))}`).toBe(true)
+                // a banner of at least 1 by 0.6 m; a wall none (the owner's banners are on the hall, gates and towers)
+                if (name === 'rts-wall') expect(banners(m), `${name} Age ${Age}`).toEqual([])
+                else expect(banners(m).some(([a, b]) => a >= 1 - 1e-9 && b >= 0.6 - 1e-9), `${name} Age ${Age}: ${JSON.stringify(banners(m))}`).toBe(true)
             }
         }
     })

@@ -96,13 +96,12 @@ day shots (long shadows, warm), not the midday 50-60°.
   palette, grade, haze and the land beyond cost nothing per frame but the woods' triangles and draws (measured below
   in DESIGN.md); stronger SSAO showed speckle flicker without accumulation (pass 9), so the game keeps its SSAO.
 
-## For Palash to decide
-- **Flags on every house and every wall pier/post.** They read as a toy (a 5 m pole and a 1.3 × 0.8 m flag in every
-  yard; a banner on each pier). The key art suggests the owner's colour on shutters, doors and people (already dyed),
-  banners on gates, towers and the hall only. The grammar tests hold "a banner of the owner's colour at every age"
-  (grammars-civic, grammars-works), so they stay until you decide.
-- **The woods' triangles** (~+2.5 M over the budget) until tree cards exist; or fewer.
-- **The lower pitch curve** for the game's camera (a gameplay change: more of the horizon, less of the map at once).
+## Decided (the coordinator, round two)
+- **Flags**: none on houses (no yard pole) and none on wall piers or posts; the owner's colour on shutters, doors (now at
+  every age), cloth and people; banners on the hall, gates and towers only. Tests: grammars-civic (a house: the colour
+  somewhere unless near ruin), grammars-works (a wall: no banner).
+- **Woods beyond the map**: tree cards or impostors for the far woods (not built yet).
+- **Camera pitch**: the lower curve in the key art only; the game decides later.
 
 ## Short of the bar (next, in order)
 1. Ground: the lawns are still one even green with evenly sprinkled tufts; needs macro patches (dry, lush, worn),
