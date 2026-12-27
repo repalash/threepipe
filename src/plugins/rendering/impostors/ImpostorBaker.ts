@@ -163,18 +163,24 @@ export function bakeImpostor(renderer: WebGLRenderer, object: Object3D, options:
         target.scissorTest = false
         target.viewport.set(0, 0, size, size)
 
-        const normalScale = options.normalScale ?? 0.5
-        const out = dilate(renderer, target, cell, Math.max(padding * 2, 8), normalScale)
-        const geometry = cutout(renderer, out.albedo.texture, frames, cell, padding, alphaCut, options.bands ?? 8)
+        // the atlases, made here (never in the render manager): the albedo at full size, the normal and depth scaled
+        // down by normalScale (a power of two: 1, 1/2, 1/4)
+        const factor = Math.max(1, Math.round(1 / (options.normalScale ?? 0.5)))
+        const atlas = {type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter} as const
+        const albedoTarget = new WebGLRenderTarget(size, size, atlas)
+        albedoTarget.texture.colorSpace = SRGBColorSpace
+        const normalTarget = new WebGLRenderTarget(Math.max(1, Math.floor(size / factor)), Math.max(1, Math.floor(size / factor)), atlas)
+        dilate(renderer, target, cell, Math.max(padding * 2, 8), albedoTarget, normalTarget, factor)
+        const geometry = cutout(renderer, albedoTarget.texture, frames, cell, padding, alphaCut, options.bands ?? 8)
         geometry.boundingSphere = sphere.clone()
         geometry.boundingBox = sphere.getBoundingBox(new Box3())
         const coverage = (geometry.userData.coverage as number) ?? 1
         return {
-            albedo: out.albedo.texture, normalDepth: out.normalDepth.texture, normalScale: out.normalDepth.width / size,
+            albedo: albedoTarget.texture, normalDepth: normalTarget.texture, normalScale: normalTarget.width / size,
             frames, hemi, alphaCut, sphere, cell, padding, size, geometry, coverage,
             dispose() {
-                out.albedo.dispose()
-                out.normalDepth.dispose()
+                albedoTarget.dispose()
+                normalTarget.dispose()
                 geometry.dispose()
             },
         }
@@ -240,16 +246,17 @@ function bakeMaterial(source: Material, geometry: BufferGeometry, dir: Vector3, 
 
 /**
  * The atlases with the empty pixels of each frame filled from their neighbours, in steps of 1, 1, 2, 2, 4, … pixels;
- * then each into its own target with mip maps: the albedo at full size, the normal and depth scaled down by
- * `normalScale` (a power of two: 1, 1/2, 1/4), each of its pixels the average of the ones it covers.
+ * then each into its own target (with mip maps): the albedo at full size, the normal and depth `factor` times smaller,
+ * each of its pixels the average of the ones it covers.
  */
-function dilate(renderer: WebGLRenderer, source: WebGLRenderTarget, cell: number, reach: number, normalScale: number) {
+function dilate(renderer: WebGLRenderer, source: WebGLRenderTarget, cell: number, reach: number, albedo: WebGLRenderTarget, normalDepth: WebGLRenderTarget, factor: number) {
     const size = source.width
-    const ping = [0, 1].map(() => {
-        const t = new WebGLRenderTarget(size, size, {count: 2, type: UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter})
-        t.textures[0].colorSpace = SRGBColorSpace
-        return t
-    })
+    const steps2 = {count: 2, type: UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter} as const
+    const pingA = new WebGLRenderTarget(size, size, steps2)
+    const pingB = new WebGLRenderTarget(size, size, steps2)
+    pingA.textures[0].colorSpace = SRGBColorSpace
+    pingB.textures[0].colorSpace = SRGBColorSpace
+    const ping = [pingA, pingB]
     const fullscreen = (fragmentShader: string, uniforms: Record<string, {value: any}>) => {
         const material = new ShaderMaterial({
             glslVersion: GLSL3, fragmentShader, uniforms,
@@ -277,11 +284,6 @@ function dilate(renderer: WebGLRenderer, source: WebGLRenderTarget, cell: number
     d.quad.dispose()
     d.material.dispose()
 
-    const target = (width: number, srgb: boolean) => {
-        const t = new WebGLRenderTarget(width, width, {type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter})
-        if (srgb) t.texture.colorSpace = SRGBColorSpace
-        return t
-    }
     // the average of the factor×factor pixels of the source under each pixel of the target
     const copy = fullscreen(/* glsl */`
         precision highp float;
@@ -294,9 +296,6 @@ function dilate(renderer: WebGLRenderer, source: WebGLRenderTarget, cell: number
             for (int y = 0; y < factor; y++) for (int x = 0; x < factor; x++) sum += texelFetch(tSource, p + ivec2(x, y), 0);
             gOut = sum / float(factor * factor);
         }`, {tSource: {value: null}, factor: {value: 1}})
-    const albedo = target(size, true)
-    const factor = Math.max(1, Math.round(1 / normalScale))
-    const normalDepth = target(Math.max(1, Math.floor(size / factor)), false)
     for (const [to, tex, f] of [[albedo, from.textures[0], 1], [normalDepth, from.textures[1], factor]] as const) {
         copy.material.uniforms.tSource.value = tex
         copy.material.uniforms.factor.value = f
@@ -305,8 +304,8 @@ function dilate(renderer: WebGLRenderer, source: WebGLRenderTarget, cell: number
     }
     copy.quad.dispose()
     copy.material.dispose()
-    ping.forEach(t => t.dispose())
-    return {albedo, normalDepth}
+    pingA.dispose()
+    pingB.dispose()
 }
 
 /**
