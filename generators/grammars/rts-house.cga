@@ -78,9 +78,13 @@ GablePick        --> Pick("walls") { 10% Gable(0.05) | 10% Gable(0.15) | 10% Gab
 // richer); the door: 0 centre, 1 side, 2 gable end; the roof: 0 gable, 1 hip, 2 half-hip; the cover: 0 thatch, 1 old
 // thatch, 2 shingles, 3 turf; the chimneys: 0 a smoke hole, 1 at the end, 2 central, 3 two
 
-// ── The lot: a fence round it, open at a gate on the path to the door
+// ── The lot: the Hearth and Kiln Ages build the cottage (below), the Guild and Crown Ages the family's storeys
+Lot        --> when(Age <= 1): CLot
+             | else: HouseLot
+
+// ── The family's lot: a fence round it, open at a gate on the path to the door
 // (one ground of grass under it all: the meadow's patches are its tufts, the earth and cobbles patches on it)
-Lot        --> Extrude(40) Split(Y) { 0.03: LotGround | ~1: LotAbove }
+HouseLot   --> Extrude(40) Split(Y) { 0.03: LotGround | ~1: LotAbove }
 LotGround  --> Mat("Grass") I("Ground")
 LotAbove   --> Size(scope.x, 0, scope.z) LotPlan
 LotPlan    --> Split(Z) { Fence: FrontFence | ~1: LotBody | Fence: BackFence }
@@ -734,3 +738,216 @@ TreeCrownSmall(w, h) --> Translate(-w * 0.55, h * 0.45, w * 0.15) Size(w * 0.6, 
 BushOf     --> Split(X) { ~1: BushBig | 0.001: BushSmall(scope.x) }
 BushBig    --> Mat("Leaves") I("Crown")
 BushSmall(w) --> Translate(-w * 0.35, 0, -w * 0.25) Size(w * 0.6, scope.y * 0.7, w * 0.6) Mat("LeavesDark") I("Crown")
+
+// ── The Hearth and Kiln Ages: the cottage (generators/grammars/cottage.cga, with the Meadow Cottage study's rules) on
+// the Homestead's lot, its rules here with a C before their names. A timber frame with plastered panels on a stone
+// plinth, a plank door up two steps, casements with stone sills, a gable truss, the thatch's ridge roll and a chimney
+// through it; a post-and-rail fence round the yard, a cobbled path to the door (laid as pavers by the registry's
+// `details` stage, which also gives the roll its rope saddles and liggers, the thatch its cut reed ends and verge
+// boards, the doors and shutters their ironwork, the casements their leaded lights, the well its windlass and the
+// chimney its cap). The game's hooks: the owner's pennant in the front corner (every age), `SmokeCap` on the
+// chimney's cap, `Glass` in the casements. The Kiln Age: a taller stone plinth, a brick chimney, clay tiles for most.
+// Culture: the north's steeper roof under turf or shingles and clay-daubed panels; the south's lower roof and ochre
+// panels. Level: a bigger house in its yard, a loft (a second tier of the frame) at Level 2, a busier yard. Wealth: a
+// bigger house, shingles for the richer, a well. Wear: worn panels and old thatch, shutters shut, holes in the roof
+// (its rafters bare), a burnt slope, scorched panels, gaps in the fence, rubble in the yard, a door gone, a breached bay
+const CPlinth = 0.55
+const CDoorW = 0.95
+const CWinW = 0.72
+const CWinH = 0.85
+const CSillH = 0.75
+const CEave = 0.45
+const CRidgeW = 0.86
+const CLoft = 1.4
+
+// The lot: one ground under it all (a lawn), a fence round it (open at the path)
+CLot        --> Extrude(40) Split(Y) { 0.03: CLotGround | ~1: CLotAbove }
+CLotGround  --> Mat("Lawn") I("Ground")
+CLotAbove   --> Size(scope.x, 0, scope.z) CLotPlan
+CLotPlan    --> Split(Z) { Fence: CFrontFence | ~1: CLotBody | Fence: CBackFence }
+CLotBody    --> Split(X) { Fence: CSideFence(0) | ~1: CGrounds | Fence: CSideFence(1) }
+CFrontFence --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: CFrontRun }
+CFrontRun   --> Comp(Faces) { Front: CFrontFace }
+CFrontFace  --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) Split(X) { ~1: CFenceRun | GateW: NIL | ~1: CFenceRun }
+CBackFence  --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: CBackRun }
+CBackRun    --> Comp(Faces) { Back: CBackFace }
+CBackFace   --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) CFenceRun
+CSideFence(r) --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: CSideRun(r) }
+CSideRun(r) --> when(r == 0): Comp(Faces) { Left: CFenceRun }
+              | else: Comp(Faces) { Right: CFenceRun }
+// (a battered house's fence has gaps)
+CFenceRun   --> when(rand() < (Wear - 0.45) * 0.8): Split(X) { ~1: CFenceOf | min(1.4, scope.x * 0.4): NIL | ~1: CFenceOf }
+              | else: CFenceOf
+CFenceOf    --> Label("fence-rails") Mat("Fence") I("CFence")
+
+// The grounds: the house in the middle (a bigger part of the lot for the richer and the higher level), the side yards
+// (the pennant in the front corner, a shrub, the woodpile against the house; a garden and a shrub or tree on the
+// right), the front yard (the path to the door between shrubs, a well for the richer), the back yard's barrels
+CGrounds    --> Split(X) { ~1: CLeftYard | min(min(max(scope.x * (0.56 + 0.06 * Wealth + 0.05 * Level), 4.5), 16), scope.x - 0.8): CMiddle | ~1: CRightYard }
+CMiddle     --> Split(Z) { ~1.3: CFrontYard | min(min(max(scope.z * (0.55 + 0.03 * Level), 3.6), 9), scope.z - 1.8): CHouse | ~0.7: BackYard }
+CFrontYard  --> Split(X) { ~1: CFrontPlot(0) | DoorBayW: Path | ~1: CFrontPlot(1) }
+// a front plot: a big one a field; else a shrub by the path (the left), the well (the right, for the richer, where it
+// fits), garden beds from Level 1
+CFrontPlot(s) --> when(min(scope.x, scope.z) >= 6): Field
+                | when(s == 1 && min(scope.x, scope.z) >= 1.9 && rand() < 0.35 + 0.6 * Wealth): Split(X) { ~1: Meadow | 1.5: CWellCol | min(0.3, scope.x - 1.5): Meadow }
+                | when(Level >= 1 && min(scope.x, scope.z) >= 2.2 && rand() < 0.5): Garden
+                | else: Shrubs
+CWellCol    --> Split(Z) { ~1: Meadow | 1.5: CWell | ~0.6: Meadow }
+CWell       --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: CWellBox }
+CWellBox    --> Label("yard-well") WellBox
+CLeftYard   --> Split(Z) { min(1.2, scope.z * 0.2): PoleCorner | ~1: CLeftRest }
+CLeftRest   --> when(scope.x > 7): Split(X) { ~1: Field | 4: CLeftNear }
+              | else: CLeftNear
+CLeftNear   --> when(scope.x < 1.4): Meadow
+              | else: Split(Z) { min(2, scope.z * 0.25): Shrubs | ~1: Meadow | min(2.6, scope.z * 0.35): CWoodArea | min(0.8, scope.z * 0.1): Meadow }
+CWoodArea   --> Split(X) { ~1: Meadow | min(1.3, scope.x): CWoodPile }
+CWoodPile   --> Extrude(0.04) Split(Y) { 0.03: EarthSlab | ~1: CLogs }
+CLogs       --> Label("yard-woodpile") Translate(0, 0, 0.1) Size(min(0.9, scope.x), 0.95, scope.z - 0.2) Mat("Logs") I("Logs")
+CRightYard  --> when(scope.x > 7): Split(X) { 4: CRightNear | ~1: Field }
+              | else: CRightNear
+CRightNear  --> when(scope.x < 1.4): Meadow
+              | else: Split(Z) { ~1: CRightFront | min(4, scope.z * 0.45): Tree | min(0.8, scope.z * 0.1): Meadow }
+CRightFront --> when(Level >= 1 && scope.x >= 2.2): Garden
+              | else: Meadow
+
+// ── The house: the plinth (taller from the Kiln Age), the storey (a loft's second tier at Level 2), the roof's base
+CHouse      --> Extrude(CPlinth + 0.4 * (Age >= 1) + WallH + CLoft * (Level >= 2) + 0.02) Split(Y) { CPlinth + 0.4 * (Age >= 1): CPlinthMass | WallH + CLoft * (Level >= 2): CStorey | ~1: CRoofBase }
+
+// The plinth: stone courses on each side, the front and back widened over the corners; steps at the door
+CPlinthMass  --> Comp(Faces) { Front: CPlinthFront | Back: CPlinthLong | Left: CPlinthSide | Right: CPlinthSide }
+CPlinthLong  --> Translate(-PlinthD, 0, 0) Size(scope.x + 2 * PlinthD, scope.y, 0) CPlinthSide
+CPlinthSide  --> Mat("Stone") I("CPlinth")
+CPlinthFront --> Translate(-PlinthD, 0, 0) Size(scope.x + 2 * PlinthD, scope.y, 0) Split(X) { ~1: CPlinthSide | DoorBayW: Steps | ~1: CPlinthSide }
+
+// ── The storey: four walls framed in timber, the front and back widened over the corners (their end posts close them)
+CStorey     --> when(Level >= 2): Label("storeys-loft") CStoreyWalls
+              | else: Label("storeys-1") CStoreyWalls
+CStoreyWalls --> Comp(Faces) { Front: CFrontWall | Back: CLongWall | Left: CEndWall | Right: CEndWall }
+CLongWall   --> Translate(-FrameD, 0, 0) Size(scope.x + 2 * FrameD, scope.y, 0) CWall(2)
+CEndWall    --> CWall(2)
+CFrontWall  --> Translate(-FrameD, 0, 0) Size(scope.x + 2 * FrameD, scope.y, 0) Extrude(FrameD) CTiers(1)
+CFrontMid   --> Split(X) { ~1: CHalf(1) | DoorBayW: CDoorBay | ~1: CHalf(0) }
+// the upper tier of a tall front: a window over the door
+CFrontUpper --> Split(X) { ~1: CHalf(1) | DoorBayW: CUpperBay | ~1: CHalf(0) }
+CUpperBay   --> Split(Z) { InfillD: CInfill | ~1: CWindowBay }
+
+// A wall: a sill and a plate, posts and bays between them. `o` is where its outer ends are: 1 at its start, 0 at its
+// end, 2 at both; the bays at an outer end are braced, the others have a window. A tall wall (over 3.6 m: the loft) is
+// two tiers, a floor beam between them (the ground tier 55% of the height, at least 2.04 m), windows in both
+CWall(o)    --> Extrude(FrameD) CTiers(o + 3)
+// t: 1 the front (the door in its ground tier), else 3 + o
+CTiers(t)   --> when(scope.y > 3.6): Split(Y) { Beam: Beam | max(2.04, (scope.y - 3 * Beam) * 0.55): CTierLow(t) | Beam: Beam | ~1: CTierHigh(t) | Beam: Beam }
+              | else: Split(Y) { Beam: Beam | ~1: CTierLow(t) | Beam: Beam }
+CTierLow(t)  --> when(t == 1): CFrontMid
+               | else: CHalf(t - 3)
+CTierHigh(t) --> when(t == 1): CFrontUpper
+               | else: CHalf(t - 3)
+CHalf(o)    --> Split(X) { ~1: CBays(o) | PostW: Post }
+CBays(o)    --> Repeat(X, scope.x / max(1, rint(scope.x / BayW))) { CBay(o) }
+CBay(o)     --> Split(X) { PostW: Post | ~1: CBayBody(split.i, split.n, o) }
+// (a badly damaged house's bays breached)
+CBayBody(i, n, o)  --> when(Wear >= 0.8 && rand() < (Wear - 0.72) * 1.2): Label("wear-breach") NIL
+                     | else: Split(Z) { InfillD: CInfill | ~1: CBayFront(i, n, o) }
+CBayFront(i, n, o) --> when(i == 0 && o != 0): CBrace(0)
+                     | when(i == n - 1 && o != 1): CBrace(1)
+                     | else: CWindowBay
+CBrace(r)   --> when(r == 0): Mat("Timber") I("BraceLeft")
+              | else: Mat("Timber") I("BraceRight")
+// the panels: lime plaster (a worn house's clay showing through), the north's clay daub, the south's ochre; a badly
+// damaged house's scorched (all of them or none, worn or scorched: Picks, so the panels' meshes stay few)
+CInfill     --> Pick("scorch") { 25% CInfillOf(0.125 < (Wear - 0.5) * 1.8) | 25% CInfillOf(0.375 < (Wear - 0.5) * 1.8) | 25% CInfillOf(0.625 < (Wear - 0.5) * 1.8) | 25% CInfillOf(0.875 < (Wear - 0.5) * 1.8) }
+CInfillOf(b) --> when(b): Label("wear-scorch") Mat("Scorched") I("Infill")
+               | else: Pick("worn") { 25% CPanel(0.125 < Wear * 0.8) | 25% CPanel(0.375 < Wear * 0.8) | 25% CPanel(0.625 < Wear * 0.8) | 25% CPanel(0.875 < Wear * 0.8) }
+CPanel(w)   --> when(max(Culture == 1, w)): Mat("PlasterWorn") I("Infill")
+              | when(Culture == 2): Mat("PlasterOchre") I("Infill")
+              | else: Mat("Plaster") I("Infill")
+
+// A window: a stone sill, a frame of lights over dark glass (leaded by the details stage), or shut behind plank
+// shutters (the family's: a battered house's hang crooked)
+CWindowBay  --> Split(Y) { min(CSillH, scope.y * 0.35): NIL | min(CWinH, scope.y * 0.45): CWinRow | ~1: NIL }
+CWinRow     --> Split(X) { ~1: NIL | min(CWinW, scope.x - 0.2): CWindow | ~1: NIL }
+CWindow     --> Split(Y) { 0.075: CStoneSill | ~1: CCasement }
+CStoneSill  --> Translate(-0.07, 0, 0) Size(scope.x + 0.14, scope.y, 0.215) Mat("Stone") I("Trim")
+CCasement   --> when(rand() < Wear * 0.6): Split(Z) { 0.03: Glass | ~1: Shutter }
+              | else: Split(Z) { 0.026: Glass | ~1: CWinFrame }
+CWinFrame   --> Mat("Timber") I("CWinFrame")
+
+// The door: a plank leaf set back in a timber case, from the sill up (the family's: gone from a badly damaged house)
+CDoorBay    --> Split(Z) { InfillD: CInfill | ~1: CDoorFront }
+CDoorFront  --> Split(Y) { min(DoorH, scope.y - 0.04): DoorZone | ~1: NIL }
+
+// ── The roof: its cover on the slopes (one choice a house, as the family's), the gables plastered over a truss; a
+// ridge along the top, broken by the chimney. The ridge along the longer side (on a deep, narrow house it runs back,
+// the door in the gable end); `height=` sets the pitch from the narrower half-span, so the height is scaled to stand
+// the ridge at the roof's height: steeper in the north, lower in the south. The eave as deep as the walls allow
+CRoofBase   --> Split(Y) { 0.01: CRoofDeck(RoofH * (1 + 0.2 * (Culture == 1) - 0.12 * (Culture == 2))) | ~1: CRidgeLine(RoofH * (1 + 0.2 * (Culture == 1) - 0.12 * (Culture == 2))) }
+CRoofDeck(h) --> when(scope.x >= scope.z): Roof(Gable, height=h * min(scope.x, scope.z) / scope.z, ridge=X, overhang=min(CEave, WallH * min(scope.x, scope.z) / (8 * h))) { Slope: CCoverPick | GableEnd: CGable }
+               | else: Roof(Gable, height=h * min(scope.x, scope.z) / scope.x, ridge=Z, overhang=min(CEave, WallH * min(scope.x, scope.z) / (8 * h))) { Slope: CCoverPick | GableEnd: CGable }
+// The cover (c): 0 turf, 1 shingles, 2 old thatch, 3 thatch, 4 clay tiles. The Hearth Age's thatch (old thatch for
+// some of the worn), shingles for a few of the richer, turf in the north (and for the poorest); the Kiln Age tiles
+// most (the north keeps more of its shingles and turf)
+CCoverPick  --> Pick("cover") { 10% CCover(0.05) | 10% CCover(0.15) | 10% CCover(0.25) | 10% CCover(0.35) | 10% CCover(0.45) | 10% CCover(0.55) | 10% CCover(0.65) | 10% CCover(0.75) | 10% CCover(0.85) | 10% CCover(0.95) }
+CCover(u)   --> when(Age >= 1 && u < 0.75 + 0.2 * Wealth - 0.35 * (Culture == 1)): CSlope(4)
+              | when(max(Culture == 1 && u < 0.5 - 0.3 * Wealth, u < 0.1 - 0.1 * Wealth)): CSlope(0)
+              | when(u > 0.92 - 0.2 * Wealth - 0.2 * (Culture == 1)): CSlope(1)
+              | when(u < 0.1 + 0.45 * Wear - 0.15 * Wealth): CSlope(2)
+              | else: CSlope(3)
+// a slope: burnt to its rafters, holed (its rafters bare), charred, or whole
+CSlope(c)   --> when(Wear >= 0.75 && rand() < (Wear - 0.6) * 1.6): Label("wear-burnt") Rafters
+              | when(Wear >= 0.45 && rand() < 0.4 + Wear * 0.6): Split(X) { ~1: CCoverOf(c) | min(1.8, scope.x * 0.3): CHoleCol(c) | ~2: CCoverOf(c) }
+              | when(Wear >= 0.75 && rand() < (Wear - 0.6) * 1.2): Label("wear-charred") CoverCharred(c)
+              | else: CCoverOf(c)
+CHoleCol(c) --> Split(Y) { ~1: CCoverOf(c) | min(1.5, scope.y * 0.4): Hole | ~1.4: CCoverOf(c) }
+CCoverOf(c) --> when(c == 0): Mat("Turf") I("Turf")
+              | when(c == 1): Mat("Shingle") I("Shingles")
+              | when(c == 4): Mat("Tile") I("Tiles")
+              | when(max(c == 2, rand() < Wear * 0.5)): Mat("ReedOld") I("CThatch")
+              | else: Mat("Reed") I("CThatch")
+// a gable: plaster in a triangle over a truss (a tie beam, a king post, braces); a burnt house's scorched
+CGable      --> when(rand() < (Wear - 0.7) * 1.5): Mat("Scorched") I("Gable")
+              | else: Extrude(0.15) Split(Z) { 0.05: CGableFill | 0.10: CGableTruss }
+CGableFill  --> Polygon((0,0),(1,0),(0.5,1)) CGablePlaster
+CGablePlaster --> when(Culture == 1): Mat("PlasterWorn") I("Infill")
+                | when(Culture == 2): Mat("PlasterOchre") I("Infill")
+                | else: Mat("Plaster") I("Infill")
+CGableTruss --> Split(Y) { scope.y * 0.31: CGableLow | 0.13: CGableTie | ~1: CGableHigh }
+CGableLow   --> Split(X) { ~1: NIL | scope.x * 0.17: CBrace(0) | 0.16: Post | scope.x * 0.17: CBrace(1) | ~1: NIL }
+CGableTie   --> Translate(scope.x * 0.15, 0, 0) Size(scope.x * 0.7, scope.y, scope.z) Beam
+CGableHigh  --> Translate(scope.x * 0.5 - 0.08, 0, 0) Size(0.16, scope.y, scope.z) Post
+
+// The ridge (h the roof's height): its roll (or board, or tiles) over the eaves' ends, the chimney near one end (or,
+// a long ridge, one near each end); a battered house's loses pieces
+CRidgeLine(h) --> CEaveRun(min(CEave, WallH * min(scope.x, scope.z) / (8 * h)), h)
+CEaveRun(e, h) --> when(scope.x >= scope.z): Translate(-e - 0.03, h + 0.27, 0) Size(scope.x + 2 * e + 0.06, 0, scope.z) CRidgeRun
+                 | else: Translate(0, h + 0.27, -e - 0.03) Size(scope.x, 0, scope.z + 2 * e + 0.06) Split(X) { ~1: NIL | CRidgeW: CRidgeAlongZ | ~1: NIL }
+CRidgeRun   --> when(scope.x > 13): Split(X) { ~1: CRidge | 1.0: CChimney | ~3: CRidge | 1.0: CChimney | ~1: CRidge }
+              | else: Split(X) { ~1: CRidge | 1.0: CChimney | 1.4: CRidge }
+CRidge      --> when(rand() < (Wear - 0.55) * 1.4): NIL
+              | else: Split(Z) { ~1: NIL | CRidgeW: CRidgePick | ~1: NIL }
+CRidgeAlongZ --> Split(Z) { ~1: CRidgeZ | 1.0: CChimneyZ | 1.4: CRidgeZ }
+CRidgeZ     --> when(rand() < (Wear - 0.55) * 1.4): NIL
+              | else: CRidgePick
+CChimneyZ   --> Translate(-(0.9 - CRidgeW) / 2, 0, 0) Size(0.9, 0, scope.z) CChimneyStack
+// (the cover's choice again: the same answer as the slopes')
+CRidgePick  --> Pick("cover") { 10% CRidgeCover(0.05) | 10% CRidgeCover(0.15) | 10% CRidgeCover(0.25) | 10% CRidgeCover(0.35) | 10% CRidgeCover(0.45) | 10% CRidgeCover(0.55) | 10% CRidgeCover(0.65) | 10% CRidgeCover(0.75) | 10% CRidgeCover(0.85) | 10% CRidgeCover(0.95) }
+CRidgeCover(u) --> when(Age >= 1 && u < 0.75 + 0.2 * Wealth - 0.35 * (Culture == 1)): CRidgeOf(4)
+                 | when(max(Culture == 1 && u < 0.5 - 0.3 * Wealth, u < 0.1 - 0.1 * Wealth)): CRidgeOf(0)
+                 | when(u > 0.92 - 0.2 * Wealth - 0.2 * (Culture == 1)): CRidgeOf(1)
+                 | when(u < 0.1 + 0.45 * Wear - 0.15 * Wealth): CRidgeOf(2)
+                 | else: CRidgeOf(3)
+CRidgeOf(c) --> when(c == 0): Label("cover-turf") Translate(0, -CRidgeW * 0.4, 0) Extrude(CRidgeW * 0.7) Mat("Turf") I("Ridge")
+              | when(c == 1): Label("cover-shingles") Translate(0, -0.2, 0) Extrude(0.16) Mat("Shingle") I("RidgeBoard")
+              | when(c == 4): Label("cover-tile") Translate(0, -0.07, 0) Split(Z) { ~1: NIL | 0.34: RidgeTileRow | ~1: NIL }
+              | when(c == 2): Label("cover-oldthatch") CRoll(1)
+              | else: Label("cover-thatch") CRoll(0)
+CRoll(m)    --> Translate(0, -CRidgeW * 0.4, 0) Extrude(CRidgeW * 0.8) CRollOf(m)
+CRollOf(m)  --> when(m == 1): Mat("ReedOld") I("CRidge")
+              | else: Mat("Reed") I("CRidge")
+
+// The chimney: a stack through the ridge (stone, brick from the Kiln Age; a badly damaged house's broken off), its cap
+// of slate where the smoke rises
+CChimney    --> Split(Z) { ~1: NIL | 0.9: CChimneyStack | ~1: NIL }
+CChimneyStack --> Label("chimney-end") Translate(0, -1.6, 0) Extrude(2.7 - 0.9 * (Wear >= 0.8)) Split(Y) { ~1: CChimneyBody | 0.12: CChimneyCap }
+CChimneyBody --> when(Age >= 1): Mat("Brick") I("ChimneyBrick")
+               | else: Mat("ChimneyStone") I("ChimneyStones")
+CChimneyCap --> Translate(-0.06, 0, -0.06) Size(scope.x + 0.12, scope.y, scope.z + 0.12) Mat("SlateCap") I("SmokeCap")

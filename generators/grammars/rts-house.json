@@ -511,6 +511,87 @@
    "radius": 0.015,
    "segments": 1,
    "variants": 1
+  },
+  "CThatch": {
+   "gen": "thatch",
+   "depth": 0.39,
+   "thickness": 0.12,
+   "layer": 0.32,
+   "length": 0.95,
+   "ragged": 0.085,
+   "wave": 1.5,
+   "bevel": 0.053,
+   "lift": 0.095,
+   "eave": 1.8,
+   "variants": 2,
+   "segments": 2
+  },
+  "CRidge": {
+   "gen": "bevel",
+   "radius": 0.325,
+   "segments": 5,
+   "variants": 1
+  },
+  "CPlinth": {
+   "gen": "stones",
+   "depth": 0.28,
+   "course": 0.22,
+   "lengthMin": 0.35,
+   "lengthMax": 0.65,
+   "bevel": 0.03,
+   "jitter": 0.029,
+   "mortar": 0.03,
+   "variants": 1,
+   "segments": 1
+  },
+  "CFence": {
+   "gen": "frame",
+   "depth": 0.12,
+   "post": 0.14,
+   "beam": 0.095,
+   "spacing": 1.8,
+   "rails": 2,
+   "braces": "none",
+   "sill": 0,
+   "plate": 0,
+   "bevel": 0.012,
+   "jitter": 0.018,
+   "variants": 1,
+   "segments": 1
+  },
+  "CWinFrame": {
+   "gen": "frame",
+   "post": 0.058,
+   "beam": 0.06,
+   "spacing": 0.4,
+   "rails": 1,
+   "braces": "none",
+   "bevel": 0,
+   "jitter": 0.002,
+   "variants": 1,
+   "segments": 1
   }
- }
+ },
+ "post": [
+  {
+   "stage": "details",
+   "ids": {
+    "Thatch": "CThatch",
+    "Ridge": "CRidge",
+    "WinFrame": "CWinFrame",
+    "Cap": "SmokeCap/SlateCap"
+   },
+   "materials": {
+    "Frame": "Timber",
+    "Oak": "Timber",
+    "Iron": "Iron",
+    "Rope": "Rope",
+    "Lead": "Iron",
+    "Dark": "Soot",
+    "Slate": "Slate",
+    "Paver": "Paver",
+    "ReedEnds": "ReedEnds"
+   }
+  }
+ ]
 }

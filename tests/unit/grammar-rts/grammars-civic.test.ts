@@ -221,10 +221,14 @@ describe('the Homestead', () => {
         for (const Culture of [0, 1]) expect(share('rts-house', {Age: 3, Culture}, m => covers(m).includes('cover-slate'))).toBeGreaterThan(0.7)
     })
 
-    test('Age: smoke holes only in the Hearth Age; a taller plinth from the Kiln Age; taller, glazed, with window boxes and painted doors from the Guild Age; a walled garden and finials in the Crown Age', () => {
-        expect(share('rts-house', {Age: 0}, m => has(m, 'chimney-hole'))).toBeGreaterThan(0.2)
-        for (const Age of [1, 2, 3]) expect(share('rts-house', {Age}, m => has(m, 'chimney-hole'))).toBe(0)
-        const plinth = (Age: number) => Math.max(...derive('rts-house', {Age}, 1).terminals.filter(t => t.mesh_id === 'Plinth').map(t => t.scope.size[1]))
+    test('Age: the cottage in the Hearth and Kiln Ages (a stone chimney, then brick; a taller plinth from the Kiln Age); taller, glazed, with window boxes and painted doors from the Guild Age; a walled garden and finials in the Crown Age', () => {
+        // the cottage's chimney through its ridge on every house of the first two ages (no smoke holes now)
+        for (const Age of [0, 1, 2, 3]) expect(share('rts-house', {Age}, m => has(m, 'chimney-hole'))).toBe(0)
+        for (const Culture of [0, 1, 2]) {
+            expect(share('rts-house', {Age: 0, Culture}, m => has(m, 'chimney-end') && countId(m, 'ChimneyStones') > 0 && countId(m, 'CThatch') + countId(m, 'Turf') + countId(m, 'Shingles') > 0)).toBe(1)
+            expect(share('rts-house', {Age: 1, Culture}, m => has(m, 'chimney-end') && countId(m, 'ChimneyBrick') > 0)).toBe(1)
+        }
+        const plinth = (Age: number) => Math.max(...derive('rts-house', {Age}, 1).terminals.filter(t => t.mesh_id === 'Plinth' || t.mesh_id === 'CPlinth').map(t => t.scope.size[1]))
         expect(plinth(1)).toBeGreaterThan(plinth(0) + 0.3)
         // the house's own height (its walls, roof and chimneys; not the flag poles)
         const height = (Age: number) => mean(SEEDS.map(s => topOf(derive('rts-house', {Age}, s).terminals.filter(t => !t.label?.startsWith('flag-')))))
@@ -237,11 +241,11 @@ describe('the Homestead', () => {
         expect(share('rts-house', {Age: 2}, m => m.terminals.some(t => t.mesh_id === 'Door' && t.material?.id === 'Banner'))).toBeGreaterThan(0.9)
         expect(share('rts-house', {Age: 3}, m => has(m, 'fence-wall'))).toBe(1)
         expect(share('rts-house', {Age: 3}, m => has(m, 'finial'))).toBeGreaterThan(0.7)
-        expect(share('rts-house', {Age: 0}, m => has(m, 'fence-wattle'))).toBe(1)
-        expect(share('rts-house', {Age: 0, Culture: 1}, m => has(m, 'fence-rails'))).toBe(1)
+        // the cottage's post and rail round its yard
+        for (const Culture of [0, 1, 2]) expect(share('rts-house', {Age: 0, Culture}, m => has(m, 'fence-rails'))).toBe(1)
     })
 
-    test('Level: a bigger plan (wings and annexes only at Level 2 on the Homestead\'s lot), more storeys, a busier yard', () => {
+    test('Level: a bigger plan (wings and annexes only at Level 2 on the Homestead\'s lot, from the Guild Age; the cottage a loft), more storeys, a busier yard', () => {
         const area = (m: ShapeModel) => {
             const walls = m.terminals.filter(t => t.label?.startsWith('storeys-'))
             const xs = walls.flatMap(t => corners(t).map(c => c[0])), zs = walls.flatMap(t => corners(t).map(c => c[2]))
@@ -251,19 +255,25 @@ describe('the Homestead', () => {
         expect(areas[1]).toBeGreaterThan(areas[0])
         expect(areas[2]).toBeGreaterThan(areas[1])
         const wings = (m: ShapeModel) => has(m, 'plan-L') || has(m, 'plan-T') || has(m, 'plan-annex')
-        expect(share('rts-house', {Level: 0}, wings)).toBe(0)
-        expect(share('rts-house', {Level: 2}, wings)).toBeGreaterThan(0.2)
+        expect(share('rts-house', {Level: 0, Age: 2}, wings)).toBe(0)
+        expect(share('rts-house', {Level: 2, Age: 2}, wings)).toBeGreaterThan(0.2)
+        // the cottage (the Hearth and Kiln Ages): no wings; a loft (a second tier of its frame) at Level 2
+        for (const Age of [0, 1]) {
+            expect(share('rts-house', {Level: 2, Age}, wings)).toBe(0)
+            expect(share('rts-house', {Level: 2, Age}, m => has(m, 'storeys-loft'))).toBe(1)
+            expect(share('rts-house', {Level: 1, Age}, m => has(m, 'storeys-loft'))).toBe(0)
+        }
         expect(share('rts-house', {Level: 2, Age: 0}, m => has(m, 'storeys-1'))).toBeLessThan(share('rts-house', {Level: 0, Age: 0}, m => has(m, 'storeys-1')))
         const yard = (Level: number) => mean(SEEDS.map(s => [...labels(derive('rts-house', {Level}, s))].filter(l => l.startsWith('yard-')).length))
         expect(yard(2)).toBeGreaterThan(yard(0))
     })
 
-    test('a cross gable (the Meadow river port\'s "cross" roof) on some Kiln Age houses with a storey and a half, none in the Hearth Age', () => {
+    test('a cross gable (the Meadow river port\'s "cross" roof) on some Guild Age houses with a storey and a half, none on the cottages of the Hearth and Kiln Ages', () => {
         const cross = (m: ShapeModel) => has(m, 'cross-gable')
-        expect(share('rts-house', {Age: 0, Level: 2, Wealth: 1}, cross)).toBe(0)
-        const kiln = share('rts-house', {Age: 1, Level: 2, Wealth: 1}, cross)
-        expect(kiln).toBeGreaterThan(0)
-        expect(kiln).toBeLessThan(0.6)
+        for (const Age of [0, 1]) expect(share('rts-house', {Age, Level: 2, Wealth: 1}, cross)).toBe(0)
+        const guild = share('rts-house', {Age: 2, Wealth: 0}, cross, Array.from({length: 60}, (_, i) => i))
+        expect(guild).toBeGreaterThan(0)
+        expect(guild).toBeLessThan(0.6)
     })
 
     test('Wear: none of its damage when new; holes or rubble when battered; soot and more when badly damaged', () => {

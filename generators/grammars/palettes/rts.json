@@ -321,6 +321,17 @@
     "grimeHeight": 1
    }
   },
+  "Lawn": {
+   "catalog": "threepipe/meadow-cottage-meadow",
+   "color": "#7a9048",
+   "scale": 3.2,
+   "tint": "#d1d6c1",
+   "url": "https://files.threepipe.org/s/cottage-meadow-01/meadow.png",
+   "weather": {
+    "vary": 0.35,
+    "varyScale": 4
+   }
+  },
   "Leaves": {
    "color": "#5e8538",
    "roughness": 0.9
@@ -366,6 +377,18 @@
    "color": "#5a4a44",
    "metalness": 0.3,
    "roughness": 0.7
+  },
+  "Paver": {
+   "catalog": "poly-haven/rock_boulder_dry",
+   "color": "#9a9284",
+   "scale": 1.25,
+   "tint": "#e2d6c2",
+   "url": "https://files.threepipe.org/a/1aa05ac7a00be128/rock_boulder_dry.pmat",
+   "weather": {
+    "grime": 0.5,
+    "grimeHeight": 0.2,
+    "vary": 0.4
+   }
   },
   "Paving": {
    "catalog": "cgbookcase/cobblestone-01",
@@ -481,6 +504,39 @@
     "grimeHeight": 1.8,
     "vary": 0.35,
     "varyScale": 2.5
+   }
+  },
+  "Reed": {
+   "bump": 0.016,
+   "catalog": "threepipe/cottage-study-thatch-basecolor",
+   "color": "#b8a070",
+   "scale": 1.72,
+   "tint": "#cfc3ad",
+   "url": "https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png",
+   "weather": {
+    "edges": 0.12,
+    "vary": 0.62,
+    "varyScale": 1.6
+   }
+  },
+  "ReedEnds": {
+   "catalog": "threepipe/cottage-study-thatch-basecolor",
+   "color": "#8a7a58",
+   "scale": 1.72,
+   "tint": "#a89c86",
+   "url": "https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png"
+  },
+  "ReedOld": {
+   "bump": 0.016,
+   "catalog": "threepipe/cottage-study-thatch-basecolor",
+   "color": "#7a6a50",
+   "scale": 1.72,
+   "tint": "#aaa699",
+   "url": "https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png",
+   "weather": {
+    "edges": 0.12,
+    "vary": 0.62,
+    "varyScale": 1.6
    }
   },
   "Rope": {
