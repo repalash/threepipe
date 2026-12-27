@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `OCCTLoadPlugin` with `OCCTLoader`: CAD files, STEP (`.step`, `.stp`, `model/step`), IGES (`.iges`, `.igs`, `model/iges`) and BREP (`.brep`), read by OpenCascade through occt-import-js (LGPL-2.1, downloaded the first time a file loads from `OCCTLoader.LIBRARY_PATH`, by default jsDelivr; one worker for all files). The exact surfaces are tessellated (`OCCTLoader.PARAMS`); the result keeps the assembly tree, part names and colours of parts and of single faces (a group of triangles per run of faces of one colour, one material per colour), Z up turned to Y up, in millimetres. In `extraImportPlugins`. Example: `examples/step-load`
+
 ### Removed
 
 - `TiltLoadPlugin` (Tilt Brush `.tilt` files): three.js removed `TiltLoader` in r169, and the loader read its brush textures from a fixed `./textures/tiltbrush/` next to the page, so outside the three.js examples its strokes had no textures (a 404 for each). The upgrade lanes (r172 and later) remove it too

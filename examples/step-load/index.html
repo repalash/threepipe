@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>STEP Load</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "three": "./../../dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/plugins-extra-importers": "./../../plugins/extra-importers/dist/index.js"
+        }
+    }
+
+    </script>
+    <style id="example-style">
+        html, body, #canvas-container, #mcanvas {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module">
+        import {_testFinish, _testStart, DropzonePlugin, ThreeViewer} from 'threepipe'
+        import {OCCTLoader, OCCTLoadPlugin} from '@threepipe/plugins-extra-importers'
+        import {createExampleCard} from '../examples-utils/example-card.js'
+        import {modelStats} from '../examples-utils/model-stats.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
+
+        // Three parts from NIST's CAD test models (MBE PMI validation, AP203 geometry): a housing, a flange and a plate
+        // whose faces have their own colours. NIST publishes them for use without restrictions (credits in the folder's
+        // README.md)
+        const base = 'https://files.threepipe.org/a/0ebf5528b680f8f1/'
+        const parts = ['nist_ctc_02_asme1_rc.stp', 'nist_ctc_05_asme1_rd.stp', 'nist_ftc_10_asme1_rb.stp']
+
+        const viewer = new ThreeViewer({
+            canvas: document.getElementById('mcanvas'),
+            msaa: true,
+            // drop a STEP, IGES or BREP file on the page (or Open file in the card) to load it in place of these
+            dropzone: {allowedExtensions: ['step', 'stp', 'iges', 'igs', 'brep'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
+            plugins: [OCCTLoadPlugin],
+        })
+
+        // the tessellation: how far the triangles may be from the exact surfaces, as a part of the model's size
+        const details = {Coarse: 0.01, Normal: 0.001, Fine: 0.0002}
+        const state = {detail: 'Normal'}
+
+        async function init() {
+
+            setupStage(viewer, {background: '#dfe3e8'})
+            await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+
+            const loadParts = async() => {
+                OCCTLoader.PARAMS = {linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: details[state.detail]}
+                viewer.scene.disposeSceneModels()
+                const start = performance.now()
+                // OpenCascade (occt-import-js) is downloaded with the first file, then the worker reads the next ones
+                const loaded = await Promise.all(parts.map(file => viewer.load(base + file, {autoCenter: false, autoScale: false})))
+                state.loadMs = Math.round(performance.now() - start)
+                arrange(loaded.filter(Boolean), {size: 1.4, gap: 0.3})
+                viewer.scene.mainCamera.position.set(0.6, 1.6, 3.4) // a little from above, as on a workbench
+                viewer.scene.mainCamera.target.set(0, 0.2, 0)
+                viewer.scene.mainCamera.setDirty()
+                frame(viewer, 1)
+                viewer.setDirty()
+            }
+            await loadParts()
+
+            const stats = modelStats(viewer)
+            createExampleCard(viewer, {
+                description: [
+                    'Loads CAD files, STEP, IGES and BREP, with OCCTLoadPlugin from @threepipe/plugins-extra-importers. OpenCascade, compiled to WebAssembly by occt-import-js, turns the exact surfaces into triangles; the parts keep their names, assembly tree and colours, of whole parts and of single faces.',
+                    'Three parts from NIST\'s CAD test models (National Institute of Standards and Technology, used without restrictions). Detail sets how close the triangles follow the surfaces. Drop your own STEP file on the page.',
+                ],
+                actions: [
+                    {
+                        type: 'dropdown', label: 'Detail', icon: 'grid',
+                        children: Object.keys(details).map(label => ({label, value: label})),
+                        getValue: () => state.detail, setValue: (v) => { state.detail = v; loadParts() },
+                    },
+                    {type: 'button', label: 'Open file…', icon: 'file-code', value: () => viewer.getPlugin(DropzonePlugin)?.promptForFile()},
+                    {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles.toLocaleString()},
+                    {type: 'monitor', label: 'Load time', getValue: () => `${state.loadMs} ms`},
+                ],
+            })
+
+        }
+
+        _testStart()
+        init().finally(_testFinish)
+    </script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+
+</body>
+</html>
