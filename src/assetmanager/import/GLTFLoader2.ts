@@ -37,6 +37,7 @@ import {
 } from '../../core'
 import {ImportAddOptions} from '../AssetManager'
 import {AssetImporter} from '../AssetImporter'
+import type {GLTFMeshOptDecodePlugin} from '../../plugins/import/GLTFMeshOptDecodePlugin'
 
 // todo move somewhere
 const supportedEmbeddedFiles = ['hdr', 'exr', 'webp', 'avif', 'ktx', 'hdrpng', 'svg', 'cube', 'ico', 'bmp', 'gif', 'tiff'] // ktx2, drc handled separately
@@ -314,6 +315,16 @@ export class GLTFLoader2 extends GLTFLoader implements ILoader<GLTF, Object3D|un
         return this
     }
 
+    /**
+     * Waits for {@link GLTFMeshOptDecodePlugin} to load the meshopt decoder (from a CDN, so a file loaded right after
+     * the viewer is created can be parsed before it is there), or loads it now if the plugin was not initialized.
+     */
+    private async _waitMeshoptDecoder(plugin: GLTFMeshOptDecodePlugin | undefined, setMeshoptDecoder: () => boolean) {
+        if (plugin) await plugin.initialize().catch(e => console.error(e))
+        if (!setMeshoptDecoder())
+            console.error('Add GLTFMeshOptDecodePlugin(and initialize it) to viewer to enable EXT_meshopt_compression decode')
+    }
+
     // loads the viewer config and handles loading the draco loader for extension
     gltfViewerParser = (viewer: ThreeViewer): (p: GLTFParser)=>GLTFLoaderPlugin => {
 
@@ -354,14 +365,14 @@ export class GLTFLoader2 extends GLTFLoader implements ILoader<GLTF, Object3D|un
                 drc && this.setDRACOLoader(drc as any) // todo: check class?
             }
             const needsMeshOpt = parser.json?.extensionsUsed?.includes?.('EXT_meshopt_compression')
-            if (needsMeshOpt) {
-                if (window.MeshoptDecoder) { // added by the plugin or by the user
-                    this.setMeshoptDecoder(window.MeshoptDecoder)
-                    parser.options.meshoptDecoder = window.MeshoptDecoder
-                } else {
-                    console.error('Add GLTFMeshOptDecodePlugin(and initialize it) to viewer to enable EXT_meshopt_compression decode')
-                }
+            const setMeshoptDecoder = () => {
+                if (!window.MeshoptDecoder) return false // added by the plugin or by the user
+                this.setMeshoptDecoder(window.MeshoptDecoder)
+                parser.options.meshoptDecoder = window.MeshoptDecoder
+                return true
             }
+            // without the decoder yet, beforeRoot waits for the plugin to load it
+            const waitMeshOpt = needsMeshOpt && !setMeshoptDecoder()
 
             // create ktx2 loader so it can be used with getHandler, we need to do this even when extension is not used since we dont know
             const ktx2 = viewer.assetManager.importer.registerFile(tempPathKtx2)
@@ -380,6 +391,9 @@ export class GLTFLoader2 extends GLTFLoader implements ILoader<GLTF, Object3D|un
 
             return {name: 'GLTF2_HELPER_PLUGIN',
                 beforeRoot: async() => {
+                    // before three.js loads the buffer views, which reads the decoder
+                    if (waitMeshOpt) await this._waitMeshoptDecoder(viewer.getPlugin<GLTFMeshOptDecodePlugin>('GLTFMeshOptDecodePlugin'), setMeshoptDecoder)
+
                     const bundled = parser.json.extras?.[GLTFLoader2.BundledResourcesKey]
                     if (!bundled || bundled.__isLoadedResources) return
 
