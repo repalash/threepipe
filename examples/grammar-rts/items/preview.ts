@@ -5,7 +5,8 @@ import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
 import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
-import type {Item} from './table.js'
+import type {Item, Table} from './table.js'
+import {berry, berryBush, boulder, flag as playerFlag, GROVE, outcrop, townHall, townPart} from './town.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
 // still the cottage scene's is taken from there. Small things are shown larger, and say so.
@@ -28,7 +29,7 @@ export interface Shown {
 
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
-    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 105, at: [27, 15], tilt: 32}, 'camera-view': {far: 37}, 'gablecrown': {far: 105, at: [27, 15], tilt: 32},
+    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 105, at: [27, 15], tilt: 32}, 'game-rules': {far: 96, at: [27, 17], tilt: 34}, 'game-interface': {far: 96, at: [27, 17], tilt: 34}, 'camera-view': {far: 37}, 'gablecrown': {far: 96, at: [27, 17], tilt: 34},
     'pond': {far: 40, at: POND_AT}, 'water': {far: 24, at: POND_AT},
     'sand-soil': {far: 34, at: SAND_AT}, 'sand-grains': {far: 15, at: SAND_AT}, 'sand-grain-shape': {far: 8, at: SAND_AT}, 'sand-grain-colour': {far: 8, at: SAND_AT}, 'soil-border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
     'smooth-edge': {far: 70, at: [-40, 40], tilt: 20}, 'bank-edge': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'step-edge': {far: 24, at: [53, 30], tilt: 28}, 'bare-soil': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'map-shape': {far: 185, at: [0, 0]},
@@ -74,7 +75,27 @@ export const stones = (rows: number, wide: number) => {
 }
 
 /** the ones made here, of the scene's own parts */
-const MADE: Record<string, () => Shown> = {
+const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
+    'town-centre-base': async() => ({object: await townPart('base'), far: 40}),
+    'town-centre-wall': async() => ({object: await townPart('wall'), far: 40}),
+    'town-centre-window': async() => ({object: await townPart('window'), far: 40}),
+    'town-centre-door': async() => ({object: await townPart('door'), far: 40}),
+    'town-centre-roof': async() => ({object: await townPart('roof'), far: 40}),
+    'town-centre-chimney': async() => ({object: await townPart('chimney'), far: 40}),
+    'town-centre-tower': async() => ({object: await townPart('tower'), far: 40}),
+    'town-centre': async t => {
+        const it = await townHall(), own = new Object3D()
+        if (!it.userData.flag) { const f = playerFlag(t); f.position.set(4.6, 0, -8.6); it.userData.flag = f; it.add(f) }
+        own.userData.shares = {it, whole: true}
+        hold(own)
+        return {object: own, far: 62}
+    },
+    'player-flag': t => ({object: playerFlag(t), far: 18}), 'flag-shape': t => ({object: playerFlag(t), far: 18}),
+    'house-slate': async() => { let m: PhysicalMaterial | undefined; (await townHall()).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
+    'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(boulder(1, 1).material as PhysicalMaterial), far: 10}),
+    'berry-shape': () => { const b = berry(0.5); b.position.y = 0.5; return {object: group(b), far: 6} }, 'boulder-shape': () => { const b = boulder(1.8, 2); b.position.y = 0.4; return {object: group(b), far: 9} },
+    'berry-bush': () => ({object: berryBush(LEAF()), far: 10}), 'stone-outcrop': () => ({object: outcrop(), far: 14}),
+    'tree-grove': async t => { const o = new Object3D(), one = (await MADE['small-tree'](t)).object!; GROVE.forEach(([x, z, size, turn], k) => { const c = k ? one.clone() : one; c.position.set(x, 0, z); c.scale.setScalar(size); c.rotation.y = turn; o.add(c) }); return {object: o, far: 40} },
     'leaf-shape': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
     'leaf-sprig': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 60); return {object: larger(m, 4.5, 0.7), far: 8, clear: 0.9, note: 'About five times its size'} },
     'blossom-shape': () => { const t = new Tris(); blossom(t, V(0, 0, 0), V(0.3, 0.6, -0.7).normalize(), 0.06, 0.4); return {object: larger(t.mesh('Blossom', BLOOM()), 6, 0.6, 0.45), far: 8, clear: 1.2, note: 'Six times its size'} },
@@ -110,14 +131,14 @@ export function hold(own: Object3D) {
     own.add(s.it)
 }
 
-export async function preview(i: Item): Promise<Shown> {
+export async function preview(i: Item, t: Table): Promise<Shown> {
     if (FIELD[i.id]) return FIELD[i.id]
     if (i.id === 'sun-light' || i.id === 'sky-light') {
         // the light needs something to fall on
         const ball = new Mesh(new IcosahedronGeometry(0.7, 6).translate(-1, 0.72, 0), single('White', {kind: KIND.plaster, clean: '#f3e6cc'})), post = new Mesh(new CylinderGeometry(0.12, 0.12, 2.4, 20).translate(1, 1.2, 0), PLAIN())
         return {object: group(ball, post), far: 14, note: 'A ball and a post to see it by'}
     }
-    const own = MADE[i.id]?.()
+    const own = await MADE[i.id]?.(t)
     if (own) return own
     const s = i.scene
     if (s?.material) {

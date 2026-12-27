@@ -1,11 +1,14 @@
-import {_testFinish, _testStart, Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
+import {_testFinish, _testStart, Box3, Mesh, type Object3D, type PhysicalMaterial, Ray, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
 import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {Alone, GROUND_PIECE} from './alone.js'
+import {icon} from '../ui/icons.js'
 import {Game} from './game.js'
+import {Interface, type PanelId, PANELS} from './interface.js'
+import {represent} from './represent.js'
 import {LOOK, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
@@ -57,7 +60,8 @@ async function init() {
         if (tick) tick(now / 1000)
         else if (!orbit.on) field.update()
         // (what moves: a new picture each time, its shadows too)
-        if (tick || !orbit.on && game.move(now)) { viewer.renderManager.resetShadows(); viewer.setDirty() }
+        if (tick || !orbit.on && !paperOn && game.move(now)) { if (tick || ++frames % 3 === 0) viewer.renderManager.resetShadows(); viewer.setDirty() }
+        if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw() }
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
@@ -65,16 +69,50 @@ async function init() {
     const OUTDOORS = new Set(['field', 'world', 'camera-view', 'gablecrown'])
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
-    const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself() }) }
+    const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
     const settle = () => { if (late && !orbit.on) { late = false; apply() } }
     let due = false
-    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world') }) }
+    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world') }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
     const alone = new Alone(viewer, field, table)
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
-    let just = !['game', 'field'].includes(q.get('view') ?? ''), inGame = false, naming = true
+    let drawnAt = 0, frames = 0, paperOn = false, inGame = false
+    /** those with no shape to see: a rule is read, a panel is a piece of the page */
+    const onPaper = (i: Item) => i.kind === 'rule' || i.kind === 'panel' || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
+    const face = new Interface(game.play, table, {
+        land: () => {
+            // the land from above: grass, sand, bare, water, lighter where it is higher (as the camera sees it: right is less x)
+            const L = field.land, n = 256, picture = document.createElement('canvas'), g = picture.getContext('2d')!, img = g.createImageData(n, n), S = L.like.size, w = L.water
+            picture.width = picture.height = n
+            const base = (x: number, z: number): number[] => { const h = L.height(x, z), i = Math.min(L.side - 1, Math.max(0, Math.round((x + S / 2) * 4))), j = Math.min(L.side - 1, Math.max(0, Math.round((z + S / 2) * 4))); if (w && h < w.level && Math.hypot(x - w.at[0], z - w.at[1]) < w.side) return [72, 138, 172]; if (L.sand[j * L.side + i] > 0) return [238, 208, 150]; if (L.samples[(j * L.side + i) * 2 + 1] < 0.5) return [150, 112, 80]; return [104, 158, 78] }
+            for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = (0.5 - (a + 0.5) / n) * S, z = (0.5 - (b + 0.5) / n) * S, c = base(x, z), k = Math.max(0.6, Math.min(1.35, 1 + (L.height(x, z) - L.height(x - 1.6, z - 1.6)) * 0.35 + L.height(x, z) * 0.02)); img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], (b * n + a) * 4) }
+            g.putImageData(img, 0, 0)
+            return {picture, size: S}
+        },
+        view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
+        look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) },
+        restart: () => game.begin(),
+        on: rule => game.has(rule), seen: (x, z) => game.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
+    })
+    el('stage').append(face.root)
+    /** what is on show in place of a picture: the steps of a rule, a panel by itself */
+    const paper = () => {
+        const box = el('paper')
+        paperOn = !inGame && onPaper(at)
+        box.hidden = !paperOn
+        document.body.classList.toggle('gaming', inGame)
+        if (inGame) { face.show(PANELS.filter(p => game.has(p))); return }
+        const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? [at.id as PanelId] : at.id === 'game-interface' ? [...PANELS] : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
+        face.show(only, true)
+        if (at.kind === 'rule') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), steps(at)))
+        else if (at.id === 'game-rules') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', 'The rules'), make('ol', '', ...at.made!.map(m => { const i = table.get(m.item), b = make('button', `chip ${stage(i)}`, i.name); b.onclick = () => go(i); return make('li', '', b, ' ' + i.says) }))))
+        else if (at.id === 'icon-shape') { const b = make('div', 'big-icon'); b.innerHTML = icon(table.choice('icon-shape', 'shown')); (b.firstElementChild as SVGElement).style.strokeWidth = String(table.number('icon-shape', 'line')); b.style.color = table.colour('panel-colour', 'ink'); b.style.background = table.colour('panel-colour', 'paper'); box.replaceChildren(b, make('p', '', `In the game: ${table.number('icon-shape', 'size')} px`)) } else box.replaceChildren()
+    }
+    /** a rule's steps, its numbers in them, those being followed marked */
+    const steps = (i: Item) => make('ol', '', ...i.steps!.map((t, k) => { const n = inGame ? game.play.state.people.filter(p => p.why === `${i.id}.${k + 1}`).length : 0, e = make('li', n ? 'now' : '', ...t.split(/(\{\w+\})/).map(u => { const w = /^\{(\w+)\}$/.exec(u)?.[1]; return w ? make('b', '', String(+table.number(i.id, w).toFixed(2))) : u })); if (n) e.append(make('small', '', ` now: ${n}`)); return e }))
+    let just = !['game', 'field'].includes(q.get('view') ?? ''), naming = true
     const sun_ = new Vector3()
     const ssao = viewer.getPlugin(SSAOPlugin)!.pass!, around = ssao.occlusionWorldRadius
     /** the light on an item alone: all of it sharp; a light shows what it does by itself */
@@ -96,17 +134,18 @@ async function init() {
     function itself() {
         if (shown && (just || stage(at) === 'scratch')) hold(shown)
         ring()
-        const has = alone.show(at, shown), scratch = stage(at) === 'scratch', wide = OUTDOORS.has(at.id), was = orbit.on
+        const has = !onPaper(at) && alone.show(at, shown), scratch = stage(at) === 'scratch', wide = OUTDOORS.has(at.id), was = orbit.on
         inGame = !just && !scratch
         const on = has && !inGame, all = inGame || at.id === 'world' || at.id === 'gablecrown'
         for (const b of el('views').children as Iterable<HTMLButtonElement>) {
             const mine = b.dataset.view === 'item'
             b.setAttribute('aria-pressed', String(mine !== inGame))
-            b.disabled = mine ? !has && !wide : scratch
+            b.disabled = mine ? !has && !wide && !onPaper(at) : scratch
             if (!mine) b.title = scratch ? 'In scratch: not in the game' : ''
         }
         orbit.on = on
         controls.on = !on
+        paper()
         gameOnly()
         const o = alone.object
         field.ground.root.visible = !on
@@ -118,7 +157,7 @@ async function init() {
         // what one sees: a made one's own words, else what the picture has to say
         const n = String(Math.round(table.number('map-shape', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('map-shape', 'size'))}
         el('note').textContent = inGame ? where() : at.see && (on || !has) ? at.see.replace(/\{(\w+)\}/g, (_, k) => fill[k]) : noted
-        el('note').hidden = on && o !== shown && !at.see
+        el('note').hidden = on && o !== shown && !at.see || paperOn && !at.see
         // the parts named in the picture: each opens its own item; the one set is marked
         const named = on && naming ? alone.tags : []
         el('names').hidden = !on || !alone.tags.length
@@ -147,6 +186,7 @@ async function init() {
             if (late) { late = false; apply() }
         }
         values()
+        represented()
         seen = at.id
         looked = ''
         viewer.renderManager.resetShadows()
@@ -159,8 +199,20 @@ async function init() {
         const n = el('note'), was = n.textContent, wait = setTimeout(() => { n.textContent = 'Putting the game together…'; n.hidden = false }, 300)
         await game.sync(all, !inGame && at.id === 'world')
         clearTimeout(wait)
-        if (n.textContent === 'Putting the game together…') n.textContent = was
+        if (n.textContent === 'Putting the game together…' || inGame) n.textContent = inGame ? where() : was
     }
+    // ── how it is represented: its class, and its objects as they are at this moment
+    const represented = () => {
+        const box = el('represent'), open = new Set([...box.querySelectorAll('details')].filter(d => d.open).map(d => d.dataset.of)), L = field.land, sunAt = made.sun.position.clone().sub(target).normalize()
+        const r = represent(at, table, {shape: orbit.on ? alone.object ?? undefined : undefined, play: game.play, places: PLACES[at.id] && !WALKERS.includes(at.id) && at.id !== 'pond' && game.has(at.id) ? game.places(at.id) : null, inGame, light: () => ({towards: sunAt.toArray(), strength: made.sun.intensity}), land: () => ({n: L.n, size: L.like.size})})
+        const rows = r.fields.map(([k, v]) => make('div', 'field', make('span', '', k), make('span', '', v))), o = r.objects
+        const cls = make('details', '', make('summary', '', at.kind === 'thing' || at.kind === 'place' ? 'The class' : 'What it holds'), ...rows) as HTMLDetailsElement
+        cls.dataset.of = 'class'
+        cls.open = !box.firstChild || open.has('class')
+        box.replaceChildren(make('h2', '', 'How it is represented'), make('p', '', r.is), ...rows.length ? [cls] : [],
+            ...o ? [make('h3', '', `${o.of} (${o.rows.length})`), make('div', 'table', make('table', '', make('tr', '', ...o.head.map(h => make('th', '', h))), ...o.rows.map(row_ => make('tr', '', ...row_.map(c => make('td', '', c))))))] : [])
+    }
+    setInterval(() => { if (document.hidden || !el('all').hidden) return; if (inGame) { const y = el('panel').scrollTop; represented(); if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)); el('panel').scrollTop = y; if (!game.has('message-panel') && placing === null) { const p = game.play.state, said = p.time - p.saidAt < 6 ? p.said : ''; el('note').textContent = said || where() } } }, 500)
     // ── where a thing stands: seen, moved, turned, added and taken away on its page; kept with the settings tried
     const PLACED = 'items-places'
     game.moved = Object.fromEntries(Object.entries(JSON.parse(await store.get(PLACED).catch(() => null) ?? '{}') as Record<string, Place[]>).filter(([id, p]) => PLACES[id] && Array.isArray(p)))
@@ -195,10 +247,40 @@ async function init() {
             make('div', 'choice', ...ONE.includes(at.id) ? [] : [button(placing === list.length ? 'Tap the ground' : 'Add one', 'Add one', () => { placing = placing === list.length ? null : list.length; toGame(); spotLight(); panel() }, placing === list.length)],
                 ...game.moved[at.id] ? [button('Back to the first places', 'Back to the first places', () => { placing = null; setPlaces(null) })] : []))
     }
+    // ── a tap on the game: whom you mean, or where they should go (the Picking, Sending and Gathering rules)
+    let last = {id: -1, t: 0}
+    const tapped = (cx: number, cy: number) => {
+        const c = canvas.getBoundingClientRect(), play = game.play, s = play.state, v = new Vector3(), dots = (x: number, y: number, z: number): [number, number] => { v.set(x, y, z).project(cam as any); return [(v.x + 1) / 2 * c.width + c.left, (1 - v.y) / 2 * c.height + c.top] }
+        const h = (x: number, z: number) => field.land.height(x, z), near = (x: number, z: number, up: number) => { const [ax, ay] = dots(x, h(x, z), z), [bx, by] = dots(x, h(x, z) + up, z), dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(cx - ax - dx * t, cy - ay - dy * t) }
+        const done = () => { face.draw(); viewer.setDirty() }
+        if (!game.has('picking-rule')) { play.say('A tap does nothing yet: the Picking rule is in scratch.'); done(); return }
+        const reach = table.number('picking-rule', 'reach'), who = s.people.map(p => ({p, d: near(p.x, p.z, p.kind === 'scout' ? 2.5 : 1.7)})).filter(u => u.d < reach).sort((a, b) => a.d - b.d)[0]?.p
+        const ground = field.under((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2)
+        // (something to gather, with villagers picked, before the one who stands beside it)
+        const give = s.sources.filter(o => o.left > 0).map(o => ({o, d: Math.min(near(o.x, o.z, o.what === 'wood' ? 4 : 1), ground && Math.hypot(ground.x - o.x, ground.z - o.z) < o.wide / 2 + 0.5 ? 0 : Infinity)})).filter(u => u.d < Math.max(20, reach * 0.8)).sort((a, b) => a.d - b.d)[0]
+        if (who && !(play.chosen.length && give && give.d < near(who.x, who.z, 1.7))) {
+            const again = last.id === who.id && performance.now() - last.t < 450
+            last = {id: who.id, t: performance.now()}
+            if (again && who.kind === 'villager') play.pick(s.people.filter(p => { const [x, y] = dots(p.x, h(p.x, p.z) + 1, p.z); return p.kind === 'villager' && x > c.left && x < c.right && y > c.top && y < c.bottom }).map(p => p.id))
+            else play.pick([who.id])
+            done()
+            return
+        }
+        if (give && play.chosen.length) { play.gather(give.o.id); done(); return }
+        if (s.town) {
+            // (its walls stand before the ground behind them: the ray against its box)
+            const t = s.town, from = cam.getWorldPosition(new Vector3()), to = new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize(), box = new Box3(new Vector3(t.x - t.wide / 2, 0, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, 11, t.z + t.deep / 2))
+            if (new Ray(from, to).intersectBox(box, new Vector3())) { play.pickTown(); done(); return }
+        }
+        if (ground && play.chosen.length) play.send(ground.x, ground.z)
+        else play.pick([])
+        done()
+    }
     let press = {x: 0, y: 0}
     canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY} })
     canvas.addEventListener('pointerup', e => {
-        if (placing === null || !inGame || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        if (!inGame || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        if (placing === null) { tapped(e.clientX, e.clientY); return }
         const c = canvas.getBoundingClientRect(), p = field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), half = field.land.like.size / 2 - 2
         if (!p || Math.abs(p.x) > half || Math.abs(p.z) > half) return
         const l = game.places(at.id).map(o => [...o] as Place), k = placing, x = +p.x.toFixed(2), z = +p.z.toFixed(2)
@@ -281,7 +363,7 @@ async function init() {
 
     async function show() {
         const me = ++turn
-        const p = await preview(at).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
+        const p = await preview(at, table).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
         if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
         shown = p.object
@@ -313,7 +395,7 @@ async function init() {
         viewer.setDirty()
         inside()
         itself()
-        Object.assign((window as any).__items, {shown: at.id, pictured: !!p.object || !p.note})
+        Object.assign((window as any).__items, {shown: at.id, pictured: !!p.object || !p.note || onPaper(at)})
     }
 
     /** a material's insides, off the one on show: its photos, how it shines */
@@ -387,7 +469,9 @@ async function init() {
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
     /** his marks: those under the id it had before too, until there are newer ones */
     const marks = (i: Item) => ({...i.was ? notes.of('item:' + i.was) : {}, ...notes.of('item:' + i.id)})
-    const stage = (i: Item): Stage => { const s = marks(i).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
+    /** as he marked it; but never further out than its parts */
+    const marked = (i: Item): Stage => { const s = marks(i).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
+    const stage = (i: Item): Stage => { const s = marked(i); return s !== 'scratch' && table.waitsFor(i.id, stage).length ? 'scratch' : s }
     /** its parts in scratch, but for those that go along */
     const waits = (i: Item, along: ReadonlySet<string> = new Set()) => table.waitsFor(i.id, stage).filter(p => !along.has(p.id))
     /** items moved: up only when no part of theirs stays in scratch; what a thing gone back to scratch is in goes back with it */
@@ -413,7 +497,7 @@ async function init() {
         for (const b of el('stages').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.stage === stage(at)))
         const w = waits(at)
         for (const b of el('stages').children) (b as HTMLButtonElement).disabled = !!w.length && (b as HTMLElement).dataset.stage !== 'scratch'
-        el('waits').textContent = said || (w.length ? `Waits for its parts to leave scratch: ${w.map(i => i.name).join(', ')}.` : '')
+        el('waits').textContent = said || (w.length ? `${marked(at) === 'scratch' ? '' : 'You had moved this out; since then it has been taken apart. '}Waits for its parts to leave scratch: ${w.map(i => i.name).join(', ')}.` : '')
         el('waits').hidden = !el('waits').textContent
         said = ''
         el('type').replaceChildren(make('span', 'tag', at.code?.type ?? 'Not made yet'), ...at.code?.object && at.code.object !== at.code.type ? [make('code', '', at.code.object)] : [])
@@ -438,6 +522,8 @@ async function init() {
         const below = (i: Item, out = new Map<string, Item>()): Map<string, Item> => { for (const m of i.made ?? []) if (!out.has(m.item)) { const p = table.get(m.item); out.set(p.id, p); below(p, out) } return out }
         const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
         placesOf()
+        el('steps').replaceChildren(...at.steps ? [make('h2', '', 'Its steps'), steps(at)] : [])
+        represented()
         el('partly').replaceChildren(...parts.length ? [make('details', '', make('summary', '', `Settings of its parts (${parts.length})`), make('p', '', 'A change here changes the part everywhere it is used.'),
             ...parts.map(p => make('section', '', make('h3', '', p.name), ...Object.entries(p.settings!).map(([k, s]) => row(p.id + '.' + k, s)))))] : [])
         // (a few: open; the whole world's: when asked for)
@@ -533,7 +619,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
-    ;(window as any).__items = {viewer, table, field, alone, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {viewer, table, field, alone, game, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

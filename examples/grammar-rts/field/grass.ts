@@ -206,6 +206,8 @@ export class Grass {
         const m = this.material = new PhysicalMaterial({vertexColors: true, side: DoubleSide, roughness: 1})
         m.name = 'Field turf'
         m.userData.disposeOnIdle = false
+        // (a blade is only a place there, drawn as nothing: a phone or a tablet is spared the pass, for a touch less shade)
+        if (matchMedia('(pointer: coarse)').matches) m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
             extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-13', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',

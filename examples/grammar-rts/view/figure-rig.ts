@@ -389,6 +389,9 @@ export function bakeClips(): {clips: Map<string, BakedClip>, rows: number, data:
     return {clips, rows, data}
 }
 
+/** how many frames a clip is */
+export function rowsOf(clip: string): number { const c = CLIPS.find(q => q.name === clip); return c ? Math.round(c.duration * FPS) : 0 }
+
 /** A clip's row at time t (looping or held at the end) */
 export function rowOf(b: BakedClip, t: number): number {
     const f = Math.floor(t * FPS)

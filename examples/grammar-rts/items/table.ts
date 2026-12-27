@@ -2,14 +2,14 @@
 // (materials, shapes) up to the game itself. What is `from` the table is drawn from here: the field (field/) takes its settings
 // from its items. Things that name the same item share it: a change to it shows in all of them.
 
-export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', game: 'The game'} as const
+export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', rule: 'Rules', panel: 'Interface', game: 'The game'} as const
 /** where an item stands; only Palash moves one: made or changed it is scratch, seen it is in the game but not ready, then final */
 export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Final'} as const
 /** what draws it for now */
 export const FROM = {table: 'Built from this table', scene: 'Still drawn by the cottage scene\'s own code', none: 'Not made yet'} as const
 export type Kind = keyof typeof KINDS
 /** the types of what there is in the code */
-export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Animation', 'Data', 'Group', 'Page'] as const
+export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Animation', 'Data', 'Group', 'Panel', 'Page'] as const
 /** what a material is made with */
 export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Painted'} as const
 export type Stage = keyof typeof STAGES
@@ -36,6 +36,8 @@ export interface Item {
     see?: string
     made?: {item: string, count?: number}[]
     settings?: Record<string, Setting>
+    /** a rule's: what is done, step by step (play/play.ts does just that; {…}: a number of its settings) */
+    steps?: string[]
     /** what it is in the code: in words, the class if it is one object, and the file that makes it (from examples/grammar-rts, or an address) */
     code?: {type: typeof TYPES[number], is: string, object?: string, file: string}
     /** where it is in the cottage scene's code, until it is built from here */

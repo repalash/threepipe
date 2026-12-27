@@ -116,6 +116,7 @@ export class SandGrains {
         const m = this.material = new PhysicalMaterial({vertexColors: true, roughness: 0.85})
         m.name = 'Field grains'
         m.userData.disposeOnIdle = false
+        m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
             extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-3', isCompatible: () => true,
             parsVertexSnippet: SHARE + 'attribute vec4 grain; attribute float grainKeep; uniform float grainGather;', parsFragmentSnippet: '',

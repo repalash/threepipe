@@ -8,6 +8,7 @@
    "surface": "photo",
    "photo": "Meadow study (Palash Bansal)",
    "from": "table",
+   "stage": "not-ready",
    "says": "The ground under the grass, seen between the blades and from far off.",
    "settings": {
     "colour": {
@@ -28,8 +29,7 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "field/field.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "bare-soil",
@@ -38,6 +38,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "What shows where nothing grows: a step's face, a worn place.",
    "settings": {
     "colour": {
@@ -49,8 +50,7 @@
     "type": "Colour",
     "is": "One colour, painted by the ground's shader where nothing grows: not an object of its own",
     "file": "field/grass.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "sand-soil",
@@ -59,6 +59,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "The ground under sand: pale and dry, in low ripples.",
    "settings": {
     "colour": {
@@ -87,8 +88,7 @@
     "type": "Colour",
     "is": "A colour and its ripples, painted by the ground's shader on the other side of a border: not an object of its own",
     "file": "field/border.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "grass-colour",
@@ -97,6 +97,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "Two greens in soft patches, and a blue-green where the sun does not reach.",
    "settings": {
     "deep": {
@@ -116,8 +117,7 @@
     "type": "Colour",
     "is": "Three colours, given to the materials of the grass and the ground: not an object of its own",
     "file": "field/field.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "sand-grain-colour",
@@ -156,6 +156,7 @@
    "surface": "pbr",
    "photo": "poly-haven/oak_wood_planks",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The cottage's frame, door posts and window bars.",
    "settings": {
     "colour": {
@@ -166,7 +167,6 @@
    "scene": {
     "material": "oak"
    },
-   "stage": "not-ready",
    "code": {
     "type": "PBR material",
     "is": "A material object, made by ChatGPT's building kit",
@@ -182,6 +182,7 @@
    "surface": "pbr",
    "photo": "poly-haven/white_plaster_02",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The pale walls between the timbers.",
    "settings": {
     "colour": {
@@ -192,7 +193,6 @@
    "scene": {
     "material": "lime"
    },
-   "stage": "not-ready",
    "code": {
     "type": "PBR material",
     "is": "A material object, made by ChatGPT's building kit",
@@ -208,6 +208,7 @@
    "surface": "pbr",
    "photo": "poly-haven/thatch_roof_angled",
    "from": "scene",
+   "stage": "not-ready",
    "says": "Reed in long strokes, in courses down the roof.",
    "settings": {
     "colour": {
@@ -218,7 +219,6 @@
    "scene": {
     "material": "thatch"
    },
-   "stage": "not-ready",
    "code": {
     "type": "PBR material",
     "is": "A material object, made by ChatGPT's building kit",
@@ -233,6 +233,7 @@
    "surface": "pbr",
    "photo": "poly-haven/castle_wall_slates",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The plinth, the steps and the window sills.",
    "settings": {
     "colour": {
@@ -243,7 +244,6 @@
    "scene": {
     "material": "stone"
    },
-   "stage": "not-ready",
    "code": {
     "type": "PBR material",
     "is": "A material object, made by ChatGPT's building kit",
@@ -259,6 +259,7 @@
    "surface": "pbr",
    "photo": "poly-haven/brick_wall_001",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The chimney.",
    "settings": {
     "colour": {
@@ -269,7 +270,6 @@
    "scene": {
     "material": "brick"
    },
-   "stage": "not-ready",
    "code": {
     "type": "PBR material",
     "is": "A material object, made by ChatGPT's building kit",
@@ -284,6 +284,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "Hinges, latches and nails.",
    "settings": {
     "colour": {
@@ -302,11 +303,32 @@
    }
   },
   {
+   "id": "house-slate",
+   "name": "House slate",
+   "kind": "material",
+   "surface": "pbr",
+   "photo": "the building kit: slate, three photos",
+   "from": "scene",
+   "says": "Thin split stones in rows: the town centre's roof.",
+   "settings": {
+    "colour": {
+     "value": "#7d84a0",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "PBR material",
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
    "id": "door-paint",
    "name": "Door paint",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The door.",
    "settings": {
     "colour": {
@@ -330,6 +352,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The window panes: blue with the sky in them, a bright band or two across.",
    "settings": {
     "colour": {
@@ -519,6 +542,46 @@
    }
   },
   {
+   "id": "berry-colour",
+   "name": "Berry colour",
+   "kind": "material",
+   "surface": "painted",
+   "from": "scene",
+   "says": "Ripe berries.",
+   "settings": {
+    "colour": {
+     "value": "#e0364f",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "boulder-stone",
+   "name": "Boulder stone",
+   "kind": "material",
+   "surface": "painted",
+   "from": "scene",
+   "says": "Grey stone with a little violet in it.",
+   "settings": {
+    "colour": {
+     "value": "#aaa4b8",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Painted material",
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "items/town.ts"
+   }
+  },
+  {
    "id": "pot-clay",
    "name": "Pot clay",
    "was": "clay",
@@ -574,6 +637,7 @@
    "surface": "photo",
    "photo": "Meadow study (Palash Bansal)",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The kitchen bed.",
    "settings": {
     "colour": {
@@ -589,8 +653,7 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "looklab/scene.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "bench-paint",
@@ -599,6 +662,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The bench.",
    "settings": {
     "colour": {
@@ -614,8 +678,7 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "looklab/scene.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "cloth-fabric",
@@ -624,6 +687,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "Washing and cloths over the fence: white, coral, yellow.",
    "settings": {
     "colour": {
@@ -639,8 +703,7 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "looklab/scene.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "skin-colour",
@@ -648,6 +711,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "Five colours of skin; each person has one.",
    "settings": {
     "first": {
@@ -683,6 +747,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "Five colours of hair, beard and brows.",
    "settings": {
     "first": {
@@ -718,6 +783,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "Wool with the player's colour mixed in, so that one sees whose people they are.",
    "settings": {
     "player": {
@@ -748,6 +814,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "What men wear on their legs, and women's skirts.",
    "settings": {
     "trousers": {
@@ -809,11 +876,39 @@
    }
   },
   {
+   "id": "panel-colour",
+   "name": "Panel colour",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "The colours of the interface.",
+   "settings": {
+    "paper": {
+     "value": "#fffaf0",
+     "label": "The panels"
+    },
+    "ink": {
+     "value": "#2c3050",
+     "label": "Letters and icons"
+    },
+    "accent": {
+     "value": "#e8663c",
+     "label": "What can be pressed"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "Three colours the page gives to every panel",
+    "file": "items/interface.ts"
+   }
+  },
+  {
    "id": "grass-blade-shape",
    "name": "Grass blade shape",
    "was": "blade",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "One bent triangle, dark at the foot, light at the tip.",
    "settings": {
     "low": {
@@ -853,8 +948,7 @@
     "is": "A triangle: three corners, with its height and lean",
     "object": "BufferGeometry",
     "file": "field/grass.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "sand-grain-shape",
@@ -895,13 +989,13 @@
    "was": "edge-smooth",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "A cell goes over to a lower one in one long soft slope.",
    "code": {
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "bank-edge",
@@ -909,6 +1003,7 @@
    "was": "edge-bank",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "A round way down, grass over it: a river bank, a field's edge.",
    "settings": {
     "width": {
@@ -924,8 +1019,7 @@
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "step-edge",
@@ -933,6 +1027,7 @@
    "was": "edge-step",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "A nearly upright way down, its earth bare: a terrace.",
    "settings": {
     "width": {
@@ -948,8 +1043,7 @@
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "soil-border",
@@ -957,6 +1051,7 @@
    "was": "border",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "Where two ground materials meet: the line where they are half and half.",
    "see": "Grass on one side, sand on the other. The white lines show the cells. Change the cells below, or lay exact shapes over them.",
    "settings": {
@@ -990,8 +1085,7 @@
     "type": "Rule",
     "is": "A rule: how far each spot is from the line, in metres, and what is painted there",
     "file": "field/border.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "leaf-shape",
@@ -1103,6 +1197,7 @@
    "name": "Villager body shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "A man or a woman without hat, tools or load: about twenty simple forms.",
    "settings": {
     "shown": {
@@ -1133,6 +1228,7 @@
    "name": "Villager hat shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "What they wear on their heads.",
    "settings": {
     "shown": {
@@ -1157,6 +1253,7 @@
    "name": "Villager gear shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "What some of them have on: an apron, a satchel, a cloak, a beard.",
    "settings": {
     "shown": {
@@ -1182,6 +1279,7 @@
    "name": "Villager tool shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "What they work with, held in the right hand.",
    "settings": {
     "shown": {
@@ -1210,6 +1308,7 @@
    "name": "Villager load shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "What they carry home on the shoulder.",
    "settings": {
     "shown": {
@@ -1235,6 +1334,7 @@
    "name": "Scout body shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "A rider in a hooded cloak, with a horn and a short spear.",
    "settings": {
     "height": {
@@ -1257,12 +1357,133 @@
    "name": "Horse shape",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "A brown horse, its skin moving with its bones.",
    "code": {
     "type": "Shape",
     "is": "A model from Mesh2Motion (free to use), with bones",
     "object": "InstancedMesh",
     "file": "view/crowd.ts"
+   }
+  },
+  {
+   "id": "berry-shape",
+   "name": "Berry shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "One small ball.",
+   "code": {
+    "type": "Shape",
+    "is": "A ball of eighty corners and more",
+    "object": "IcosahedronGeometry",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "boulder-shape",
+   "name": "Boulder shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "One boulder, its faces broken flat.",
+   "code": {
+    "type": "Shape",
+    "is": "A ball pushed out of shape, flat where it broke",
+    "object": "IcosahedronGeometry",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "flag-shape",
+   "name": "Flag shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "A pole with a ball on top, and a cloth in the wind.",
+   "code": {
+    "type": "Shape",
+    "is": "A pole, a ball, and a cloth bent in waves",
+    "object": "PlaneGeometry",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "panel-shape",
+   "name": "Panel shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "What every panel looks like.",
+   "settings": {
+    "round": {
+     "value": 16,
+     "min": 0,
+     "max": 30,
+     "step": 1,
+     "label": "How round the corners are",
+     "unit": "px"
+    },
+    "text": {
+     "value": 16,
+     "min": 12,
+     "max": 24,
+     "step": 1,
+     "label": "How large the letters are",
+     "unit": "px"
+    },
+    "solid": {
+     "value": 0.94,
+     "min": 0.4,
+     "max": 1,
+     "step": 0.02,
+     "label": "How solid: 1 lets nothing through"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "Numbers the page gives to every panel",
+    "file": "items/interface.ts"
+   }
+  },
+  {
+   "id": "icon-shape",
+   "name": "Icon shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "The small pictures in the interface: lines on a square of 24.",
+   "settings": {
+    "shown": {
+     "value": "folk",
+     "options": [
+      "food",
+      "wood",
+      "stone",
+      "folk",
+      "pathfinder",
+      "hall",
+      "stop",
+      "menu"
+     ],
+     "label": "Shown here"
+    },
+    "line": {
+     "value": 2,
+     "min": 1,
+     "max": 3.5,
+     "step": 0.1,
+     "label": "How thick the lines are",
+     "unit": "px"
+    },
+    "size": {
+     "value": 22,
+     "min": 14,
+     "max": 34,
+     "step": 1,
+     "label": "How large",
+     "unit": "px"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "Lines and curves (SVG), in the colour of the letters",
+    "file": "ui/icons.ts"
    }
   },
   {
@@ -1296,6 +1517,7 @@
    "was": "grass",
    "kind": "part",
    "from": "table",
+   "stage": "not-ready",
    "says": "Blades close together, longer in the lush patches, dark between them. Fewer and wider ones further off.",
    "see": "One square metre of grass: many blades and nothing else. The field repeats this wherever grass grows.",
    "made": [
@@ -1342,8 +1564,7 @@
     "is": "Tiles of blades, one mesh drawn many times",
     "object": "InstancedMesh",
     "file": "field/grass.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "sand-grains",
@@ -1383,6 +1604,203 @@
     "is": "A few squares of grains, drawn again and again where there is sand in sight",
     "object": "InstancedMesh",
     "file": "field/sand.ts"
+   }
+  },
+  {
+   "id": "town-centre-base",
+   "name": "Town centre base",
+   "kind": "part",
+   "from": "scene",
+   "says": "The stone foot the walls stand on.",
+   "see": "The foot of the town centre: a low wall of house stone all round.",
+   "made": [
+    {
+     "item": "house-stone"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "town-centre-wall",
+   "name": "Town centre wall",
+   "kind": "part",
+   "from": "scene",
+   "says": "Two floors of oak frame, the panels between plastered.",
+   "see": "The walls by themselves: house timber, and house plaster between.",
+   "made": [
+    {
+     "item": "house-timber"
+    },
+    {
+     "item": "house-plaster"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "town-centre-window",
+   "name": "Town centre window",
+   "kind": "part",
+   "from": "scene",
+   "says": "A frame, a sill, panes, and shutters on some.",
+   "see": "One of its windows.",
+   "made": [
+    {
+     "item": "house-timber"
+    },
+    {
+     "item": "window-glass"
+    },
+    {
+     "item": "house-stone"
+    },
+    {
+     "item": "door-paint"
+    },
+    {
+     "item": "house-iron"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "town-centre-door",
+   "name": "Town centre door",
+   "kind": "part",
+   "from": "scene",
+   "says": "A boarded door on iron hinges.",
+   "see": "The door: boards in door paint, iron hinges and a latch.",
+   "made": [
+    {
+     "item": "door-paint"
+    },
+    {
+     "item": "house-iron"
+    },
+    {
+     "item": "house-timber"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "town-centre-roof",
+   "name": "Town centre roof",
+   "kind": "part",
+   "from": "scene",
+   "says": "A steep slate roof with boards along its ends.",
+   "see": "The roof by itself: rows of house slate, and the timber under its ends.",
+   "made": [
+    {
+     "item": "house-slate"
+    },
+    {
+     "item": "house-timber"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "town-centre-chimney",
+   "name": "Town centre chimney",
+   "kind": "part",
+   "from": "scene",
+   "says": "Brick, with a stone cap, two pots and iron round it.",
+   "see": "One of its two chimneys.",
+   "made": [
+    {
+     "item": "house-brick"
+    },
+    {
+     "item": "house-stone"
+    },
+    {
+     "item": "house-iron"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "town-centre-tower",
+   "name": "Town centre tower",
+   "kind": "part",
+   "from": "scene",
+   "says": "A small bell tower on the ridge.",
+   "see": "The bell tower: a stone foot, slatted sides, a slate cap.",
+   "made": [
+    {
+     "item": "house-stone"
+    },
+    {
+     "item": "house-timber"
+    },
+    {
+     "item": "house-slate"
+    },
+    {
+     "item": "door-paint"
+    },
+    {
+     "item": "house-iron"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "The hall is one piece from the kit; this part is found by where it is",
+    "object": "Mesh",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "player-flag",
+   "name": "Player flag",
+   "kind": "thing",
+   "from": "table",
+   "says": "Says whose town it is.",
+   "see": "A flag in the player's colour, which it takes from the coat fabric.",
+   "made": [
+    {
+     "item": "flag-shape"
+    },
+    {
+     "item": "coat-fabric"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "items/town.ts"
    }
   },
   {
@@ -1532,6 +1950,116 @@
     "is": "Mesh objects",
     "object": "Mesh",
     "file": "looklab/scene.ts"
+   }
+  },
+  {
+   "id": "town-centre",
+   "name": "Town centre",
+   "kind": "thing",
+   "from": "scene",
+   "says": "The main building: new villagers come from here, and what is gathered goes in.",
+   "see": "The whole town centre, about fourteen metres wide, its flag before the door.",
+   "made": [
+    {
+     "item": "town-centre-base"
+    },
+    {
+     "item": "town-centre-wall"
+    },
+    {
+     "item": "town-centre-window",
+     "count": 51
+    },
+    {
+     "item": "town-centre-door"
+    },
+    {
+     "item": "town-centre-roof"
+    },
+    {
+     "item": "town-centre-chimney",
+     "count": 2
+    },
+    {
+     "item": "town-centre-tower"
+    },
+    {
+     "item": "player-flag"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "Mesh objects, one for each material, from the building kit",
+    "object": "Mesh",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "berry-bush",
+   "name": "Berry bush",
+   "kind": "thing",
+   "from": "scene",
+   "says": "Food that can be picked.",
+   "see": "A round bush with ripe berries all over it.",
+   "made": [
+    {
+     "item": "round-bush"
+    },
+    {
+     "item": "berry-shape"
+    },
+    {
+     "item": "berry-colour"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "tree-grove",
+   "name": "Tree grove",
+   "kind": "thing",
+   "from": "scene",
+   "says": "Nine trees close together: wood for a long time.",
+   "see": "Nine small trees, each a little larger or smaller.",
+   "made": [
+    {
+     "item": "small-tree",
+     "count": 9
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "Copies of the small tree",
+    "object": "Object3D",
+    "file": "items/town.ts"
+   }
+  },
+  {
+   "id": "stone-outcrop",
+   "name": "Stone outcrop",
+   "kind": "thing",
+   "from": "scene",
+   "says": "Boulders to break stone from.",
+   "see": "Seven boulders lying together.",
+   "made": [
+    {
+     "item": "boulder-shape",
+     "count": 7
+    },
+    {
+     "item": "boulder-stone"
+    }
+   ],
+   "code": {
+    "type": "Mesh",
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "items/town.ts"
    }
   },
   {
@@ -1789,7 +2317,7 @@
    "name": "Cottage",
    "kind": "thing",
    "from": "scene",
-   "says": "The main building, for now. Still one piece: its walls, windows, door and roof are to become items of their own.",
+   "says": "A house for a family. Still one piece: its walls, windows, door and roof are to become items of their own.",
    "see": "The whole house, without its garden. The names are its materials: its walls, roof and door are not items yet.",
    "made": [
     {
@@ -1894,6 +2422,7 @@
    "name": "Stand movement",
    "kind": "movement",
    "from": "table",
+   "stage": "not-ready",
    "says": "Breathing, looking about, shifting from leg to leg.",
    "settings": {
     "pace": {
@@ -1915,6 +2444,7 @@
    "name": "Walk movement",
    "kind": "movement",
    "from": "table",
+   "stage": "not-ready",
    "says": "Two steps, again and again.",
    "settings": {
     "pace": {
@@ -1936,6 +2466,7 @@
    "name": "Carry movement",
    "kind": "movement",
    "from": "table",
+   "stage": "not-ready",
    "says": "Walking with a load on the shoulder, one hand up to hold it.",
    "settings": {
     "pace": {
@@ -1957,6 +2488,7 @@
    "name": "Work movement",
    "kind": "movement",
    "from": "table",
+   "stage": "not-ready",
    "says": "What they do at their work, each with its tool.",
    "settings": {
     "shown": {
@@ -1990,6 +2522,7 @@
    "name": "Fall movement",
    "kind": "movement",
    "from": "table",
+   "stage": "not-ready",
    "says": "How one falls, when it comes to that.",
    "settings": {
     "pace": {
@@ -2011,6 +2544,7 @@
    "name": "Horse movement",
    "kind": "movement",
    "from": "table",
+   "stage": "not-ready",
    "says": "How the horse goes; the rider sits with it.",
    "settings": {
     "shown": {
@@ -2045,6 +2579,7 @@
    "was": "sun",
    "kind": "light",
    "from": "table",
+   "stage": "not-ready",
    "says": "Nearly white, over your left shoulder.",
    "settings": {
     "colour": {
@@ -2080,8 +2615,7 @@
     "is": "A light object: parallel rays from one side, with shadows",
     "object": "DirectionalLight2",
     "file": "review/look.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "sky-light",
@@ -2089,6 +2623,7 @@
    "was": "sky",
    "kind": "light",
    "from": "table",
+   "stage": "not-ready",
    "says": "Blue-violet from above, lilac back from the ground: the colour of every shade.",
    "settings": {
     "above": {
@@ -2112,14 +2647,14 @@
     "is": "A light object: one colour from above, one from below, no shadows",
     "object": "HemisphereLight2",
     "file": "review/look.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "ground-cell",
    "name": "Ground cell",
    "kind": "place",
    "from": "table",
+   "stage": "not-ready",
    "says": "A piece of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
    "see": "A cell beside a lower one, with each edge it can have. The last one goes over into sand.",
    "made": [
@@ -2184,8 +2719,7 @@
     "is": "Numbers in a grid: a height, an edge, a cover",
     "object": "Float32Array",
     "file": "field/land.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "pond",
@@ -2274,6 +2808,7 @@
    "name": "Ground",
    "kind": "place",
    "from": "table",
+   "stage": "not-ready",
    "says": "Cells side by side, one smooth surface through all their heights.",
    "see": "A piece of the ground: {shown} × {shown} cells, some set higher or lower, some with sand. The white lines show the cells; the game never does.",
    "made": [
@@ -2286,8 +2821,7 @@
     "is": "Meshes, one for every 32 m, made from the cells",
     "object": "Mesh",
     "file": "field/ground.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "map-shape",
@@ -2295,6 +2829,7 @@
    "was": "land",
    "kind": "place",
    "from": "table",
+   "stage": "not-ready",
    "says": "The heights of this map: gentle waves, a round hill, a terrace of steps, a hollow with a bank; and a round of sand. Flat where the cottage is to stand.",
    "see": "The whole map, {size} m a side, without its grass. Heights are drawn five times as tall as they are, to be seen from here.",
    "made": [
@@ -2356,8 +2891,7 @@
     "type": "Rule",
     "is": "A rule: the height each cell starts with",
     "file": "field/land.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "field",
@@ -2415,6 +2949,7 @@
    "was": "view",
    "kind": "light",
    "from": "table",
+   "stage": "not-ready",
    "says": "A long lens from high up, soft before and behind where you look.",
    "settings": {
     "lens": {
@@ -2446,8 +2981,7 @@
     "is": "The camera, and an effect that blurs what is before and behind",
     "object": "DepthOfFieldPlugin",
     "file": "review/look.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "world",
@@ -2480,6 +3014,7 @@
    "was": "villagers",
    "kind": "thing",
    "from": "table",
+   "stage": "not-ready",
    "says": "One of the people of the town: gathers, carries, builds.",
    "see": "Two villagers walking in place: a man with a load of wood, a woman with a hoe. In the game each looks a little different.",
    "made": [
@@ -2573,6 +3108,7 @@
    "name": "Scout",
    "kind": "thing",
    "from": "table",
+   "stage": "not-ready",
    "says": "A rider who sees far: the first to look at the country round.",
    "see": "The scout on the horse, riding in place.",
    "made": [
@@ -2627,22 +3163,614 @@
    }
   },
   {
+   "id": "starting-stock-rule",
+   "name": "Starting stock rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "What is in the stores when the game begins.",
+   "steps": [
+    "When the game begins, the stores hold {food} food, {wood} wood and {stone} stone."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 1000,
+     "step": 10,
+     "label": "Food"
+    },
+    "wood": {
+     "value": 200,
+     "min": 0,
+     "max": 1000,
+     "step": 10,
+     "label": "Wood"
+    },
+    "stone": {
+     "value": 100,
+     "min": 0,
+     "max": 1000,
+     "step": 10,
+     "label": "Stone"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "Three numbers, copied into the game's state at the start",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "path-rule",
+   "name": "Path rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How one finds a way round what is in it.",
+   "steps": [
+    "The map is laid out in squares of one metre. Those under buildings, trees, boulders and water are closed.",
+    "The shortest way over open squares is looked for.",
+    "Its corners are cut wherever one can walk straight on."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A search over squares (A*), then made straight",
+    "object": "PathGrid",
+    "file": "sim/path.ts"
+   }
+  },
+  {
+   "id": "picking-rule",
+   "name": "Picking rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How you say whom you mean.",
+   "steps": [
+    "Tap a person: that one is picked. A tap within {reach} dots of them is near enough.",
+    "Tap the town centre: it is picked.",
+    "Tap the same villager twice: all villagers in the picture are picked."
+   ],
+   "settings": {
+    "reach": {
+     "value": 34,
+     "min": 10,
+     "max": 80,
+     "step": 2,
+     "label": "How near a tap has to be",
+     "unit": "dots"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "What a tap on the picture does",
+    "file": "items/script.ts"
+   }
+  },
+  {
+   "id": "sending-rule",
+   "name": "Sending rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How those picked go where you say.",
+   "steps": [
+    "Tap the ground: all picked go there, each to a spot of their own, {apart} m from the next.",
+    "There they stay for {stay} seconds, then other rules may tell them something."
+   ],
+   "settings": {
+    "apart": {
+     "value": 1.2,
+     "min": 0.6,
+     "max": 3,
+     "step": 0.1,
+     "label": "How far from one another",
+     "unit": "m"
+    },
+    "stay": {
+     "value": 25,
+     "min": 2,
+     "max": 120,
+     "step": 1,
+     "label": "How long they stay",
+     "unit": "s"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A place for each, and the way there",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "gathering-rule",
+   "name": "Gathering rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How a villager gets wood, food and stone.",
+   "steps": [
+    "Tap a tree, a berry bush or a boulder with villagers picked: they go to it.",
+    "There they work with the right tool. One wood takes {wood} s, one food {food} s, one stone {stone} s. With {carry} in hand they are full.",
+    "A tree has {tree} wood, a bush {bush} food, an outcrop {outcrop} stone. Empty, it is gone.",
+    "Then they look for the nearest other one, no further than {looks} m."
+   ],
+   "settings": {
+    "carry": {
+     "value": 10,
+     "min": 1,
+     "max": 30,
+     "step": 1,
+     "label": "How much one carries"
+    },
+    "wood": {
+     "value": 1.2,
+     "min": 0.2,
+     "max": 5,
+     "step": 0.1,
+     "label": "One wood takes",
+     "unit": "s"
+    },
+    "food": {
+     "value": 1,
+     "min": 0.2,
+     "max": 5,
+     "step": 0.1,
+     "label": "One food takes",
+     "unit": "s"
+    },
+    "stone": {
+     "value": 1.6,
+     "min": 0.2,
+     "max": 6,
+     "step": 0.1,
+     "label": "One stone takes",
+     "unit": "s"
+    },
+    "tree": {
+     "value": 60,
+     "min": 5,
+     "max": 400,
+     "step": 5,
+     "label": "Wood in a tree"
+    },
+    "bush": {
+     "value": 120,
+     "min": 5,
+     "max": 500,
+     "step": 5,
+     "label": "Food in a berry bush"
+    },
+    "outcrop": {
+     "value": 300,
+     "min": 5,
+     "max": 1000,
+     "step": 5,
+     "label": "Stone in an outcrop"
+    },
+    "looks": {
+     "value": 30,
+     "min": 0,
+     "max": 100,
+     "step": 1,
+     "label": "How far they look for the next",
+     "unit": "m"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A job each villager keeps until it is done",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "delivery-rule",
+   "name": "Delivery rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How what is gathered gets into the stores.",
+   "steps": [
+    "With full hands they go to the nearest side of the town centre.",
+    "What they carry is added to the stock.",
+    "They go back for more."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A walk to the town centre and back",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "training-rule",
+   "name": "Training rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How new people come.",
+   "steps": [
+    "Press the button at the town centre: a villager costs {villager} food, a scout {scout}. It is paid at once.",
+    "A villager takes {villagerTime} s, a scout {scoutTime} s. No more than {queue} can wait.",
+    "Then they come out at the door."
+   ],
+   "settings": {
+    "villager": {
+     "value": 50,
+     "min": 0,
+     "max": 300,
+     "step": 5,
+     "label": "A villager costs, in food"
+    },
+    "scout": {
+     "value": 80,
+     "min": 0,
+     "max": 300,
+     "step": 5,
+     "label": "A scout costs, in food"
+    },
+    "villagerTime": {
+     "value": 12,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "A villager takes",
+     "unit": "s"
+    },
+    "scoutTime": {
+     "value": 18,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "A scout takes",
+     "unit": "s"
+    },
+    "queue": {
+     "value": 5,
+     "min": 1,
+     "max": 15,
+     "step": 1,
+     "label": "How many can wait"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A row of those who wait, kept by the town centre",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "housing-rule",
+   "name": "Housing rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How many people there is room for.",
+   "steps": [
+    "There is room for {room} people. With no room left, nobody new can be trained."
+   ],
+   "settings": {
+    "room": {
+     "value": 10,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Room for so many"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "One number, asked before anyone is trained",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "sight-rule",
+   "name": "Sight rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "What you know of the map.",
+   "steps": [
+    "Everyone sees as far as their own page says; the town centre sees {town} m.",
+    "What nobody has seen yet is dark on the map."
+   ],
+   "settings": {
+    "town": {
+     "value": 26,
+     "min": 5,
+     "max": 80,
+     "step": 1,
+     "label": "How far the town centre sees",
+     "unit": "m"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A square of the map is marked once someone has seen it",
+    "file": "items/game.ts"
+   }
+  },
+  {
+   "id": "wandering-rule",
+   "name": "Wandering rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "What villagers do when nobody has told them anything.",
+   "steps": [
+    "They stand for about {stands} seconds.",
+    "Then, {strolls} of the times, they pick a spot before the town centre, within {wide} m, and stroll there.",
+    "The other times they act out some work for a few seconds. It is only for show: nothing is gathered."
+   ],
+   "settings": {
+    "stands": {
+     "value": 3,
+     "min": 0.5,
+     "max": 15,
+     "step": 0.5,
+     "label": "How long they stand, about",
+     "unit": "s"
+    },
+    "strolls": {
+     "value": 0.6,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How often they stroll: a share"
+    },
+    "wide": {
+     "value": 9,
+     "min": 2,
+     "max": 25,
+     "step": 1,
+     "label": "How far they stray",
+     "unit": "m"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A toss each time they have nothing to do",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "patrol-rule",
+   "name": "Patrol rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "What the scout does when nobody has told it anything.",
+   "steps": [
+    "It rides to the next of seven points round the town centre.",
+    "At {rests} of them it rests for three to six seconds."
+   ],
+   "settings": {
+    "rests": {
+     "value": 0.35,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How often it rests: a share"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "Seven points round the town centre, one after another",
+    "file": "play/play.ts"
+   }
+  },
+  {
+   "id": "stock-panel",
+   "name": "Stock panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "What is in the stores, and how many people there are.",
+   "see": "What is in the stores. In the game it stands at the top.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "file": "items/interface.ts"
+   }
+  },
+  {
+   "id": "map-panel",
+   "name": "Map panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "The whole map, small. Tap it to look there.",
+   "see": "The whole map from above: green trees, red berries, grey stone; the people and the town centre in the player's colour.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A canvas drawn anew several times a second",
+    "file": "items/interface.ts"
+   }
+  },
+  {
+   "id": "picked-panel",
+   "name": "Picked panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "Whom you have picked, and what they do.",
+   "see": "Whom you have picked. Here nobody is.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "file": "items/interface.ts"
+   }
+  },
+  {
+   "id": "order-panel",
+   "name": "Order panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "What you can tell those you have picked.",
+   "see": "The buttons for whom you have picked.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "Buttons that ask the rules",
+    "file": "items/interface.ts"
+   }
+  },
+  {
+   "id": "message-panel",
+   "name": "Message panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "What the game has to say to you.",
+   "see": "One line of words, for six seconds.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "file": "items/interface.ts"
+   }
+  },
+  {
+   "id": "menu-panel",
+   "name": "Menu panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "Begin again.",
+   "see": "The button that begins the game again.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A button",
+    "file": "items/interface.ts"
+   }
+  },
+  {
    "id": "game-rules",
    "name": "Game rules",
    "was": "rules",
    "kind": "game",
-   "from": "none",
-   "says": "What can be built, what it costs, how a match is won. In the game as it is (0.2.1), not in this one yet.",
-   "stage": "not-ready"
+   "from": "table",
+   "says": "Everything that happens in the game, and why.",
+   "see": "All the rules. Each has a page of its own, with its steps and its numbers.",
+   "made": [
+    {
+     "item": "starting-stock-rule"
+    },
+    {
+     "item": "path-rule"
+    },
+    {
+     "item": "picking-rule"
+    },
+    {
+     "item": "sending-rule"
+    },
+    {
+     "item": "gathering-rule"
+    },
+    {
+     "item": "delivery-rule"
+    },
+    {
+     "item": "training-rule"
+    },
+    {
+     "item": "housing-rule"
+    },
+    {
+     "item": "sight-rule"
+    },
+    {
+     "item": "wandering-rule"
+    },
+    {
+     "item": "patrol-rule"
+    }
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "The rules, run one after another thirty to sixty times a second",
+    "object": "Play",
+    "file": "play/play.ts"
+   }
   },
   {
    "id": "game-interface",
    "name": "Game interface",
    "was": "interface",
    "kind": "game",
-   "from": "none",
-   "says": "Resources, the small map, buttons. In the game as it is (0.2.1), not in this one yet.",
-   "stage": "not-ready"
+   "from": "table",
+   "says": "All that is over the picture: what you read and what you press.",
+   "see": "All the panels together, as they are over the game.",
+   "made": [
+    {
+     "item": "stock-panel"
+    },
+    {
+     "item": "map-panel"
+    },
+    {
+     "item": "picked-panel"
+    },
+    {
+     "item": "order-panel"
+    },
+    {
+     "item": "message-panel"
+    },
+    {
+     "item": "menu-panel"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "Parts of the page over the picture",
+    "object": "Interface",
+    "file": "items/interface.ts"
+   }
   },
   {
    "id": "gablecrown",
@@ -2650,14 +3778,23 @@
    "was": "game",
    "kind": "game",
    "from": "table",
-   "says": "The game as it starts: the world, one main building, a few villagers, a scout, and the interface.",
+   "says": "The game as it starts: the world, a town centre, a few villagers and a scout, trees, berries and stone to gather, the rules and the interface.",
    "see": "The game so far: what of its starting state has left scratch. The rest comes in as you move it out.",
    "made": [
     {
      "item": "world"
     },
     {
-     "item": "cottage"
+     "item": "town-centre"
+    },
+    {
+     "item": "tree-grove"
+    },
+    {
+     "item": "berry-bush"
+    },
+    {
+     "item": "stone-outcrop"
     },
     {
      "item": "villager"

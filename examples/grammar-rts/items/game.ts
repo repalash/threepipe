@@ -1,11 +1,13 @@
-import {Object3D, type ThreeViewer} from 'threepipe'
+import {BoxGeometry, Mesh, Object3D, type ThreeViewer, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {wholeFence} from '../board/garden.js'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
-import {People, Townsfolk} from '../field/people.js'
-import {OF_GAME, type Place, PLACES, THERE, WALKERS} from './places.js'
+import {Folk, People} from '../field/people.js'
+import {Play, type Source, type What} from '../play/play.js'
+import {OF_GAME, type Place, PLACES, ROUND, THERE, WALKERS, YARD} from './places.js'
 import {hold, preview, stones} from './preview.js'
 import type {Item, Table} from './table.js'
+import {GROVE} from './town.js'
 
 // The game so far: the field, and on it all that has left scratch, each at its place. Nothing here says what is in: the
 // stages do (Palash moves them), and `sync` puts in and takes out by them. The places are the approved cottage scene's
@@ -13,6 +15,7 @@ import type {Item, Table} from './table.js'
 
 /** where a thing stands no grass grows through it: its own shape about 0, 0, and how far that reaches */
 const CLEAR: Record<string, [Outline, number]> = {
+    'town-centre': [box(0, 0, 14.6, 13), 9.9], 'berry-bush': [circle(0, 0, 0.4), 0.6], 'stone-outcrop': [circle(0, 0, 1.3), 1.5],
     'cottage': [box(0, -0.2, 7.9, 6.2), 5.4], 'garden-path': [box(0, 0, 1.2, 4.7), 2.6], 'paved-lane': [box(0, 0, 44, 2.3), 22.2], 'cabbage-bed': [box(0, 0, 3.05, 1.95), 2],
     'water-barrel': [both(circle(0, -0.4, 0.36), circle(0, 0.4, 0.36)), 1], 'wood-pile': [box(0, 0, 1.4, 1.45), 1.2], 'flower-pot': [circle(0, 0, 0.28), 0.5],
 }
@@ -20,6 +23,14 @@ const CLEAR: Record<string, [Outline, number]> = {
 const put = (of: Outline, [x, z, turn = 0]: Place): Outline => { const c = Math.cos(turn), s = Math.sin(turn); return (a, b) => of(c * (a - x) - s * (b - z), s * (a - x) + c * (b - z)) }
 /** what is longer in the game than in its own picture */
 const WHOLE: Record<string, () => Promise<Object3D> | Object3D> = {'garden-fence': wholeFence, 'garden-path': () => stones(10, 1.12), 'paved-lane': () => stones(5, 44)}
+
+/** what one can gather from what stands: how wide it is, and, of a thing of many, where each is */
+const GIVES: Record<string, {what: What, amount: string, wide: number, parts?: [x: number, z: number, size: number, turn: number][]}> = {
+    'small-tree': {what: 'wood', amount: 'tree', wide: 0.9}, 'tree-grove': {what: 'wood', amount: 'tree', wide: 0.9, parts: GROVE}, 'berry-bush': {what: 'food', amount: 'bush', wide: 1.7}, 'stone-outcrop': {what: 'stone', amount: 'outcrop', wide: 3.2},
+}
+const TOWN = {wide: 14.5, deep: 12.9}
+/** a square of the map one has seen or not: so many metres */
+const SQUARE = 2
 
 export class Game {
     readonly root = new Object3D()
@@ -29,12 +40,21 @@ export class Game {
     private _ones = new Map<string, Object3D>()
     private _things = new Map<string, Object3D>()
     private _turn = 0
-    private _folk?: Townsfolk
+    private _folk?: Folk
     private _last = 0
+    readonly play: Play
+    /** what of the map has been seen, by squares */
+    private _seen = new Uint8Array(0)
+    private _look = 0
+    private _start = ''
+    private _rings: Mesh[] = []
+    private _frame?: Object3D
+    private _gone = ''
 
     constructor(private _viewer: ThreeViewer, private _field: Field, private _table: Table, private _stage: (i: Item) => string) {
         this.root.name = 'Game'
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
+        this.play = new Play((item, key) => _table.number(item, key), rule => this.has(rule), {yard: YARD, round: ROUND}, _table.number('map-shape', 'size'))
     }
 
     /** where all of a kind stand now */
@@ -55,16 +75,88 @@ export class Game {
     }
 
     /** where one of them is now (they walk about) */
-    where(id: string): [number, number] | null { return id === 'villager' ? this._folk?.villagerAt ?? null : id === 'scout' ? this._folk?.scoutAt ?? null : null }
+    where(id: string): [number, number] | null { const p = WALKERS.includes(id) ? this.play.state.people.find(q => q.kind === id) : null; return p ? [p.x, p.z] : null }
 
-    /** the people a moment further; whether there are any */
+    /** The game a moment further, and drawn; whether anything moves */
     move(now: number): boolean {
-        const dt = (now - this._last) / 1000
+        const dt = (now - this._last) / 1000, play = this.play, s = play.state, f = this._field
         this._last = now
-        if (!this._folk || !this.root.visible) return false
-        const any = this._folk.any
-        this._folk.update(dt)
-        return any
+        if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return false }
+        play.step(dt)
+        const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
+        this._folk?.draw(play, (x, z) => f.land.height(x, z), look)
+        this._mark()
+        this._sight(dt)
+        // what is gathered up is gone
+        const gone = s.sources.filter(o => o.left <= 0).map(o => o.id).join()
+        if (gone !== this._gone) {
+            this._gone = gone
+            for (const o of s.sources) {
+                const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing
+                if (part) part.visible = o.left > 0
+            }
+            this._close()
+        }
+        return true
+    }
+
+    /** a ring under each of those picked; a frame round the town centre */
+    private _mark() {
+        const chosen = this.play.chosen, s = this.play.state, yellow = () => new UnlitMaterial({color: '#ffd94a'}) as any
+        while (this._rings.length < chosen.length) { const m = new Mesh(new TorusGeometry(0.55, 0.045, 6, 40).rotateX(Math.PI / 2), yellow()); this._rings.push(m); this.root.add(m) }
+        this._rings.forEach((m, k) => {
+            const p = chosen[k]
+            m.visible = !!p
+            if (p) { m.position.set(p.x, this._field.land.height(p.x, p.z) + 0.1, p.z); m.scale.setScalar(p.kind === 'scout' ? 2.2 : 1) }
+        })
+        const t = s.townPicked ? s.town : null
+        if (t && !this._frame) { this._frame = new Object3D(); for (let k = 0; k < 4; k++) this._frame.add(new Mesh(new BoxGeometry(1, 0.05, 1), yellow())); this.root.add(this._frame) }
+        if (this._frame) this._frame.visible = !!t
+        if (t) {
+            const w = t.wide + 1.4, d = t.deep + 1.4
+            this._frame!.position.set(t.x, this._field.land.height(t.x, t.z) + 0.12, t.z)
+            this._frame!.children.forEach((c, k) => { const along = k < 2, side = k % 2 ? 1 : -1; c.scale.set(along ? w + 0.14 : 0.14, 1, along ? 0.14 : d); c.position.set(along ? 0 : side * w / 2, 0, along ? side * d / 2 : 0) })
+        }
+    }
+
+    /** sight-rule: the squares round everyone and the town centre are seen from now on */
+    private _sight(dt: number) {
+        this._look -= dt
+        if (this._look > 0) return
+        this._look = 0.3
+        const size = this._field.land.like.size, n = Math.round(size / SQUARE), s = this.play.state, t = this._table
+        if (this._seen.length !== n * n) this._seen = new Uint8Array(n * n)
+        const see = (x: number, z: number, far: number) => {
+            const c = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + size / 2) / SQUARE)))
+            for (let j = c(z - far); j <= c(z + far); j++) for (let i = c(x - far); i <= c(x + far); i++) if (Math.hypot((i + 0.5) * SQUARE - size / 2 - x, (j + 0.5) * SQUARE - size / 2 - z) < far) this._seen[j * n + i] = 1
+        }
+        for (const p of s.people) see(p.x, p.z, t.number(p.kind, 'sight'))
+        if (s.town) see(s.town.x, s.town.z, t.number('sight-rule', 'town'))
+    }
+    seen(x: number, z: number): boolean { const size = this._field.land.like.size, n = Math.round(size / SQUARE), c = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + size / 2) / SQUARE))); return !!this._seen[c(z) * n + c(x)] }
+
+    /** what one walks round */
+    private _close() {
+        const s = this.play.state, boxes = s.sources.filter(o => o.left > 0).map(o => ({x: o.x, z: o.z, wide: o.wide, deep: o.wide})), w = this._field.land.water
+        if (s.town) boxes.push({x: s.town.x, z: s.town.z, wide: s.town.wide, deep: s.town.deep})
+        const house = this.has('cottage') ? this.places('cottage')[0] : null
+        if (house) boxes.push({x: house[0], z: house[1], wide: 8.2, deep: 6.6})
+        this.play.close(boxes, w ? (x, z) => Math.abs(x - w.at[0]) < w.side / 2 && Math.abs(z - w.at[1]) < w.side / 2 && this._field.land.height(x, z) < w.level + 0.05 : undefined)
+    }
+
+    /** The game from its start: as many as the table says, all there is to gather full */
+    begin() {
+        const sources: Omit<Source, 'id'>[] = [], t = this._table, at = this.has('town-centre') ? this.places('town-centre')[0] : null
+        for (const [item, g] of Object.entries(GIVES)) if (this.has(item)) this.places(item).forEach(([x, z, turn = 0], index) => {
+            for (const [part, [a, b]] of (g.parts ?? [[0, 0, 1, 0]] as typeof GROVE).entries()) sources.push({item, index, part, what: g.what, wide: g.wide, left: t.number('gathering-rule', g.amount), x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b})
+        })
+        // (a town centre turned by a quarter: as wide as it was deep)
+        const turn = at?.[2] ?? 0, across = Math.abs(Math.sin(turn)) > 0.7
+        this.play.restart({villagers: this.has('villager') ? Math.round(t.number('villager', 'count')) : 0, scouts: this.has('scout') ? Math.round(t.number('scout', 'count')) : 0, sources, town: at && {x: at[0], z: at[1], wide: across ? TOWN.deep : TOWN.wide, deep: across ? TOWN.wide : TOWN.deep, turn}})
+        this._gone = '-'
+        this._seen.fill(0)
+        this._look = 0
+        this._close()
     }
 
     /** The field and its things by the stages, as they are now; `all` false: the field by itself, whatever its parts' stages; `world`: without what is the game's own */
@@ -75,16 +167,20 @@ export class Game {
         f.compose({sand: !all || this.has('sand-soil'), pond: all && this.has('pond') && this.places('pond').length ? [this.places('pond')[0][0], this.places('pond')[0][1]] : null})
         for (const [id, o] of this._things) o.visible = inside.includes(id)
         f.clear(inside.flatMap(id => CLEAR[id] ? this.places(id).map(p => ({of: put(CLEAR[id][0], p), about: [p[0], p[1], CLEAR[id][1]] as [number, number, number]})) : []))
-        const villagers = all && !world && this.has('villager'), scouts = all && !world && this.has('scout')
-        if ((villagers || scouts) && !this._folk) {
-            const p = new People(this._viewer)
-            this._folk = new Townsfolk(p, this._table, (x, z) => f.land.height(x, z))
-            this.root.add(p.root)
+        if (all && !world) {
+            if (!this._folk && (this.has('villager') || this.has('scout'))) {
+                const p = new People(this._viewer)
+                this._folk = new Folk(p, this._table)
+                this.root.add(p.root)
+            }
+            // what the game starts with has changed: it begins again
+            const t = this._table, start = JSON.stringify([...Object.keys(GIVES), 'town-centre', 'cottage'].map(id => this.has(id) && this.places(id)).concat([this.has('villager') && t.number('villager', 'count'), this.has('scout') && t.number('scout', 'count'), this.has('starting-stock-rule') && JSON.stringify(t.get('starting-stock-rule').settings), ...['tree', 'bush', 'outcrop'].map(k => t.number('gathering-rule', k)), String(this.has('pond') && this.places('pond'))] as any))
+            if (start !== this._start) { this._start = start; this.begin() }
         }
-        this._folk?.set(villagers, scouts)
+        if (this._folk) this._folk.people.root.visible = all && !world
         for (const id of inside) {
             if (!this._ones.has(id)) {
-                const one = await (WHOLE[id]?.() ?? preview(this._table.get(id)).then(p => p.object))
+                const one = await (WHOLE[id]?.() ?? preview(this._table.get(id), this._table).then(p => p.object))
                 if (!one) continue
                 if (!this._ones.has(id)) {
                     one.traverse(c => { if ((c as any).isMesh) c.castShadow = c.receiveShadow = true })

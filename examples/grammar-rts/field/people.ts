@@ -1,5 +1,6 @@
 import {BufferAttribute, BufferGeometry, Color, DoubleSide, GLTFMeshOptDecodePlugin, type IMaterial, type InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, type ThreeViewer, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
+import type {Play} from '../play/play.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {SkinnedCrowd} from '../view/crowd.js'
@@ -8,7 +9,7 @@ import {FigureCrowds, type FigureLook} from '../view/figures.js'
 import {HORSE} from '../view/units.js'
 
 // The people of the new game, by the table (items/: `villager`, `scout` and all they are made of): what each looks like, and
-// what they do until there are rules: villagers stand, walk about and work near the main building, the scout rides round it.
+// how they are drawn as the rules have them (play/play.ts).
 // The bodies, clothes and movements are the older game's own (view/figure-rig.ts), here taken apart.
 
 /** a step pair of the walk is so many metres */
@@ -103,70 +104,28 @@ export function piece(p: Person, item: number): Mesh {
     return new Mesh(out, plain)
 }
 
-interface Walker {person: Person, x: number, z: number, angle: number, to: [number, number] | null, wait: number, gone: number, work: [string, string] | null, turn: number}
-/** where villagers go about (before the main building), and the scout's round */
-const YARD = {x: 26, z: 8.2, wide: 9, deep: 4}, ROUND: [number, number][] = [[11, 9], [8, 26], [18, 38], [34, 38], [44, 27], [40, 16], [31, 12.5]]
+/** The people of a running game (play/play.ts), drawn as they are now */
+export class Folk {
+    private _looks = new Map<number, Person>()
+    private _last = ''
+    constructor(readonly people: People, private _table: Table) {}
 
-/** Those in the game, moving about */
-export class Townsfolk {
-    private _villagers: Walker[] = []
-    private _scouts: Walker[] = []
-    private _r = random(77)
-    private _t = 0
-
-    constructor(readonly people: People, private _table: Table, private _height: (x: number, z: number) => number) {}
-
-    /** as many as the table says, looking as it says; 0 of those that are still in scratch */
-    set(villagers: boolean, scouts: boolean) {
-        const t = this._table, many = (list: Walker[], n: number, look: (k: number) => Person, place: (k: number) => [number, number]) => {
-            while (list.length > n) list.pop()
-            while (list.length < n) { const [x, z] = place(list.length); list.push({person: look(list.length), x, z, angle: this._r() * 6.28, to: null, wait: 1 + this._r() * 3, gone: 0, work: null, turn: list.length}) }
-            list.forEach((w, k) => { w.person = look(k) })
-        }
-        many(this._villagers, villagers ? Math.round(t.number('villager', 'count')) : 0, k => villager(t, k), () => this._spot())
-        many(this._scouts, scouts ? Math.round(t.number('scout', 'count')) : 0, k => scout(t, k), k => ROUND[k * 2 % ROUND.length])
-    }
-    private _spot(): [number, number] { return [YARD.x + (this._r() - 0.5) * 2 * YARD.wide, YARD.z + (this._r() - 0.5) * 2 * YARD.deep] }
-
-    /** where one of them is now */
-    get villagerAt(): [number, number] | null { const w = this._villagers[0]; return w ? [w.x, w.z] : null }
-    get scoutAt(): [number, number] | null { const w = this._scouts[0]; return w ? [w.x, w.z] : null }
-    get any() { return this._villagers.length + this._scouts.length > 0 }
-
-    update(dt: number) {
-        dt = Math.min(0.1, dt)
-        this._t += dt
-        const t = this._table
-        const go = (w: Walker, speed: number): boolean => {
-            if (!w.to) return false
-            const dx = w.to[0] - w.x, dz = w.to[1] - w.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), by = Math.atan2(Math.sin(want - w.angle), Math.cos(want - w.angle))
-            w.angle += Math.max(-dt * 5, Math.min(dt * 5, by))
-            const s = Math.min(d, speed * dt)
-            if (d > 0.001) { w.x += dx / d * s; w.z += dz / d * s }
-            w.gone += s
-            if (d - s < 0.05) w.to = null
-            return true
-        }
-        const walk = t.number('villager', 'speed'), size = t.number('villager-body-shape', 'height')
-        for (const w of this._villagers) {
-            const going = go(w, walk)
-            if (!going) {
-                w.wait -= dt
-                if (w.wait < 0) {
-                    // stand, or work a while; then somewhere else
-                    if (w.work || this._r() < 0.4) { w.work = null; w.to = this._spot(); w.wait = 1.5 + this._r() * 3 } else { const all = Object.values(WORKS).slice(0, 5); w.work = all[Math.floor(this._r() * all.length)]; w.wait = 4 + this._r() * 5 }
-                }
+    draw(play: Play, height: (x: number, z: number) => number, look: string) {
+        const t = this._table, time = play.state.time, size = t.number('villager-body-shape', 'height'), ride = t.number('scout', 'speed')
+        // (their looks made again when a colour or a share changed)
+        if (look !== this._last) { this._last = look; this._looks.clear() }
+        for (const p of play.state.people) {
+            let l = this._looks.get(p.id)
+            if (!l) this._looks.set(p.id, l = p.kind === 'villager' ? villager(t, p.id) : scout(t, p.id))
+            const y = height(p.x, p.z), going = p.path.length > 0
+            if (p.kind === 'scout') {
+                this.people.horse(l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
+                continue
             }
-            const [clip, tool] = going ? ['walk', ''] : w.work ?? ['idle', '']
-            w.person.mask = w.person.gear | bit(tool ? TOOLS[tool] : 0)
-            const pace = t.number(going ? 'walk-movement' : w.work ? 'work-movement' : 'stand-movement', 'pace')
-            this.people.person(w.person, w.x, this._height(w.x, w.z), w.z, w.angle, clip, going ? w.gone / (STRIDE * size) * pace : (this._t + w.turn * 3.7) * pace, size)
-        }
-        const ride = t.number('scout', 'speed')
-        for (const w of this._scouts) {
-            const going = go(w, ride)
-            if (!going) { w.wait -= dt; if (w.wait < 0) { w.turn++; w.to = ROUND[w.turn % ROUND.length]; w.wait = this._r() < 0.35 ? 3 + this._r() * 3 : 0 } }
-            this.people.horse(w.person, w.x, this._height(w.x, w.z), w.z, w.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', this._t * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
+            const load = p.carrying && going ? bit(LOADS[p.carrying.what]) : 0, work = p.work ? WORKS[p.work] : null
+            l.mask = l.gear | load | bit(work ? TOOLS[work[1]] : 0)
+            const clip = going ? load ? 'carry' : 'walk' : work?.[0] ?? 'idle', pace = t.number(going ? load ? 'carry-movement' : 'walk-movement' : work ? 'work-movement' : 'stand-movement', 'pace')
+            this.people.person(l, p.x, y, p.z, p.angle, clip, going ? p.gone / (STRIDE * size) * pace : (time + p.id * 3.7) * pace, size)
         }
         this.people.flush()
     }

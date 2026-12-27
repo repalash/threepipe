@@ -13,7 +13,7 @@ try { have = new Set(JSON.parse(readFileSync(list, 'utf8'))) } catch { /* the fi
 try {
     const page = await (await browser.newContext({viewport: {width: 480, height: 480}, deviceScaleFactor: 0.5})).newPage()
     page.on('pageerror', e => console.log('error', e.message.slice(0, 200)))
-    await page.goto((process.env.BASE ?? 'http://9231.threepipe.aibox.localhost/') + 'examples/grammar-rts/items/index.html?clean=1&view=field&item=field')
+    await page.goto((process.env.BASE ?? 'http://9231.threepipe.aibox.localhost/') + 'examples/grammar-rts/items/index.html?clean=1&view=item&item=field')
     await page.waitForFunction(() => window.__items?.shown, null, {timeout: 60000, polling: 100})
     const all = await page.evaluate(() => window.__items.ids), ids = process.argv.length > 2 ? process.argv.slice(2) : all
     let bytes = 0

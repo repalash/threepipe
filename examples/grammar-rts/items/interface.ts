@@ -1,0 +1,121 @@
+import type {Person, Play, RuleId, What} from '../play/play.js'
+import {icon} from '../ui/icons.js'
+import type {Table} from './table.js'
+
+// The interface of the game: panels over its picture, each an item. Each shows a part of the state (play/play.ts) and asks the
+// rules for something; none knows more than that. In the game a panel is there once it is out of scratch.
+
+export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'message-panel', 'menu-panel'] as const
+export type PanelId = typeof PANELS[number]
+/** what a panel needs beside the state */
+export interface Around {
+    /** the land from above, once (a canvas), and its size in metres */
+    land(): {picture: HTMLCanvasElement, size: number}
+    /** the corners of what the camera sees, on the ground */
+    view(): [number, number][]
+    /** somewhere else to look */
+    look(x: number, z: number): void
+    restart(): void
+    on(rule: RuleId): boolean
+    seen(x: number, z: number): boolean
+    playerColour(): string
+}
+
+const make = (tag: string, cls = '', ...of: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...of); return e }
+const sign = (name: string) => { const e = make('i', 'g-icon'); e.innerHTML = icon(name); return e }
+const NAMES: Record<What, string> = {food: 'Food', wood: 'Wood', stone: 'Stone'}
+const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', mime: 'Busy with nothing much', gather: 'Gathering'}
+/** what someone does, in words */
+export const doing = (p: Person, play: Play): string => {
+    if (p.doing === 'gather' && p.job && p.job !== 'stay') return `Gathering ${p.job.what}`
+    if (p.doing === 'walk' && p.job && p.job !== 'stay') return p.why.startsWith('delivery-rule.1') ? `Bringing ${p.carrying?.what} home` : `Going to the ${p.job.what}`
+    if (p.doing === 'walk' && p.why === 'patrol-rule.1') return 'On the round'
+    void play
+    return DOES[p.doing]
+}
+
+export class Interface {
+    readonly root = make('div', 'g-panels')
+    private _of = new Map<PanelId, HTMLElement>()
+    private _drawn = ''
+    private _land: ReturnType<Around['land']> | null = null
+
+    constructor(private _play: Play, private _table: Table, private _around: Around) {
+        for (const id of PANELS) { const e = make('div', 'g-panel g-' + id); e.hidden = true; this._of.set(id, e); this.root.append(e) }
+        const map = make('canvas') as HTMLCanvasElement
+        map.width = map.height = 260
+        map.setAttribute('aria-label', 'The map: tap to look there')
+        map.addEventListener('pointerdown', e => { const r = map.getBoundingClientRect(), s = this._land?.size ?? 256; this._around.look((0.5 - (e.clientX - r.left) / r.width) * s, (0.5 - (e.clientY - r.top) / r.height) * s) })
+        this._of.get('map-panel')!.append(map)
+    }
+
+    /** the land has another shape */
+    forget() { this._land = null }
+
+    /** Which panels are seen; `alone`: one by itself, large, in the middle of its page */
+    show(which: PanelId[], alone = false) {
+        for (const [id, e] of this._of) e.hidden = !which.includes(id)
+        this.root.classList.toggle('alone', alone)
+        this._drawn = ''
+        this.look()
+        this.draw()
+    }
+
+    /** the colours, the corners and the size of the letters, as the table says */
+    look() {
+        const t = this._table, s = this.root.style
+        for (const k of ['paper', 'ink', 'accent']) s.setProperty('--' + k, t.colour('panel-colour', k))
+        s.setProperty('--round', t.number('panel-shape', 'round') + 'px')
+        s.setProperty('--text', t.number('panel-shape', 'text') + 'px')
+        s.setProperty('--clear', String(t.number('panel-shape', 'solid')))
+        s.setProperty('--line', t.number('icon-shape', 'line') + 'px')
+        s.setProperty('--icon', t.number('icon-shape', 'size') + 'px')
+        this._drawn = ''
+    }
+
+    draw() {
+        const s = this._play.state, picked = this._play.chosen, room = this._around.on('housing-rule') ? this._table.number('housing-rule', 'room') : null, q = s.town?.queue ?? []
+        this._map()
+        // (only when what they say has changed: a button must not be swapped under a finger)
+        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying]), s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout')])
+        if (now === this._drawn) return
+        this._drawn = now
+        const put = (id: PanelId, ...of: (Node | string)[]) => this._of.get(id)!.replaceChildren(...of)
+        put('stock-panel', ...(['food', 'wood', 'stone'] as What[]).map(w => { const e = make('span', 'g-stock', sign(w), make('b', '', String(s.stock[w]))); e.title = NAMES[w]; return e }), make('span', 'g-stock', sign('pop'), make('b', '', room === null ? String(s.people.length) : `${s.people.length} / ${room}`)))
+        const what: (Node | string)[] = []
+        if (s.townPicked) what.push(make('div', 'g-who', sign('hall'), make('div', '', make('b', '', 'Town centre'), make('small', '', q.length ? `Training: ${q[0].kind}, ${Math.ceil(q[0].left)} s${q.length > 1 ? `, ${q.length - 1} more waiting` : ''}` : 'Nobody in training'))))
+        else if (picked.length === 1) { const p = picked[0]; what.push(make('div', 'g-who', sign(p.kind === 'villager' ? 'folk' : 'pathfinder'), make('div', '', make('b', '', p.kind === 'villager' ? 'Villager' : 'Scout'), make('small', '', doing(p, this._play) + (p.carrying ? `, carrying ${p.carrying.amount} ${p.carrying.what}` : ''))))) } else if (picked.length) {
+            const v = picked.filter(p => p.kind === 'villager').length, c = picked.length - v
+            what.push(make('div', 'g-who', sign('army'), make('div', '', make('b', '', [v ? `${v} villager${v > 1 ? 's' : ''}` : '', c ? `${c} scout${c > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')), make('small', '', [...new Set(picked.map(p => doing(p, this._play)))].slice(0, 2).join(', ')))))
+        } else what.push(make('small', '', 'Tap a villager, the scout or the town centre.'))
+        put('picked-panel', ...what)
+        const button = (name: string, text: string, no: string | null, f: () => void) => { const b = make('button', 'g-button', sign(name), make('span', '', text)) as HTMLButtonElement; b.disabled = !!no; b.title = no ?? text; if (no) b.append(make('small', '', no)); b.onclick = f; return b }
+        const n = (k: string) => this._table.number('training-rule', k)
+        put('order-panel', ...s.townPicked ? [button('folk', `New villager, ${n('villager')} food`, this._play.cannot('villager'), () => { this._play.train('villager'); this.draw() }), button('pathfinder', `New scout, ${n('scout')} food`, this._play.cannot('scout'), () => { this._play.train('scout'); this.draw() })]
+            : picked.length ? [button('stop', 'Stop', null, () => { for (const p of picked) { p.path = []; p.job = 'stay'; p.doing = 'stand'; p.work = null; p.wait = 10 } this.draw() }), button('dismiss', 'Let go', null, () => { this._play.pick([]); this.draw() })]
+                : [button('folk', 'All villagers', s.people.some(p => p.kind === 'villager') ? null : 'There are none', () => { this._play.pick(s.people.filter(p => p.kind === 'villager').map(p => p.id)); this.draw() })])
+        const said = s.time - s.saidAt < 6 ? s.said : ''
+        put('message-panel', said || (this.root.classList.contains('alone') ? 'What the game has to say stands here for six seconds.' : ''))
+        this._of.get('message-panel')!.classList.toggle('empty', !said && !this.root.classList.contains('alone'))
+        put('menu-panel', button('menu', 'Start again', null, () => { this._around.restart(); this.draw() }))
+    }
+
+    private _map() {
+        const e = this._of.get('map-panel')!
+        if (e.hidden) return
+        const c = e.querySelector('canvas')!, g = c.getContext('2d')!, L = this._land ??= this._around.land(), W = c.width, s = this._play.state
+        const at = (x: number, z: number): [number, number] => [(0.5 - x / L.size) * W, (0.5 - z / L.size) * W]
+        g.imageSmoothingEnabled = true
+        g.drawImage(L.picture, 0, 0, W, W)
+        if (this._around.on('sight-rule')) { const n = 52, k = W / n; g.fillStyle = 'rgba(24, 28, 48, .72)'; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!this._around.seen((0.5 - (i + 0.5) / n) * L.size, (0.5 - (j + 0.5) / n) * L.size)) g.fillRect(i * k - 0.3, j * k - 0.3, k + 0.6, k + 0.6) }
+        const dot = (x: number, z: number, r: number, colour: string, square = false) => { const [a, b] = at(x, z); g.fillStyle = colour; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); if (square) g.rect(a - r, b - r, r * 2, r * 2); else g.arc(a, b, r, 0, 7); g.fill(); g.stroke() }
+        const colours: Record<What, string> = {wood: '#2f6b35', food: '#d8364f', stone: '#8d88a0'}
+        g.save()
+        for (const o of s.sources) if (o.left > 0) { const [a, b] = at(o.x, o.z); g.fillStyle = colours[o.what]; g.beginPath(); g.arc(a, b, 2.4, 0, 7); g.fill() }
+        g.restore()
+        if (s.town) dot(s.town.x, s.town.z, 6, this._around.playerColour(), true)
+        for (const p of s.people) dot(p.x, p.z, p.kind === 'scout' ? 4.5 : 3.4, s.picked.includes(p.id) ? '#ffd94a' : this._around.playerColour())
+        const v = this._around.view()
+        if (v.length > 2) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); v.forEach(([x, z], k) => { const [a, b] = at(x, z); if (k) g.lineTo(a, b); else g.moveTo(a, b) }); g.closePath(); g.stroke() }
+    }
+}
