@@ -79,7 +79,7 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canFetch' | 'canTend' | 'canBuy' | 'canEat' | 'canSleep'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -99,6 +99,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     canStock: {name: 'Put on the stand', in: 'skills', one: 'filling stands'},
     canFetch: {name: 'Get an old TV', in: 'skills', one: 'getting old TVs'},
     canTend: {name: 'Open the stand', in: 'skills', one: 'keeping a stand'},
+    canAnswer: {name: 'Answer questions', in: 'skills', one: 'answering questions'},
     canBuy: {name: 'Buy food', in: 'skills', one: 'buying food', inborn: true},
     canEat: {name: 'Eat', in: 'skills', one: 'eating', inborn: true},
     canSleep: {name: 'Sleep', in: 'skills', one: 'sleeping', inborn: true},
@@ -162,16 +163,17 @@ export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 
 /** What you can be told to do */
 export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
 /** When it is so late, when there is only so much of something in you, or when somebody has waited so many hours for what you say */
-export type Trigger = {at: number} | {low: ResourceId, to: number} | {asked: number}
+export type Trigger = {at: number} | {low: What, to: number} | {asked: number}
 /** Something that you do by yourself when something happens, whatever you are doing. You can pause and remove it */
-export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** then you go on with what you were doing */ back?: boolean}
-export type RoutineId = 'night' | 'morning' | 'hungry' | 'tired' | 'answer'
+export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** then you go on with what you were doing */ back?: boolean, /** it is added once you have this skill: the first time you do it yourself */ after?: ResourceId}
+export type RoutineId = 'night' | 'morning' | 'hungry' | 'shopping' | 'tired' | 'answer'
 export const ROUTINES: Table<RoutineId, Routine> = {
     night: {when: {at: 22}, does: 'sleep'},
-    morning: {when: {at: START}, does: 'tend'},
+    morning: {when: {at: START}, does: 'tend', after: 'canTend'},
     hungry: {when: {low: 'fed', to: 0}, does: 'eat', back: true},
+    shopping: {when: {low: 'food', to: 0}, does: 'buy', back: true},
     tired: {when: {low: 'energy', to: 0}, does: 'sleep'},
-    answer: {when: {asked: 2}, does: 'answer'},
+    answer: {when: {asked: 2}, does: 'answer', after: 'canAnswer'},
 }
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────

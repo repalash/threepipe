@@ -82,7 +82,7 @@ const PECKISH = FULL - MEAL / 2
 export function createGame(seed = 1): Game {
     return {
         seed, tick: 0, places: newPlaces(), bench: {lies: {}}, net: {}, sales: [], events: [], visitors: [],
-        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, again: false, opened: false, asleep: false, routines: Object.fromEntries(Object.keys(ROUTINES).map(k => [k, {on: true, was: false}]))},
+        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, again: false, opened: false, asleep: false, routines: {}, known: []},
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
@@ -301,7 +301,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
     },
     // food, from who grows it
     buy: {
-        can: g => amount(g.you.has, 'money') >= priceOf(waresOf(grower(g))),
+        can: g => amount(g.you.has, 'money') >= priceOf(waresOf(grower(g))) && isServing(grower(g)),
         run(g, u) {
             const n = grower(g), what = waresOf(n)
             if (!isAt(g, u, counter(HOMES[n.id]))) return
@@ -380,6 +380,7 @@ export const grower = (g: Game) => g.npcs.find(n => isA(waresOf(n), 'food'))!
 function hear(g: Game, n: Npc, choice: number, chosen = true) {
     const q = questionOf(n)!, good = q.good === choice
     n.heard = {words: q.answers[choice], chosen}
+    gain(g, g.you, 'canAnswer', 1)
     g.events.push(good ? 'good' : 'poor')
     n.answers = undefined
     if (good) n.convinced++
@@ -426,6 +427,16 @@ function isTime(g: Game, u: You, when: Trigger): boolean {
     if ('asked' in when) return isOpen(g) && asking(g).some(n => n.wait >= when.asked * HOUR)
     // nobody gets up for it, or leaves somebody standing at the stand
     return !u.asleep && amount(u.has, when.low) <= when.to && !(isOpen(g) && g.npcs.some(n => ['looks', 'asks', 'thinks', 'pays'].includes(n.doing)))
+}
+/** Those that you can have now: at the start, or from the first time that you did it yourself */
+function addNew(g: Game, u: You) {
+    for (const id of Object.keys(ROUTINES) as RoutineId[]) {
+        const {after} = ROUTINES[id]
+        if (u.known.includes(id) || after && !amount(u.has, after)) continue
+        u.known.push(id)
+        u.routines[id] = {on: true, was: false}
+        if (after) g.events.push('added')
+    }
 }
 /** You do what is due by yourself, once each time it begins: what you want after that comes first */
 function follow(g: Game, u: You) {
@@ -754,6 +765,7 @@ export function step(g: Game, orders: Order[] = []): Game {
         }
     }
     goBack(g, u)
+    addNew(g, u)
     follow(g, u)
     for (const n of g.npcs) {
         if (n.path.length && n.doing !== 'strolls') walk(n, n.doing === 'comes' ? SPEED.comes : SPEED.walk)

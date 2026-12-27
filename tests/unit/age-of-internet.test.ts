@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, asking, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isTired, Job, Make, NPCS, onGrass, onPath, onStand,
+    amount, asking, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isOut, isTired, Job, lifeOf, Make, NPCS, onGrass, onPath, onStand,
     Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, YARD, yours,
 } from '../../examples/_age-of-internet/sim'
 
@@ -8,6 +8,7 @@ import {
 const createGame = (seed?: number, ...routines: RoutineId[]) => {
     const g = newGame(seed)
     g.you.routines = Object.fromEntries(routines.map(k => [k, {on: true, was: false}]))
+    g.you.known = Object.keys(ROUTINES) as RoutineId[]
     return g
 }
 const PRICE = priceOf('computers'), MEALS = packOf('food'), SCRAP = PLACES.heap.room
@@ -88,7 +89,7 @@ describe('Age of Internet: you and a garage', () => {
         expect(n('canTend')).toBe(1)
         // he may have gone out when you get there
         for (let i = 0; i < 2 * DAY && !n('canBuy'); i++) step(g, g.you.job === 'buy' || g.npcs[1].doing !== 'home' ? [] : [{type: 'buy'}])
-        expect(skills()).toEqual(['canBuild', 'canStand', 'canStock', 'canFetch', 'canTend', 'canBuy'])
+        expect(skills()).toEqual(['canBuild', 'canStand', 'canStock', 'canFetch', 'canTend', 'canAnswer', 'canBuy'])
         give(g.you, 'fed', 10)
         run(g, o => !o.you.job, [{type: 'eat'}])
         run(g, o => !o.you.job, [{type: 'sleep'}], 600)
@@ -360,6 +361,11 @@ describe('Age of Internet: you and a garage', () => {
         // not in the middle of the night
         run(g, o => hourOf(o) >= 23, [], 300)
         const had = cash(g.you)
+        expect(step(g, [{type: 'buy'}]).events).toContain('empty')
+        expect([g.you.job, cash(g.you)]).toEqual([undefined, had])
+        // and not when he goes out while you are on the way
+        run(g, o => hourOf(o) >= 12.95 && hourOf(o) < 13 && o.npcs[1].doing === 'home', [], 300)
+        run(g, o => o.npcs[1].doing === 'home' && isOut(lifeOf(o.npcs[1]), hourOf(o) + 0.02), [], 300)
         expect(run(g, o => !o.you.job, [{type: 'buy'}])).toEqual(['away'])
         expect(cash(g.you)).toBe(had)
     })
@@ -733,10 +739,53 @@ describe('Age of Internet: your routines', () => {
         give(g.you, 'energy', 100)
     }
 
-    it('all of them are there at the start, each with a job that you can do', () => {
-        const g = newGame()
-        expect(Object.keys(g.you.routines)).toEqual(Object.keys(ROUTINES))
+    it('some are there at the start; the others come when you have done it yourself for the first time', () => {
+        const g = newGame(), mine = () => Object.keys(g.you.routines)
+        step(g)
+        expect(mine()).toEqual(['night', 'hungry', 'shopping', 'tired'])
         for (const o of Object.values(ROUTINES)) if (o.does !== 'answer') expect(FLOWS[o.does], o.does).toBeTruthy()
+        run(g, o => onGrass(o) === 1, make)
+        run(g, isBuilt, stand)
+        run(g, o => !o.you.job, stock)
+        expect(mine()).not.toContain('morning')
+        const events = run(g, isOpen, tend)
+        step(g)
+        expect([mine().includes('morning'), mine().includes('answer'), [...events, ...g.events].includes('added')]).toEqual([true, false, true])
+        // the first question is up to you
+        while (!someoneAsks(g)) {
+            fine(g)
+            step(g)
+        }
+        step(g, answer(g, false))
+        step(g)
+        expect(mine()).toContain('answer')
+        // removed: it does not come back by itself, however often you answer
+        step(g, [{type: 'routine', id: 'answer', set: 'remove'}])
+        for (let i = 0; i < 3 * DAY; i++) {
+            fine(g)
+            step(g, answer(g, false))
+        }
+        expect(amount(g.you.has, 'canAnswer')).toBeGreaterThan(1)
+        expect([mine().includes('answer'), g.you.known.includes('answer')]).toEqual([false, true])
+    })
+
+    it('with no food left you buy some, when you have the cash and who sells it is there, and go on', () => {
+        const g = opened(1, 'shopping'), omar = g.npcs[1]
+        g.you.has = {...g.you.has, apples: 0}
+        for (let i = 0; i < 20; i++) step(g)
+        expect(g.you.job).toBe('tend')
+        // out for a walk: later
+        run(g, () => omar.doing === 'strolls', [], 300)
+        give(g.you, 'cash', 12)
+        for (let i = 0; i < 20; i++) step(g)
+        expect(g.you.job).toBe('tend')
+        for (let i = 0; i < DAY && g.you.job !== 'buy'; i++) {
+            fine(g)
+            step(g)
+        }
+        expect([g.you.job, g.you.routine]).toEqual(['buy', 'shopping'])
+        run(g, isOpen, [], 60)
+        expect([food(g.you), cash(g.you)]).toEqual([MEALS, 12 - priceOf('apples')])
     })
 
     it('at ten in the evening you stop what you are doing and go to sleep; at seven you open the stand', () => {
@@ -837,37 +886,41 @@ describe('Age of Internet: your routines', () => {
     it('a routine that is paused or removed does nothing, until you turn it on or add it again', () => {
         const g = newGame()
         fine(g)
-        step(g, [{type: 'routine', id: 'night', set: 'pause'}, {type: 'routine', id: 'morning', set: 'remove'}])
-        expect([g.you.routines.night?.on, g.you.routines.morning]).toEqual([false, undefined])
+        step(g)
+        step(g, [{type: 'routine', id: 'night', set: 'pause'}, {type: 'routine', id: 'tired', set: 'remove'}])
+        expect([g.you.routines.night?.on, g.you.routines.tired]).toEqual([false, undefined])
         until(g, 23)
         expect(g.you.job).toBeUndefined()
         // this does not stop what you are doing
         step(g, make)
-        step(g, [{type: 'routine', id: 'night', set: 'on'}, {type: 'routine', id: 'morning', set: 'on'}])
-        expect([g.you.job, g.you.routines.night?.on, g.you.routines.morning?.on]).toEqual(['build', true, true])
+        step(g, [{type: 'routine', id: 'night', set: 'on'}, {type: 'routine', id: 'tired', set: 'on'}])
+        expect([g.you.job, g.you.routines.night?.on, g.you.routines.tired?.on]).toEqual(['build', true, true])
         run(g, o => o.you.job === 'sleep', [], 300)
         expect(hourOf(g)).toBe(22)
     })
 
-    it('with all of them a day goes by itself: with a stand and computers you sell some, eat and sleep, and need no tap', () => {
+    it('with all of them a day goes by itself: with an open stand you sell some, buy food, eat and sleep, and need no tap but for the first answer', () => {
         const sold: number[] = []
         for (let seed = 1; seed <= 6; seed++) {
             const g = newGame(seed)
             for (let i = 0; i < 2; i++) run(g, o => !o.you.job && onGrass(o) === i + 1, make, 300)
             run(g, isBuilt, stand)
             run(g, o => !o.you.job, fillUp)
-            let slept = 0, ate = 0, awake = 0
-            for (let i = 0; i < 6 * DAY; i++) {
-                const {events, you} = step(g)
+            run(g, isOpen, tend)
+            let slept = 0, ate = 0, awake = 0, bought = 0
+            for (let i = 0; i < 8 * DAY; i++) {
+                const {events, you} = step(g, amount(g.you.has, 'canAnswer') ? [] : answer(g))
                 if (events.includes('awake')) slept++
                 if (events.includes('ate')) ate++
-                if (!you.asleep && (hourOf(g) >= 22.5 || hourOf(g) < 7)) awake++
+                if (events.includes('bought')) bought++
+                if (!you.asleep && (hourOf(g) >= 23 || hourOf(g) < 7)) awake++
             }
             sold.push(2 - computers(g))
             expect(slept, `map ${seed}`).toBeGreaterThanOrEqual(6)
-            expect(ate, `map ${seed}`).toBeGreaterThanOrEqual(3)
+            expect(ate, `map ${seed}`).toBeGreaterThanOrEqual(6)
             expect(awake, `map ${seed}`).toBe(0)
-            expect(cash(g.you)).toBe(sold[sold.length - 1] * PRICE)
+            expect(bought, `map ${seed}`).toBeGreaterThan(0)
+            expect(cash(g.you)).toBe(sold[sold.length - 1] * PRICE - bought * priceOf('apples'))
         }
         expect(Math.min(...sold), sold.join()).toBeGreaterThan(0)
     })

@@ -30,6 +30,8 @@ export interface You extends Person {
     busy: boolean
     /** What you do by yourself. `was`: it has begun, and waits until that is over. One that is not here is removed */
     routines: Partial<Record<RoutineId, {on: boolean, was: boolean}>>
+    /** All that you have had so far, also those that you have removed */
+    known: RoutineId[]
     /** The one that you follow now, and the one that could not be done at its time */
     routine?: RoutineId
     skipped?: RoutineId
@@ -106,7 +108,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'stopped' | 'routine' | 'skipped' | 'left' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'stopped' | 'routine' | 'skipped' | 'added' | 'left' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -114,7 +116,10 @@ export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | '
 /** When a routine begins, in words */
 export function whenOf({when}: Routine): string {
     if ('at' in when) return `At ${when.at}:00`
-    if ('low' in when) return `When ${(trait(when.low, 'level') ?? RESOURCES[when.low].name).toLowerCase()} is ${when.to}`
+    if ('low' in when) {
+        const level = trait(when.low, 'level'), name = (level ?? rowFor({...TYPES, ...RESOURCES}, when.low)!.name).toLowerCase()
+        return level ? `When ${name} is ${when.to}` : when.to ? `When you have ${when.to} ${name} left` : `When you have no ${name} left`
+    }
     return `When somebody has waited ${when.asked} hours for an answer`
 }
 export const clock = (g: Game) => g.tick + START * HOUR

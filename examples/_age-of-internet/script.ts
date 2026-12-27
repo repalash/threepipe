@@ -310,6 +310,11 @@ async function init() {
         note = text
         noteUntil = performance.now() + 5000
     }
+    /** Who sells food is not there */
+    const away = () => {
+        const n = grower(game), {wakes, out, sleeps} = lifeOf(n)
+        return `${n.name} is not there now. Try between ${hours(wakes)} and ${hours(sleeps)}, but not from ${hours(out[0][0])} to ${hours(out[0][1])}.`
+    }
     /** For each: can it be done now, why not, and doing it */
     const SKILLS: [ResourceId, () => boolean, () => string, () => void][] = [
         ['canEat', () => can(game, {type: 'eat'}), () => foodOf(game.you) ? 'You are full.' : `You have no food left. ${grower(game).name} sells some.`, () => queue.push({type: 'eat'})],
@@ -323,7 +328,7 @@ async function init() {
         }],
         ['canTend', () => can(game, {type: 'tend'}), () => isBuilt(game) ? 'There is nothing on your stand. Put a computer on it first.' : 'You need a stand for that.', tend],
         ['canFetch', () => canMove(game, 'fetch'), () => scrapOf(game) ? 'There is no room for more old TVs in your garage.' : 'There are no old TVs left on the heap.', () => fetch()],
-        ['canBuy', () => can(game, {type: 'buy'}), () => 'You have no cash for food.', () => queue.push({type: 'buy'})],
+        ['canBuy', () => can(game, {type: 'buy'}), () => cashOf(game.you) < priceOf(waresOf(grower(game))) ? 'You have no cash for food.' : away(), () => queue.push({type: 'buy'})],
     ]
     /** Which job of yours a skill is */
     const jobOf: Partial<Record<ResourceId, Job>> = {canEat: 'eat', canSleep: 'sleep', canBuild: 'build', canStand: 'stand', canStock: 'stock', canFetch: 'fetch', canTend: 'tend', canBuy: 'buy'}
@@ -410,7 +415,7 @@ async function init() {
     /** What begins it and what you do then, as pictures and in words */
     const routineOf = (id: RoutineId) => {
         const o = ROUTINES[id], {when, does} = o, skill = SKILLS.find(([k]) => jobOf[k] === does)?.[0]
-        const [sign, short] = 'at' in when ? ['clock', `${when.at}:00`] as const : 'low' in when ? [when.low, String(when.to)] as const : ['question', `${when.asked} h`] as const
+        const [sign, short] = 'at' in when ? ['clock', `${when.at}:00`] as const : 'low' in when ? [things(when.low)[0], String(when.to)] as const : ['question', `${when.asked} h`] as const
         return {short: `${icon(sign)}<span>${short}</span>→${icon(skill ?? 'say')}`, when: whenOf(o), does: skill ? RESOURCES[skill].name : 'Say any answer', back: o.back ? ', then go on with what you were doing' : ''}
     }
     auto.onclick = () => {
@@ -427,7 +432,7 @@ async function init() {
         const mine = game.you.routines, key = JSON.stringify([ids.map(k => mine[k]?.on), game.you.routine])
         if (key === shownRoutines) return
         shownRoutines = key
-        const state = (k: RoutineId) => !mine[k]!.on ? 'paused' : game.you.routine === k ? 'now' : '', own_ = ids.filter(k => mine[k]), gone = ids.filter(k => !mine[k])
+        const state = (k: RoutineId) => !mine[k]!.on ? 'paused' : game.you.routine === k ? 'now' : '', own_ = ids.filter(k => mine[k]), gone = game.you.known.filter(k => !mine[k])
         auto.innerHTML = `<b>Routines</b>${own_.map(k => `<i class="${state(k)}">${routineOf(k).short}</i>`).join('')}<small>${own_.filter(k => mine[k]!.on).length} on</small>`
         const row = (k: RoutineId, buttons: string) => `<li class="${mine[k] ? state(k) : ''}"><i>${routineOf(k).short}</i><p><b>${routineOf(k).when}</b>${routineOf(k).does}${routineOf(k).back}</p><div>${buttons}</div></li>`
         const does = (k: RoutineId, set: string, text: string) => `<button type="button" data-id="${k}" data-set="${set}" aria-label="${text}: ${routineOf(k).when}, ${routineOf(k).does.toLowerCase()}">${text}</button>`
@@ -606,6 +611,9 @@ async function init() {
         else if (e === 'skipped') {
             const o = ROUTINES[game.you.skipped!], skill = SKILLS.find(([id]) => jobOf[id] === o.does)
             if (skill) say(`Your routine ${whenOf(o).toLowerCase()} was to ${RESOURCES[skill[0]].name.toLowerCase()}. ${skill[2]()}`)
+        } else if (e === 'added') {
+            const k = game.you.known[game.you.known.length - 1], {when, does} = routineOf(k)
+            say(`New routine: ${when.toLowerCase()}, ${does.toLowerCase()}. You can pause or remove it.`)
         } else if (e === 'stopped') {
             // why it did not go on: too tired, or what the picture says
             const skill = SKILLS.find(([id]) => jobOf[id] === shownJob)
@@ -619,9 +627,7 @@ async function init() {
         else if (e === 'trade') sound.play('sale', 0.3)
         else if (e === 'bought') sound.play('sale')
         else if (e === 'away') {
-            const seller = grower(game), {wakes, out, sleeps} = lifeOf(seller)
-            note = `${seller.name} is not there now. Try between ${hours(wakes)} and ${hours(sleeps)}, but not from ${hours(out[0][0])} to ${hours(out[0][1])}.`
-            noteUntil = performance.now() + 6000
+            say(away())
         } else if (e === 'awake') sound.play('hire')
         else if (!['empty', 'ate', 'visitor', 'left'].includes(e)) sound.play('click')
     }

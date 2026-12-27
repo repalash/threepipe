@@ -142,7 +142,7 @@ describe('Age of Internet: adding to the tables', () => {
             d.PEOPLE.main.owns.rest = 100
         }), g = sim.createGame(1), you = g.you
         // nothing by yourself
-        you.routines = {}
+        you.known = Object.keys(sim.ROUTINES)
         expect([you.has.rest, sim.workSpeed(you)]).toEqual([100, 1])
         minutes(sim, g, 9)
         expect([sim.amount(you.has, 'rest'), sim.fedOf(you), sim.workSpeed(you)]).toEqual([0, 0, 0.25 * 0.5])
