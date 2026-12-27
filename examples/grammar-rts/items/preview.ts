@@ -1,4 +1,4 @@
-import {Box3, Color, CylinderGeometry, DoubleSide, type IMaterial, IcosahedronGeometry, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
+import {Box3, CylinderGeometry, DoubleSide, type IMaterial, IcosahedronGeometry, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
 import {cottage, GARDEN, gardenPiece, sceneMaterial} from '../board/garden.js'
 import {swatch} from '../board/parts.js'
 import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
@@ -6,8 +6,6 @@ import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item} from './table.js'
-import {bit, ITEM} from '../view/figure-rig.js'
-import {FigureCrowds} from '../view/figures.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
 // still the cottage scene's is taken from there. Small things are shown larger, and say so.
@@ -75,11 +73,6 @@ export const stones = (rows: number, wide: number) => {
     return t.mesh('Flagstones', STONE())
 }
 
-/** the scene's people (looklab/scene.ts), in a row */
-const FOLK: ['folkMan' | 'folkWoman', string, number, string, string][] = [
-    ['folkWoman', 'idle', bit(ITEM.bonnet) + bit(ITEM.basket), '#f7c62f', '#fbf3ea'], ['folkMan', 'gather', bit(ITEM.felt), '#5d7fd0', '#f4e8dc'],
-    ['folkMan', 'hoe', bit(ITEM.cap) + bit(ITEM.hoe), '#f28468', '#efe6e4'], ['folkWoman', 'walk', bit(ITEM.bonnet), '#f58f78', '#fdf6ee'],
-]
 /** the ones made here, of the scene's own parts */
 const MADE: Record<string, () => Shown> = {
     'leaf-shape': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
@@ -102,15 +95,6 @@ const MADE: Record<string, () => Shown> = {
         g.add(new Mesh(new PlaneGeometry(9, 4.6).rotateX(-Math.PI / 2).translate(0, 0.05, 0), water))
         for (let x = -4.1; x < 4.3; x += 0.75 + r() * 0.5) { const k = 0.2 + r() * 0.3, s = new IcosahedronGeometry(1, 3), p = s.attributes.position; for (let q = 0; q < p.count; q++) { const w = 0.86 + 0.16 * Math.sin(p.getX(q) * 2.7 + x) * Math.cos(p.getZ(q) * 3.1 + x * 2); p.setXYZ(q, p.getX(q) * w, p.getY(q) * w, p.getZ(q) * w) } s.computeVertexNormals(); g.add(new Mesh(s.scale(k * 1.2, k * 0.7, k).translate(x, k * 0.25, 2.15 + r() * 0.2), river())) }
         return {object: g, far: 22, clear: 4.4}
-    },
-    'villagers': () => {
-        const crowd = new FigureCrowds(x => dressMaterial(x as unknown as IMaterial, {kind: KIND.figure}), 8)
-        FOLK.forEach(([kind, clip, mask, coat, linen], k) => crowd.push(kind, new Matrix4().makeRotationY(Math.PI + 0.5).setPosition(1.65 - k * 1.1, 0, 0), crowd.row(clip, 0.35), {mask, coat: new Color(coat), skin: new Color('#c98f6b'), hair: new Color('#5a3a26'), cloth: new Color(linen)}))
-        crowd.flush()
-        // (their meshes reach as far as any of their movements)
-        const people = group(...crowd.meshes)
-        people.userData.seen = new Box3(V(-2.3, 0, -0.7), V(2.3, 1.8, 0.7))
-        return {object: people, far: 14, clear: 2.6}
     },
     'garden-path': () => ({object: stones(8, 1.12), far: 14, clear: 1.9}),
     'paved-lane': () => ({object: stones(5, 7), far: 22, clear: 3.6}),

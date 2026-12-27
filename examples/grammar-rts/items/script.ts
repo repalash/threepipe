@@ -1,4 +1,4 @@
-import {_testFinish, _testStart, type Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3} from 'threepipe'
+import {_testFinish, _testStart, Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
@@ -53,7 +53,11 @@ async function init() {
             if (orbit.on) itemLight()
             else if (inGame) { if (!game.has('sun-light')) made.sun.intensity = 0; if (!game.has('sky-light')) made.sky.intensity = 0 }
         }
-        if (!orbit.on) field.update()
+        const now = performance.now(), tick = orbit.on ? alone.object?.userData.tick as ((t: number) => void) | undefined : undefined
+        if (tick) tick(now / 1000)
+        else if (!orbit.on) field.update()
+        // (what moves: a new picture each time, its shadows too)
+        if (tick || !orbit.on && game.move(now)) { viewer.renderManager.resetShadows(); viewer.setDirty() }
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
@@ -91,6 +95,7 @@ async function init() {
     /** the item by itself in the big view, if that is asked for and there is anything to see; made again when a setting changes */
     function itself() {
         if (shown && (just || stage(at) === 'scratch')) hold(shown)
+        ring()
         const has = alone.show(at, shown), scratch = stage(at) === 'scratch', wide = OUTDOORS.has(at.id), was = orbit.on
         inGame = !just && !scratch
         const on = has && !inGame, all = inGame || at.id === 'world' || at.id === 'gablecrown'
@@ -102,6 +107,7 @@ async function init() {
         }
         orbit.on = on
         controls.on = !on
+        gameOnly()
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
@@ -154,6 +160,18 @@ async function init() {
         clearTimeout(wait)
         if (n.textContent === 'Putting the game together…') n.textContent = was
     }
+    /** how far the villager or the scout on show sees: a ring round them, in the game */
+    let sees: Mesh | null = null
+    const ring = () => {
+        sees?.removeFromParent()
+        sees = null
+        if (just || stage(at) === 'scratch' || !['villager', 'scout'].includes(at.id)) return
+        const far = table.number(at.id, 'sight')
+        sees = new Mesh(new TorusGeometry(far, 0.06, 6, 160).rotateX(Math.PI / 2), new UnlitMaterial({color: '#fff4c2'}) as any)
+        viewer.scene.addObject(sees as any, {addToRoot: true})
+    }
+    // (and the camera goes with the one on show, until it is moved by hand)
+    viewer.addEventListener('preFrame', () => { const w = inGame ? game.where(at.id) : null; if (w && !controls.touched) controls.flyTo({x: w[0], z: w[1]}, true); if (sees) { sees.visible = !!w; if (w) sees.position.set(w[0], field.land.height(w[0], w[1]) + 0.25, w[1]) } })
     /** in the game: what there is to say of the item there */
     const where = () => {
         const s = game.seenIn(at.id)
@@ -167,9 +185,9 @@ async function init() {
         if (!orbit.on) return
         // each over its place, a line to it; moved up or down where two would lie on each other
         const w = canvas.clientWidth, h = canvas.clientHeight, laid: {x: number, y: number, w: number}[] = []
-        const all = [...el('tags').children].map((b, k) => { spotOf.copy(alone.tags[k].at).project(cam as any); return {b: b as HTMLElement, line: el('lines').children[k], px: (spotOf.x + 1) / 2 * w, py: (1 - spotOf.y) / 2 * h, wide: (b as HTMLElement).offsetWidth} })
+        const all = [...el('tags').children].map((b, k) => { spotOf.copy(alone.tags[k].at).project(cam as any); return {b: b as HTMLElement, line: el('lines').children[k], px: (spotOf.x + 1) / 2 * w, py: (1 - spotOf.y) / 2 * h, wide: (b as HTMLElement).offsetWidth, side: alone.tags[k].side ?? 0} })
         for (const t of all.sort((a, b) => a.py - b.py)) {
-            const x = Math.min(w - t.wide / 2 - 8, Math.max(t.wide / 2 + 8, t.px))
+            const x = Math.min(w - t.wide / 2 - 8, Math.max(t.wide / 2 + 8, t.px + t.side * (t.wide / 2 + w * 0.09)))
             // (the nearest free place, up or down, between the buttons and the words below)
             const low = h - el('note').offsetHeight - 24, first = Math.min(low, Math.max(88, t.py - 16)), free = (v: number) => v >= 88 && v <= low && !laid.some(o => Math.abs(o.x - x) < (o.w + t.wide) / 2 + 4 && Math.abs(o.y - v) < TAG + 3)
             let y = first
@@ -184,7 +202,7 @@ async function init() {
         }
     })
     let seen = '', noted = '', fresh = false, place = () => { /* the camera to where the item is in the game */ }
-    const look = (item: boolean) => { just = item; fresh = true; itself() }
+    const look = (item: boolean) => { just = item; fresh = true; itself(); tell() }
     el('names').onclick = () => { naming = !naming; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
     let at = table.find(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
@@ -195,16 +213,20 @@ async function init() {
         el('all').hidden = true
         panel()
         void show()
+        tell()
     }
+    /** the one address that is always the newest (tools/now) keeps what is on show */
+    const tell = () => { if (parent !== window) parent.postMessage({gablecrown: new URLSearchParams({...Object.fromEntries(q), item: at.id, view: just ? 'item' : 'game'}).toString()}, '*') }
     addEventListener('popstate', e => { const i = table.find(e.state?.item ?? ''); if (i) go(i, false) })
 
     /** from where a place in the field is looked at */
+    const isPerson = () => ['villager', 'scout'].includes(at.id)
     const eye = (p: Shown, further = 1) => ({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * further, yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'grass-blade-shape' ? 24 : table.number('camera-view', 'tilt'))) * Math.PI / 180})
     /** what is looked at from close by (the setting whose Show was pressed), and the view to go back to */
     let from: {key: string, view: typeof controls.goal} | null = null
     const near = () => { for (const b of document.querySelectorAll<HTMLElement>('.row .show')) { const on = b.dataset.key === from?.key; b.textContent = on ? 'Back' : 'Show'; b.setAttribute('aria-pressed', String(on)) } }
     const goNear = (key: string) => {
-        if (from?.key === key) { controls.flyTo(from.view); from = null } else { from = {key, view: from?.view ?? {...controls.goal}}; controls.flyTo(eye(spot(key)!)) }
+        if (from?.key === key) { controls.flyTo(from.view); from = null } else { from = {key, view: from?.view ?? {...controls.goal}}; controls.flyTo(key.endsWith('.sight') ? {dist: Math.min(190, table.number(at.id, 'sight') * 7.5)} : eye(spot(key)!)) }
         near()
     }
 
@@ -231,8 +253,9 @@ async function init() {
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
         place = () => {
+            controls.touched = false
             // (a thing at its place in the game; a part where the thing made of it is)
-            const s = game.seenIn(at.id), there = s ? PLACES[s] : undefined
+            const s = game.seenIn(at.id), now = s ? game.where(s) : null, there = now ? [now] : s ? PLACES[s] : undefined
             controls.flyTo(there && s ? eye({...p, at: LOOK[s] ?? [there[0][0], there[0][1]], far: Math.max(p.far, s === at.id ? 0 : 16)}, shown ? tall : 1) : eye(p, shown ? tall : 1), true)
         }
         from = null
@@ -371,13 +394,15 @@ async function init() {
     }
     /** in a big place a setting may be out of the picture: a button that goes there */
     function showing(key: string, name: string): HTMLElement[] {
-        if (!['field', 'world', 'gablecrown'].includes(at.id) || !spot(key)) return []
+        if (key.endsWith('.sight') ? !isPerson() || stage(at) === 'scratch' : !['field', 'world', 'gablecrown'].includes(at.id) || !spot(key)) return []
         const b = make('button', 'show', from?.key === key ? 'Back' : 'Show')
         b.dataset.key = key
         b.setAttribute('aria-label', `Show where ${name} is seen`)
         b.onclick = () => goNear(key)
         return [b]
     }
+    /** what is seen in the game only is off in the item's own picture */
+    const gameOnly = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('.show[data-key$=".sight"]')) b.disabled = !inGame; for (const i of document.querySelectorAll<HTMLInputElement>('input[data-in=game]')) i.disabled = !inGame }
     /** a setting that does nothing while another is 0: off for as long */
     const idle = (of: Iterable<HTMLInputElement> = document.querySelectorAll<HTMLInputElement>('input[data-with]')) => { for (const i of of) { const [item, k] = i.dataset.with!.split('.'); i.disabled = table.number(item, k) === 0 } }
     function row(key: string, s: Setting) {
@@ -399,11 +424,12 @@ async function init() {
         input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
         input.onchange = settle
         if ('with' in s && s.with) { input.dataset.with = key.split('.')[0] + '.' + s.with; idle([input]) }
+        if (s.in === 'game') { input.dataset.in = 'game'; input.disabled = !inGame }
         back.title = 'Back to the table\'s'
         back.setAttribute('aria-label', 'Back to the table\'s value')
         back.onclick = () => { change(was); input.value = String(was); settle() }
         say()
-        const label = make('label', '', s.label)
+        const label = make('label', '', s.label, ...s.in === 'game' ? [make('small', '', ' (seen in the game)')] : [])
         label.setAttribute('for', input.id)
         return make('div', 'row', label, out, back, ...showing(key, s.label), input)
     }

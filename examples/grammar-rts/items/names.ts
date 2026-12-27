@@ -39,7 +39,6 @@ export const NAMES: Record<string, Named[]> = {
     'ground': [],
     'map-shape': [m('map-shape.hill', -46, 0, 52), m('map-shape.terrace', 78, 0, 44), m('map-shape.hollow', -6, 0, -46), m('map-shape.sand', 2, 0, 6), m('ground', 60, 0, -90)],
     'stream': [m('water', 0.6, 0.05, -0.4), n('river-stone-shape', 0.8, 1, 1, /River/), n('river-stone', 0.2, 1, 1, /River/)],
-    'villagers': [n('cloth-fabric', 0.6, 0.5, 0.2)],
 }
 
 const v = new Vector3(), mat4 = new Matrix4(), one = new Box3()

@@ -16,11 +16,11 @@ describe('the table', () => {
         expect(t.level('gablecrown')).toBeGreaterThan(t.level('world'))
         expect(t.usedIn('grass-blades').map(i => i.id)).toContain('field')
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['gablecrown', 'grass-tuft', 'paved-lane', 'pond', 'small-tree', 'stream'])
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['cottage-with-garden', 'gablecrown', 'grass-tuft', 'paved-lane', 'pond', 'small-tree', 'stream'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
-        expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'light', 'game']))
+        expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'movement', 'light', 'game']))
         for (const i of data.items) if (['material', 'shape', 'light'].includes(i.kind)) expect(t.leaf(i.id), i.id).toBe(true)
     })
     test('what an item is in the code is there: its file, and its class in it', () => {
@@ -33,7 +33,7 @@ describe('the table', () => {
     })
     test('a material says what it is made with', () => {
         const by = (s: string) => data.items.filter(i => i.surface === s).length
-        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 14])
+        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 18])
         expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
         expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
     })
@@ -55,7 +55,7 @@ describe('the table', () => {
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
-        const elsewhere = ['ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
+        const elsewhere = ['villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
         for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
             const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
             for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])
@@ -69,6 +69,7 @@ describe('the table', () => {
             const last = i.id.split('-').pop()!
             if (i.kind === 'material') expect(last, i.name).toMatch(material)
             else if (i.code?.type === 'Shape' && !i.made) expect(last, i.name).toBe('shape')
+            else if (i.kind === 'movement') expect(last, i.name).toBe('movement')
             else if (i.kind === 'shape') expect(last, i.name).toMatch(/^(edge|border)$/)
             else expect(last, i.name).not.toMatch(/^(soil|colour|stone|paint|wood)$/)
         }

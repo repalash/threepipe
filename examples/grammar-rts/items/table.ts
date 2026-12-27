@@ -2,20 +2,20 @@
 // (materials, shapes) up to the game itself. What is `from` the table is drawn from here: the field (field/) takes its settings
 // from its items. Things that name the same item share it: a change to it shows in all of them.
 
-export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', light: 'Light and view', thing: 'Things', place: 'Places', game: 'The game'} as const
+export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', game: 'The game'} as const
 /** where an item stands; only Palash moves one: made or changed it is scratch, seen it is in the game but not ready, then final */
 export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Final'} as const
 /** what draws it for now */
 export const FROM = {table: 'Built from this table', scene: 'Still drawn by the cottage scene\'s own code', none: 'Not made yet'} as const
 export type Kind = keyof typeof KINDS
 /** the types of what there is in the code */
-export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Data', 'Group', 'Page'] as const
+export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Animation', 'Data', 'Group', 'Page'] as const
 /** what a material is made with */
 export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Painted'} as const
 export type Stage = keyof typeof STAGES
 export type Surface = keyof typeof SURFACES
 /** a number with its range, one of a few choices, or a colour */
-export type Setting = {value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}
+export type Setting = ({value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}) & {/** seen only there: off in the item's own picture */ in?: 'game'}
 export interface Item {
     /** its name in small letters: what it belongs to, and with the last word what it is (tests/unit/grammar-rts/items.test.ts) */
     id: string

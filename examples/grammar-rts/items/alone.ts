@@ -4,8 +4,10 @@ import {
 } from 'threepipe'
 import {borderOf, borderUniforms, both, box, circle, type Outline, Shares, way, without} from '../field/border.js'
 import {type Edge, Land, landLike, SAND_AT} from '../field/land.js'
+import {GEAR, HATS, LOADS, People, piece, scout, TOOLS, villager, WORKS} from '../field/people.js'
 import {grainLike, grainMesh, scatter} from '../field/sand.js'
 import {heights, pond, pondLike, waterMaterial, waterUniforms} from '../field/water.js'
+import {bit} from '../view/figure-rig.js'
 import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
@@ -47,7 +49,7 @@ export class Alone {
     /** the cells behind the picture, when it is of ground: the part shown, from which cell and how many a side */
     piece: {land: Land, from: number, cells: number, mark?: [number, number]} | null = null
     /** parts of it to be named in the picture, and where */
-    tags: {id: string, at: Vector3}[] = []
+    tags: {id: string, at: Vector3, /** its name beside the thing, to the left or the right of it */ side?: -1 | 1}[] = []
     /** what it shows now */
     get object() { return this._object }
     get frame() { return {middle: this._middle, reach: this._reach, turn: this._turn, tilt: this._tilt} }
@@ -76,7 +78,7 @@ export class Alone {
         const old = this._own, made = this._make(i)
         this._own = made ?? undefined
         old?.removeFromParent()
-        old?.traverse(o => { (o as Mesh).geometry?.dispose() })
+        if (old !== made && !old?.userData.tick) old?.traverse(o => { (o as Mesh).geometry?.dispose() })
         this._object = made === undefined ? object : made ?? undefined
         if (!this._object) return false
         if (made) made.updateMatrixWorld(true)
@@ -315,6 +317,16 @@ export class Alone {
         return new Mesh(g, this._mat('lines', {color: '#ffffff'}, {kind: KIND.plain}))
     }
 
+    private _people?: People
+    /** people that move: `each` puts them there at a moment; so wide to each side, so tall */
+    private _moving(wide: number, tall: number, each: (p: People, now: number) => void): Object3D {
+        const p = this._people ??= new People(this._viewer), o = p.root
+        o.userData.seen = new Box3(new Vector3(-wide, 0, -0.8), new Vector3(wide, tall, 0.8))
+        o.userData.tick = (now: number) => { each(p, now); p.flush() }
+        o.userData.tick(performance.now() / 1000)
+        return o
+    }
+
     /** undefined: the page's own object will do; null: nothing to see by itself */
     private _make(i: Item): Object3D | null | undefined {
         const t = this._table
@@ -322,6 +334,37 @@ export class Alone {
         case 'grass-soil': return this._swatch(this._lawn(), 3.2)
         case 'bare-soil': return this._swatch(this._earth())
         case 'sand-soil': return this._swatch(this._meet(new Shares([1, 1, 1, 1], 2, 2)))
+        // ── the people: `tick` moves them, from the page's own clock
+        case 'villager-body-shape': return piece(villager(t, 1, t.choice(i.id, 'shown') === 'woman'), 0)
+        case 'scout-body-shape': return piece(scout(t, 0), 0)
+        case 'villager-hat-shape': { const k = t.choice(i.id, 'shown'); return piece(villager(t, 1, k === 'bonnet'), HATS[k]) }
+        case 'villager-gear-shape': { const k = t.choice(i.id, 'shown'); return piece(villager(t, 1, k === 'apron'), GEAR[k]) }
+        case 'villager-tool-shape': return piece(villager(t, 1, false), TOOLS[t.choice(i.id, 'shown')])
+        case 'villager-load-shape': return piece(villager(t, 1, false), LOADS[t.choice(i.id, 'shown')])
+        case 'skin-colour': case 'hair-colour': return this._moving(2.6, 1.8, (p, now) => { for (let k = 0; k < 5; k++) { const v = villager(t, 1, false), of = new Color(t.colour(i.id, ['first', 'second', 'third', 'fourth', 'fifth'][k])); if (i.id === 'skin-colour') v.skin = of; else v.hair = of; v.mask = i.id === 'hair-colour' ? bit(GEAR.beard) : 0; p.person(v, (2 - k) * 1.1, 0, 0, Math.PI, 'idle', now + k * 2) } })
+        case 'coat-fabric': case 'trouser-fabric': return this._moving(1.1, 1.8, (p, now) => { for (const w of [0, 1]) { const v = villager(t, 1, !!w); v.mask = 0; p.person(v, w ? -0.6 : 0.6, 0, 0, Math.PI, 'idle', now + w * 3) } })
+        case 'stand-movement': case 'walk-movement': case 'carry-movement': case 'fall-movement': case 'work-movement': {
+            const work = i.id === 'work-movement' ? WORKS[t.choice(i.id, 'shown')] : null, clip = work?.[0] ?? ({'stand-movement': 'idle', 'walk-movement': 'walk', 'carry-movement': 'carry', 'fall-movement': 'die'} as Record<string, string>)[i.id], v = villager(t, 1, false)
+            v.mask = bit(work ? TOOLS[work[1]] : i.id === 'carry-movement' ? LOADS.wood : 0)
+            return this._moving(0.9, 2, (p, now) => { const at = now * t.number(i.id, 'pace'); p.person(v, clip === 'die' ? -0.8 : 0, 0, 0, Math.PI + 0.5, clip, clip === 'die' ? at % 3.2 : at) })
+        }
+        case 'villager': {
+            const man = villager(t, 1, false), woman = villager(t, 2, true), size = t.number('villager-body-shape', 'height')
+            man.mask = bit(HATS.felt) | bit(GEAR.beard) | bit(LOADS.wood)
+            woman.mask = bit(HATS.bonnet) | bit(GEAR.apron) | bit(TOOLS.hoe)
+            const steps = () => t.number('villager', 'speed') / 1.264 / size
+            const tag = (id: string, x: number, y: number, z = 0) => this.tags.push({id, at: new Vector3(x, y * size, z), side: x > 0 ? -1 : 1})
+            tag('villager-hat-shape', 0.75, 1.72); tag('villager-load-shape', 1, 1.5); tag('hair-colour', 0.75, 1.42, -0.12); tag('coat-fabric', 0.8, 1.15, -0.15); tag('trouser-fabric', 0.8, 0.6, -0.1); tag('carry-movement', 0.75, 0.1)
+            tag('skin-colour', -0.75, 1.5, -0.12); tag('villager-gear-shape', -0.75, 0.75, -0.2); tag('villager-tool-shape', -0.98, 1.3, -0.1); tag('walk-movement', -0.75, 0.05); tag('villager-body-shape', -0.6, 1.2)
+            return this._moving(1.3, 1.9 * size, (p, now) => { p.person(man, 0.75, 0, 0, Math.PI, 'carry', now * steps() * t.number('carry-movement', 'pace'), size); p.person(woman, -0.75, 0, 0, Math.PI, 'walk', now * steps() * t.number('walk-movement', 'pace') + 0.4, size) })
+        }
+        case 'horse-shape': return this._moving(1.7, 2.3, (p, now) => p.horse(null, 0, 0, 0, Math.PI + 0.9, 'idle', now))
+        case 'horse-movement': return this._moving(1.7, 2.6, (p, now) => p.horse(null, 0, 0, 0, Math.PI + 0.9, t.choice(i.id, 'shown'), now * t.number(i.id, 'pace')))
+        case 'scout': {
+            const s = scout(t, 0), ride = () => t.number('scout', 'speed')
+            this.tags.push({id: 'scout-body-shape', at: new Vector3(-0.2, 2.6, -0.15), side: -1}, {id: 'skin-colour', at: new Vector3(-0.35, 2.4, -0.3), side: 1}, {id: 'coat-fabric', at: new Vector3(0, 2, 0), side: -1}, {id: 'horse-shape', at: new Vector3(-0.9, 1.9, -0.7)}, {id: 'horse-movement', at: new Vector3(0.6, 0.2, 0.6)})
+            return this._moving(1.7, 2.9, (p, now) => p.horse(s, 0, 0, 0, Math.PI + 0.9, ride() > 3 ? 'run' : ride() > 1.6 ? 'trot' : 'walk', now * (0.5 + ride() / 6.8) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height')))
+        }
         case 'sand-grains': { const l = grainLike(t); return grainMesh(scatter(l, 1), l) }
         // (a worn one, ten times its size; and one of each colour)
         case 'sand-grain-shape': { const l = grainLike(t); return grainMesh([{x: 0, z: 0, across: l.large * 10, colour: 0}, {x: l.large * 8, z: 0, across: l.small * 10, colour: 0}], l) }

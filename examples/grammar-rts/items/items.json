@@ -641,6 +641,129 @@
    "stage": "not-ready"
   },
   {
+   "id": "skin-colour",
+   "name": "Skin colour",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "Five colours of skin; each person has one.",
+   "settings": {
+    "first": {
+     "value": "#e6b08a",
+     "label": "First skin"
+    },
+    "second": {
+     "value": "#f6d3b3",
+     "label": "Second skin"
+    },
+    "third": {
+     "value": "#bd8059",
+     "label": "Third skin"
+    },
+    "fourth": {
+     "value": "#eebb96",
+     "label": "Fourth skin"
+    },
+    "fifth": {
+     "value": "#f3c8a2",
+     "label": "Fifth skin"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "Five colours: each person takes one by their number",
+    "file": "field/people.ts"
+   }
+  },
+  {
+   "id": "hair-colour",
+   "name": "Hair colour",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "Five colours of hair, beard and brows.",
+   "settings": {
+    "first": {
+     "value": "#8a5b3e",
+     "label": "First hair"
+    },
+    "second": {
+     "value": "#ad7446",
+     "label": "Second hair"
+    },
+    "third": {
+     "value": "#5b4335",
+     "label": "Third hair"
+    },
+    "fourth": {
+     "value": "#4d3b36",
+     "label": "Fourth hair"
+    },
+    "fifth": {
+     "value": "#c49c6d",
+     "label": "Fifth hair"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "Five colours: each person takes one by their number",
+    "file": "field/people.ts"
+   }
+  },
+  {
+   "id": "coat-fabric",
+   "name": "Coat fabric",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "Wool with the player's colour mixed in, so that one sees whose people they are.",
+   "settings": {
+    "player": {
+     "value": "#4f8cf0",
+     "label": "The player's colour"
+    },
+    "wool": {
+     "value": "#b09a7c",
+     "label": "The wool under it"
+    },
+    "share": {
+     "value": 0.7,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How much of the player's colour"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "Two colours mixed, given to all that is a coat",
+    "file": "field/people.ts"
+   }
+  },
+  {
+   "id": "trouser-fabric",
+   "name": "Trouser fabric",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "What men wear on their legs, and women's skirts.",
+   "settings": {
+    "trousers": {
+     "value": "#96806a",
+     "label": "Trousers"
+    },
+    "skirt": {
+     "value": "#b59a80",
+     "label": "Skirts"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "Two colours, given to all that is trousers or a skirt",
+    "file": "field/people.ts"
+   }
+  },
+  {
    "id": "water",
    "name": "Water",
    "kind": "material",
@@ -969,6 +1092,173 @@
     "is": "A flat sheet, bent into folds",
     "object": "PlaneGeometry",
     "file": "looklab/scene.ts"
+   }
+  },
+  {
+   "id": "villager-body-shape",
+   "name": "Villager body shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "A man or a woman without hat, tools or load: about twenty simple forms.",
+   "settings": {
+    "shown": {
+     "value": "man",
+     "options": [
+      "man",
+      "woman"
+     ],
+     "label": "Shown here"
+    },
+    "height": {
+     "value": 1,
+     "min": 0.7,
+     "max": 1.5,
+     "step": 0.05,
+     "label": "How tall: times life size"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "About twenty forms put together: head, chest, arms, legs",
+    "object": "BufferGeometry",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "villager-hat-shape",
+   "name": "Villager hat shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "What they wear on their heads.",
+   "settings": {
+    "shown": {
+     "value": "felt",
+     "options": [
+      "cap",
+      "felt",
+      "bonnet"
+     ],
+     "label": "Shown here"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "A few rings turned round a middle",
+    "object": "BufferGeometry",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "villager-gear-shape",
+   "name": "Villager gear shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "What some of them have on: an apron, a satchel, a cloak, a beard.",
+   "settings": {
+    "shown": {
+     "value": "satchel",
+     "options": [
+      "apron",
+      "satchel",
+      "cloak",
+      "beard"
+     ],
+     "label": "Shown here"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "A few forms each, shown or not on a person",
+    "object": "BufferGeometry",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "villager-tool-shape",
+   "name": "Villager tool shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "What they work with, held in the right hand.",
+   "settings": {
+    "shown": {
+     "value": "axe",
+     "options": [
+      "axe",
+      "pickaxe",
+      "hammer",
+      "hoe",
+      "rod",
+      "knife",
+      "basket"
+     ],
+     "label": "Shown here"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "A few bars and blocks each, held in the fist",
+    "object": "BufferGeometry",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "villager-load-shape",
+   "name": "Villager load shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "What they carry home on the shoulder.",
+   "settings": {
+    "shown": {
+     "value": "wood",
+     "options": [
+      "food",
+      "wood",
+      "stone",
+      "ore"
+     ],
+     "label": "Shown here"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "A few forms each, on the left shoulder",
+    "object": "BufferGeometry",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "scout-body-shape",
+   "name": "Scout body shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "A rider in a hooded cloak, with a horn and a short spear.",
+   "settings": {
+    "height": {
+     "value": 1,
+     "min": 0.7,
+     "max": 1.4,
+     "step": 0.05,
+     "label": "How tall: times life size"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "The same body as a villager's, with a cloak, a hood, a horn and a spear",
+    "object": "BufferGeometry",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "horse-shape",
+   "name": "Horse shape",
+   "kind": "shape",
+   "from": "table",
+   "says": "A brown horse, its skin moving with its bones.",
+   "code": {
+    "type": "Shape",
+    "is": "A model from Mesh2Motion (free to use), with bones",
+    "object": "InstancedMesh",
+    "file": "view/crowd.ts"
    }
   },
   {
@@ -1492,7 +1782,7 @@
    "name": "Cottage",
    "kind": "thing",
    "from": "scene",
-   "says": "The one finished building. Still one piece: its walls, windows, door and roof are to become items of their own.",
+   "says": "The main building, for now. Still one piece: its walls, windows, door and roof are to become items of their own.",
    "see": "The whole house, without its garden. The names are its materials: its walls, roof and door are not items yet.",
    "made": [
     {
@@ -1590,6 +1880,156 @@
     "is": "The whole scene: the kit's house and the garden's meshes",
     "object": "Object3D",
     "file": "looklab/scene.ts"
+   }
+  },
+  {
+   "id": "stand-movement",
+   "name": "Stand movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "Breathing, looking about, shifting from leg to leg.",
+   "settings": {
+    "pace": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How fast it goes: times its own speed"
+    }
+   },
+   "code": {
+    "type": "Animation",
+    "is": "Angles of sixteen joints for each moment, kept as a texture",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "walk-movement",
+   "name": "Walk movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "Two steps, again and again.",
+   "settings": {
+    "pace": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How fast it goes: times its own speed"
+    }
+   },
+   "code": {
+    "type": "Animation",
+    "is": "Angles of sixteen joints for each moment, kept as a texture",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "carry-movement",
+   "name": "Carry movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "Walking with a load on the shoulder, one hand up to hold it.",
+   "settings": {
+    "pace": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How fast it goes: times its own speed"
+    }
+   },
+   "code": {
+    "type": "Animation",
+    "is": "Angles of sixteen joints for each moment, kept as a texture",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "work-movement",
+   "name": "Work movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "What they do at their work, each with its tool.",
+   "settings": {
+    "shown": {
+     "value": "chop",
+     "options": [
+      "chop",
+      "mine",
+      "build",
+      "hoe",
+      "pick",
+      "fish"
+     ],
+     "label": "Shown here"
+    },
+    "pace": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How fast it goes: times its own speed"
+    }
+   },
+   "code": {
+    "type": "Animation",
+    "is": "Angles of sixteen joints for each moment, kept as a texture",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "fall-movement",
+   "name": "Fall movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "How one falls, when it comes to that.",
+   "settings": {
+    "pace": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How fast it goes: times its own speed"
+    }
+   },
+   "code": {
+    "type": "Animation",
+    "is": "Angles of sixteen joints for each moment, kept as a texture",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "horse-movement",
+   "name": "Horse movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "How the horse goes; the rider sits with it.",
+   "settings": {
+    "shown": {
+     "value": "run",
+     "options": [
+      "idle",
+      "walk",
+      "trot",
+      "run",
+      "eat",
+      "rear"
+     ],
+     "label": "Shown here"
+    },
+    "pace": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How fast it goes: times its own speed"
+    }
+   },
+   "code": {
+    "type": "Animation",
+    "is": "Six movements that came with the horse",
+    "file": "view/crowd.ts"
    }
   },
   {
@@ -2026,23 +2466,155 @@
    }
   },
   {
-   "id": "villagers",
-   "name": "Villagers",
-   "was": "folk",
+   "id": "villager",
+   "name": "Villager",
+   "was": "villagers",
    "kind": "thing",
-   "from": "scene",
-   "says": "The people of the scene: standing, walking, hoeing.",
-   "see": "The four people of the scene. They are not taken apart yet: only their cloth is an item.",
+   "from": "table",
+   "says": "One of the people of the town: gathers, carries, builds.",
+   "see": "Two villagers walking in place: a man with a load of wood, a woman with a hoe. In the game each looks a little different.",
    "made": [
     {
-     "item": "cloth-fabric"
+     "item": "villager-body-shape"
+    },
+    {
+     "item": "villager-hat-shape"
+    },
+    {
+     "item": "villager-gear-shape"
+    },
+    {
+     "item": "villager-tool-shape"
+    },
+    {
+     "item": "villager-load-shape"
+    },
+    {
+     "item": "skin-colour"
+    },
+    {
+     "item": "hair-colour"
+    },
+    {
+     "item": "coat-fabric"
+    },
+    {
+     "item": "trouser-fabric"
+    },
+    {
+     "item": "stand-movement"
+    },
+    {
+     "item": "walk-movement"
+    },
+    {
+     "item": "carry-movement"
+    },
+    {
+     "item": "work-movement"
+    },
+    {
+     "item": "fall-movement"
     }
    ],
+   "settings": {
+    "count": {
+     "value": 4,
+     "min": 0,
+     "max": 12,
+     "step": 1,
+     "label": "How many the game starts with",
+     "in": "game"
+    },
+    "speed": {
+     "value": 1.9,
+     "min": 0.5,
+     "max": 4,
+     "step": 0.1,
+     "label": "How fast they walk",
+     "unit": "m/s"
+    },
+    "sight": {
+     "value": 14,
+     "min": 4,
+     "max": 40,
+     "step": 1,
+     "label": "How far they see",
+     "unit": "m",
+     "in": "game"
+    },
+    "women": {
+     "value": 0.45,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How many of them are women: a share",
+     "in": "game"
+    }
+   },
    "code": {
     "type": "Instanced mesh",
-    "is": "One mesh for each kind of person, drawn many times and posed on the graphics card",
-    "object": "InstancedMesh",
-    "file": "view/figures.ts"
+    "is": "Drawn all at once; each has a place, a look and a moment of its movement",
+    "object": "FigureCrowds",
+    "file": "field/people.ts"
+   }
+  },
+  {
+   "id": "scout",
+   "name": "Scout",
+   "kind": "thing",
+   "from": "table",
+   "says": "A rider who sees far: the first to look at the country round.",
+   "see": "The scout on the horse, riding in place.",
+   "made": [
+    {
+     "item": "scout-body-shape"
+    },
+    {
+     "item": "horse-shape"
+    },
+    {
+     "item": "horse-movement"
+    },
+    {
+     "item": "skin-colour"
+    },
+    {
+     "item": "coat-fabric"
+    }
+   ],
+   "settings": {
+    "count": {
+     "value": 1,
+     "min": 0,
+     "max": 4,
+     "step": 1,
+     "label": "How many the game starts with",
+     "in": "game"
+    },
+    "speed": {
+     "value": 3.4,
+     "min": 1,
+     "max": 8,
+     "step": 0.2,
+     "label": "How fast it rides",
+     "unit": "m/s"
+    },
+    "sight": {
+     "value": 24,
+     "min": 6,
+     "max": 60,
+     "step": 1,
+     "label": "How far it sees",
+     "unit": "m",
+     "in": "game"
+    }
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A figure sitting on the horse, both drawn as crowds",
+    "object": "SkinnedCrowd",
+    "file": "field/people.ts"
    }
   },
   {
@@ -2069,20 +2641,23 @@
    "was": "game",
    "kind": "game",
    "from": "table",
-   "says": "The game: all the way up from the base.",
-   "see": "All that is in the new game so far: the world. The cottage, its garden and the folk come in when you move them out of scratch.",
+   "says": "The game as it starts: the world, one main building, a few villagers, a scout, and the interface.",
+   "see": "The game so far: what of its starting state has left scratch. The rest comes in as you move it out.",
    "made": [
     {
      "item": "world"
     },
     {
+     "item": "cottage"
+    },
+    {
+     "item": "villager"
+    },
+    {
+     "item": "scout"
+    },
+    {
      "item": "camera-view"
-    },
-    {
-     "item": "cottage-with-garden"
-    },
-    {
-     "item": "villagers"
     },
     {
      "item": "game-rules"

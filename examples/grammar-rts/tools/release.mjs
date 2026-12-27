@@ -80,4 +80,10 @@ if (opt.dry) process.exit()
 
 execFileSync('npm', ['run', '-s', 'cloud:upload', '--', out + '/', path], {cwd: root, stdio: ['ignore', 'ignore', 'inherit']})
 for (const f of ['', 'board/', 'examples/grammar-rts/index.html', 'generators/dist/grammar-parts.json']) if (!(await fetch(url + f)).ok) throw new Error('not there: ' + url + f)
+// the one address that is always the newest (tools/now): p/gablecrown/items/
+const now = join(tmpdir(), 'gablecrown', 'now')
+rmSync(now, {recursive: true, force: true})
+cpSync(join(game, 'tools/now'), now, {recursive: true})
+writeFileSync(join(now, 'latest.json'), JSON.stringify({version}))
+execFileSync('npm', ['run', '-s', 'cloud:upload', '--', now + '/', 'p/gablecrown/items/'], {cwd: root, stdio: ['ignore', 'ignore', 'inherit']})
 console.log(`published. Play it: node examples/grammar-rts/tools/live.mjs ${version}`)

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gablecrown: what it is made of</title>
+<!-- One address for the newest version's item page (tools/release.mjs puts it at p/gablecrown/items/, with latest.json). The page
+     itself is in the frame; this address keeps its item, and goes over to a newer version when one is out. -->
+<style>
+    html, body { margin: 0; height: 100%; background: #e9ecf5; overflow: hidden; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    #newer { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #3b4488; color: #fff; font: 600 15px system-ui, sans-serif; box-shadow: 0 4px 18px #0004; }
+    #newer[hidden] { display: none; }
+</style>
+</head>
+<body>
+<button id="newer" hidden>A newer version is out: show it</button>
+<script type="module">
+    const newer = document.getElementById('newer')
+    let frame = null, shown = ''
+    const latest = async () => (await fetch(new URL('latest.json?' + Date.now(), location.href), {cache: 'no-store'})).json().then(j => j.version)
+    // the page in the frame says what it shows: kept in this address, so that a refresh opens the same
+    addEventListener('message', e => { if (e.source === frame?.contentWindow && typeof e.data?.gablecrown === 'string') history.replaceState(null, '', location.pathname + '?' + e.data.gablecrown + location.hash) })
+    const open = version => {
+        shown = version
+        newer.hidden = true
+        const f = document.createElement('iframe')
+        f.title = 'Gablecrown items'
+        f.src = new URL(`../v/${version}/examples/grammar-rts/items/index.html${location.search}${location.hash}`, location.href).href
+        frame?.remove()
+        frame = f
+        document.body.append(f)
+    }
+    const look = async back => { const v = await latest().catch(() => shown); if (!v || v === shown) return; if (!shown || back) open(v); else newer.hidden = false }
+    newer.onclick = async () => open(await latest())
+    // coming back to the tab: the newest at once; while looking: a button says so
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void look(true) })
+    setInterval(() => { if (!document.hidden) void look(false) }, 15000)
+    await look(true)
+</script>
+</body>
+</html>
