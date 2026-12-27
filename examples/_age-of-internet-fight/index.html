@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Age of Internet: the fight test</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <!-- Not an example: the grey-box prototype of a strategy game. sim.ts is the rules (no 3D, tested in
+         tests/unit/age-of-internet-fight.test.ts), ai.ts the rival, view.ts the picture, script.ts the match and the controls. -->
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+    <style>
+        :root { --a: #0b7477; --b: #c93c1c; --ink: #10201f; --deep: #073d40; --yellow: #ffcf1a; --paper: #f5f4ef; --putty: #dedacd; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #0b5c5f; color: var(--ink); font: 16px/1.4 Archivo, 'Helvetica Neue', Arial, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+        #mcanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+        button { font: inherit; color: inherit; border: 0; border-radius: 6px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        button:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+        h1, h2, h3, p { margin: 0; }
+        h1 { font-size: clamp(30px, 5vw, 52px); line-height: 1; font-weight: 850; font-stretch: 118%; letter-spacing: -.02em; }
+        h2 { font-size: 26px; line-height: 1.1; font-weight: 800; font-stretch: 112%; }
+        [hidden] { display: none !important; }
+        #float, #lines { position: fixed; inset: 0; pointer-events: none; overflow: hidden; width: 100%; height: 100%; }
+        #float b { position: absolute; left: 0; top: 0; font-weight: 850; font-stretch: 112%; font-size: 17px; white-space: nowrap; animation: up .75s ease-out forwards; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+        @keyframes up { from { translate: -50% -40%; scale: .7; } 20% { scale: 1.15; } to { translate: -50% -210%; scale: 1; opacity: 0; } }
+        #box { position: fixed; border: 2px solid #fff; background: #ffffff30; pointer-events: none; }
+
+        #top { position: fixed; left: 0; right: 0; top: 0; padding: calc(10px + env(safe-area-inset-top)) 16px 0; display: flex; gap: 14px; align-items: center; justify-content: center; pointer-events: none; color: #fff; }
+        #share { flex: 0 1 560px; height: 38px; background: #ffffff40; border-radius: 6px; position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: center; padding: 0 14px; font-weight: 750; font-size: 18px; }
+        #share i { position: absolute; top: 0; bottom: 0; transition: width .2s; }
+        #share i:nth-child(1) { left: 0; background: var(--a); } #share i:nth-child(2) { right: 0; background: var(--b); }
+        #share span { position: relative; }
+        #clock { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 64px; text-align: center; }
+        #pips { display: flex; gap: 4px; } #pips i { width: 12px; height: 12px; border-radius: 50%; background: #ffffff38; }
+        #top button { pointer-events: auto; background: var(--deep); color: #fff; height: 44px; padding: 0 14px; font-weight: 650; }
+        #warn { position: fixed; left: 50%; top: calc(66px + env(safe-area-inset-top)); translate: -50% 0; background: var(--yellow); padding: 6px 16px; border-radius: 6px; font-weight: 750; pointer-events: none; text-align: center; }
+
+        .bar { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: flex-end; }
+        #squads { left: 16px; } #hire0 { right: 16px; }
+        .two #hire0 { left: 16px; right: auto; } #hire1 { right: 16px; }
+        .bar p { color: #fff; font-weight: 650; font-size: 15px; margin-bottom: 6px; }
+        .row { display: flex; gap: 8px; }
+        .unit { width: 78px; height: 74px; background: var(--paper); display: grid; place-items: center; align-content: center; gap: 1px; font-size: 14px; font-weight: 650; position: relative; overflow: hidden; }
+        .unit svg { width: 34px; height: 34px; } .unit em { position: absolute; right: 7px; top: 4px; font-style: normal; font-weight: 800; font-size: 16px; }
+        .unit[aria-pressed=true] { background: var(--yellow); }
+        .unit u { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--ink); width: 0; }
+        .unit:disabled { opacity: .45; cursor: default; }
+
+        .sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: #073d4099; overflow: auto; }
+        .card { background: var(--paper); border-radius: 10px; padding: clamp(18px, 3vw, 32px); width: min(880px, 100%); display: flex; flex-direction: column; gap: 18px; max-height: 100%; overflow: auto; }
+        .go { background: var(--yellow); font-weight: 800; font-size: 20px; min-height: 58px; padding: 0 26px; }
+        .go:disabled { background: var(--putty); color: #6b706c; cursor: default; }
+        .soft { background: var(--putty); min-height: 48px; padding: 0 18px; font-weight: 650; }
+        .soft[aria-pressed=true] { background: var(--ink); color: #fff; }
+        .wrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .tri div { background: #fff; border-radius: 6px; padding: 14px; font-size: 15px; } .tri svg { width: 44px; height: 44px; display: block; } .tri b { font-size: 18px; }
+        .drafts { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+        .pick { display: grid; grid-template-columns: 44px minmax(0, 1fr) 48px 34px 48px; gap: 10px; align-items: center; background: #fff; border-radius: 6px; padding: 8px 12px; }
+        .pick svg { width: 40px; height: 40px; } .pick button { width: 48px; height: 48px; background: var(--putty); font-size: 26px; font-weight: 700; line-height: 1; } .pick button:disabled { opacity: .35; }
+        .pick output { text-align: center; font-size: 24px; font-weight: 800; } .pick small { display: block; font-size: 14px; color: #48534f; }
+        .col { display: flex; flex-direction: column; gap: 8px; }
+        table { border-collapse: collapse; width: 100%; font-size: 15px; } th, td { text-align: right; padding: 7px 6px; border-bottom: 1px solid #c9c4b4; } th:first-child, td:first-child { text-align: left; font-weight: 650; }
+        td input { width: 74px; height: 44px; font: inherit; font-size: 16px; text-align: right; border: 1px solid #a5a293; border-radius: 4px; padding: 0 8px; background: #fff; color: inherit; }
+        #turn { display: none; } 
+        @media (max-width: 760px) { .unit { width: 60px; height: 64px; font-size: 13px; } .bar p { font-size: 13px; } #pips { display: none; } #top { gap: 8px; padding-left: 8px; padding-right: 8px; } #top button { padding: 0 10px; } }
+        @media (max-height: 480px) { .unit { width: 60px; height: 52px; } .unit svg { width: 24px; height: 24px; } .bar p { display: none; } }
+        @media (orientation: portrait) and (max-width: 700px) { #turn { display: grid; } }
+        @media (prefers-reduced-motion: reduce) { #float b { animation-duration: .4s; } }
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<canvas id="mcanvas"></canvas>
+<svg id="lines"></svg>
+<div id="float" aria-hidden="true"></div>
+<div id="box" hidden></div>
+<div id="top" hidden>
+    <button type="button" id="menu">Menu</button>
+    <div id="share"><i></i><i></i><span id="us0">0</span><span id="us1">0</span></div>
+    <div id="clock">90</div>
+    <div id="pips"></div>
+    <button type="button" id="mute" aria-pressed="false">Sound on</button>
+</div>
+<div id="warn" role="status" hidden></div>
+<div id="hud" hidden>
+    <div class="bar" id="squads"></div>
+    <div class="bar" id="hire0"></div>
+    <div class="bar" id="hire1"></div>
+</div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="turn" class="sheet" style="z-index: 9"><div class="card"><h2>Turn your phone sideways</h2><p>The map is wide.</p></div></div>
+</body>
+</html>
