@@ -83,7 +83,8 @@ test('camera-uiconfig', async({page}, testInfo) => {
     }
 
     // Expand the camera folder in TweakpaneUiPlugin
-    await page.getByRole('button', {name: 'Default Camera'}).click()
+    // on its title: the buttons of the folder (Set View) are over the middle of the row
+    await page.getByRole('button', {name: 'Default Camera'}).click({position: {x: 30, y: 10}})
     await page.waitForTimeout(300)
 
     // Helper to fill a Tweakpane textbox by its label within the camera folder
