@@ -1,0 +1,80 @@
+---
+prev:
+  text: '@threepipe/plugin-materialx'
+  link: './plugin-materialx'
+
+next:
+  text: '@threepipe/rapier'
+  link: './rapier'
+
+aside: false
+---
+
+# @threepipe/plugin-human
+
+Skin for realistic human faces, on any head or body model with UVs. `SkinPlugin` adds a material extension to `PhysicalMaterial`:
+
+- **Subsurface scattering**: light that enters the skin spreads in it, red the farthest, and leaves somewhere else. The edges of shadows turn soft and red, and fine relief gets a gentle look.
+- **Two highlight lobes**: a narrow one that the pores break up, and a wide, smoother one.
+
+[Example](https://threepipe.org/examples/#skin-plugin/) &mdash;
+[Source Code](https://github.com/repalash/threepipe/blob/master/plugins/human/src/skin/SkinPlugin.ts) &mdash;
+[API Reference](https://threepipe.org/plugins/human/docs/classes/SkinPlugin.html)
+
+[![NPM Package](https://img.shields.io/npm/v/@threepipe/plugin-human.svg)](https://www.npmjs.com/package/@threepipe/plugin-human)
+
+```bash
+npm install @threepipe/plugin-human
+```
+
+<iframe src="https://threepipe.org/examples/skin-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe Skin Plugin Example"></iframe>
+
+```typescript
+import {ThreeViewer} from 'threepipe'
+import {SkinPlugin} from '@threepipe/plugin-human'
+
+const viewer = new ThreeViewer({canvas, plugins: [SkinPlugin]})
+
+const head = await viewer.load('https://example.com/head.glb')
+head.traverse(o => {
+    if (o.isMesh && o.material.name === 'skin') SkinPlugin.EnableSkin(o.material, {realSize: 300})
+})
+```
+
+## Settings
+
+Of a material, in `material.userData._skin` and in its UI. Call `material.setDirty()` after a change. They are saved in glTF files with the `WEBGI_materials_skin` extension.
+
+| Setting | Default | |
+|---|---|---|
+| `scatter` | `1` | Multiplies the scatter distance. `0`: no scattering |
+| `scatterDistance` | `[1.044, 0.39, 0.186]` | How far light spreads for red, green and blue, in mm (the scatter distance of Burley's diffusion profile). The default is measured skin (Jensen 2001) |
+| `realSize` | `0` | Longest side of the mesh in real life, in mm. Set it when the scattering looks too strong or too weak: a model can have any scale. `0` takes the units of the scene as metres when that gives between 10 cm and 3 m, and 300 mm (a head with its neck) for other sizes |
+| `wideShare` | `0.5` | Share of the wide highlight lobe |
+| `wideRoughness` | `0.2` | Roughness of the wide lobe, added to the roughness of the material |
+| `wideSmooth` | `0.7` | How much of the normal map the wide lobe does not see |
+| `uvChannel` | `0` | The UV set to map the light in |
+
+Of the plugin: `mapSize` (1024), the width of the light map of each mesh, and `alwaysUpdate`.
+
+## How it works
+
+The diffuse light on each skin mesh is drawn into its UV space, with the lights, shadows and the environment of the scene. It is blurred there at 0.5, 1.4 and 4 mm, by distances on the surface, and the material mixes the blurs for each colour. The highlight is drawn as usual, with two lobes.
+
+The light map does not depend on the camera. It is drawn again when a light, the pose, a shadow or the material changes, so a camera that moves around a still head adds almost nothing. On an Apple M1 Pro (in a virtual machine, 1920 x 1080, a head of 17,684 triangles):
+
+| | Frame |
+|---|---|
+| Without skin | 2.8 ms |
+| Only the camera moves | 3.0 ms |
+| The light changes, `mapSize` 512 | 3.8 ms |
+| The light changes, `mapSize` 1024 | 5.5 ms |
+| The light changes, `mapSize` 2048 | 12.7 ms |
+
+## Limits
+
+- **UVs must not overlap.** Two parts of the face on the same place of the texture (a mirrored half) can't have two lights. The mesh then gets the normal diffuse light, with a warning in the console that says which other UV set would work.
+- Each skin mesh has a light map of its own (28 MB at 1024). Instanced and batched meshes get no scattering.
+- A mesh with more than one material gets no scattering.
+- Light does not go through thin parts yet (ears against the light).
+- Changes that other material extensions make to the normal or the lights (like `CustomBumpMapPlugin` or `CascadedShadowsPlugin`) are not in the light map.

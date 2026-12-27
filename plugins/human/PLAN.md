@@ -11,7 +11,9 @@ parametric head to make heads from, and a tool that turns portraits into a face 
 - **Phase 4: strand hair.** Needs compute shaders, so it follows the WebGPU renderer.
 - **Phase 5: soft tissue** (skin that can be pulled). Optional, decided after phase 4.
 
-Nothing is built yet. Each phase is its own pull requests, and is useful without the ones after it.
+Each phase is its own pull requests, and is useful without the ones after it.
+
+**Status:** phase 1, steps 1 and 2 are done (`SkinPlugin` with scattering, two lobes and `map` colour). See [Status of phase 1](#status-of-phase-1).
 
 **The rule that keeps it general: no code for one face.** A fix is made in a map, in the settings of a region (nose,
 cheek, lip, ...) or in the shading model, so that every face gets it. A shader branch for one head is not merged.
@@ -86,19 +88,41 @@ What it showed that the plugin has to handle:
   extension must use the facing of the mesh, not `gl_FrontFacing`. Overlapping mirrored UVs (both halves of a face on
   the same texels) can not hold two different lights: normal shading with a warning.
 
-**Not tested:** speed on a GPU (the test ran on a software renderer), skinned and morphed meshes, more than one light,
-rect area lights, `TransmissionPlugin` and the cascaded shadows with it, three.js r187.
-
 ### Phase 1 steps
 
-1. Measure the UV draw and blur on a GPU, desktop and phone. Set the time budget from the numbers.
-2. `SkinPlugin`: scattering, two lobes, `map` colour. Saving and loading, UI, unit tests.
+1. Measure the UV draw and blur on a GPU, desktop and phone. Set the time budget from the numbers. **Done on a desktop, a phone is open.**
+2. `SkinPlugin`: scattering, two lobes, `map` colour. Saving and loading, UI, unit tests. **Done.**
 3. Melanin and blood colour, with the table checked against published skin reflectance.
-4. Fine relief and regions.
+4. Fine relief and regions. Light through thin parts (ears), from a thickness map.
 5. `EyePlugin`.
-6. Examples `skin-plugin` and `eye-plugin`, docs pages, e2e tests.
+6. Examples `skin-plugin` (done) and `eye-plugin`, docs pages, e2e tests.
 
 No core change is planned. If one turns out to be needed, it is proposed on its own first.
+
+### Status of phase 1
+
+**Speed**, on an Apple M1 Pro (in a virtual machine, Chrome, Metal), 1920 x 1080, the head scan of the example (17,684 triangles), one frame with the GPU's work included. Two runs differ by up to 0.5 ms:
+
+| | 512 map | 1024 map | 2048 map |
+|---|---|---|---|
+| Without skin | 2.8 ms | 2.8 ms | 2.8 ms |
+| Only the camera moves | 2.9 ms | 3.0 ms | 3.0 ms |
+| The light, the pose or the material changes | 3.8 ms | 5.5 ms | 12.7 ms |
+
+In a close-up, 512 differs from 2048 by at most 8 of 255 for 99% of the pixels, and 1024 by 5. The default is 1024. Not measured: phones, where 512 is the likely choice.
+
+What changed from the plan above while building it:
+
+- **The light is drawn by a material of its own** (`SkinLightMaterial`), not by the skin material in another mode. Extensions that read screen buffers (ambient occlusion, contact shadows) would read them at the wrong place in UV space. It is drawn with a scene that has only the lights and a stand-in for the mesh, so nothing in the user's scene is changed.
+- **It is a pass of the pipeline**, not a listener: the RenderManager's budget of shadow maps holds only inside its render. The shadow maps drawn for it are not drawn again by the main render.
+- **It does not depend on the camera**, so it is drawn only when something it depends on changed (`lightState`, `meshState`).
+- **Three blurs** (0.5, 1.4 and 4 mm) fit the diffusion profile as well as four, within 5.5% of the light at any distance over 0.3 mm. The weights are fitted for any scatter distance; the default distances are measured skin (Jensen 2001).
+- **Samples on another UV island are left out by their distance on the head**, from a map of the position of each texel. That keeps the light of one lip off the other.
+- **`realSize`** sets the scale (the longest side of the mesh in mm), as a model can have any unit.
+
+Checked on two models that share no settings: the head scan, and a Rocketbox avatar with a skeleton, morph targets and darker skin.
+
+Known gaps: seams between UV islands get no light from the other side (none seen on the two models); normals and lights changed by other extensions (`CustomBumpMapPlugin`, `CascadedShadowsPlugin`) are not in the light map; one material per mesh.
 
 ## Phase 2: the head model
 

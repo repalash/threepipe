@@ -259,6 +259,7 @@ export default defineConfig({
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
           {text: 'MaterialX Plugin', link: 'package/plugin-materialx'},
+          {text: 'Human (Skin) Plugin', link: 'package/plugin-human'},
           {text: 'Rapier Physics', link: 'package/rapier'},
           {text: 'Cannon Physics', link: 'package/cannon'},
         ]

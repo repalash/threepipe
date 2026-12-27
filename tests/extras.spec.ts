@@ -51,6 +51,7 @@ test('animate-material-properties', async({page}) => expect(page).toHaveTitle('A
 test('animation-clip-data', async({page}) => expect(page).toHaveTitle('Animation Clip Data'))
 test('animation-object-plugin', async({page}) => expect(page).toHaveTitle('Animation Object Plugin'))
 test('canvas-recorder-plugin', async({page}) => expect(page).toHaveTitle('Canvas Recorder Plugin'))
+test('skin-plugin', async({page}) => expect(page).toHaveTitle('Skin Plugin'))
 test('anisotropy-plugin', async({page}) => expect(page).toHaveTitle('Anisotropy Plugin'))
 test('triplanar-uv-mapping-plugin', async({page}) => expect(page).toHaveTitle('Triplanar UV Mapping Plugin'))
 test('thin-film-layer-plugin', async({page}) => expect(page).toHaveTitle('Thin Film Layer Plugin'))

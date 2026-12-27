@@ -4,8 +4,8 @@ prev:
   link: './plugin-annotations'
 
 next:
-  text: '@threepipe/rapier'
-  link: './rapier'
+  text: '@threepipe/plugin-human'
+  link: './plugin-human'
 
 aside: false
 ---

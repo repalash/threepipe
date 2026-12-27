@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [`@threepipe/plugin-human`](https://threepipe.org/package/plugin-human.html): a new package for human faces. First plugin: `SkinPlugin`, subsurface scattering and two highlight lobes for `PhysicalMaterial`. Example: [Skin Plugin](https://threepipe.org/examples/skin-plugin/)
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
