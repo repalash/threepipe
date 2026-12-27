@@ -112,6 +112,14 @@ far-wood tree cards, figure cloth and shields, the river pier (pier-kit-001), th
 Seen: the game's banners stand on non-civic buildings (lumber, barracks, farm sheds); a game hall build logs "still
 running after 60 s" in the key art (its view is removed by then).
 
+**Look lab** (2026-12-27; replaces the four grades and the six big shots until Palash answers): examples/grammar-rts/looklab/
+(style.ts the shading extension, scene.ts one cottage scene, script.ts the light and the panel), rendered by
+tools/looklab.mjs (strip of eight, tmp/looklab). Seven ingredients of a bright, painted, miniature look, each a switch
+with a strength: violet-blue shade, white pale surfaces, emerald greens, painted simple surfaces, pure accents,
+miniature blur, dense planting. The shade colour is put on the indirect light where the sun does not reach (the
+material extension compares the direct light with the sun's), so sunlit whites stay white; no core change, and the game
+is not touched. The key art stands as committed in 6620585b3.
+
 **Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
 follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts
 `wheelSource` (deltaMode lines → wheel; deltaX or a fraction → trackpad; whole steps ≥ 50 px → wheel; else the device
