@@ -127,26 +127,26 @@ export const PLACES: Table<PlaceId, Place> = {
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Work: takes some things, one or many, and makes others out of them. What it takes of a body goes bit by bit; the rest when it begins. It goes step by step. How long it takes depends on who does it */
-export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId, /** you can do it again and again with one order */ repeats?: boolean}
+export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId, /** when you want it, it is your task: you go on with it until you want another. The others are done once */ lasts?: boolean}
 /** Carries one thing from one place to another */
-export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId, repeats?: boolean}
+export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId, lasts?: boolean}
 /** Something else that somebody does, for as long as they like or until it is done. What it changes happens on the way */
-export interface Act {kind: 'act', does: string, takes: Needs, gives: Amounts, /** how long, in words */ time: string, teaches?: ResourceId}
+export interface Act {kind: 'act', does: string, takes: Needs, gives: Amounts, /** how long, in words */ time: string, teaches?: ResourceId, lasts?: boolean}
 export type Flow = Make | Move | Act
 const step = (name: string, seconds: number) => ({name, ticks: Math.round(seconds * TICKS)})
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Make => ({kind: 'make', does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild', repeats: true} as Make,
+    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild', lasts: true} as Make,
     stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7)), teaches: 'canStand'} as Make,
     write: craft('Writes a book', {book: 1}, 55, 10),
     puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38, 7),
     draw: craft('Draws a star map', {map: 1}, 62, 11),
     grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
-    fetch: {kind: 'move', does: 'Gets an old TV', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch', repeats: true} as Move,
-    stock: {kind: 'move', does: 'Puts a computer on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock', repeats: true} as Move,
-    tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend'} as Act,
+    fetch: {kind: 'move', does: 'Gets an old TV', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch', lasts: true} as Move,
+    stock: {kind: 'move', does: 'Puts a computer on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock', lasts: true} as Move,
+    tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend', lasts: true} as Act,
     buy: {kind: 'act', does: 'Buys food', takes: {cash: RESOURCES.apples.price}, gives: {apples: TYPES.food.pack}, time: 'A bag', teaches: 'canBuy'} as Act,
     sleep: {kind: 'act', does: 'Sleeps', takes: {}, gives: {energy: 11}, time: 'Every hour'} as Act,
 }
@@ -164,14 +164,14 @@ export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 
 export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
 /** When it is so late, when there is only so much of something in you, or when somebody has waited so many hours for what you say */
 export type Trigger = {at: number} | {low: What, to: number} | {asked: number}
-/** Something that you do by yourself when something happens, whatever you are doing. You can pause and remove it */
-export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** then you go on with what you were doing */ back?: boolean, /** it is added once you have this skill: the first time you do it yourself */ after?: ResourceId}
+/** Something that you do by yourself when something happens, whatever you are doing: once, and then you go on. A job that lasts becomes your task. You can pause and remove it */
+export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** it is added once you have this skill: the first time you do it yourself */ after?: ResourceId}
 export type RoutineId = 'night' | 'morning' | 'hungry' | 'shopping' | 'tired' | 'answer'
 export const ROUTINES: Table<RoutineId, Routine> = {
     night: {when: {at: 22}, does: 'sleep'},
     morning: {when: {at: START}, does: 'tend', after: 'canTend'},
-    hungry: {when: {low: 'fed', to: 0}, does: 'eat', back: true},
-    shopping: {when: {low: 'food', to: 0}, does: 'buy', back: true},
+    hungry: {when: {low: 'fed', to: 0}, does: 'eat'},
+    shopping: {when: {low: 'food', to: 0}, does: 'buy'},
     tired: {when: {low: 'energy', to: 0}, does: 'sleep'},
     answer: {when: {asked: 2}, does: 'answer', after: 'canAnswer'},
 }

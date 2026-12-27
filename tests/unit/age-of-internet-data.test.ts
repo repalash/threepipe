@@ -153,7 +153,7 @@ describe('Age of Internet: adding to the tables', () => {
             d.FLOWS.build.takes = {tv: 1, energy: 40}
             d.RESOURCES.energy.price = 1
         }), g = sim.createGame(1), you = g.you, before = sim.energyOf(you)
-        sim.step(g, [{type: 'build'}])
+        sim.step(g, [{type: 'build', once: true}])
         for (let i = 0; i < 60 * sim.TICKS && g.you.job; i++) sim.step(g)
         expect([sim.onGrass(g), sim.packs(you, 'energy')]).toEqual([1, 0])
         expect(before - sim.energyOf(you)).toBeGreaterThan(40)

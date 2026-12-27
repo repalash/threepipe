@@ -8,7 +8,7 @@
  */
 import {Act, Amounts, ASKS, ErrandId, FLOWS, HOUR, Job, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VISITORS, What} from './data.js'
 import {
-    add, age, amount, arrives, begin, count, Doing, find, gain, Game, Goal, hourOf, isSpent, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor, walkSpeed,
+    add, age, amount, arrives, begin, count, Doing, find, gain, Game, Goal, hourOf, isSpent, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor, walkSpeed, Want,
     Work, work, You,
 } from './engine.js'
 import {
@@ -19,7 +19,7 @@ export * from './data.js'
 export * from './engine.js'
 export * from './map.js'
 
-export type Order = {type: 'go', x: number, y: number} | /** the answer to somebody's question, as they are shown */ {type: 'answer', to: number, choice: number} | {type: 'stand', x?: number, y?: number} | {type: Exclude<Job, 'stand'>, /** and again, until something stops you */ again?: boolean} | /** pauses a routine, goes on with it, removes it or adds it again */ {type: 'routine', id: RoutineId, set: 'on' | 'pause' | 'remove'}
+export type Order = {type: 'go', x: number, y: number} | /** the answer to somebody's question, as they are shown */ {type: 'answer', to: number, choice: number} | {type: 'stand', x?: number, y?: number} | {type: Exclude<Job, 'stand'>, /** only one, and then you go on with your task */ once?: boolean} | /** not this job any more */ {type: 'stop', job: Job} | /** pauses a routine, goes on with it, removes it or adds it again */ {type: 'routine', id: RoutineId, set: 'on' | 'pause' | 'remove'}
 
 // ── what one can ask about the game ──────────────────────────────────────────────────────────────────────────────────
 
@@ -82,7 +82,7 @@ const PECKISH = FULL - MEAL / 2
 export function createGame(seed = 1): Game {
     return {
         seed, tick: 0, places: newPlaces(), bench: {lies: {}}, net: {}, sales: [], events: [], visitors: [],
-        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, again: false, opened: false, asleep: false, routines: {}, known: []},
+        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), todo: [], worn: false, busy: false, opened: false, asleep: false, routines: {}, known: []},
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
@@ -207,13 +207,6 @@ function works(g: Game, u: You, w: Work): boolean {
     return done === 'made'
 }
 
-/** A job is done. With `again` you go on with the next one, while that can be done */
-function finish(g: Game, u: You) {
-    if (u.again && can(g, {type: u.job!} as Order)) return
-    if (u.again) g.events.push('stopped')
-    u.job = undefined
-    u.again = false
-}
 /** Holds something on the way to where this flow brings it: from anywhere but there */
 const isBringing = (u: You, {what, to}: Move) => !!u.holds && isA(u.holds.what, what) && u.holds.from !== to
 /** There is one to carry, or already in your hands, and room for it */
@@ -225,9 +218,9 @@ const carries = (id: 'fetch' | 'stock') => (g: Game, u: You) => {
         const right = isBringing(u, flow)
         if (!unload(g, u) || !right) return
         if (flow.teaches) gain(g, u, flow.teaches, 1)
-        finish(g, u)
+        u.job = undefined
     } else if (canMove(g, id)) take(g, u, flow.from, flow.what)
-    else finish(g, u)
+    else u.job = undefined
 }
 
 /** Has done one of these: that is how one learns */
@@ -242,11 +235,11 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             const b = g.bench, held = u.holds
             if (held) {
                 // the finished one is out: done. Not so with one that you had taken from the grass
-                if (unload(g, u) && isA(held.what, 'computers') && !held.from) finish(g, u)
+                if (unload(g, u) && isA(held.what, 'computers') && !held.from) u.job = undefined
             } else if (!b.work && !b.ready) {
                 const what = toBench(g)
                 if (what) take(g, u, 'garage', what)
-                else finish(g, u)
+                else u.job = undefined
             } else if (isAt(g, u, AT_BENCH)) {
                 face(u, u.x, u.y + 1)
                 if (b.work) {
@@ -369,7 +362,7 @@ export const stepOf = (g: Game, job: Job) => PLANS[job].reduce((at, [, now], i) 
 
 /** Can be done now */
 export function can(g: Game, o: Order): boolean {
-    if (o.type === 'go' || o.type === 'routine') return true
+    if (o.type === 'go' || o.type === 'routine' || o.type === 'stop') return true
     if (o.type === 'answer') return isOpen(g) && g.npcs[o.to]?.doing === 'asks'
     return !isTooHard(g, o.type) && JOBS[o.type].can(g, o)
 }
@@ -401,22 +394,57 @@ function obey(g: Game, u: You, o: Order) {
     if (o.type === 'answer') return hear(g, g.npcs[o.to], o.choice)
     if (o.type === 'routine') {
         if (o.set === 'remove') delete u.routines[o.id]
-        else u.routines[o.id] = {on: o.set === 'on', was: false}
+        else u.routines[o.id] = {on: o.set === 'on'}
         return
     }
-    // from now on it is what you want, not what a routine does
-    u.routine = u.back = undefined
-    start(g, u, o)
-}
-function start(g: Game, u: You, o: Exclude<Order, {type: 'answer'} | {type: 'routine'}>) {
-    u.asleep = false
-    u.again = 'again' in o && !!o.again && !!(FLOWS[o.type as keyof typeof FLOWS] as Make).repeats
-    if (o.type === u.job) return
+    if (o.type === 'stop') {
+        u.todo = u.todo.filter(w => w.job !== o.job)
+        if (u.task?.job === o.job) u.task = undefined
+        return
+    }
+    if (o.type === 'go') {
+        // on foot: nothing else until you want it
+        u.task = undefined
+        u.todo = []
+        begins(u)
+        u.path = findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)})
+        return
+    }
     if (o.type === 'stand') g.stand ??= {x: Math.round(o.x!), y: Math.round(o.y!), open: false}
-    u.job = o.type === 'go' ? undefined : o.type
+    want(u, {job: o.type}, 'once' in o && !!o.once || !lasts(o.type))
+}
+/** Can go on and on */
+export const lasts = (job: Job) => !!(FLOWS[job] as Make).lasts
+/** You want something: it is your task from now on, or comes before that. What a routine was about to do is over then, unless this is a routine too */
+function want(u: You, w: Want, once = !lasts(w.job)) {
+    // what you had begun yourself is still there afterwards
+    if (once) u.todo = [...u.todo.filter(o => o.job !== w.job && (w.routine || !o.routine)), w]
+    else u.task = w
+    // another task: what you had begun before is over, but not what your body asks for
+    if (!once) u.todo = u.todo.filter(o => w.routine && o.routine)
+    if (!w.routine) u.worn = false
+}
+/** Something new, from the beginning */
+function begins(u: You, job?: Job) {
+    u.asleep = u.opened = false
+    u.job = job
     u.lift = 0
-    u.opened = false
-    u.path = o.type === 'go' ? findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)}) : []
+    u.path = []
+}
+/** Can be done now, and you are not worn out */
+const isReady = (g: Game, u: You, {job}: Want) => can(g, {type: job} as Order) && !(u.worn && HARD.includes(job))
+/** What you do now: the last thing that came up, and after all of those your task; what cannot be done has to wait. With nothing left you wait too */
+function choose(g: Game, u: You) {
+    // on foot, and nothing has come up
+    if (u.path.length && !u.job && !u.todo.length && !u.task) return
+    if (energyOf(u) >= 25) u.worn = false
+    const all = [...u.todo].reverse()
+    if (u.task) all.push(u.task)
+    const first = all.find(w => w.job === u.job || isReady(g, u, w))
+    // rests before the next piece of work, not after each bit of it
+    if (!first && all.some(w => isTooHard(g, w.job))) u.worn = true
+    u.routine = first?.routine
+    if (first?.job !== u.job) begins(u, first?.job)
 }
 
 // ── your routines ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -425,8 +453,8 @@ function start(g: Game, u: You, o: Exclude<Order, {type: 'answer'} | {type: 'rou
 function isTime(g: Game, u: You, when: Trigger): boolean {
     if ('at' in when) return hourOf(g) === when.at
     if ('asked' in when) return isOpen(g) && asking(g).some(n => n.wait >= when.asked * HOUR)
-    // nobody gets up for it, or leaves somebody standing at the stand
-    return !u.asleep && amount(u.has, when.low) <= when.to && !(isOpen(g) && g.npcs.some(n => ['looks', 'asks', 'thinks', 'pays'].includes(n.doing)))
+    // nobody gets up for it, and who is counting out the cash may finish that
+    return !u.asleep && amount(u.has, when.low) <= when.to && !(isOpen(g) && g.npcs.some(n => n.doing === 'pays'))
 }
 /** Those that you can have now: at the start, or from the first time that you did it yourself */
 function addNew(g: Game, u: You) {
@@ -434,16 +462,21 @@ function addNew(g: Game, u: You) {
         const {after} = ROUTINES[id]
         if (u.known.includes(id) || after && !amount(u.has, after)) continue
         u.known.push(id)
-        u.routines[id] = {on: true, was: false}
+        u.routines[id] = {on: true}
         if (after) g.events.push('added')
     }
 }
-/** You do what is due by yourself, once each time it begins: what you want after that comes first */
+/** What you would do by yourself now, but cannot */
+export const stuck = (g: Game) => (Object.keys(ROUTINES) as RoutineId[]).filter(id => isOn(g, id) && 'low' in ROUTINES[id].when && isTime(g, g.you, ROUTINES[id].when) && !can(g, {type: ROUTINES[id].does} as Order))
+/**
+ * You do what is due by yourself. At a time of day that is once, and what you want after that comes first. What a level is about comes
+ * first for as long as it is so low, whatever you want: to change that you pause the routine
+ */
 function follow(g: Game, u: You) {
     for (const id of Object.keys(ROUTINES) as RoutineId[]) {
-        const mine = u.routines[id], {when, does, back} = ROUTINES[id]
+        const mine = u.routines[id], {when, does} = ROUTINES[id]
         if (!mine?.on) continue
-        const now = isTime(g, u, when), order = {type: does} as Exclude<Order, {type: 'answer'} | {type: 'routine'}>
+        const now = isTime(g, u, when)
         if (does === 'answer') {
             const n = now && asking(g).find(o => o.wait >= (when as {asked: number}).asked * HOUR)
             if (!n) continue
@@ -451,32 +484,15 @@ function follow(g: Game, u: You) {
             hear(g, n, Math.floor(random(g) * questionOf(n)!.answers.length), false)
             continue
         }
-        const begins = now && can(g, order)
-        if (now && !begins && 'at' in when) {
+        const due = now && can(g, {type: does} as Order)
+        if (now && !due && 'at' in when) {
             u.skipped = id
             g.events.push('skipped')
         }
-        if (begins && !mine.was && u.job !== does) {
-            const end = u.path[u.path.length - 1]
-            u.back = !back ? undefined : u.job ? {job: u.job, again: u.again, routine: u.routine} : end && {x: end.x, y: end.y}
-            start(g, u, order)
-            u.routine = id
-            g.events.push('routine')
-        }
-        mine.was = begins
+        if (!due || u.job === does || u.todo.some(w => w.job === does && w.routine)) continue
+        want(u, {job: does, routine: id})
+        g.events.push('routine')
     }
-}
-/** After a routine you go on with what you were doing, if that can still be done */
-function goBack(g: Game, u: You) {
-    const b = u.back
-    if (!u.job) u.routine = undefined
-    if (u.job || !b) return
-    u.back = undefined
-    if (!('job' in b)) return start(g, u, {type: 'go', ...b})
-    const order = {type: b.job, again: b.again} as Exclude<Order, {type: 'answer'} | {type: 'routine'}>
-    if (!can(g, order)) return
-    start(g, u, order)
-    u.routine = b.routine
 }
 
 // ── buying from people ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -751,22 +767,26 @@ export function step(g: Game, orders: Order[] = []): Game {
     g.events = []
     g.sales = []
     for (const o of orders) obey(g, u, o)
+    if (orders.length) choose(g, u)
     age(g, u, stateOf(u))
     for (const n of g.npcs) age(g, n, npcState(g, n))
     u.busy = false
     if (u.path.length) walk(u)
     else if (u.job) {
-        JOBS[u.job].run(g, u)
+        const {job} = u
+        JOBS[job].run(g, u)
+        // done: one thing less to do
+        if (!u.job) u.todo = u.todo.filter(w => w.job !== job)
         // nothing left in the middle of it: that is it for now
-        if (HARD.includes(u.job!) && energyOf(u) <= 0) {
-            u.job = undefined
-            u.again = false
+        else if (HARD.includes(job) && energyOf(u) <= 0) {
+            begins(u)
+            u.worn = true
             g.events.push('tired')
         }
     }
-    goBack(g, u)
     addNew(g, u)
     follow(g, u)
+    choose(g, u)
     for (const n of g.npcs) {
         if (n.path.length && n.doing !== 'strolls') walk(n, n.doing === 'comes' ? SPEED.comes : SPEED.walk)
         else DOES[n.doing](g, n)

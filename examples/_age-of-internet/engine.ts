@@ -19,24 +19,29 @@ export interface Person extends Point {
     faceX: number
     faceY: number
 }
+/** A job to do, and the routine that began it */
+export interface Want {job: Job, routine?: RoutineId}
 export interface You extends Person {
+    /** What you do now: the last of `todo`, else your `task`, as far as it can be done */
     job?: Job
+    /** The job that you go on with, until you want another one */
+    task?: Want
+    /** What comes before that, each of them once. The last one is the first to do */
+    todo: Want[]
+    /** Has worked until there was no energy left. Before the next work you rest */
+    worn: boolean
     asleep: boolean
-    /** Goes on with the job when it is done, for as long as it can be done */
-    again: boolean
     /** Has opened the stand, and is still there */
     opened: boolean
     /** At work now */
     busy: boolean
-    /** What you do by yourself. `was`: it has begun, and waits until that is over. One that is not here is removed */
-    routines: Partial<Record<RoutineId, {on: boolean, was: boolean}>>
+    /** What you do by yourself. One that is not here is removed */
+    routines: Partial<Record<RoutineId, {on: boolean}>>
     /** All that you have had so far, also those that you have removed */
     known: RoutineId[]
     /** The one that you follow now, and the one that could not be done at its time */
     routine?: RoutineId
     skipped?: RoutineId
-    /** What you go on with afterwards */
-    back?: {job: Job, again: boolean, routine?: RoutineId} | Point
 }
 export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
 export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
@@ -108,7 +113,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'stopped' | 'routine' | 'skipped' | 'added' | 'left' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'routine' | 'skipped' | 'added' | 'left' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
