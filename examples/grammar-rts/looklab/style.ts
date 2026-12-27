@@ -7,7 +7,7 @@ import {Color, type IMaterial, type MaterialExtension, Vector3} from 'threepipe'
 // What a surface is (KIND) picks its part: greens turn blue-green in shade and a little yellow in the sun, pale walls
 // and paving go near white, the rest take one clean colour with soft patches in place of their photographed texture.
 
-export const KIND = {plain: 0, green: 1, leaf: 2, plaster: 3, paving: 4, painted: 5, flower: 6, water: 7, figure: 8, thatch: 9} as const
+export const KIND = {plain: 0, green: 1, leaf: 2, plaster: 3, paving: 4, painted: 5, flower: 6, water: 7, figure: 8, thatch: 9, ground: 10, glass: 11, tuft: 12} as const
 export interface Surface {
     kind: number
     /** the clean colour the surface simplifies to (sRGB) */
@@ -46,6 +46,11 @@ uniform float labShore;
 uniform vec3 labClean;
 uniform vec3 labAccent;
 const vec3 LAB_LUMA = vec3(0.2126, 0.7152, 0.0722);
+#ifndef LAB_GIVEN
+#define LAB_GIVEN
+// (what a material's own shader may say first: view/terrain.ts)
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0;
+#endif
 float labHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float labNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -93,7 +98,27 @@ vec3 labShadeAlbedo;
 #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
     piece = clamp(dot(vColor.rgb, LAB_LUMA), 0.6, 1.35);
 #endif
-    if (labKind == 1 || labKind == 2) {
+    if (labKind == 10) {
+        // the ground: its grass as the greens, what is bare of grass one clean colour each, their texture in painted tones
+        vec3 green = mix(vec3(0.088, 0.262, 0.068), vec3(0.205, 0.345, 0.082), smoothstep(0.30, 0.86, brush));
+        float lum = dot(base, LAB_LUMA), k = mix(1.0, clamp(lum / labRef, 0.5, 1.5), 0.55);
+        vec3 bare = labBare * mix(1.0, labTones(clamp(lum / max(0.02, dot(labBare, LAB_LUMA) * 0.55), 0.5, 1.6)), 0.45) * (0.88 + 0.24 * brush);
+        vec3 lit = mix(mix(base, bare, labSimple), mix(base, green * k, labGreens), labGrass);
+        labShadeAlbedo = mix(lit, mix(lit, vec3(0.016, 0.200, 0.125) * k, labGreens), labGrass);
+        base = lit;
+    } else if (labKind == 12) {
+        // a tuft of grass: the meadow it stands in, a little brighter at its tips
+        vec3 green = mix(vec3(0.088, 0.262, 0.068), vec3(0.205, 0.345, 0.082), smoothstep(0.30, 0.86, brush));
+        float k = clamp(dot(base, LAB_LUMA) / labRef, 0.80, 1.40);
+        base = mix(base, green * mix(1.0, k, 0.75), labGreens);
+        labShadeAlbedo = mix(base, vec3(0.016, 0.200, 0.125) * k, labGreens);
+    } else if (labKind == 11) {
+        // window glass: the sky in it, a bright band or two leaning across each pane
+        float lean = dot(labWorld.xz, vec2(0.83, 0.56)) + labWorld.y * 0.8;
+        float band = smoothstep(0.52, 0.60, labNoise(vec2(lean * 2.6, 3.0))) * 0.75 + 0.25 * smoothstep(0.4, 0.8, labNoise(vec2(lean * 7.0, 9.0)));
+        base = mix(base, mix(vec3(0.065, 0.105, 0.170), vec3(0.330, 0.480, 0.590), band), labSimple);
+        labShadeAlbedo = base;
+    } else if (labKind == 1 || labKind == 2) {
         base = mix(base, soft, labSimple);
         vec3 deep = labKind == 2 ? vec3(0.055, 0.215, 0.070) : vec3(0.080, 0.255, 0.065);
         vec3 warm = labKind == 2 ? vec3(0.135, 0.320, 0.085) : vec3(0.250, 0.360, 0.085);
@@ -112,11 +137,12 @@ vec3 labShadeAlbedo;
     } else if (labKind == 7) {
         // water: a turquoise glow at the bank, deeper blue out, a net of light on it
         float from = labWorld.z - labShore + 0.5 * labNoise(labWorld.xz * vec2(0.8, 0.5));
-        float shallow = labShore > -1e5 ? smoothstep(-3.4, 0.5, from) : 0.35;
+        float shallow = labDepth >= 0.0 ? 1.0 - smoothstep(0.1, 1.9, labDepth + 0.5 * labNoise(labWorld.xz * vec2(0.8, 0.5)) - 0.2) : labShore > -1e5 ? smoothstep(-3.4, 0.5, from) : 0.35;
         // soft bands lying along the stream, two sizes, their edges brushed
         float band = labNoise(vec2(labWorld.x * 0.34, labWorld.z * 1.5 + 0.7 * labNoise(labWorld.xz * 0.6))) * 0.65 + labNoise(vec2(labWorld.x * 0.9 + 4.0, labWorld.z * 3.4)) * 0.35;
         vec3 water = mix(vec3(0.030, 0.140, 0.270), vec3(0.150, 0.430, 0.460), clamp(shallow + (smoothstep(0.40, 0.62, band) - 0.5) * 0.30, 0.0, 1.0));
         water += vec3(0.16, 0.24, 0.25) * smoothstep(0.62, 0.78, band) * (0.35 + 0.65 * shallow);
+        water = mix(water, vec3(0.80, 0.88, 0.90), labFoam);
         base = mix(base, water, labSimple);
         labShadeAlbedo = base;
     } else {
@@ -136,6 +162,9 @@ vec3 labShadeAlbedo;
         if (labKind == 3) base = mix(base, vec3(0.90, 0.86, 0.79) * mix(clamp(dot(base, LAB_LUMA) / 0.55, 0.7, 1.08), mix(1.0, detail, 0.35) * (0.93 + 0.14 * brush), labSimple), labWhites);
         if (labKind == 4) base = mix(base, vec3(0.59, 0.57, 0.55) * clamp(dot(base, LAB_LUMA) / 0.34, 0.45, 1.45), labWhites);
         labShadeAlbedo = base;
+        // in the shade the strokes calm down, and dark wood keeps some of its warmth
+        if (labKind == 9) labShadeAlbedo = mix(base, vec3(0.560, 0.390, 0.200), 0.55 * labSimple);
+        if (labKind == 5) labShadeAlbedo = base * (1.0 + 0.9 * labSimple * (1.0 - smoothstep(0.06, 0.30, dot(base, LAB_LUMA))));
     }
     diffuseColor.rgb = base;
 }
@@ -143,7 +172,7 @@ vec3 labShadeAlbedo;
 const SURFACE = /* glsl */`
 #ifdef DOUBLE_SIDED
 // a leaf or a blade is lit by the mass it belongs to, whichever side of it shows
-if ((labKind == 1 || labKind == 2 || labKind == 6) && labGreens > 0.0) { normal *= faceDirection; nonPerturbedNormal *= faceDirection; }
+if ((labKind == 1 || labKind == 2 || labKind == 6 || labKind == 12) && labGreens > 0.0) { normal *= faceDirection; nonPerturbedNormal *= faceDirection; }
 #endif
 if (labKind != 7) {
     roughnessFactor = mix(roughnessFactor, 0.82, labSimple);
@@ -159,12 +188,12 @@ const LIGHT = /* glsl */`
     // violet-blue at the same brightness, and a floor of it, so no dark goes brown or black
     // (walls and paving a greyer lilac than wood, straw and leaves)
     float pale = labKind == 3 || labKind == 4 ? 1.0 : labKind == 5 || labKind == 8 ? 0.8 : 0.0;
-    bool leafy = labKind == 1 || labKind == 2;
-    vec3 cool = mix(leafy ? vec3(0.90, 1.06, 1.22) : vec3(0.90, 0.92, 1.62), labKind == 4 ? vec3(0.60, 0.72, 1.05) : vec3(0.90, 1.10, 1.04), pale);
+    float leafy = labKind == 1 || labKind == 2 || labKind == 12 ? 1.0 : labKind == 10 ? labGrass : 0.0;
+    vec3 cool = mix(mix(vec3(0.90, 0.92, 1.62), vec3(0.90, 1.06, 1.22), leafy), labKind == 4 ? vec3(0.60, 0.72, 1.05) : vec3(0.90, 1.10, 1.04), pale);
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), cool, shaded * labShade);
-    reflectedLight.indirectDiffuse += shaded * labShade * mix(leafy ? vec3(0.0040, 0.0115, 0.0140) : vec3(0.0050, 0.0095, 0.0190), vec3(0.0080, 0.0095, 0.0140), pale);
+    reflectedLight.indirectDiffuse += shaded * labShade * mix(mix(vec3(0.0050, 0.0095, 0.0190), vec3(0.0040, 0.0115, 0.0140), leafy), vec3(0.0080, 0.0095, 0.0140), pale);
     // (the meadow's own glow, which stood in for light through leaves, goes)
-    totalEmissiveRadiance *= (1.0 - 0.6 * labShade) * (1.0 - labGreens);
+    if (labKind == 1 || labKind == 2) totalEmissiveRadiance *= (1.0 - 0.6 * labShade) * (1.0 - labGreens);
 }
 `
 
@@ -175,7 +204,8 @@ const linear = (hex: string | undefined) => {
 
 /** Puts the lab's shading on a material (once) */
 export function dressMaterial(m: IMaterial, s: Surface) {
-    if (m.userData.lookLab) return
+    // (an unlit helper, a disc, a ring: nothing to light)
+    if (m.userData.lookLab || !(m as {isMeshStandardMaterial?: boolean}).isMeshStandardMaterial) return
     m.userData.lookLab = true
     m.registerMaterialExtensions?.([{
         extraUniforms: {
@@ -189,7 +219,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-3',
+        computeCacheKey: 'look-lab-6',
         isCompatible: () => true,
     } as MaterialExtension])
 }

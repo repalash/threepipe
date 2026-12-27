@@ -24,6 +24,8 @@ vFogWorld = (modelMatrix * fogWorld).xyz;
 const FRAGMENT_PARS = /* glsl */`
 varying vec3 vFogWorld;
 uniform sampler2D warFogMap;
+uniform float warFogNight; // 0 by day, 1 in the night: the mist goes dark with the land
+uniform float warFogMist; // 0 the parchment haze, 1 the look's morning mist
 uniform vec3 warFogSize; // the map's size in metres (x, z), on (1) or off (0)
 `
 const FRAGMENT = /* glsl */`
@@ -47,10 +49,12 @@ if (warFogSize.z > 0.5) {
     // seen before, not now: the colours drained toward a cool grey and dimmed (what was there, as remembered)
     vec3 fogGrey = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)));
     vec3 fogMemory = mix(fogGrey * vec3(0.92, 0.96, 1.04), gl_FragColor.rgb, 0.18) * 0.62;
+    fogMemory = mix(fogMemory, mix(fogGrey * vec3(0.86, 0.98, 1.22), gl_FragColor.rgb, 0.42) * 0.74 + vec3(0.012, 0.020, 0.040), warFogMist);
     vec3 fogLitCol = mix(fogMemory, gl_FragColor.rgb, smoothstep(0.62, 0.92, fogEdge));
     // never seen: a parchment haze over the land (none of what stands there shows through), darker in its depths,
     // its brush strokes from the noise
     vec3 fogHaze = mix(vec3(0.10, 0.095, 0.09), vec3(0.27, 0.24, 0.20), fogN * fogN) * (0.7 + 0.3 * smoothstep(0.0, 0.3, fogEdge));
+    fogHaze = mix(fogHaze, mix(vec3(0.300, 0.400, 0.560), vec3(0.560, 0.660, 0.800), smoothstep(0.25, 0.8, fogN)) * mix(vec3(1.0), vec3(0.16, 0.20, 0.34), warFogNight), warFogMist);
     gl_FragColor.rgb = mix(fogHaze, fogLitCol, smoothstep(0.12, 0.42, fogEdge));
 }
 `
@@ -60,7 +64,7 @@ if (warFogSize.z > 0.5) {
  * once and kept between matches, so each is extended once; a new match's fog only sets the uniforms' values
  */
 const SHARED = (() => {
-    const uniforms = {warFogMap: {value: null as DataTexture | null}, warFogSize: {value: [1, 1, 0]}}
+    const uniforms = {warFogMap: {value: null as DataTexture | null}, warFogSize: {value: [1, 1, 0]}, warFogMist: {value: 0}, warFogNight: {value: 0}}
     const extension = {
         extraUniforms: uniforms,
         parsVertexSnippet: VERTEX_PARS,
@@ -69,7 +73,7 @@ const SHARED = (() => {
             shader.vertexShader = after(shader.vertexShader, '#include <project_vertex>', VERTEX)
             shader.fragmentShader = after(shader.fragmentShader, '#include <opaque_fragment>', FRAGMENT)
         },
-        computeCacheKey: 'rts-war-fog-2',
+        computeCacheKey: 'rts-war-fog-4',
         isCompatible: () => true,
     } as MaterialExtension
     return {uniforms, extension, done: new WeakSet<Material>()}
@@ -91,12 +95,17 @@ export class WarFog {
         this.texture.userData.disposeOnIdle = false
         SHARED.uniforms.warFogMap.value = this.texture
         SHARED.uniforms.warFogSize.value = [w * tile, h * tile, 1]
+        SHARED.uniforms.warFogMist.value = WarFog.dress ? 1 : 0
     }
+
+    /** The game's look on each material as it comes (view/look.ts); unset: as they are */
+    static dress?: (m: Material) => void
 
     /** Fogs a material (once for the page) */
     apply(m: Material | undefined) {
         if (!m || SHARED.done.has(m)) return
         SHARED.done.add(m)
+        WarFog.dress?.(m)
         ;(m as any).registerMaterialExtensions?.([SHARED.extension])
     }
 

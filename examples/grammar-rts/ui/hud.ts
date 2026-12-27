@@ -624,12 +624,12 @@ export class Hud {
         for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
             const i = z * m.w + x, g = m.ground[i]
             const h = m.heights[z * (m.w + 1) + x]
-            let c = [112, 140, 78]
-            if (g === Ground.Water) c = [52, 92, 110]
-            else if (g === Ground.Ford) c = [96, 132, 140]
-            else if (g === Ground.Sand) c = [200, 186, 140]
-            else if (g === Ground.Rock) c = [128, 122, 112]
-            else { const k = Math.max(-20, Math.min(30, (h - 3) * 4)); c = [112 + k, 140 + k * 0.6, 78 + k * 0.5] }
+            let c = [118, 178, 84]
+            if (g === Ground.Water) c = [74, 146, 204]
+            else if (g === Ground.Ford) c = [150, 196, 214]
+            else if (g === Ground.Sand) c = [232, 206, 158]
+            else if (g === Ground.Rock) c = [178, 170, 188]
+            else { const k = Math.max(-20, Math.min(30, (h - 3) * 4)); c = [118 + k, 178 + k * 0.6, 84 + k * 0.5] }
             img.data.set([c[0], c[1], c[2], 255], i * 4)
         }
         this._base = img
@@ -646,14 +646,15 @@ export class Hud {
         for (const n of w.nodes.values()) {
             const i = n.tz * m.w + n.tx
             if (!reveal && !me.explored[i]) continue
-            const c = n.type === 'tree' ? [48, 82, 40] : n.type === 'stone' ? [190, 190, 186] : n.type === 'ore' ? [214, 140, 64] : n.type === 'fish' ? [140, 200, 230] : [210, 90, 140]
+            const c = n.type === 'tree' ? [52, 122, 72] : n.type === 'stone' ? [190, 190, 186] : n.type === 'ore' ? [214, 140, 64] : n.type === 'fish' ? [140, 200, 230] : [210, 90, 140]
             d.set(c, i * 4)
         }
         // fog
         if (!reveal) for (let i = 0; i < m.w * m.h; i++) {
             if (me.visible[i]) continue
+            // (the mist's colours: seen before, through it; never seen, the mist itself)
             const k = me.explored[i] ? 0.55 : 0
-            d[i * 4] *= k; d[i * 4 + 1] *= k; d[i * 4 + 2] *= k
+            d[i * 4] = d[i * 4] * k + 142 * (1 - k); d[i * 4 + 1] = d[i * 4 + 1] * k + 166 * (1 - k); d[i * 4 + 2] = d[i * 4 + 2] * k + 200 * (1 - k)
         }
         const tmp = document.createElement('canvas')
         tmp.width = m.w; tmp.height = m.h

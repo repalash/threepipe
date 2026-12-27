@@ -1,3 +1,4 @@
+import {BloomPlugin} from '@threepipe/webgi-plugins'
 import {_testFinish, _testStart, GLTFMeshOptDecodePlugin, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
 import {heightAt} from './sim/map.js'
 import {Audio} from './audio.js'
@@ -11,6 +12,7 @@ import {Hud} from './ui/hud.js'
 import {gameOptions, Menus, type NewGame, readSave, writeSave} from './ui/menus.js'
 import {ControlsCard, Guide, Hints} from './ui/tutorial.js'
 import {GENERATORS} from './view/buildings.js'
+import {Look, LOOK_LIGHT} from './view/look.js'
 import {readJson} from './storage.js'
 
 // Gablecrown: a settlement and strategy game whose buildings are shape grammars that rebuild themselves as the game
@@ -19,7 +21,7 @@ import {readJson} from './storage.js'
 //
 // URL options: ?start=1 starts a game at once (&seed=, &size=, &kind=vale|highlands|fens, &ai=easy|normal|hard,
 // &opponents=1..3, &folk=meadow|fell|sun, &victory=conquest|lantern); ?watch=1 a match of computer players with the map
-// shown; ?demo=0 no live match behind the title.
+// shown; ?demo=0 no live match behind the title; ?look=old the look before view/look.ts.
 
 // no page zoom in the game: iOS Safari ignores the viewport's user-scalable=no, so its pinch (gesture events) and a
 // double tap's zoom are stopped here as well as by touch-action (index.html); a double tap on a button still clicks
@@ -40,7 +42,7 @@ async function init() {
         msaa: true,
         renderScale: 'auto',
         // (meshopt: some catalog clips are compressed with it, the horse's gallop among them)
-        plugins: [SSAOPlugin, GLTFMeshOptDecodePlugin],
+        plugins: [SSAOPlugin, GLTFMeshOptDecodePlugin, ...new URLSearchParams(location.search).get('look') === 'old' ? [] : [BloomPlugin]],
     })
     viewer.scene.mainCamera.controlsMode = ''
     viewer.scene.mainCamera.autoNearFar = false
@@ -80,6 +82,8 @@ async function init() {
         const l = document.getElementById('gc-loading')
         if (l) { l.style.display = 'flex'; l.querySelector('p')!.textContent = 'The graphics memory ran out. Reload, then choose Settings → Graphics: Low.' }
     })
+    // the game's look (view/look.ts); ?look=old: as it was before, to compare
+    const look = q.get('look') === 'old' ? undefined : new Look(viewer, settings.quality, texCap ? Math.min(texCap, 512) : 0)
     const audio = new Audio()
     const unlock = () => audio.unlock()
     window.addEventListener('pointerdown', unlock)
@@ -102,6 +106,7 @@ async function init() {
         loading.querySelector('p')!.textContent = mode.demo ? 'Raising the valley…' : 'Generating the map and raising the towns…'
         const g = new Game(viewer, generators, options, settings, audio, mode.demo || mode.watch)
         g.attract = !!mode.demo
+        if (look) { g.look = look; g.lighting = {...LOOK_LIGHT} }
         game = g
         // (the autosaves count from this match's time: a long match before left them waiting for its time)
         autosaveAt = cloudSaveAt = g.world.time

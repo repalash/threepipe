@@ -10,6 +10,7 @@ import type {Audio} from './audio.js'
 import {BuildingsView} from './view/buildings.js'
 import {RtsCamera} from './view/camera.js'
 import {WarFog} from './view/fog.js'
+import type {Look} from './view/look.js'
 import {Fx} from './view/fx.js'
 import {NatureView} from './view/nature.js'
 import {MeadowView} from './view/meadow.js'
@@ -53,6 +54,8 @@ export interface Lighting {
     /** the haze's density at the closest view (thinner further out) */
     hazeDensity: number
     exposure: number
+    /** how much of the sky's light the night takes away (0.55) */
+    nightFill?: number
 }
 /** the Meadow waterfront's ramps (its light2), as the game has them */
 export const LIGHTING: Lighting = {
@@ -63,6 +66,8 @@ export const LIGHTING: Lighting = {
 /** A notice for the page (the HUD shows them) */
 export interface Notice {text: string, kind: 'info' | 'alert' | 'good' | 'hint', x?: number, z?: number, t: number}
 
+/** the look's sun at noon, an angle on the ground: a quarter turn less from the first view's (camera.ts) */
+const SUN_SIDE = -0.1
 /** a day and its night (s): two in a match of half an hour */
 const DAY = 900
 
@@ -112,6 +117,8 @@ export class Game {
     timeOfDay?: number
     /** The light through the day: colours as [day, golden hour, night], intensities as factors (the key art sets its own) */
     lighting: Lighting = {...LIGHTING}
+    /** The game's look (view/look.ts): its light in `lighting`, told the sun each frame */
+    look?: Look
 
     constructor(readonly viewer: ThreeViewer, private _generators: RuntimeGeneratorPlugin, options: GameOptions | SaveData, public settings: Settings, public audio: Audio | null, demo = false) {
         this.demo = demo
@@ -375,7 +382,9 @@ export class Game {
         const dayT = Math.min(1, p / 0.8), nightT = p < 0.8 ? 0 : (p - 0.8) / 0.2
         const sunElev = 0.18 + Math.sin(dayT * Math.PI) * 0.95, moonElev = 0.35 + Math.sin(nightT * Math.PI) * 0.6
         const elev = sunElev * (1 - night) + moonElev * night
-        const az = (1 - night) * (dayT * Math.PI * 0.9 + 0.5) + night * (nightT * Math.PI * 0.6 + 2.2)
+        // (the look's sun stays behind the first view's left shoulder, so that a town shows its lit side; it turns less)
+        const turn = this.look ? SUN_SIDE + (dayT - 0.5) * 1.3 : dayT * Math.PI * 0.9 + 0.5
+        const az = (1 - night) * turn + night * (this.look ? SUN_SIDE + (nightT - 0.5) : nightT * Math.PI * 0.6 + 2.2)
         const dir = new Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev)).normalize()
         // the shadow's frustum round the view, and its centre snapped to the shadow map's texels in the light's frame:
         // a centre that slid with every pan moved the map's grid under the town, and its edges crawled and shimmered
@@ -395,10 +404,12 @@ export class Game {
         const tone = (out: Color, c: [ColorRepresentation, ColorRepresentation, ColorRepresentation]) => out.set(c[0]).lerp(this._c1.set(c[1]), gold).lerp(this._c2.set(c[2]), night)
         tone(this.sun.color, L.sun)
         this.sun.intensity = Math.max(1.2, 5.81 - 2.21 * gold - 5.32 * night) * L.sunIntensity
+        this.fog.uniforms.warFogNight.value = night
+        this.look?.sun(this.sun.color, this.sun.intensity)
         tone(this.fill.color, L.sky)
         tone(this.fill.groundColor, L.ground)
-        this.fill.intensity = 1.36 * (1 - 0.55 * night - 0.24 * gold) * L.fillIntensity
-        this.viewer.scene.environmentIntensity = L.envIntensity - night * 0.14
+        this.fill.intensity = 1.36 * (1 - (L.nightFill ?? 0.55) * night - 0.24 * gold) * L.fillIntensity
+        this.viewer.scene.environmentIntensity = Math.max(0.02, L.envIntensity - night * 0.14)
         // the haze: its colour with the light, thinner as the view closes in (distance-adapted, as the waterfront)
         const fog = this.viewer.scene.fog as FogExp2 | null
         if (fog) {

@@ -4,7 +4,8 @@ import {
 } from 'threepipe'
 import {BUILDINGS, TEAM_COLOURS, TILE} from '../sim/defs.js'
 import type {Building, World} from '../sim/world.js'
-import type {WarFog} from './fog.js'
+import {WarFog} from './fog.js'
+import {lookColour} from '../board/dress.js'
 import {bushGeometry, MEADOW_EXTENSION, WILD} from './meadow.js'
 
 // The buildings: each is its grammar module (generators/grammars/rts-*.cga) built by RuntimeGeneratorPlugin with the
@@ -302,6 +303,9 @@ export class BuildingsView {
     /** A material's colour for the far boxes: its colour times its texture's average */
     private _colourOf(m: Material): Color {
         const mm = m as Material & {color?: Color, map?: Texture | null}
+        // (in the look, the clean colour the material simplifies to)
+        const clean = WarFog.dress ? m.userData.teamColour ?? lookColour(m.name) : undefined
+        if (clean) return new Color(clean)
         const c = mm.color ? mm.color.clone() : new Color(0.7, 0.7, 0.7)
         const map = mm.map
         if (map?.image) {
@@ -470,6 +474,7 @@ export class BuildingsView {
                 t = (m as any).clone() as Material
                 ;(t as any).color?.copy(dyedCloth(TEAM_COLOURS[colour] ?? '#ffffff'))
                 t.name = 'Banner ' + colour
+                t.userData.teamColour = TEAM_COLOURS[colour] ?? '#ffffff'
                 t.userData.disposeOnIdle = false
                 this._teamMaterials.set(key, t)
             }

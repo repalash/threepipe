@@ -15,7 +15,15 @@ import type {WarFog} from './fog.js'
 // shallowest; more opaque with depth, more reflective at a grazing view.
 const WATER_VERTEX_PARS = 'varying vec3 vWaterWorld;'
 const WATER_VERTEX = 'vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-const WATER_FRAGMENT_PARS = `
+/** What the look's shading takes from the ground's and the water's own (looklab/style.ts has the same lines) */
+const GIVEN = /* glsl */`
+#ifndef LAB_GIVEN
+#define LAB_GIVEN
+// (for the look's shading, looklab/style.ts: how much is grass here, the clean colour of what is not; the water's depth)
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0;
+#endif
+`
+const WATER_FRAGMENT_PARS = GIVEN + `
 varying vec3 vWaterWorld;
 uniform float waterTime;
 uniform sampler2D waterDepth;
@@ -55,6 +63,7 @@ const WATER_COLOR = `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.82, 0.78), wFoam * 0.6);
     // more opaque with depth and at a grazing view (the Fresnel), the bank's sand showing through the shallows
     float wFresnel = 0.174 + 0.56 * pow(1.0 - abs(dot(normalize(vViewPosition), vec3(0.0, 0.0, 1.0))), 2.48);
+    labDepth = wDepth; labFoam = wFoam;
     diffuseColor.a = clamp(mix(0.32, 0.92, smoothstep(0.0, 1.2, wDepth)) + wFresnel * 0.12 + wFoam * 0.4, 0.0, 1.0);
 }
 `
@@ -92,7 +101,7 @@ vSplat = splat;
 vTrodden = trodden;
 vTerrainWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
 `
-const FRAGMENT_PARS = /* glsl */`
+const FRAGMENT_PARS = GIVEN + /* glsl */`
 varying vec4 vSplat;
 varying float vTrodden;
 varying vec3 vTerrainWorld;
@@ -152,19 +161,26 @@ const FRAGMENT = /* glsl */`
     vec3 wn = normalize(cross(dFdx(vTerrainWorld), dFdy(vTerrainWorld)));
     float steep = smoothstep(0.22, 0.42, 1.0 - abs(wn.y));
     vec3 ground = g;
-    ground = mix(ground, d, terrainBlend(w.y + (meso - 0.5) * 0.3, gh));
-    ground = mix(ground, sand, terrainBlend(w.w + (micro - 0.5) * 0.25, 0.5));
-    ground = mix(ground, r, max(terrainBlend(w.z, 0.4), steep));
+    labGrass = 1.0;
+    labBare = vec3(0.520, 0.340, 0.190);
+    float share = terrainBlend(w.y + (meso - 0.5) * 0.3, gh);
+    ground = mix(ground, d, share); labGrass *= 1.0 - share;
+    share = terrainBlend(w.w + (micro - 0.5) * 0.25, 0.5);
+    ground = mix(ground, sand, share); labGrass *= 1.0 - share; labBare = mix(labBare, vec3(0.690, 0.530, 0.330), share);
+    share = max(terrainBlend(w.z, 0.4), steep);
+    ground = mix(ground, r, share); labGrass *= 1.0 - share; labBare = mix(labBare, vec3(0.480, 0.430, 0.510), share);
     // lanes and yards worn by the traffic: the port's trodden soil (leaves, twigs, ruts) through the grass, its edge
     // broken by the grass's own height; where it is most trodden and low in the noise, mud (darker, wetter)
     float t = vTrodden + (meso - 0.5) * 0.25 + (micro - 0.5) * 0.15;
     vec3 soil = mix(terrainTwice(terrainSoil, tp, 3.2), d, 0.25) * (0.94 + 0.12 * micro);
-    ground = mix(ground, soil, terrainBlend(t * 1.15, gh * 0.9) * 0.92);
+    share = terrainBlend(t * 1.15, gh * 0.9) * 0.92;
+    ground = mix(ground, soil, share); labGrass *= 1.0 - share; labBare = mix(labBare, vec3(0.610, 0.440, 0.250), share);
     float mud = smoothstep(0.62, 0.9, vTrodden) * smoothstep(0.55, 0.3, meso + (micro - 0.5) * 0.3);
     ground = mix(ground, soil * vec3(0.58, 0.55, 0.52), mud * 0.75);
     // banks: wet and darker at the water's edge
     float wet = 1.0 - smoothstep(0.02, 0.7, vTerrainWorld.y - terrainWater);
     ground = mix(ground, ground * vec3(0.55, 0.6, 0.62), wet * 0.8);
+    labBare *= mix(vec3(1.0), vec3(0.62, 0.68, 0.78), wet * 0.8);
     diffuseColor.rgb *= ground;
 }
 `
@@ -251,7 +267,7 @@ export class TerrainView {
                 shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERTEX)
                 shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAGMENT)
             },
-            computeCacheKey: 'rts-terrain-3',
+            computeCacheKey: 'rts-terrain-5',
             isCompatible: () => true,
         } as MaterialExtension])
         fog.apply(this.material)
@@ -324,7 +340,7 @@ export class TerrainView {
                 shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WATER_NORMAL)
                     .replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_COLOR)
             },
-            computeCacheKey: 'rts-water-1',
+            computeCacheKey: 'rts-water-2',
             isCompatible: () => true,
         } as MaterialExtension])
         fog.apply(wm)
