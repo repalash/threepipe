@@ -31,7 +31,10 @@ export class MxNode {
     readonly id: string
     readonly element: MxElement
     readonly scope: MxScope
+    /** The nodedef, for a surface shader that matches none the default one of its category (see {@link leftOutInputs}) */
     readonly nodedef?: MxElement
+    /** The inputs set on the node that its nodedef does not have, or has with another type: not read, with a warning */
+    readonly leftOutInputs: ReadonlySet<string> = new Set()
     readonly graph: MxGraph
     private readonly _inputs = new Map<string, MxSource | null>()
 
@@ -41,6 +44,22 @@ export class MxNode {
         this.scope = scope
         this.id = scope.prefix + element.name
         this.nodedef = graph.doc.getNodedefFor(element)
+        if (!this.nodedef) {
+            const nodedef = this.nodedef = graph.doc.getSurfaceFallbackNodedef(element)
+            if (nodedef) this.leftOutInputs = this._readWith(nodedef)
+        }
+    }
+
+    /** Warns that the node is read with a nodedef it does not match, and returns the inputs that do not fit it */
+    private _readWith(nodedef: MxElement): Set<string> {
+        const doc = this.graph.doc, version = this.element.attrs.version
+        const leftOut = this.element.getChildren('input').filter(i => {
+            const decl = doc.getNodedefInput(nodedef, i.name)
+            return !decl || i.type && i.type !== decl.type
+        }).map(i => i.name)
+        doc.warn(`surface "${this.element.name}" (${this.element.tag}${version ? ' ' + version : ''}) matches no definition, read as ${nodedef.name}` +
+            (leftOut.length ? `, without the inputs it does not have or has with another type: ${leftOut.join(', ')}` : ''), this.element)
+        return new Set(leftOut)
     }
 
     /** The name of the node element (not unique across scopes, see {@link id}) */
@@ -87,9 +106,9 @@ export class MxNode {
         return this.element.getChildren('input').map(i => i.name)
     }
 
-    /** The names of the inputs set on the node itself (authored) */
+    /** The names of the inputs set on the node itself (authored), without {@link leftOutInputs} */
     get authoredInputNames(): string[] {
-        return this.element.getChildren('input').map(i => i.name)
+        return this.element.getChildren('input').map(i => i.name).filter(n => !this.leftOutInputs.has(n))
     }
 }
 
@@ -149,7 +168,7 @@ export class MxGraph {
 
     /** See {@link MxNode.input} */
     resolveNodeInput(node: MxNode, name: string): MxSource | undefined {
-        const el = node.element.getInput(name)
+        const el = node.leftOutInputs.has(name) ? undefined : node.element.getInput(name)
         const res = el ? this.resolvePort(el, node.scope) : undefined
         if (res) return res
         const decl = node.nodedef ? this.doc.getNodedefInput(node.nodedef, name) : undefined
