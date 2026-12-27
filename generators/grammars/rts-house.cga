@@ -935,10 +935,12 @@ CRidgeCover(u) --> when(Age >= 1 && u < 0.75 + 0.2 * Wealth - 0.35 * (Culture ==
                  | when(u < 0.1 + 0.45 * Wear - 0.15 * Wealth): CRidgeOf(2)
                  | else: CRidgeOf(3)
 CRidgeOf(c) --> when(c == 0): Label("cover-turf") Translate(0, -CRidgeW * 0.4, 0) Extrude(CRidgeW * 0.7) Mat("Turf") I("Ridge")
-              | when(c == 1): Label("cover-shingles") Translate(0, -0.2, 0) Extrude(0.16) Mat("Shingle") I("RidgeBoard")
+              | when(c == 1): Label("cover-shingles") Translate(0, -0.25, 0) Split(Z) { ~1: NIL | 0.44: CShingleRidge | ~1: NIL }
               | when(c == 4): Label("cover-tile") Translate(0, -0.07, 0) Split(Z) { ~1: NIL | 0.34: RidgeTileRow | ~1: NIL }
               | when(c == 2): Label("cover-oldthatch") CRoll(1)
               | else: Label("cover-thatch") CRoll(0)
+// (shingles: a narrow capping board on the ridge's line)
+CShingleRidge --> Extrude(0.14) Mat("Shingle") I("RidgeBoard")
 CRoll(m)    --> Translate(0, -CRidgeW * 0.4, 0) Extrude(CRidgeW * 0.8) CRollOf(m)
 CRollOf(m)  --> when(m == 1): Mat("ReedOld") I("CRidge")
               | else: Mat("Reed") I("CRidge")
