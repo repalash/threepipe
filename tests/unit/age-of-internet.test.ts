@@ -26,7 +26,7 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     for (let i = 0; i < most * TICKS; i++) {
         step(g, i ? [] : orders)
         // what the others do among themselves goes on all the time, and skills open when you need them
-        events.push(...g.events.filter(e => !['trade', 'ate', 'opened'].includes(e)))
+        events.push(...g.events.filter(e => !['trade', 'ate', 'opened', 'told'].includes(e)))
         if (stop(g)) return events
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
@@ -252,7 +252,7 @@ describe('Age of Internet: you and a garage', () => {
             goes = ada.goal?.what === 'stand'
         }
         life.out = out
-        expect([goes, ada.visits]).toEqual([true, 1])
+        expect([goes, ada.ties[0].visits]).toEqual([true, 1])
     })
 
     it('a meal takes one from the food and fills people up, and food comes from the growers: nobody is hungry for long', () => {
@@ -653,13 +653,25 @@ describe('Age of Internet: you and a garage', () => {
 
     it('word gets around: who lives near the open stand knows of it, and everybody in a building where one has bought something', () => {
         const near = opened(), by = (n: {x: number, y: number}, m: number) => Math.hypot(n.x - near.stand!.x, n.y - near.stand!.y) < m * 1000
-        for (const n of near.npcs) expect(n.visits, n.name).toBe(by(HOMES[n.id].house, 30) ? 1 : 0)
-        expect(near.npcs.some(n => n.visits)).toBe(true)
+        for (const n of near.npcs) if (by(HOMES[n.id].house, 30)) expect(n.ties[0].visits, n.name).toBe(1)
+        expect(near.npcs.some(n => n.ties[0].visits)).toBe(true)
         // far from the stand somebody brings a computer home
         const g = createGame(), n = g.npcs[WRITER], same = g.npcs.filter(o => o !== n && NPCS[o.id].house.col === NPCS[n.id].house.col && NPCS[o.id].house.row === NPCS[n.id].house.row)
         Object.assign(n, {doing: 'brings', holds: {what: 'computer', n: 1}, path: []})
         run(g, () => owns(n, 'computers'))
-        expect([same.length > 0, same.every(o => o.visits === 1), n.visits, g.npcs.some(o => o !== n && !same.includes(o) && o.visits)]).toEqual([true, true, 1, false])
+        expect([same.length > 0, same.every(o => o.ties[0].visits === 1), n.ties[0].visits, g.npcs.some(o => o !== n && !same.includes(o) && o.ties[0].visits)]).toEqual([true, true, 1, false])
+    })
+
+    it('you tell those you meet, and those at home where you walk past, about your stand', () => {
+        const g = opened(), n = g.npcs[8], {house} = HOMES[8]
+        for (const o of g.npcs) o.ties[0].visits = 0
+        Object.assign(n, {doing: 'home', wait: 0, path: []})
+        Object.assign(g.you, {x: house.x + 60000, y: house.y, path: [], job: undefined, todo: [], task: undefined})
+        for (let i = 0; i < TICKS; i++) step(g)
+        expect(n.ties[0].visits).toBe(0)
+        Object.assign(g.you, {x: house.x + 1000, y: house.y + house.h + 6000, path: []})
+        for (let i = 0; i <= TICKS; i++) step(g)
+        expect(n.ties[0].visits).toBe(1)
     })
 
     it('without that routine they wait four hours for what you say, and go on', () => {
@@ -983,8 +995,8 @@ describe('Age of Internet: the next age', () => {
         step(g)
         expect([isOutdated(g, 'computer'), wishOf(n)!.what]).toEqual([false, 'computers'])
         give(g.you, 'canDesktop', 1)
-        run(g, o => o.npcs.every(p => p.age === 1), [], 2 * DAY)
-        expect(g.npcs.every(o => o.age === 1 && wishOf(o)!.what === 'desktops')).toBe(true)
+        run(g, o => o.npcs.every(p => p.ties[0].age === 1), [], 2 * DAY)
+        expect(g.npcs.every(o => o.ties[0].age === 1 && wishOf(o)!.what === 'desktops')).toBe(true)
         // nobody carries an old one to the stand
         run(g, isBuilt, stand)
         expect([isOutdated(g, 'computer'), can(g, {type: 'stock'})]).toEqual([true, false])
@@ -1480,7 +1492,7 @@ describe('Age of Internet: the network', () => {
     const network = () => {
         const g = createGame()
         g.age = 2
-        for (const n of g.npcs) n.age = 2
+        for (const n of g.npcs) n.ties[0].age = 2
         return g
     }
     const all = (g: Game) => ROUTES.map((_, i) => i).filter(i => isConnected(g, i))
@@ -1535,7 +1547,7 @@ describe('Age of Internet: the network', () => {
     it('with enough people online you have won, once, and can go on', () => {
         const g = network(), wins = ONLINE.wins, live = () => Array.from({length: 3 * TICKS}, () => [...step(g).events]).flat()
         ONLINE.wins = 3
-        g.wires.fill(true)
+        g.since.fill(0)
         for (const n of g.npcs.slice(0, 2)) n.has.desktop = 1
         expect(live()).not.toContain('won')
         for (const n of g.npcs) n.has.desktop = 1

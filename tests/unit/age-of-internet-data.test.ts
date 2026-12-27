@@ -85,8 +85,8 @@ describe('Age of Internet: adding to the tables', () => {
             d.RESOURCES.atlas = {name: 'Atlas', in: 'crafts', one: 'an atlas', price: 29}
             d.FLOWS.bind = {kind: 'make', does: 'Binds an atlas', takes: {map: 1, book: 1}, gives: {atlas: 1}, steps: [{name: 'atlas', ticks: 300}], most: 4}
             Object.assign(d.NPCS[MAKER], {kind: 'npc1', life: d.LIVES[1], craft: 'bind', owns: {cash: 90}})
-        }), g = sim.createGame(3), bought = new Set<string>()
-        minutes(sim, g, 20, () => {
+        }), g = sim.createGame(2), bought = new Set<string>()
+        minutes(sim, g, 24, () => {
             // you live on
             g.you.has.fed = 50
             if (g.npcs[MAKER].holds) bought.add(g.npcs[MAKER].holds.what)
@@ -118,10 +118,10 @@ describe('Age of Internet: adding to the tables', () => {
 
     it('a type can be in several, and in a circle by mistake: every one counts once', async() => {
         const sim: any = await load(d => {
-            d.TYPES.tools = {name: 'Tools', in: ['goods', 'computers']}
-            d.TYPES.computers.in = ['goods', 'tools']
+            d.TYPES.gear = {name: 'Gear', in: ['goods', 'computers']}
+            d.TYPES.computers.in = ['goods', 'gear']
         })
-        expect(sim.kinds('computer')).toEqual(['computer', 'computers', 'goods', 'tools'])
+        expect(sim.kinds('computer')).toEqual(['computer', 'computers', 'goods', 'gear'])
     })
 
     it('your bench too: it waits until all is there, and then the work begins', async() => {

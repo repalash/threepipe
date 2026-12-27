@@ -1,5 +1,6 @@
 /** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
 import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, Routine, RoutineId, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
+import type {LevelId} from './data.js'
 import type {Point} from './map.js'
 
 /** Work that somebody has begun: which step, and how far in it (ticks at normal speed). It stays when they walk away */
@@ -20,7 +21,7 @@ export interface Person extends Point {
     faceY: number
 }
 /** A job to do, and the routine that began it */
-export interface Want {job: Job, routine?: RoutineId}
+export interface Want {/** what to order */ what?: ResourceId, job: Job, routine?: RoutineId}
 /** Somebody who works in the office: you, and those who work for you */
 export interface Doer extends Person {
     /** Which table is theirs */
@@ -72,7 +73,18 @@ export interface Worker extends Doer {
     wait: number
 }
 export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back' | 'reads' | 'works'
-export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number, /** the job post that they want to read */ post?: number}
+export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number, /** the job post that they want to read */ post?: number, /** whose stand or post that is */ shop?: number}
+/** What somebody knows of a company */
+export interface Tie {
+    /** Has been at the stand on this walk */
+    seen: boolean
+    /** What is new there: the age of it */
+    age: number
+    /** The day of the last poor answer: not again on the same day */
+    poor?: number
+    /** How often they have looked at what they want, on the stand or at a neighbour's */
+    visits: number
+}
 export interface Npc extends Person {
     /** Their place in NPCS and HOMES */
     id: number
@@ -91,22 +103,18 @@ export interface Npc extends Person {
     goal?: Goal
     /** How many times they have gone out for something */
     outings: number
+    /** Whose stand or job post this is about, or who they work for: a place in `sides` */
+    shop: number
     /** The spot on the stand of what this is about, or -1 */
     spot: number
-    /** Has been at the stand on this walk */
-    seen: boolean
-    /** The age that they have heard of */
-    age: number
-    /** The day of the last poor answer: not again on the same day */
-    poor?: number
+    /** What they know of each company */
+    ties: Tie[]
     /** How many of their questions you have answered well */
     convinced: number
     /** What they asked last, and what you said */
     heard?: {asks: string, words: string}
     /** The answers to the present one, in the order they are shown in */
     answers?: number[]
-    /** How often they have looked at what they want, on the stand or at a neighbour's */
-    visits: number
     /** The job post that they go to */
     post?: number
     /** Whose goods this one wants: a place in `npcs` */
@@ -124,42 +132,80 @@ export interface Stand extends Point {
     /** Finished */
     open: boolean
 }
-export interface Game {
-    tick: number
+/** What a company has: all of it is theirs alone */
+export interface Company {
+    /** Which one, a place in `sides`: 0 is yours */
+    side: number
     you: You
-    npcs: Npc[]
-    /** Those who work for you */
+    /** Those who work for it */
     workers: Worker[]
-    /** The job post that you write now */
+    /** The job post that is being written now */
     notice: {work?: Work}
     places: Record<PlaceId, Spots>
-    /** The tables in your office: each belongs to one of those who work there */
+    /** The tables in the office: each belongs to one of those who work there */
     tables: Desk[]
-    /** You had nothing left to eat, and a food level of 0: nothing happens any more */
+    /** Nothing left to eat, and a food level of 0: nothing happens any more */
     over?: boolean
-    /** What you sold last, and for how much */
+    /** What was sold last, and for how much */
     sold?: {what: ResourceId, cash: number}
+    /** All that came in by selling */
+    earned: number
+    /** So many things were sold */
+    deals: number
     stand?: Stand
+    /** Which age it is, a place in AGES, and the plan for the next one, once it is paid */
+    age: number
+    plan?: Work
+    /** What is being ordered now */
+    order?: {what: ResourceId, work: Work}
+    /** Which pieces of the cable are there */
+    wires: boolean[]
+    /** When the cable got to each building: a tick, or nothing */
+    since: (number | undefined)[]
+    /** Enough people are online: they have won */
+    won?: boolean
+    /** What came in for being online this morning */
+    bill?: number
+    /** Which squares of the field they have seen */
+    seen: boolean[]
+    events: GameEvent[]
+}
+/** The field and all who live there, with your company on top. The other companies are in `others` */
+export interface Game extends Company {
+    tick: number
+    npcs: Npc[]
+    others: Company[]
     /** What came into the game since the start, less what went out of it: made and used up */
     net: Amounts
     /** What was sold in this tick: by whom, and for how much */
     sales: {by: number, cash: number}[]
-    /** Which age it is, a place in AGES, and the plan for the next one, once it is paid */
-    age: number
-    plan?: Work
-    /** Which pieces of the cable are there */
-    wires: boolean[]
-    /** Enough people are online: you have won, and can go on */
-    won?: boolean
-    /** What came in for being online this morning */
-    bill?: number
-    /** Which squares of the field you have seen */
-    seen: boolean[]
     /** For the walks people take */
     seed: number
-    events: GameEvent[]
+    /** How good the other companies are */
+    level: LevelId
+    /** What each company is called */
+    names: string[]
+    /** At the end of each day, for each company: cash earned, and people online */
+    log: [number, number][][]
 }
-export type GameEvent = 'age' | 'online' | 'bill' | 'won' | 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+/** What all companies share */
+const SHARED = ['tick', 'npcs', 'others', 'net', 'sales', 'seed', 'level', 'names', 'log'] as const
+const SIDES = new WeakMap<Game, Game[]>()
+/** The same game from the side of each company, yours first: what is theirs is in place of what is yours. All rules ask only their own side, so that they are the same for everybody */
+export function sides(g: Game): Game[] {
+    let all = SIDES.get(g)
+    if (all) return all
+    all = [g, ...g.others ?? []].map((o, i) => {
+        if (!i) return g
+        // the scrap heaps are for all
+        o.places.heap = g.places.heap
+        const look = (from: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, {enumerable: true, get: () => (from as any)[k], set: (v: unknown) => (from as any)[k] = v}]))
+        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'notice', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'stand', 'age', 'plan', 'order', 'wires', 'since', 'won', 'bill', 'seen', 'events']), ...look(g, SHARED)}) as Game
+    })
+    for (const o of all) SIDES.set(o, all)
+    return all
+}
+export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -248,9 +294,9 @@ export const room = (g: Game, place: PlaceId) => g.places[place].indexOf(undefin
 export const find = (g: Game, place: PlaceId, what: What) => g.places[place].findLastIndex(o => o && isA(o, what))
 /** What there is of it in the whole game: with people, in their hands, in every place, and on the tables */
 export function total(g: Game, what: What): number {
-    const people: Person[] = [g.you, ...g.npcs.filter(n => n.doing !== 'works'), ...g.workers]
+    const all = sides(g), people: Person[] = [...g.npcs.filter(n => n.doing !== 'works'), ...all.flatMap(c => [c.you, ...c.workers])]
     return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
-        Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + g.tables.reduce((a, t) => a + (t.ready && isA(t.ready, what) ? 1 : 0) + amount(t.lies, what), 0)
+        count(g.places.heap, what) + all.reduce((sum, c) => sum + (Object.keys(c.places) as PlaceId[]).reduce((a, k) => a + (k === 'heap' ? 0 : count(c.places[k], what)), 0) + c.tables.reduce((a, t) => a + (t.ready && isA(t.ready, what) ? 1 : 0) + amount(t.lies, what), 0), 0)
 }
 /** From the hands to somewhere */
 export function lay(p: Person, to: Amounts) {

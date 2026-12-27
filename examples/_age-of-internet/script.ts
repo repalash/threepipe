@@ -1,12 +1,16 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    agePrice, AGES, amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HEAPS, hired, HOMES, hourOf, isFound, isA, isBuilt, isConnected, isConvinced, isLow, isMine,
-    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsHeap, knowsPeople, lasts, LOT, lifeOf, Make, nextAge, Npc, NPCS, OFFICE, online, ONLINE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
-    RoutineId, ROUTES, ROUTINES, STAND, step, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, walkSpeed, wantsMeal, waresOf, What, whenOf, WIRES, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
+    agePrice, AGES, amount, asking, BASES, betterNow, BETTER, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARDENS, grower, HEAPS, hired, HOMES, HOUR, hourOf, isFound, isSeen, isA, isBuilt, isConnected, isConvinced, isLow, isMine, LevelId, lineOf, NETS, sides, step,
+    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsHeap, knowsPeople, lasts, lifeOf, Make, nextAge, Npc, NPCS, online, ONLINE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
+    RoutineId, ROUTES, ROUTINES, STAND, START, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, VIEW, walkSpeed, wantsMeal, waresOf, What, whenOf, WIRES, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {AGAIN, icon} from './icons.js'
+import {COLORS} from './models.js'
+import {Menu, readSettings, Result} from './menu.js'
+import {Music} from './music.js'
+import {play, think} from './rival.js'
 
 /**
  * Age of Internet: a garage, an office beside it, you, and some who work for you. Select one or more of them, then tap what they shall work on:
@@ -195,24 +199,27 @@ function talk(n: Npc, asked: boolean, neighbourHas = false): string {
     if (n.doing === 'strolls' && n.goal?.who !== undefined && !n.path.length && !own && neighbourHas) return `${NPCS[n.goal.who].name} shows me the new computer. I want to see that stand!`
     if (n.doing === 'strolls' && n.goal?.who !== undefined) return `${n.path.length ? 'I want to see how' : 'We talk about this and that,'} ${NPCS[n.goal.who].name} ${n.path.length ? 'is doing' : 'and I'}.`
     if (n.doing === 'strolls' && n.goal?.what === 'stand' && !n.path.length) return 'Closed? Then I come back another day.'
-    if (n.doing === 'strolls') return own ? 'I am just out for a walk.' : n.visits ? 'Out for a walk. I keep thinking about that computer of yours.' : 'My work is done for now. I am just out for a walk.'
+    if (n.doing === 'strolls') return own ? 'I am just out for a walk.' : n.ties[0].visits ? 'Out for a walk. I keep thinking about that computer of yours.' : 'My work is done for now. I am just out for a walk.'
     if (n.doing === 'shops' || n.doing === 'buys') return isA(waresOf({...n, id: n.to}), 'food') ? 'I am running out of food.' : isA(waresOf({...n, id: n.to}), 'treats') ? 'Today I want to have some fun.' : `I have some cash to spare, and I like what ${NPCS[n.to].name} makes.`
     if (n.doing === 'back') return n.holds ? `I bought ${RESOURCES[n.holds.what].one}.` : 'That was a nice walk. Now I have work to do.'
-    return n.doing === 'home' ? own ? t.has : t.home + (thing && n.visits && cash < price ? ` I have saved ${cash} of ${price} for ${RESOURCES[thing].one}.` : '') : ''
+    return n.doing === 'home' ? own ? t.has : t.home + (thing && n.ties[0].visits && cash < price ? ` I have saved ${cash} of ${price} for ${RESOURCES[thing].one}.` : '') : ''
 }
 
 /** Is before your stand, and has to do with you */
 const AT_STAND: Npc['doing'][] = ['looks', 'asks', 'thinks', 'pays']
 
 async function init() {
-    const view = new GameView($<HTMLCanvasElement>('mcanvas')), sound = new Sound(), canvas = view.viewer.canvas
+    const view = new GameView($<HTMLCanvasElement>('mcanvas')), sound = new Sound(), music = new Music(), canvas = view.viewer.canvas
     let game = createGame(), queue: Order[] = [], tapped = false, asked = -1, askedUntil = 0, speed = 1, note = '', noteUntil = 0
     /** The place for the stand while you choose it */
     let placing: Point | undefined
+    /** At the start two companies play by themselves behind the menu: there everything can be seen */
+    let showing = false
     const place = (at?: Point) => {
         placing = at
         view.ghost(at, !!at && canPlace(at.x, at.y))
     }
+    const names = (i: number) => game.names[i]
     const say = (text: string) => {
         note = text
         noteUntil = performance.now() + 5000
@@ -441,14 +448,14 @@ async function init() {
         lookAt(w)
     }
     addEventListener('keydown', e => {
-        if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input')) return
+        if (menu.screen || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input')) return
         const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
         if (k in ARROWS) held.add(k)
         else if (k === ' ') {
             if ((e.target as HTMLElement).closest?.('button')) return
             e.preventDefault()
             space = true
-        } else if (k === 'Escape') placing ? place() : select([])
+        } else if (k === 'Escape') placing ? place() : isNobody() ? pause() : select([])
         else if (k === '+' || k === '=') zoomBy(0.85)
         else if (k === '-') zoomBy(1 / 0.85)
         else if (k === 'h') home()
@@ -497,6 +504,10 @@ async function init() {
         ['canSleep', 'sleep', () => true, () => ''],
     ] as [ResourceId, Job, () => boolean, () => string][]).filter(([id]) => id in RESOURCES)
     const skillFor = (job?: Job) => SKILLS.find(([, j]) => j === job)
+    /** What you order now, or are about to */
+    const ordering = () => game.order?.what ?? game.you.todo.find(w => w.job === 'improve')?.what
+    /** The picture and the name for a job */
+    const signFor = (job?: Job): ResourceId | undefined => job === 'improve' ? ordering() : skillFor(job)?.[0]
     /** Why you cannot do that now */
     const whyNot = (job: Job) => {
         if (job in FLOWS && isTooHard(game, job)) return 'You are too tired for that. Rest a while, or go to sleep.'
@@ -514,10 +525,11 @@ async function init() {
         const kindsThere = [...new Set([...game.places.stand, ...game.places.rack ?? []].filter(k => !!k))] as ResourceId[]
         if (job === 'tend' && kindsThere.length) return kindsThere.map(k => `${pills({[k]: 1})} → ${pills({cash: priceOf(k)})}`).join(' &nbsp; ')
         if (job === 'advance') return `${pills(nextAge(game)?.costs as Record<string, number> ?? {})} → ${nextAge(game)?.name ?? ''}`
+        if (job === 'improve' && ordering()) return `${pills({cash: priceOf(ordering()!)})} → ${RESOURCES[ordering()!].says}`
         const f = FLOWS[job === 'stock' && !canMove(game, 'stock') && canMove(game, 'show') ? 'show' : job] as Flow
         return f.kind === 'move' ? `${pills({[f.what]: 0})} ${PLACES[f.from].name} → ${PLACES[f.to].name}` : `${f.kind === 'make' && f.using ? `with ${pills(f.using as Record<string, number>)} ` : ''}${pills(f.takes as Record<string, number>)} → ${Object.keys(f.gives).length ? pills(f.gives as Record<string, number>) : f.does}`
     }
-    const skillOf = (job: Job) => RESOURCES[skillFor(job)![0]].name
+    const skillOf = (job: Job) => RESOURCES[signFor(job)!].name
     /** Why their task cannot go on */
     const waitsFor = (u: Doer) => !u.task ? '' : u.worn || isTooHard(game, u.task.job, u) ? u === game.you ? 'You rest until you have more energy.' : 'They rest until they have more energy.' : skillFor(u.task.job)![3]()
     /** With no food and hardly anything left in you: what is about to happen */
@@ -573,7 +585,7 @@ async function init() {
         const u = worker() ?? (isMe() ? game.you : undefined), card = $('now')
         card.hidden = !u || !!placing || !tapped || !!game.over
         if (!u) return void (shownJob = undefined)
-        const {job, task} = u, skill = skillFor(job)?.[0], key = `${chosen()[0]} ${job}`, me = u === game.you
+        const {job, task} = u, skill = signFor(job), key = `${chosen()[0]} ${job}`, me = u === game.you
         if (key !== shownJob) {
             shownJob = key
             // what was said before is over
@@ -612,6 +624,30 @@ async function init() {
         if (mark) box.append(mark)
         return {box, main, times, mark}
     })
+    /** Improvements that can be had: a picture each, with the price */
+    const betterButtons = BETTER.map(k => {
+        const {name, says: use} = RESOURCES[k], box = $('skills').appendChild(Object.assign(document.createElement('div'), {hidden: true, className: 'better'})), cost = Object.assign(document.createElement('b'), {textContent: String(priceOf(k))})
+        const main = Object.assign(document.createElement('button'), {type: 'button', className: 'paper', id: 'do-' + k, title: use, innerHTML: `${icon(k)}<span>${name}</span>`, onclick: () => {
+            sound.play('select')
+            place()
+            noteUntil = 0
+            if (cashOf(game.you) < priceOf(k)) return say(`${name}: ${use} It costs ${priceOf(k)} cash, and you have ${cashOf(game.you)}.`)
+            queue.push({type: 'improve', what: k})
+        }})
+        box.append(main, cost)
+        return [k, box, main] as const
+    })
+    /** Not before you can pay for one: then it stays */
+    let offered = new Set<ResourceId>()
+    const showBetter = () => {
+        const all = betterNow(game), now = ordering()
+        for (const k of all) if (game.earned && cashOf(game.you) >= priceOf(k)) offered.add(k)
+        for (const [k, box, main] of betterButtons) {
+            box.hidden = !isMe() || !all.includes(k) || !offered.has(k)
+            main.classList.toggle('off', now !== k && cashOf(game.you) < priceOf(k))
+            main.classList.toggle('on', now === k)
+        }
+    }
     let known = new Set<ResourceId>()
     $('none').onclick = () => {
         sound.play('select')
@@ -765,7 +801,7 @@ async function init() {
         showTeam()
         showWho()
         // not a choice for the first minutes
-        letGo.hidden = !worker() || !!placing || !!game.over || goalAt < GOALS.length
+        letGo.hidden = !worker() || !!placing || !!game.over || game.age < 1
         const w = worker(), nobody = isNobody(), me = isMe() || nobody, {you} = game, news = time * 1000 < noteUntil, fits = !!placing && canPlace(placing.x, placing.y)
         const text = game.over ? ending() : placing ? 'Where should your stand be? Tap a place. People see it when they walk past, so near a path is good.' : !speed ? 'Paused. Move the slider to go on.' : news ? note :
             !tapped ? 'This is your land: your garage, your office, and a house for your three workers. Tap a worker.' : w ? forWorker(w) : !me ? 'Tap what they shall do: the scrap heap, the office, your stand, or a picture.' :
@@ -774,11 +810,11 @@ async function init() {
         showHave()
         // or how long somebody still waits for what you say
         const at = w ?? you, t = game.tables[at.table], asks = isOn(game, 'answer') || !isMine(game) ? undefined : asking(game)[0]
-        const part = asks ? timeLeft(asks) : !w && !me ? 0 : at.job === 'stand' ? progress(game.stand?.work) : at.job === 'code' ? progress(t.code) : at.job === 'advance' ? progress(game.plan) : at.job === 'connect' ? progress(t.poles) : at.job !== 'build' && at.job !== 'desktop' && at.job !== 'wire' ? 0 : t.ready ? 1 : progress(t.work)
+        const part = asks ? timeLeft(asks) : !w && !me ? 0 : at.job === 'stand' ? progress(game.stand?.work) : at.job === 'code' ? progress(t.code) : at.job === 'advance' ? progress(game.plan) : at.job === 'connect' ? progress(t.poles) : at.job === 'improve' ? progress(game.order?.work) : at.job !== 'build' && at.job !== 'desktop' && at.job !== 'wire' ? 0 : t.ready ? 1 : progress(t.work)
         bar.hidden = !part || !!game.over
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
         showAnswers()
-        const all = game.npcs.every(n => !wishOf(n)), hour = hourOf(game)
+        const hour = hourOf(game)
         $('clock').textContent = `${AGES[game.age].name} · Day ${Math.floor(clock(game) / DAY) + 1}, ${hours(hour)}`
         // a button until you have done it once: from then on there is the picture
         const first = (k: ResourceId, job: Job) => !game.over && me && !amount(you.has, k) && !isWanted(job) && !placing
@@ -793,7 +829,7 @@ async function init() {
         if (plan.textContent !== does) plan.textContent = does
         plan.toggleAttribute('disabled', !!placing && !fits)
         $('later').hidden = !placing
-        again.hidden = !game.over && (!all || !!nextAge(game))
+        again.hidden = !game.over
         // the hand shows how it goes: first somebody, then what they shall do
         const idle = hired(game).find(o => !o.task && !o.away), to = game.over || placing || !speed || team(game).some(o => o.task || o.todo.length) || !idle ? undefined : nobody || !tapped || me && !game.stand ? view.over(idle, 1.2) : w === idle ? view.page(TABLES[w.table].x, TABLES[w.table].y, 1) : undefined
         hand.toggleAttribute('hidden', !to || to.x < 20 || to.x > innerWidth - 40 || to.y > $('deck').getBoundingClientRect().top - 30)
@@ -801,7 +837,9 @@ async function init() {
         document.body.classList.toggle('over', !!game.over)
         // what your body asks for
         showSkills(foodOf(you) < 2 && can(game, {type: 'buy'}) && you.job !== 'buy' ? 'canBuy' : foodOf(you) && wantsMeal(you) && you.job !== 'eat' ? 'canEat' : (hour >= 22 || hour < 5 || isLow(you, 'energy')) && you.job !== 'sleep' ? 'canSleep' : undefined)
+        showBetter()
         $('skills').hidden = isNobody()
+        showRace()
         showJob()
         showRoutines()
         // each of these is there from the time that it is of use
@@ -861,6 +899,44 @@ async function init() {
         el.style.top = p.y + 'px'
         setTimeout(() => el.remove(), 1500)
     }
+    /** How it stands between the companies: once there is a race */
+    const race = $('race')
+    const showRace = () => {
+        const all = sides(game).filter(c => !c.over || c.side === 0)
+        race.hidden = all.length < 2 || !all.some(c => c.age) && !isFound(game, BASES[1].garage)
+        if (race.hidden) return
+        write(race, all.map(c => `<div style="--c:${COLORS[c.side][0]}"><b>${names(c.side).replace(/</g, '&lt;')}</b><span>${AGES[c.age].name}</span><i><u style="width:${Math.min(100, online(c) / ONLINE.wins * 100)}%"></u></i><em>${online(c)} of ${ONLINE.wins} online</em></div>`).join(''))
+    }
+    /** What one hears of another company */
+    const hears = (c: Game, e: GameEvent) => {
+        if (e === 'age') {
+            sound.play('order')
+            say(`${names(c.side)} is in the ${AGES[c.age].name} now.${c.age > game.age ? ' Hurry!' : ''}`)
+        } else if (e === 'online') {
+            sound.play('order')
+            say(`${names(c.side)} has connected a home. The people there get online with them.`)
+        } else if (e === 'won') finish(false)
+        else if (e === 'over') {
+            sound.play('won')
+            say(`${names(c.side)} has closed. You have the field for yourself now.`)
+        }
+    }
+    let had = new Set<ResourceId>(), toldOnce = false
+    const daysNow = () => Math.floor(clock(game) / DAY) + 1
+    const finish = (won: boolean) => {
+        sound.play(won ? 'won' : 'lost')
+        place()
+        hide()
+        const all = sides(game).filter(c => c.side === 0 || game.level !== 'alone'), days = daysNow(), first = won && !!game.won && menu.record(game.level, days)
+        const homes = (c: Game) => NETS[c.side].routes.filter((_, i) => lineOf(game, i) === c.side).length
+        const result: Result = {
+            won, goesOn: !game.over, rows: ['People online', 'Buildings connected', 'Things sold', 'Cash earned'],
+            title: won ? 'You built the internet!' : game.over ? 'Nothing left to eat' : `${names(1)} was faster`,
+            text: won ? `${online(game)} people are online, ${days === 1 ? 'on the first day' : `after ${days} days`}. It began with one garage and three workers.${first ? ' That is your best game so far.' : ''}` : game.over ? `You had no food left, and nothing left in you. You made it to day ${days}. Buy apples in time, or leave it to your routine.` : `${online(sides(game)[1])} people are online with them, after ${days} days. Next time get your desktops out earlier, and connect the blocks of flats first.`,
+            companies: all.map(c => ({name: names(c.side), color: COLORS[c.side][0], values: [online(c), homes(c), c.deals, c.earned], line: [...game.log.map(o => o[c.side]?.[0] ?? 0), c.earned]})),
+        }
+        setTimeout(() => menu.show('end', result), won ? 1600 : 600)
+    }
     const react = (e: GameEvent) => {
         if (e === 'routine' || e === 'added' || e === 'skipped') routines = true
         if (e === 'made') sound.play('free')
@@ -871,7 +947,6 @@ async function init() {
             banner.innerHTML = `<b>${name}</b><span>${news}</span><button type="button" class="big">Go on</button>`
             banner.hidden = false
             // the picture shows what is new
-            home()
         } else if (e === 'online') {
             sound.play('won')
             const n = online(game)
@@ -879,19 +954,22 @@ async function init() {
         } else if (e === 'bill') {
             sound.play('sale')
             rise('you', `+${game.bill}`)
-        } else if (e === 'won') {
+        } else if (e === 'told') {
+            // once is enough: after that one knows
+            if (!toldOnce) say('Your people tell everybody they meet about your stand. Send somebody to all the houses that you find!')
+            toldOnce = true
+        } else if (e === 'won') finish(true)
+        else if (e === 'better') {
             sound.play('won')
-            const days = Math.floor(clock(game) / DAY) + 1, sold = game.npcs.reduce((n, o) => n + amount(o.has, 'computers') + amount(o.has, 'programs'), 0), banner = $('banner')
-            banner.innerHTML = `<b>You built the internet!</b><span>${online(game)} people are online. It took you ${days} ${days === 1 ? 'day' : 'days'}, from one garage and three workers. They own ${sold} things that you made, and you have ${cashOf(game.you)} cash.</span><button type="button" class="big">Go on playing</button>`
-            banner.hidden = false
+            const k = BETTER.filter(o => amount(game.you.has, o)).find(o => !had.has(o))
+            if (k) say(`${RESOURCES[k].name}: ${RESOURCES[k].says}`)
+            had = new Set(BETTER.filter(o => amount(game.you.has, o)))
         } else if (e === 'asks') sound.play('order')
         else if (e === 'good') sound.play('hire')
         else if (e === 'poor') sound.play('lost')
         else if (e === 'tired') sound.play('lost')
         else if (e === 'over') {
-            sound.play('lost')
-            place()
-            hide()
+            finish(false)
         } else if (e === 'skipped') {
             const o = ROUTINES[game.you.skipped!], skill = skillFor(o.does as Job)
             if (skill) say(`Your routine ${small(whenOf(o))} was to ${small(RESOURCES[skill[0]].name)}. ${skill[3]()}`)
@@ -934,6 +1012,7 @@ async function init() {
         [() => 'Put a computer on the stand', () => forSale(game) > 0],
         [() => 'Open the stand, and sell something', () => !!game.sold],
         ...'code' in FLOWS ? [[() => 'Write a program: people with a computer want one', () => !!amount(game.you.has, 'canCode')]] as [() => string, () => boolean][] : [],
+        [() => isMe() ? 'Order something better: tap one of the pictures with a price' : 'Select yourself: you can order something better now', () => BETTER.some(k => amount(game.you.has, k)) || game.age > 0 || cashOf(game.you) < 60],
         [() => `Get to the ${AGES[1]?.name}: you have ${Math.min(cashOf(game.you), agePrice(game))} of ${agePrice(game)} cash${can(game, {type: 'advance'}) ? '. Select yourself, and tap Next age' : ''}`, () => game.age > 0 || AGES.length < 2],
         [() => 'Build a desktop, from a computer and a program', () => !!amount(game.you.has, 'canDesktop')],
         [() => 'Sell your first desktop', () => game.npcs.some(n => owns(n, 'desktops'))],
@@ -953,7 +1032,7 @@ async function init() {
     /** Everything out there, and whether you have found it. In one building live several */
     const PLACES_THERE: [string, Rect][] = [
         ...[...new Set(HOMES.map(h => h.house))].flatMap((house, _, all): [string, Rect][] => all.findIndex(o => o.x === house.x && o.y === house.y) !== all.indexOf(house) ? [] : [[({house: 'a house with a family', block: 'a block of flats, where eight people live', quarters: ''})[NPCS[HOMES.findIndex(h => h.house === house)].building], house]]).filter(([name]) => name),
-        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap with old TVs', o]),
+        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap with old TVs', o]), ...BASES.slice(1).map((b): [string, Rect] => ['the garage of the other company', b.garage]),
     ]
     let unknown: typeof PLACES_THERE = []
     const findsPlaces = () => {
@@ -964,7 +1043,7 @@ async function init() {
         say(`You have found ${found.map(([name]) => name).join(' and ')}.`)
     }
     // ── saving: by itself. In this browser, and where that is not allowed in the address of the page: close it or load it again, and go on ──
-    const SAVED = 'age-of-internet', VERSION = 4
+    const SAVED = 'age-of-internet', VERSION = 5
     const pack = async(text: string) => {
         const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
         let out = ''
@@ -987,6 +1066,7 @@ async function init() {
             return location.hash.slice(1)
         }
     }
+    const bits = (c: {seen: boolean[]}) => c.seen.map(Number).join('')
     let saving = false
     const save = async() => {
         if (saving) return
@@ -994,7 +1074,8 @@ async function init() {
         const of = game
         try {
             // not before something has been done, and not once it is over
-            const text = game.over || !hired(game).some(w => w.task) && !game.stand ? '' : await pack(JSON.stringify({version: VERSION, people: NPCS.length, wires: game.wires.length, goalAt, routines, game: {...game, seen: game.seen.map(Number).join('')}}))
+            if (showing) return void (saving = false)
+            const text = game.over || !hired(game).some(w => w.task) && !game.stand ? '' : await pack(JSON.stringify({version: VERSION, people: NPCS.length, wires: game.wires.length, goalAt, routines, game: {...game, seen: bits(game), others: game.others.map(c => ({...c, seen: bits(c), places: {...c.places, heap: []}}))}}))
             // another game has begun in the meantime
             if (of === game) keep(text)
         } catch {
@@ -1007,16 +1088,18 @@ async function init() {
             const o = JSON.parse(await unpack(kept()))
             if (o?.version !== VERSION || o.people !== NPCS.length || o.wires !== WIRES.length || o.game.seen.length !== SEEN.cols * SEEN.rows) return false
             const g = o.game as Game
-            g.seen = [...o.game.seen].map(k => k === '1')
-            // an empty spot is `undefined`, and that becomes null on the way
-            for (const spots of Object.values(g.places)) spots.forEach((k, i) => spots[i] = k ?? undefined)
-            // who works for you is the same person as before, with the same things
-            for (const w of g.workers) g.npcs[w.id].has = w.has
+            for (const c of [g, ...g.others]) {
+                c.seen = [...c.seen as unknown as string].map(k => k === '1')
+                // an empty spot is `undefined`, and that becomes null on the way
+                for (const spots of Object.values(c.places)) spots.forEach((k, i) => spots[i] = k ?? undefined)
+                c.since = c.since.map(k => k ?? undefined)
+                // who works there is the same person as before, with the same things
+                for (const w of c.workers) g.npcs[w.id].has = w.has
+            }
             fresh(g)
             goalAt = o.goalAt
             routines = o.routines
             tapped = moved = true
-            say(`Welcome back. It is day ${Math.floor(clock(g) / DAY) + 1}. To begin again, tap ? at the top.`)
             return true
         } catch {
             return false
@@ -1028,14 +1111,18 @@ async function init() {
         // the screen stays on while you play
         if (document.visibilityState === 'visible') void navigator.wakeLock?.request('screen').catch(() => undefined)
     })
-    const fresh = (from?: Game) => {
+    const fresh = (from?: Game, level: LevelId = 'normal', name = 'Your company') => {
+        showing = false
+        VIEW.on = true
         // another day, other walks
-        game = from ?? createGame(1 + Math.floor(Math.random() * 1e6))
+        game = from ?? createGame(1 + Math.floor(Math.random() * 1e6), level, name)
         place()
         $('banner').hidden = true
         queue = []
         asked = -1
         askedUntil = noteUntil = 0
+        had = new Set(BETTER.filter(k => amount(game.you.has, k)))
+        offered = new Set()
         known = new Set(things('skills').filter(k => amount(game.you.has, k)))
         for (const o of skillButtons) o.box.hidden = true
         hide()
@@ -1078,9 +1165,11 @@ async function init() {
         for (const o of GARDENS) rect(o, {pond: '#5fb4cf', flowers: '#c45fb0', cinema: '#7d2f4a', cafe: '#d8567a'}[o.what])
         new Set(HOMES.map(h => h.house)).forEach(o => rect(o, '#8a5a45'))
         for (const o of HEAPS) rect(o, '#5a4632')
-        rect(LOT, '#ffffff30')
-        rect(GARAGE, '#0b7376')
-        rect(OFFICE, '#fffdf5')
+        BASES.forEach((b, i) => {
+            rect(b.lot, '#ffffff30')
+            rect(b.garage, COLORS[i][0])
+            rect(b.office, '#fffdf5')
+        })
         const copy = Object.assign(document.createElement('canvas'), {width: map.width, height: map.height})
         copy.getContext('2d')!.drawImage(map, 0, 0)
         return copy
@@ -1121,10 +1210,14 @@ async function init() {
         pen.clearRect(0, 0, map.width, map.height)
         pen.drawImage(land, 0, 0)
         cover()
-        if (game.stand) rect({x: game.stand.x - STAND.w / 2, y: game.stand.y - STAND.h, w: STAND.w, h: STAND.h * 2}, '#c43a2c')
         game.npcs.forEach((n, i) => view.shows(i) && dot(n, 1.3, '#3c4a35'))
-        WIRES.forEach(({line: way}, i) => game.wires[i] && shape(way.map(p => onMap(p.x, p.y)), undefined, '#10201f', 2.5))
-        ROUTES.forEach(({house}, i) => isConnected(game, i) && dot({x: house.x + house.w / 2, y: house.y + house.h / 2}, 3.5, '#ffcf1a'))
+        // the others first, so that yours lies on top
+        ;[...sides(game)].reverse().forEach(c => {
+            const mine = !c.side, {wires, routes} = NETS[c.side], color = COLORS[c.side][0]
+            wires.forEach(({line: way}, i) => c.wires[i] && (mine || way.some(p => isSeen(game, p))) && shape(way.map(p => onMap(p.x, p.y)), undefined, color, 3))
+            routes.forEach(({house}, i) => lineOf(game, i) === c.side && (mine || isFound(game, house)) && dot({x: house.x + house.w / 2, y: house.y + house.h / 2}, 3.5, color))
+            if (c.stand && (mine || isSeen(game, c.stand))) rect({x: c.stand.x - STAND.w / 2, y: c.stand.y - STAND.h, w: STAND.w, h: STAND.h * 2}, color)
+        })
         for (const w of hired(game)) if (!w.away) dot(w, view.selected.has(w.id) ? 3 : 2.3, view.selected.has(w.id) ? '#ffcf1a' : '#0f8a8d')
         if (!game.you.asleep) dot(game.you, 3, view.selected.has('you') ? '#ffcf1a' : '#0f8a8d')
         // what the picture shows
@@ -1157,26 +1250,17 @@ async function init() {
         ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
         ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
+        ['Take a break', 'Press Esc, or Menu at the top right', 'Menu at the top right'],
         ['Who has no task', 'A red ? shows it. Press . for the next one', 'A red ? shows it'],
     ]
+    const controls = () => `<dl>${CONTROLS.map(([what, mouse, finger]) => `<dt>${what}</dt><dd>${isTouch() ? finger : mouse}</dd>`).join('')}</dl>`
     $('helpme').onclick = () => {
         sound.play('select')
         help.hidden = !help.hidden
-        help.innerHTML = `<header><b>Controls</b><button type="button">Close</button></header><dl>${CONTROLS.map(([what, mouse, finger]) => `<dt>${what}</dt><dd>${isTouch() ? finger : mouse}</dd>`).join('')}</dl><p>Your game is saved by itself, every few seconds. Load this page again to go on.</p><button type="button" class="big soft" data-new>Begin a new game</button>`
+        help.innerHTML = `<header><b>Controls</b><button type="button">Close</button></header>${controls()}`
     }
     help.onclick = e => {
-        const el = (e.target as HTMLElement).closest('button')
-        if (!el) return
-        // not by mistake: the second tap does it
-        if ('new' in el.dataset && el.dataset.new !== 'sure') {
-            el.dataset.new = 'sure'
-            el.textContent = 'Sure? Your present game is gone then'
-            return
-        }
-        help.hidden = true
-        if (!('new' in el.dataset)) return
-        fresh()
-        keep('')
+        if ((e.target as HTMLElement).closest('button')) help.hidden = true
     }
     $('nearer').onclick = () => zoomBy(0.8)
     $('further').onclick = () => zoomBy(1.25)
@@ -1187,15 +1271,94 @@ async function init() {
     $('banner').onclick = e => {
         if ((e.target as HTMLElement).closest('button')) $('banner').hidden = true
     }
-    again.onclick = () => {
-        fresh()
-        keep('')
+    again.onclick = () => menu.show('new')
+    // ── around the game ──────────────────────────────────────────────────────────────────────────────────────────────
+    const settings = readSettings()
+    const awake = () => void navigator.wakeLock?.request('screen').catch(() => undefined)
+    const fits_ = () => {
+        sound.muted = !settings.sound
+        music.volume = settings.music ? 0.55 : 0
+        view.picture(settings.picture)
     }
-    $('mute').onclick = () => {
-        sound.muted = !sound.muted
-        $('mute').textContent = sound.muted ? 'Sound off' : 'Sound on'
-        $('mute').setAttribute('aria-pressed', String(sound.muted))
+    /** Behind the start: two companies far into a game, that go on by themselves */
+    const demo = () => {
+        fresh(undefined, 'hard')
+        showing = true
+        VIEW.on = false
+        sides(game).forEach(c => {
+            c.age = 2
+            c.seen.fill(true)
+            c.you.has.cash = 400
+            Object.assign(c.you.has, {canStand: 1, canStock: 1, canCode: 1, canDesktop: 1, canWire: 1, canConnect: 1})
+            c.stand = c.side ? {x: 183400, y: 117000, open: true} : {x: 74120, y: 27776, open: true}
+            c.places.stand.fill('desktop')
+            c.places.done.fill('desktop', 0, 3)
+            c.places.cables.fill('cable')
+            const {routes} = NETS[c.side]
+            routes.map((_, k) => k).sort((a, b) => routes[a].wires.length - routes[b].wires.length).slice(0, 4).forEach(i => {
+                routes[i].wires.forEach(k => c.wires[k] = true)
+                c.since[i] = c.side
+            })
+        })
+        game.npcs.forEach((n, i) => i % 3 && n.doing !== 'works' && (n.has.desktop = 1))
+        view.reset(game)
+        view.stepped(game)
+        Object.assign(view, {x: 62, y: 36, zoom: 62})
     }
+    const menu: Menu = new Menu($('menu'), settings, {
+        start(level, name) {
+            keep('')
+            fresh(undefined, level, name)
+            speed = 1
+            slider.value = '1'
+            setSpeed()
+            menu.show()
+            awake()
+        },
+        goOn() {
+            menu.show()
+            awake()
+        },
+        leave() {
+            void save().then(async() => {
+                menu.saved = await isSaved()
+                demo()
+                menu.show('start')
+            })
+        },
+        changed: fits_,
+        click() {
+            sound.unlock()
+            music.start()
+            sound.play('select')
+        },
+        controls,
+    })
+    /** A few words about the saved game, if there is one */
+    const isSaved = async(): Promise<string | undefined> => {
+        try {
+            const o = JSON.parse(await unpack(kept()))
+            return o?.version === VERSION && o.people === NPCS.length ? `${AGES[o.game.age].name}, day ${Math.floor((o.game.tick + START * HOUR) / DAY) + 1}` : undefined
+        } catch {
+            return undefined
+        }
+    }
+    const pause = () => {
+        if (menu.screen || showing) return
+        void save()
+        menu.show('pause')
+    }
+    $('menuButton').onclick = () => {
+        sound.play('select')
+        pause()
+    }
+    addEventListener('keydown', e => {
+        if (e.key === 'Escape' && menu.screen) {
+            menu.back()
+            e.stopImmediatePropagation()
+        }
+    }, true)
+    addEventListener('pointerdown', () => settings.music && music.start())
     const slider = $<HTMLInputElement>('speed'), setSpeed = () => {
         speed = Number(slider.value)
         const text = speed ? `${speed}×` : 'Paused'
@@ -1206,17 +1369,27 @@ async function init() {
     // the arrow keys are for the field
     slider.onchange = () => slider.blur()
     setSpeed()
-    fresh()
-    await load()
-    void navigator.wakeLock?.request('screen').catch(() => undefined)
+    fits_()
+    if (await load()) {
+        // one sees where one was, and goes on with a tap
+        menu.saved = `${AGES[game.age].name}, day ${daysNow()}`
+        menu.show('start')
+    } else {
+        demo()
+        menu.show('start')
+    }
 
     // ── the clock ────────────────────────────────────────────────────────────────────────────────────────────────────
     let before = performance.now(), owed = 0
     const ticks = () => {
-        step(game, queue)
+        if (showing) step(game, ...sides(game).map(think))
+        else play(game, queue)
         queue = []
         view.stepped(game)
-        game.events.forEach(react)
+        if (showing) return
+        const [mine, ...rest] = sides(game)
+        mine.events.forEach(react)
+        for (const c of rest) for (const e of c.events) hears(c, e)
         // the small sound of tools
         if (game.you.busy && game.tick % 9 === 0) sound.play('click', 0.12)
     }
@@ -1227,16 +1400,25 @@ async function init() {
         before = now
         // more ticks for each second of yours: the rules stay the same at any speed
         // the night goes by quickly while you sleep
-        const fast = game.over ? 0 : speed && game.you.asleep ? Math.max(12, speed) : speed
+        const fast = game.over ? 0 : menu.screen ? showing ? 1 : 0 : speed && game.you.asleep ? Math.max(12, speed) : speed
         owed += dt * fast
         while (owed >= 1 / TICKS) {
             owed -= 1 / TICKS
             ticks()
         }
-        glide(dt)
+        if (!menu.screen) glide(dt)
+        // behind the menu the picture wanders slowly from one company to the other
+        if (showing) {
+            const k = now / 1000 * 0.03
+            view.x = 108 + Math.sin(k + 4) * 58
+            view.y = 62 + Math.sin(k * 0.8 + 4.2) * 36
+            view.zoom = 58 + Math.sin(k * 1.3) * 10
+        }
+        music.age = game.age
+        music.night = hourOf(game) < 6 || hourOf(game) > 20.5
         // legs and hands would only flicker at ten times the speed
         view.draw(game, owed * TICKS, dt * Math.min(3, fast))
-        show(now / 1000)
+        if (!showing) show(now / 1000)
     })
     $('wait').hidden = true
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, {start: {view, get game() {

@@ -39,6 +39,10 @@ function merge(parts: Part[]): BufferGeometry {
 
 interface Look {shirt: string, trousers: string, shoes: string, skin: string, hair: string, long?: boolean}
 export const YOU: Look = {shirt: '#0f8a8d', trousers: '#40586b', shoes: '#f4f1e6', skin: '#d9a077', hair: '#4a2c1a'}
+/** The colour of each company, and a darker one: yours first */
+export const COLORS: [string, string][] = [['#0f8a8d', '#0b7376'], ['#e0663a', '#b84a24']]
+/** Who runs each company */
+export const bossOf = (side: number): Look => side ? {shirt: COLORS[side][0], trousers: '#3b3f46', shoes: '#22292c', skin: '#f0c9a0', hair: '#c9c4ba'} : YOU
 const pick = <T>(a: T[], i: number) => a[i % a.length]
 /** How somebody looks, by their place in the list. Not each their own: people share what they wear */
 export const lookOf = (i: number): Look => {
@@ -46,39 +50,36 @@ export const lookOf = (i: number): Look => {
     const [shirt, trousers, shoes] = pick([['#e2603f', '#6a3b52', '#33434d'], ['#e0a02e', '#4d5b34', '#5a3a22'], ['#5a6fc0', '#33383f', '#f4f1e6'], ['#8a5aa8', '#2f3f5c', '#f4f1e6'], ['#4f8f6b', '#5d5446', '#33434d'], ['#b0604a', '#40586b', '#5a3a22'], ['#c98aa0', '#4a3f38', '#22292c'], ['#e9e2d0', '#51615c', '#33434d']], (i * 3 + (i >> 3)) % 8)
     return {skin, hair, shirt, trousers, shoes, long: (i * 5 >> 2) % 2 === 0}
 }
-/** The same person in your colour: they work for you */
-export const inYours = (look: Look): Look => ({...look, shirt: YOU.shirt, trousers: '#5d5446'})
+/** The same person in the colour of who they work for */
+export const inYours = (look: Look, side = 0): Look => ({...look, shirt: COLORS[side][0], trousers: '#5d5446'})
 const paintOf = (i: number): [string, string, string] => PAINT[i % PAINT.length]
 /** Roof, its darker side, and door */
 const PAINT: [string, string, string][] = [['#d9593c', '#b5452c', '#2d6f74'], ['#4f67b8', '#3f5297', '#c9764f'], ['#d79a2b', '#b57f1f', '#6b7d3a'], ['#7d5299', '#66417f', '#e0a02e'], ['#8a5a45', '#704736', '#4f7f8a'], ['#5f8f6a', '#4b7455', '#a83a1f'], ['#a65a78', '#874660', '#2d6f74']]
-export type Pose = 'stand' | 'stepLeft' | 'stepRight' | 'carry' | 'carryLeft' | 'carryRight' | 'workLeft' | 'workRight' | 'sitLeft' | 'sitRight'
-const HANDS: Record<string, [V3, V3]> = {
-    stand: [[-0.58, 1.12, 0.12], [0.58, 1.12, 0.12]], stepLeft: [[-0.55, 1.15, -0.25], [0.55, 1.15, 0.38]], stepRight: [[-0.55, 1.15, 0.38], [0.55, 1.15, -0.25]],
-    carry: [[-0.55, 1.42, 0.75], [0.55, 1.42, 0.75]], workLeft: [[-0.3, 1.62, 0.8], [0.34, 1.4, 0.95]], workRight: [[-0.34, 1.4, 0.95], [0.3, 1.8, 0.7]],
-    sitLeft: [[-0.24, 1.78, 0.82], [0.24, 1.66, 0.86]], sitRight: [[-0.24, 1.66, 0.86], [0.24, 1.78, 0.82]],
-}
-/** Looks along +z */
-export function personGeometry({shirt, trousers, shoes, skin, hair, long}: Look, pose: Pose): BufferGeometry {
-    const [left, right] = HANDS[pose.startsWith('carry') ? 'carry' : pose], sits = pose.startsWith('sit'), walks = pose.startsWith('step') || pose.startsWith('carry')
-    const leg = !walks ? 0 : pose.endsWith('Left') ? 0.32 : pose.endsWith('Right') ? -0.32 : 0
-    const g = merge([
-        ...sits ? [-0.2, 0.2].flatMap(x => [limb([x, 0.95, 0], [x, 0.95, 0.55], 0.17, trousers), limb([x, 0.95, 0.55], [x, 0.5, 0.55], 0.15, trousers), box(0.3, 0.2, 0.48, shoes, x, 0.4, 0.62)]) : [
-            limb([-0.2, 0.95, 0], [-0.2, 0.15, leg], 0.17, trousers), limb([0.2, 0.95, 0], [0.2, 0.15, -leg], 0.17, trousers),
-            box(0.3, 0.2, 0.48, shoes, -0.2, 0, leg + 0.07), box(0.3, 0.2, 0.48, shoes, 0.2, 0, -leg + 0.07),
-        ],
-        part(new CapsuleGeometry(0.4, 0.62, 5, 14), shirt, [0, 1.38, 0], undefined, [1, 1, 0.82]),
-        limb([-0.36, 1.72, 0], left, 0.135, shirt), limb([0.36, 1.72, 0], right, 0.135, shirt), ball(0.15, skin, ...left), ball(0.15, skin, ...right),
-        ball(0.44, skin, 0, 2.42, 0.02), ball(0.475, hair, 0, 2.52, -0.08, [1, 0.9, 0.96]), ball(0.3, hair, 0.1, 2.86, 0.16, long ? [0.1, 0.1, 0.1] : [1.1, 0.45, 0.8]),
-        ...long ? [ball(0.44, hair, 0, 2.2, -0.2, [1, 1.25, 0.6]), ball(0.2, hair, 0, 2.98, -0.12)] : [],
-        ball(0.06, '#1c2022', -0.15, 2.44, 0.43), ball(0.06, '#1c2022', 0.15, 2.44, 0.43),
-    ])
-    // on a chair one is lower
-    return sits ? g.translate(0, -0.4, 0) : g
+/** What somebody does with hands and legs */
+export type Pose = 'stand' | 'walk' | 'carry' | 'work' | 'sit'
+/** Where an arm and a leg begin, on the right side */
+export const SHOULDER: V3 = [0.37, 1.72, 0], HIP: V3 = [0.2, 0.95, 0]
+/** How long an arm is: from the shoulder to the hand */
+export const ARM = 0.66
+/** Somebody in parts, so that they can move: they look along +z. Arms and legs hang down from where they begin */
+export function personParts({shirt, trousers, shoes, skin, hair, long}: Look): Record<'body' | 'arm' | 'leg' | 'bent', BufferGeometry> {
+    return {
+        body: merge([
+            part(new CapsuleGeometry(0.4, 0.62, 6, 18), shirt, [0, 1.38, 0], undefined, [1, 1, 0.82]), part(new CylinderGeometry(0.36, 0.38, 0.22, 18), trousers, [0, 0.98, 0], undefined, [1, 1, 0.84]), tube(0.15, 0.17, 0.2, skin, 0, 2.02, 0),
+            ball(0.44, skin, 0, 2.42, 0.02), ball(0.475, hair, 0, 2.52, -0.08, [1, 0.9, 0.96]), ball(0.3, hair, 0.1, 2.86, 0.16, long ? [0.1, 0.1, 0.1] : [1.1, 0.45, 0.8]),
+            ...long ? [ball(0.44, hair, 0, 2.2, -0.2, [1, 1.25, 0.6]), ball(0.2, hair, 0, 2.98, -0.12)] : [],
+            ball(0.06, '#1c2022', -0.15, 2.44, 0.43), ball(0.06, '#1c2022', 0.15, 2.44, 0.43), ball(0.07, skin, 0, 2.34, 0.46),
+        ]),
+        arm: merge([part(new CapsuleGeometry(0.135, ARM - 0.12, 4, 12), shirt, [0, -(ARM - 0.12) / 2, 0]), ball(0.15, skin, 0, -ARM, 0)]),
+        leg: merge([part(new CapsuleGeometry(0.17, 0.6, 4, 12), trousers, [0, -0.4, 0]), box(0.3, 0.2, 0.48, shoes, 0, -0.95, 0.07)]),
+        // on a chair
+        bent: merge([limb([0, 0, 0], [0, 0, 0.55], 0.17, trousers), ball(0.16, trousers, 0, 0, 0.55), limb([0, 0, 0.55], [0, -0.45, 0.55], 0.15, trousers), box(0.3, 0.2, 0.48, shoes, 0, -0.55, 0.62)]),
+    }
 }
 
 // ── the garage ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const BRICK = '#b0583f', DARK_BRICK = '#96482f', CREAM = '#efe4c8', ROOF = '#0f8a8d', ROOF_DARK = '#0b7376'
+const BRICK = '#b0583f', DARK_BRICK = '#96482f', CREAM = '#efe4c8'
 const W = GARAGE.w / 1000, D = GARAGE.h / 1000, T = 0.3, HIGH = 3.1, RISE = 2.1
 const doorX = (DOOR.x + DOOR.w / 2 - GARAGE.x) / 1000 - W / 2, doorW = DOOR.w / 1000
 /** Rows of bricks on a wall, some darker */
@@ -97,10 +98,10 @@ function front(from: number, to: number): Part[] {
     return [box(left, h, T, BRICK, -W / 2 + left / 2, from, z), box(right, h, T, BRICK, W / 2 - right / 2, from, z)]
 }
 /** Your garage, from its middle: that is where you live. Its door is closed */
-export function garageGeometry(): BufferGeometry {
-    const over = 0.45, half = D / 2 + over, slope = Math.atan2(RISE, half), long = Math.hypot(half, RISE), left = doorX - doorW / 2 + W / 2, high = HIGH - 0.45
-    const roof = (side: number) => part(new BoxGeometry(W + over * 2, 0.16, long + 0.08), side > 0 ? ROOF : ROOF_DARK, [0, HIGH + RISE / 2 - over * 0.25, side * half / 2], [side * slope, 0, 0])
-    const seams = [-1, 1].flatMap(side => Array.from({length: 8}, (_, i) => part(new BoxGeometry(0.07, 0.08, long), ROOF_DARK, [-W / 2 + (i + 0.5) * W / 8, HIGH + RISE / 2 - over * 0.25 + 0.1, side * half / 2], [side * slope, 0, 0])))
+export function garageGeometry(side = 0): BufferGeometry {
+    const [ROOF, ROOF_DARK] = COLORS[side], over = 0.45, half = D / 2 + over, slope = Math.atan2(RISE, half), long = Math.hypot(half, RISE), left = doorX - doorW / 2 + W / 2, high = HIGH - 0.45
+    const roof = (k: number) => part(new BoxGeometry(W + over * 2, 0.16, long + 0.08), k > 0 ? ROOF : ROOF_DARK, [0, HIGH + RISE / 2 - over * 0.25, k * half / 2], [k * slope, 0, 0])
+    const seams = [-1, 1].flatMap(k => Array.from({length: 8}, (_, i) => part(new BoxGeometry(0.07, 0.08, long), ROOF_DARK, [-W / 2 + (i + 0.5) * W / 8, HIGH + RISE / 2 - over * 0.25 + 0.1, k * half / 2], [k * slope, 0, 0])))
     // the two ends under the roof, from thin steps
     const ends = Array.from({length: 14}, (_, i) => i).flatMap(i => {
         const h = RISE / 14, w = D * (1 - (i + 0.5) / 14) - 0.1
@@ -134,21 +135,21 @@ export const ageGeometry = (age: number) => {
 /** Beside the way, so high up hangs the cable */
 export const CABLE = {aside: 1.25, high: 3.3}
 /** Along a piece of the way, a little to its side: every so many metres a point */
-export function alongWire({line}: Wire): V3[] {
+export function alongWire({line}: Wire, side = 0): V3[] {
     const out: V3[] = []
     line.slice(1).forEach((b, i) => {
         const a = line[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy)
         if (d < 300) return
-        const n = Math.max(1, Math.round(d / 10500)), side = Math.abs(dx) > Math.abs(dy) ? [0, -CABLE.aside] : [CABLE.aside, 0]
-        for (let k = i && out.length ? 1 : 0; k <= n; k++) out.push([(a.x + dx * k / n) / 1000 + side[0], CABLE.high, (a.y + dy * k / n) / 1000 + side[1]])
+        const n = Math.max(1, Math.round(d / 10500)), by = side ? -1 : 1, to = Math.abs(dx) > Math.abs(dy) ? [0, -CABLE.aside * by] : [CABLE.aside * by, 0]
+        for (let k = i && out.length ? 1 : 0; k <= n; k++) out.push([(a.x + dx * k / n) / 1000 + to[0], CABLE.high, (a.y + dy * k / n) / 1000 + to[1]])
     })
     return out
 }
 /** Poles with a cable between them, that hangs down a little */
-export function wireGeometry(wire: Wire): BufferGeometry {
-    const points = alongWire(wire), out: Part[] = []
+export function wireGeometry(wire: Wire, side = 0): BufferGeometry {
+    const points = alongWire(wire, side), out: Part[] = []
     points.forEach(([x, y, z], i) => {
-        out.push(tube(0.07, 0.1, y + 0.35, '#7a5636', x, (y + 0.35) / 2, z, undefined, 7), box(0.75, 0.09, 0.09, '#5f3c20', x, y, z, [0, i % 2 ? 0 : Math.PI / 4, 0]), ball(0.07, '#fffdf5', x, y + 0.12, z))
+        out.push(tube(0.07, 0.1, y + 0.35, '#7a5636', x, (y + 0.35) / 2, z, undefined, 7), box(0.75, 0.09, 0.09, '#5f3c20', x, y, z, [0, i % 2 ? 0 : Math.PI / 4, 0]), ball(0.09, COLORS[side][0], x, y + 0.12, z))
         const next = points[i + 1]
         if (!next) return
         const at = (k: number): V3 => [x + (next[0] - x) * k, y + 0.14 - Math.sin(k * Math.PI) * 0.45, z + (next[2] - z) * k]
@@ -162,8 +163,8 @@ export function wireGeometry(wire: Wire): BufferGeometry {
 /** How high its floor is */
 export const FLOOR = 0.06
 /** The floor, two low walls, and what things lie on: from its corner at the back, on the left */
-export function officeGeometry(): BufferGeometry {
-    const w = OFFICE.w / 1000, d = OFFICE.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', cap = '#0f8a8d', [sx, sz] = at({x: DISKS.x + DISKS.w / 2, y: DISKS.y + DISKS.h / 2}), sw = DISKS.w / 1000, sd = DISKS.h / 1000
+export function officeGeometry(side = 0): BufferGeometry {
+    const w = OFFICE.w / 1000, d = OFFICE.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side], [sx, sz] = at({x: DISKS.x + DISKS.w / 2, y: DISKS.y + DISKS.h / 2}), sw = DISKS.w / 1000, sd = DISKS.h / 1000
     const tiles: Part[] = []
     for (let x = 0; x < w; x++) for (let z = 0; z < Math.ceil(d); z++) {
         const long = Math.min(1, d - z)
@@ -176,7 +177,7 @@ export function officeGeometry(): BufferGeometry {
     return merge([
         box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...tiles,
         box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
-        ...IN.flatMap(p => pallet(p, '#a9713c')), ...OUT.flatMap(p => pallet(p, '#0b7376')),
+        ...IN.flatMap(p => pallet(p, '#a9713c')), ...OUT.flatMap(p => pallet(p, dark)),
         // a shelf for disks
         box(sw, 0.08, sd, '#c98f52', sx, 0.8, sz), box(sw, 0.06, sd, '#c98f52', sx, 0.35, sz), ...[-1, 1].map(i => box(0.08, 0.9, sd, '#8a5a33', sx + i * (sw / 2 - 0.04), 0, sz)),
         // its sign on the wall at the back
@@ -226,8 +227,8 @@ const windowsOf = (kind: BuildingId, floor: number): {x: number, y: number, z: n
     return [...[-3.2, -1.1, 1.1, 3.2].slice(floor ? 0 : 1).map(x => ({x, y: BASE + floor * FLOOR_HIGH + 0.9, z: d / 2, side: false})), ...[-1.6, 1.6].map(z => ({x: w / 2, y: BASE + floor * FLOOR_HIGH + 0.9, z, side: true}))]
 }
 /** A building from its middle, in one of the colours, with room for so many tables before it */
-export function buildingGeometry(kind: BuildingId, paint: number, tables: number): BufferGeometry {
-    const {w, h: d, floors} = BUILDINGS[kind], [roof, dark, door] = kind === 'quarters' ? [ROOF, ROOF_DARK, '#e0a02e'] : paintOf(paint), frame = '#fffdf5', wide = Math.max(w + 1.2, tables ? 3.4 + tables * 3.7 : 0), slab = box(wide, FLOOR, 2.9, '#dccfb0', (wide - w) / 2 - 0.2, 0, d / 2 + 1.35)
+export function buildingGeometry(kind: BuildingId, paint: number, tables: number, owner = 0): BufferGeometry {
+    const {w, h: d, floors} = BUILDINGS[kind], [roof, dark, door] = kind === 'quarters' ? [...COLORS[owner], '#e0a02e'] : paintOf(paint), frame = '#fffdf5', wide = Math.max(w + 1.2, tables ? 3.4 + tables * 3.7 : 0), slab = box(wide, FLOOR, 2.9, '#dccfb0', (wide - w) / 2 - 0.2, 0, d / 2 + 1.35)
     const panes = Array.from({length: floors}, (_, f) => windowsOf(kind, f)).flat().flatMap(({x, y, z, side}) => side ?
         [box(0.08, 1.15, 1.2, frame, x + 0.01, y - 0.13, z), box(0.08, 0.9, 0.96, '#3d5f68', x + 0.03, y, z)] :
         [box(1.3, 1.15, 0.08, frame, x, y - 0.13, z + 0.01), box(1.06, 0.9, 0.08, '#3d5f68', x, y, z + 0.03), box(0.07, 0.9, 0.1, frame, x, y, z + 0.04), box(1.4, 0.1, 0.22, dark, x, y - 0.23, z + 0.1)])
@@ -305,13 +306,13 @@ const words = (text: string, k: number, color: string, y: number, z: number): Pa
 const PLANK = '#d3a062', POST = '#8a5a33'
 /** The stand, in the order you build it */
 export const STAND_TOP = 0.95
-export const standGeometries = (): BufferGeometry[] => {
-    const w = STAND.w / 1000, d = STAND.h / 1000
+export const standGeometries = (side = 0): BufferGeometry[] => {
+    const [paint] = COLORS[side], w = STAND.w / 1000, d = STAND.h / 1000
     return [
         [-1, 0, 1].flatMap(x => [-1, 1].map(z => box(0.14, STAND_TOP - 0.1, 0.14, POST, x * (w / 2 - 0.12), 0, z * (d / 2 - 0.12)))),
         [-1, 0, 1].map(i => box(w, 0.1, d / 3 - 0.02, i ? PLANK : '#c99250', 0, STAND_TOP - 0.1, i * d / 3)),
         [-1, 1].map(x => box(0.13, 2.45, 0.13, POST, x * (w / 2 - 0.35), STAND_TOP, -d / 2 + 0.1)),
-        [box(w + 0.5, 1.05, 0.1, '#fffdf5', 0, 2.5, -d / 2 + 0.2), box(w + 0.6, 0.1, 0.12, '#c43a2c', 0, 3.52, -d / 2 + 0.2), box(w + 0.6, 0.1, 0.12, '#c43a2c', 0, 2.42, -d / 2 + 0.2)],
+        [box(w + 0.5, 1.05, 0.1, '#fffdf5', 0, 2.5, -d / 2 + 0.2), box(w + 0.6, 0.14, 0.12, paint, 0, 3.52, -d / 2 + 0.2), box(w + 0.6, 0.14, 0.12, paint, 0, 2.38, -d / 2 + 0.2), box(w - 0.1, 0.34, 0.05, paint, 0, STAND_TOP - 0.42, d / 2 - 0.02)],
         words('FOR SALE', 0.14, '#c43a2c', 2.68, -d / 2 + 0.27),
     ].map(merge)
 }
@@ -420,3 +421,7 @@ const typewriterGeometry = () => merge([
     ...[0, 1, 2].flatMap(j => [-2, -1, 0, 1, 2].map(i => box(0.07, 0.03, 0.05, '#efe4c8', i * 0.1, 0.16, 0.04 + j * 0.08))),
 ])
 export const coinsGeometry = () => merge([[-0.22, 0], [0.04, 0.1], [0.25, -0.05]].flatMap(([x, z], k) => Array.from({length: 2 + k % 2 * 2}, (_, i) => tube(0.17, 0.17, 0.07, i % 2 ? '#e0a818' : '#ffcf1a', x, 0.05 + i * 0.08, z, undefined, 16))))
+/** A puff of smoke, and a bird with its wings in two parts */
+export const puffGeometry = () => new SphereGeometry(0.42, 10, 8)
+export const birdGeometry = () => merge([part(new ConeGeometry(0.07, 0.5, 6), '#39474d', [0, 0, 0], [Math.PI / 2, 0, 0])])
+export const wingGeometry = () => merge([box(0.55, 0.02, 0.2, '#4b5a60', 0.28, 0, 0)])

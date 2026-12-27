@@ -7,8 +7,8 @@ describe('Age of Internet: the field with everybody', () => {
     const far = (a: {x: number, y: number}, b: {x: number, y: number}) => Math.hypot(a.x - b.x, a.y - b.y) / 1000
 
     it('many people live there, in houses and blocks far from each other, and each trade is there', () => {
-        expect(NPCS.length).toBe(42)
-        expect(new Set(NPCS.map(n => n.name)).size).toBe(42)
+        expect(NPCS.length).toBe(45)
+        expect(new Set(NPCS.map(n => n.name)).size).toBe(45)
         expect(NPCS.filter(n => !n.craft).length).toBeGreaterThan(6)
         const families = Object.values(Object.groupBy(NPCS, n => n.family)) as typeof NPCS[]
         for (const all of families) expect([all.length, new Set(all.map(n => [n.house.col, n.house.row, n.floor].join())).size]).toEqual([BUILDINGS[all[0].building].family, 1])

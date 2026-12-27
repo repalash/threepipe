@@ -6,20 +6,20 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {Act, AGES, Amounts, DAY, ErrandId, FLOWS, HOUR, Job, Life, Make, Move, NPCS, ONLINE, Opens, PlaceId, ResourceId, RESOURCES, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VIEW, What, Wish, WISHES, WORKDAY, WORKERS} from './data.js'
+import {Act, AGES, Amounts, COMPANIES, DAY, ErrandId, FLOWS, HOUR, Job, LevelId, Life, Make, Move, NPCS, ONLINE, Opens, PlaceId, ResourceId, RESOURCES, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VIEW, What, Wish, WISHES, WORKDAY, WORKERS} from './data.js'
 import {
-    add, age, amount, begin, clock, count, Doer, Doing, gain, Game, GameEvent, Goal, hourOf, isSpent, lay, made, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, spend, trade, things, trait, use, walkSpeed, Want,
+    add, age, amount, begin, clock, Company, count, Doer, Doing, gain, Game, GameEvent, Goal, hourOf, isSpent, lay, made, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, sides, spend, Tie, trade, things, trait, use, walkSpeed, Want,
     Work, work, Worker, You,
 } from './engine.js'
 import {
-    AT_BED, atTable, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, isConnected, isFound, LOT, lookAround, within, Garden, GARDENS, HEAPS, HOMES, MID, MM, Point, POSTS, ROUTE_OF, ROUTES, SIGHT, spotOf, STAND, TABLES, WIRES,
+    atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, isConnected, isFound, landOf, lookAround, within, Garden, GARDENS, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Point, ROUTE_OF, SIGHT, spotOf, STAND,
 } from './map.js'
 
 export * from './data.js'
 export * from './engine.js'
 export * from './map.js'
 
-export type Order = {type: 'go', x: number, y: number, /** a worker, or else you */ who?: number} | /** the answer to somebody's question, as they are shown */ {type: 'answer', to: number, choice: number} | {type: 'stand', x?: number, y?: number} | {type: Exclude<Job, 'stand'>, /** only one, and then you go on with your task */ once?: boolean} | /** not this job any more */ {type: 'stop', job: Job} | /** pauses a routine, goes on with it, removes it or adds it again */ {type: 'routine', id: RoutineId, set: 'on' | 'pause' | 'remove'} | /** the task of a worker, or none */ {type: 'task', who: number, job?: Job, x?: number, y?: number} | /** lets a worker go */ {type: 'dismiss', who: number}
+export type Order = {type: 'go', x: number, y: number, /** a worker, or else you */ who?: number} | /** the answer to somebody's question, as they are shown */ {type: 'answer', to: number, choice: number} | {type: 'stand', x?: number, y?: number} | {type: 'improve', what: ResourceId} | {type: Exclude<Job, 'stand' | 'improve'>, /** only one, and then you go on with your task */ once?: boolean} | /** not this job any more */ {type: 'stop', job: Job} | /** pauses a routine, goes on with it, removes it or adds it again */ {type: 'routine', id: RoutineId, set: 'on' | 'pause' | 'remove'} | /** the task of a worker, or none */ {type: 'task', who: number, job?: Job, x?: number, y?: number} | /** lets a worker go */ {type: 'dismiss', who: number}
 
 // ── what one can ask about the game ──────────────────────────────────────────────────────────────────────────────────
 
@@ -56,12 +56,16 @@ export const onStand = (g: Game) => count(g.places.stand, 'computers')
 export const forSale = (g: Game) => SHOWS.reduce((n, id) => n + g.places[(FLOWS[id] as Move).to].filter(o => o && !isOutdated(g, o)).length, 0)
 /** What can be put on the stand: one flow for each kind of thing */
 const SHOWS = (['stock', 'show'] as const).filter(id => id in FLOWS)
+/** Who is at this stand, or on the way to it, and does this */
+const thoseWho = (g: Game, ...doing: Doing[]) => g.npcs.filter(n => n.shop === g.side && doing.includes(n.doing))
+/** What somebody knows of this company */
+export const tieOf = (g: {side: number}, n: Npc): Tie => n.ties[g.side]
 /** Those who wait for an answer of yours */
-export const asking = (g: Game) => g.npcs.filter(n => n.doing === 'asks')
+export const asking = (g: Game) => thoseWho(g, 'asks')
 /** Nobody wants this any more: there is something better in its place since this age */
 export const isOutdated = (g: Game, k: ResourceId) => WISHES.some(w => w.instead && (w.age ?? 0) <= heard(g) && isA(k, w.instead) && !isA(k, w.what))
-/** What somebody wants from you next: the first thing that they do not have yet, if they have what it runs on */
-export const wishOf = (n: Npc): Wish | undefined => WISHES.find(w => (w.age ?? 0) <= n.age && !owns(n, w.what) && (!w.runsOn || owns(n, w.runsOn)))
+/** What somebody wants from a company next: the first thing that they do not have yet, if they have what it runs on. Only what is made there */
+export const wishOf = (n: Npc, side = n.shop): Wish | undefined => WISHES.find(w => (w.age ?? 0) <= n.ties[side].age && !owns(n, w.what) && (!w.runsOn || owns(n, w.runsOn)))
 function questionsOf(n: Npc) {
     const w = wishOf(n)
     return w ? NPCS[n.id].asks?.[w.what] ?? w.asks : []
@@ -75,9 +79,17 @@ export function questionOf(n: Npc): {asks: string, answers: string[], good: numb
 }
 type MoveId = 'fetch' | 'stock' | 'show'
 /** Somebody at the stand has chosen this one */
-const isClaimed = (g: Game, place: PlaceId, i: number) => (place === 'stand' || place === 'rack') && g.npcs.some(n => n.spot === i && !!wishOf(n) && placeFor(wishOf(n)!.what) === place)
+const isClaimed = (g: Game, place: PlaceId, i: number) => (place === 'stand' || place === 'rack') && g.npcs.some(n => n.shop === g.side && n.spot === i && !!wishOf(n) && placeFor(wishOf(n)!.what) === place)
+/** The top one of the nearest heap that has some: only where you have been */
+function inHeaps(g: Game, what: What): number {
+    for (const k of HEAPS_OF[g.side]) {
+        if (!isFound(g, HEAPS[k])) continue
+        for (let i = (k + 1) * EACH - 1; i >= k * EACH; i--) if (g.places.heap[i] && isA(g.places.heap[i]!, what)) return i
+    }
+    return -1
+}
 /** The last one of it there. On the scrap heaps only where you have been */
-const findAt = (g: Game, place: PlaceId, what: What) => place === 'heap' ? g.places.heap.findLastIndex((o, i) => o && isA(o, what) && isFound(g, HEAPS[Math.floor(i / EACH)])) :
+const findAt = (g: Game, place: PlaceId, what: What) => place === 'heap' ? inHeaps(g, what) :
     // what nobody wants any more only if one asks for just that, and nothing that somebody is about to buy
     g.places[place].findLastIndex((o, i) => o && isA(o, what) && (o === what || !isOutdated(g, o)) && !isClaimed(g, place, i))
 /** A flow that carries things: there is one to get, and room for it */
@@ -124,19 +136,38 @@ export function canMake(g: Game, u: Doer = g.you, flow: Making = 'build'): boole
 }
 /** So much cash it takes to begin with it: its price, and what your workers get in two days, so that nobody leaves because of it */
 export const agePrice = (g: Game) => (nextAge(g)?.costs.cash ?? 0) + 2 * hired(g).length * FLOWS.shop.gives.cash!
-/** Somebody is online: with a desktop, in a home that is connected */
-export const isOnline = (g: Game, n: Npc) => owns(n, 'desktops') && isConnected(g, ROUTE_OF[n.id])
+/** Who a building is online with, or -1. With two cables it is the better one, and of two that are as good the first */
+export function lineOf(g: Game, route: number): number {
+    const all = route < 0 ? [] : sides(g).filter(c => c.since[route] !== undefined && !c.over)
+    return all.sort((a, b) => lineGrade(b) - lineGrade(a) || a.since[route]! - b.since[route]!)[0]?.side ?? -1
+}
+/** A cable of theirs would be of use there: nobody else has one, or theirs is better */
+const wantsLine = (g: Game, route: number) => sides(g).every(c => c === g || c.over || c.since[route] === undefined || lineGrade(g) > lineGrade(c))
+/** Somebody is online with this company: with a desktop, in a home that is connected */
+export const isOnline = (g: Game, n: Npc) => owns(n, 'desktops') && lineOf(g, ROUTE_OF[n.id]) === g.side
 export const online = (g: Game) => g.npcs.filter(n => isOnline(g, n)).length
 /** The next piece of cable that somebody can put up: towards the home that you know and that takes the fewest. Not one that somebody else is at */
 function nextWire(g: Game, u: Doer): number {
     const free = (i: number) => !g.wires[i] && !team(g).some(o => o !== u && o.wire === i && o.job === 'connect')
     if (u.wire !== undefined && u.wire >= 0 && free(u.wire)) return u.wire
-    const open = ROUTES.map(({house, wires}) => ({known: isFound(g, house), left: wires.filter(i => !g.wires[i])})).filter(o => o.known && o.left.length).sort((a, b) => a.left.length - b.left.length)
+    const open = netOf(g).routes.map(({house, wires}, i) => ({known: isFound(g, house) && wantsLine(g, i), left: wires.filter(k => !g.wires[k])})).filter(o => o.known && o.left.length).sort((a, b) => a.left.length - b.left.length)
     for (const {left} of open) {
         const i = left.find(free)
         if (i !== undefined) return i
     }
     return -1
+}
+/** What the improvements of a company do for all of them together: 1 is nothing */
+export const teamHas = (g: Game, key: 'works' | 'walks' | 'sees') => BETTER.reduce((v, k) => owns(g.you, k) ? v * (trait(k, 'team')![key] ?? 1) : v, 1)
+/** All improvements there are */
+export const BETTER = things('improvements')
+/** Those that can be had now, and are not there yet */
+export const betterNow = (g: Game) => BETTER.filter(k => (trait(k, 'from') ?? 0) <= g.age && !owns(g.you, k))
+const lineGrade = (g: Game) => BETTER.reduce((v, k) => v + (owns(g.you, k) ? trait(k, 'team')!.line ?? 0 : 0), 0)
+/** Cash for something from outside: it goes to the people around, a little to each */
+function paysAll(g: Game, cash: number) {
+    const all = g.npcs.filter(n => n.doing !== 'works')
+    all.forEach((n, i) => pay(g.you, n, Math.floor(cash / all.length) + (i < cash % all.length ? 1 : 0)))
 }
 /** What the next age costs, if there is one */
 export const nextAge = (g: Game) => AGES[g.age + 1] as (typeof AGES)[number] | undefined
@@ -153,26 +184,39 @@ export const wantsMeal = (p: Person) => fedOf(p) <= FULL - MEAL + 5
 /** At mealtimes people eat unless they are nearly full */
 const PECKISH = FULL - MEAL / 2
 
-export function createGame(seed = 1): Game {
+/** A company at its start */
+function newCompany(side: number): Company {
+    const {x, y} = atTable(0, side)
+    return {
+        side, places: newPlaces(), tables: BASES[side].tables.map(() => ({lies: {}})), events: [], workers: [], notice: {}, age: 0, wires: NETS[side].wires.map(() => false), since: NETS[side].routes.map(() => undefined), seen: firstSeen(side), earned: 0, deals: 0,
+        you: {...newPerson('main', {x, y}), table: 0, todo: [], worn: false, busy: false, opened: false, asleep: false, routines: {}, known: [], open: []},
+    }
+}
+/** One company for each garage on the plan */
+export function createGame(seed = 1, level: LevelId = 'normal', name = 'Your company'): Game {
     const g: Game = {
-        seed, tick: 0, places: newPlaces(), tables: TABLES.map(() => ({lies: {}})), net: {}, sales: [], events: [], workers: [], notice: {}, age: 0, wires: WIRES.map(() => false), seen: firstSeen(),
-        you: {...newPerson('main', {x: atTable(0).x, y: atTable(0).y}), table: 0, todo: [], worn: false, busy: false, opened: false, asleep: false, routines: {}, known: [], open: []},
+        ...newCompany(0), others: BASES.slice(1).map((_, i) => newCompany(i + 1)), seed, level, names: [name, ...BASES.slice(1).map((_, i) => COMPANIES[(seed + i) % COMPANIES.length])], tick: 0, net: {}, sales: [], log: [],
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
             if (up && life.wakes < START) p.has.fed = Math.min(FULL, fedOf(p) + MEAL)
             return {
-                ...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, outings: 0, spot: -1,
-                seen: false, visits: 0, convinced: 0, age: 0, to: -1, shopped: false, tired: false,
+                ...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, outings: 0, spot: -1, shop: 0,
+                ties: BASES.map(() => ({seen: false, age: 0, visits: 0})), convinced: 0, to: -1, shopped: false, tired: false,
             }
         }),
     }
-    // some work for you already, and are there
-    for (const n of g.npcs.filter(o => !craftOf(o)).sort((a, b) => far(HOMES[a.id].house, MID) - far(HOMES[b.id].house, MID)).slice(0, WORKERS.start)) {
-        const w = hire(g, n)
-        Object.assign(w, atTable(w.table), {todo: [], faceX: 0, faceY: 1000})
+    // some work there already, and are there
+    for (const c of sides(g)) {
+        const {mid} = baseOf(c), who = g.npcs.filter(o => !craftOf(o) && o.doing !== 'works' && (NPCS[o.id].building !== 'quarters' || NPCS[o.id].house.side === c.side))
+        for (const n of who.sort((a, b) => far(HOMES[a.id].house, mid) - far(HOMES[b.id].house, mid)).slice(0, WORKERS.start)) {
+            const w = hire(c, n)
+            Object.assign(w, atTable(w.table, c.side), {todo: [], faceX: 0, faceY: 1000})
+        }
+        c.events = []
     }
-    g.events = []
+    // an empty garage, and those who would work there look for something else
+    if (level === 'alone') for (const c of sides(g).slice(1)) c.over = true
     return g
 }
 
@@ -252,7 +296,7 @@ const atSite = (s: Point): Point => ({x: s.x, y: s.y + 1200})
 function laysDown(g: Game, u: Doer): boolean | undefined {
     const flow = makingOf(u), t = g.tables[u.table]
     if (!flow || !u.holds!.from || t.work || t.ready || !Object.keys(missing(t.lies, flow)).some(k => isA(u.holds!.what, k as What))) return
-    if (!isAt(g, u, atTable(u.table))) return false
+    if (!isAt(g, u, atTable(u.table, g.side))) return false
     face(u, u.x, u.y + 1)
     if (!took(u)) return false
     lay(u, t.lies)
@@ -274,7 +318,7 @@ const BELONGS: Partial<Record<What, (g: Game, u: Doer) => boolean>> = {
         lay(u, planks)
         s.work = begin(g, planks, 'stand')
         // from now on one walks around it
-        for (const p of [...team(g), ...g.npcs]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
+        for (const p of [...sides(g).flatMap(team), ...g.npcs]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
         g.events.push('laid')
         return true
     },
@@ -287,7 +331,7 @@ const unload = (g: Game, u: Doer) => !u.holds || rowFor(BELONGS, u.holds.what)!(
 /** A tick of work of yours: true when all of it is done */
 function works(g: Game, u: Doer, w: Work): boolean {
     u.busy = true
-    const done = work(g, u, w, AGES[g.age].speeds ?? 1)
+    const done = work(g, u, w, (AGES[g.age].speeds ?? 1) * teamHas(g, 'works'))
     if (done) g.events.push(done)
     return done === 'made'
 }
@@ -323,7 +367,7 @@ const makes = (flow: Making) => (g: Game, u: Doer) => {
         const next_ = toTable(g, u, flow)
         if (next_) take(g, u, ...next_)
         else u.job = undefined
-    } else if (isAt(g, u, atTable(u.table))) {
+    } else if (isAt(g, u, atTable(u.table, g.side))) {
         face(u, u.x, u.y + 1)
         if (t.work) {
             const {gives} = FLOWS[t.work.flow] as Make
@@ -366,7 +410,7 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
                 else u.job = undefined
                 return
             }
-            const {line} = WIRES[u.wire], a = line[line.length - 2], b = line[line.length - 1]
+            const {line} = netOf(g).wires[u.wire], a = line[line.length - 2], b = line[line.length - 1]
             // something may stand on that very spot
             const mid = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}
             if (far(u, mid) > 2 * MM) return void (u.path = findPath(g, u, mid))
@@ -374,7 +418,6 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
             t.poles ??= begin(g, {}, 'connect')
             if (!works(g, u, t.poles!)) return
             t.poles = undefined
-            const were = ROUTES.map((_, i) => isConnected(g, i))
             g.wires[u.wire] = true
             u.wire = undefined
             u.used = (u.used ?? 0) + 1
@@ -385,11 +428,12 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
                 u.job = undefined
             }
             g.events.push('put')
-            ROUTES.forEach((_, i) => {
-                if (were[i] || !isConnected(g, i)) return
+            g.since.forEach((then, i) => {
+                if (then !== undefined || !isConnected(g, i)) return
+                g.since[i] = g.tick
                 g.events.push('online')
                 // a cable to the house, and nothing to put it in: they come to see what you have
-                for (const n of g.npcs) if (ROUTE_OF[n.id] === i) n.visits = Math.max(1, n.visits)
+                for (const n of g.npcs) if (ROUTE_OF[n.id] === i) knows(g, n)
             })
         },
     },
@@ -398,12 +442,11 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
         can: (g, _o, u) => u === g.you && !!nextAge(g) && (!!g.plan || amount(u.has, 'money') >= agePrice(g)),
         run(g, u) {
             if (u.holds) unload(g, u)
-            else if (isAt(g, u, atTable(u.table))) {
+            else if (isAt(g, u, atTable(u.table, g.side))) {
                 face(u, u.x, u.y + 1)
                 if (!g.plan) {
-                    const cash = nextAge(g)!.costs.cash!, all = g.npcs.filter(n => n.doing !== 'works')
                     if (amount(u.has, 'money') < agePrice(g)) return void (u.job = undefined)
-                    all.forEach((n, i) => pay(u, n, Math.floor(cash / all.length) + (i < cash % all.length ? 1 : 0)))
+                    paysAll(g, nextAge(g)!.costs.cash!)
                     g.plan = begin(g, {}, 'advance')
                 }
                 if (!works(g, u, g.plan!)) return
@@ -414,9 +457,31 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
             }
         },
     },
+    // at your table: something that helps all who work for you
+    improve: {
+        can: (g, o, u) => u === g.you && (!!g.order || (o.type === 'improve' && 'what' in o ? [o.what] : u.todo.filter(w => w.job === 'improve').map(w => w.what!)).some(k => betterNow(g).includes(k) && amount(u.has, 'money') >= priceOf(k))),
+        run(g, u) {
+            if (u.holds) return void unload(g, u)
+            if (!isAt(g, u, atTable(u.table, g.side))) return
+            face(u, u.x, u.y + 1)
+            if (!g.order) {
+                const what = u.todo.findLast(w => w.job === 'improve')?.what
+                if (!what || amount(u.has, 'money') < priceOf(what)) return void (u.job = undefined)
+                paysAll(g, priceOf(what))
+                g.order = {what, work: begin(g, {}, 'improve')!}
+            }
+            if (!works(g, u, g.order.work)) return
+            const {what} = g.order
+            g.order = undefined
+            gain(g, u, what, 1)
+            if (trait(what, 'team')!.tells) for (const n of g.npcs) knows(g, n)
+            u.job = undefined
+            g.events.push('better')
+        },
+    },
     // planks from beside the garage, then a table and a sign
     stand: {
-        can: (g, o) => g.stand ? !g.stand.open : o.type === 'stand' && o.x !== undefined && o.y !== undefined && canPlace(o.x, o.y),
+        can: (g, o) => g.stand ? !g.stand.open : o.type === 'stand' && o.x !== undefined && o.y !== undefined && canPlace(o.x, o.y, g.side),
         run(g, u) {
             const s = g.stand!
             if (u.holds) unload(g, u)
@@ -445,7 +510,7 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
                 const from = spare(g)
                 if (from) take(g, u, ...from)
                 else u.job = undefined
-            } else if (isAt(g, u, atTable(u.table))) {
+            } else if (isAt(g, u, atTable(u.table, g.side))) {
                 face(u, u.x, u.y + 1)
                 t.code ??= begin(g, {}, 'code')
                 if (!works(g, u, t.code!)) return
@@ -467,10 +532,10 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
                     u.opened = true
                     learn(g, u, 'tend')
                     // who lives there sees from the window that it is open
-                    for (const n of g.npcs) if (far(HOMES[n.id].house, g.stand!) < NEAR_HOME && wishOf(n)) n.visits = Math.max(1, n.visits)
+                    for (const n of g.npcs) if (far(HOMES[n.id].house, g.stand!) < NEAR_HOME && wishOf(n, g.side)) knows(g, n)
                     g.events.push('stand')
                 }
-                const who = g.npcs.find(n => n.doing === 'asks' || n.doing === 'pays') ?? g.npcs.find(n => n.doing === 'looks' || n.doing === 'thinks')
+                const who = thoseWho(g, 'asks', 'pays')[0] ?? thoseWho(g, 'looks', 'thinks')[0]
                 if (who) face(u, who.x, who.y)
                 else face(u, u.x - 500, u.y + 1000)
             }
@@ -514,7 +579,7 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
         can: () => true,
         run(g, u) {
             if (u.holds) unload(g, u)
-            else if (isAt(g, u, AT_BED)) {
+            else if (isAt(g, u, baseOf(g).bed)) {
                 u.asleep = true
                 // until seven, by day until you have slept enough, or until you want something
                 const hour = hourOf(g)
@@ -532,7 +597,7 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
         run(g, u) {
             const i = room(g, 'posts')
             if (u.holds) unload(g, u)
-            else if (isAt(g, u, {x: POSTS[i].x, y: POSTS[i].y - 900})) {
+            else if (isAt(g, u, {x: baseOf(g).posts[i].x, y: baseOf(g).posts[i].y - 900})) {
                 face(u, u.x, u.y + 1)
                 g.notice.work ??= begin(g, {}, 'post')
                 if (!works(g, u, g.notice.work!)) return
@@ -550,7 +615,7 @@ const postsFree = (g: Game) => Math.min(g.places.posts.filter(o => !o).length, W
 export const postsLeft = (g: Game) => postsFree(g) - g.you.todo.filter(w => w.job === 'post').length
 export const hired = (g: Game) => g.workers.filter(w => !w.quits)
 /** Hard work: not when you are too tired */
-const HARD: Job[] = ['build', 'stand', 'fetch', 'stock', 'code', 'desktop', 'wire', 'connect', 'advance', 'post']
+const HARD: Job[] = ['build', 'stand', 'fetch', 'stock', 'code', 'desktop', 'wire', 'connect', 'advance', 'improve', 'post']
 export const isTooHard = (g: Game, job: Job, u: Doer = g.you) => HARD.includes(job) && isTired(u)
 /** The steps of each job, in words. The one you are at is the last one that is true; the first always is */
 export const PLANS: Record<Job, [name: string, now?: (g: Game, u: Doer) => boolean][]> = {
@@ -560,9 +625,10 @@ export const PLANS: Record<Job, [name: string, now?: (g: Game, u: Doer) => boole
     wire: [['Get old TV'], ['Open it', (g, u) => g.tables[u.table].work?.flow === 'wire'], ['Pull out the copper', (g, u) => g.tables[u.table].work?.flow === 'wire' && g.tables[u.table].work!.step > 0], ['Roll it up', (g, u) => g.tables[u.table].work?.flow === 'wire' && g.tables[u.table].work!.step > 1], ['Put it down', (g, u) => g.tables[u.table].ready === 'cable' || u.holds?.what === 'cable']],
     connect: [['Get cable'], ['Carry it there', (_g, u) => u.holds?.what === 'cable'], ['Put up a pole', (g, u) => !!g.tables[u.table].poles], ['Hang up the cable', (g, u) => (g.tables[u.table].poles?.step ?? 0) > 0]],
     advance: [['Go to your table'], ['Think about it', g => !!g.plan], ['Draw a plan', g => (g.plan?.step ?? 0) > 0], ['Order what you need', g => (g.plan?.step ?? 0) > 1], ['Set it up', g => (g.plan?.step ?? 0) > 2]],
+    improve: [['Go to your table'], ['Choose the best', g => !!g.order], ['Order it', g => (g.order?.work.step ?? 0) > 0]],
     stand: [['Get wood'], ['Carry it there', (_g, u) => !!u.holds], ['Build a table', g => !!g.stand?.work], ['Put up a sign', g => (g.stand?.work?.step ?? 0) > 1]],
     stock: [['Get one'], ['Put on the stand', (_g, u) => !!u.holds]],
-    tend: [['Go to the stand'], ['Wait for people', (_g, u) => u.opened], ['Answer questions', g => g.npcs.some(n => n.doing === 'asks')], ['Get the cash', g => g.npcs.some(n => n.doing === 'pays')]],
+    tend: [['Go to the stand'], ['Wait for people', (_g, u) => u.opened], ['Answer questions', g => thoseWho(g, 'asks').length > 0], ['Get the cash', g => thoseWho(g, 'pays').length > 0]],
     code: [['Bring a computer'], ['Go to the table', (g, u) => !!g.places.desk[u.table]], ['Think it up', (g, u) => g.tables[u.table].code?.step === 0], ['Type it in', (g, u) => (g.tables[u.table].code?.step ?? 0) > 0], ['Try it out', (g, u) => (g.tables[u.table].code?.step ?? 0) > 1], ['Copy to a disk', (g, u) => (g.tables[u.table].code?.step ?? 0) > 2 || !!u.holds && isA(u.holds.what, 'programs')]],
     fetch: [['Walk to the heap'], ['Pull one out', (_g, u) => !!u.lift && !u.holds], ['Carry to the office', (_g, u) => !!u.holds]],
     buy: [['Walk there'], ['Buy a bag', (_g, u) => u.lift > 0]],
@@ -580,7 +646,7 @@ export const stepOf = (g: Game, job: Job, u: Doer = g.you) => PLANS[job].reduce(
 /** Can be done now */
 export function can(g: Game, o: Order, u: Doer = g.you): boolean {
     if (o.type === 'go' || o.type === 'routine' || o.type === 'stop') return true
-    if (o.type === 'answer') return isMine(g) && g.npcs[o.to]?.doing === 'asks'
+    if (o.type === 'answer') return isMine(g) && asking(g).some(n => n.id === o.to)
     if (o.type === 'task' || o.type === 'dismiss') return hired(g).some(w => w.id === o.who)
     return !isTooHard(g, o.type, u) && JOBS[o.type].can(g, o, u)
 }
@@ -599,7 +665,7 @@ export const knowsHeap = (g: Game) => findAt(g, 'heap', 'computerParts') >= 0
 export const knowsPeople = (g: Game) => HOMES.some((h, i) => NPCS[i].building !== 'quarters' && isFound(g, h.house))
 /** Somebody who looks out for you: they and the open stand see so far, and your lot is never out of sight */
 export const eyes = (g: Game): Point[] => [...team(g).filter(u => !u.asleep && !(u as Worker).away), ...g.stand?.open ? [g.stand] : []]
-export const sees = (all: Point[], p: Point) => !VIEW.on || within(p, LOT, 5000) || all.some(o => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < (VIEW.far * MM) ** 2)
+export const sees = (all: Point[], p: Point, side = 0) => !VIEW.on || within(p, BASES[side].lot, 5000) || all.some(o => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < (VIEW.far * MM) ** 2)
 /** All who sell food */
 const GROWERS = NPCS.map((_, i) => i).filter(i => WARES[i] && isA(WARES[i]!, 'food'))
 
@@ -613,7 +679,7 @@ function hear(g: Game, n: Npc, choice: number) {
     g.events.push(good ? 'good' : 'poor')
     n.answers = undefined
     if (good) n.convinced++
-    else n.poor = dayOf(g)
+    else tieOf(g, n).poor = dayOf(g)
     if (good && !isConvinced(n)) ask(g, n)
     else next(n, good && canPay(n) ? 'pays' : 'thinks')
 }
@@ -665,7 +731,7 @@ function obey(g: Game, u: You, o: Order) {
         return
     }
     if (o.type === 'stand') g.stand ??= {x: Math.round(o.x!), y: Math.round(o.y!), open: false}
-    want(u, {job: o.type}, 'once' in o && !!o.once || !lasts(o.type))
+    want(u, {job: o.type, ...o.type === 'improve' ? {what: o.what} : {}}, 'once' in o && !!o.once || !lasts(o.type))
 }
 /** Can go on and on */
 export const lasts = (job: Job) => !!(FLOWS[job] as Make).lasts
@@ -717,7 +783,7 @@ function heard(g: Game): number {
     return Math.min(g.age, ...unmade)
 }
 /** A job post that nobody is on the way to, or -1 */
-const freePost = (g: Game) => hired(g).length >= WORKERS.most ? -1 : g.places.posts.findIndex((o, i) => !!o && !g.npcs.some(p => p.goal?.post === i || p.doing === 'reads' && p.post === i))
+const freePost = (g: Game) => hired(g).length >= WORKERS.most ? -1 : g.places.posts.findIndex((o, i) => !!o && !thoseWho(g, 'reads').some(p => p.post === i) && !g.npcs.some(p => p.goal?.post === i && p.goal.shop === g.side))
 /** What you do now: the last thing that came up, and after all of those your task; what cannot be done has to wait. With nothing left you wait too */
 function choose(g: Game, u: Doer) {
     // on foot, and nothing has come up
@@ -743,7 +809,7 @@ function isTime(g: Game, u: You, when: Trigger): boolean {
     if ('at' in when) return hourOf(g) === when.at
     if ('asked' in when) return isMine(g) && asking(g).length > 0
     // nobody gets up for it, and who is counting out the cash may finish that
-    return !u.asleep && amount(u.has, when.low) <= when.to && !(isMine(g) && g.npcs.some(n => n.doing === 'pays'))
+    return !u.asleep && amount(u.has, when.low) <= when.to && !(isMine(g) && thoseWho(g, 'pays').length > 0)
 }
 /** You need it now */
 const isNeeded = (g: Game, u: You, o: Opens) => 'at' in o ? hourOf(g) >= o.at : 'low' in o ? amount(u.has, o.low) <= o.to : 'high' in o ? amount(u.has, o.high) >= o.to : GROWERS.some(i => isA(WARES[i]!, o.found) && isFound(g, HOMES[i].table))
@@ -793,6 +859,10 @@ function follow(g: Game, u: You) {
 
 /** Further than this one goes only for what cannot wait (mm) */
 const FAR = 80 * MM
+/** Later than this nobody expects a stand to be open */
+const CLOSES = 20.5
+/** From so near people talk to each other (mm) */
+const TALK = 7 * MM
 /** Who lives so near to the stand knows of it (mm) */
 const NEAR_HOME = 30 * MM
 /** So many hours one walks there. The way is a little longer than straight */
@@ -847,14 +917,14 @@ function eatsAtHome(g: Game, w: Worker) {
     gain(g, w, 'fed', MEAL)
 }
 /** Whoever works for you lives in the house on your land for that time, if there is one */
-const QUARTERS = NPCS.findIndex(n => n.building === 'quarters')
+const QUARTERS = BASES.map((_, side) => NPCS.findIndex(n => n.building === 'quarters' && n.house.side === side))
 /** What only workers do, by themselves */
 const DAYS: Record<DayJob, {can(g: Game, o: Order, u: Doer): boolean, run(g: Game, u: Doer): void}> = {
     come: {
         can: () => true,
         run(g, u) {
             if (u.holds) unload(g, u)
-            else if (isAt(g, u, atTable(u.table))) {
+            else if (isAt(g, u, atTable(u.table, g.side))) {
                 face(u, u.x, u.y + 1)
                 u.job = undefined
             }
@@ -913,7 +983,7 @@ const DAYS: Record<DayJob, {can(g: Game, o: Order, u: Doer): boolean, run(g: Gam
         run(g, u) {
             const w = u as Worker
             if (w.holds && w.holds.what !== 'cable') unload(g, w)
-            else if (isAt(g, w, doorOf(HOMES[QUARTERS < 0 ? w.id : QUARTERS]))) {
+            else if (isAt(g, w, doorOf(HOMES[QUARTERS[g.side] < 0 ? w.id : QUARTERS[g.side]]))) {
                 w.job = undefined
                 w.todo = []
                 w.away = true
@@ -926,7 +996,7 @@ const JOBS = {...WORK, ...DAYS}
 /** What somebody does in a tick, on foot or at a job */
 function acts(g: Game, u: Doer) {
     u.busy = false
-    if (u.path.length) return walk(u)
+    if (u.path.length) return walk(u, SPEED.walk * teamHas(g, 'walks'))
     if (!u.job) return
     const {job} = u
     JOBS[job].run(g, u)
@@ -969,10 +1039,11 @@ function hire(g: Game, n: Npc): Worker {
     pocket(n)
     const {x, y, faceX, faceY, has, holds, kind} = n
     // the same person, and all that is theirs
-    const w: Worker = {table: TABLES.findIndex((_, i) => i > 0 && !g.workers.some(o => o.table === i)), x, y, faceX, faceY, has, holds, kind, path: [], lift: 0, id: n.id, name: n.name, todo: [], worn: false, asleep: false, opened: false, busy: false, away: false, quits: false, paid: false, to: -1, been: [], wait: 0}
+    const w: Worker = {table: g.tables.findIndex((_, i) => i > 0 && !g.workers.some(o => o.table === i)), x, y, faceX, faceY, has, holds, kind, path: [], lift: 0, id: n.id, name: n.name, todo: [], worn: false, asleep: false, opened: false, busy: false, away: false, quits: false, paid: false, to: -1, been: [], wait: 0}
     want(w, {job: 'come'})
     g.workers.push(w)
     n.path = []
+    n.shop = g.side
     next(n, 'works')
     g.events.push('hired')
     return w
@@ -1001,20 +1072,29 @@ function seatIn(g: Game, o: Garden | undefined, stay = 14 * TICKS): Goal | undef
 }
 /** What somebody can spend for fun: not what they need for food, and not what they save up for something of yours */
 function forFun(n: Npc): number {
-    const w = wishOf(n)
-    return amount(n.has, 'money') - 12 - (w && n.visits ? priceOf(w.what) : 0)
+    const w = n.ties.map((t, i) => t.visits ? wishOf(n, i) : undefined).find(Boolean)
+    return amount(n.has, 'money') - 12 - (w ? priceOf(w.what) : 0)
 }
 
-/** Straight there leads over your land */
-const crosses = (a: Point, b: Point) => Array.from({length: 40}, (_, i) => i / 39).some(k => within({x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}, LOT, -2 * MM))
+/** Straight there leads over the land of a company */
+const crosses = (a: Point, b: Point) => Array.from({length: 40}, (_, i) => i / 39).some(k => landOf({x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}, -2 * MM) >= 0)
+/** They know of this company from now on */
+const knows = (g: Game, n: Npc) => tieOf(g, n).visits = Math.max(1, tieOf(g, n).visits)
+/** The nearest company where that is so */
+const nearestOf = (g: Game, n: Npc, is: (c: Game) => Point | undefined): Game | undefined => sides(g).filter(c => is(c)).sort((a, b) => far(is(a)!, n) - far(is(b)!, n))[0]
 
 /** What somebody can go out for: where that is, or nothing if it cannot be done now */
 const ERRANDS: Record<ErrandId, (g: Game, n: Npc) => Goal | undefined> = {
     // still thinking about something, and able to pay it now: back to the stand, for that
-    stand: (g, n) => wishOf(n) && !n.seen && n.poor !== dayOf(g) && n.visits && canPay(n) && isBuilt(g) && count(g.places[placeFor(wishOf(n)!.what)], wishOf(n)!.what) ?
-        {what: 'stand', x: g.stand!.x, y: g.stand!.y + 2600, stay: 2 * TICKS, looks: {x: 0, y: -1000}} : undefined,
+    stand(g, n) {
+        const c = nearestOf(g, n, o => {
+            const w = wishOf(n, o.side), t = tieOf(o, n)
+            return w && !t.seen && t.poor !== dayOf(g) && t.visits && amount(n.has, 'money') >= priceOf(w.what) && isBuilt(o) && count(o.places[placeFor(w.what)], w.what) && hourOf(g) + hoursTo(n, o.stand!) < CLOSES ? o.stand : undefined
+        })
+        return c && {what: 'stand', x: c.stand!.x, y: c.stand!.y + 2600, stay: HOUR, looks: {x: 0, y: -1000}, shop: c.side}
+    },
     garden(g, n) {
-        const open = GARDENS.filter(o => o.host === undefined), round = open.filter(o => !crosses(n, o.benches[0]))
+        const open = GARDENS.filter(o => o.host === undefined && far(o, HOMES[n.id].house) < FAR), round = open.filter(o => !crosses(n, o.benches[0]))
         return seatIn(g, nearby(g, n, round.length ? round : open, 3))
     },
     // where one pays: first to who runs it, and with what one has bought to a seat
@@ -1029,13 +1109,16 @@ const ERRANDS: Record<ErrandId, (g: Game, n: Npc) => Goal | undefined> = {
         return {what: 'visit', x: c.x - 1100, y: c.y - 200, stay: 9 * TICKS, looks: {x: 700, y: -700}, who}
     },
     // to look for work: at your job posts, one for each of them, else anywhere on the field
-    seek(g) {
-        const i = freePost(g)
-        if (i >= 0) return {what: 'seek', x: POSTS[i].x, y: POSTS[i].y + 900, stay: TIME.rest, looks: {x: 0, y: -1000}, post: i}
+    seek(g, n) {
+        const c = nearestOf(g, n, o => freePost(o) >= 0 ? baseOf(o).posts[freePost(o)] : undefined)
+        if (c) {
+            const post = freePost(c), {x, y} = baseOf(c).posts[post]
+            return {what: 'seek', x, y: y + 900, stay: TIME.rest, looks: {x: 0, y: -1000}, post, shop: c.side}
+        }
         for (;;) {
             const p = {x: Math.round(FIELD.x + (0.05 + random(g) * 0.9) * FIELD.w), y: Math.round(FIELD.y + (0.05 + random(g) * 0.9) * FIELD.h)}
-            // not on your lot, unless there is a post
-            if (!blocked(g, p) && !within(p, LOT, 8000)) return {what: 'seek', ...p, stay: TIME.rest, looks: {x: 0, y: 1000}}
+            // not on anybody's land, unless there is a post
+            if (!blocked(g, p) && landOf(p, 8000) < 0) return {what: 'seek', ...p, stay: TIME.rest, looks: {x: 0, y: 1000}}
         }
     },
     // not far from home
@@ -1048,8 +1131,8 @@ const ERRANDS: Record<ErrandId, (g: Game, n: Npc) => Goal | undefined> = {
     },
 }
 function nextGoal(g: Game, n: Npc): Goal | undefined {
-    const l = lifeOf(n), inTime = (o: Goal) => isOut(l, hourOf(g) + hoursTo(n, o))
-    const goal = (l.goes.includes('seek') && freePost(g) >= 0 ? ERRANDS.seek(g, n) : undefined) ?? ERRANDS.stand(g, n) ?? ERRANDS[l.goes[n.outings++ % l.goes.length]](g, n) ?? ERRANDS.garden(g, n)
+    const l = lifeOf(n), hour = hourOf(g), until = l.out.find(([from, to]) => hour >= from && hour < to)?.[1] ?? hour, inTime = (o: Goal) => hour + hoursTo(n, o) < until
+    const goal = (l.goes.includes('seek') && sides(g).some(c => freePost(c) >= 0) ? ERRANDS.seek(g, n) : undefined) ?? ERRANDS.stand(g, n) ?? ERRANDS[l.goes[n.outings++ % l.goes.length]](g, n) ?? ERRANDS.garden(g, n)
     // they have gone to buy something first
     if (n.doing !== 'strolls') return
     if (goal && (goal.what === 'stand' || goal.post !== undefined || inTime(goal))) return goal
@@ -1094,10 +1177,10 @@ function closed(g: Game, n: Npc): boolean {
 }
 /** A place on the stand with what they want, that nobody stands before */
 function unclaimed(g: Game, n: Npc): number {
-    const w = wishOf(n)
+    const w = wishOf(n, g.side)
     if (!w || !isOpen(g)) return -1
-    const at = placeFor(w.what)
-    return g.places[at].findIndex((o, i) => o && isA(o, w.what) && !g.npcs.some(p => p.spot === i && placeFor(wishOf(p)!.what) === at))
+    const place = placeFor(w.what)
+    return g.places[place].findIndex((o, i) => o && isA(o, w.what) && !g.npcs.some(p => p.shop === g.side && p.spot === i && placeFor(wishOf(p)!.what) === place))
 }
 
 /** A tick of what somebody is doing. All of them but the walk begin when they have arrived */
@@ -1136,7 +1219,7 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
                 n.shopped = true
                 return
             }
-            n.seen = false
+            for (const t of n.ties) t.seen = false
             n.goal = undefined
             return next(n, 'strolls')
         }
@@ -1161,25 +1244,27 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         }
     },
     strolls(g, n) {
-        const out = isOut(lifeOf(n), hourOf(g)), s = g.stand
-        if (!craftOf(n)) {
+        const out = isOut(lifeOf(n), hourOf(g)), all = sides(g)
+        if (!craftOf(n)) for (const c of all) {
             // a job post, and nobody else on the way to it
-            const post = hired(g).length >= WORKERS.most ? -1 : g.places.posts.findIndex((o, i) => o && far(POSTS[i], n) < SIGHT && !g.npcs.some(p => p.doing === 'reads' && p.post === i))
+            const post = hired(c).length >= WORKERS.most ? -1 : c.places.posts.findIndex((o, i) => o && far(baseOf(c).posts[i], n) < SIGHT && !thoseWho(c, 'reads').some(p => p.post === i))
             if (post >= 0) {
                 n.post = post
+                n.shop = c.side
                 n.path = []
                 n.goal = undefined
                 return next(n, 'reads')
             }
         }
-        const spot = !wishOf(n) || n.seen || n.poor === dayOf(g) || !s || Math.sqrt((s.x - n.x) ** 2 + (s.y - n.y) ** 2) > SIGHT ? -1 : unclaimed(g, n)
-        if (spot >= 0) {
+        const spots = all.map(c => !c.stand || far(c.stand, n) > SIGHT * teamHas(c, 'sees') || !wishOf(n, c.side) || tieOf(c, n).seen || tieOf(c, n).poor === dayOf(g) ? -1 : unclaimed(c, n)), side = spots.findIndex(i => i >= 0)
+        if (side >= 0) {
             // what is that there?
-            n.spot = spot
+            n.shop = side
+            n.spot = spots[side]
             n.path = []
             n.goal = undefined
             next(n, 'comes')
-        } else if (!out && (n.goal?.what === 'roam' || n.goal?.what === 'seek' && (n.goal.post === undefined || !g.places.posts[n.goal.post]))) {
+        } else if (!out && (n.goal?.what === 'roam' || n.goal?.what === 'seek' && (n.goal.post === undefined || !all[n.goal.shop!].places.posts[n.goal.post]))) {
             // time to go home. Who has set out for a garden or a neighbour still gets there, and stays a while
             n.path = []
             n.goal = undefined
@@ -1195,10 +1280,9 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
             // what they have bought for it is used up now
             if (n.holds) usesUp(g, n)
             // once a day is enough, also when it was closed
-            if (n.goal.what === 'stand') n.seen = true
+            if (n.goal.what === 'stand') n.ties[n.goal.shop!].seen = true
             // who sees at a neighbour's what they want knows of it from then on
-            const w = wishOf(n)
-            if (w && n.goal.who !== undefined && owns(g.npcs[n.goal.who], w.what)) n.visits = Math.max(1, n.visits)
+            if (n.goal.who !== undefined) for (const c of all) if (wishOf(n, c.side) && owns(g.npcs[n.goal.who], wishOf(n, c.side)!.what)) knows(c, n)
             n.goal = undefined
         }
     },
@@ -1212,8 +1296,8 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
     // a first look, then what they want to know. Who knows it all already has only been saving up
     looks(g, n) {
         if (closed(g, n) || !waited(n, TIME.look)) return
-        n.visits++
-        n.seen = true
+        tieOf(g, n).visits++
+        tieOf(g, n).seen = true
         n.heard = undefined
         if (!isConvinced(n)) ask(g, n)
         else next(n, canPay(n) ? 'pays' : 'thinks')
@@ -1235,6 +1319,8 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         if (!waited(n, TIME.decide)) return
         const {what} = wishOf(n)!, cash = priceOf(what)
         pay(n, g.you, cash)
+        g.earned += cash
+        g.deals++
         g.sold = {what: g.places[placeFor(what)][n.spot]!, cash}
         next(n, 'fetches')
         g.events.push('sold')
@@ -1263,7 +1349,8 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
     reads(g, n) {
         const i = n.post!
         if (!g.places.posts[i]) return next(n, 'strolls')
-        if (!isAt(g, n, {x: POSTS[i].x, y: POSTS[i].y + 900})) return
+        const {x, y} = baseOf(g).posts[i]
+        if (!isAt(g, n, {x, y: y + 900})) return
         face(n, n.x, n.y - 1)
         if (!waited(n, TIME.look)) return
         g.places.posts[i] = undefined
@@ -1301,9 +1388,12 @@ function goesHome(g: Game, n: Npc) {
             }
         }
         // they know where you are now
-        n.visits = 1
+        tieOf(g, n).visits = 1
         // everybody in the building hears of it, and comes to see it when they have the cash
-        for (const i of NEIGHBOURS[n.id]) if (n.holds && wishOf(g.npcs[i]) && isA(n.holds.what, wishOf(g.npcs[i])!.what)) g.npcs[i].visits = Math.max(1, g.npcs[i].visits)
+        for (const i of NEIGHBOURS[n.id]) {
+            const w = wishOf(g.npcs[i], g.side)
+            if (n.holds && w && isA(n.holds.what, w.what)) knows(g, g.npcs[i])
+        }
         n.heard = undefined
     }
     pocket(n)
@@ -1321,25 +1411,35 @@ function npcState(g: Game, n: Npc): State {
     return sits || n.doing === 'home' && (n.tired || isResting(lifeOf(n), hourOf(g))) ? 'resting' : 'awake'
 }
 
-/** One tick (1/20 s) */
-export function step(g: Game, orders: Order[] = []): Game {
+/** What people do at a stand or a job post: that is a matter of the company it belongs to */
+const DEALS: Doing[] = ['comes', 'looks', 'asks', 'thinks', 'pays', 'fetches', 'brings', 'reads']
+/** The first half of a tick of a company: who runs it */
+function leads(g: Game, orders: Order[]) {
     const u = g.you
-    g.events = []
-    g.sales = []
-    if (g.over) return g
-    g.tick++
     for (const o of orders) obey(g, u, o)
     if (orders.length) choose(g, u)
     age(g, u, stateOf(u))
-    for (const n of g.npcs) if (n.doing !== 'works') age(g, n, npcState(g, n))
     acts(g, u)
     addNew(g, u)
     follow(g, u)
     choose(g, u)
+}
+/** Whoever works for a company tells the people they meet, and those at home where they walk past, of the stand */
+function tells(g: Game) {
+    const all = team(g).filter(u => !u.asleep && !(u as Worker).away)
+    let homes = 0
     for (const n of g.npcs) {
-        if (n.path.length && n.doing !== 'strolls') walk(n, n.doing === 'comes' ? SPEED.comes : SPEED.walk)
-        else DOES[n.doing](g, n)
+        if (tieOf(g, n).visits || n.doing === 'works' || n.doing === 'sleeps' || !wishOf(n, g.side)) continue
+        const home = n.doing === 'home' || n.doing === 'eats', p = home ? HOMES[n.id].house : n
+        if (!all.some(u => far(p, u) < (home ? 2 * TALK : TALK))) continue
+        knows(g, n)
+        if (home) homes++
     }
+    if (homes) g.events.push('told')
+}
+/** The second half: what comes in, what people hear of it, and those who work there */
+function goesOn(g: Game) {
+    const u = g.you
     // who is online pays for it every morning
     if (hourOf(g) === ONLINE.at) {
         let bill = 0
@@ -1349,28 +1449,60 @@ export function step(g: Game, orders: Order[] = []): Game {
         }
         if (bill) {
             g.bill = bill
+            g.earned += bill
             g.events.push('bill')
         }
     }
-    if (!g.won && g.age > 1 && g.tick % TICKS === 0 && online(g) >= ONLINE.wins) {
-        g.won = true
-        g.events.push('won')
-    }
     // they hear of the new age, but not in the middle of buying something
     const news = heard(g)
-    for (const n of g.npcs) if (n.age < news && n.spot < 0 && n.doing !== 'brings' && n.doing !== 'fetches') {
-        n.age = news
+    for (const n of g.npcs) if (tieOf(g, n).age < news && !(n.shop === g.side && (n.spot >= 0 || DEALS.includes(n.doing)))) {
+        tieOf(g, n).age = news
         n.convinced = 0
     }
     for (const w of [...g.workers]) toils(g, w)
     if (VIEW.on && g.tick % 5 === 0) for (const p of eyes(g)) lookAround(g, p)
+    if (g.tick % TICKS === 0 && isBuilt(g)) tells(g)
     // who does not come back lives as before
     for (const w of g.workers.filter(o => o.away && o.quits)) isFree(g, w)
     g.workers = g.workers.filter(w => !(w.away && w.quits))
-    // nothing left in you, and nothing left to eat
+    // nothing left in them, and nothing left to eat
     if (fedOf(u) <= 0 && !owns(u, 'food')) {
         g.over = true
         g.events.push('over')
+        // it is closed now, and all who worked there are free
+        for (const w of g.workers) w.quits = true
+    }
+}
+/** One tick (1/20 s). Your orders, and those of each other company */
+export function step(g: Game, ...orders: Order[][]): Game {
+    const all = sides(g)
+    for (const c of all) c.events = []
+    g.sales = []
+    // it goes on without another company, but not without you
+    if (g.over) return g
+    g.tick++
+    for (const n of g.npcs) if (n.doing !== 'works') age(g, n, npcState(g, n))
+    all.forEach((c, i) => {
+        if (!c.over) leads(c, orders[i] ?? [])
+    })
+    for (const n of g.npcs) {
+        const c = DEALS.includes(n.doing) ? all[n.shop] : g
+        if (n.path.length && n.doing !== 'strolls') walk(n, n.doing === 'comes' ? SPEED.comes : SPEED.walk)
+        else DOES[n.doing](c, n)
+    }
+    for (const c of all) {
+        if (!c.over) goesOn(c)
+        else if (c.workers.length) {
+            for (const w of c.workers) isFree(c, w)
+            c.workers = []
+        }
+    }
+    if (clock(g) % DAY === 0) g.log.push(all.map(c => [c.earned, online(c)]))
+    // the first with enough people online has won
+    if (g.tick % TICKS === 0 && !all.some(c => c.won)) for (const c of all) if (c.age > 1 && online(c) >= ONLINE.wins) {
+        c.won = true
+        c.events.push('won')
+        break
     }
     return g
 }
