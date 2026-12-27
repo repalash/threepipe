@@ -116,6 +116,7 @@ export class Buildings {
     private _ghostOf = ''
     private _plate = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new UnlitMaterial({color: '#4ade80', transparent: true, opacity: 0.4, depthWrite: false}) as any)
     private _busy = false
+    private _was = new Map<number, [string, Model]>()
     /** something is there to be drawn that was not */
     changed: () => void = () => { /* the page's */ }
 
@@ -151,8 +152,9 @@ export class Buildings {
         const eye = v.setFromMatrixPosition(camera.matrixWorld).clone(), want = new Map<string, {parts: Part[], at: Matrix4[]}>()
         for (const h of houses) {
             if (!h.looks) continue
-            const {key, make} = this._look(h), y = this._height(h.x, h.z), model = this._model(key, make), step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
+            const look = this._look(h), y = this._height(h.x, h.z), now = this._model(look.key, look.make), /* (until its new look is made it keeps the one it had) */ [key, model] = now ? [look.key, now] : this._was.get(h.id) ?? [look.key, null], step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
             const how = this._paper(h.item) ? 'paper' : Math.hypot(eye.x - h.x, eye.y - y, eye.z - h.z) > FAR ? 'far' : 'near', k = model ? `${key} ${step} ${how}` : 'lot'
+            if (model) this._was.set(h.id, [key, model])
             let w = want.get(k)
             if (!w) want.set(k, w = {parts: model ? stage(model, step, how) : [{geometry: BOX, material: this._plate.material as unknown as Material}], at: []})
             w.at.push(model ? place : new Matrix4().makeScale(h.wide, 0.1, h.deep).setPosition(h.x, y + 0.05, h.z))
@@ -195,5 +197,5 @@ export class Buildings {
         for (const c of this._ghost.children) if (c !== this._plate) { c.rotation.y = -rot * Math.PI / 2; c.position.y = 0.02 }
     }
     /** they are made anew (numbers of an item changed) */
-    forget() { for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._ghostOf = '' }
+    forget() { for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._was.clear(); this._ghostOf = '' }
 }

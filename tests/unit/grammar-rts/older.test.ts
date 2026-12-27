@@ -14,7 +14,7 @@ const t = fresh(), plans = Object.keys(GRAMMAR_OF).filter(p => p !== 'town-hall'
 
 describe('the older game in the table', () => {
     test('each of its buildings, units, technologies, ages and peoples has an item', () => {
-        const older = [...t.items.values()].filter(i => i.from === 'older' || i.from === 'later'), of = (k: string) => older.filter(i => i.kind === k).length
+        const older = [...t.items.values()].filter(i => i.from === 'older' || i.from === 'later'), of = (k: string) => [...t.items.values()].filter(i => i.kind === k).length
         expect(new Set(Object.values(GRAMMAR_OF))).toEqual(new Set(Object.values(NUMBERS.BUILDINGS).map(b => b.grammar.replace('rts-', ''))))
         expect(plans.every(p => t.get(p).of === 'town-building')).toBe(true)
         expect([of('age'), of('people'), of('technology')]).toEqual([NUMBERS.AGES.length, Object.keys(NUMBERS.FOLK).length, Object.keys(NUMBERS.TECHS).filter(k => !k.startsWith('age')).length])
@@ -37,7 +37,7 @@ describe('the older game in the table', () => {
     })
     test('what does nothing yet says from when it does', () => {
         const drawn = ['plan', 'age', 'people', 'level', 'wear', 'wealth', 'seed', 'growth', 'arms', 'shown', 'antlers']
-        for (const i of t.items.values()) if (i.from === 'older' || i.from === 'later') for (const [k, s] of Object.entries(i.settings ?? {})) expect(!!s.waits || s.in === 'game', `${i.id}.${k}`).toBe(!drawn.includes(k))
+        for (const i of t.items.values()) if (i.from === 'older' || i.from === 'later' || i.kind === 'technology') for (const [k, s] of Object.entries(i.settings ?? {})) expect(!!s.waits || s.in === 'game', `${i.id}.${k}`).toBe(!drawn.includes(k))
     })
     test('a setting of a building changes it, or is off and says why', () => {
         const wrong: string[] = []

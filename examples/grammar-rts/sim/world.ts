@@ -1246,7 +1246,7 @@ export class World {
         const t = o.target !== undefined ? this.entities.get(o.target) : undefined
         if (o.kind === 'build') return t?.kind === 'building' && t.done ? 'repairing-rule.1' : 'building-rule.2'
         if (t?.kind === 'node' && t.type === 'deer') return o.kind === 'attack' ? 'hunting-rule.1' : 'hunting-rule.2'
-        if (t?.kind === 'building' && t.type === 'farm') return u.anim === 'gather' ? 'farming-rule.2' : 'farming-rule.1'
+        if (t?.kind === 'building' && t.type === 'farm') return u.anim === 'gather' || this._onLot(u, t) ? 'farming-rule.2' : 'farming-rule.1'
         if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
         return o.why ?? (o.kind === 'gather' ? 'gathering-rule.1' : o.kind === 'drop' ? 'delivery-rule.1' : o.kind === 'move' ? 'sending-rule.1' : '')
     }
@@ -1939,6 +1939,20 @@ export class World {
                     return this._next(u)
                 }
             }
+            // (with `Life`: among the grain, and from place to place in their half of it)
+            if (this.life) {
+                const k = u.slot && u.slot[0] < t.x ? 0 : u.slot ? 1 : workers
+                if (!u.slot || this.tick >= (u.until ?? 0) && u.anim === 'gather') {
+                    u.slot = [t.x + (k % 2 ? 1 : -1) * (1 + this.rng.next() * Math.max(0, t.w * TILE / 2 - 2.4)), t.z + (this.rng.next() - 0.5) * Math.max(0, t.h * TILE - 3)]
+                    u.wantPath = true
+                    u.until = this.tick + 70 + this.rng.int(50)
+                }
+                if (Math.hypot(u.x - u.slot[0], u.z - u.slot[1]) > 0.35 && !this._walk(u, u.slot[0], u.slot[1])) return
+                u.path = null
+                if (this._onLot(u, t)) this._work(u, t, 'farm', res, Math.min(t.food, this.gatherRate(u.owner, 'farm') * DT))
+                else { u.slot = undefined; if (++u.stuckN > 4) return this._next(u) }
+                return
+            }
             const inside = u.x > t.tx * TILE + 0.6 && u.x < (t.tx + t.w) * TILE - 0.6 && u.z > t.tz * TILE + 0.6 && u.z < (t.tz + t.h) * TILE - 0.6
             if (!inside) {
                 if (!u.slot) {
@@ -1982,6 +1996,9 @@ export class World {
         if (t.type === 'tree' && t.alive) { t.alive = false; this.events.push({e: 'fell', id: t.id}) }
         this._work(u, t, t.type, res, Math.min(t.amount, this.gatherRate(u.owner, t.type) * DT))
     }
+
+    /** it stands on a building's lot */
+    private _onLot(u: Unit, b: Building) { return u.x > b.tx * TILE && u.x < (b.tx + b.w) * TILE && u.z > b.tz * TILE && u.z < (b.tz + b.h) * TILE }
 
     private _work(u: Unit, t: ResourceNode | Building, what: NodeType | 'farm', res: Res, amount: number) {
         // (no more than fits in the hands; the older game takes a little too much)

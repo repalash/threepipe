@@ -12,7 +12,7 @@ const LAND: Record<Gives, [item: string, what: What, wide: number, amount: numbe
     ore: ['ore-outcrop', 'ore', 2.6, table.number('ore-outcrop', 'ore')], deer: ['deer', 'food', 1, table.number('deer', 'food')],
 }
 function town(kind: 'vale' | 'highlands', seed: number) {
-    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), r => r !== 'advancing-rule', 256)
+    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), () => true, 256)
     const sources: Omit<Source, 'id'>[] = land.given.filter(g => Math.hypot(g.x - x, g.z - z) > 18).map((g, part) => ({item: LAND[g.kind][0], what: LAND[g.kind][1], wide: LAND[g.kind][2], left: LAND[g.kind][3], index: -1, part, kind: g.kind, x: g.x, z: g.z}))
     const house = {x0: x - 7.3, z0: z - 5.7, x1: x + 7.3, z1: z + 8.4}
     p.restart({
@@ -31,12 +31,16 @@ function play(p: Match, hard: Set<number>) {
         return false
     }
     const nearest = (what: What) => s.sources.filter(o => o.what === what && o.left > 0 && p.seen(o.x, o.z) && !hard.has(o.id)).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0]
-    if (!p.cannot('villager') && t.queue.length < 2 && folk.length < 60) p.train('villager')
+    const saving = s.next && s.next.have >= s.next.needs && folk.length > 18 + s.age * 14
+    if (!p.cannot('villager') && t.queue.length < 2 && folk.length < 60 && !saving) p.train('villager')
     if (s.room !== null && s.room - s.people.length < 5) place('house', t.x, t.z, 18)
     const fields = s.houses.filter(h => h.type === 'farm'), berries = nearest('food')
     if (fields.length < folk.length / 3.6 && folk.length > 7) place('farm', t.x, t.z, 18)
     for (const [k, what, from] of [['lumber', 'wood', 10], ['granary', 'food', 8], ['quarry', 'stone', 12]] as const) { const o = nearest(what); if (!count(k) && folk.length > from && o) place(k, o.x, o.z, 6) }
     if (!count('market') && folk.length > 24) place('market', t.x, t.z, 18)
+    if (!count('smithy') && folk.length > 20) place('smithy', t.x, t.z, 18)
+    // on to the next age first; what is left over goes into learning
+    for (const h of s.houses) for (const l of p.lessons(h.id)) if (!l.no && (l.id.startsWith('age') || s.stock.food > 500 && s.stock.wood > 250)) p.learn(h.id, l.id)
     for (const q of p.idle) {
         p.pick([q.id])
         const f = fields.find(h => h.done && h.workers < 2 && s.people.filter(o => o.at === h.id).length < 2), at = (w: What) => s.people.filter(o => o.job && o.job !== 'stay' && o.job.what === w).length
@@ -63,6 +67,8 @@ describe('a town by itself', () => {
         }
         const s = p.state, g = p.world.players[0].stats.gathered
         expect(s.people.length).toBeGreaterThan(35)
+        expect(s.age).toBeGreaterThan(0)
+        expect(Object.keys(p.world.players[0].techs).length).toBeGreaterThan(5)
         expect(s.houses.filter(h => h.type === 'farm' && h.done && h.workers > 0).length).toBeGreaterThan(5)
         for (const r of ['food', 'wood', 'stone', 'ore'] as const) expect(g[r], r).toBeGreaterThan(200)
         // fields and herds bring in more than all it needs

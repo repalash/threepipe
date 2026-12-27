@@ -1,4 +1,4 @@
-import {BUILT, type Fit, ITEM_OF, type Match, type Person, type RuleId, type What} from '../play/match.js'
+import {AGE_ITEMS, BUILT, type Fit, ITEM_OF, type Lesson, TECH_OF, type Match, type Person, type RuleId, type What} from '../play/match.js'
 import type {BuildingType, Cost} from '../sim/defs.js'
 import {icon} from '../ui/icons.js'
 import type {Table} from './table.js'
@@ -6,7 +6,7 @@ import type {Table} from './table.js'
 // The interface of the game: panels over its picture, each an item. Each shows a part of the state (play/match.ts) and asks the
 // rules for something; none knows more than that. In the game a panel is there once it is out of scratch.
 
-export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'building-panel', 'trading-panel', 'message-panel', 'menu-panel'] as const
+export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'building-panel', 'research-panel', 'trading-panel', 'message-panel', 'menu-panel'] as const
 export type PanelId = typeof PANELS[number]
 /** what a panel needs beside the state */
 export interface Around {
@@ -101,11 +101,11 @@ export class Interface {
         const table = this._table, s = this._play.state, picked = this._play.chosen, room = s.room, q = s.town?.queue ?? [], placing = this._around.placing(), house = s.houses.find(h => h.id === s.pickedHouse), idle = this._play.idle, kinds = this._play.kinds
         this._map()
         // (only when what they say has changed: a button must not be swapped under a finger)
-        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying]), s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], idle.length, this._sure, kinds.map(k => this._play.cannotBuild(k)), s.prices])
+        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying]), s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], house && this._play.lessons(house.id).map(l => [l.id, l.no, l.going && Math.round(l.going * 50)]), s.age, idle.length, this._sure, kinds.map(k => this._play.cannotBuild(k)), s.prices])
         if (now === this._drawn) return
         this._drawn = now
         const put = (id: PanelId, ...of: (Node | string)[]) => this._of.get(id)!.replaceChildren(...of)
-        put('stock-panel', ...(['food', 'wood', 'stone', 'ore'] as What[]).map(w => { const e = make('span', 'g-stock', sign(w), make('b', '', String(s.stock[w]))); e.title = NAMES[w]; return e }), make('span', 'g-stock', sign('pop'), make('b', '', room === null ? String(s.people.length) : `${s.people.length} / ${room}`)))
+        put('stock-panel', ...(['food', 'wood', 'stone', 'ore'] as What[]).map(w => { const e = make('span', 'g-stock', sign(w), make('b', '', String(s.stock[w]))); e.title = NAMES[w]; return e }), make('span', 'g-stock', sign('pop'), make('b', '', room === null ? String(s.people.length) : `${s.people.length} / ${room}`)), ...this._around.on('advancing-rule') ? [make('span', 'g-stock g-age', sign('age'), make('b', '', table.get(AGE_ITEMS[s.age]).name))] : [])
         const what: (Node | string)[] = []
         if (placing) what.push(make('div', 'g-who', sign(placing.type), make('div', '', make('b', '', high(this._play.nameOf(placing.type))), make('small', '', placing.fit.no ?? `${price(this._play.costOf(placing.type))}. Say where it should stand.`))))
         else if (s.townPicked) what.push(make('div', 'g-who', sign('hall'), make('div', '', make('b', '', 'Town centre'), make('small', '', q.length ? `Training: ${q[0].kind}, ${Math.ceil(q[0].left)} s${q.length > 1 ? `, ${q.length - 1} more waiting` : ''}` : 'Nobody in training'))))
@@ -123,6 +123,15 @@ export class Interface {
         const list = this._alone ? kinds.length ? kinds : BUILT : kinds
         put('building-panel', ...list.map(k => { const no = this._alone ? null : this._play.cannotBuild(k), b = button(k, high(this._play.nameOf(k)), null, after(() => { if (this._alone) return; this._shop = false; this._around.place(k) })); b.append(make('small', '', no ?? price(this._play.costOf(k)))); b.title = table.get(ITEM_OF[k]).says; b.disabled = !!no; return b }))
         this._of.get('building-panel')!.classList.toggle('empty', !this._alone && (!this._shop || !!placing || !shop.length))
+        const lessons: Lesson[] = this._alone ? (['fellingaxes', 'handcarts', 'ironpicks', 'heavyplough'] as const).map(id => ({id, item: TECH_OF[id], cost: this._play.world.numbers.TECHS[id].cost, no: null, going: null})) : house ? this._play.lessons(house.id) : []
+        put('research-panel', ...lessons.map(l => {
+            const i = table.get(l.item), up = l.id.startsWith('age'), b = button(l.going !== null ? 'cancel' : up ? 'age' : 'tech', up ? `On to the ${i.name.toLowerCase()}` : i.name.replace(/ technology$/, ''), null, after(() => { if (this._alone || !house) return; if (l.going !== null) this._play.forget(l.id); else this._play.learn(house.id, l.id) }))
+            b.append(make('small', '', l.going !== null ? `${Math.round(l.going * 100)}%: take it back` : l.no ?? price(l.cost)))
+            b.title = i.says
+            b.disabled = l.going === null && !!l.no
+            return b
+        }))
+        this._of.get('research-panel')!.classList.toggle('empty', !lessons.length || !!placing)
         const market = this._alone || house?.type === 'market' && house.done
         put('trading-panel', ...(['food', 'wood', 'stone'] as const).flatMap(r => [button('buy', `Buy 100 ${r}`, !this._alone && s.stock.ore < s.prices[r].buy ? `${s.prices[r].buy} ore needed` : null, after(() => this._play.trade(r, true))), button('sell', `Sell 100 ${r}`, !this._alone && s.stock[r] < 100 ? `Not enough ${r}` : null, after(() => this._play.trade(r, false)))].map((b, i) => { if (!b.disabled) b.append(make('small', '', `${i ? 'for' : 'costs'} ${i ? s.prices[r].sell : s.prices[r].buy} ore`)); return b })))
         this._of.get('trading-panel')!.classList.toggle('empty', !market)

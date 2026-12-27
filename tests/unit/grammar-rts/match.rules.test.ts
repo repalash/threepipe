@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 import {describe, expect, test} from 'vitest'
-import {BUILT, ITEM_OF, Match, type RuleId, type Source, type Standing} from '../../../examples/grammar-rts/play/match.js'
+import {AGE_ITEMS, BUILT, ITEM_OF, Match, TECH_OF, type RuleId, type Source, type Standing} from '../../../examples/grammar-rts/play/match.js'
 
 const NUM: Record<string, number> = {
     'villager.speed': 2, 'scout.speed': 3.4, 'villager.sight': 14, 'scout.sight': 24, 'sight-rule.town': 26, 'wandering-rule.stands': 2, 'wandering-rule.strolls': 0.5, 'wandering-rule.wide': 8, 'patrol-rule.rests': 0.3, 'sending-rule.apart': 1, 'sending-rule.stay': 20,
@@ -11,7 +11,7 @@ const NUM: Record<string, number> = {
 }
 // (the buildings as the table has them)
 const ITEMS = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
-for (const id of new Set(Object.values(ITEM_OF))) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
+for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
 const num = (a: string, b: string) => { const v = NUM[a + '.' + b]; if (v === undefined) throw new Error(`no number ${a}.${b}`); return v }
 const tree = (x: number, z: number, left = 12): Omit<Source, 'id'> => ({item: 'small-tree', index: 0, part: 0, x, z, what: 'wood', kind: 'tree', left, wide: 1})
 const HOUSE = {x0: -5, z0: 6, x1: 5, z1: 14}
@@ -262,6 +262,67 @@ describe('the rules of the new game', () => {
         p.trade('food', true)
         expect([p.state.stock.food, p.state.stock.ore]).toEqual([300, 300 - buy])
         expect(p.state.prices.food.buy).toBeGreaterThan(buy)
+    })
+    test('from age to age: two kinds of buildings, paid, waited for; then what comes with it, and the town changes from its centre outwards', () => {
+        const p = game(['wandering-rule'], 3)
+        Object.assign(p.world.players[0].res, {food: 1000, wood: 1000})
+        const hall = p.state.houses[0].id, on = () => p.lessons(hall).find(l => l.id === 'age1')!
+        expect(p.state.next).toEqual({id: 'age1', item: 'tile-age', needs: 2, have: 0, missing: ['granary', 'sawmill', 'quarry']})
+        expect(on().no).toBe('Needs 2 of: granary, sawmill, quarry')
+        p.pick([1, 2, 3])
+        p.build('granary', -14, 2)
+        run(p, 40)
+        p.pick([1, 2, 3])
+        p.build('lumber', 14, 26)
+        run(p, 50)
+        expect(on().no).toBe(null)
+        const food = p.state.stock.food
+        p.learn(hall, 'age1')
+        expect(p.state.stock.food).toBe(food - NUM['tile-age.food'])
+        run(p, 10)
+        expect(on().going).toBeGreaterThan(0.1)
+        expect(p.cannotBuild('market')).toBe('It comes with the tile age')
+        p.forget('age1')
+        expect(p.state.stock.food).toBe(food)
+        p.learn(hall, 'age1')
+        run(p, NUM['tile-age.time'] + 0.4)
+        expect([p.state.age, p.state.said]).toEqual([1, 'The tile age has begun.'])
+        const looks = () => p.state.houses.filter(h => h.looks).map(h => h.looks!.Age)
+        expect(looks()).toEqual([0, 0])
+        run(p, 2.4)
+        expect(looks()).toEqual([1, 0])
+        run(p, 2)
+        expect(looks()).toEqual([1, 1])
+        expect(p.cannotBuild('market')).toBe(null)
+        expect(p.state.next!.id).toBe('age2')
+    })
+    test('learning: at its building, paid, one after another; learned, it counts; not without the rule, nor in scratch', () => {
+        const p = game(['wandering-rule'], 3)
+        Object.assign(p.world.players[0].res, {food: 1000, wood: 1000})
+        p.pick([1, 2, 3])
+        p.build('lumber', -14, 2)
+        run(p, 40)
+        const id = p.state.houses.at(-1)!.id, by = p.world.gatherRate(0, 'tree')
+        expect(p.lessons(id).map(l => [l.item, l.no])).toEqual([['felling-axe-technology', null], ['two-man-saw-technology', 'It comes with the glass age']])
+        p.learn(id, 'fellingaxes')
+        run(p, NUM['felling-axe-technology.time'] + 0.4)
+        expect(p.state.said).toBe('Learned: felling axe.')
+        expect(p.world.gatherRate(0, 'tree')).toBeCloseTo(by * 1.15, 6)
+        expect(p.lessons(id).map(l => l.id)).toEqual(['twomansaw'])
+        const q = game(['wandering-rule', 'research-rule', 'advancing-rule'])
+        expect([q.lessons(q.state.houses[0].id), q.state.next]).toEqual([[], null])
+    })
+    test('farmers go about among the grain', () => {
+        const p = game(['wandering-rule'], 2), at: [number, number][] = []
+        p.world.players[0].res.wood = 300
+        p.pick([1, 2])
+        p.build('farm', -16, 0)
+        run(p, 20)
+        const f = p.state.houses.at(-1)!
+        run(p, 60, () => { for (const q of p.state.people) if (q.doing === 'gather') at.push([q.x - f.x, q.z - f.z]) })
+        expect(at.length).toBeGreaterThan(300)
+        for (const [x, z] of at) expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThan(f.wide / 2)
+        expect(new Set(at.map(([x, z]) => Math.round(x / 2) + ',' + Math.round(z / 2))).size).toBeGreaterThan(5)
     })
     test('who has nothing to do is known', () => {
         const p = game()
