@@ -16,7 +16,7 @@ describe('the table', () => {
         expect(t.level('gablecrown')).toBeGreaterThan(t.level('world'))
         expect(t.usedIn('grass-blades').map(i => i.id)).toContain('field')
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['cottage-with-garden', 'gablecrown', 'grass-tuft', 'paved-lane', 'pond', 'stream'])
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['cottage-plot', 'flower-pot', 'gablecrown', 'garden-fence', 'garden-path', 'grass-tuft', 'paved-lane', 'pond', 'stream', 'tall-bush', 'washing-line'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
@@ -47,16 +47,16 @@ describe('the table', () => {
         expect(t.above('gablecrown').size).toBe(0)
     })
     test('only Palash moves an item on: so far the materials with a full set of photos, and the field with all it is made of', () => {
-        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['grass-soil', 'bare-soil', 'sand-soil', 'grass-colour', 'sand-grain-colour', 'house-timber', 'house-plaster', 'house-thatch', 'house-stone', 'house-brick', 'house-iron', 'door-paint', 'window-glass', 'tree-bark', 'leaf-colour', 'garden-soil', 'bench-paint', 'cloth-fabric', 'skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric', 'water', 'grass-blade-shape', 'sand-grain-shape', 'smooth-edge', 'bank-edge', 'step-edge', 'soil-border', 'leaf-shape', 'villager-body-shape', 'villager-hat-shape', 'villager-gear-shape', 'villager-tool-shape', 'villager-load-shape', 'scout-body-shape', 'horse-shape', 'leaf-sprig', 'grass-blades', 'sand-grains', 'round-bush', 'small-tree', 'stand-movement', 'walk-movement', 'carry-movement', 'work-movement', 'fall-movement', 'horse-movement', 'sun-light', 'sky-light', 'ground-cell', 'ground', 'map-shape', 'field', 'camera-view', 'world', 'villager', 'scout'].map(i => i + ' not-ready'))
+        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['grass-soil', 'bare-soil', 'sand-soil', 'grass-colour', 'sand-grain-colour', 'house-timber', 'house-plaster', 'house-thatch', 'house-stone', 'house-brick', 'house-iron', 'door-paint', 'window-glass', 'tree-bark', 'leaf-colour', 'garden-soil', 'bench-paint', 'cloth-fabric', 'skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric', 'water', 'grass-blade-shape', 'sand-grain-shape', 'smooth-edge', 'bank-edge', 'step-edge', 'soil-border', 'leaf-shape', 'person-body-shape', 'person-hat-shape', 'person-gear-shape', 'villager-tool-shape', 'villager-load-shape', 'scout-body-shape', 'horse-shape', 'leaf-sprig', 'grass-blades', 'sand-grains', 'stand-movement', 'walk-movement', 'carry-movement', 'work-movement', 'fall-movement', 'horse-movement', 'sun-light', 'sky-light', 'ground-cell', 'ground', 'map-shape', 'field', 'camera-view', 'world'].map(i => i + ' not-ready'))
         expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {
         // (the kit's houses are built by the table's numbers, of the kit's own materials)
-        for (const i of data.items) if (i.from === 'table' && !['gablecrown', 'cottage', 'town-centre'].includes(i.id)) for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
+        for (const i of data.items) if (i.from === 'table' && !i.of && i.kind !== 'general' && i.id !== 'gablecrown') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
-        const elsewhere = [...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
+        const elsewhere = ['person', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
         for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
             const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
             for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])
@@ -81,6 +81,19 @@ describe('the table', () => {
     test('each thing has a place in the game for when it leaves scratch', () => {
         for (const id of [...Object.keys(PLACES), ...THERE, ...NOWHERE]) expect(t.items.has(id), id).toBe(true)
         for (const i of data.items) if (['thing', 'place', 'light'].includes(i.kind)) expect(!!PLACES[i.id] || THERE.has(i.id) || NOWHERE.includes(i.id), i.id).toBe(true)
+    })
+    test('a variant is of a general thing: that one is a part of it, and its numbers are in range', () => {
+        const general = data.items.filter(i => i.kind === 'general')
+        expect(general.length).toBeGreaterThan(7)
+        for (const g of general) expect(t.variants(g.id).length, g.id).toBeGreaterThan(0)
+        for (const i of data.items) if (i.of) {
+            expect(t.get(i.of).kind, i.id).toBe('general')
+            expect(i.made!.map(m => m.item), i.id).toContain(i.of)
+            if (i.set) expect(Object.keys(t.get(i.id).settings!), i.id).toEqual(expect.arrayContaining(Object.keys(t.get(i.of).settings!)))
+        }
+        expect(t.number('cottage', 'width')).toBe(7.2)
+        expect(t.number('timber-building', 'width')).toBe(10)
+        expect(() => new Table({items: [base('g', {settings: {a: {value: 1, min: 0, max: 2, step: 1, label: 'A'}}}), base('v', {of: 'g', set: {b: 1}})]})).toThrow(/sets b/)
     })
     test('a wrong table says what is wrong', () => {
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]})]})).toThrow(/a is made of b/)

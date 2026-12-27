@@ -335,10 +335,10 @@ export class Alone {
         case 'bare-soil': return this._swatch(this._earth())
         case 'sand-soil': return this._swatch(this._meet(new Shares([1, 1, 1, 1], 2, 2)))
         // ── the people: `tick` moves them, from the page's own clock
-        case 'villager-body-shape': return piece(villager(t, 1, t.choice(i.id, 'shown') === 'woman'), 0)
+        case 'person-body-shape': return piece(villager(t, 1, t.choice(i.id, 'shown') === 'woman'), 0)
         case 'scout-body-shape': return piece(scout(t, 0), 0)
-        case 'villager-hat-shape': { const k = t.choice(i.id, 'shown'); return piece(villager(t, 1, k === 'bonnet'), HATS[k]) }
-        case 'villager-gear-shape': { const k = t.choice(i.id, 'shown'); return piece(villager(t, 1, k === 'apron'), GEAR[k]) }
+        case 'person-hat-shape': { const k = t.choice(i.id, 'shown'); return piece(villager(t, 1, k === 'bonnet'), HATS[k]) }
+        case 'person-gear-shape': { const k = t.choice(i.id, 'shown'); return piece(villager(t, 1, k === 'apron'), GEAR[k]) }
         case 'villager-tool-shape': return piece(villager(t, 1, false), TOOLS[t.choice(i.id, 'shown')])
         case 'villager-load-shape': return piece(villager(t, 1, false), LOADS[t.choice(i.id, 'shown')])
         case 'skin-colour': case 'hair-colour': return this._moving(2.6, 1.8, (p, now) => { for (let k = 0; k < 5; k++) { const v = villager(t, 1, false), of = new Color(t.colour(i.id, ['first', 'second', 'third', 'fourth', 'fifth'][k])); if (i.id === 'skin-colour') v.skin = of; else v.hair = of; v.mask = i.id === 'hair-colour' ? bit(GEAR.beard) : 0; p.person(v, (2 - k) * 1.1, 0, 0, Math.PI, 'idle', now + k * 2) } })
@@ -348,21 +348,29 @@ export class Alone {
             v.mask = bit(work ? TOOLS[work[1]] : i.id === 'carry-movement' ? LOADS.wood : 0)
             return this._moving(0.9, 2, (p, now) => { const at = now * t.number(i.id, 'pace'); p.person(v, clip === 'die' ? -0.8 : 0, 0, 0, Math.PI + 0.5, clip, clip === 'die' ? at % 3.2 : at) })
         }
+        case 'person': {
+            const man = villager(t, 1, false), woman = villager(t, 2, true), size = t.number('person-body-shape', 'height')
+            man.mask = bit(HATS.felt) | bit(GEAR.beard) | bit(GEAR.satchel)
+            woman.mask = bit(HATS.bonnet) | bit(GEAR.apron)
+            const tag = (id: string, x: number, y: number, z = 0) => this.tags.push({id, at: new Vector3(x, y * size, z), side: x > 0 ? -1 : 1})
+            tag('person-hat-shape', 0.75, 1.68); tag('hair-colour', 0.75, 1.45, -0.12); tag('coat-fabric', 0.8, 1.15, -0.15); tag('trouser-fabric', 0.8, 0.6, -0.1); tag('stand-movement', 0.75, 0.1)
+            tag('skin-colour', -0.75, 1.5, -0.12); tag('person-body-shape', -0.6, 1.2); tag('person-gear-shape', -0.75, 0.75, -0.2); tag('walk-movement', -0.75, 0.08)
+            return this._moving(1.3, 1.9 * size, (p, now) => { p.person(man, 0.75, 0, 0, Math.PI, 'idle', now * t.number('stand-movement', 'pace'), size); p.person(woman, -0.75, 0, 0, Math.PI, 'walk', now * 1.4 * t.number('walk-movement', 'pace'), size) })
+        }
         case 'villager': {
-            const man = villager(t, 1, false), woman = villager(t, 2, true), size = t.number('villager-body-shape', 'height')
+            const man = villager(t, 1, false), woman = villager(t, 2, true), size = t.number('person-body-shape', 'height')
             man.mask = bit(HATS.felt) | bit(GEAR.beard) | bit(LOADS.wood)
             woman.mask = bit(HATS.bonnet) | bit(GEAR.apron) | bit(TOOLS.hoe)
             const steps = () => t.number('villager', 'speed') / 1.264 / size
             const tag = (id: string, x: number, y: number, z = 0) => this.tags.push({id, at: new Vector3(x, y * size, z), side: x > 0 ? -1 : 1})
-            tag('villager-hat-shape', 0.75, 1.72); tag('villager-load-shape', 1, 1.5); tag('hair-colour', 0.75, 1.42, -0.12); tag('coat-fabric', 0.8, 1.15, -0.15); tag('trouser-fabric', 0.8, 0.6, -0.1); tag('carry-movement', 0.75, 0.1)
-            tag('skin-colour', -0.75, 1.5, -0.12); tag('villager-gear-shape', -0.75, 0.75, -0.2); tag('villager-tool-shape', -0.98, 1.3, -0.1); tag('walk-movement', -0.75, 0.05); tag('villager-body-shape', -0.6, 1.2)
+            tag('person', 0.75, 1.2, -0.15); tag('villager-load-shape', 1, 1.5); tag('carry-movement', 0.75, 0.1); tag('villager-tool-shape', -0.98, 1.3, -0.1); tag('work-movement', -0.8, 0.7, -0.2)
             return this._moving(1.3, 1.9 * size, (p, now) => { p.person(man, 0.75, 0, 0, Math.PI, 'carry', now * steps() * t.number('carry-movement', 'pace'), size); p.person(woman, -0.75, 0, 0, Math.PI, 'walk', now * steps() * t.number('walk-movement', 'pace') + 0.4, size) })
         }
         case 'horse-shape': return this._moving(1.7, 2.3, (p, now) => p.horse(null, 0, 0, 0, Math.PI + 0.9, 'idle', now))
         case 'horse-movement': return this._moving(1.7, 2.6, (p, now) => p.horse(null, 0, 0, 0, Math.PI + 0.9, t.choice(i.id, 'shown'), now * t.number(i.id, 'pace')))
         case 'scout': {
             const s = scout(t, 0), ride = () => t.number('scout', 'speed')
-            this.tags.push({id: 'scout-body-shape', at: new Vector3(-0.2, 2.6, -0.15), side: -1}, {id: 'skin-colour', at: new Vector3(-0.35, 2.4, -0.3), side: 1}, {id: 'coat-fabric', at: new Vector3(0, 2, 0), side: -1}, {id: 'horse-shape', at: new Vector3(-0.9, 1.9, -0.7)}, {id: 'horse-movement', at: new Vector3(0.6, 0.2, 0.6)})
+            this.tags.push({id: 'scout-body-shape', at: new Vector3(-0.2, 2.6, -0.15), side: -1}, {id: 'person', at: new Vector3(-0.35, 2.3, -0.3), side: 1}, {id: 'horse-shape', at: new Vector3(-0.9, 1.9, -0.7)}, {id: 'horse-movement', at: new Vector3(0.6, 0.2, 0.6)})
             return this._moving(1.7, 2.9, (p, now) => p.horse(s, 0, 0, 0, Math.PI + 0.9, ride() > 3 ? 'run' : ride() > 1.6 ? 'trot' : 'walk', now * (0.5 + ride() / 6.8) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height')))
         }
         case 'sand-grains': { const l = grainLike(t); return grainMesh(scatter(l, 1), l) }

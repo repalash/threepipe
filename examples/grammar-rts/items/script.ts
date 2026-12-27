@@ -7,12 +7,14 @@ import {Notes} from '../review/notes.js'
 import {Alone, GROUND_PIECE} from './alone.js'
 import {icon} from '../ui/icons.js'
 import {Game} from './game.js'
+import {Handles} from './handles.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
+import {layoutNow, PLOT_GRAMMAR} from './plot.js'
 import {represent} from './represent.js'
 import {LOOK, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
-import {hold, preview, type Shown, spot} from './preview.js'
+import {hold, plotLike, preview, type Shown, spot} from './preview.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
 // The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
@@ -69,14 +71,14 @@ async function init() {
     const OUTDOORS = new Set(['field', 'world', 'camera-view', 'gablecrown'])
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
-    const follow = (id: string) => { if (HOUSE.includes(id) && orbit.on) { rebuild(); return } if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
+    const follow = (id: string) => { if (madeBy(id) && orbit.on) { rebuild(); return } if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
     /** a house takes the kit a moment: built again when a slider rests or is let go, the newest numbers last */
-    const HOUSE = ['cottage', 'town-centre']
+    const madeBy = (id: string) => { const i = table.items.get(id); return !!i && (i.kind === 'general' || !!i.set) }
     let building = 0
-    const rebuild = () => { clearTimeout(building); building = window.setTimeout(() => void show(true), 90) }
+    const rebuild = () => { clearTimeout(building); if (handles.plain) return; building = window.setTimeout(() => void show(true), 90) }
     const settle = () => { if (late && !orbit.on) { late = false; apply() } }
     let due = false
-    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world') }) }
+    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world').then(() => { grip(); viewer.renderManager.resetShadows(); viewer.setDirty() }) }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
     const alone = new Alone(viewer, field, table)
@@ -101,6 +103,29 @@ async function init() {
         on: rule => game.has(rule), seen: (x, z) => game.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
+    // ── grips on the thing itself: pulling one is moving its slider (handles.ts)
+    const handles: Handles = new Handles(viewer, cam, canvas, table, {
+        put: (of, key, v) => {
+            const s = table.get(of).settings![key], k = `${of}.${key}`, input = document.getElementById('s-' + k) as HTMLInputElement | null
+            if (input) { input.value = String(v); input.dispatchEvent(new Event('input', {bubbles: true})); return }
+            s.value = v as never
+            if (v === own.get(k)) delete tried[k]; else tried[k] = v
+            kept()
+        },
+        pieces: id => layoutNow(plotLike(table, id)),
+        live: () => follow(at.id),
+        done: changed => { if (!changed) return; pulled = true; clearTimeout(building); if (orbit.on) void show(true); else { late = true; settle() } },
+        frame: () => ({top: 62, bottom: canvas.clientHeight - (el('note').hidden ? 12 : 56)}),
+    }, el('stage'))
+    /** grips or names on the picture: both at once hide it */
+    let gripping = true, pulled = false
+    const grips = () => gripping && Handles.has(at) && !paperOn && !document.body.classList.contains('clean')
+    const grip = () => {
+        const can = Handles.has(at) && !paperOn && (orbit.on || inGame && !!game.one(at.id, spotted))
+        el('handles').hidden = !can
+        el('handles').setAttribute('aria-pressed', String(gripping))
+        handles.show(can && grips() ? at : null, orbit.on ? alone.object : inGame ? game.one(at.id, spotted) : null)
+    }
     /** what is on show in place of a picture: the steps of a rule, a panel by itself */
     const paper = () => {
         const box = el('paper')
@@ -163,9 +188,9 @@ async function init() {
         el('note').textContent = inGame ? where() : at.see && (on || !has) ? at.see.replace(/\{(\w+)\}/g, (_, k) => fill[k]) : noted
         el('note').hidden = on && o !== shown && !at.see || paperOn && !at.see
         // the parts named in the picture: each opens its own item; the one set is marked
-        const named = on && naming ? alone.tags : []
+        const named = on && (Handles.has(at) ? !gripping : naming) ? alone.tags : []
         el('names').hidden = !on || !alone.tags.length
-        el('names').setAttribute('aria-pressed', String(naming))
+        el('names').setAttribute('aria-pressed', String(Handles.has(at) ? !gripping : naming))
         el('lines').replaceChildren(...named.map(() => document.createElementNS('http://www.w3.org/2000/svg', 'path')))
         el('tags').replaceChildren(...named.length ? named.map(t => { const set = t.id.split('.')[1], b = make('button', '', set ? at.settings![set].label.split(':')[0] : table.get(t.id).name); b.setAttribute('aria-current', String(t.id === table.choice('ground-cell', 'edge') + '-edge')); b.onclick = () => { if (set) el('s-' + t.id).scrollIntoView({block: 'center', behavior: 'smooth'}); else go(table.get(t.id)) }; return b }) : [])
         if (on && o) {
@@ -175,7 +200,9 @@ async function init() {
             // (room for the names over it and the words under it: on a low picture they take more of it)
             const low = canvas.clientHeight < 460
             if (alone.tags.length) f.middle = f.middle.clone().setY(f.middle.y + f.reach * (low ? -0.12 : 0.1))
-            orbit.frame(f.middle, far * (alone.tags.length ? low ? 1.3 : 1.14 : 1), again ? undefined : f.turn, again ? undefined : f.tilt)
+            // (one that was pulled stays where it is under the finger)
+            if (!(pulled && again)) orbit.frame(f.middle, far * (alone.tags.length ? low ? 1.3 : 1.14 : 1), again ? undefined : f.turn, again ? undefined : f.tilt)
+            pulled = false
             orbit.apply()
             // (the shade in corners by the thing's own size: a blade of grass is ten centimetres)
             ssao.occlusionWorldRadius = Math.min(around, f.reach * 0.4)
@@ -191,6 +218,7 @@ async function init() {
         }
         values()
         represented()
+        grip()
         seen = at.id
         looked = ''
         viewer.renderManager.resetShadows()
@@ -202,6 +230,7 @@ async function init() {
         everything = all
         const n = el('note'), was = n.textContent, wait = setTimeout(() => { n.textContent = 'Putting the game together…'; n.hidden = false }, 300)
         await game.sync(all, !inGame && at.id === 'world')
+        grip()
         clearTimeout(wait)
         if (n.textContent === 'Putting the game together…' || inGame) n.textContent = inGame ? where() : was
     }
@@ -242,7 +271,7 @@ async function init() {
         const list = game.places(at.id), off = stage(at) === 'scratch', change = (f: (l: Place[]) => void) => { const l = game.places(at.id).map(p => [...p] as Place); f(l); setPlaces(l) }
         const button = (text: string, label: string, f: () => void, on = false) => { const b = make('button', '', text) as HTMLButtonElement; b.disabled = off; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(on)); b.onclick = f; return b }
         const rows = list.map(([x, z], k) => make('div', 'place' + (k === spotted && !off ? ' on' : ''), make('span', '', `${k + 1}`), make('span', '', `${x.toFixed(1)}, ${z.toFixed(1)}`),
-            button('Show', `Show number ${k + 1}`, () => { spotted = k; placing = null; toGame(); place(); spotLight(); panel() }),
+            button('Show', `Show number ${k + 1}`, () => { spotted = k; placing = null; toGame(); place(); spotLight(); grip(); panel() }),
             button(placing === k ? 'Tap…' : 'Move', `Move number ${k + 1}`, () => { spotted = k; placing = placing === k ? null : k; toGame(); spotLight(); panel() }, placing === k),
             ...at.id === 'pond' ? [] : [button('Turn', `Turn number ${k + 1} by an eighth`, () => { spotted = k; toGame(); change(l => { l[k][2] = ((l[k][2] ?? 0) + Math.PI / 4) % (Math.PI * 2) }) })],
             ...ONE.includes(at.id) ? [] : [button('✕', `Take number ${k + 1} away`, () => { placing = null; toGame(); change(l => { l.splice(k, 1) }) })]))
@@ -336,7 +365,8 @@ async function init() {
     })
     let seen = '', noted = '', fresh = false, place = () => { /* the camera to where the item is in the game */ }
     const look = (item: boolean) => { just = item; fresh = true; itself(); tell() }
-    el('names').onclick = () => { naming = !naming; itself() }
+    el('names').onclick = () => { if (Handles.has(at)) gripping = !gripping; else naming = !naming; itself() }
+    el('handles').onclick = () => { gripping = !gripping; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
     let at = table.find(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
@@ -474,9 +504,9 @@ async function init() {
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
     /** his marks: those under the id it had before too, until there are newer ones */
     const marks = (i: Item) => ({...i.was ? notes.of('item:' + i.was) : {}, ...notes.of('item:' + i.id)})
-    /** as he marked it; but never further out than its parts */
+    /** as he marked it. (What he moved out stays out when it is taken apart later: its page says which parts he has not seen) */
     const marked = (i: Item): Stage => { const s = marks(i).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
-    const stage = (i: Item): Stage => { const s = marked(i); return s !== 'scratch' && table.waitsFor(i.id, stage).length ? 'scratch' : s }
+    const stage = (i: Item): Stage => { return marked(i) }
     /** its parts in scratch, but for those that go along */
     const waits = (i: Item, along: ReadonlySet<string> = new Set()) => table.waitsFor(i.id, stage).filter(p => !along.has(p.id))
     /** items moved: up only when no part of theirs stays in scratch; what a thing gone back to scratch is in goes back with it */
@@ -501,13 +531,16 @@ async function init() {
         el('says').textContent = at.says
         for (const b of el('stages').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.stage === stage(at)))
         const w = waits(at)
-        for (const b of el('stages').children) (b as HTMLButtonElement).disabled = !!w.length && (b as HTMLElement).dataset.stage !== 'scratch'
-        el('waits').textContent = said || (w.length ? `${marked(at) === 'scratch' ? '' : 'You had moved this out; since then it has been taken apart. '}Waits for its parts to leave scratch: ${w.map(i => i.name).join(', ')}.` : '')
+        for (const b of el('stages').children) (b as HTMLButtonElement).disabled = !!w.length && !['scratch', stage(at)].includes((b as HTMLElement).dataset.stage!)
+        el('waits').textContent = said || (w.length ? marked(at) === 'scratch' ? `Waits for its parts to leave scratch: ${w.map(i => i.name).join(', ')}.` : `It is in the game, as you moved it out. New in it, not seen by you yet: ${w.map(i => i.name).join(', ')}.` : '')
         el('waits').hidden = !el('waits').textContent
         said = ''
         el('type').replaceChildren(make('span', 'tag', at.code?.type ?? 'Not made yet'), ...at.code?.object && at.code.object !== at.code.type ? [make('code', '', at.code.object)] : [])
         el('from').textContent = FROM[at.from]
         el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
+        // a general thing and its variants
+        const kinds = table.variants(at.id), of = at.of ? table.get(at.of) : null
+        el('kin').replaceChildren(...kinds.length ? [make('h2', '', 'Its variants, used in the game'), make('div', 'chips', ...kinds.map(v => chip(v))), make('p', '', at.settings ? 'Each has a name and numbers of its own. The sliders here change only this picture.' : 'Each is this, and more.')] : of ? [make('h2', '', 'A variant of'), make('div', 'chips', chip(of)), make('p', '', at.set ? `It is the general ${of.name.toLowerCase()} with the numbers below. They change this variant only.` : `It is a ${of.name.toLowerCase()}, with more.`)] : [])
         // (what has left scratch and has a place stands in the world: said on both pages)
         const standing = game.standing
         if (at.id === 'world' && standing.length) el('made').append(make('h2', '', 'Standing in it now'), make('div', 'chips', ...standing.map(([id, many]) => chip(table.get(id), many > 1 ? many : undefined))), make('p', '', 'You moved these out of scratch, so each is in the world at its place. Move one back and it is gone.'))
@@ -528,6 +561,7 @@ async function init() {
         const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
         placesOf()
         el('steps').replaceChildren(...at.steps ? [make('h2', '', 'Its steps'), steps(at)] : [])
+        el('rules').replaceChildren(...(at.of ?? at.id) === 'plot' ? [make('details', '', make('summary', '', 'Its grammar: the rules that lay it out'), make('pre', '', PLOT_GRAMMAR.trim()))] : [])
         represented()
         el('partly').replaceChildren(...parts.length ? [make('details', '', make('summary', '', `Settings of its parts (${parts.length})`), make('p', '', 'A change here changes the part everywhere it is used.'),
             ...parts.map(p => make('section', '', make('h3', '', p.name), ...Object.entries(p.settings!).map(([k, s]) => row(p.id + '.' + k, s)))))] : [])
@@ -553,7 +587,7 @@ async function init() {
     function row(key: string, s: Setting) {
         if ('options' in s) {
             // a choice: a button each
-            const set: HTMLElement = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1)); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; follow(key.split('.')[0]); settle(); kept(); for (const c of set.children) c.setAttribute('aria-pressed', String(c === b)) }; return b }))
+            const set: HTMLElement = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1).replace(/-/g, ' ')); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; follow(key.split('.')[0]); settle(); kept(); for (const c of set.children) c.setAttribute('aria-pressed', String(c === b)) }; return b }))
             set.setAttribute('role', 'group')
             set.setAttribute('aria-label', s.label)
             return make('div', 'row', make('span', '', s.label), ...s.options.length > 1 ? showing(key, s.label) : [], set)
@@ -624,7 +658,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
-    ;(window as any).__items = {viewer, table, field, alone, game, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {viewer, table, field, alone, game, handles, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

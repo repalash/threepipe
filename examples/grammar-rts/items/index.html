@@ -35,6 +35,8 @@
         #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
         #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
         #lines path { stroke: #3b4488; stroke-width: 1.5; fill: #3b4488; }
+        #handles { position: absolute; right: 92px; top: calc(12px + env(safe-area-inset-top)); min-height: 44px; font-size: 15px; }
+        #handles[hidden] { display: none; }
         #names { position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top)); min-height: 44px; font-size: 15px; }
         #names[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
         #views[hidden], #names[hidden] { display: none; }
@@ -59,6 +61,31 @@
         #represent .field span:first-child { color: #5b6080; font-family: ui-monospace, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
         #represent .field span:last-child { overflow-wrap: anywhere; }
         #represent summary { cursor: pointer; min-height: 40px; line-height: 40px; font-weight: 600; font-size: 15px; }
+        /* the grips on a thing (handles.ts), as in the Meadow house editor */
+        #grips { position: absolute; inset: 0; pointer-events: none; z-index: 2; --grip: 32px; }
+        #grips[hidden], #grips .measure[hidden] { display: none; }
+        .pads { position: absolute; inset: 0; pointer-events: none; }
+        .pads polygon { fill-opacity: .12; stroke: #fff9; stroke-width: 1; pointer-events: fill; touch-action: none; cursor: grab; }
+        .pads polygon:hover { fill-opacity: .26; }
+        .pads polygon.full { stroke: #fffdf5dc; stroke-width: 1.5; fill-opacity: .06; stroke-linejoin: round; }
+        .lit .pads polygon:not(.full) { fill-opacity: 0; stroke: none; }
+        .grip { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; background: var(--ink3); color: #fff; border: 2px solid #fffdf6; box-shadow: 0 2px 7px #12231870, 0 0 0 1px #17261926; width: var(--grip); height: var(--grip); border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: box-shadow .12s ease; outline-offset: 3px; }
+        .grip > * { pointer-events: none; }
+        .grip svg { width: 75%; height: 75%; stroke-width: 2.2; transform: rotate(var(--angle, 0rad)); }
+        .grip.land { border-radius: 9px; }
+        .grip.many { width: auto; padding: 0 8px; border-radius: 16px; font-size: 13px; }
+        .grip.many svg { width: 17px; }
+        .grip b { font-weight: 650; }
+        .grip.chip { width: calc(var(--grip) - 6px); height: calc(var(--grip) - 6px); border-radius: 7px; transform: translate(-50%, -50%) rotate(45deg); }
+        .grip i { background: var(--chip); width: 100%; height: 100%; border-radius: 4px; }
+        .grip:is(:hover, :focus-visible, .pull) { box-shadow: 0 0 0 4px #fff8, 0 2px 8px #172814aa; z-index: 2; }
+        .grip.pull { cursor: grabbing; }
+        .pulling .grip:not(.pull) { opacity: .44; }
+        #grips .measure { position: absolute; transform: translateX(-50%); color: #fffdf6; background: #11291ff5; padding: 7px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; white-space: pre; box-shadow: 0 5px 22px #132c2030; z-index: 3; }
+        @media (pointer: coarse) { #grips { --grip: 36px; } .grip::before { content: ''; position: absolute; inset: -6px; } }
+        #rules summary { cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 600; font-size: 15px; }
+        #rules pre { font: 11.5px/1.5 ui-monospace, Menlo, monospace; background: #f3f4fa; border-radius: 10px; padding: 12px; overflow-x: auto; }
+        #kin p { color: #5b6080; font-size: 14px; }
         #represent p { color: #5b6080; font-size: 14px; }
         #represent .table { overflow-x: auto; }
         #represent table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 100%; }
@@ -191,7 +218,7 @@
     </style>
 </head>
 <body>
-<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="paper" hidden></div><div id="note"></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div><button id="names" aria-pressed="true" hidden>Names</button><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="game">In the game</button></div></div>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="paper" hidden></div><div id="note"></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div><button id="handles" aria-pressed="true" hidden>Handles</button><button id="names" aria-pressed="true" hidden>Names</button><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="game">In the game</button></div></div>
 <div id="panel">
     <div class="bar"><button id="prev" aria-label="The item before">‹</button><h1 id="name"></h1><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>
@@ -201,11 +228,13 @@
     <p id="from"></p>
     <div id="inside"></div>
     <div id="values"></div>
+    <div id="kin"></div>
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>
     <div id="steps" class="steps"></div>
     <div id="represent"></div>
+    <div id="rules"></div>
     <div id="places"></div>
     <div id="partly"></div>
     <div id="code"></div>

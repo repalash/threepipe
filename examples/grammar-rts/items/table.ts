@@ -2,7 +2,7 @@
 // (materials, shapes) up to the game itself. What is `from` the table is drawn from here: the field (field/) takes its settings
 // from its items. Things that name the same item share it: a change to it shows in all of them.
 
-export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', rule: 'Rules', panel: 'Interface', game: 'The game'} as const
+export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', general: 'General things', movement: 'Movements', light: 'Light and view', thing: 'Things', place: 'Places', rule: 'Rules', panel: 'Interface', game: 'The game'} as const
 /** where an item stands; only Palash moves one: made or changed it is scratch, seen it is in the game but not ready, then final */
 export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Final'} as const
 /** what draws it for now */
@@ -35,6 +35,9 @@ export interface Item {
     /** what one sees in its picture ({…}: numbers the page fills in) */
     see?: string
     made?: {item: string, count?: number}[]
+    /** a variant: of which general thing, and its own numbers for that one's settings */
+    of?: string
+    set?: Record<string, number | string>
     settings?: Record<string, Setting>
     /** a rule's: what is done, step by step (play/play.ts does just that; {…}: a number of its settings) */
     steps?: string[]
@@ -44,13 +47,24 @@ export interface Item {
     scene?: {material?: string, thing?: string, cottage?: 'house' | 'all'}
 }
 
+/** a variant's settings: those of its general thing (their names and ranges) with its own numbers in them, and any of its own */
+export function spread(items: Item[]): Item[] {
+    return items.map(i => {
+        if (!i.of || !i.set) return i
+        const g = items.find(o => o.id === i.of)
+        if (!g?.settings) throw new Error(`items: ${i.id} is a variant of ${i.of}, which has no settings`)
+        for (const k of Object.keys(i.set)) if (!g.settings[k]) throw new Error(`items: ${i.id} sets ${k}, which ${i.of} does not have`)
+        return {...i, settings: {...Object.fromEntries(Object.entries(g.settings).map(([k, v]) => [k, {...v, value: i.set![k] ?? v.value} as Setting])), ...i.settings}}
+    })
+}
+
 export class Table {
     readonly items = new Map<string, Item>()
     private _users = new Map<string, Item[]>()
 
     constructor(data: {items: Item[]}) {
         const fail = (s: string) => { throw new Error('items: ' + s) }
-        for (const i of data.items) {
+        for (const i of spread(data.items)) {
             if (!/^[a-z][a-z0-9-]*$/.test(i.id)) fail(`${i.id} is not an id`)
             if (this.items.has(i.id)) fail(`${i.id} is there twice`)
             if (!KINDS[i.kind]) fail(`${i.id}: no kind ${i.kind}`)
@@ -89,6 +103,9 @@ export class Table {
         for (const u of this.usedIn(id)) if (!out.has(u.id)) { out.add(u.id); this.above(u.id, out) }
         return out
     }
+
+    /** the variants of a general thing */
+    variants(id: string): Item[] { return [...this.items.values()].filter(i => i.of === id) }
 
     /** the item of an id, or of one it had before */
     find(id: string): Item | undefined { return this.items.get(id) ?? [...this.items.values()].find(i => i.was === id) }

@@ -558,7 +558,7 @@
     "type": "Painted material",
     "is": "A material object",
     "object": "PhysicalMaterial",
-    "file": "items/town.ts"
+    "file": "items/general.ts"
    }
   },
   {
@@ -578,7 +578,7 @@
     "type": "Painted material",
     "is": "A material object",
     "object": "PhysicalMaterial",
-    "file": "items/town.ts"
+    "file": "items/general.ts"
    }
   },
   {
@@ -1193,8 +1193,9 @@
    }
   },
   {
-   "id": "villager-body-shape",
-   "name": "Villager body shape",
+   "id": "person-body-shape",
+   "name": "Person body shape",
+   "was": "villager-body-shape",
    "kind": "shape",
    "from": "table",
    "stage": "not-ready",
@@ -1224,8 +1225,9 @@
    }
   },
   {
-   "id": "villager-hat-shape",
-   "name": "Villager hat shape",
+   "id": "person-hat-shape",
+   "name": "Person hat shape",
+   "was": "villager-hat-shape",
    "kind": "shape",
    "from": "table",
    "stage": "not-ready",
@@ -1249,8 +1251,9 @@
    }
   },
   {
-   "id": "villager-gear-shape",
-   "name": "Villager gear shape",
+   "id": "person-gear-shape",
+   "name": "Person gear shape",
+   "was": "villager-gear-shape",
    "kind": "shape",
    "from": "table",
    "stage": "not-ready",
@@ -1376,7 +1379,7 @@
     "type": "Shape",
     "is": "A ball of eighty corners and more",
     "object": "IcosahedronGeometry",
-    "file": "items/town.ts"
+    "file": "items/general.ts"
    }
   },
   {
@@ -1389,7 +1392,7 @@
     "type": "Shape",
     "is": "A ball pushed out of shape, flat where it broke",
     "object": "IcosahedronGeometry",
-    "file": "items/town.ts"
+    "file": "items/general.ts"
    }
   },
   {
@@ -1402,7 +1405,7 @@
     "type": "Shape",
     "is": "A pole, a ball, and a cloth bent in waves",
     "object": "PlaneGeometry",
-    "file": "items/town.ts"
+    "file": "items/general.ts"
    }
   },
   {
@@ -1607,12 +1610,663 @@
    }
   },
   {
-   "id": "town-centre-base",
-   "name": "Town centre base",
+   "id": "timber-building",
+   "name": "Timber building",
+   "kind": "general",
+   "from": "table",
+   "says": "A building of oak frame and plaster, by a grammar: a small house or a great hall, by its numbers.",
+   "see": "A timber building with the numbers below. Change them: anything from a cottage to a hall. The game uses its variants.",
+   "made": [
+    {
+     "item": "building-base"
+    },
+    {
+     "item": "building-wall"
+    },
+    {
+     "item": "building-window"
+    },
+    {
+     "item": "building-door"
+    },
+    {
+     "item": "building-roof"
+    },
+    {
+     "item": "building-chimney"
+    },
+    {
+     "item": "building-tower"
+    }
+   ],
+   "settings": {
+    "plan": {
+     "value": "house",
+     "options": [
+      "house",
+      "hall"
+     ],
+     "label": "Planned as"
+    },
+    "width": {
+     "value": 10,
+     "min": 5,
+     "max": 24,
+     "step": 0.1,
+     "label": "How wide",
+     "unit": "m"
+    },
+    "depth": {
+     "value": 7,
+     "min": 4,
+     "max": 16,
+     "step": 0.1,
+     "label": "How deep",
+     "unit": "m"
+    },
+    "floors": {
+     "value": 2,
+     "min": 1,
+     "max": 4,
+     "step": 1,
+     "label": "Floors"
+    },
+    "height": {
+     "value": 2.9,
+     "min": 2.4,
+     "max": 5,
+     "step": 0.05,
+     "label": "How high a floor is",
+     "unit": "m"
+    },
+    "rise": {
+     "value": 3.6,
+     "min": 0.8,
+     "max": 8,
+     "step": 0.05,
+     "label": "How high the roof is",
+     "unit": "m"
+    },
+    "wealth": {
+     "value": 0.6,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "label": "How well off: more windows, finer work"
+    },
+    "age": {
+     "value": 0,
+     "min": 0,
+     "max": 400,
+     "step": 5,
+     "label": "How old",
+     "unit": "years"
+    },
+    "condition": {
+     "value": "new",
+     "options": [
+      "new",
+      "worn",
+      "damaged",
+      "ruin"
+     ],
+     "label": "Condition"
+    },
+    "progress": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How far it is built"
+    },
+    "seed": {
+     "value": 7,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A grammar: rules that divide a box into floors, walls, windows and a roof, run anew for other numbers",
+    "object": "house",
+    "file": "looklab/hall.ts"
+   }
+  },
+  {
+   "id": "plot",
+   "name": "Plot",
+   "kind": "general",
+   "from": "table",
+   "says": "A piece of land and what stands on it, laid out by a grammar: a house, a path to its door, a fence, garden beds, trees.",
+   "see": "A plot with the numbers below. Its rules split the land until each piece is one thing. The game uses its variants.",
+   "made": [
+    {
+     "item": "timber-building"
+    },
+    {
+     "item": "rail-fence"
+    },
+    {
+     "item": "paving"
+    },
+    {
+     "item": "flag"
+    },
+    {
+     "item": "bush"
+    },
+    {
+     "item": "tree"
+    },
+    {
+     "item": "cabbage-bed"
+    },
+    {
+     "item": "wood-pile"
+    },
+    {
+     "item": "water-barrel"
+    },
+    {
+     "item": "garden-bench"
+    }
+   ],
+   "settings": {
+    "house": {
+     "value": "cottage",
+     "options": [
+      "cottage",
+      "town-hall"
+     ],
+     "label": "The house on it"
+    },
+    "wide": {
+     "value": 20,
+     "min": 10,
+     "max": 50,
+     "step": 0.5,
+     "label": "How wide",
+     "unit": "m"
+    },
+    "deep": {
+     "value": 18,
+     "min": 10,
+     "max": 50,
+     "step": 0.5,
+     "label": "How deep",
+     "unit": "m"
+    },
+    "front": {
+     "value": 1.2,
+     "min": 0.3,
+     "max": 4,
+     "step": 0.1,
+     "label": "Yard before the house: to one behind it"
+    },
+    "path": {
+     "value": 1.2,
+     "min": 0,
+     "max": 5,
+     "step": 0.1,
+     "label": "How wide the path is",
+     "unit": "m"
+    },
+    "fence": {
+     "value": "yes",
+     "options": [
+      "yes",
+      "no"
+     ],
+     "label": "A fence round it"
+    },
+    "flag": {
+     "value": "no",
+     "options": [
+      "yes",
+      "no"
+     ],
+     "label": "A flag before the door"
+    },
+    "beds": {
+     "value": 0.8,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Garden beds: a share"
+    },
+    "work": {
+     "value": 0.8,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Wood, barrels, a bench: a share"
+    },
+    "green": {
+     "value": 0.7,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Bushes and trees: a share"
+    },
+    "seed": {
+     "value": 3,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "A grammar: rules that split a rectangle into strips and yards until each is one thing",
+    "object": "layout",
+    "file": "items/plot.ts"
+   }
+  },
+  {
+   "id": "bush",
+   "name": "Bush",
+   "kind": "general",
+   "from": "table",
+   "says": "Sprigs in a ball or fanning up from one foot; flowers or berries on it, or none.",
+   "see": "A bush with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "leaf-sprig"
+    },
+    {
+     "item": "wild-flower"
+    },
+    {
+     "item": "berry-shape"
+    },
+    {
+     "item": "berry-colour"
+    }
+   ],
+   "settings": {
+    "form": {
+     "value": "round",
+     "options": [
+      "round",
+      "tall"
+     ],
+     "label": "Form"
+    },
+    "size": {
+     "value": 0.9,
+     "min": 0.2,
+     "max": 2,
+     "step": 0.05,
+     "label": "How large",
+     "unit": "m"
+    },
+    "flowers": {
+     "value": 0.6,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Flowers on it: a share"
+    },
+    "berries": {
+     "value": 0.3,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Berries on it: a share"
+    },
+    "seed": {
+     "value": 2,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A function: sprigs placed on a ball that swells here and there",
+    "object": "bushOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "tree",
+   "name": "Tree",
+   "kind": "general",
+   "from": "table",
+   "says": "A trunk under round crowns of leaves.",
+   "see": "A tree with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "tree-bark"
+    },
+    {
+     "item": "round-bush"
+    }
+   ],
+   "settings": {
+    "height": {
+     "value": 3.6,
+     "min": 1.2,
+     "max": 9,
+     "step": 0.1,
+     "label": "How high the trunk is",
+     "unit": "m"
+    },
+    "crowns": {
+     "value": 6,
+     "min": 1,
+     "max": 12,
+     "step": 1,
+     "label": "How many crowns"
+    },
+    "crown": {
+     "value": 1.05,
+     "min": 0.4,
+     "max": 2,
+     "step": 0.05,
+     "label": "How large a crown is",
+     "unit": "m"
+    },
+    "trunk": {
+     "value": 1.3,
+     "min": 0.5,
+     "max": 4,
+     "step": 0.1,
+     "label": "How thick the trunk is: times"
+    },
+    "seed": {
+     "value": 5,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A function: a trunk, and round bushes about its top",
+    "object": "treeOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "rock-pile",
+   "name": "Rock pile",
+   "kind": "general",
+   "from": "table",
+   "says": "Boulders lying together.",
+   "see": "A rock pile with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "boulder-shape"
+    },
+    {
+     "item": "boulder-stone"
+    }
+   ],
+   "settings": {
+    "count": {
+     "value": 10,
+     "min": 1,
+     "max": 24,
+     "step": 1,
+     "label": "How many boulders"
+    },
+    "size": {
+     "value": 1,
+     "min": 0.3,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How large they are: times"
+    },
+    "spread": {
+     "value": 1.1,
+     "min": 0.5,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How far apart: times"
+    },
+    "seed": {
+     "value": 3,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A function: boulders of many sizes, the largest in the middle",
+    "object": "rocksOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "paving",
+   "name": "Paving",
+   "kind": "general",
+   "from": "table",
+   "says": "Rows of stone slabs.",
+   "see": "Paving with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "paving-slab-shape"
+    },
+    {
+     "item": "paving-stone"
+    }
+   ],
+   "settings": {
+    "long": {
+     "value": 6,
+     "min": 0.5,
+     "max": 60,
+     "step": 0.1,
+     "label": "How long",
+     "unit": "m"
+    },
+    "wide": {
+     "value": 2.4,
+     "min": 0.5,
+     "max": 8,
+     "step": 0.1,
+     "label": "How wide",
+     "unit": "m"
+    },
+    "slab": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2.5,
+     "step": 0.05,
+     "label": "How large a slab is: times"
+    },
+    "seed": {
+     "value": 4,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A function: rows of slabs, none quite alike",
+    "object": "pavingOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "rail-fence",
+   "name": "Rail fence",
+   "kind": "general",
+   "from": "table",
+   "says": "Hewn posts with split rails between.",
+   "see": "A rail fence with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "board-shape"
+    },
+    {
+     "item": "garden-wood"
+    }
+   ],
+   "settings": {
+    "plan": {
+     "value": "line",
+     "options": [
+      "line",
+      "plot"
+     ],
+     "label": "In a line, or round a plot"
+    },
+    "long": {
+     "value": 7.6,
+     "min": 1,
+     "max": 40,
+     "step": 0.1,
+     "label": "How long a side is",
+     "unit": "m"
+    },
+    "height": {
+     "value": 1.08,
+     "min": 0.4,
+     "max": 2.5,
+     "step": 0.02,
+     "label": "How high",
+     "unit": "m"
+    },
+    "rails": {
+     "value": 2,
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "label": "How many rails"
+    },
+    "gap": {
+     "value": 1.9,
+     "min": 0.6,
+     "max": 4,
+     "step": 0.1,
+     "label": "From post to post",
+     "unit": "m"
+    },
+    "seed": {
+     "value": 6,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A function: posts at even steps, rails between",
+    "object": "fenceOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "flag",
+   "name": "Flag",
+   "kind": "general",
+   "from": "table",
+   "says": "A cloth on a pole, in the colour of whoever flies it.",
+   "see": "A flag with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "flag-shape"
+    },
+    {
+     "item": "coat-fabric"
+    }
+   ],
+   "settings": {
+    "height": {
+     "value": 4,
+     "min": 1.5,
+     "max": 12,
+     "step": 0.1,
+     "label": "How high the pole is",
+     "unit": "m"
+    },
+    "wide": {
+     "value": 1.4,
+     "min": 0.4,
+     "max": 4,
+     "step": 0.1,
+     "label": "How wide the cloth is",
+     "unit": "m"
+    },
+    "wind": {
+     "value": 1,
+     "min": 0,
+     "max": 2.5,
+     "step": 0.1,
+     "label": "How strong the wind is"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A function: a pole, a ball, and a cloth bent in waves",
+    "object": "flagOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "person",
+   "name": "Person",
+   "kind": "general",
+   "from": "table",
+   "says": "A man or a woman: a body, what they wear, and how they stand and walk.",
+   "see": "A man and a woman, standing. A villager and a scout are both a person, each with more.",
+   "made": [
+    {
+     "item": "person-body-shape"
+    },
+    {
+     "item": "person-hat-shape"
+    },
+    {
+     "item": "person-gear-shape"
+    },
+    {
+     "item": "skin-colour"
+    },
+    {
+     "item": "hair-colour"
+    },
+    {
+     "item": "coat-fabric"
+    },
+    {
+     "item": "trouser-fabric"
+    },
+    {
+     "item": "stand-movement"
+    },
+    {
+     "item": "walk-movement"
+    }
+   ],
+   "code": {
+    "type": "Instanced mesh",
+    "is": "Drawn all at once; each has a place, a look and a moment of its movement",
+    "object": "FigureCrowds",
+    "file": "field/people.ts"
+   }
+  },
+  {
+   "id": "building-base",
+   "name": "Building base",
+   "was": "town-centre-base",
    "kind": "part",
    "from": "scene",
    "says": "The stone foot the walls stand on.",
-   "see": "The foot of the town centre: a low wall of house stone all round.",
+   "see": "The foot of a hall: a low wall of house stone all round.",
    "made": [
     {
      "item": "house-stone"
@@ -1626,11 +2280,12 @@
    }
   },
   {
-   "id": "town-centre-wall",
-   "name": "Town centre wall",
+   "id": "building-wall",
+   "name": "Building wall",
+   "was": "town-centre-wall",
    "kind": "part",
    "from": "scene",
-   "says": "Two floors of oak frame, the panels between plastered.",
+   "says": "Floors of oak frame, the panels between plastered.",
    "see": "The walls by themselves: house timber, and house plaster between.",
    "made": [
     {
@@ -1648,8 +2303,9 @@
    }
   },
   {
-   "id": "town-centre-window",
-   "name": "Town centre window",
+   "id": "building-window",
+   "name": "Building window",
+   "was": "town-centre-window",
    "kind": "part",
    "from": "scene",
    "says": "A frame, a sill, panes, and shutters on some.",
@@ -1679,8 +2335,9 @@
    }
   },
   {
-   "id": "town-centre-door",
-   "name": "Town centre door",
+   "id": "building-door",
+   "name": "Building door",
+   "was": "town-centre-door",
    "kind": "part",
    "from": "scene",
    "says": "A boarded door on iron hinges.",
@@ -1704,15 +2361,19 @@
    }
   },
   {
-   "id": "town-centre-roof",
-   "name": "Town centre roof",
+   "id": "building-roof",
+   "name": "Building roof",
+   "was": "town-centre-roof",
    "kind": "part",
    "from": "scene",
-   "says": "A steep slate roof with boards along its ends.",
-   "see": "The roof by itself: rows of house slate, and the timber under its ends.",
+   "says": "A steep roof: thatch on a house, slate on a hall.",
+   "see": "The roof of a hall by itself: rows of house slate, and the timber under its ends. A house has house thatch in its place.",
    "made": [
     {
      "item": "house-slate"
+    },
+    {
+     "item": "house-thatch"
     },
     {
      "item": "house-timber"
@@ -1726,8 +2387,9 @@
    }
   },
   {
-   "id": "town-centre-chimney",
-   "name": "Town centre chimney",
+   "id": "building-chimney",
+   "name": "Building chimney",
+   "was": "town-centre-chimney",
    "kind": "part",
    "from": "scene",
    "says": "Brick, with a stone cap, two pots and iron round it.",
@@ -1751,11 +2413,12 @@
    }
   },
   {
-   "id": "town-centre-tower",
-   "name": "Town centre tower",
+   "id": "building-tower",
+   "name": "Building tower",
+   "was": "town-centre-tower",
    "kind": "part",
    "from": "scene",
-   "says": "A small bell tower on the ridge.",
+   "says": "A small bell tower on the ridge of a hall. A house has none.",
    "see": "The bell tower: a stone foot, slatted sides, a slate cap.",
    "made": [
     {
@@ -1787,20 +2450,23 @@
    "kind": "thing",
    "from": "table",
    "says": "Says whose town it is.",
-   "see": "A flag in the player's colour, which it takes from the coat fabric.",
+   "see": "The player's flag: a variant of the flag, before the town centre.",
    "made": [
     {
-     "item": "flag-shape"
-    },
-    {
-     "item": "coat-fabric"
+     "item": "flag"
     }
    ],
+   "of": "flag",
+   "set": {
+    "height": 5.2,
+    "wide": 1.7,
+    "wind": 1
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "items/town.ts"
+    "is": "A variant: the flag with numbers of its own",
+    "object": "flagOf",
+    "file": "items/general.ts"
    }
   },
   {
@@ -1859,97 +2525,141 @@
    "id": "round-bush",
    "name": "Round bush",
    "kind": "thing",
-   "from": "scene",
-   "stage": "not-ready",
+   "from": "table",
    "says": "An uneven ball of sprigs with a loose bright edge over a dark inside.",
-   "see": "One bush: sprigs all over a ball, and nothing inside.",
+   "see": "A round bush: a variant of the bush, without flowers or berries.",
    "made": [
     {
-     "item": "leaf-sprig"
+     "item": "bush"
     }
    ],
-   "scene": {
-    "thing": "Round bush"
+   "of": "bush",
+   "set": {
+    "form": "round",
+    "size": 0.9,
+    "flowers": 0,
+    "berries": 0,
+    "seed": 3
    },
    "code": {
     "type": "Mesh",
-    "is": "Many leaves or blades in one mesh, made by a function",
-    "object": "Mesh",
-    "file": "looklab/plants.ts"
+    "is": "A variant: the bush with numbers of its own",
+    "object": "bushOf",
+    "file": "items/general.ts"
    }
   },
   {
    "id": "tall-bush",
    "name": "Tall bush",
    "kind": "thing",
-   "from": "scene",
+   "from": "table",
    "says": "Stems fanning up from one foot, some in flower.",
-   "see": "One bush: stems from one foot, sprigs along them, flowers near the top.",
+   "see": "A tall bush: a variant of the bush, stems fanning up, in flower.",
    "made": [
     {
-     "item": "leaf-sprig"
-    },
-    {
-     "item": "wild-flower"
+     "item": "bush"
     }
    ],
-   "scene": {
-    "thing": "Tall bush"
+   "of": "bush",
+   "set": {
+    "form": "tall",
+    "size": 0.5,
+    "flowers": 1,
+    "berries": 0,
+    "seed": 6
    },
    "code": {
     "type": "Mesh",
-    "is": "Many leaves or blades in one mesh, made by a function",
-    "object": "Mesh",
-    "file": "looklab/plants.ts"
+    "is": "A variant: the bush with numbers of its own",
+    "object": "bushOf",
+    "file": "items/general.ts"
    }
   },
   {
    "id": "flowering-bush",
    "name": "Flowering bush",
    "kind": "thing",
-   "from": "scene",
-   "says": "A round bush set with blossoms.",
-   "see": "A round bush with flowers set on it.",
+   "from": "table",
+   "says": "A round bush full of blossoms.",
+   "see": "A flowering bush: a variant of the bush with all the flowers it can have.",
    "made": [
     {
-     "item": "round-bush"
-    },
-    {
-     "item": "wild-flower"
+     "item": "bush"
     }
    ],
-   "scene": {
-    "thing": "Flowering bush"
+   "of": "bush",
+   "set": {
+    "form": "round",
+    "size": 0.85,
+    "flowers": 1,
+    "berries": 0,
+    "seed": 4
    },
    "code": {
     "type": "Mesh",
-    "is": "Many leaves or blades in one mesh, made by a function",
-    "object": "Mesh",
-    "file": "looklab/plants.ts"
+    "is": "A variant: the bush with numbers of its own",
+    "object": "bushOf",
+    "file": "items/general.ts"
    }
   },
   {
    "id": "small-tree",
    "name": "Small tree",
    "kind": "thing",
-   "from": "scene",
-   "stage": "not-ready",
+   "from": "table",
    "says": "A trunk under four round crowns.",
-   "see": "Four round bushes on a trunk.",
+   "see": "A small tree: a variant of the tree, with four crowns.",
    "made": [
     {
-     "item": "tree-bark"
-    },
-    {
-     "item": "round-bush",
-     "count": 4
+     "item": "tree"
     }
    ],
+   "of": "tree",
+   "set": {
+    "height": 3,
+    "crowns": 4,
+    "crown": 0.95,
+    "trunk": 1,
+    "seed": 11
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "looklab/scene.ts"
+    "is": "A variant: the tree with numbers of its own",
+    "object": "treeOf",
+    "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "town-hall",
+   "name": "Town hall",
+   "kind": "thing",
+   "from": "table",
+   "says": "A timber building planned as a great hall: two floors, a slate roof, a bell tower.",
+   "see": "The town hall: a variant of the timber building.",
+   "made": [
+    {
+     "item": "timber-building"
+    }
+   ],
+   "of": "timber-building",
+   "set": {
+    "plan": "hall",
+    "width": 13.8,
+    "depth": 12.2,
+    "floors": 2,
+    "height": 3.65,
+    "rise": 5,
+    "wealth": 0.64,
+    "age": 0,
+    "condition": "new",
+    "progress": 1,
+    "seed": 16
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the timber building with numbers of its own",
+    "object": "house",
+    "file": "looklab/hall.ts"
    }
   },
   {
@@ -1957,144 +2667,65 @@
    "name": "Town centre",
    "kind": "thing",
    "from": "table",
-   "says": "The main building: new villagers come from here, and what is gathered goes in.",
-   "see": "The whole town centre, its flag before the door. Change its measures and it is built anew.",
+   "says": "The main place: the town hall on its plot. New villagers come from here, and what is gathered goes in.",
+   "see": "The town centre: a variant of the plot, with the town hall on it, its flag, and room to work.",
    "made": [
     {
-     "item": "town-centre-base"
+     "item": "plot"
     },
     {
-     "item": "town-centre-wall"
-    },
-    {
-     "item": "town-centre-window"
-    },
-    {
-     "item": "town-centre-door"
-    },
-    {
-     "item": "town-centre-roof"
-    },
-    {
-     "item": "town-centre-chimney"
-    },
-    {
-     "item": "town-centre-tower"
+     "item": "town-hall"
     },
     {
      "item": "player-flag"
     }
    ],
-   "settings": {
-    "width": {
-     "value": 13.8,
-     "min": 8,
-     "max": 24,
-     "step": 0.1,
-     "label": "How wide",
-     "unit": "m"
-    },
-    "depth": {
-     "value": 12.2,
-     "min": 6,
-     "max": 16,
-     "step": 0.1,
-     "label": "How deep",
-     "unit": "m"
-    },
-    "floors": {
-     "value": 2,
-     "min": 1,
-     "max": 4,
-     "step": 1,
-     "label": "Floors"
-    },
-    "height": {
-     "value": 3.65,
-     "min": 2.4,
-     "max": 5,
-     "step": 0.05,
-     "label": "How high a floor is",
-     "unit": "m"
-    },
-    "rise": {
-     "value": 5,
-     "min": 0.8,
-     "max": 8,
-     "step": 0.05,
-     "label": "How high the roof is",
-     "unit": "m"
-    },
-    "wealth": {
-     "value": 0.64,
-     "min": 0,
-     "max": 1,
-     "step": 0.01,
-     "label": "How well off: more windows, finer work"
-    },
-    "age": {
-     "value": 0,
-     "min": 0,
-     "max": 400,
-     "step": 5,
-     "label": "How old",
-     "unit": "years"
-    },
-    "condition": {
-     "value": "new",
-     "options": [
-      "new",
-      "worn",
-      "damaged",
-      "ruin"
-     ],
-     "label": "Condition"
-    },
-    "progress": {
-     "value": 1,
-     "min": 0,
-     "max": 1,
-     "step": 0.05,
-     "label": "How far it is built"
-    },
-    "seed": {
-     "value": 16,
-     "min": 1,
-     "max": 60,
-     "step": 1,
-     "label": "Another one like it"
-    }
+   "of": "plot",
+   "set": {
+    "house": "town-hall",
+    "wide": 25,
+    "deep": 24,
+    "front": 1.9,
+    "path": 2.4,
+    "fence": "no",
+    "flag": "yes",
+    "beds": 0,
+    "work": 1,
+    "green": 0.45,
+    "seed": 5
    },
    "code": {
-    "type": "Mesh",
-    "is": "A grammar: rules that divide a box into floors, walls, windows and a roof, run anew for other numbers",
-    "object": "townHall",
-    "file": "items/town.ts"
+    "type": "Group",
+    "is": "A variant: the plot with numbers of its own",
+    "object": "layout",
+    "file": "items/plot.ts"
    }
   },
   {
    "id": "berry-bush",
    "name": "Berry bush",
    "kind": "thing",
-   "from": "scene",
+   "from": "table",
    "says": "Food that can be picked.",
-   "see": "A round bush with ripe berries all over it.",
+   "see": "A berry bush: a variant of the bush with ripe berries. In the game food is picked from it.",
    "made": [
     {
-     "item": "round-bush"
-    },
-    {
-     "item": "berry-shape"
-    },
-    {
-     "item": "berry-colour"
+     "item": "bush"
     }
    ],
+   "of": "bush",
+   "set": {
+    "form": "round",
+    "size": 0.85,
+    "flowers": 0,
+    "berries": 0.6,
+    "seed": 4
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "items/town.ts"
+    "is": "A variant: the bush with numbers of its own",
+    "object": "bushOf",
+    "file": "items/general.ts"
    }
   },
   {
@@ -2121,23 +2752,26 @@
    "id": "stone-outcrop",
    "name": "Stone outcrop",
    "kind": "thing",
-   "from": "scene",
+   "from": "table",
    "says": "Boulders to break stone from.",
-   "see": "Seven boulders lying together.",
+   "see": "A stone outcrop: a variant of the rock pile. In the game stone is broken from it.",
    "made": [
     {
-     "item": "boulder-shape",
-     "count": 7
-    },
-    {
-     "item": "boulder-stone"
+     "item": "rock-pile"
     }
    ],
+   "of": "rock-pile",
+   "set": {
+    "count": 7,
+    "size": 1,
+    "spread": 1,
+    "seed": 1
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "items/town.ts"
+    "is": "A variant: the rock pile with numbers of its own",
+    "object": "rocksOf",
+    "file": "items/general.ts"
    }
   },
   {
@@ -2145,26 +2779,28 @@
    "name": "Garden fence",
    "was": "fence",
    "kind": "thing",
-   "from": "scene",
-   "says": "Hewn posts with two split rails.",
-   "see": "Three lengths of the fence: four posts and six rails, all hewn boards.",
+   "from": "table",
+   "says": "A rail fence round the garden, with a gap for the gate.",
+   "see": "The garden fence: a variant of the rail fence, round a plot.",
    "made": [
     {
-     "item": "board-shape",
-     "count": 10
-    },
-    {
-     "item": "garden-wood"
+     "item": "rail-fence"
     }
    ],
-   "scene": {
-    "thing": "Fence"
+   "of": "rail-fence",
+   "set": {
+    "plan": "plot",
+    "long": 13.2,
+    "height": 1.08,
+    "rails": 2,
+    "gap": 1.9,
+    "seed": 6
    },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "looklab/scene.ts"
+    "is": "A variant: the rail fence with numbers of its own",
+    "object": "fenceOf",
+    "file": "items/general.ts"
    }
   },
   {
@@ -2172,22 +2808,26 @@
    "name": "Garden path",
    "was": "path",
    "kind": "thing",
-   "from": "scene",
+   "from": "table",
    "says": "Flagstones two abreast from the lane to the door.",
-   "see": "A piece of the path: flagstones, two in each row.",
+   "see": "The garden path: a narrow, short variant of the paving.",
    "made": [
     {
-     "item": "paving-slab-shape"
-    },
-    {
-     "item": "paving-stone"
+     "item": "paving"
     }
    ],
+   "of": "paving",
+   "set": {
+    "long": 4.4,
+    "wide": 1.12,
+    "slab": 1,
+    "seed": 4
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "looklab/scene.ts"
+    "is": "A variant: the paving with numbers of its own",
+    "object": "pavingOf",
+    "file": "items/general.ts"
    }
   },
   {
@@ -2195,22 +2835,26 @@
    "name": "Paved lane",
    "was": "lane",
    "kind": "thing",
-   "from": "scene",
+   "from": "table",
    "says": "Rows of flagstones.",
-   "see": "A piece of the lane: flagstones in five rows.",
+   "see": "The paved lane: a long variant of the paving.",
    "made": [
     {
-     "item": "paving-slab-shape"
-    },
-    {
-     "item": "paving-stone"
+     "item": "paving"
     }
    ],
+   "of": "paving",
+   "set": {
+    "long": 36,
+    "wide": 2.3,
+    "slab": 1,
+    "seed": 9
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects",
-    "object": "Mesh",
-    "file": "looklab/scene.ts"
+    "is": "A variant: the paving with numbers of its own",
+    "object": "pavingOf",
+    "file": "items/general.ts"
    }
   },
   {
@@ -2395,181 +3039,69 @@
    "name": "Cottage",
    "kind": "thing",
    "from": "table",
-   "says": "A house for a family, built by a grammar from these numbers. Its walls, windows, door and roof are to become items of their own.",
-   "see": "The whole house. Change its measures below and it is built anew. The names are its materials.",
+   "says": "A house for a family: a small timber building with a thatched roof.",
+   "see": "The cottage: one variant of the timber building. Its own numbers are below.",
    "made": [
     {
-     "item": "house-timber"
-    },
-    {
-     "item": "house-plaster"
-    },
-    {
-     "item": "house-thatch"
-    },
-    {
-     "item": "house-stone"
-    },
-    {
-     "item": "house-brick"
-    },
-    {
-     "item": "house-iron"
-    },
-    {
-     "item": "door-paint"
-    },
-    {
-     "item": "window-glass"
+     "item": "timber-building"
     }
    ],
-   "settings": {
-    "width": {
-     "value": 7.2,
-     "min": 5,
-     "max": 16,
-     "step": 0.1,
-     "label": "How wide",
-     "unit": "m"
-    },
-    "depth": {
-     "value": 4.9,
-     "min": 4,
-     "max": 12,
-     "step": 0.1,
-     "label": "How deep",
-     "unit": "m"
-    },
-    "floors": {
-     "value": 1,
-     "min": 1,
-     "max": 4,
-     "step": 1,
-     "label": "Floors"
-    },
-    "height": {
-     "value": 2.7,
-     "min": 2.4,
-     "max": 5,
-     "step": 0.05,
-     "label": "How high a floor is",
-     "unit": "m"
-    },
-    "rise": {
-     "value": 3.62,
-     "min": 0.8,
-     "max": 8,
-     "step": 0.05,
-     "label": "How high the roof is",
-     "unit": "m"
-    },
-    "wealth": {
-     "value": 0.43,
-     "min": 0,
-     "max": 1,
-     "step": 0.01,
-     "label": "How well off: more windows, finer work"
-    },
-    "age": {
-     "value": 105,
-     "min": 0,
-     "max": 400,
-     "step": 5,
-     "label": "How old",
-     "unit": "years"
-    },
-    "condition": {
-     "value": "new",
-     "options": [
-      "new",
-      "worn",
-      "damaged",
-      "ruin"
-     ],
-     "label": "Condition"
-    },
-    "progress": {
-     "value": 1,
-     "min": 0,
-     "max": 1,
-     "step": 0.05,
-     "label": "How far it is built"
-    },
-    "seed": {
-     "value": 13,
-     "min": 1,
-     "max": 60,
-     "step": 1,
-     "label": "Another one like it"
-    }
+   "of": "timber-building",
+   "set": {
+    "plan": "house",
+    "width": 7.2,
+    "depth": 4.9,
+    "floors": 1,
+    "height": 2.7,
+    "rise": 3.62,
+    "wealth": 0.43,
+    "age": 105,
+    "condition": "new",
+    "progress": 1,
+    "seed": 13
    },
    "code": {
     "type": "Mesh",
-    "is": "A grammar: rules that divide a box into floors, walls, windows and a roof, run anew for other numbers",
+    "is": "A variant: the timber building with numbers of its own",
     "object": "house",
     "file": "looklab/hall.ts"
    }
   },
   {
-   "id": "cottage-with-garden",
-   "name": "Cottage with garden",
-   "was": "cottage-garden",
+   "id": "cottage-plot",
+   "name": "Cottage plot",
+   "was": "cottage-with-garden",
    "kind": "thing",
-   "from": "scene",
-   "says": "The reference: what everything here is to match.",
-   "see": "The approved scene: the cottage and all that stands on its plot.",
+   "from": "table",
+   "says": "A family's home: the cottage in its fenced garden.",
+   "see": "The cottage plot: a variant of the plot, with the cottage on it, a fence, a garden and trees.",
    "made": [
     {
+     "item": "plot"
+    },
+    {
      "item": "cottage"
-    },
-    {
-     "item": "garden-fence"
-    },
-    {
-     "item": "garden-path"
-    },
-    {
-     "item": "cabbage-bed"
-    },
-    {
-     "item": "washing-line"
-    },
-    {
-     "item": "garden-bench"
-    },
-    {
-     "item": "water-barrel"
-    },
-    {
-     "item": "wood-pile"
-    },
-    {
-     "item": "flower-pot"
-    },
-    {
-     "item": "round-bush"
-    },
-    {
-     "item": "tall-bush"
-    },
-    {
-     "item": "flowering-bush"
-    },
-    {
-     "item": "grass-blades"
-    },
-    {
-     "item": "wild-flower"
     }
    ],
-   "scene": {
-    "cottage": "all"
+   "of": "plot",
+   "set": {
+    "house": "cottage",
+    "wide": 16,
+    "deep": 16,
+    "front": 1.3,
+    "path": 1.12,
+    "fence": "yes",
+    "flag": "no",
+    "beds": 1,
+    "work": 1,
+    "green": 0.75,
+    "seed": 8
    },
    "code": {
     "type": "Group",
-    "is": "The whole scene: the kit's house and the garden's meshes",
-    "object": "Object3D",
-    "file": "looklab/scene.ts"
+    "is": "A variant: the plot with numbers of its own",
+    "object": "layout",
+    "file": "items/plot.ts"
    }
   },
   {
@@ -3169,42 +3701,17 @@
    "was": "villagers",
    "kind": "thing",
    "from": "table",
-   "stage": "not-ready",
    "says": "One of the people of the town: gathers, carries, builds.",
-   "see": "Two villagers walking in place: a man with a load of wood, a woman with a hoe. In the game each looks a little different.",
+   "see": "Two villagers walking in place. A villager is a person with tools, loads and work to do. In the game each looks a little different.",
    "made": [
     {
-     "item": "villager-body-shape"
-    },
-    {
-     "item": "villager-hat-shape"
-    },
-    {
-     "item": "villager-gear-shape"
+     "item": "person"
     },
     {
      "item": "villager-tool-shape"
     },
     {
      "item": "villager-load-shape"
-    },
-    {
-     "item": "skin-colour"
-    },
-    {
-     "item": "hair-colour"
-    },
-    {
-     "item": "coat-fabric"
-    },
-    {
-     "item": "trouser-fabric"
-    },
-    {
-     "item": "stand-movement"
-    },
-    {
-     "item": "walk-movement"
     },
     {
      "item": "carry-movement"
@@ -3256,17 +3763,20 @@
     "is": "Drawn all at once; each has a place, a look and a moment of its movement",
     "object": "FigureCrowds",
     "file": "field/people.ts"
-   }
+   },
+   "of": "person"
   },
   {
    "id": "scout",
    "name": "Scout",
    "kind": "thing",
    "from": "table",
-   "stage": "not-ready",
    "says": "A rider who sees far: the first to look at the country round.",
-   "see": "The scout on the horse, riding in place.",
+   "see": "The scout, riding in place: a person in a hooded cloak, on a horse.",
    "made": [
+    {
+     "item": "person"
+    },
     {
      "item": "scout-body-shape"
     },
@@ -3275,12 +3785,6 @@
     },
     {
      "item": "horse-movement"
-    },
-    {
-     "item": "skin-colour"
-    },
-    {
-     "item": "coat-fabric"
     }
    ],
    "settings": {
@@ -3315,7 +3819,8 @@
     "is": "A figure sitting on the horse, both drawn as crowds",
     "object": "SkinnedCrowd",
     "file": "field/people.ts"
-   }
+   },
+   "of": "person"
   },
   {
    "id": "starting-stock-rule",

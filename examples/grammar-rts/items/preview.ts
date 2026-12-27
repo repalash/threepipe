@@ -1,12 +1,14 @@
 import {Box3, CylinderGeometry, DoubleSide, type IMaterial, IcosahedronGeometry, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
-import {cottage, GARDEN, gardenPiece, sceneMaterial} from '../board/garden.js'
+import {GARDEN, gardenPiece, sceneMaterial} from '../board/garden.js'
 import {swatch} from '../board/parts.js'
 import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
 import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
-import {berry, berryBush, boulder, cottage as kitCottage, flag as playerFlag, GROVE, outcrop, townHall, townPart} from './town.js'
+import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rocksOf, treeOf} from './general.js'
+import {grammarEngine, layout, type PlotLike} from './plot.js'
+import {GROVE, type House, timberBuilding, townPart} from './town.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
 // still the cottage scene's is taken from there. Small things are shown larger, and say so.
@@ -67,7 +69,6 @@ const larger = (o: Object3D, k: number, y = 0, x = 0) => {
     return group(o)
 }
 
-let all: Promise<Object3D> | undefined
 export const stones = (rows: number, wide: number) => {
     const t = new Tris(), rand = random(4)
     for (let z = 0; z < rows; z++) for (let x = -wide / 2; x < wide / 2 - 0.2;) { const w = Math.min(wide / 2 - x, 0.42 + rand() * 0.36); flag(t, rand, x, (z - rows / 2) * 0.44, w - 0.035, 0.4, 0.08); x += w }
@@ -77,22 +78,56 @@ export const stones = (rows: number, wide: number) => {
 /** a holder for a building there is one of */
 const shared = (it: Object3D) => { const o = new Object3D(); o.userData.shares = {it, whole: true}; hold(o); return o }
 /** the ones made here, of the scene's own parts */
+/** the general things (general.ts), by their own numbers or those of a variant */
+const GENERAL: Record<string, (t: Table, id: string) => Object3D | Promise<Object3D>> = {
+    'timber-building': async(t, id) => shared(await timberBuilding(t, id as House)), 'bush': bushOf, 'tree': treeOf, 'rock-pile': rocksOf, 'paving': pavingOf, 'flag': flagOf, 'plot': plotOf,
+    'rail-fence': async(t, id) => fenceOf(t, id, (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial),
+}
+/** the table, but for a few numbers */
+const but = (t: Table, over: Record<string, number | string>) => ({number: (id: string, k: string) => over[k] as number ?? t.number(id, k), choice: (id: string, k: string) => over[k] as string ?? t.choice(id, k), colour: (id: string, k: string) => t.colour(id, k)}) as unknown as Table
+/** what a plot is planned with */
+export function plotLike(t: Table, id: string): PlotLike {
+    const house = t.choice(id, 'house'), yes = (k: string) => t.choice(id, k) === 'yes' ? 1 : 0
+    return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green')}}
+}
+export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
+/** plot: its pieces, as its grammar lays them out, each an item of its own */
+async function plotOf(t: Table, id: string): Promise<Object3D> {
+    const o = new Object3D(), ready = new Map<string, Object3D>(), wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial
+    const other = async(item: string) => { let one = ready.get(item); if (!one) ready.set(item, one = (await preview(t.get(item), t)).object ?? new Object3D()); return one.clone() }
+    const bushes = ['round-bush', 'flowering-bush', 'tall-bush']
+    let k = 0
+    for (const p of await plotPieces(t, id)) {
+        k++
+        const long = p.deep > p.wide
+        const c = p.name === 'House' ? await timberBuilding(t, t.choice(id, 'house') as House, id) : p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood)
+            : p.name === 'Path' ? pavingOf(but(t, {long: p.deep, wide: p.wide}), 'garden-path') : p.name === 'Flag' ? flagOf(t, 'player-flag') : p.name === 'Bed' ? await other('cabbage-bed') : p.name === 'Wood pile' ? await other('wood-pile')
+                : p.name === 'Barrels' ? await other('water-barrel') : p.name === 'Bench' ? await other('garden-bench') : p.name === 'Tree' ? await other('small-tree') : await other(bushes[k % 3])
+        const holder = new Object3D()
+        holder.name = p.name
+        holder.add(c)
+        holder.position.set(p.x, 0, p.z)
+        if (p.name === 'Fence' && long) holder.rotation.y = Math.PI / 2
+        if (p.name === 'Bush' || p.name === 'Tree') { holder.rotation.y = k * 1.3; const fit = Math.min(1, Math.min(p.wide, p.deep) / (p.name === 'Tree' ? 3 : 2)); holder.scale.setScalar(p.name === 'Tree' ? 1 : 0.65 + 0.35 * fit) }
+        if (p.name === 'Bed' && long) holder.rotation.y = Math.PI / 2
+        if (p.name === 'Wood pile' || p.name === 'Bench') holder.rotation.y = p.x < 0 ? Math.PI / 2 : -Math.PI / 2
+        o.add(holder)
+    }
+    return o
+}
 const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
-    'town-centre-base': async t => ({object: await townPart('base', t), far: 40}),
-    'town-centre-wall': async t => ({object: await townPart('wall', t), far: 40}),
-    'town-centre-window': async t => ({object: await townPart('window', t), far: 40}),
-    'town-centre-door': async t => ({object: await townPart('door', t), far: 40}),
-    'town-centre-roof': async t => ({object: await townPart('roof', t), far: 40}),
-    'town-centre-chimney': async t => ({object: await townPart('chimney', t), far: 40}),
-    'town-centre-tower': async t => ({object: await townPart('tower', t), far: 40}),
-    'town-centre': async t => ({object: shared(await townHall(t)), far: 62}),
-    'cottage': async t => ({object: shared(await kitCottage(t)), far: 34, clear: 3.2}),
-    'player-flag': t => ({object: playerFlag(t), far: 18}), 'flag-shape': t => ({object: playerFlag(t), far: 18}),
-    'house-slate': async t => { let m: PhysicalMaterial | undefined; (await townHall(t)).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
+    'building-base': async t => ({object: await townPart('base', t), far: 40}),
+    'building-wall': async t => ({object: await townPart('wall', t), far: 40}),
+    'building-window': async t => ({object: await townPart('window', t), far: 40}),
+    'building-door': async t => ({object: await townPart('door', t), far: 40}),
+    'building-roof': async t => ({object: await townPart('roof', t), far: 40}),
+    'building-chimney': async t => ({object: await townPart('chimney', t), far: 40}),
+    'building-tower': async t => ({object: await townPart('tower', t), far: 40}),
+    'flag-shape': t => ({object: flagOf(t, 'flag'), far: 18}),
+    'house-slate': async t => { let m: PhysicalMaterial | undefined; (await timberBuilding(t, 'town-hall')).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
     'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(boulder(1, 1).material as PhysicalMaterial), far: 10}),
     'berry-shape': () => { const b = berry(0.5); b.position.y = 0.5; return {object: group(b), far: 6} }, 'boulder-shape': () => { const b = boulder(1.8, 2); b.position.y = 0.4; return {object: group(b), far: 9} },
-    'berry-bush': () => ({object: berryBush(LEAF()), far: 10}), 'stone-outcrop': () => ({object: outcrop(), far: 14}),
-    'tree-grove': async t => { const o = new Object3D(), one = (await MADE['small-tree'](t)).object!; GROVE.forEach(([x, z, size, turn], k) => { const c = k ? one.clone() : one; c.position.set(x, 0, z); c.scale.setScalar(size); c.rotation.y = turn; o.add(c) }); return {object: o, far: 40} },
+    'tree-grove': async t => { const o = new Object3D(), one = treeOf(t, 'small-tree'); GROVE.forEach(([x, z, size, turn], k) => { const c = k ? one.clone() : one; c.position.set(x, 0, z); c.scale.setScalar(size); c.rotation.y = turn; o.add(c) }); return {object: o, far: 40} },
     'leaf-shape': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
     'leaf-sprig': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 60); return {object: larger(m, 4.5, 0.7), far: 8, clear: 0.9, note: 'About five times its size'} },
     'blossom-shape': () => { const t = new Tris(); blossom(t, V(0, 0, 0), V(0.3, 0.6, -0.7).normalize(), 0.06, 0.4); return {object: larger(t.mesh('Blossom', BLOOM()), 6, 0.6, 0.45), far: 8, clear: 1.2, note: 'Six times its size'} },
@@ -101,11 +136,7 @@ const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
     'paving-slab-shape': () => ({object: larger(stones(1, 0.6), 2.2, 0.1), far: 7, clear: 1.1, note: 'Twice its size'}),
     'river-stone-shape': () => { const g = new IcosahedronGeometry(0.6, 4).scale(1.2, 0.7, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const q = 0.86 + 0.16 * Math.sin(p.getX(k) * 4.7) * Math.cos(p.getZ(k) * 5.1 + 2); p.setXYZ(k, p.getX(k) * q, p.getY(k) * q, p.getZ(k) * q) } g.computeVertexNormals(); return {object: new Mesh(g.translate(0, 0.3, 0), river()), far: 7, clear: 0.7} },
     'grass-tuft': () => { const t = new Tris(), r = random(8); for (let i = 0; i < 3; i++) tuft(t, r, (i - 1) * 0.5, 0, (i % 2) * 0.3, 0.42); return {object: t.mesh('Tufts', mat('Stems', {kind: KIND.green, ref: 0.17})), far: 6, clear: 0.95} },
-    'small-tree': () => { const t = new Tris(), r = random(11); for (const [x, y, z, k] of [[-0.4, 2.2, -0.4, 0.95], [0.6, 2.6, 0.1, 0.9], [-0.9, 2.8, 0.6, 0.95], [0, 3.4, 0, 0.9]]) bush(t, new Tris(), r, 'round', x, y, z, k); const trunk = new Mesh(new CylinderGeometry(0.08, 0.15, 3, 9).translate(-0.2, 1.5, 0), trunkMat()); return {object: group(t.mesh('Crown', LEAF()), trunk), far: 20, clear: 0.2} },
     // (the scene's bushes, without what grows about them there)
-    'round-bush': () => { const t = new Tris(); bush(t, new Tris(), random(3), 'round', 0, 0, 0, 0.9); return {object: t.mesh('Leaves', LEAF()), far: 10, clear: 1} },
-    'tall-bush': () => { const t = new Tris(), f = new Tris(); bush(t, f, random(6), 'tall', 0, 0, 0, 0.5); return {object: group(t.mesh('Leaves', LEAF()), f.mesh('Blossom', BLOOM())), far: 9, clear: 0.7} },
-    'flowering-bush': () => { const t = new Tris(), f = new Tris(); bush(t, f, random(4), 'flowering', 0, 0, 0, 0.85); return {object: group(t.mesh('Leaves', LEAF()), f.mesh('Blossom', BLOOM())), far: 10, clear: 1} },
     'stream': () => {
         const water = single('Water', {kind: KIND.water, shore: 24.2}), g = new Object3D(), r = random(9)
         water.color.setRGB(0.03, 0.06, 0.06)
@@ -114,11 +145,9 @@ const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
         for (let x = -4.1; x < 4.3; x += 0.75 + r() * 0.5) { const k = 0.2 + r() * 0.3, s = new IcosahedronGeometry(1, 3), p = s.attributes.position; for (let q = 0; q < p.count; q++) { const w = 0.86 + 0.16 * Math.sin(p.getX(q) * 2.7 + x) * Math.cos(p.getZ(q) * 3.1 + x * 2); p.setXYZ(q, p.getX(q) * w, p.getY(q) * w, p.getZ(q) * w) } s.computeVertexNormals(); g.add(new Mesh(s.scale(k * 1.2, k * 0.7, k).translate(x, k * 0.25, 2.15 + r() * 0.2), river())) }
         return {object: g, far: 22, clear: 4.4}
     },
-    'garden-path': () => ({object: stones(8, 1.12), far: 14, clear: 1.9}),
-    'paved-lane': () => ({object: stones(5, 7), far: 22, clear: 3.6}),
 }
 const single = (name: string, s: Surface) => { const m = mat(name, s); m.vertexColors = false; return m }
-const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'}), trunkMat = () => single('Bark', {kind: KIND.painted, clean: '#a07a62'})
+const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'})
 
 /** the cottage is one, wherever it is shown: whoever shows it now takes it */
 export function hold(own: Object3D) {
@@ -136,6 +165,8 @@ export async function preview(i: Item, t: Table): Promise<Shown> {
         return {object: group(ball, post), far: 14, note: 'A ball and a post to see it by'}
     }
     const own = await MADE[i.id]?.(t)
+    const general = own ? undefined : GENERAL[i.of ?? i.id]
+    if (general) return {object: await general(t, i.id), far: 12}
     if (own) return own
     const s = i.scene
     if (s?.material) {
@@ -145,13 +176,6 @@ export async function preview(i: Item, t: Table): Promise<Shown> {
     if (s?.thing) {
         const [name, cut, w, d, h] = GARDEN.find(g => g[0] === s.thing)!
         return {object: await gardenPiece(name, cut), far: 6 + Math.max(w, d, h) * 2.6, clear: Math.min(w, d) * 0.32}
-    }
-    if (s?.cottage) {
-        const o = await (all ??= cottage()), whole = s.cottage === 'all'
-        const holder = new Object3D()
-        holder.userData.shares = {it: o, whole}
-        hold(holder)
-        return {object: holder, far: whole ? 44 : 34, clear: whole ? 6.6 : 3.2}
     }
     return {far: 30, note: i.from === 'none' ? 'Not made yet' : 'No picture of it alone yet'}
 }

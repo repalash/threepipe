@@ -72,7 +72,7 @@ export function hallParts(o: Object3D, like: HouseLike): Record<HallPart | 'oneW
         if (name === 'Glass') return 'window'
         if (name === 'brick' || name === 'stone' && y > top + 0.6 && !(Math.abs(x) < 2.1 && Math.abs(z) < 2.1)) return 'chimney'
         if (Math.abs(x) < 2.1 && Math.abs(z) < 2.1 && (name === 'slate' ? y > ridge + 0.1 : y > ridge - 4 && y > top + 0.3)) return 'tower'
-        if (name === 'slate' || name === 'oak' && y > top - 1.7 && Math.abs(x) > W + 0.1) return 'roof'
+        if (name === 'slate' || name === 'oak' && c.every(v => v[1] > top - 1.7) && Math.abs(x) > W + 0.1) return 'roof'
         if (name === 'stone') return y < 1 ? 'base' : 'window'
         if (name === 'lime') return 'wall'
         const window = panes.some(q => at(q, c))
