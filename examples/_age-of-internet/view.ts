@@ -77,9 +77,11 @@ export class GameView {
     private _paperTexture = new CanvasTexture(this._paper)
     private _paperMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, depthWrite: false})
     private _game?: Game
+    /** All that you have seen (m): the picture stays there, so that nobody gets lost on blank paper */
+    private _box = {left: FIELD.x * mm, right: (FIELD.x + FIELD.w) * mm, top: FIELD.y * mm, bottom: (FIELD.y + FIELD.h) * mm}
     private _drawn = -9
     /** Who you give orders to: a ring lies under each */
-    selected = new Set<Mine>(['you'])
+    selected = new Set<Mine>()
     private _wood!: Mesh
     private _scrap: Mesh[] = []
     private _stand = new Object3D()
@@ -206,12 +208,20 @@ export class GameView {
         if (now - this._drawn < 0.12) return
         this._drawn = now
         for (const {o, rect} of this._places) o.visible = isFound(g, rect)
+        const box = {left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity}
         const look = eyes(g), pen = this._paper.getContext('2d')!, image = pen.createImageData(SEEN.cols, SEEN.rows)
         for (let i = 0; i < g.seen.length; i++) {
             const at = {x: FIELD.x + (i % SEEN.cols + 0.5) * SQUARE, y: FIELD.y + (Math.floor(i / SEEN.cols) + 0.5) * SQUARE}
             image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255
+            if (g.seen[i]) {
+                box.left = Math.min(box.left, at.x * mm)
+                box.right = Math.max(box.right, at.x * mm)
+                box.top = Math.min(box.top, at.y * mm)
+                box.bottom = Math.max(box.bottom, at.y * mm)
+            }
             image.data[i * 4 + 3] = !g.seen[i] ? 255 : sees(look, at) ? 0 : FAINT * 255
         }
+        this._box = box
         pen.putImageData(image, 0, 0)
         this._paperTexture.needsUpdate = true
         for (const {o, all} of this._tiles) {
@@ -422,9 +432,9 @@ export class GameView {
         return this.viewer.scene.mainCamera as unknown as OrthographicCamera2
     }
 
-    private _aim() {
-        this.x = Math.max(FIELD.x * mm + 6, Math.min((FIELD.x + FIELD.w) * mm - 6, this.x))
-        this.y = Math.max(FIELD.y * mm + 6, Math.min((FIELD.y + FIELD.h) * mm - 6, this.y))
+    aim() {
+        this.x = Math.max(this._box.left, Math.min(this._box.right, this.x))
+        this.y = Math.max(this._box.top, Math.min(this._box.bottom, this.y))
         this.zoom = Math.max(9, Math.min(170, this.zoom))
         this._grass.visible = this.zoom < 80
         const cam = this._camera, d = 210
@@ -549,7 +559,7 @@ export class GameView {
             f.angle = Math.atan2(u.faceX, u.faceY)
         }
         for (const f of this._workers.values()) f.all.visible = false
-        this.selected = new Set(['you'])
+        this.selected = new Set()
         for (const b of this._benches) b.pieces = 0
         this._drawn = -9
         this._ringAge = 1
@@ -675,7 +685,7 @@ export class GameView {
         this._ring.visible = this._ringAge < 1
         this._ring.scale.setScalar(0.35 + this._ringAge * 0.5)
         ;(this._ring.material as any).opacity = 1 - this._ringAge
-        this._aim()
+        this.aim()
         this.viewer.renderManager.resetShadows()
         this.viewer.setDirty()
     }

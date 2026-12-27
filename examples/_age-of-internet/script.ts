@@ -70,7 +70,7 @@ function says(g: Game): string {
     if (held) return `You are holding ${RESOURCES[held].one}. Tap the office to go on.`
     if (isTired(u)) return 'You are very tired. Rest a while, or go to sleep.'
     if (idle.length) return `${idle.length === 1 ? `${idle[0].name} waits` : `${idle.length} workers wait`} for a task. Tap ${idle.length === 1 ? 'them' : 'one'}, then tap what they shall do: the scrap heap, the office, or a picture.`
-    if (!knowsPeople(g)) return 'Nobody else lives on your land. Follow the path and find out who is there: tap where you want to go.'
+    if (!knowsPeople(g)) return 'Nobody else lives on your land. Follow the path and find out who is there.'
     if (!s) return done ? 'These people have no computer yet. Build a stand near them, where they walk past.' : 'Build a computer first. Then you can sell it.'
     if (!isBuilt(g)) return 'Your stand is not finished. Tap it to go on.'
     if (forSale(g)) return keeper(g) ? 'Your stand is open.' : 'Your stand is closed. People can only buy while somebody stands there.'
@@ -205,6 +205,13 @@ async function init() {
         noteUntil = performance.now() + 5000
     }
 
+    /** With what somebody plays: words and hints fit that. A trackpad shows itself by how it scrolls */
+    let plays: 'touch' | 'mouse' | 'pad' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse', moved = false
+    const isTouch = () => plays === 'touch'
+    const RIGHT = () => plays === 'pad' ? 'tap with two fingers' : 'right-click'
+    /** The same sentence for a finger and for a mouse */
+    const fit = (text: string) => isTouch() ? text : text.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click')
+
     // ── the camera is yours: nothing moves it but you ────────────────────────────────────────────────────────────────
     const tall = () => canvas.clientWidth / Math.max(1, canvas.clientHeight) < 1
     /** So far you have seen no more than your own land */
@@ -218,6 +225,17 @@ async function init() {
         const a = view.ground(0, 0), b = view.ground(dx, dy)
         view.x -= (b.x - a.x) / 1000
         view.y -= (b.y - a.y) / 1000
+        moved = true
+    }
+    /** Nearer or further, and what is under the pointer stays there */
+    const zoomBy = (k: number, at?: Point) => {
+        const p = at && view.ground(at.x, at.y)
+        view.zoom = Math.max(9, Math.min(170, view.zoom * k))
+        if (!at || !p) return
+        view.aim()
+        const q = view.ground(at.x, at.y)
+        view.x += (p.x - q.x) / 1000
+        view.y += (p.y - q.y) / 1000
     }
     const held = new Set<string>(), ARROWS: Record<string, [number, number]> = {ArrowLeft: [1, 0], a: [1, 0], ArrowRight: [-1, 0], d: [-1, 0], ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1]}
     const glide = (dt: number) => held.forEach(k => pan(ARROWS[k][0] * dt * 900, ARROWS[k][1] * dt * 900))
@@ -228,10 +246,11 @@ async function init() {
     const chosen = () => [...view.selected]
     /** You, and nobody else */
     const isMe = () => view.selected.size === 1 && view.selected.has('you')
+    const isNobody = () => !view.selected.size
     /** The one worker that is selected, and nobody else */
     const worker = () => view.selected.size === 1 ? hired(game).find(w => view.selected.has(w.id)) : undefined
     const select = (all: Mine[]) => {
-        view.selected = new Set(all.length ? all : ['you' as const])
+        view.selected = new Set(all)
         tapped = true
         noteUntil = 0
     }
@@ -258,13 +277,14 @@ async function init() {
     const jobAt = (p: Point): Job | undefined => view.onStand(game.stand, p.x, p.y) ? !isBuilt(game) ? 'stand' : can(game, {type: 'stock'}) ? 'stock' : 'tend' : view.onHeap(p.x, p.y) ? 'fetch' : view.onOffice(p.x, p.y) ? 'build' : isMe() && view.onGarage(p.x, p.y) ? 'sleep' : undefined
     /** An order for those who are selected, at a point of the page: work, a talk, or go there */
     const command = (p: Point) => {
-        const job = jobAt(p)
+        const job = isNobody() ? undefined : jobAt(p)
         tapped = true
         noteUntil = 0
         if (job) {
             sound.play('select')
             // who is at it already stays
             if (!chosen().every(k => hasJob(k, job))) give(job)
+            view.mark(view.ground(p.x, p.y))
             return
         }
         const who = view.onNeighbour(p.x, p.y)
@@ -274,6 +294,7 @@ async function init() {
             sound.play('select')
             return
         }
+        if (isNobody()) return say(fit('Nobody is selected. Tap somebody first, then say where they shall go.'))
         const to = view.ground(p.x, p.y)
         // side by side, not all on one spot
         chosen().forEach((k, i) => queue.push({type: 'go', x: to.x + (i % 3 - (i ? 1 : 0)) * 1100, y: to.y + (i / 3 | 0) * 1100, ...k === 'you' ? {} : {who: k}}))
@@ -288,19 +309,32 @@ async function init() {
             return
         }
         const mine = view.onMine(game, p.x, p.y)
-        if (mine === undefined) return command(p)
+        if (mine === undefined) {
+            // like in every strategy game: a click on nothing selects nobody, and the right button sends them there. A finger has only one button
+            if (isTouch() || !isNobody() && jobAt(p) || view.onNeighbour(p.x, p.y) >= 0) command(p)
+            else {
+                select([])
+                askedUntil = 0
+            }
+            return
+        }
         sound.play('select')
         const now = performance.now(), twice = mine !== 'you' && last.who === mine && now - last.at < 400
         last = {at: now, who: mine}
+        // the same one again with a finger: nobody
+        const same = isTouch() && view.selected.size === 1 && view.selected.has(mine)
         if (twice) select(hired(game).filter(w => !w.away).map(w => w.id))
         else if (more) toggle(mine)
-        else select([mine])
+        else select(same ? [] : [mine])
     }
 
     // ── fingers and mouse. A finger moves the field, and a long press and then a drag selects. With a mouse a drag selects, and the right button moves the field or gives an order
     interface Press extends Point {fromX: number, fromY: number, moved: boolean, slack: number, boxes: boolean, button: number, timer?: number}
     const presses = new Map<number, Press>(), frame = $('box')
-    let pinch = 0
+    let pinch = 0, space = false
+    /** Where the mouse is, while no button is down */
+    let over: Point | undefined
+    canvas.addEventListener('pointerleave', () => over = undefined)
     const showBox = (p?: Press) => {
         frame.hidden = !p
         if (p) Object.assign(frame.style, {left: Math.min(p.x, p.fromX) + 'px', top: Math.min(p.y, p.fromY) + 'px', width: Math.abs(p.x - p.fromX) + 'px', height: Math.abs(p.y - p.fromY) + 'px'})
@@ -308,8 +342,13 @@ async function init() {
     canvas.addEventListener('contextmenu', e => e.preventDefault())
     canvas.addEventListener('pointerdown', e => {
         sound.unlock()
+        if (e.pointerType !== 'mouse') plays = 'touch'
+        else if (isTouch()) plays = 'mouse'
+        // from here on the keys are for the field again
+        ;(document.activeElement as HTMLElement | null)?.blur?.()
         canvas.setPointerCapture(e.pointerId)
-        const mouse = e.pointerType === 'mouse', p: Press = {x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY, moved: false, slack: mouse ? 6 : 12, boxes: mouse && !e.button, button: e.button}
+        // on a Mac a click with ctrl is the right button. With the space bar held a drag moves the field
+        const mouse = e.pointerType === 'mouse', button = mouse && e.ctrlKey ? 2 : e.button, p: Press = {x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY, moved: false, slack: mouse ? 6 : 12, boxes: mouse && !button && !space, button}
         if (!mouse) p.timer = window.setTimeout(() => {
             if (p.moved || presses.size > 1) return
             p.boxes = true
@@ -326,6 +365,7 @@ async function init() {
     })
     canvas.addEventListener('pointermove', e => {
         const p = presses.get(e.pointerId)
+        over = e.pointerType === 'mouse' && !p ? {x: e.clientX, y: e.clientY} : undefined
         if (!p) return
         const dx = e.clientX - p.x, dy = e.clientY - p.y
         p.x = e.clientX
@@ -348,10 +388,9 @@ async function init() {
         if (!p || cancelled) return
         if (p.moved && p.boxes) {
             const all = view.within(game, p, {x: p.fromX, y: p.fromY})
-            if (!all.length) return
             // like everywhere: those who work for you, and you only if there is nobody else
             select(all.length > 1 ? all.filter(k => k !== 'you') : all)
-            sound.play('select')
+            if (all.length) sound.play('select')
         } else if (!p.moved) {
             if (p.button === 2 && !placing) command(p)
             else tap(p, e.shiftKey || p.boxes && e.pointerType !== 'mouse')
@@ -359,10 +398,28 @@ async function init() {
     }
     canvas.addEventListener('pointerup', e => release(e, false))
     canvas.addEventListener('pointercancel', e => release(e, true))
-    canvas.addEventListener('wheel', e => {
+    // two fingers on a trackpad move the field, and a pinch zooms. The wheel of a mouse zooms: it turns in steps of 120
+    let padUntil = 0
+    addEventListener('wheel', e => {
+        if ((e.target as HTMLElement).closest?.('#routines, #help')) return
         e.preventDefault()
-        view.zoom *= Math.exp(e.deltaY * 0.0012)
+        const now = performance.now(), {wheelDeltaY = 0} = e as WheelEvent & {wheelDeltaY?: number}, steps = e.deltaMode !== 0 || !e.deltaX && Math.abs(wheelDeltaY) >= 120 && wheelDeltaY % 120 === 0
+        if (e.ctrlKey || e.metaKey) return zoomBy(Math.exp(Math.max(-40, Math.min(40, e.deltaY)) * 0.012), {x: e.clientX, y: e.clientY})
+        if (steps && now > padUntil) return zoomBy(Math.exp(Math.sign(e.deltaY) * 0.14), {x: e.clientX, y: e.clientY})
+        padUntil = now + 400
+        plays = 'pad'
+        pan(-e.deltaX, -e.deltaY)
     }, {passive: false})
+    // Safari tells of a pinch in its own way
+    let before_ = 1
+    const pinches = (ev: Event) => {
+        const e = ev as MouseEvent & {scale: number}
+        e.preventDefault()
+        if (isTouch()) return
+        if (ev.type === 'gesturechange') zoomBy(before_ / e.scale, {x: e.clientX, y: e.clientY})
+        before_ = ev.type === 'gesturechange' ? e.scale : 1
+    }
+    for (const name of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(name, pinches, {passive: false})
     /** The next one who waits for a task */
     const nextIdle = () => {
         const idle = hired(game).filter(w => !w.task && !w.away), w = idle[(idle.findIndex(o => view.selected.has(o.id)) + 1) % Math.max(1, idle.length)]
@@ -374,11 +431,24 @@ async function init() {
         if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.('input')) return
         const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
         if (k in ARROWS) held.add(k)
-        else if (k === 'Escape') placing ? place() : select(['you'])
+        else if (k === ' ') {
+            if ((e.target as HTMLElement).closest?.('button')) return
+            e.preventDefault()
+            space = true
+        } else if (k === 'Escape') placing ? place() : select([])
+        else if (k === '+' || k === '=') zoomBy(0.85)
+        else if (k === '-') zoomBy(1 / 0.85)
+        else if (k === 'h') home()
         else if (k === '.') nextIdle()
     })
-    addEventListener('keyup', e => held.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key))
-    addEventListener('blur', () => held.clear())
+    addEventListener('keyup', e => {
+        if (e.key === ' ') space = false
+        held.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key)
+    })
+    addEventListener('blur', () => {
+        held.clear()
+        space = false
+    })
 
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
     const line = $('line'), bar = $('bar'), hand = document.getElementById('hand')!, again = $('again'), plan = $('plan'), offer = $('offer'), bubble = $('bubble')
@@ -465,6 +535,8 @@ async function init() {
     const showWho = () => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined, card = $('who')
         $('body').hidden = !one
+        $('none').hidden = isNobody()
+        if (isNobody()) return write(card, '<b>Nobody is selected</b>')
         if (!one) return write(card, `<b>${all.length} selected</b>${all.map(k => `<i>${icon('worker')}${nameOf(k)}${signOf(doer(k))}</i>`).join('')}`)
         write(card, `<b>${nameOf(all[0])}</b>${isMe() ? '' : purse(one)}`)
         for (const [id, value, half, slow] of [['fed', fedOf(one), wantsMeal(one), `work ${speedOf(one)}`], ['energy', energyOf(one), energyOf(one) < 50, `walk ${Math.round(walkSpeed(one) * 100)}%`]] as const) {
@@ -520,6 +592,10 @@ async function init() {
         return {box, main, times, mark}
     })
     let known = new Set<ResourceId>()
+    $('none').onclick = () => {
+        sound.play('select')
+        select([])
+    }
     /** What those who are selected can do: which of it now, and which your body asks for */
     const showSkills = (due?: ResourceId) => SKILLS.forEach(([id, job, now], i) => {
         const {box, main, times, mark} = skillButtons[i], n = amount(game.you.has, id), has = !!n || game.you.open.includes(id), me = isMe(), all = chosen(), on = me ? game.you.job === job : all.every(k => hasJob(k, job)), label = me && n ? String(n) : ''
@@ -532,7 +608,7 @@ async function init() {
             }
         }
         // the others can do what goes on, once you have shown them
-        box.hidden = !has || !me && !lasts(job)
+        box.hidden = !has || isNobody() || !me && !lasts(job)
         main.classList.toggle('due', me && id === due)
         main.classList.toggle('off', !on && !now())
         main.classList.toggle('on', on)
@@ -582,6 +658,7 @@ async function init() {
     firsts.forEach(([el, job]) => el.onclick = () => {
         sound.play('select')
         tapped = true
+        if (isNobody()) select(['you'])
         give(job)
     })
     /** What you can say to who asks, one button each */
@@ -620,6 +697,7 @@ async function init() {
             return place(at)
         }
         if (!canPlace(placing.x, placing.y)) return
+        if (isNobody()) select(['you'])
         give('stand', placing)
         place()
     }
@@ -660,17 +738,18 @@ async function init() {
     letGo.onclick = () => {
         sound.play('select')
         queue.push({type: 'dismiss', who: worker()!.id})
-        select(['you'])
+        select([])
     }
     const show = (time: number) => {
         showTeam()
         showWho()
-        letGo.hidden = !worker() || !!placing || !!game.over
-        const w = worker(), me = isMe(), {you} = game, news = time * 1000 < noteUntil, fits = !!placing && canPlace(placing.x, placing.y)
+        // not a choice for the first minutes
+        letGo.hidden = !worker() || !!placing || !!game.over || goalAt < GOALS.length
+        const w = worker(), nobody = isNobody(), me = isMe() || nobody, {you} = game, news = time * 1000 < noteUntil, fits = !!placing && canPlace(placing.x, placing.y)
         const text = game.over ? ending() : placing ? 'Where should your stand be? Tap a place. People see it when they walk past, so near a path is good.' : !speed ? 'Paused. Move the slider to go on.' : news ? note :
             !tapped ? 'This is your land: your garage, your office, and a house for your three workers. Tap a worker.' : w ? forWorker(w) : !me ? 'Tap what they shall do: the scrap heap, the office, your stand, or a picture.' :
                 danger() || (you.task && !you.job && !you.path.length ? waitsFor(you) : '') || says(game)
-        if (line.textContent !== text) line.textContent = text
+        if (line.textContent !== fit(text)) line.textContent = fit(text)
         showHave()
         // or how long somebody still waits for what you say
         const at = w ?? you, t = game.tables[at.table], asks = isOn(game, 'answer') || !isMine(game) ? undefined : asking(game)[0]
@@ -692,18 +771,20 @@ async function init() {
         $('later').hidden = !placing
         again.hidden = !game.over && !all
         // the hand shows how it goes: first somebody, then what they shall do
-        const idle = hired(game).find(o => !o.task && !o.away), to = game.over || placing || !speed || team(game).some(o => o.task || o.todo.length) || !idle ? undefined : !tapped || me && !game.stand ? view.over(idle, 1.2) : w === idle ? view.page(TABLES[w.table].x, TABLES[w.table].y, 1) : undefined
+        const idle = hired(game).find(o => !o.task && !o.away), to = game.over || placing || !speed || team(game).some(o => o.task || o.todo.length) || !idle ? undefined : nobody || !tapped || me && !game.stand ? view.over(idle, 1.2) : w === idle ? view.page(TABLES[w.table].x, TABLES[w.table].y, 1) : undefined
         hand.toggleAttribute('hidden', !to || to.x < 20 || to.x > innerWidth - 40 || to.y > $('deck').getBoundingClientRect().top - 30)
         if (to) hand.style.transform = `translate(${to.x - 20}px, ${to.y + Math.abs(Math.sin(time * 4)) * 14}px)`
         document.body.classList.toggle('over', !!game.over)
         // what your body asks for
         showSkills(foodOf(you) < 2 && can(game, {type: 'buy'}) && you.job !== 'buy' ? 'canBuy' : foodOf(you) && wantsMeal(you) && you.job !== 'eat' ? 'canEat' : (hour >= 22 || hour < 5 || isLow(you, 'energy')) && you.job !== 'sleep' ? 'canSleep' : undefined)
+        $('skills').hidden = isNobody()
         showJob()
         showRoutines()
         // each of these is there from the time that it is of use
         auto.hidden = !routines || !panel.hidden
         map.hidden = seenNow() < landed + 60
         showMap(time)
+        showHint(time)
         findsPlaces()
         const next = game.over || placing ? undefined : goalNow(), goal = $('goal')
         goal.hidden = !next
@@ -800,12 +881,15 @@ async function init() {
     }
     // ── one thing after the other ────────────────────────────────────────────────────────────────────────────────────
     /** What comes next at the beginning: until it is so. Who has done all of it knows how it goes */
-    const GOALS: [string, () => boolean][] = [
-        ['Give each worker something to do', () => hired(game).every(w => w.task)],
-        ['Follow the path, and find out who lives there', () => knowsPeople(game)],
-        ['Build a stand near them', () => isBuilt(game)],
-        ['Put a computer on the stand', () => forSale(game) > 0],
-        ['Open the stand, and sell something', () => !!game.sold],
+    const GOALS: [() => string, () => boolean][] = [
+        [() => `Look around: ${isTouch() ? 'drag with a finger' : 'move two fingers on the trackpad, or drag with the right mouse button'}`, () => moved],
+        [() => 'Tap a worker to select them', () => !!worker() || hired(game).some(w => w.task)],
+        [() => isNobody() || isMe() || worker()?.task ? 'Now tap a worker who has nothing to do' : 'Give them something to do: tap the office, the scrap heap or a picture', () => hired(game).every(w => w.task)],
+        [() => 'Tap yourself to select you', () => isMe() || knowsPeople(game)],
+        [() => isNobody() ? 'Tap yourself to select you' : `Follow the path off your land: ${isTouch() ? 'tap' : RIGHT()} where you want to go`, () => knowsPeople(game)],
+        [() => 'Build a stand near them', () => isBuilt(game)],
+        [() => 'Put a computer on the stand', () => forSale(game) > 0],
+        [() => 'Open the stand, and sell something', () => !!game.sold],
     ]
     let goalAt = 0
     const goalNow = () => {
@@ -813,7 +897,7 @@ async function init() {
             goalAt++
             sound.play('won')
         }
-        return GOALS[goalAt]?.[0]
+        return GOALS[goalAt] && fit(GOALS[goalAt][0]())
     }
     /** Everything out there, and whether you have found it. In one building live several */
     const PLACES_THERE: [string, Rect][] = [
@@ -844,8 +928,8 @@ async function init() {
         unknown = PLACES_THERE.filter(([, o]) => !isFound(game, o))
         view.reset(game)
         view.stepped(game)
-        select(['you'])
-        tapped = false
+        select([])
+        tapped = moved = false
         home()
     }
     // ── the map: the whole field, turned like the picture ────────────────────────────────────────────────────────────
@@ -898,6 +982,20 @@ async function init() {
         pen.fillStyle = color
         pen.fill()
     }
+    const hint = $('hint')
+    let hinted = 0
+    /** Beside the mouse: what is there, and what a click does */
+    const showHint = (time: number) => {
+        if (time - hinted < 0.08) return
+        hinted = time
+        const p = over, mine = p && !placing && !game.over ? view.onMine(game, p.x, p.y) : undefined, job = p && mine === undefined && !placing && !isNobody() ? jobAt(p) : undefined, who = p && mine === undefined && !job && !placing ? view.onNeighbour(p.x, p.y) : -1
+        const text = mine !== undefined ? view.selected.has(mine) ? '' : `Click: select ${mine === 'you' ? 'yourself' : nameOf(mine)}` : job ? `Click: ${small(RESOURCES[skillFor(job)![0]].name)}` : who >= 0 ? `Click: talk to ${NPCS[who].name}` : ''
+        hint.hidden = !text
+        canvas.style.cursor = placing ? 'crosshair' : text ? 'pointer' : 'default'
+        if (!p || !text) return
+        if (hint.textContent !== text) hint.textContent = text
+        hint.style.transform = `translate(${Math.min(p.x + 16, innerWidth - hint.offsetWidth - 8)}px, ${p.y + 20}px)`
+    }
     let drawn = 0
     const showMap = (time: number) => {
         if (time - drawn < 0.1) return
@@ -919,6 +1017,7 @@ async function init() {
     }
     const goThere = (e: PointerEvent) => {
         const o = map.getBoundingClientRect(), a = (e.clientX - o.left) / o.width * map.width / scale + left, b = ((e.clientY - o.top) / o.height * map.height / scale + top) / SQUASH
+        moved = true
         view.x = (a * cos + b * sin) / 1000
         view.y = (b * cos - a * sin) / 1000
     }
@@ -928,6 +1027,32 @@ async function init() {
     }
     map.onpointermove = e => {
         if (e.buttons) goThere(e)
+    }
+    // ── all of the controls, for who wants to read them ──────────────────────────────────────────────────────────────
+    const help = $('help'), CONTROLS: [string, string, string][] = [
+        ['Select somebody', 'Click them, or their name on the left', 'Tap them, or their name on the left'],
+        ['Select several', 'Drag a box around them, or click with shift', 'Press long, then drag a box'],
+        ['Select nobody', 'Click on empty ground, or press Esc', 'Tap the same person again, or ✕ beside their name'],
+        ['Give them work', 'Click the office, a scrap heap, your stand or a picture', 'Tap the office, a scrap heap, your stand or a picture'],
+        ['Send them somewhere', 'Right-click. On a trackpad tap with two fingers', 'Tap the ground'],
+        ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
+        ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
+        ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
+        ['Who has no task', 'A red ? shows it. Press . for the next one', 'A red ? shows it'],
+    ]
+    $('helpme').onclick = () => {
+        sound.play('select')
+        help.hidden = !help.hidden
+        help.innerHTML = `<header><b>Controls</b><button type="button">Close</button></header><dl>${CONTROLS.map(([what, mouse, finger]) => `<dt>${what}</dt><dd>${isTouch() ? finger : mouse}</dd>`).join('')}</dl>`
+    }
+    help.onclick = e => {
+        if ((e.target as HTMLElement).closest('button')) help.hidden = true
+    }
+    $('nearer').onclick = () => zoomBy(0.8)
+    $('further').onclick = () => zoomBy(1.25)
+    $('house').onclick = () => {
+        sound.play('select')
+        home()
     }
     again.onclick = fresh
     $('mute').onclick = () => {
@@ -942,6 +1067,8 @@ async function init() {
         slider.setAttribute('aria-valuetext', speed ? `${speed} times` : text)
     }
     slider.oninput = setSpeed
+    // the arrow keys are for the field
+    slider.onchange = () => slider.blur()
     setSpeed()
     fresh()
 

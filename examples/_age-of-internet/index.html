@@ -41,6 +41,19 @@
         #speed { display: block; width: 190px; height: 28px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: none; }
         #mute { pointer-events: auto; padding: 0 14px; min-height: 52px; }
 
+        #helpme { pointer-events: auto; min-width: 52px; min-height: 52px; font-size: 24px; font-weight: 850; }
+        #help { position: fixed; z-index: 4; right: 10px; top: calc(74px + env(safe-area-inset-top)); width: min(520px, calc(100vw - 20px)); max-height: calc(100vh - 90px); overflow: auto; padding: 14px 18px 16px; }
+        #help header { display: flex; justify-content: space-between; align-items: center; font-size: 21px; }
+        #help header button { min-height: 42px; padding: 0 14px; border-radius: 9px; background: var(--soft); font-size: 15px; }
+        #help dl { display: grid; grid-template-columns: 148px 1fr; gap: 0 14px; margin: 8px 0 0; font-size: 15px; line-height: 1.3; }
+        #help dt, #help dd { margin: 0; padding: 8px 0; border-top: 1px solid #e2ddcc; }
+        #help dt { font-weight: 750; }
+        #hint { position: fixed; z-index: 2; left: 0; top: 0; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; border-radius: 7px; padding: 3px 9px 4px; pointer-events: none; white-space: nowrap; }
+        #eye { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; }
+        #eye button { width: 46px; height: 46px; padding: 0; font-size: 26px; font-weight: 800; display: grid; place-items: center; }
+        #eye svg { width: 26px; height: 26px; }
+        #none { min-width: 34px; min-height: 34px; border-radius: 9px; background: var(--soft); font-size: 15px; }
+
         /* on the left: you and your people */
         #team { position: fixed; left: 10px; top: calc(74px + env(safe-area-inset-top)); display: grid; gap: 6px; justify-items: start; }
         #team button { display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px 0 6px; border-radius: 10px; background: var(--paper); font-size: 15px; }
@@ -78,7 +91,7 @@
         /* at the bottom: what they can do, who is selected, and the map */
         #deck { position: fixed; left: 10px; right: 10px; bottom: var(--edge); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; pointer-events: none; }
         #deck > * { pointer-events: auto; min-height: 132px; }
-        #deck > #goal { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); min-height: 0; margin: 0; padding: 7px 16px 8px; font-size: 17px; font-weight: 650; white-space: nowrap; pointer-events: none; background: var(--ink); color: #fff; }
+        #deck > #goal { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); min-height: 0; margin: 0; padding: 7px 16px 8px; font-size: 17px; font-weight: 650; width: max-content; max-width: min(760px, calc(100vw - 20px)); text-align: center; pointer-events: none; background: var(--ink); color: #fff; }
         #goal b { color: var(--yellow); margin-right: 6px; }
         #skills { display: grid; grid-template-columns: repeat(5, 74px); grid-auto-rows: 76px; gap: 6px; padding: 10px; align-content: start; }
         #skills div { position: relative; }
@@ -157,6 +170,7 @@
             #top { flex-wrap: wrap; gap: 6px; }
             #have { width: 100%; justify-content: space-between; gap: 0; padding: 0 6px; }
             #have b { font-size: 19px; } #have svg { width: 24px; height: 24px; }
+            #eye { display: none; } #help dl { grid-template-columns: 110px 1fr; } #mute { padding: 0 10px; font-size: 15px; } #helpme { min-width: 44px; }
             #right { width: 100%; } #time { flex: 1; } #speed { width: 100%; }
             #team { top: calc(124px + env(safe-area-inset-top)); gap: 5px; } #team button { font-size: 14px; }
             #auto { top: calc(124px + env(safe-area-inset-top)); } #auto i { display: none; } #auto > small { display: block; font-size: 13px; padding: 0 3px; }
@@ -181,8 +195,11 @@
 <div id="bubble" class="paper" role="status" hidden><b></b><small id="day"></small><span></span></div>
 <svg id="hand" viewBox="0 0 48 48" aria-hidden="true" hidden><path d="M17 23V8a4 4 0 0 1 8 0v11l2-.6a4 4 0 0 1 5 1.6 4 4 0 0 1 5 1.4 4 4 0 0 1 5 3.800V33c0 7-5 12-12 12h-3c-4 0-7-1.500-9.500-4.500L7 28a3.600 3.600 0 0 1 5.500-4.700Z" fill="#fff" stroke="#10201f" stroke-width="2.500" stroke-linejoin="round"/></svg>
 <div id="box" hidden></div>
+<div id="hint" aria-hidden="true" hidden></div>
+<section id="help" class="paper" aria-label="Controls" hidden></section>
+<div id="eye"><button type="button" id="nearer" class="paper" aria-label="Zoom in">+</button><button type="button" id="further" class="paper" aria-label="Zoom out">−</button><button type="button" id="house" class="paper" aria-label="Back to your land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500V20h-6v-5H9v5H3z" fill="#0f8a8d"/></svg></button></div>
 <div id="top"><div id="have" class="paper" role="group" aria-label="What you have"></div>
-    <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="mute" class="paper" aria-pressed="false">Sound on</button></div></div>
+    <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="mute" class="paper" aria-pressed="false">Sound on</button><button type="button" id="helpme" class="paper" aria-label="Controls">?</button></div></div>
 <div id="team" role="group" aria-label="You and your workers"></div>
 <button type="button" id="auto" class="paper"></button>
 <section id="routines" class="paper" aria-label="Routines" hidden></section>
@@ -190,7 +207,7 @@
     <p id="goal" class="paper" role="status" hidden></p>
     <div id="skills" class="paper" role="group" aria-label="What they can do"></div>
     <div id="say" class="paper" role="status">
-        <div id="head"><div id="who"></div><div id="body"><div id="fed" role="group" aria-label="Food level"><span></span><i><u></u></i></div><div id="energy" role="group" aria-label="Energy"><span></span><i><u></u></i></div></div></div>
+        <div id="head"><div id="who"></div><button type="button" id="none" aria-label="Select nobody">✕</button><div id="body"><div id="fed" role="group" aria-label="Food level"><span></span><i><u></u></i></div><div id="energy" role="group" aria-label="Energy"><span></span><i><u></u></i></div></div></div>
         <div id="now" aria-live="off" hidden></div><p id="line"></p><div id="bar" hidden><i></i></div><div id="answers" role="group" aria-label="Your answers" hidden></div>
         <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="code" class="big" hidden>Write a program</button><button type="button" id="fill" class="big" hidden>Put it on your stand</button><button type="button" id="offer" class="big" hidden>Open your stand</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
     </div>
