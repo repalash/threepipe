@@ -1,4 +1,4 @@
-import {ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, type MaterialExtension, RedFormat, Vector2} from 'threepipe'
+import {ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, type MaterialExtension, RedFormat, Vector2, Vector3, Vector4} from 'threepipe'
 
 // Where two materials of the ground meet. Each cell says how much of the second one it has (0 … 1). Nothing draws the squares:
 // the shares are evened out between the cells, and the border is where they are half and half: a line that is straight
@@ -85,12 +85,16 @@ export interface BorderUniforms {
     /** the sand's ripples: how high, how far apart (metres) */
     sandRipple: {value: number}
     sandApart: {value: number}
+    /** how much of it is rippled; its hues, streaks, crust (0..1 each); and wet: the water's level, how far above it a wave reaches, how wide the damp is, 1 (0: no water) */
+    sandRippled: {value: number}
+    sandLike: {value: Vector3}
+    sandWet: {value: Vector4}
 }
-export const borderUniforms = (): BorderUniforms => ({borderMap: {value: null}, borderFrom: {value: new Vector2()}, borderSize: {value: 1}, borderFade: {value: 0}, borderRough: {value: 0}, borderThin: {value: 0}, borderWave: {value: 1}, borderSand: {value: new Color()}, sandRipple: {value: 0}, sandApart: {value: 0.3}})
+export const borderUniforms = (): BorderUniforms => ({borderMap: {value: null}, borderFrom: {value: new Vector2()}, borderSize: {value: 1}, borderFade: {value: 0}, borderRough: {value: 0}, borderThin: {value: 0}, borderWave: {value: 1}, borderSand: {value: new Color()}, sandRipple: {value: 0}, sandApart: {value: 0.3}, sandRippled: {value: 0.5}, sandLike: {value: new Vector3(1, 1, 1)}, sandWet: {value: new Vector4()}})
 
 /** `borderMetres(p)`: how far a place on the ground is inside the sand, its wandering in it; `borderShare`: how much of it is sand */
 export const BORDER = /* glsl */`
-uniform sampler2D borderMap; uniform vec2 borderFrom; uniform float borderThin, borderSize, borderFade, borderRough, borderWave; uniform vec3 borderSand; uniform float sandRipple, sandApart;
+uniform sampler2D borderMap; uniform vec2 borderFrom; uniform float borderThin, borderSize, borderFade, borderRough, borderWave; uniform vec3 borderSand; uniform float sandRipple, sandApart, sandRippled; uniform vec3 sandLike; uniform vec4 sandWet;
 float borderHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float borderNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(borderHash(i), borderHash(i + vec2(1.0, 0.0)), f.x), mix(borderHash(i + vec2(0.0, 1.0)), borderHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float borderMetres(vec2 p) {
@@ -115,20 +119,22 @@ if (sandRipple > 0.0) {
     float bend = 1.5 * borderNoise(p * 0.55 / sandApart * 0.3) + 0.5 * borderNoise(p * 1.1 / sandApart * 0.6 + 9.0);
     float turn = 6.2832 * (dot(p, along) / sandApart * 1.0 + bend);
     // (they come and go, in large patches with smooth sand between)
-    there *= smoothstep(0.42, 0.62, borderNoise(p / 7.0 + 21.0));
+    there *= smoothstep(0.92 - sandRippled, 1.12 - sandRippled, 0.1 + 0.9 * borderNoise(p / 7.0 + 21.0));
+    // (none where it slides down a dune's lee, few where it is wet)
+    there *= smoothstep(0.86, 0.94, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * (1.0 - 0.75 * labSandWet);
     float steep = sandRipple / sandApart * 6.2832 * (0.35 + 0.65 * smoothstep(0.25, 0.65, borderNoise(p * 0.7 + 3.0)));
     float rise = steep * (cos(turn) + 0.35 * cos(2.0 * turn + 0.9));
     // and the sand itself lies in low drifts, each with a lit and a shaded side
     vec2 e = vec2(0.35, 0.0), q = p / 3.4 + 0.6 * vec2(borderNoise(p / 6.0), borderNoise(p / 6.0 + 5.0));
     vec2 drift = vec2(borderNoise(q + e.xy) - borderNoise(q - e.xy), borderNoise(q + e.yx) - borderNoise(q - e.yx));
-    normal = normalize(normal - labSand * (1.0 - labGrass) * 0.42 * (viewMatrix * vec4(drift.x, 0.0, drift.y, 0.0)).xyz);
+    normal = normalize(normal - labSand * (1.0 - labGrass) * (1.0 - labSandWet) * 0.42 * (viewMatrix * vec4(drift.x, 0.0, drift.y, 0.0)).xyz);
     normal = normalize(normal - there * rise * (viewMatrix * vec4(along.x, 0.0, along.y, 0.0)).xyz);
 }
 `
 
 /** a lawn material with sand on the other side of the border (looklab/style.ts paints both) */
 export const borderOf = (uniforms: BorderUniforms): MaterialExtension => ({
-    extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-border-5', priority: -10, parsFragmentSnippet: BORDER,
+    extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-border-6', priority: -10, parsFragmentSnippet: BORDER,
     shaderExtender: (s: {fragmentShader: string}) => {
         s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <color_fragment>', `#include <color_fragment>
 {
@@ -137,6 +143,7 @@ export const borderOf = (uniforms: BorderUniforms): MaterialExtension => ({
     labGrass = borderGrass((cameraPosition - vViewPosition * mat3(viewMatrix)).xz, metres, fwidth(metres) * 1.5);
     labBare = labSandy = borderSand;
     labSand = 1.0;
+    labSandLike = sandLike;
 }`)
     },
 } as unknown as MaterialExtension)

@@ -49,6 +49,13 @@ Everything on the ground is drawn from these numbers and nothing else: the soil'
 which plants there are. So any new thing (rain, a flood, a fire) is a rule that changes numbers. `field/border.ts` and `field/land.ts`
 have the first two already.
 
+## Sand (made, first version, 2026-12-27)
+One item, *Sand* (general), says all of it in numbers: colour, how much its patches differ, wind streaks, dry crust, ripples, pebbles,
+stones, grass, shells, how high its dunes are and how far apart (`field/sands.ts`). Its kinds are variants: *Dry sand*, *Dune sand*,
+*Beach sand*. Dunes are the land's own height, so one climbs them: a long gentle side, a winding crest, a lee as steep as sand can lie.
+A beach is a coast (`Coast`: where, how wide, how it falls, how deep) with that sand on it; the water runs up it and draws back.
+Open: their pictures and sliders on the item page; a frame time at the budget for a wide view of dunes; rounder, less violet stones.
+
 ## In this order
 | | What | Good when |
 |---|---|---|

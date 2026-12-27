@@ -78,6 +78,13 @@ const EARTH = /* glsl */`
     labGrass = grown * (1.0 - sandy);
     labBare = landEarth;
     labSandy = borderSand;
+    labSandLike = sandLike;
+    if (sandWet.w > 0.0) {
+        // how far above the water (it creeps higher here, lower there), and the lines the last tides left
+        float above = landAt(p).x - sandWet.x + 0.05 * (borderNoise(p * 0.45) - 0.5) + 0.03 * (borderNoise(p * 1.7) - 0.5);
+        labSandWet = 1.0 - smoothstep(sandWet.y, sandWet.y + sandWet.z, above);
+        labSandTide = above - sandWet.y;
+    }
     labSand = sandy / max(0.001, sandy + (1.0 - sandy) * (1.0 - grown));
 }
 `
@@ -212,7 +219,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-16', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-17', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -277,7 +284,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-14', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-15', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

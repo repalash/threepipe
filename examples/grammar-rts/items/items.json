@@ -91,6 +91,221 @@
    }
   },
   {
+   "id": "sand",
+   "name": "Sand",
+   "kind": "general",
+   "from": "table",
+   "says": "Sand of any kind: its colour and patches, what the wind does to it, how high it is blown, what lies and grows on it.",
+   "see": "A piece of sand with the numbers beside it.",
+   "made": [
+    {
+     "item": "sand-soil"
+    },
+    {
+     "item": "sand-grains"
+    }
+   ],
+   "settings": {
+    "colour": {
+     "value": "#e3c58c",
+     "label": "Its colour"
+    },
+    "hues": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How much its patches differ in hue"
+    },
+    "streaks": {
+     "value": 1,
+     "min": 0,
+     "max": 1.5,
+     "step": 0.05,
+     "label": "The wind's streaks"
+    },
+    "crust": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Dry crust with cracks"
+    },
+    "ripple": {
+     "value": 0.012,
+     "min": 0,
+     "max": 0.05,
+     "step": 0.001,
+     "label": "How high its ripples are",
+     "unit": "m"
+    },
+    "apart": {
+     "value": 0.34,
+     "min": 0.05,
+     "max": 1,
+     "step": 0.01,
+     "label": "From ripple to ripple",
+     "unit": "m",
+     "with": "ripple"
+    },
+    "rippled": {
+     "value": 0.5,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How much of it is rippled",
+     "with": "ripple"
+    },
+    "pebbles": {
+     "value": 1,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "label": "Pebbles"
+    },
+    "stones": {
+     "value": 1.4,
+     "min": 0,
+     "max": 4,
+     "step": 0.1,
+     "label": "Places with stones, for 100 m²"
+    },
+    "tufts": {
+     "value": 1.2,
+     "min": 0,
+     "max": 6,
+     "step": 0.1,
+     "label": "Places with grass, for 100 m²"
+    },
+    "grass": {
+     "value": "#ecd08d",
+     "label": "Its grass"
+    },
+    "shells": {
+     "value": 0,
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "label": "Shells, for 100 m² along the tide"
+    },
+    "dune": {
+     "value": 0,
+     "min": 0,
+     "max": 8,
+     "step": 0.1,
+     "label": "How high its dunes are",
+     "unit": "m"
+    },
+    "duneApart": {
+     "value": 24,
+     "min": 10,
+     "max": 60,
+     "step": 1,
+     "label": "From dune to dune",
+     "unit": "m",
+     "with": "dune"
+    }
+   },
+   "code": {
+    "type": "Data",
+    "is": "The numbers of a sand; the land's height, its colours and what stands on it are made by them",
+    "file": "field/sands.ts"
+   }
+  },
+  {
+   "id": "dry-sand",
+   "name": "Dry sand",
+   "kind": "place",
+   "from": "table",
+   "says": "Open dry ground: patches of hue, cracked crust, stones, tufts of dry grass.",
+   "see": "Dry ground: a variant of the sand.",
+   "made": [
+    {
+     "item": "sand"
+    }
+   ],
+   "of": "sand",
+   "set": {
+    "colour": "#e3c58c"
+   },
+   "code": {
+    "type": "Data",
+    "is": "A variant: the sand with numbers of its own",
+    "object": "sandLike",
+    "file": "field/sands.ts"
+   }
+  },
+  {
+   "id": "dune-sand",
+   "name": "Dune sand",
+   "kind": "place",
+   "from": "table",
+   "says": "A desert: rows of dunes with sharp crests, rippled all over, with hardly anything on it.",
+   "see": "Dunes: a variant of the sand.",
+   "made": [
+    {
+     "item": "sand"
+    }
+   ],
+   "of": "sand",
+   "set": {
+    "colour": "#e9bd7c",
+    "hues": 0.4,
+    "streaks": 0.55,
+    "crust": 0,
+    "ripple": 0.016,
+    "apart": 0.27,
+    "rippled": 0.95,
+    "pebbles": 0,
+    "stones": 0.05,
+    "tufts": 0.12,
+    "dune": 3.6,
+    "duneApart": 25
+   },
+   "code": {
+    "type": "Data",
+    "is": "A variant: the sand with numbers of its own",
+    "object": "sandLike",
+    "file": "field/sands.ts"
+   }
+  },
+  {
+   "id": "beach-sand",
+   "name": "Beach sand",
+   "kind": "place",
+   "from": "table",
+   "says": "A beach: pale and fine, dark where the waves reach, with the tide's lines, shells and beach grass.",
+   "see": "A beach: a variant of the sand.",
+   "made": [
+    {
+     "item": "sand"
+    }
+   ],
+   "of": "sand",
+   "set": {
+    "colour": "#ecd9b4",
+    "hues": 0.25,
+    "streaks": 0.4,
+    "crust": 0,
+    "ripple": 0.007,
+    "apart": 0.16,
+    "rippled": 0.45,
+    "pebbles": 0.12,
+    "stones": 0.1,
+    "tufts": 1.8,
+    "grass": "#a9b56a",
+    "shells": 14,
+    "dune": 0.9,
+    "duneApart": 13
+   },
+   "code": {
+    "type": "Data",
+    "is": "A variant: the sand with numbers of its own",
+    "object": "sandLike",
+    "file": "field/sands.ts"
+   }
+  },
+  {
    "id": "grass-colour",
    "name": "Grass colour",
    "was": "grass-green",

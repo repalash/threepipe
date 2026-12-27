@@ -28,7 +28,7 @@ export const WALKERS = ['villager', 'scout']
 /** one only: the house is one piece, the land holds one pond */
 export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall', 'cottage-plot']
 /** nowhere yet by itself, though it is a thing or a place: a stream has to cross the map, and to lower it; the flag and the town hall are parts of the town centre; and the sixteen homes of the library */
-export const NOWHERE = ['stream', 'ground-cell', 'player-flag', 'town-hall',
+export const NOWHERE = ['stream', 'dry-sand', 'dune-sand', 'beach-sand', 'ground-cell', 'player-flag', 'town-hall',
     'timber-cottage', 'reed-roundhouse', 'octagonal-watch-lodge', 'clay-hall', 'victorian-villa', 'copper-conservatory', 'mansard-residence', 'queen-anne-turret', 'suburban-house', 'zinc-barrel-house', 'terrace-bungalow', 'terracotta-pavilion', 'solar-house', 'glass-rotunda', 'wave-house', 'sky-garden']
 /** the scout's round */
 export const ROUND: [x: number, z: number][] = [[11, 8], [6, 21], [17, 38], [29, 40], [46, 29], [44, 15], [31, 9]]

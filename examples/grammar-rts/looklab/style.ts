@@ -39,7 +39,7 @@ export const GIVEN = /* glsl */`
 #ifndef LAB_GIVEN
 #define LAB_GIVEN
 // (what a material's own shader may say first: view/terrain.ts)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSand = 0.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; float labSand = 0.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
 #endif
 `
 const PARS = /* glsl */`
@@ -73,25 +73,32 @@ float labTones(float d) {
     return 0.5 + 1.1 * (f + smoothstep(0.25, 0.75, n - f)) / 4.0;
 }
 /* sand: large quiet patches that change their hue slowly (ochre, rose, pale, lilac where it lies low), long streaks as the wind
-   draws them, and in a few places a dry crust, cracked. at: metres; pixel: how many of them one dot covers */
-vec3 labSandAt(vec2 at, vec3 sand, float pixel) {
+   draws them, and in a few places a dry crust, cracked. at: metres; pixel: how many of them one dot covers; up: 1 where it lies level */
+vec3 labSandAt(vec2 at, vec3 sand, float pixel, float up) {
     vec2 w = vec2(dot(at, vec2(0.6, -0.8)), dot(at, vec2(0.8, 0.6)));
     vec2 bent = vec2(w.x / 11.0, w.y / 6.5) + 1.1 * vec2(labNoise(at / 9.0 + 3.0), labNoise(at / 9.0 + 17.0));
     float a = labNoise(bent), b = labNoise(bent * 1.7 + 31.0), c = labNoise(bent * 0.8 + 57.0);
     // (a patch ends in the wind's strokes, not in a mist)
     float ragged = 0.20 * (labNoise(vec2(w.x * 0.45, w.y * 5.0 + labNoise(at * 0.5) * 2.0)) - 0.5) + 0.10 * (labNoise(vec2(w.x * 1.2, w.y * 15.0)) - 0.5);
     vec3 tint = vec3(1.0);
+    float slide = (1.0 - smoothstep(0.86, 0.94, up)) * (1.0 - labSandWet);
     tint = mix(tint, vec3(0.99, 0.88, 0.66), smoothstep(0.46, 0.66, a + ragged));
     tint = mix(tint, vec3(0.94, 0.77, 0.84), 0.9 * smoothstep(0.52, 0.70, b + ragged));
     tint = mix(tint, vec3(1.07, 1.13, 1.28), 0.8 * smoothstep(0.56, 0.72, c + ragged));
     tint = mix(tint, vec3(0.80, 0.74, 1.00), 0.6 * smoothstep(0.58, 0.74, labNoise(bent * 1.3 + 83.0) + ragged));
+    tint = mix(vec3(1.0), tint, labSandLike.x);
     // the streaks: long along the wind, at three widths, each in its own places
     float s1 = labNoise(vec2(w.x * 0.28, w.y * 2.6 + labNoise(at * 0.35) * 2.0)), s2 = labNoise(vec2(w.x * 0.7 + 9.0, w.y * 8.0 + labNoise(at * 0.6) * 3.0)), s3 = labNoise(vec2(w.x * 1.6, w.y * 24.0));
     float streak = 0.55 * labTones(0.5 + s1) + 0.30 * labTones(0.5 + s2) * (1.0 - smoothstep(0.03, 0.10, pixel)) + 0.15 * (0.6 + s3);
     float where = 0.45 + 0.55 * smoothstep(0.3, 0.7, labNoise(at / 5.0 + 41.0));
-    vec3 lit = sand * tint * (1.0 + 0.55 * where * (streak - 1.0));
+    where *= labSandLike.y * (1.0 - labSandWet);
+    vec3 lit = sand * tint * (1.0 + 0.55 * where * (1.0 - slide) * (streak - 1.0));
+    // down a dune's lee it slides in tongues, each a little paler or darker than the next
+    if (slide > 0.0) lit *= mix(vec3(1.0), vec3(1.16, 1.02, 1.30), slide);
+    if (slide > 0.0) lit *= 1.0 + slide * 0.16 * (labTones(labNoise(vec2(w.x * 1.6 + labNoise(at * 0.8), w.y * 0.35))) - 1.0 + 0.5 * (labNoise(vec2(w.x * 5.0, w.y * 0.8)) - 0.5));
     // the crust: cells as wide as a hand is long, dark thin cracks between them
     float dry = smoothstep(0.70, 0.80, labNoise(at / 6.0 + 71.0) * 0.8 + 0.2 * labNoise(at * 1.3)) * (1.0 - smoothstep(0.010, 0.030, pixel));
+    dry *= labSandLike.z;
     if (dry > 0.0) {
         vec2 g = at * 2.6 + 0.5 * vec2(labNoise(at * 3.0), labNoise(at * 3.0 + 9.0)), i = floor(g), f = fract(g);
         float near = 9.0, next = 9.0;
@@ -103,6 +110,14 @@ vec3 labSandAt(vec2 at, vec3 sand, float pixel) {
         float gap = sqrt(next) - sqrt(near);
         lit = mix(lit, lit * vec3(1.06, 1.05, 1.08), dry * 0.6);
         lit = mix(lit, lit * vec3(0.52, 0.40, 0.46), dry * (1.0 - smoothstep(0.02, 0.055 + pixel * 2.0, gap)));
+    }
+    // wet: darker and cooler, the sky in it where the last wave ran; above it the tide's lines, thin, broken, one under the other
+    if (labSandTide < 50.0) {
+        lit = mix(lit, lit * vec3(0.47, 0.41, 0.40), labSandWet);
+        lit = mix(lit, vec3(0.17, 0.27, 0.38), 0.40 * labSandWet * (1.0 - smoothstep(-0.09, 0.03, labSandTide + 0.05 * labNoise(at * vec2(0.5, 1.6)))));
+        float bend = 0.035 * labNoise(at * 0.7) + 0.02 * labNoise(at * 2.6), t = labSandTide + bend;
+        float line = max(1.0 - smoothstep(0.0, 0.012, abs(t - 0.13)), 0.7 * (1.0 - smoothstep(0.0, 0.009, abs(t - 0.22)))) * smoothstep(0.32, 0.6, labNoise(at * 1.6 + 5.0));
+        lit = mix(lit, lit * vec3(0.55, 0.47, 0.42), line * 0.8);
     }
     return lit * (0.985 + 0.05 * (labNoise(at * 38.0) - 0.5));
 }
@@ -209,7 +224,7 @@ vec3 labShadeAlbedo;
             earth = mix(earth, vec3(0.255, 0.225, 0.275) * (0.75 + 0.45 * labNoise(face * 3.0)), stone * 0.9);
             earth *= mix(1.0, 0.42, smoothstep(0.02, 0.55, labGrass));
             // sand: patches of hue, the wind's streaks, a crust with cracks here and there (labSandAt)
-            if (labSand > 0.0) earth = mix(earth, labSandAt(labWorld.xz, labSandy, max(fwidth(labWorld.x), fwidth(labWorld.z))), labSand);
+            if (labSand > 0.0) earth = mix(earth, labSandAt(labWorld.xz, labSandy, max(fwidth(labWorld.x), fwidth(labWorld.z)), abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y)), labSand);
             base = mix(earth, base, labGrass);
             labShadeAlbedo = mix(earth, labShadeAlbedo, labGrass);
         }
@@ -227,6 +242,19 @@ vec3 labShadeAlbedo;
         float band = labNoise(vec2(labWorld.x * 0.34, labWorld.z * 1.5 + 0.7 * labNoise(labWorld.xz * 0.6))) * 0.65 + labNoise(vec2(labWorld.x * 0.9 + 4.0, labWorld.z * 3.4)) * 0.35;
         vec3 water = mix(labWaterDeep, labWaterPale, clamp(shallow + (smoothstep(0.40, 0.62, band) - 0.5) * 0.30, 0.0, 1.0));
         water += vec3(0.16, 0.24, 0.25) * smoothstep(0.62, 0.78, band) * (0.35 + 0.65 * shallow);
+        if (labSea > 0.0) {
+            // the sea: large slow patches of depth, over them small waves that lie along the shore and move in, their lit
+            // sides pale; small points of light
+            vec2 at = labWorld.xz, go = vec2(0.10, 0.55) * labSeaTime;
+            float broad = labNoise(at / vec2(26.0, 14.0) + 3.0), deep = smoothstep(0.25, 2.4, labDepth + 1.2 * (broad - 0.5));
+            float w1 = labNoise(at * vec2(0.32, 0.95) - go * 0.7 + 0.9 * labNoise(at * 0.35)), w2 = labNoise(at * vec2(0.9, 2.6) - go * 1.5 + 7.0 + 0.6 * labNoise(at * 1.1));
+            float wave = 0.62 * w1 + 0.38 * w2, seen = 1.0 - smoothstep(0.10, 0.35, fwidth(at.y));
+            water = mix(labWaterPale, labWaterDeep, deep);
+            water *= 0.88 + 0.30 * smoothstep(0.36, 0.60, wave) + 0.10 * (w2 - 0.5) * seen;
+            water = mix(water, labWaterPale * 1.35, 0.55 * smoothstep(0.60, 0.70, wave) * (1.0 - 0.5 * deep));
+            water += vec3(0.55, 0.62, 0.62) * seen * smoothstep(0.80, 0.90, labNoise(at * vec2(3.0, 7.0) - go * 3.0)) * smoothstep(0.55, 0.65, wave);
+            water *= 1.0 - 0.22 * labSwell;
+        }
         // (shallow and clear: what is under it)
         water = mix(water, labSandy * mix(vec3(1.0), labWaterPale * 2.0, 0.45), labWet);
         water = mix(water, vec3(0.80, 0.88, 0.90), labFoam);
@@ -314,7 +342,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-21',
+        computeCacheKey: 'look-lab-28',
         isCompatible: () => true,
     } as MaterialExtension])
 }

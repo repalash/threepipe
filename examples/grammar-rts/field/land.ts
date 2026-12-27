@@ -1,5 +1,6 @@
 import type {Table} from '../items/table.js'
 import {circle, type Outline, Shares} from './border.js'
+import {type Coast, dunes, inland, sea, shore} from './sands.js'
 import {pond, type PondLike} from './water.js'
 
 // The land under the field, by its cells: squares two metres a side, never seen as such. Each has a height, what grows
@@ -39,6 +40,10 @@ export interface LandLike {
     sand: number
     /** a pond, and its middle */
     pond?: PondLike & {at: [x: number, z: number]} | null
+    /** dunes on its sand: how high, how far apart (metres) */
+    dune?: [high: number, apart: number]
+    /** a beach along one side, and the sea */
+    coast?: Coast | null
 }
 /** the pond's middle, if it is not moved: past the cottage's lane, on nearly level ground */
 export const POND_AT: [x: number, z: number] = [42, 3]
@@ -72,6 +77,8 @@ export class Land {
     private _near: Uint8Array
     /** the pond in it: how much lower each place is for it, and its water, a square sheet at a level */
     private _pond: Outline | null = null
+    private _dune: Outline | null = null
+    private _shore: Outline | null = null
     water: {at: [x: number, z: number], side: number, level: number} | null = null
     private _hand = new Map<number, Change>()
 
@@ -94,6 +101,18 @@ export class Land {
             this.water = {at: [x, z], side: like.pond.across * 1.3, level: ground + p.level}
             this._pond = (a, b) => p.bed(a - x, b - z)
             if (like.pond.sand > 0) this._shapes.push({of: (a, b) => p.sandy(a - x, b - z), about: [x, z, like.pond.across * 0.7 + like.pond.sand]})
+        }
+        if (like.coast) {
+            const c = like.coast, far = inland(c)
+            this._shore = shore(c)
+            // (the sheet lies as high as a wave runs up: water.ts leaves out what is dry)
+            this.water = {at: [0, c.z - like.size / 2 + 12], side: like.size, level: sea(c)}
+            this._shapes.push({of: (x, z) => c.wide - far(x, z), about: [0, 0, like.size]})
+        }
+        if (like.dune && like.dune[0] > 0) {
+            // (they die away towards the sand's edge, and before the water)
+            const high = dunes(...like.dune), c = like.coast, far = c && inland(c)
+            this._dune = (x, z) => { const s = this._shapes.reduce((a, o) => Math.max(a, o.of(x, z)), -99); return s <= 0 ? 0 : high(x, z) * smooth(0.5, 11, s) * (far ? smooth(c!.wide * 0.5, c!.wide * 0.8, far(x, z)) : 1) }
         }
         if (sampled) this._sample(0, 0, this.side - 1, this.side - 1)
     }
@@ -171,7 +190,7 @@ export class Land {
             const off = (t - low - 0.5) / Math.max(0.02, Math.hypot(gx, gz) / (l.step * l.cell)) + wander
             height += ((low + smooth(-wide, wide, off)) * l.step - height) * gathered
         }
-        return [height * this._rim(x, z, l.size) + this._waves(x, z) + (this._pond && Math.hypot(x - l.pond!.at[0], z - l.pond!.at[1]) < l.pond!.across ? this._pond(x, z) : 0), grown]
+        return [height * this._rim(x, z, l.size) + this._waves(x, z) + (this._pond && Math.hypot(x - l.pond!.at[0], z - l.pond!.at[1]) < l.pond!.across ? this._pond(x, z) : 0) + (this._shore?.(x, z) ?? 0) + (this._dune?.(x, z) ?? 0), grown]
     }
 
     private _sample(i0: number, j0: number, i1: number, j1: number) {

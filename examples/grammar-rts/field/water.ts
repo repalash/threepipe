@@ -45,6 +45,8 @@ export const pond = (like: PondLike) => {
 export const waterUniforms = () => ({
     waterBed: {value: null as DataTexture | null}, waterFrom: {value: new Vector2()}, waterSize: {value: 1}, waterLevel: {value: 0},
     waterDeep: {value: new Color()}, waterPale: {value: new Color()}, waterSand: {value: new Color()}, /** metres one sees down */ waterClear: {value: 0.5}, waterFoam: {value: 0.5},
+    /** how high a wave runs up a shore (metres; 0: still water), and the time (seconds) */
+    waterRun: {value: 0}, waterTime: {value: 0},
 })
 
 /** the ground's heights on a square as a texture: `n` samples a side, from (x, z), so many metres */
@@ -62,19 +64,44 @@ export function heights(of: Outline, from: [x: number, z: number], size: number,
 export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): PhysicalMaterial {
     const m = new PhysicalMaterial({color: new Color(0.03, 0.06, 0.06), roughness: 0.12})
     m.name = 'Water'
+    // (what is left out of the sheet must not count as a surface: shade in corners would lie on dry sand)
+    m.userData.renderToGBuffer = false
     m.userData.disposeOnIdle = false
     ;(m as unknown as IMaterial).registerMaterialExtensions([{
-        extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-water-1', priority: -10,
-        parsFragmentSnippet: 'uniform sampler2D waterBed; uniform vec2 waterFrom; uniform float waterSize, waterLevel, waterClear, waterFoam; uniform vec3 waterDeep, waterPale, waterSand;',
+        extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-water-5', priority: -10,
+        parsFragmentSnippet: 'uniform sampler2D waterBed; uniform vec2 waterFrom; uniform float waterSize, waterLevel, waterClear, waterFoam, waterRun, waterTime; uniform vec3 waterDeep, waterPale, waterSand;',
         shaderExtender: (s: {fragmentShader: string}) => {
             s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 {
     vec2 at = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
-    labDepth = max(0.0, waterLevel - texture2D(waterBed, (at - waterFrom) / waterSize).r);
+    float bed = texture2D(waterBed, (at - waterFrom) / waterSize).r, breaks = 0.0;
+    if (waterRun > 0.0) {
+        // each stretch of the shore has its own turn: the sheet runs up, slower than it came it draws back
+        float turn = waterTime * 0.75 + 3.2 * labNoise(vec2(at.x * 0.055, 2.0)) + 1.1 * labNoise(at * 0.21), swash = sin(turn + 0.45 * sin(turn));
+        float level = waterLevel + waterRun * (swash * 0.9 + 0.22 * (labNoise(at * 0.9 + 0.12 * waterTime) - 0.5));
+        labDepth = level - bed;
+        if (labDepth < 0.0) discard;
+        // waves come in where it is shallow: a crest is a line of one depth, broken along its length
+        float phase = labDepth * 15.0 + waterTime * 0.95 + 2.4 * labNoise(at * vec2(0.07, 0.10)) + 0.7 * labNoise(at * 0.5), crest = 1.0 - fract(phase / 6.2832);
+        // (foam in torn strands, not in squares)
+        vec2 torn = at + 0.55 * vec2(labNoise(at * 1.3 + 3.0), labNoise(at * 1.3 + 19.0)) + 0.18 * vec2(labNoise(at * 4.1), labNoise(at * 4.1 + 7.0));
+        float where = smoothstep(0.10, 0.28, labDepth) * (1.0 - smoothstep(0.7, 1.3, labDepth)) * smoothstep(0.30, 0.52, labNoise(vec2(at.x * 0.07, floor(phase / 6.2832) * 3.7)));
+        labSea = 1.0;
+        labSeaTime = waterTime;
+        // (the back of a wave, darker, before its crest)
+        labSwell = smoothstep(0.10, 0.28, labDepth) * (smoothstep(0.55, 0.80, crest) - smoothstep(0.80, 0.97, crest));
+        where *= 1.0 - smoothstep(1.0 - clamp(fwidth(labDepth) * 15.0 / 6.2832 * 2.5, 0.03, 0.3), 1.0, crest);
+        breaks = where * (smoothstep(0.80, 0.97, crest) * (0.55 + 0.45 * smoothstep(0.30, 0.55, labNoise(torn * 3.1))) + smoothstep(0.25, 0.97, crest) * 0.6 * (1.0 - smoothstep(0.03, 0.10, abs(labNoise(torn * 1.5 + 0.08 * waterTime) - 0.5))));
+        // the sheet's own edge: a lip of foam, and lace behind it that thins as it draws back
+        float lace = 1.0 - smoothstep(0.03, 0.09, abs(labNoise(torn * 1.9 + 0.05 * waterTime) - 0.5));
+        breaks = max(breaks, max(1.0 - smoothstep(0.006, 0.022, labDepth), 0.75 * lace * (1.0 - smoothstep(0.06, 0.24, labDepth))));
+    } else labDepth = max(0.0, waterLevel - bed);
     // a thin uneven line of foam at the shore, and the sand seen through shallow water
     labFoam = waterFoam * (1.0 - smoothstep(0.02, 0.05 + 0.07 * labNoise(at * 2.3), labDepth));
+    labFoam = waterRun > 0.0 ? clamp(breaks, 0.0, 1.0) * 0.95 : labFoam;
     labWet = 0.85 * (1.0 - smoothstep(0.0, max(0.01, waterClear), labDepth));
-    labSandy = waterSand;
+    // (sand under a wave is wet sand)
+    labSandy = waterSand * (waterRun > 0.0 ? vec3(0.60, 0.55, 0.52) : vec3(1.0));
     labWaterDeep = waterDeep;
     labWaterPale = waterPale;
 }`)
