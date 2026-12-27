@@ -1,12 +1,12 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
-import {canMake, canSell, computers, createGame, Game, GameEvent, GARAGE, isInside, Order, PIECES, Point, PRICE, progress, step, TICKS} from './sim.js'
+import {canMake, computers, createGame, Game, GameEvent, GARAGE, HOMES, isInside, Name, Neighbour, Order, PIECES, Point, PRICE, progress, step, TICKS, waiting} from './sim.js'
 import {GameView} from './view.js'
 
 /**
  * Age of Internet, from scratch: an empty field, a garage, and you. Tap the garage: you go in, take an old television
- * apart, build a computer from its pieces and carry it out. Rosa sees it, comes over, and buys it with cash of her own.
- * Nothing happens that you do not see somebody do.
+ * apart, build a computer from its pieces and carry it out. Somebody sees it, comes over, and buys it with cash of their
+ * own. Nothing happens that you do not see somebody do.
  */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const PIECE_SAYS: Record<typeof PIECES[number], string> = {
@@ -18,8 +18,11 @@ const PIECE_SAYS: Record<typeof PIECES[number], string> = {
 
 /** What happens now, in a sentence */
 function says(g: Game): string {
-    const u = g.you, b = g.bench, r = g.rosa.doing, out = computers(g)
-    if (u.job === 'sell') return r === 'pays' ? `Rosa pays you ${PRICE} cash.` : 'You go over to Rosa.'
+    const u = g.you, b = g.bench, out = computers(g), who = (...doing: Neighbour['doing'][]) => g.neighbours.find(n => doing.includes(n.doing)), sold = g.neighbours.filter(n => n.has).length
+    if (u.job === 'sell') {
+        const {name, doing} = g.neighbours[u.to]
+        return doing === 'pays' ? `${name} pays you ${PRICE} cash.` : `You go over to ${name}.`
+    }
     if (u.job === 'make') {
         if (u.carries === 'computer') return 'It works! You carry it outside.'
         if (u.carries === 'tv') return 'You bring the old TV to your bench.'
@@ -29,29 +32,58 @@ function says(g: Game): string {
         if (b.has === 'tv') return 'You take the old TV apart. Its pieces will make a computer.'
         return b.pieces < PIECES.length ? PIECE_SAYS[PIECES[b.pieces]] : 'You switch it on…'
     }
-    if (r === 'waits') return 'Rosa wants to buy your computer.'
-    if (r === 'comes') return 'Rosa has seen your computer. She comes over.'
-    if (r === 'fetches' || r === 'brings') return `You sold it for ${PRICE} cash! Rosa takes the computer home.`
+    const wait = waiting(g), looks = who('looks'), comes = who('comes'), takes = who('fetches', 'brings'), shops = who('shops', 'buys')
+    if (wait.length > 1) return `${wait.map(n => n.name).join(' and ').replace(/ and (?=.* and )/, ', ')} want to buy a computer. Tap one of them.`
+    if (wait.length) return `${wait[0].name} wants to buy a computer.`
+    if (looks) return `${looks.name} would like one too, but has only ${looks.cash} cash.`
+    if (comes) return `${comes.name} has seen your computer, and comes over.`
+    if (takes) return `Sold for ${PRICE} cash! ${takes.name} takes the computer home.`
     if (u.carries) return `You are holding ${u.carries === 'tv' ? 'an old TV' : 'a computer'}. Tap the garage to go on.`
     if (b.has === 'computer') return 'A finished computer is on your bench. Tap the garage to carry it out.'
     if (b.has !== 'nothing') return 'Your computer is not finished. Tap the garage to go on.'
-    if (r === 'uses') return `Rosa writes her book on your computer now. ${out ? `You have ${out} more, but she needs only one` : 'She needs only one'}, and nobody else lives here yet.`
-    if (out) return 'Your first computer! Somebody may see it out here.'
-    return 'This is you, and this is your garage. Tap the garage to build a computer.'
+    if (out) return sold ? 'Your next computer stands outside. Who will see it?' : 'Your first computer! Somebody may see it out here.'
+    if (!g.tvs) {
+        const omar = g.neighbours.find(n => n.name === 'Omar')!
+        if (shops && !omar.has) return `${shops.name} buys apples from Omar. That is how Omar saves for a computer.`
+        const left = g.neighbours.find(n => !n.has)
+        return left ? `${left.name} ${left.cash >= PRICE ? `has ${left.cash} cash and wants a computer` : 'is still saving for a computer'}. But you have no old TVs left to build one.` : 'Everybody has a computer.'
+    }
+    if (!sold) return 'This is you, and this is your garage. Tap the garage to build a computer.'
+    return `${g.neighbours.length - sold} people here have no computer yet. Tap the garage to build the next one.`
 }
 
-/** What Rosa says: when she wants something, and when you tap her or her house */
-function rosaSays(g: Game, asked: boolean): string {
-    const r = g.rosa.doing
-    if (r === 'waits') return `One wrong letter, and I type the whole page again. On this I could just fix the letter! I'll give you ${PRICE} for it.`
-    if (r === 'uses') return asked ? 'I fixed a letter, and the rest of the page stayed. I will finish my book this year!' : ''
-    if (r === 'types') return asked ? 'I am writing a book. But after one wrong letter I have to type the whole page again.' : ''
-    return ''
+/** What somebody says when you tap them at home, in the yard, and once the computer is theirs */
+const TALK: Record<Name, {home: string, wants: string, has: string}> = {
+    Rosa: {
+        home: 'I am writing a book. But after one wrong letter I have to type the whole page again.',
+        wants: `One wrong letter, and I type the whole page again. On this I could just fix the letter! I'll give you ${PRICE} for it.`,
+        has: 'I fixed a letter, and the rest of the page stayed. I will finish my book this year!',
+    },
+    Omar: {
+        home: 'I sell apples. I write down who still has to pay on bits of paper, and then I lose them.',
+        wants: `I have sold enough apples now! This will keep my list, and never lose it. Here is ${PRICE}.`,
+        has: 'Everybody who buys apples is on my list now. Nothing gets lost.',
+    },
+    Kenji: {
+        home: 'I love chess. But nobody here plays, so I have to be both sides.',
+        wants: `Could this play chess with me? Then the other chair would not matter! I'll give you ${PRICE} for it.`,
+        has: 'It beat me again. I love it!',
+    },
+    Ada: {
+        home: 'I work out where every star will be tonight. The sums for one star take me all day.',
+        wants: `It does sums by itself? One star in a minute, not in a day! I'll give you ${PRICE} for it.`,
+        has: 'Forty stars since this morning, and every sum is right.',
+    },
+}
+function talk(n: Neighbour, asked: boolean): string {
+    if (n.doing === 'waits') return TALK[n.name].wants
+    if (n.doing === 'looks') return `This could keep my list! But I have only ${n.cash}, and it costs ${PRICE}. I will sell some more apples first.`
+    return asked && n.doing === 'home' ? n.has ? TALK[n.name].has : TALK[n.name].home + (n.looked && n.cash < PRICE ? ` I have saved ${n.cash} of ${PRICE} for a computer.` : '') : ''
 }
 
 async function init() {
     const view = new GameView($<HTMLCanvasElement>('mcanvas')), sound = new Sound(), canvas = view.viewer.canvas
-    let game = createGame(), queue: Order[] = [], tapped = false, askedUntil = 0, speed = 1
+    let game = createGame(), queue: Order[] = [], tapped = false, asked = -1, askedUntil = 0, speed = 1
 
     // ── the camera: near when you work, wider when you are out. Move or zoom it yourself, and it stays yours until the next tap on the garage
     let own = false
@@ -60,8 +92,8 @@ async function init() {
     const wanted = () => {
         const inside = isInside(game.you)
         if (inside) return {x: mid.x - 0.6, y: mid.y, zoom: tall() ? 17.5 : 12}
-        // the garage and the house, both
-        return {x: mid.x - 4.9, y: mid.y + 2.9, zoom: Math.max(20, 23.5 * canvas.clientHeight / Math.max(1, canvas.clientWidth))}
+        // all the houses; on a phone upright the garage and the nearest one, and the others are a drag away
+        return tall() ? {x: mid.x - 4.9, y: mid.y + 2.9, zoom: 23.5 * canvas.clientHeight / Math.max(1, canvas.clientWidth)} : {x: mid.x + 4, y: mid.y + 4.4, zoom: Math.max(30, 36 * canvas.clientHeight / canvas.clientWidth)}
     }
     const follow = (dt: number) => {
         if (own) return
@@ -72,9 +104,9 @@ async function init() {
     }
 
     // ── fingers and mouse ────────────────────────────────────────────────────────────────────────────────────────────
-    const sell = () => {
+    const sell = (to: number) => {
         own = false
-        queue.push({type: 'sell'})
+        queue.push({type: 'sell', to})
     }
     const tap = (p: Point) => {
         tapped = true
@@ -84,9 +116,11 @@ async function init() {
             queue.push({type: 'make'})
             return
         }
-        if (view.onRosa(p.x, p.y)) {
-            if (canSell(game)) sell()
-            else askedUntil = performance.now() + 6000
+        const who = view.onNeighbour(p.x, p.y)
+        if (who >= 0) {
+            if (game.neighbours[who].doing === 'waits') sell(who)
+            asked = who
+            askedUntil = performance.now() + 6000
             sound.play('select')
             return
         }
@@ -141,10 +175,13 @@ async function init() {
     }, {passive: false})
 
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
-    const line = $('line'), bar = $('bar'), hand = document.getElementById('hand')!, me = $('me'), again = $('again'), offer = $('offer'), rosaTag = $('rosa'), bubble = $('bubble')
+    const line = $('line'), bar = $('bar'), hand = document.getElementById('hand')!, me = $('me'), again = $('again'), offer = $('offer'), bubble = $('bubble')
+    const tags = HOMES.map(() => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'})))
+    /** Who the button sells to: the one you tapped last, else the first who came */
+    const buyer = () => game.neighbours[asked]?.doing === 'waits' ? asked : game.neighbours.findIndex(n => n.doing === 'waits')
     offer.onclick = () => {
         sound.play('select')
-        sell()
+        if (buyer() >= 0) sell(buyer())
     }
     const put = (el: HTMLElement, p: Point) => {
         // on the page, whole
@@ -160,10 +197,13 @@ async function init() {
         const part = progress(game.bench)
         bar.hidden = !part
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
-        offer.hidden = !canSell(game) || game.you.job === 'sell'
-        again.hidden = game.rosa.doing !== 'uses' || !!game.you.job
+        const to = buyer()
+        offer.hidden = to < 0 || game.you.job === 'sell'
+        const deal = to < 0 ? '' : `Sell it to ${game.neighbours[to].name} for ${PRICE} cash`
+        if (to >= 0 && offer.textContent !== deal) offer.textContent = deal
+        again.hidden = canMake(game) || computers(game) > 0 || game.neighbours.some(n => n.doing === 'pays')
         // the hand taps the garage when that is what to do next
-        const r = game.rosa.doing, next = !game.you.job && !game.you.path.length && canMake(game) && r === 'types' && !computers(game)
+        const next = !game.you.job && !game.you.path.length && canMake(game) && !computers(game) && !game.neighbours.some(n => n.doing === 'brings')
         hand.toggleAttribute('hidden', !next)
         if (next) {
             const p = view.page(GARAGE.x + GARAGE.w * 0.72, GARAGE.y + GARAGE.h, 1.6)
@@ -171,14 +211,23 @@ async function init() {
         }
         me.hidden = tapped
         if (!tapped) put(me, view.over('you', 2.7))
-        // her name and her own cash, or what she has to say
-        const talk = rosaSays(game, time * 1000 < askedUntil)
-        bubble.hidden = !talk
-        rosaTag.hidden = !!talk
-        const tag = `Rosa has ${game.rosa.cash} cash`
-        if (rosaTag.textContent !== tag) rosaTag.textContent = tag
-        if (talk && bubble.lastElementChild!.textContent !== talk) bubble.lastElementChild!.textContent = talk
-        put(talk ? bubble : rosaTag, view.over('rosa', r === 'types' || r === 'uses' ? 2.3 : 2.7))
+        // everybody's name and cash; and one of them speaks: who you tapped, else who is in the yard for a computer
+        const heard = time * 1000 < askedUntil ? asked : -1, speaks = heard >= 0 && talk(game.neighbours[heard], true) ? heard : game.you.job === 'sell' ? -1 : to >= 0 ? to : game.neighbours.findIndex(n => n.doing === 'looks')
+        game.neighbours.forEach((n, i) => {
+            const label = `${n.name}: ${n.cash} cash`
+            if (tags[i].textContent !== label) tags[i].textContent = label
+            tags[i].hidden = i === speaks
+            const p = view.over(i, n.doing === 'home' && n.name !== 'Omar' ? 2.3 : 2.7)
+            tags[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
+        })
+        bubble.hidden = speaks < 0
+        if (speaks < 0) return
+        const n = game.neighbours[speaks], words = talk(n, speaks === heard)
+        if (bubble.lastElementChild!.textContent !== words) {
+            bubble.firstElementChild!.textContent = `${n.name}, ${n.cash} cash`
+            bubble.lastElementChild!.textContent = words
+        }
+        put(bubble, view.over(speaks, n.doing === 'home' && n.name !== 'Omar' ? 2.3 : 2.7))
     }
     const react = (e: GameEvent) => {
         if (e === 'on') sound.play('free')
@@ -189,12 +238,14 @@ async function init() {
             $('cash').parentElement!.classList.add('got')
             setTimeout(() => $('cash').parentElement!.classList.remove('got'), 900)
         } else if (e === 'home') sound.play('crowd')
+        else if (e === 'apples') sound.play('sale', 0.3)
         else if (e !== 'empty') sound.play('click')
     }
     const fresh = () => {
         game = createGame()
         queue = []
         tapped = own = false
+        asked = -1
         askedUntil = 0
         view.reset(game)
     }

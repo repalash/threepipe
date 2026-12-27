@@ -1,7 +1,7 @@
 /**
- * The rules, with no 3D in them: a field, a garage, you, and a house where Rosa lives. Nothing happens by itself. A
- * computer is there because you took an old television, brought it to the bench, took it apart, put a computer together
- * and carried it out. Cash is there because Rosa walked over and paid with savings of her own. The same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
+ * The rules, with no 3D in them: a field, a garage, you, and four houses. Nothing happens by itself. A computer is there
+ * because you took an old television, brought it to the bench, took it apart, put a computer together and carried it
+ * out. Everybody has cash of their own, and it only ever goes from one hand to another. The same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
 export const TICKS = 20
 /** The field is SIZE × SIZE metres */
@@ -26,17 +26,25 @@ export const TV_SPOTS: Point[] = [-3200, -1800, -400].map(x => ({x: MID.x + x, y
 /** Where finished computers are put, in front of the garage */
 export const YARD: Point[] = [-300, -1900, -3500].map(x => ({x: MID.x + x, y: MID.y + 4700}))
 
-/** Rosa's house, and the table beside it where she writes */
-export const HOUSE: Rect = {x: 9500, y: 22000, w: 6000, h: 5000}
-export const TABLE: Rect = {x: 12950, y: 27900, w: 900, h: 1400}
-export const SEAT: Point = {x: 14500, y: 28600}
-/** What a computer costs, and what Rosa has saved */
-export const PRICE = 40, SAVINGS = 60
+/** What a computer costs, and a bag of apples */
+export const PRICE = 40, APPLES_PRICE = 5
+export type Name = 'Rosa' | 'Omar' | 'Kenji' | 'Ada'
+export interface Home {name: Name, house: Rect, /** the table beside it, where they do what they do */ table: Rect, seat: Point, /** the way they look there */ looks: Point, savings: number}
+const home = (name: Name, x: number, y: number, savings: number, behind = false): Home => ({
+    name, savings, house: {x, y, w: 6000, h: 5000}, table: {x: x + 3450, y: y + 5900, w: 900, h: 1400},
+    seat: behind ? {x: x + 3900, y: y + 5450} : {x: x + 5000, y: y + 6600}, looks: behind ? {x: 0, y: 1000} : {x: -1000, y: 0},
+})
+/** Rosa writes, Omar sells apples, Kenji plays chess, Ada counts stars. Who comes first here is the first to see a computer */
+export const HOMES: Home[] = [home('Rosa', 9500, 22000, 60), home('Omar', 34000, 25500, 25, true), home('Kenji', 18000, 32500, 50), home('Ada', 30000, 8500, 70)]
+const OMAR = 1
+/** Bags of apples Omar has, and where one stands to buy them */
+export const APPLES = 12
+const AT_STAND: Point = {x: HOMES[OMAR].table.x + 450, y: HOMES[OMAR].table.y + 2300}
 
 /** What a computer is made of, in the order it goes in. All of it was in the television */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 /** How long things take (ticks) */
-export const TIME = {lift: 12, apart: 56, piece: 38, on: 26, notice: 30, pay: 22}
+export const TIME = {lift: 12, apart: 56, piece: 38, on: 26, notice: 30, pay: 22, look: 110, between: 260}
 
 export interface Bench {
     /** What lies on it: a television, its pieces with the computer they become, or a computer that works */
@@ -49,7 +57,7 @@ export interface Bench {
 export interface Person extends Point {
     /** Points still to walk to, the next one first */
     path: Point[]
-    carries?: 'tv' | 'computer'
+    carries?: 'tv' | 'computer' | 'apples'
     /** Ticks into lifting something, or putting it down */
     lift: number
     faceX: number
@@ -57,23 +65,35 @@ export interface Person extends Point {
     cash: number
 }
 export interface You extends Person {
-    /** Building a computer until it stands outside, or on the way to Rosa to sell one */
+    /** Building a computer until it stands outside, or on the way to somebody to sell one */
     job?: 'make' | 'sell'
+    /** Who it is sold to: a place in `neighbours` */
+    to: number
     /** At work on the bench now */
     busy: boolean
 }
-export interface Rosa extends Person {
-    /** Writes on the typewriter, comes over, waits for you, pays, fetches the computer, brings it home, writes on it */
-    doing: 'types' | 'comes' | 'waits' | 'pays' | 'fetches' | 'brings' | 'uses'
-    /** Ticks into noticing a computer, or into paying */
+export interface Neighbour extends Person {
+    name: Name
+    /**
+     * `home`: busy at the table. For a computer: `comes` over, then `waits` for you, `pays`, `fetches` it and `brings` it home.
+     * Without the cash for it: `looks` at it, and goes `back`. For apples: `shops`, then `buys`, and goes `back`
+     */
+    doing: 'home' | 'comes' | 'waits' | 'looks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
+    /** Ticks into what takes a while on the spot */
     wait: number
-    /** The place in the yard of the computer she wants */
+    /** The place in the yard of the computer this is about, or -1 */
     spot: number
+    /** Owns a computer */
+    has: boolean
+    /** Was there once without enough cash */
+    looked: boolean
 }
 export interface Game {
     tick: number
     you: You
-    rosa: Rosa
+    neighbours: Neighbour[]
+    /** Bags of apples left at Omar's stand */
+    apples: number
     /** Old televisions left in the garage */
     tvs: number
     bench: Bench
@@ -81,21 +101,24 @@ export interface Game {
     yard: boolean[]
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'asks' | 'sold' | 'home'
-export type Order = {type: 'go', x: number, y: number} | {type: 'make'} | {type: 'sell'}
+export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'asks' | 'sold' | 'home' | 'apples'
+export type Order = {type: 'go', x: number, y: number} | {type: 'make'} | {type: 'sell', to: number}
 
 export const createGame = (): Game => ({
     tick: 0, tvs: TV_SPOTS.length, yard: YARD.map(() => false), events: [], bench: {has: 'nothing', pieces: 0, done: 0},
-    you: {x: MID.x + 2300, y: MID.y + 6200, path: [], lift: 0, busy: false, faceX: 0, faceY: 1000, cash: 0},
-    rosa: {...SEAT, path: [], lift: 0, faceX: -1000, faceY: 0, cash: SAVINGS, doing: 'types', wait: 0, spot: 0},
+    you: {x: MID.x + 2300, y: MID.y + 6200, path: [], lift: 0, busy: false, faceX: 0, faceY: 1000, cash: 0, to: 0},
+    apples: APPLES,
+    neighbours: HOMES.map(({name, seat, looks, savings}) => ({...seat, name, path: [], lift: 0, faceX: looks.x, faceY: looks.y, cash: savings, doing: 'home', wait: 0, spot: -1, has: false, looked: false})),
 })
 
 const within = (p: Point, r: Rect, by = 0) => p.x > r.x - by && p.x < r.x + r.w + by && p.y > r.y - by && p.y < r.y + r.h + by
 export const isInside = (p: Point) => within(p, GARAGE)
 /** Computers that stand outside */
 export const computers = (g: Game) => g.yard.filter(Boolean).length
-/** Rosa stands there, and wants to buy */
-export const canSell = (g: Game) => g.rosa.doing === 'waits'
+/** Those who stand in the yard and want to buy */
+export const waiting = (g: Game) => g.neighbours.filter(n => n.doing === 'waits')
+/** The places in the yard with a computer that nobody stands before */
+const unclaimed = (g: Game) => g.yard.findIndex((there, i) => there && !g.neighbours.some(n => n.spot === i))
 /** There is a television or half a computer to go on with */
 export const canMake = (g: Game) => g.tvs > 0 || g.bench.has !== 'nothing' || !!g.you.carries
 /** How far the computer on the bench is, 0 to 1 */
@@ -106,6 +129,7 @@ export function progress({has, pieces, done}: Bench): number {
 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+const SOLID = [BENCH, ...HOMES.flatMap(h => [h.house, h.table])]
 /** Nobody walks through a wall, the bench, or what stands about */
 function blocked(g: Game, p: Point): boolean {
     const by = 250
@@ -117,7 +141,7 @@ function blocked(g: Game, p: Point): boolean {
     }
     // so wide that there is no way between them and the wall behind them
     const near = (s: Point) => Math.abs(s.x - p.x) < 800 && Math.abs(s.y - p.y) < 1000
-    return [BENCH, HOUSE, TABLE].some(o => within(p, o, by)) || TV_SPOTS.slice(0, g.tvs).some(near) || YARD.some((s, i) => g.yard[i] && near(s))
+    return SOLID.some(o => within(p, o, by)) || TV_SPOTS.slice(0, g.tvs).some(near) || YARD.some((s, i) => g.yard[i] && near(s))
 }
 
 function clear(g: Game, a: Point, b: Point): boolean {
@@ -270,50 +294,90 @@ function make(g: Game) {
     }
 }
 
-/** You go over to Rosa, and she pays */
+/** You go over to who wants one, and they pay */
 function sell(g: Game) {
-    const u = g.you, r = g.rosa, spot = YARD[r.spot]
-    if (!isAt(g, u, {x: spot.x + 1600, y: spot.y + 2300})) return
-    face(u, r.x, r.y)
-    face(r, u.x, u.y)
-    r.doing = 'pays'
-    if (++r.wait < TIME.pay) return
-    r.wait = 0
-    r.doing = 'fetches'
-    r.cash -= PRICE
+    const u = g.you, n = g.neighbours[u.to], spot = YARD[n.spot]
+    if (!isAt(g, u, {x: spot.x, y: spot.y + 3900})) return
+    face(u, n.x, n.y)
+    face(n, u.x, u.y)
+    n.doing = 'pays'
+    if (++n.wait < TIME.pay) return
+    n.wait = 0
+    n.doing = 'fetches'
+    n.cash -= PRICE
     u.cash += PRICE
     u.job = undefined
     g.events.push('sold')
 }
 
-/** Rosa writes, until she sees a computer. She has one wish, and savings of her own */
-function live(g: Game) {
-    const r = g.rosa, spot = YARD[r.spot]
-    if (r.path.length) return walk(r)
-    if (r.doing === 'types') {
-        if (!computers(g) || ++r.wait < TIME.notice) return
-        r.wait = 0
-        r.spot = g.yard.indexOf(true)
-        r.doing = 'comes'
-    } else if (r.doing === 'comes') {
-        if (!isAt(g, r, {x: spot.x, y: spot.y + 2400})) return
-        face(r, spot.x, spot.y)
-        r.doing = 'waits'
+/** Somebody who lives here: busy at home, until there is something to buy */
+function live(g: Game, n: Neighbour, at: Home) {
+    if (n.path.length) return walk(n)
+    const spot = YARD[n.spot], took = (ticks: number) => {
+        if (++n.wait < ticks) return false
+        n.wait = 0
+        return true
+    }
+    if (n.doing === 'home') {
+        if (!n.has) {
+            const to = n.cash >= PRICE || !n.looked ? unclaimed(g) : -1
+            // sees it, and a moment later gets up; who is earlier in the list gets there first
+            if (to < 0) n.wait = 0
+            else if (++n.wait >= TIME.notice) {
+                n.wait = 0
+                n.spot = to
+                n.doing = 'comes'
+            }
+        } else if (at !== HOMES[OMAR] && n.cash >= APPLES_PRICE && g.apples && took(TIME.between)) {
+            // no need to save any more: apples, when Omar is there and nobody else is
+            if (g.neighbours[OMAR].doing === 'home' && !g.neighbours.some(o => o.doing === 'shops' || o.doing === 'buys')) n.doing = 'shops'
+        }
+    } else if (n.doing === 'comes') {
+        if (!isAt(g, n, {x: spot.x, y: spot.y + 2400})) return
+        face(n, spot.x, spot.y)
+        n.doing = n.cash >= PRICE ? 'waits' : 'looks'
         g.events.push('asks')
-    } else if (r.doing === 'fetches') {
-        if (!isAt(g, r, frontOf(spot))) return
-        face(r, spot.x, spot.y)
-        if (!lifted(r)) return
-        g.yard[r.spot] = false
-        r.carries = 'computer'
-        r.doing = 'brings'
-    } else if (r.doing === 'brings') {
-        if (!isAt(g, r, SEAT)) return
-        face(r, r.x - 1, r.y)
-        if (!lifted(r)) return
-        r.carries = undefined
-        r.doing = 'uses'
-        g.events.push('home')
+    } else if (n.doing === 'looks') {
+        if (!took(TIME.look)) return
+        n.looked = true
+        n.spot = -1
+        n.doing = 'back'
+    } else if (n.doing === 'fetches') {
+        if (!isAt(g, n, frontOf(spot))) return
+        face(n, spot.x, spot.y)
+        if (!lifted(n)) return
+        g.yard[n.spot] = false
+        n.spot = -1
+        n.carries = 'computer'
+        n.doing = 'brings'
+    } else if (n.doing === 'shops') {
+        if (!isAt(g, n, AT_STAND)) return
+        face(n, n.x, n.y - 1)
+        n.doing = 'buys'
+    } else if (n.doing === 'buys') {
+        // Omar may have left for a computer: then another time
+        if (g.neighbours[OMAR].doing !== 'home') {
+            n.wait = 0
+            n.doing = 'back'
+            return
+        }
+        if (!took(TIME.pay)) return
+        n.cash -= APPLES_PRICE
+        g.neighbours[OMAR].cash += APPLES_PRICE
+        g.apples--
+        n.carries = 'apples'
+        n.doing = 'back'
+        g.events.push('apples')
+    } else if (n.doing === 'brings' || n.doing === 'back') {
+        if (!isAt(g, n, at.seat)) return
+        face(n, n.x + at.looks.x, n.y + at.looks.y)
+        if (n.carries && !lifted(n)) return
+        if (n.carries === 'computer') {
+            n.has = true
+            g.events.push('home')
+        }
+        n.carries = undefined
+        n.doing = 'home'
     }
 }
 
@@ -322,14 +386,15 @@ export function step(g: Game, orders: Order[] = []): Game {
     const u = g.you
     g.tick++
     g.events = []
-    // while Rosa counts out the cash, you stay
-    for (const o of g.rosa.doing === 'pays' ? [] : orders) {
+    // while somebody counts out the cash, you stay
+    for (const o of g.neighbours.some(n => n.doing === 'pays') ? [] : orders) {
         if (o.type === 'go') {
             u.job = undefined
             u.lift = 0
             u.path = findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)})
         } else if (o.type === 'make' && !canMake(g)) g.events.push('empty')
-        else if (u.job !== o.type && (o.type === 'make' || canSell(g))) {
+        else if (o.type === 'make' ? u.job !== 'make' : g.neighbours[o.to]?.doing === 'waits') {
+            if (o.type === 'sell') u.to = o.to
             u.job = o.type
             u.lift = 0
             u.path = []
@@ -339,6 +404,6 @@ export function step(g: Game, orders: Order[] = []): Game {
     if (u.path.length) walk(u)
     else if (u.job === 'make') make(g)
     else if (u.job === 'sell') sell(g)
-    live(g)
+    g.neighbours.forEach((n, i) => live(g, n, HOMES[i]))
     return g
 }

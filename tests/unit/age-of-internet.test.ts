@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
-    canMake, canSell, computers, createGame, DOOR, findPath, Game, GameEvent, GARAGE, HOUSE, isInside, Order, PIECES, PRICE, progress, SAVINGS, SEAT, SIZE, step, TICKS,
-    TV_SPOTS, WALL, YARD,
+    APPLES, canMake, computers, createGame, DOOR, findPath, Game, GameEvent, GARAGE, HOMES, isInside, Order, PIECES, PRICE, progress, SIZE, step, TICKS, TV_SPOTS,
+    waiting, WALL, YARD,
 } from '../../examples/_age-of-internet/sim'
 
 /** Runs until `stop` says so, and gives all that happened */
@@ -14,7 +14,7 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
 }
-const make: Order[] = [{type: 'make'}], sell: Order[] = [{type: 'sell'}]
+const make: Order[] = [{type: 'make'}], sell = (to: number): Order[] => [{type: 'sell', to}], someoneWaits = (g: Game) => waiting(g).length > 0
 
 describe('Age of Internet: you and a garage', () => {
     it('nothing happens by itself', () => {
@@ -86,60 +86,113 @@ describe('Age of Internet: you and a garage', () => {
         }
     })
 
-    it('Rosa stays at her table until a computer stands outside, then comes over and waits for you', () => {
+    it('people stay at home until a computer stands outside, then the first comes over and waits for you', () => {
         const g = createGame()
         run(g, o => computers(o) === 1, make)
-        expect([g.rosa.doing, g.rosa.x, g.rosa.y]).toEqual(['types', SEAT.x, SEAT.y])
-        expect(run(g, canSell)).toEqual(['asks'])
+        expect(g.neighbours.map(n => [n.doing, n.x, n.y])).toEqual(HOMES.map(h => ['home', h.seat.x, h.seat.y]))
+        expect(run(g, someoneWaits)).toEqual(['asks'])
         for (let i = 0; i < 60 * TICKS; i++) step(g)
-        expect([g.rosa.doing, g.rosa.cash, g.you.cash, computers(g)]).toEqual(['waits', SAVINGS, 0, 1])
+        expect(g.neighbours.map(n => n.doing)).toEqual(['waits', 'home', 'home', 'home'])
+        expect([g.neighbours[0].cash, g.you.cash, computers(g)]).toEqual([60, 0, 1])
     })
 
-    it('you sell it to her: her cash becomes yours, and the computer goes home with her', () => {
-        const g = createGame()
-        run(g, canSell, make)
-        expect(run(g, o => o.rosa.doing === 'uses', sell)).toEqual(['sold', 'home'])
-        expect([g.you.cash, g.rosa.cash, computers(g)]).toEqual([PRICE, SAVINGS - PRICE, 0])
-        // she needs one, not two
+    it('you sell it: their cash becomes yours, and the computer goes home with them', () => {
+        const g = createGame(), [rosa] = g.neighbours
+        run(g, someoneWaits, make)
+        expect(run(g, () => rosa.has, sell(0))).toEqual(['sold', 'home'])
+        expect([g.you.cash, rosa.cash, computers(g)]).toEqual([PRICE, 60 - PRICE, 0])
         run(g, o => computers(o) === 1, make)
-        for (let i = 0; i < 30 * TICKS; i++) step(g)
-        expect([g.rosa.doing, computers(g), g.you.cash]).toEqual(['uses', 1, PRICE])
+        // the next one is not for her
+        for (let i = 0; i < 40 * TICKS; i++) expect(step(g).neighbours[0].spot).toBe(-1)
     })
 
-    it('there is nothing to sell before she asks, and changing your mind on the way costs nothing', () => {
+    it('Omar has not enough: he looks, goes home, and leaves the computer to the next', () => {
+        const g = createGame(), [rosa, omar, kenji] = g.neighbours
+        run(g, someoneWaits, make)
+        run(g, () => rosa.has, sell(0))
+        run(g, () => omar.doing === 'looks', make)
+        expect(step(g, sell(1)).you.job).toBeUndefined()
+        run(g, () => kenji.doing === 'waits')
+        expect([omar.doing, omar.looked, omar.cash >= PRICE, computers(g)]).toEqual([omar.doing, true, false, 1])
+        expect(omar.spot).toBe(-1)
+    })
+
+    it('the others buy apples from Omar with what they have left, until he can pay too', () => {
+        const g = createGame(), [rosa, omar, kenji, ada] = g.neighbours
+        for (const n of [rosa, kenji, ada]) {
+            run(g, o => computers(o) === 1, make)
+            run(g, () => n.doing === 'waits' || omar.doing === 'waits')
+            const who = g.neighbours.findIndex(o => o.doing === 'waits')
+            run(g, () => g.neighbours[who].has, sell(who))
+        }
+        expect(g.you.cash).toBe(3 * PRICE)
+        expect(g.neighbours.filter(n => n.has).length).toBe(3)
+        // three televisions, four people: somebody is left who has the cash and gets none
+        const left = g.neighbours.find(n => !n.has)!
+        run(g, () => left.cash >= PRICE, [], 400)
+        for (let i = 0; i < 400 * TICKS; i++) step(g)
+        expect(canMake(g)).toBe(false)
+        expect(g.neighbours.every(n => n.doing === 'home')).toBe(true)
+        expect(g.apples).toBeLessThan(APPLES)
+    })
+
+    it('cash only goes from hand to hand: there is never more or less of it', () => {
+        const g = createGame(), all = () => g.you.cash + g.neighbours.reduce((a, n) => a + n.cash, 0), start = all()
+        for (let i = 0; i < 500 * TICKS; i++) {
+            const who = g.neighbours.findIndex(n => n.doing === 'waits')
+            step(g, i % 20 || g.you.job ? [] : who >= 0 ? sell(who) : make)
+            if (all() !== start) throw new Error('after ' + i)
+            if (g.neighbours.some(n => n.cash < 0)) throw new Error('a debt after ' + i)
+        }
+        expect(g.you.cash).toBe(3 * PRICE)
+    })
+
+    it('three computers outside: two buyers wait at once, each before their own, and you choose', () => {
+        const g = createGame(), [rosa, , kenji, ada] = g.neighbours
+        for (let n = 1; n <= 3; n++) run(g, o => computers(o) === n, make)
+        run(g, o => waiting(o).length === 3)
+        expect(new Set(waiting(g).map(n => n.spot)).size).toBe(3)
+        run(g, () => ada.has, sell(3))
+        expect([rosa.doing, kenji.doing, ada.cash, g.you.cash]).toEqual(['waits', 'waits', 70 - PRICE, PRICE])
+        // on the way to one, you may turn to the other
+        step(g, sell(0))
+        run(g, () => kenji.has, sell(2))
+        run(g, () => rosa.has, sell(0))
+        expect([computers(g), g.you.cash]).toEqual([0, 3 * PRICE])
+    })
+
+    it('there is nothing to sell before somebody asks, and changing your mind on the way costs nothing', () => {
         const g = createGame()
-        step(g, sell)
+        step(g, sell(0))
         expect(g.you.job).toBeUndefined()
-        run(g, canSell, make)
-        run(g, o => !o.you.path.length, [{type: 'go', x: 40000, y: 40000}])
-        step(g, sell)
+        run(g, someoneWaits, make)
+        run(g, o => !o.you.path.length, [{type: 'go', x: 45000, y: 40000}])
+        step(g, sell(0))
         for (let i = 0; i < 10; i++) step(g)
-        run(g, o => !o.you.path.length, [{type: 'go', x: 40000, y: 38000}])
-        expect([g.rosa.doing, g.you.cash]).toEqual(['waits', 0])
-        run(g, o => o.rosa.doing === 'uses', sell)
+        run(g, o => !o.you.path.length, [{type: 'go', x: 45000, y: 38000}])
+        expect([g.neighbours[0].doing, g.you.cash]).toEqual(['waits', 0])
+        run(g, o => o.neighbours[0].has, sell(0))
         expect(g.you.cash).toBe(PRICE)
     })
 
     it('you can sell in the middle of building the next one, whatever you hold, and lose nothing', () => {
         for (let after = 5; after < 26 * TICKS; after += 25) {
             const g = createGame()
-            run(g, canSell, make)
+            run(g, someoneWaits, make)
             step(g, make)
             for (let i = 0; i < after; i++) step(g)
-            run(g, o => o.rosa.doing === 'uses', sell)
+            run(g, o => o.neighbours[0].has, sell(0))
             if (computers(g) < 1) run(g, o => computers(o) === 1, make)
             expect([g.you.cash, g.tvs, computers(g)], `after ${after}`).toEqual([PRICE, TV_SPOTS.length - 2, 1])
         }
     })
 
-    it('Rosa walks around her house, the garage and what stands in the yard', () => {
-        const g = createGame()
-        for (let n = 1; n <= 3; n++) run(g, o => computers(o) === n, make)
-        run(g, canSell)
-        step(g, sell)
-        while (g.rosa.doing !== 'uses') {
-            const {x, y} = step(g).rosa
-            for (const o of [HOUSE, GARAGE]) expect(x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h).toBe(false)
+    it('nobody walks through a house or the garage', () => {
+        const g = createGame(), solid = [GARAGE, ...HOMES.flatMap(h => [h.house, h.table])]
+        for (let i = 0; i < 300 * TICKS; i++) {
+            const who = g.neighbours.findIndex(n => n.doing === 'waits')
+            step(g, i % 20 || g.you.job ? [] : who >= 0 ? sell(who) : make)
+            for (const {x, y, name} of g.neighbours) if (solid.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)) throw new Error(`${name} at ${x}, ${y}`)
         }
     })
 })
