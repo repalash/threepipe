@@ -75,6 +75,7 @@ test('clearcoat-tint-plugin', async({page}) => expect(page).toHaveTitle('Clearco
 test('cmpt-load', async({page}) => expect(page).toHaveTitle('CMPT (Composite 3D Model, OGC Tiles) Load'))
 test('viewer-actions', async({page}) => expect(page).toHaveTitle('Viewer Actions'))
 test('dialog-toasts', async({page}) => expect(page).toHaveTitle('Dialog Toasts'))
+test('undo-manager-plugin', async({page}) => expect(page).toHaveTitle('Undo Manager Plugin'))
 test('contact-shadow-ground-plugin', async({page}) => expect(page).toHaveTitle('Contact Shadow Ground Plugin'))
 test('custom-bump-map-plugin', async({page}) => expect(page).toHaveTitle('Custom Bump Map Plugin'))
 test('depthoffield-plugin', async({page}) => expect(page).toHaveTitle('DepthOfField Plugin'))

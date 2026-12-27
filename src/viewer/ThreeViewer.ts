@@ -1536,6 +1536,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
             delete data2.background
         }
+        // files saved before config version 3 (or, with only the viewer version, before there was a config version): the
+        // environment did not turn the background. A config without any version was not saved by a viewer.
+        const configVersion = data2.metadata?.version ?? (data2.version ? 0 : undefined)
+        if (configVersion !== undefined && configVersion < 3 && data2.scene?.background === 'environment' && data2.scene.backgroundFollowsEnvironment === undefined) {
+            data2.scene = {...data2.scene, backgroundFollowsEnvironment: false}
+        }
 
         // endregion
 
@@ -1703,7 +1709,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         version: ThreeViewer.VERSION,
         metadata: {
             generator: 'ThreePipe',
-            version: 2,
+            version: 3, // 3: RootScene.backgroundFollowsEnvironment
         },
         plugins: [],
     }
