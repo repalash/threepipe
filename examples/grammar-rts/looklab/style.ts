@@ -160,7 +160,7 @@ vec3 labShadeAlbedo;
             base = mix(base, labAccent * mix(1.0, strokes, 0.38) * (0.94 + 0.12 * brush), labAccents);
         }
         if (labKind == 3) base = mix(base, vec3(0.90, 0.86, 0.79) * mix(clamp(dot(base, LAB_LUMA) / 0.55, 0.7, 1.08), mix(1.0, detail, 0.35) * (0.93 + 0.14 * brush), labSimple), labWhites);
-        if (labKind == 4) base = mix(base, vec3(0.59, 0.57, 0.55) * clamp(dot(base, LAB_LUMA) / 0.34, 0.45, 1.45), labWhites);
+        if (labKind == 4) base = mix(base, vec3(0.53, 0.505, 0.50) * clamp(dot(base, LAB_LUMA) / 0.34, 0.45, 1.25) * mix(1.0, detail, 0.65) * (0.88 + 0.24 * brush), labWhites);
         labShadeAlbedo = base;
         // in the shade the strokes calm down, and dark wood keeps some of its warmth
         if (labKind == 9) labShadeAlbedo = mix(base, vec3(0.560, 0.390, 0.200), 0.55 * labSimple);
@@ -219,7 +219,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-6',
+        computeCacheKey: 'look-lab-7',
         isCompatible: () => true,
     } as MaterialExtension])
 }

@@ -674,8 +674,12 @@ export class BuildingsView {
         return this._views.get(id)?.height ?? 4
     }
 
+    /** builds waiting or under way, and what is built but not in the scene yet (that takes the next frame) */
     get pending() {
-        return this._queue.size + (this._busy ? 1 : 0)
+        let undrawn = false
+        for (const p of this._pools.values()) if (p.dirty) { undrawn = true; break }
+        if (!undrawn) for (const b of this._batches.values()) if (b.dirty.size) { undrawn = true; break }
+        return this._queue.size + (this._busy ? 1 : 0) + (undrawn ? 1 : 0)
     }
 
     get stats() {
