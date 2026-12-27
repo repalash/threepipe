@@ -632,8 +632,8 @@ describe('Age of Internet: you and a garage', () => {
         expect(no).toEqual([])
     })
 
-    it('who walks past looks, and asks you something; with the routine for it you say any of the answers at once', () => {
-        const said = new Set<number>(), ends = new Set<string>()
+    it('who walks past looks, and asks you something; with the routine for it you say the best of the answers at once', () => {
+        const said = new Set<number>()
         for (let seed = 1; seed <= 12; seed++) {
             const g = opened(seed, 'answer'), events = run(g, someoneAsks, [], 1200)
             expect(events).toContain('sees')
@@ -644,11 +644,22 @@ describe('Age of Internet: you and a garage', () => {
             const at = q.answers.indexOf(n.heard!.words)
             expect([at >= 0, n.heard!.asks]).toEqual([true, q.asks])
             said.add(at)
-            ends.add(at === q.good ? 'good' : 'poor')
-            expect(n.doing).toBe(at !== q.good ? 'thinks' : isConvinced(n) ? cash(n) >= PRICE ? 'pays' : 'thinks' : 'asks')
+            expect(at).toBe(q.good)
+            expect(n.doing).toBe(isConvinced(n) ? cash(n) >= PRICE ? 'pays' : 'thinks' : 'asks')
         }
-        // any of them, good or poor
-        expect([said.size > 1, ends.size]).toEqual([true, 2])
+        // it is not always in the same place
+        expect(said.size).toBeGreaterThan(1)
+    })
+
+    it('word gets around: who lives near the open stand knows of it, and everybody in a building where one has bought something', () => {
+        const near = opened(), by = (n: {x: number, y: number}, m: number) => Math.hypot(n.x - near.stand!.x, n.y - near.stand!.y) < m * 1000
+        for (const n of near.npcs) expect(n.visits, n.name).toBe(by(HOMES[n.id].house, 30) ? 1 : 0)
+        expect(near.npcs.some(n => n.visits)).toBe(true)
+        // far from the stand somebody brings a computer home
+        const g = createGame(), n = g.npcs[WRITER], same = g.npcs.filter(o => o !== n && NPCS[o.id].house.col === NPCS[n.id].house.col && NPCS[o.id].house.row === NPCS[n.id].house.row)
+        Object.assign(n, {doing: 'brings', holds: {what: 'computer', n: 1}, path: []})
+        run(g, () => owns(n, 'computers'))
+        expect([same.length > 0, same.every(o => o.visits === 1), n.visits, g.npcs.some(o => o !== n && !same.includes(o) && o.visits)]).toEqual([true, true, 1, false])
     })
 
     it('without that routine they wait four hours for what you say, and go on', () => {

@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
     amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HEAPS, hired, HOMES, hourOf, isFound, isA, isBuilt, isConvinced, isLow, isMine,
-    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsPeople, lasts, LOT, lifeOf, Make, Npc, NPCS, OFFICE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
+    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsHeap, knowsPeople, lasts, LOT, lifeOf, Make, Npc, NPCS, OFFICE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
     RoutineId, ROUTINES, STAND, step, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, walkSpeed, wantsMeal, waresOf, What, whenOf, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
@@ -27,6 +27,7 @@ const PIECE_SAYS: Record<typeof PIECES[number], string> = {
 /** Somebody with a computer, who would buy a program for it */
 const wantsProgram = (g: Game) => g.npcs.find(n => wishOf(n)?.what === 'programs')
 
+const MORE_HEAPS = 'There are no old TVs left on the scrap heaps that you know. There are others out there: go and find them.'
 /** What you do now, in a sentence */
 function says(g: Game): string {
     const u = g.you, held = u.holds?.what, b = g.tables[u.table], s = g.stand, done = onGrass(g), who = (...doing: Npc['doing'][]) => g.npcs.find(n => doing.includes(n.doing)), idle = hired(g).filter(w => !w.task && !w.away)
@@ -79,7 +80,7 @@ function says(g: Game): string {
     if (g.npcs.every(n => !wishOf(n))) return `Everybody here has all that they want from you. You have ${cashOf(u)} cash.`
     const eager = wantsProgram(g), without = g.npcs.filter(n => !owns(n, 'computers')).length
     if (eager && !amount(u.has, 'canCode') && canCode(g)) return `${eager.name} has a computer now. People with a computer would buy programs for it, too.`
-    if (!tvsOf(g)) return scrapOf(g) ? 'You have no old TVs left. There are more on the scrap heaps.' : 'There are no old TVs left, not even on the scrap heaps.'
+    if (!tvsOf(g)) return knowsHeap(g) ? 'You have no old TVs left. There are more on the scrap heap.' : scrapOf(g) ? MORE_HEAPS : 'There are no old TVs left, not even on the scrap heaps.'
     return `${without} people here have no computer yet.`
 }
 
@@ -465,8 +466,8 @@ async function init() {
     // ── skills: what you have done once, you can do from here ────────────────────────────────────────────────────────
     /** For each: which job it is, whether you can do that now, and why not */
     const SKILLS: [ResourceId, Job, () => boolean, () => string][] = ([
-        ['canBuild', 'build', () => canMake(game), () => onGrass(game) >= game.places.done.length ? `There is no room for another computer. ${game.stand ? 'Put some on your stand' : 'Build a stand'} first.` : 'You need an old TV for that. There are some on the scrap heaps.'],
-        ['canFetch', 'fetch', () => canMove(game, 'fetch'), () => scrapOf(game) ? 'There is no room for more old TVs in the office.' : 'There are no old TVs left on the heaps.'],
+        ['canBuild', 'build', () => canMake(game), () => onGrass(game) >= game.places.done.length ? `There is no room for another computer. ${game.stand ? 'Put some on your stand' : 'Build a stand'} first.` : knowsHeap(game) ? 'You need an old TV for that. There are some on the scrap heap.' : MORE_HEAPS],
+        ['canFetch', 'fetch', () => canMove(game, 'fetch'), () => knowsHeap(game) ? 'There is no room for more old TVs in the office.' : scrapOf(game) ? MORE_HEAPS : 'There are no old TVs left on the heaps.'],
         ['canStock', 'stock', () => can(game, {type: 'stock'}), () => !isBuilt(game) ? 'You need a stand for that.' : onGrass(game) || count(game.places.disks ?? []) ? 'Your stand is full.' : 'There is nothing to put on it. Build a computer or write a program.'],
         ['canTend', 'tend', () => can(game, {type: 'tend'}), () => isBuilt(game) && forSale(game) ? `${hired(game).find(w => w.job === 'tend')?.name ?? 'Somebody'} stands there already.` : isBuilt(game) ? 'There is nothing on your stand. Put something on it first.' : 'You need a stand for that.'],
         ['canCode', 'code', () => canCode(game), () => count(game.places.disks ?? []) >= game.places.disks.length ? 'There is no room for another disk on the shelf. Put some on your stand first.' : 'You need a computer for that. Build one first.'],
@@ -623,7 +624,7 @@ async function init() {
     const routineOf = (id: RoutineId) => {
         const o = ROUTINES[id], {when, does} = o, skill = skillFor(does as Job)?.[0]
         const [sign, short] = 'at' in when ? ['clock', `${when.at}:00`] as const : 'low' in when ? [things(when.low)[0], String(when.to)] as const : ['question', ''] as const
-        return {short: `${icon(sign)}<span>${short}</span>→${icon(skill ?? 'say')}`, when: whenOf(o), does: skill ? RESOURCES[skill].name : 'Say any answer'}
+        return {short: `${icon(sign)}<span>${short}</span>→${icon(skill ?? 'say')}`, when: whenOf(o), does: skill ? RESOURCES[skill].name : 'Say the best answer'}
     }
     auto.onclick = () => {
         sound.play('select')

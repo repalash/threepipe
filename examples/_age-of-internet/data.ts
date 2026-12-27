@@ -194,7 +194,7 @@ export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'code' | 'buy
 /** When it is so late, when there is only so much of something in you, or when somebody asks you something */
 export type Trigger = {at: number} | {low: What, to: number} | {asked: true}
 /** Something that you do by yourself when something happens, whatever you are doing: once, and then you go on. A job that lasts becomes your task. You can pause and remove it */
-export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** it is added once you have this skill: the first time you do it yourself */ after?: ResourceId}
+export interface Routine {when: Trigger, /** a job, or you say the best of the answers */ does: Job | 'answer', /** it is added once you have this skill: the first time you do it yourself */ after?: ResourceId}
 export type RoutineId = 'night' | 'morning' | 'hungry' | 'shopping' | 'tired' | 'answer'
 export const ROUTINES: Table<RoutineId, Routine> = {
     night: {when: {at: 22}, does: 'sleep'},
@@ -255,7 +255,7 @@ export interface Trade {
 }
 export type TradeId = 'grower' | 'writer' | 'puzzler' | 'mapper' | 'cinema' | 'cafe' | 'none'
 export const TRADES: Table<TradeId, Trade> = {
-    grower: {kind: 'npc1', many: 9, craft: 'grow', seat: 'stands', out: [[8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [19, 21]], turns: true, owns: {cash: 40, apples: 15}, asks: {computers: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}]}},
+    grower: {kind: 'npc1', many: 9, craft: 'grow', seat: 'stands', out: [[8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [19, 21]], turns: true, owns: {cash: 80, apples: 15}, asks: {computers: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}]}},
     writer: {kind: 'npc1', many: 6, craft: 'write', seat: 'sits', owns: {book: 1}, asks: {computers: [{asks: 'If I type a wrong letter, do I have to type the whole page again?', answers: ['No. You just change the letter.', 'Yes, but it looks much nicer.', 'You never make mistakes with it.']}]}},
     puzzler: {kind: 'npc1', many: 6, craft: 'puzzle', seat: 'sits', owns: {puzzles: 1}, asks: {computers: [{asks: 'Can it play chess with me?', answers: ['Yes, and it never gets tired.', 'No, it is only for typing.', 'It is a chess board with a light.']}, {asks: 'It costs a lot. What do I get for that?', answers: ['You make your puzzles more than twice as fast.', 'I need the cash.', 'It is the only one I have.']}]}},
     mapper: {kind: 'npc1', many: 6, craft: 'draw', seat: 'sits', owns: {map: 1}, asks: {computers: [{asks: 'Can I trust its sums?', answers: ['Yes. Try one that you know the answer of.', 'I think so. Mostly.', 'Nobody can check them anyway.']}, {asks: 'I work at night. Can I read it in the dark?', answers: ['Yes, the screen shines by itself.', 'No, you need a lamp.', 'It is better to work by day.']}]}},
@@ -352,7 +352,7 @@ export function peopleOf(plan: string[]): NpcData[] {
     })
     return homes.map((home, i) => {
         const trade = of[i]!, late = (i * 7 % 5 - 2) / 4, l = LIVES[i * 3 % LIVES.length], life = {...l, wakes: l.wakes + late, dinner: l.dinner + late, sleeps: l.sleeps + late, goes: TRADES[trade].goes ?? l.goes, out: (TRADES[trade].turns ? [TRADES[trade].out![of.slice(0, i).filter(t => t === trade).length % TRADES[trade].out!.length]] : TRADES[trade].out ?? l.out).map(([a, b]) => [a + late, b + late] as [number, number])}
-        return {...TRADES[trade], ...home, name: NAMES[i % NAMES.length], trade, life, place: places[i], owns: {cash: 45 + i * 11 % 40, ...TRADES[trade].owns}}
+        return {...TRADES[trade], ...home, name: NAMES[i % NAMES.length], trade, life, place: places[i], owns: {cash: 90 + i * 23 % 80, ...TRADES[trade].owns}}
     })
 }
 export const NPCS: NpcData[] = peopleOf(PLAN)

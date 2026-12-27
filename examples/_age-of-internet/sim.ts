@@ -347,6 +347,8 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
                 if (!u.opened) {
                     u.opened = true
                     learn(g, u, 'tend')
+                    // who lives there sees from the window that it is open
+                    for (const n of g.npcs) if (far(HOMES[n.id].house, g.stand!) < NEAR_HOME && wishOf(n)) n.visits = Math.max(1, n.visits)
                     g.events.push('stand')
                 }
                 const who = g.npcs.find(n => n.doing === 'asks' || n.doing === 'pays') ?? g.npcs.find(n => n.doing === 'looks' || n.doing === 'thinks')
@@ -468,6 +470,8 @@ export function grower(g: Game, u: Doer = g.you): Npc {
 }
 /** You have found somebody who sells food */
 export const knowsFood = (g: Game) => GROWERS.some(i => isFound(g, HOMES[i].table))
+/** There are old televisions where you have been */
+export const knowsHeap = (g: Game) => findAt(g, 'heap', 'computerParts') >= 0
 /** You have found somebody's home */
 export const knowsPeople = (g: Game) => HOMES.some((h, i) => NPCS[i].building !== 'quarters' && isFound(g, h.house))
 /** Somebody who looks out for you: they and the open stand see so far, and your lot is never out of sight */
@@ -613,8 +617,8 @@ function follow(g: Game, u: You) {
         if (!mine?.on) continue
         const now = isTime(g, u, when)
         if (does === 'answer') {
-            // any of the answers, at once
-            if (now) for (const n of asking(g)) hear(g, n, Math.floor(random(g) * questionOf(n)!.answers.length))
+            // the best of the answers, at once
+            if (now) for (const n of asking(g)) hear(g, n, questionOf(n)!.good)
             continue
         }
         const due = now && can(g, {type: does} as Order)
@@ -632,6 +636,8 @@ function follow(g: Game, u: You) {
 
 /** Further than this one goes only for what cannot wait (mm) */
 const FAR = 80 * MM
+/** Who lives so near to the stand knows of it (mm) */
+const NEAR_HOME = 30 * MM
 /** So many hours one walks there. The way is a little longer than straight */
 const hoursTo = (from: Point, to: Point) => far(from, to) * 1.25 / SPEED.walk / HOUR
 /** Somebody will still be at home when one gets there */
@@ -666,6 +672,8 @@ const isServing = (n: Npc) => n.doing === 'home' && !!craftOf(n) && packs(n, war
 
 /** For each their family, without them: places in NPCS */
 const FAMILY = NPCS.map(({family}, i) => NPCS.flatMap((o, k) => k !== i && o.family === family ? [k] : []))
+/** The same for everybody else in their building */
+const NEIGHBOURS = NPCS.map(({house}, i) => NPCS.flatMap((o, k) => k !== i && o.house.col === house.col && o.house.row === house.row ? [k] : []))
 /** Who has nothing to eat takes it from their family */
 function shares(g: Game, n: Npc) {
     if (owns(n, 'food')) return
@@ -787,7 +795,7 @@ function toils(g: Game, w: Worker) {
     if (!w.away) {
         // the last of the same hour is the last thing they do
         for (const o of [...WORKDAY].reverse()) if (hour === o.when.at && JOBS[o.does].can(g, {type: o.does} as Order, w)) want(w, {job: o.does})
-        if (w.opened) for (const n of asking(g)) hear(g, n, Math.floor(random(g) * questionOf(n)!.answers.length))
+        if (w.opened) for (const n of asking(g)) hear(g, n, questionOf(n)!.good)
     }
     if (!w.away) choose(g, w)
     g.events = [...g.events.slice(0, before), ...g.events.slice(before).filter(e => HEARD.includes(e))]
@@ -835,7 +843,7 @@ function forFun(n: Npc): number {
 /** What somebody can go out for: where that is, or nothing if it cannot be done now */
 const ERRANDS: Record<ErrandId, (g: Game, n: Npc) => Goal | undefined> = {
     // still thinking about something, and able to pay it now: back to the stand, for that
-    stand: (g, n) => wishOf(n) && !n.seen && n.poor !== dayOf(g) && n.visits && canPay(n) && isBuilt(g) ?
+    stand: (g, n) => wishOf(n) && !n.seen && n.poor !== dayOf(g) && n.visits && canPay(n) && isBuilt(g) && count(g.places[placeFor(wishOf(n)!.what)], wishOf(n)!.what) ?
         {what: 'stand', x: g.stand!.x, y: g.stand!.y + 2600, stay: 2 * TICKS, looks: {x: 0, y: -1000}} : undefined,
     garden: (g, n) => seatIn(g, nearby(g, n, GARDENS.filter(o => o.host === undefined), 3)),
     // where one pays: first to who runs it, and with what one has bought to a seat
@@ -1110,7 +1118,11 @@ function goesHome(g: Game, n: Npc) {
     // what they wanted from you. The next wish begins from the beginning
     if (n.doing === 'brings') {
         g.events.push('home')
-        n.convinced = n.visits = 0
+        n.convinced = 0
+        // they know where you are now
+        n.visits = 1
+        // everybody in the building hears of it, and comes to see it when they have the cash
+        for (const i of NEIGHBOURS[n.id]) if (n.holds && wishOf(g.npcs[i]) && isA(n.holds.what, wishOf(g.npcs[i])!.what)) g.npcs[i].visits = Math.max(1, g.npcs[i].visits)
         n.heard = undefined
     }
     pocket(n)
