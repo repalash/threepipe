@@ -66,7 +66,12 @@ dyed cloth (buildings.ts `dyedCloth`: banners, shutters, figures), clay tiles to
 new in generators weather.ts), banks narrower and muddier, darker water, fish ripples as rings. Not adopted yet (the
 key art sets them): the light table, the grass grade, the lower pitch curve. Open for Palash: the flag on every house
 and on every wall pier/post (tests grammars-civic/works hold "a banner at every age"; the key art suggests the owner's
-colour on shutters, doors and people instead), the woods' cost (below), SSGI darkening (ART-DIRECTION.md).
+colour on shutters, doors and people instead), the woods' cost, SSGI darkening (ART-DIRECTION.md). Before/after:
+tmp/keyart/before-after.jpg (left the game as it was, right the key art). GPU (M4 Pro, visual.mjs FRAMES 12, MINUTES 4,
+tmp/visual-keyart2): still flicker 0-0.001 %, 60 fps, 276-340 draw calls, 7.41-7.64 M triangles (the woods beyond:
+~+2.5 M; 1400 tries, high quality on a computer only, 512 m chunks, no shadows; 2400 tries in 64 m chunks had cost
+~890 draw calls: tree cards for the far woods would bring the triangles back to the ~4.6-5.3 M budget). Checks: unit 873
+pass (grammar-rts, grammar, grammar-draw), lint clean; e2e not run for this pass.
 
 **Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
 follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts
