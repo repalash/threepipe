@@ -50,11 +50,10 @@ function play(p: Match, hard: Set<number>) {
 describe('a town by itself', () => {
     test.each([['vale', 7], ['vale', 3], ['highlands', 12]] as const)('%s %i: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed) => {
         const p = town(kind, seed), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
-        let hungry = 0, longest = 0
+        let longest = 0
         for (let k = 0; k < 18000; k++) {
             p.step(0.1)
             if (k % 30 === 0) play(p, hard)
-            if (p.state.stock.food < 50) hungry++
             if (k % 50 === 0) for (const q of p.state.people) {
                 // (someone on the way who does not get anywhere)
                 const w = still.get(q.id)
@@ -63,7 +62,6 @@ describe('a town by itself', () => {
             }
         }
         const s = p.state, g = p.world.players[0].stats.gathered
-        console.log('TOWN', kind, seed, JSON.stringify({people: s.people.length, room: s.room, stock: s.stock, houses: s.houses.reduce((a: Record<string, number>, h) => { a[h.type] = (a[h.type] ?? 0) + 1; return a }, {}), gathered: Object.fromEntries(Object.entries(g).map(([r, n]) => [r, Math.round(n)])), poor: (hungry / 18000).toFixed(2), longest, idle: p.idle.length}))
         expect(s.people.length).toBeGreaterThan(35)
         expect(s.houses.filter(h => h.type === 'farm' && h.done && h.workers > 0).length).toBeGreaterThan(5)
         for (const r of ['food', 'wood', 'stone', 'ore'] as const) expect(g[r], r).toBeGreaterThan(200)
