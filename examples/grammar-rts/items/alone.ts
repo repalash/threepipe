@@ -3,7 +3,7 @@ import {
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
 } from 'threepipe'
 import {borderOf, borderUniforms, both, box, circle, type Outline, Shares, way, without} from '../field/border.js'
-import {type Edge, Land, landLike} from '../field/land.js'
+import {type Edge, Land, landLike, SAND_AT} from '../field/land.js'
 import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
@@ -222,11 +222,11 @@ export class Alone {
         return this._mat('border', {color: this._table.colour('meadow-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()}, borderOf(this._border))
     }
     /** the border by its cells, or sand all over */
-    private _meet(shares: Shares, over?: Outline) {
+    private _meet(shares: Shares, over?: Outline, from?: [x: number, z: number]) {
         const t = this._table, u = this._border, side = shares.n * shares.cell
         u.borderMap.value?.dispose()
-        u.borderMap.value = shares.texture(shares.cell > 2 ? 6 : 8, over)
-        u.borderFrom.value.setScalar(-side / 2)
+        u.borderMap.value = shares.texture(Math.min(shares.cell > 2 ? 6 : 8, 512 / side), over)
+        u.borderFrom.value.set(...from ?? [-side / 2, -side / 2] as [number, number])
         u.borderSize.value = side
         u.borderFade.value = t.number('border', 'fade')
         u.borderRough.value = t.number('border', 'rough')
@@ -266,11 +266,11 @@ export class Alone {
     }
 
     /** where the land goes down by one step or bank, cut out: so far to each side of the line, so wide */
-    private _down(edge: Edge, far: number, wide: number) {
+    private _down(edge: Edge, far: number, wide: number, top?: PhysicalMaterial) {
         const l = new Land({...landLike(this._table), /* (an even number of whole cells: the line is in the middle) */ size: 16 * this._table.number('ground-cell', 'size'), edge: 'smooth', rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
         for (let z = 0; z < l.n; z++) for (let x = l.n / 2; x < l.n; x++) up.push({x, z, height: l.like.step, edge})
         l.change(up)
-        return this._block(l, -far, -wide, far, wide, 84, 0.5)
+        return this._block(l, -far, -wide, far, wide, 84, 0.5, 1, top)
     }
 
     /** the cells of a piece of ground as thin lines on it, one cell marked */
@@ -321,8 +321,10 @@ export class Alone {
         case 'ground-cell': {
             // a cell and a lower neighbour, for each of its ways down (alone it would have none), the step in front
             const c = t.number('ground-cell', 'size'), o = new Object3D(), high = t.number('ground-cell', 'step')
-            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2); b.position.z = (k - 1) * c * 1.7; o.add(b); this.tags.push({id: 'edge-' + e, at: new Vector3(c * 0.55, high + c * 0.12, b.position.z)}) })
-            this.tags.push({id: 'meadow-soil', at: new Vector3(-c * 0.7, 0, -c * 1.7)}, {id: 'bare-earth', at: new Vector3(0, high / 2, -c * 1.9)})
+            // (the lower end of the last one is sand)
+            const sandy = this._meet(new Shares(Array.from({length: 64}, (_, k) => k % 8 < 4 ? 1 : 0), 8, c / 2), undefined, [-2 * c, -0.3 * c])
+            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2, k === 2 ? sandy : undefined); b.position.z = (k - 1) * c * 1.7; o.add(b); this.tags.push({id: 'edge-' + e, at: new Vector3(c * 0.55, high + c * 0.12, b.position.z)}) })
+            this.tags.push({id: 'meadow-soil', at: new Vector3(-c * 0.7, 0, -c * 1.7)}, {id: 'bare-earth', at: new Vector3(0, high / 2, -c * 1.9)}, {id: 'sand', at: new Vector3(-c * 0.7, 0, c * 1.7)}, {id: 'border', at: new Vector3(0, high * 0.5, c * 1.25)})
             return o
         }
         case 'ground': {
@@ -333,15 +335,17 @@ export class Alone {
                 if (a >= 1 && b >= 1) up.push({x, z, height: like.step, edge: 'step' as const})
                 else if (a < -2 && b >= 1) up.push({x, z, height: -like.step, edge: 'bank' as const})
                 else if (a >= 1 && b < -3) up.push({x, z, height: like.step})
+                else if (a < -2 && b < 0) up.push({x, z, cover: 'sand' as const})
             }
             l.change(up)
             this.piece = {land: l, from: 10 - GROUND_PIECE / 2, cells: GROUND_PIECE, mark: [8, 6]}
-            const o = this._block(l, -half, -half, half, half, 120, c * 0.4), lines = this._lines(l, half)
+            const sandy = this._meet(new Shares(Array.from(l.cover, v => v === 2 ? 1 : 0), 20, c))
+            const o = this._block(l, -half, -half, half, half, 120, c * 0.4, 1, sandy), lines = this._lines(l, half)
             o.add(lines)
             this.tags.push({id: 'ground-cell', at: new Vector3(-c * 1.5, l.surface(-c * 1.5, -c * 3.5)[0], -c * 3.5)})
             return o
         }
-        case 'land': { const s = t.number('land', 'size') / 2; const l = new Land(landLike(t), false); this.piece = {land: l, from: 0, cells: l.n}; return this._block(l, -s, -s, s, s, 128, 6, TALLER) }
+        case 'land': { const s = t.number('land', 'size') / 2; const l = new Land(landLike(t), false); this.piece = {land: l, from: 0, cells: l.n}; return this._block(l, -s, -s, s, s, 128, 6, TALLER, this._meet(new Shares([0, 0, 0, 0], 2, s), l.like.sand > 0 ? circle(SAND_AT[0] + s, SAND_AT[1] + s, l.like.sand) : undefined)) }
         case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
         default: return undefined
         }

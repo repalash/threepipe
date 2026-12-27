@@ -55,7 +55,7 @@ async function init() {
         if (picked) picked = field.land.at(...m!)
         el('cells').setAttribute('aria-pressed', String(on))
         el('tools').hidden = !on
-        el('say').textContent = picked ? `Height ${+picked.height.toFixed(2)} m, ${picked.cover === 'grass' ? 'grass on meadow soil' : 'bare earth'}` : 'Tap the ground to pick a cell.'
+        el('say').textContent = picked ? `Height ${+picked.height.toFixed(2)} m, ${{grass: 'grass on meadow soil', bare: 'bare earth', sand: 'sand'}[picked.cover]}` : 'Tap the ground to pick a cell.'
         for (const b of el('tools').querySelectorAll('button')) {
             const {edge, cover, wide: w} = b.dataset
             if (w) b.setAttribute('aria-pressed', String(Number(w) === wide))

@@ -1,8 +1,8 @@
 /** The land by its cells (examples/grammar-rts/field/land.ts): its slopes, banks and steps, what a change by hand does. */
 import {describe, expect, test} from 'vitest'
-import {Land, type LandLike} from '../../../examples/grammar-rts/field/land.js'
+import {Land, type LandLike, SAND_AT} from '../../../examples/grammar-rts/field/land.js'
 
-const FLAT: LandLike = {shape: 'square', edge: 'smooth', size: 64, cell: 2, step: 1, bank: 1.4, upright: 0.3, rolling: 0, hill: 0, terrace: 0, hollow: 0}
+const FLAT: LandLike = {shape: 'square', edge: 'smooth', sand: 0, size: 64, cell: 2, step: 1, bank: 1.4, upright: 0.3, rolling: 0, hill: 0, terrace: 0, hollow: 0}
 /** a block of cells raised to one level */
 const raised = (edge: 'smooth' | 'bank' | 'step', height = 1) => {
     const l = new Land(FLAT), cells = []
@@ -23,6 +23,21 @@ const across = (l: Land) => {
 }
 
 describe('the land', () => {
+    test('sand: a round one is round, a painted one goes by its cells, the grass keeps off neither for the height', () => {
+        const l = new Land({...FLAT, sand: 5}), F = Land.FINE, half = FLAT.size / 2, at = (x: number, z: number) => l.sand[Math.round((z + half) * F) * l.side + Math.round((x + half) * F)]
+        expect(at(SAND_AT[0], SAND_AT[1])).toBeCloseTo(5, 5)
+        expect(at(SAND_AT[0] + 5, SAND_AT[1])).toBeCloseTo(0, 5)
+        expect(at(SAND_AT[0] + 3, SAND_AT[1] + 4)).toBeCloseTo(0, 5)
+        expect(at(SAND_AT[0] - 9, SAND_AT[1])).toBeLessThan(-3)
+        const [x, z] = l.middle(3, 3), was = l.surface(x, z)
+        expect(at(x, z)).toBeLessThan(0)
+        l.change([2, 3, 4].flatMap(a => [2, 3, 4].map(b => ({x: a, z: b, cover: 'sand' as const}))))
+        expect(at(x, z)).toBeGreaterThan(0.5)
+        expect(l.surface(x, z)).toEqual(was)
+        const again = new Land(FLAT)
+        again.restore(l.changes)
+        expect(again.at(x, z)!.cover).toBe('sand')
+    })
     test('a cell goes down as the table says, where nothing else is said of it', () => {
         const flat = new Land({...FLAT, edge: 'step'}), was = new Land(FLAT)
         expect(flat.at(1, 1)!.edge).toBe('step')

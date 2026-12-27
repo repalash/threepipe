@@ -34,6 +34,14 @@ export class Shares {
         }
     }
 
+    /** nothing but one side about a cell: how far, without reckoning (else null) */
+    plain(i: number, j: number): number | null {
+        const {n, _even: e} = this, c = (v: number) => Math.min(n - 1, Math.max(0, v)), v = e[j * n + i]
+        if (v !== 0 && v !== 1) return null
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (e[c(j + b) * n + c(i + a)] !== v) return null
+        return v ? 9 : -9
+    }
+
     /** at a place, in metres from the first cell's corner: the share there, and how far it is to the border (over 0 on the second's side) */
     at(x: number, z: number): [share: number, metres: number] {
         const {n, cell} = this, fx = x / cell - 0.5, fz = z / cell - 0.5, i = Math.round(fx), j = Math.round(fz), u = fx - i, v = fz - j
@@ -75,20 +83,28 @@ export interface BorderUniforms {
 }
 export const borderUniforms = (): BorderUniforms => ({borderMap: {value: null}, borderFrom: {value: new Vector2()}, borderSize: {value: 1}, borderFade: {value: 0}, borderRough: {value: 0}, borderWave: {value: 1}, borderSand: {value: new Color()}})
 
+/** `borderMetres(p)`: how far a place on the ground is inside the sand, its wandering in it; `borderShare`: how much of it is sand */
+export const BORDER = /* glsl */`
+uniform sampler2D borderMap; uniform vec2 borderFrom; uniform float borderSize, borderFade, borderRough, borderWave; uniform vec3 borderSand;
+float borderHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float borderNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(borderHash(i), borderHash(i + vec2(1.0, 0.0)), f.x), mix(borderHash(i + vec2(0.0, 1.0)), borderHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float borderMetres(vec2 p) {
+    float metres = texture2D(borderMap, (p - borderFrom) / borderSize).r;
+    return metres + borderRough * ((borderNoise(p / borderWave) - 0.5) * 1.5 + (borderNoise(p / borderWave * 2.7 + 7.0) - 0.5) * 0.7);
+}
+float borderShare(float metres, float pixel) { float fade = max(borderFade, pixel) * 0.5; return smoothstep(-fade, fade, metres); }
+`
+
 /** a lawn material with sand on the other side of the border (looklab/style.ts paints both) */
 export const borderOf = (uniforms: BorderUniforms): MaterialExtension => ({
-    extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-border-1', priority: -10,
-    parsFragmentSnippet: 'uniform sampler2D borderMap; uniform vec2 borderFrom; uniform float borderSize, borderFade, borderRough, borderWave; uniform vec3 borderSand;',
+    extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-border-2', priority: -10, parsFragmentSnippet: BORDER,
     shaderExtender: (s: {fragmentShader: string}) => {
         s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 {
-    vec2 at = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
-    float metres = texture2D(borderMap, (at - borderFrom) / borderSize).r;
-    metres += borderRough * ((labNoise(at / borderWave) - 0.5) * 1.5 + (labNoise(at / borderWave * 2.7 + 7.0) - 0.5) * 0.7);
+    float metres = borderMetres((cameraPosition - vViewPosition * mat3(viewMatrix)).xz);
     // (never narrower than a pixel: no steps in the line)
-    float fade = max(borderFade, fwidth(metres) * 1.5) * 0.5;
-    labGrass = 1.0 - smoothstep(-fade, fade, metres);
-    labBare = borderSand;
+    labGrass = 1.0 - borderShare(metres, fwidth(metres) * 1.5);
+    labBare = labSandy = borderSand;
     labSand = 1.0;
 }`)
     },

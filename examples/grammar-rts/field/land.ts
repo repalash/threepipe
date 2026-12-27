@@ -1,4 +1,5 @@
 import type {Table} from '../items/table.js'
+import {circle, type Outline, Shares} from './border.js'
 
 // The land under the field, by its cells: squares two metres a side, never seen as such. Each has a height, what grows
 // on it, and how it goes down to lower neighbours: smooth (a slope), a bank (round, over a metre or so) or a step
@@ -8,7 +9,7 @@ import type {Table} from '../items/table.js'
 
 export const EDGES = ['smooth', 'bank', 'step'] as const
 export type Edge = typeof EDGES[number]
-export const COVERS = ['grass', 'bare'] as const
+export const COVERS = ['grass', 'bare', 'sand'] as const
 export type Cover = typeof COVERS[number]
 export interface Cell {x: number, z: number, height: number, edge: Edge, cover: Cover}
 const shapeOf = (s: string): 'square' => { if (s !== 'square') throw new Error(`land: no ${s} cells yet`); return s }
@@ -33,11 +34,15 @@ export interface LandLike {
     hill: number
     terrace: number
     hollow: number
+    /** a round of sand, an exact one: its radius (0: none) */
+    sand: number
 }
+/** the middle of that round */
+export const SAND_AT: [x: number, z: number] = [2, 6]
 export const landLike = (t: Table): LandLike => ({
     shape: shapeOf(t.choice('ground-cell', 'shape')), edge: edgeOf(t.choice('ground-cell', 'edge')),
     size: t.number('land', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
-    rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'),
+    rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'), sand: t.number('land', 'sand'),
 })
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -52,6 +57,10 @@ export class Land {
     static readonly FINE = 4
     readonly side: number
     readonly samples: Float32Array
+    /** how far inside sand each sample is, in metres (under 0: outside): by the cells, or by an exact shape over them */
+    readonly sand: Float32Array
+    /** the exact shapes: what they are, and the square each reaches */
+    private _shapes: {of: Outline, about: [x: number, z: number, reach: number]}[] = []
     /** the levels evened out over the cells about each: where a bank or a step runs, without the squares' corners */
     private _even: Float32Array
     /** the edge a cell takes part in: its own, or that of one near it (the foot of a step is the step's too) */
@@ -70,6 +79,8 @@ export class Land {
         this._evenOut(0, 0, n - 1, n - 1)
         this.side = Math.round(like.size * Land.FINE) + 1
         this.samples = new Float32Array(sampled ? this.side * this.side * 2 : 0)
+        this.sand = new Float32Array(sampled ? this.side * this.side : 0)
+        if (like.sand > 0) this._shapes.push({of: circle(...SAND_AT, like.sand), about: [...SAND_AT, like.sand]})
         if (sampled) this._sample(0, 0, this.side - 1, this.side - 1)
     }
 
@@ -134,7 +145,7 @@ export class Land {
             gz += wx[a] * dz[b] * this._even[k]
             if (this._near[k] === 1) bank += w
             else if (this._near[k] === 2) step += w
-            if (this.cover[k] === 0) grown += w
+            if (this.cover[k] !== 1) grown += w
         }
         const gathered = smooth(0.1, 0.75, bank + step)
         if (gathered > 0) {
@@ -155,6 +166,20 @@ export class Land {
             const [h, c] = this.surface(i / Land.FINE - size / 2, j / Land.FINE - size / 2), k = (j * side + i) * 2
             samples[k] = h
             samples[k + 1] = c
+        }
+        this._sandy(i0, j0, i1, j1)
+    }
+
+    private _sandy(i0: number, j0: number, i1: number, j1: number) {
+        const {side, sand, n, like: {size, cell}} = this, F = Land.FINE, c = (v: number) => Math.min(side - 1, Math.max(0, v)), shares = new Shares(Array.from(this.cover, v => v === 2 ? 1 : 0), n, cell)
+        const plain = Array.from({length: n * n}, (_, k) => shares.plain(k % n, Math.floor(k / n)))
+        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) {
+            const x = i / F, z = j / F
+            sand[j * side + i] = plain[Math.min(n - 1, Math.floor(z / cell)) * n + Math.min(n - 1, Math.floor(x / cell))] ?? shares.at(x, z)[1]
+        }
+        for (const {of, about: [x, z, reach]} of this._shapes) {
+            const at = (v: number) => Math.round((v + size / 2) * F), r = reach + 6
+            for (let j = Math.max(c(j0), at(z - r)); j <= Math.min(c(j1), at(z + r)); j++) for (let i = Math.max(c(i0), at(x - r)); i <= Math.min(c(i1), at(x + r)); i++) sand[j * side + i] = Math.max(sand[j * side + i], of(i / F - size / 2, j / F - size / 2))
         }
     }
 

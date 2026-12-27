@@ -103,7 +103,7 @@ async function init() {
         el('names').hidden = !on || !alone.tags.length
         el('names').setAttribute('aria-pressed', String(naming))
         el('lines').replaceChildren(...named.map(() => document.createElementNS('http://www.w3.org/2000/svg', 'path')))
-        el('tags').replaceChildren(...named.length ? named.map(t => { const set = t.id.split('.')[1], b = make('button', '', set ? at.settings![set].label : table.get(t.id).name); b.setAttribute('aria-current', String(t.id === 'edge-' + table.choice('ground-cell', 'edge'))); b.onclick = () => { if (set) el('s-' + t.id).scrollIntoView({block: 'center', behavior: 'smooth'}); else go(table.get(t.id)) }; return b }) : [])
+        el('tags').replaceChildren(...named.length ? named.map(t => { const set = t.id.split('.')[1], b = make('button', '', set ? at.settings![set].label.split(':')[0] : table.get(t.id).name); b.setAttribute('aria-current', String(t.id === 'edge-' + table.choice('ground-cell', 'edge'))); b.onclick = () => { if (set) el('s-' + t.id).scrollIntoView({block: 'center', behavior: 'smooth'}); else go(table.get(t.id)) }; return b }) : [])
         if (on && o) {
             if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
             o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
@@ -237,7 +237,7 @@ async function init() {
         const {land, from: first, cells, mark} = g, cell = (down: number, along: number): [number, number] => [first + cells - 1 - along, first + cells - 1 - down], of = (x: number, z: number) => land.level[z * land.n + x]
         if (cells > 16) {
             // too many to read: a dot for each, lighter the higher
-            const c = document.createElement('canvas'), k = c.getContext('2d')!, img = k.createImageData(cells, cells), low = Math.min(...land.level), high = Math.max(...land.level)
+            const c = document.createElement('canvas'), k = c.getContext('2d')!, img = k.createImageData(cells, cells), low = land.level.reduce((a, b) => Math.min(a, b)), high = land.level.reduce((a, b) => Math.max(a, b))
             c.width = c.height = cells
             for (let r = 0; r < cells; r++) for (let a = 0; a < cells; a++) { const v = 30 + 225 * (of(...cell(r, a)) - low) / Math.max(0.001, high - low), n = (r * cells + a) * 4; img.data.set([v, v, v, 255], n) }
             k.putImageData(img, 0, 0)
@@ -342,6 +342,8 @@ async function init() {
         b.onclick = () => goNear(key)
         return [b]
     }
+    /** a setting that does nothing while another is 0: off for as long */
+    const idle = (of: Iterable<HTMLInputElement> = document.querySelectorAll<HTMLInputElement>('input[data-with]')) => { for (const i of of) { const [item, k] = i.dataset.with!.split('.'); i.disabled = table.number(item, k) === 0 } }
     function row(key: string, s: Setting) {
         if ('options' in s) {
             // a choice: a button each
@@ -357,9 +359,10 @@ async function init() {
         const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
         if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
         input.value = String(s.value)
-        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); follow(key.split('.')[0]); if (key === 'view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true); kept() }
+        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); idle(); follow(key.split('.')[0]); if (key === 'view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true); kept() }
         input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
         input.onchange = settle
+        if ('with' in s && s.with) { input.dataset.with = key.split('.')[0] + '.' + s.with; idle([input]) }
         back.title = 'Back to the table\'s'
         back.setAttribute('aria-label', 'Back to the table\'s value')
         back.onclick = () => { change(was); input.value = String(was); settle() }

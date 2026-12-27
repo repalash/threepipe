@@ -36,7 +36,7 @@ export const NAMES: Record<string, Named[]> = {
     'cottage-garden': [m('cottage', 0, 6.2, 1), m('washing-line', 3.6, 1.9, -3.75), m('kitchen-bed', -3.9, 0.45, -4.5), m('flower-pot', -0.95, 0.8, -2.8), m('bench', 2.5, 0.5, -2.95), m('barrel', -4, 0.95, -1.2), m('woodpile', 4.55, 0.6, 0.8), m('fence', 6.6, 1.1, 3), m('path', 0, 0.1, -5), m('round-bush', 5.6, 1.1, -5), m('tall-bush', -3, 1.1, -2.15), m('flowering-bush', -5.7, 1.1, -1.7), m('grass', 4, 0.1, -5.6), m('flower', -3, 0.3, -6.2)],
     'ground-cell': [],
     'ground': [],
-    'land': [m('land.hill', -46, 0, 52), m('land.terrace', 78, 0, 44), m('land.hollow', -6, 0, -46), m('ground', 60, 0, -90)],
+    'land': [m('land.hill', -46, 0, 52), m('land.terrace', 78, 0, 44), m('land.hollow', -6, 0, -46), m('land.sand', 2, 0, 6), m('ground', 60, 0, -90)],
     'stream': [m('water', 0.6, 0.05, -0.4), n('rounded-stone', 0.8, 1, 1, /River/), n('river-stone', 0.2, 1, 1, /River/)],
     'folk': [n('cloth', 0.6, 0.5, 0.2)],
 }

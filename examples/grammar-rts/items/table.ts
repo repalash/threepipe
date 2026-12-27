@@ -15,7 +15,7 @@ export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Paint
 export type Stage = keyof typeof STAGES
 export type Surface = keyof typeof SURFACES
 /** a number with its range, one of a few choices, or a colour */
-export type Setting = {value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string} | {value: string, label: string}
+export type Setting = {value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}
 export interface Item {
     id: string
     name: string

@@ -69,7 +69,12 @@ export class Field {
             if (hand.length) this.land.restore(hand)
             this._ground()
         }
-        this.grass.uniforms.landEarth.value.set(t.colour('bare-earth', 'colour'))
+        const u = this.grass.uniforms
+        u.landEarth.value.set(t.colour('bare-earth', 'colour'))
+        u.borderSand.value.set(t.colour('sand', 'colour'))
+        u.borderFade.value = t.number('border', 'fade')
+        u.borderRough.value = t.number('border', 'rough')
+        u.borderWave.value = t.number('border', 'wave')
         this._light()
         this._v.viewer.setDirty()
     }
@@ -80,6 +85,10 @@ export class Field {
         this._v.viewer.scene.addObject(this.ground.root, {addToRoot: true})
         const u = this.grass.uniforms
         u.landMap.value = this.ground.map
+        // (its samples are at the texels' middles)
+        u.borderMap.value = this.ground.sand
+        u.borderFrom.value.setScalar(-this.land.like.size / 2 - 0.5 / Land.FINE)
+        u.borderSize.value = this.land.side / Land.FINE
         u.landSize.value.set(this.land.like.size, this.land.side, u.landSize.value.z)
         u.landCell.value = this.land.like.cell
         this.grass.ground = this.ground.range

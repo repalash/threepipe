@@ -14,9 +14,8 @@ describe('the table', () => {
         expect(t.level('grass')).toBe(1)
         expect(t.level('game')).toBeGreaterThan(t.level('world'))
         expect(t.usedIn('grass').map(i => i.id)).toContain('field')
-        // (sand and its border: not in the ground until they are out of scratch)
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['border', 'game', 'grass-tuft', 'lane', 'sand', 'small-tree', 'stream'])
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['game', 'grass-tuft', 'lane', 'small-tree', 'stream'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
@@ -46,8 +45,8 @@ describe('the table', () => {
         expect([...t.above('blade')]).toEqual(expect.arrayContaining(['grass', 'grass-tuft', 'field', 'world', 'game']))
         expect(t.above('game').size).toBe(0)
     })
-    test('only Palash moves an item on: so far the materials with a full set of photos', () => {
-        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['oak', 'lime-plaster', 'thatch', 'house-stone', 'brick'].map(i => i + ' not-ready'))
+    test('only Palash moves an item on: so far the materials with a full set of photos, and the field with all it is made of', () => {
+        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['meadow-soil', 'bare-earth', 'sand', 'grass-green', 'oak', 'lime-plaster', 'thatch', 'house-stone', 'brick', 'blade', 'edge-smooth', 'edge-bank', 'edge-step', 'border', 'grass', 'sun', 'sky', 'ground-cell', 'ground', 'land', 'field', 'world'].map(i => i + ' not-ready'))
         expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {

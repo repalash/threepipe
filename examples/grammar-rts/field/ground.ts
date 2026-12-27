@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGFormat} from 'threepipe'
+import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGFormat} from 'threepipe'
 import {Land} from './land.js'
 
 // The land drawn: a mesh in pieces of 32 m, fine where it steps, coarse where it is even, each as fine as its neighbour
@@ -10,7 +10,10 @@ export class GroundMesh {
     readonly root = new Object3D()
     /** height and cover, half floats */
     readonly map: DataTexture
+    /** how far inside sand, half floats */
+    readonly sand: DataTexture
     private _data: Uint16Array<ArrayBuffer>
+    private _sandy: Uint16Array<ArrayBuffer>
     private _pieces = new Map<string, Mesh>()
     private _range: Float32Array
     private _tiles: number
@@ -21,10 +24,16 @@ export class GroundMesh {
         const n = land.side
         this._data = new Uint16Array(n * n * 2)
         this.map = new DataTexture(this._data, n, n, RGFormat, HalfFloatType)
-        this.map.minFilter = this.map.magFilter = LinearFilter
-        this.map.wrapS = this.map.wrapT = ClampToEdgeWrapping
-        this.map.generateMipmaps = false
-        this.map.userData.disposeOnIdle = false
+        this._sandy = new Uint16Array(n * n)
+        this.sand = new DataTexture(this._sandy, n, n, RedFormat, HalfFloatType)
+        for (const t of [this.map, this.sand]) {
+            t.minFilter = t.magFilter = LinearFilter
+            t.wrapS = t.wrapT = ClampToEdgeWrapping
+            t.generateMipmaps = false
+            // (rows of any length: 2 bytes a sample)
+            t.unpackAlignment = 2
+            t.userData.disposeOnIdle = false
+        }
         this._tiles = Math.ceil(land.like.size / 4)
         this._range = new Float32Array(this._tiles * this._tiles * 2)
         this.update([0, 0, n - 1, n - 1])
@@ -58,8 +67,8 @@ export class GroundMesh {
     /** the part of the samples that changed: [i0, j0, i1, j1] */
     update([i0, j0, i1, j1]: [number, number, number, number]) {
         const {land, _data: d} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
-        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) { const k = (j * n + i) * 2; d[k] = DataUtils.toHalfFloat(s[k]); d[k + 1] = DataUtils.toHalfFloat(s[k + 1]) }
-        this.map.needsUpdate = true
+        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) { const k = (j * n + i) * 2; d[k] = DataUtils.toHalfFloat(s[k]); d[k + 1] = DataUtils.toHalfFloat(s[k + 1]); this._sandy[j * n + i] = DataUtils.toHalfFloat(land.sand[j * n + i]) }
+        this.map.needsUpdate = this.sand.needsUpdate = true
         const t = 4 * F
         for (let b = Math.floor(c(j0) / t); b <= Math.min(this._tiles - 1, Math.floor(c(j1) / t)); b++) for (let a = Math.floor(c(i0) / t); a <= Math.min(this._tiles - 1, Math.floor(c(i1) / t)); a++) {
             let lo = Infinity, hi = -Infinity
@@ -114,6 +123,7 @@ export class GroundMesh {
     dispose() {
         for (const m of this._pieces.values()) { m.removeFromParent(); m.geometry.dispose() }
         this.map.dispose()
+        this.sand.dispose()
         this.root.removeFromParent()
     }
 }

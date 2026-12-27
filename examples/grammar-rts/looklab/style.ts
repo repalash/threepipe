@@ -54,7 +54,7 @@ const vec3 LAB_LUMA = vec3(0.2126, 0.7152, 0.0722);
 #ifndef LAB_GIVEN
 #define LAB_GIVEN
 // (what a material's own shader may say first: view/terrain.ts)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSand = 0.0;
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSand = 0.0; vec3 labSandy = vec3(0.0);
 #endif
 // (from far off a meadow's small patches would be camouflage: 1 broad slow tones in their place; field/grass.ts)
 float labBroad = 0.0;
@@ -154,7 +154,7 @@ vec3 labShadeAlbedo;
             earth = mix(earth, vec3(0.255, 0.225, 0.275) * (0.75 + 0.45 * labNoise(face * 3.0)), stone * 0.9);
             earth *= mix(1.0, 0.42, smoothstep(0.02, 0.55, labGrass));
             // sand: broad soft tones, low ripples, a fine grain
-            if (labSand > 0.0) earth = labBare * (0.90 + 0.14 * labNoise(labWorld.xz * 0.7) + 0.08 * smoothstep(0.35, 0.65, labNoise(vec2(dot(labWorld.xz, vec2(0.8, 0.6)) * 5.0, dot(labWorld.xz, vec2(-0.6, 0.8)) * 0.9))) + 0.05 * (labNoise(labWorld.xz * 38.0) - 0.5));
+            if (labSand > 0.0) earth = mix(earth, labSandy * (0.90 + 0.14 * labNoise(labWorld.xz * 0.7) + 0.08 * smoothstep(0.35, 0.65, labNoise(vec2(dot(labWorld.xz, vec2(0.8, 0.6)) * 5.0, dot(labWorld.xz, vec2(-0.6, 0.8)) * 0.9))) + 0.05 * (labNoise(labWorld.xz * 38.0) - 0.5)), labSand);
             base = mix(earth, base, labGrass);
             labShadeAlbedo = mix(earth, labShadeAlbedo, labGrass);
         }
@@ -257,7 +257,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-15',
+        computeCacheKey: 'look-lab-16',
         isCompatible: () => true,
     } as MaterialExtension])
 }

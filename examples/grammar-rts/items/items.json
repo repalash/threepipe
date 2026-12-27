@@ -27,7 +27,8 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "field/field.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "bare-earth",
@@ -46,7 +47,8 @@
     "type": "Colour",
     "is": "One colour, painted by the ground's shader where nothing grows: not an object of its own",
     "file": "field/grass.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "sand",
@@ -65,7 +67,8 @@
     "type": "Colour",
     "is": "One colour, painted by the ground's shader on the other side of a border: not an object of its own",
     "file": "field/border.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "grass-green",
@@ -92,7 +95,8 @@
     "type": "Colour",
     "is": "Three colours, given to the materials of the grass and the ground: not an object of its own",
     "file": "field/field.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "oak",
@@ -637,7 +641,8 @@
     "is": "A triangle: three corners, with its height and lean",
     "object": "BufferGeometry",
     "file": "field/grass.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "edge-smooth",
@@ -649,7 +654,8 @@
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "edge-bank",
@@ -671,7 +677,8 @@
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "edge-step",
@@ -693,7 +700,8 @@
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "border",
@@ -725,14 +733,16 @@
      "max": 4,
      "step": 0.1,
      "label": "Size of its wobbles",
-     "unit": "m"
+     "unit": "m",
+     "with": "rough"
     }
    },
    "code": {
     "type": "Rule",
     "is": "A rule: how far each spot is from the line, in metres, and what is painted there",
     "file": "field/border.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "leaf",
@@ -905,7 +915,8 @@
     "is": "Tiles of blades, one mesh drawn many times",
     "object": "InstancedMesh",
     "file": "field/grass.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "flower",
@@ -1440,7 +1451,8 @@
     "is": "A light object: parallel rays from one side, with shadows",
     "object": "DirectionalLight2",
     "file": "review/look.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "sky",
@@ -1470,7 +1482,8 @@
     "is": "A light object: one colour from above, one from below, no shadows",
     "object": "HemisphereLight2",
     "file": "review/look.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "ground-cell",
@@ -1478,13 +1491,19 @@
    "kind": "place",
    "from": "table",
    "says": "A piece of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
-   "see": "A cell beside a lower one, with each edge it can have.",
+   "see": "A cell beside a lower one, with each edge it can have. The last one goes over into sand.",
    "made": [
     {
      "item": "meadow-soil"
     },
     {
      "item": "bare-earth"
+    },
+    {
+     "item": "sand"
+    },
+    {
+     "item": "border"
     },
     {
      "item": "edge-smooth"
@@ -1535,7 +1554,8 @@
     "is": "Numbers in a grid: a height, an edge, a cover",
     "object": "Float32Array",
     "file": "field/land.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "ground",
@@ -1543,7 +1563,7 @@
    "kind": "place",
    "from": "table",
    "says": "Cells side by side, one smooth surface through all their heights.",
-   "see": "A piece of the ground: {shown} × {shown} cells, some set higher or lower. The white lines show the cells; the game never does.",
+   "see": "A piece of the ground: {shown} × {shown} cells, some set higher or lower, some with sand. The white lines show the cells; the game never does.",
    "made": [
     {
      "item": "ground-cell"
@@ -1554,14 +1574,15 @@
     "is": "Meshes, one for every 32 m, made from the cells",
     "object": "Mesh",
     "file": "field/ground.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "land",
    "name": "Map shape",
    "kind": "place",
    "from": "table",
-   "says": "The heights of this map: gentle waves, a round hill, a terrace of steps, a hollow with a bank. Flat where the cottage is to stand.",
+   "says": "The heights of this map: gentle waves, a round hill, a terrace of steps, a hollow with a bank; and a round of sand. Flat where the cottage is to stand.",
    "see": "The whole map, {size} m a side, without its grass. Heights are drawn five times as tall as they are, to be seen from here.",
    "made": [
     {
@@ -1608,13 +1629,22 @@
      "step": 1,
      "label": "The hollow",
      "unit": "m"
+    },
+    "sand": {
+     "value": 6,
+     "min": 0,
+     "max": 20,
+     "step": 0.5,
+     "label": "Sand circle: its radius",
+     "unit": "m"
     }
    },
    "code": {
     "type": "Rule",
     "is": "A rule: the height each cell starts with",
     "file": "field/land.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "field",
@@ -1635,7 +1665,8 @@
     "type": "Group",
     "is": "The ground's meshes and the grass, put together",
     "file": "field/field.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "stream",
@@ -1722,7 +1753,8 @@
     "type": "Group",
     "is": "The page's scene, with the field and the lights in it",
     "file": "field/field.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "folk",
