@@ -1,5 +1,5 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
-import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, PROGRAMS, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, VISITORS, WISHES, What, WORKDAY, WORKERS} from './data.js'
+import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, PLAN, TRADES, PROGRAMS, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, WISHES, What, WORKDAY, WORKERS, Make} from './data.js'
 import {amount, groups, kinds, levels as levelsOf, trait, whenOf, things} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
@@ -43,7 +43,7 @@ const branch = (inside?: TypeId): string => {
 const asks = (needs: Needs, r: ResourceId) => kinds(r).some(k => k in needs)
 function comesFrom(r: ResourceId): string {
     const places = Object.values(PLACES).filter(p => p.start?.[r]).map(p => `${p.start![r]} at the start: ${p.name.toLowerCase()}`), work = flows.filter(f => f.kind === 'make' && r in f.gives).map(f => f.does)
-    return [...work, ...places, ...r === 'cash' ? ['Selling. New cash comes with visitors from the town'] : r === 'energy' ? ['Sleeping, and a little from resting'] : []].join('. ')
+    return [...work, ...places, ...r === 'cash' ? ['Selling'] : r === 'energy' ? ['Sleeping, and a little from resting'] : []].join('. ')
 }
 const usedFor = (r: ResourceId) => [...flows.filter(f => f.kind === 'make' && asks(f.takes, r)).map(f => f.does), ...r === 'cash' ? ['Paying'] : trait(r, 'speedAt') ? ['Working fast'] : trait(r, 'walkAt') ? ['Walking fast'] : trait(r, 'price') ? ['Selling'] : []].join('. ')
 
@@ -65,11 +65,12 @@ const levelRows = levels.map(r => [
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const one = NPCS[0], {life} = one, craft = FLOWS[one.craft], ownsOne = {...PEOPLE[one.kind].owns, ...one.owns}
+const tradeName = (trade: string) => ({none: 'No work', cafe: 'Café owner', cinema: 'Cinema owner'} as Record<string, string>)[trade] ?? trade[0].toUpperCase() + trade.slice(1)
+const one = NPCS.find(n => n.trade === 'writer')!, {life} = one, craft = FLOWS[one.craft!] as Make, ownsOne = {...PEOPLE[one.kind].owns, ...one.owns}
 const you = 'You decide', itemsOf = (a: Needs): Needs => Object.fromEntries(Object.entries(a).filter(([k]) => !trait(k as What, 'personal')))
 const people = [
     ['Controlled by', 'You', 'The game, after the plan of a day'],
-    ['How many', '1', `${NPCS.length} (${NPCS.map(n => esc(n.name)).join(', ')})`],
+    ['How many', '1', `${NPCS.filter(n => n.kind === 'npc1').length}, and ${NPCS.filter(n => n.kind === 'npc2').length} of ${PEOPLE.npc2.name}`],
     ...levels.map(k => [`${trait(k, 'level')} at the start`, String(amount(PEOPLE.main.owns, k)), String(amount(ownsOne, k))]),
     ['Items at the start', pills(itemsOf(PEOPLE.main.owns)), pills(itemsOf(ownsOne))],
     ['Work speed', 'From the food level', `The same, times ${TYPES.computers.speeds} with a computer${PROGRAMS ? `, and times ${TYPES.programs.speeds} with a program` : ''}`],
@@ -92,9 +93,11 @@ document.getElementById('all')!.innerHTML = `
 <h2>Everything is an item</h2><p>Items are in groups, and groups can be in other groups. An item can be in several. What is true for a group is true for everything in it.</p><div class="tree">${branch()}</div>
 <h2>Levels</h2><p>What every person has some of.</p>${table(['', 'Scale', 'Goes up', 'Goes down', 'When it is low'], levelRows, true)}
 <h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => !trait(r, 'personal') || trait(r, 'level') && groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
-<h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
+<h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody who has work, ${esc(PEOPLE.npc2.name)} for those who have none. The numbers are the ones of ${esc(one.name)}, a ${one.trade}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
+<h2>What people live on</h2>${table(['', 'So many', 'Makes', 'Sells it at', 'Goes out'], (Object.entries(TRADES)).map(([k, o]) => [tradeName(k), String(NPCS.filter(n => n.trade === k).length), o.craft ? pills((FLOWS[o.craft] as Make).gives) : '–', o.runs ? `Their ${o.runs === 'cafe' ? 'café' : 'cinema'}` : o.craft ? 'Their house' : '–', o.out ? (o.turns ? 'By turns: ' : '') + o.out.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ') : 'By day and in the evening']), true)}
+<h2>The field</h2><p>A letter for each plot, straight from the code: H a house, Y your garage, P a garden with a pond, F one with flowers, M a cinema, C a café, T a scrap heap.</p><pre class="plan">${PLAN.map(l => [...l].join(' ')).join('\n')}</pre>
 <h2>Flows</h2><p>What turns items into others, or carries them. What lasts becomes the main character’s task: it goes on with that until you want something else, and waits when it cannot. The others are done once, and then it goes back to its task. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
 <h2>Routines</h2><p>What the main character does without being told, when something happens. After it, the task goes on. Each can be paused, removed and added again.</p>${table(['', 'Does', 'Added'], (Object.values(ROUTINES)).map(o => [esc(whenOf(o)), o.does === 'answer' ? 'Says any of the answers' : esc((FLOWS[o.does] as Flow).does), o.after ? `After the first time: ${esc(nameOf(o.after).toLowerCase())}` : 'At the start']), true)}
-<h2>The day of a worker</h2><p>${esc(PEOPLE.npc2.name)} comes from the town. Whoever sees a job post takes it and works for you. In between they do the task that you give them. At most ${WORKERS.most} work for you.</p>${table(['', 'Does'], [...WORKDAY.flatMap((o, i) => [[`At ${o.when.at}:00`, esc((FLOWS[o.does] as Flow).does)], ...i < 2 ? [['Then', 'The task: any job that lasts']] : []])])}
-<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers, or the routine says any of them at once. Nobody waits longer than ${TIME.waits / HOUR} hours.</p>${table(['', 'Wants', 'Asks', 'What convinces them'], NPCS.flatMap(n => WISHES.flatMap((w, k) => (n.asks?.[w.what] ?? w.asks).map((q, i) => [i + k ? '' : esc(n.name), i ? '' : pill(things(w.what)[0]) + (w.runsOn ? `<br><small>Once they have ${esc(nameOf(w.runsOn).toLowerCase())}</small>` : ''), esc(q.asks), esc(q.answers[0])]))), true)}
-<h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`
+<h2>The day of a worker</h2><p>${esc(PEOPLE.npc2.name)} lives here and has no work. Whoever sees a job post takes it and works for you. In between they do the task that you give them. At most ${WORKERS.most} work for you.</p>${table(['', 'Does'], [...WORKDAY.flatMap((o, i) => [[`At ${o.when.at}:00`, esc((FLOWS[o.does] as Flow).does)], ...i < 2 ? [['Then', 'The task: any job that lasts']] : []])])}
+<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers, or the routine says any of them at once. Nobody waits longer than ${TIME.waits / HOUR} hours.</p>${table(['', 'Wants', 'Asks', 'What convinces them'], (Object.entries(TRADES)).flatMap(([trade, n]) => WISHES.filter((w, k) => !k || n.asks?.[w.what] || trade === 'grower').flatMap((w, k) => (n.asks?.[w.what] ?? w.asks).map((q, i) => [i ? '' : k && !n.asks?.[w.what] ? 'Everybody' : tradeName(trade), i ? '' : pill(things(w.what)[0]) + (w.runsOn ? `<br><small>Once they have ${esc(nameOf(w.runsOn).toLowerCase())}</small>` : ''), esc(q.asks), esc(q.answers[0])]))), true)}
+<h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Nobody brings cash from outside: it goes from hand to hand. One hour is ${HOUR / TICKS} seconds.</p>`

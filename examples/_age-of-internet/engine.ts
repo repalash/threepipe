@@ -36,6 +36,8 @@ export interface Doer extends Person {
     opened: boolean
     /** At work now */
     busy: boolean
+    /** On the way to buy food: who from, a place in `npcs` */
+    from?: number
 }
 export interface You extends Doer {
     /** What you do by yourself. One that is not here is removed */
@@ -48,23 +50,23 @@ export interface You extends Doer {
     routine?: RoutineId
     skipped?: RoutineId
 }
-/** Somebody from the town who looks for work, and works for you once they have taken a job post */
+/** Somebody without work who lives here, and works for you since they have taken a job post */
 export interface Worker extends Doer {
+    /** Who that is: their place in `npcs` */
     id: number
     name: string
-    hired: boolean
-    /** At home in the town, out of sight */
+    /** At home, out of sight */
     away: boolean
     /** Does not come back: you have let them go, or did not pay them */
     quits: boolean
     /** Has been paid today */
     paid: boolean
-    /** While they look for work: the post they go to, and how many places they have been to. In the shops: who they buy from, and where they have been */
+    /** In the shops: who they buy from, and where they have been */
     to: number
     been: number[]
     wait: number
 }
-export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
+export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back' | 'reads' | 'works'
 export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
 export interface Npc extends Person {
     /** Their place in NPCS and HOMES */
@@ -72,7 +74,8 @@ export interface Npc extends Person {
     name: string
     /**
      * `home`: works at the table, or rests. `eats` there. To `bed`, then `sleeps` in the house. `strolls`: free time. Who sees the stand `comes` over and `looks`; then goes
-     * on, or `asks` you something, and `thinks` about the answer when it was a poor one. Else `pays`, `fetches` the computer and `brings` it home. `shops` at a neighbour's, then `buys`. `back`: on the way home
+     * on, or `asks` you something, and `thinks` about the answer when it was a poor one. Else `pays`, `fetches` the computer and `brings` it home. `shops` at a neighbour's, then `buys`. `back`: on the way home.
+     * Who has no work and sees a job post `reads` it, and then `works` for you: from then on they are in `workers`
      */
     doing: Doing
     /** Ticks into what takes a while on the spot */
@@ -95,21 +98,14 @@ export interface Npc extends Person {
     answers?: number[]
     /** How often they have looked at what they want, on the stand or at a neighbour's */
     visits: number
+    /** The job post that they go to */
+    post?: number
     /** Whose goods this one wants: a place in `npcs` */
     to: number
     /** Bought something for fun today */
     shopped: boolean
     /** Has worked until there was nothing left, and rests now */
     tired: boolean
-}
-/** Somebody from the town: comes to buy something or two, and goes again */
-export interface Visitor extends Person {
-    id: number
-    doing: 'comes' | 'buys' | 'leaves'
-    to: number
-    wait: number
-    /** Where they have been, as places in `npcs` */
-    been: number[]
 }
 export interface Stand extends Point {
     /** The planks are there, and it is being built */
@@ -121,8 +117,7 @@ export interface Game {
     tick: number
     you: You
     npcs: Npc[]
-    visitors: Visitor[]
-    /** Those who work for you, and those who look for work */
+    /** Those who work for you */
     workers: Worker[]
     /** The job post that you write now */
     notice: {work?: Work}
@@ -136,7 +131,7 @@ export interface Game {
     /** What you sold last, and for how much */
     sold?: {what: ResourceId, cash: number}
     stand?: Stand
-    /** What came into the game since the start, less what went out of it: made and used up, or brought and taken away by visitors */
+    /** What came into the game since the start, less what went out of it: made and used up */
     net: Amounts
     /** What was sold in this tick: by whom, and for how much */
     sales: {by: number, cash: number}[]
@@ -144,7 +139,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -233,7 +228,7 @@ export const room = (g: Game, place: PlaceId) => g.places[place].indexOf(undefin
 export const find = (g: Game, place: PlaceId, what: What) => g.places[place].findLastIndex(o => o && isA(o, what))
 /** What there is of it in the whole game: with people, in their hands, in every place, and on the bench */
 export function total(g: Game, what: What): number {
-    const people: Person[] = [g.you, ...g.npcs, ...g.visitors, ...g.workers]
+    const people: Person[] = [g.you, ...g.npcs.filter(n => n.doing !== 'works'), ...g.workers]
     return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
         Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + (g.bench.ready && isA(g.bench.ready, what) ? 1 : 0) + amount(g.bench.lies, what)
 }
@@ -361,8 +356,6 @@ export function trade(g: Game, seller: Npc, buyer: Person, what: ResourceId) {
     g.sales.push({by: seller.id, cash: priceOf(what)})
     g.events.push('trade')
 }
-/** Somebody comes into the game with what they own, or leaves with it */
-export const arrives = (g: Game, p: Person, times = 1) => made(g, p.has, times)
 export const newPlaces = (): Game['places'] => Object.fromEntries(Object.entries(PLACES).map(([k, {room: n, start = {}}]) => {
     const lie = each(start).flatMap(([what, m]) => Array.from({length: m}, () => what))
     return [k, Array.from({length: n}, (_, i) => lie[i])]

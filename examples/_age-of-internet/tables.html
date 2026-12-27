@@ -19,7 +19,8 @@
         .tree ul { list-style: none; margin: 0; padding: 0; } .tree > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 6px 34px; } .tree > ul > li > b { font-size: 21px; font-weight: 800; }
         .tree li { padding: 6px 0; } .tree li ul { margin: 4px 0 0 9px; padding-left: 20px; border-left: 2px solid #ddd6c0; } .tree li li { position: relative; } .tree li li::before { content: ''; position: absolute; left: -20px; top: 20px; width: 13px; border-top: 2px solid #ddd6c0; } small { color: #51615c; font-size: 15px; }
         @media (max-width: 620px) { body { font-size: 16px; } .tree > ul { grid-template-columns: 1fr; } tbody th { width: 30%; } }
-    </style>
+    .plan { font: 700 20px/1.5 ui-monospace, monospace; letter-spacing: .1em; }
+</style>
     <script type="module" src="./tables.js"></script>
 </head>
 <body><main><h1>The tables</h1><p>Everything the game knows about items, people and flows, straight from its code.</p><div id="all"></div></main></body>

@@ -1,8 +1,8 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    amount, asking, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, Flow, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isBuilt, isConvinced, isInside, isLow, isOn, isOpen, isOut,
-    isResting, isTired, isTooHard, Doer, hired, isMine, keeper, postsLeft, Worker, WORKDAY, WORKERS, forSale, canCode, wishOf, Job, lifeOf, lasts, Make, Npc, NPCS, onGrass, onStand, Order, owns, packs, Person, PIECES, PLACES, planned, Point, priceOf, PLANS, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, things, TICKS, timeLeft, trait, TypeId, TYPES, VISITORS, walkSpeed, What, whenOf,
+    amount, asking, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, Flow, FLOWS, Game, GameEvent, GARAGE, GARDENS, craftOf, TradeId, EACH, grower, HEAPS, HOMES, hourOf, isA, isBuilt, isConvinced, isInside, isLow, isOn, isOpen, isOut,
+    isResting, isTired, isTooHard, Doer, hired, isMine, keeper, postsLeft, Worker, WORKDAY, WORKERS, forSale, canCode, wishOf, Job, lifeOf, lasts, Make, Npc, NPCS, onGrass, onStand, Order, owns, packs, Person, PIECES, PLACES, planned, Point, priceOf, PLANS, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, things, TICKS, timeLeft, trait, TypeId, TYPES, walkSpeed, What, whenOf,
     wantsMeal, waresOf, workSpeed, yours,
 } from './sim.js'
 import {GameView} from './view.js'
@@ -93,58 +93,78 @@ interface Talk {home: string, first: string, wants: string, has: string}
 const MORE: Partial<Record<ResourceId, Omit<Talk, 'home'>>> = {
     program: {first: 'Something flat in a paper sleeve? What is that?', wants: 'It works for me while I do something else? I take it!', has: 'The program does a part of my work now. I have never been so fast!'},
 }
-const TALK: Record<string, Talk> = {
-    Rosa: {
+const TALK: Record<TradeId, Talk> = {
+    writer: {
         home: 'I write books, and people buy them. But after one wrong letter I have to type the whole page again.',
         first: 'A typewriter with a window? What is that?',
         wants: `I just fix the letter? Then I want it! Here is ${PRICE}.`,
         has: 'I fix a letter, and the rest of the page stays. Now I finish a book in less than half the time!',
     },
-    Omar: {
+    grower: {
         home: 'I sell apples. I write down who still has to pay on bits of paper, and then I lose them.',
         first: 'Could this keep a list for me?',
         wants: `A list that I cannot lose! I take it. Here is ${PRICE}.`,
         has: 'Everybody who buys apples is on my list now. No more looking for paper, more time to pick!',
     },
-    Kenji: {
+    puzzler: {
         home: 'I make chess puzzles and sell them. But nobody here plays, so I have to try them out against myself.',
         first: 'What does it do? Does it play chess?',
         wants: `Somebody to play with, and more puzzles too! Here is ${PRICE}.`,
         has: 'It tries out my puzzles with me. I make two in the time of one, and it still beats me!',
     },
-    Ada: {
+    mapper: {
         home: 'I draw maps of the stars and sell them. But the sums for one star take me all day.',
         first: 'A TV with buttons? What is it good for?',
         wants: `One star in a minute, not in a day! I take it. Here is ${PRICE}.`,
         has: 'It does the sums, I draw. I make two maps in the time of one!',
     },
+    cinema: {
+        home: 'I show films. The tickets are paper, and sometimes two people have the same seat.',
+        first: 'Another screen? What does this one show?',
+        wants: `Then nobody sits on somebody else any more! Here is ${PRICE}.`,
+        has: 'It knows who sits where. Now I have time to look for good films!',
+    },
+    cafe: {
+        home: 'I bake cake for everybody who comes by. But I am so slow with numbers!',
+        first: 'Is that an oven?',
+        wants: `No more sums on a napkin! Here is ${PRICE}.`,
+        has: 'It does the sums, and I bake. The cake was never so fresh!',
+    },
+    none: {
+        home: 'I have no work. When I see a job post I will take it.',
+        first: 'Could I learn something with that?',
+        wants: `Then I will learn it! Here is ${PRICE}.`,
+        has: 'I learn something new on it each day. Maybe somebody needs that.',
+    },
 }
-/** Somebody without words of their own */
-const talkOf = (n: Npc): Talk => TALK[n.name] ?? {
-    home: `I make ${RESOURCES[waresOf(n)].one}, and people buy it.`, first: 'What is that?', wants: `That would help me at work! Here is ${PRICE}.`,
-    has: 'With the computer I work much faster!',
-}
-const doesOf = (n: Npc) => FLOWS[NPCS[n.id].craft] as Make
+const talkOf = (n: Npc): Talk => TALK[NPCS[n.id].trade]
+const doesOf = (n: Npc) => FLOWS[craftOf(n)!] as Make
 /** In the middle of a sentence */
 const small = (text: string) => text[0].toLowerCase() + text.slice(1)
 /** 14.5 as 14:30 */
 const hours = (hour: number) => `${Math.floor(hour) % 24}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`
+/** The garden, cinema or café around a point */
+const placeOf = (p: Point) => GARDENS.find(o => p.x > o.x && p.x < o.x + o.w && p.y > o.y && p.y < o.y + o.h)
 /** What somebody is out for */
 function outing(n: Npc, g: Game): string {
     const o = n.goal, there = !n.path.length
     if (!o) return isOut(lifeOf(n), hourOf(g)) ? 'Thinks about where to go' : 'Goes home'
-    if (o.what === 'garden') return there ? 'Sits in the garden' : 'Goes to the garden'
+    if (o.what === 'garden') {
+        const {what} = placeOf(o)!
+        return there ? {cinema: 'Watches a film', cafe: 'Eats cake at the café', pond: 'Sits by the pond', flowers: 'Sits by the flowers'}[what] : {cinema: 'Looks for a seat in the cinema', cafe: 'Looks for a table at the café', pond: 'Goes to a garden', flowers: 'Goes to a garden'}[what]
+    }
     if (o.what === 'visit') return `${there ? 'Talks to' : 'Goes to see'} ${NPCS[o.who!].name}`
+    if (o.what === 'seek') return 'Looks for work'
     return o.what === 'stand' ? there ? 'Finds your stand closed' : 'Goes to your stand, to look once more' : 'Strolls around, just like that'
 }
 const speedOf = (p: Person) => `${Math.round(workSpeed(p) * 100)}%`
 /** What somebody does now, how they are, and the plan of their day */
 function day(n: Npc, g: Game): string {
-    const life = lifeOf(n), hour = hourOf(g), what = waresOf(n), {does, most} = doesOf(n)
+    const life = lifeOf(n), hour = hourOf(g), work = craftOf(n) ? doesOf(n) : undefined
     const now = n.doing === 'sleeps' ? 'Sleeps' : n.doing === 'bed' ? 'Goes to bed' : n.doing === 'eats' ? planned(life, hour) >= life.dinner ? 'Eats dinner' : 'Eats breakfast'
-        : n.doing === 'home' ? isResting(life, hour) ? 'Rests after dinner' : n.tired ? 'Is tired, and rests' : packs(n, what) >= most! ? 'Has enough to sell, and waits for buyers' : `${does}: ${Math.floor(progress(n.work) * 100)}%`
+        : n.doing === 'home' ? isResting(life, hour) ? 'Rests after dinner' : n.tired ? 'Is tired, and rests' : !work ? 'Has no work' : packs(n, waresOf(n)) >= work.most! ? 'Has enough to sell, and waits for buyers' : `${work.does}: ${Math.floor(progress(n.work) * 100)}%`
             : n.doing === 'strolls' ? outing(n, g) : n.doing === 'shops' || n.doing === 'buys' ? `Buys ${RESOURCES[waresOf(g.npcs[n.to])].one} from ${NPCS[n.to].name}`
-                : n.doing === 'back' || n.doing === 'brings' ? 'Goes home' : 'At your stand'
+                : n.doing === 'back' || n.doing === 'brings' ? 'Goes home' : n.doing === 'reads' ? 'Reads your job post' : n.doing === 'works' ? 'Works for you' : 'At your stand'
     return `${now}\nFood level ${Math.round(fedOf(n))}, energy ${Math.round(energyOf(n))}, work speed ${speedOf(n)}\nUp ${hours(life.wakes)}, out ${life.out.map(([a, b]) => `${hours(a)} to ${hours(b)}`).join(' and ')}, dinner ${hours(life.dinner)}, bed ${hours(life.sleeps)}`
 }
 /** `neighbourHas`: who they visit owns a computer */
@@ -154,16 +174,20 @@ function talk(n: Npc, asked: boolean, neighbourHas = false): string {
     if (n.doing === 'asks') return questionOf(n)!.asks
     if (n.doing === 'pays') return t.wants
     if (n.doing === 'looks') return isConvinced(n) ? 'Here it is again!' : t.first
-    if (n.doing === 'thinks') return isConvinced(n) ? `I would like it! But I have only ${cash}, and it costs ${price}. I have to sell more ${RESOURCES[waresOf(n)].name.toLowerCase()} first.` : 'Hm. That does not help me. I will think about it.'
+    if (n.doing === 'thinks') return isConvinced(n) ? `I would like it! But I have only ${cash}, and it costs ${price}. I have to earn more first.` : 'Hm. That does not help me. I will think about it.'
     if (!asked) return ''
     if (n.doing === 'sleeps' || n.doing === 'bed') return 'Zzz…'
     if (n.doing === 'eats') return 'Mmm, apples.'
-    if (n.doing === 'strolls' && n.goal?.what === 'garden') return n.path.length ? 'I want to sit in the garden for a while.' : 'It is lovely here.'
+    if (n.doing === 'reads') return 'A job? That is what I am looking for!'
+    if (n.doing === 'strolls' && n.goal?.what === 'garden') {
+        const {what} = placeOf(n.goal)!
+        return what === 'cinema' ? n.path.length ? 'The film begins!' : 'Shh! This is the best part.' : what === 'cafe' ? n.path.length ? 'Cake!' : 'Mmm, cake.' : n.path.length ? 'I want to sit in the garden for a while.' : 'It is lovely here.'
+    }
     if (n.doing === 'strolls' && n.goal?.who !== undefined && !n.path.length && !own && neighbourHas) return `${NPCS[n.goal.who].name} shows me the new computer. I want to see that stand!`
     if (n.doing === 'strolls' && n.goal?.who !== undefined) return `${n.path.length ? 'I want to see how' : 'We talk about this and that,'} ${NPCS[n.goal.who].name} ${n.path.length ? 'is doing' : 'and I'}.`
     if (n.doing === 'strolls' && n.goal?.what === 'stand' && !n.path.length) return 'Closed? Then I come back another day.'
     if (n.doing === 'strolls') return own ? 'I am just out for a walk.' : n.visits ? 'Out for a walk. I keep thinking about that computer of yours.' : 'My work is done for now. I am just out for a walk.'
-    if (n.doing === 'shops' || n.doing === 'buys') return isA(waresOf({...n, id: n.to}), 'food') ? 'I am running out of food.' : `I have some cash to spare, and I like what ${NPCS[n.to].name} makes.`
+    if (n.doing === 'shops' || n.doing === 'buys') return isA(waresOf({...n, id: n.to}), 'food') ? 'I am running out of food.' : isA(waresOf({...n, id: n.to}), 'treats') ? 'Today I want to have some fun.' : `I have some cash to spare, and I like what ${NPCS[n.to].name} makes.`
     if (n.doing === 'back') return n.holds ? `I bought ${RESOURCES[n.holds.what].one}.` : 'That was a nice walk. Now I have work to do.'
     return n.doing === 'home' ? own ? t.has : t.home + (thing && n.visits && cash < price ? ` I have saved ${cash} of ${price} for ${RESOURCES[thing].one}.` : '') : ''
 }
@@ -193,9 +217,11 @@ async function init() {
         const s = game.stand, zoom = 23.5 * canvas.clientHeight / Math.max(1, canvas.clientWidth)
         if (s && game.you.job === 'tend' && game.npcs.some(n => AT_STAND.includes(n.doing))) return {x: s.x / 1000 + 0.6, y: s.y / 1000 + (tall() ? 1.6 : 2.8), zoom: tall() ? 22 : 15}
         if (tall() && game.you.job === 'tend') return {x: s!.x / 1000, y: s!.y / 1000 + 1, zoom}
-        if (tall() && game.you.job === 'fetch') return {x: game.you.x / 1000, y: game.you.y / 1000 + 4, zoom}
+        // a long way on foot: with you
+        if (['fetch', 'buy'].includes(game.you.job!) && !w) return {x: game.you.x / 1000, y: game.you.y / 1000 + (tall() ? 4 : 2), zoom: tall() ? zoom : 28}
+        if (w && !w.away) return {x: w.x / 1000, y: w.y / 1000 + (tall() ? 4 : 2), zoom: tall() ? zoom : 28}
         // all the houses; on a phone upright the garage and the nearest one, and the others are a drag away
-        return tall() ? {x: mid.x - 4, y: mid.y + 5, zoom} : {x: mid.x + 2.8, y: mid.y + 5.6, zoom: Math.max(30, 36 * canvas.clientHeight / canvas.clientWidth)}
+        return tall() ? {x: mid.x - 4, y: mid.y + 5, zoom} : {x: mid.x + 3.4, y: mid.y + 8, zoom: Math.max(32, 40 * canvas.clientHeight / canvas.clientWidth)}
     }
     const follow = (dt: number) => {
         if (own) return
@@ -245,8 +271,7 @@ async function init() {
         const near = view.onWorker(game, p.x, p.y), w = worker()
         if (near) {
             sound.play('select')
-            if (near.hired) pick(near.id === chosen ? undefined : near.id)
-            else say('Somebody who looks for work. When they see a job post, they work for you.')
+            pick(near.id === chosen ? undefined : near.id)
             return
         }
         // the place where it is done says what they shall do
@@ -337,9 +362,10 @@ async function init() {
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
     const line = $('line'), bar = $('bar'), hand = document.getElementById('hand')!, me = $('me'), again = $('again'), plan = $('plan'), offer = $('offer'), bubble = $('bubble')
     const tags = HOMES.map(() => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'})))
-    const guests = Array.from({length: VISITORS.most}, () => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag guest'})))
-    const crewTags = Array.from({length: WORKERS.most + WORKERS.seek}, () => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'})))
-    const heapTag = $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'}))
+    const crewTags = Array.from({length: WORKERS.most}, () => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'})))
+    const heapTags = HEAPS.map(() => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'})))
+    /** From further away than this (m) names would only be in the way */
+    const NEAR = 62
     $('fetch').onclick = () => {
         sound.play('select')
         fetch()
@@ -436,7 +462,7 @@ async function init() {
         if (chosen !== undefined && !worker()) pick()
         const all = hired(game)
         crew.hidden = !all.length || !!game.over
-        write(crew, `<b>Workers</b>${all.map(w => `<button type="button" data-id="${w.id}" class="${w.id === chosen ? 'on' : w.task ? '' : 'free'}">${icon('worker')}<span>${w.name.split(' ')[1]}</span>${w.task ? icon(SKILLS.find(([k]) => jobOf[k] === w.task!.job)![0]) : '<i>?</i>'}</button>`).join('')}`)
+        write(crew, `<b>Workers</b>${all.map(w => `<button type="button" data-id="${w.id}" class="${w.id === chosen ? 'on' : w.task ? '' : 'free'}">${icon('worker')}<span>${w.name}</span>${w.task ? icon(SKILLS.find(([k]) => jobOf[k] === w.task!.job)![0]) : '<i>?</i>'}</button>`).join('')}`)
     }
     let shownJob: string | undefined
     /** The job you are at, and which of its steps */
@@ -675,7 +701,7 @@ async function init() {
         const next = !game.over && !game.you.job && !isTired(game.you) && !game.you.path.length && (empty || canMake(game)) && !all && time * 1000 > askedUntil && !onGrass(game) && !onStand(game) && !placing && !game.npcs.some(n => n.doing === 'brings')
         hand.toggleAttribute('hidden', !next)
         if (next) {
-            const at = empty ? view.page(HEAP.x + HEAP.w / 2, HEAP.y + HEAP.h, 0.6) : view.page(GARAGE.x + GARAGE.w * 0.72, GARAGE.y + GARAGE.h, 1.6)
+            const at = empty ? view.page(HEAPS[HEAPS.length - 1].x + 1700, HEAPS[HEAPS.length - 1].y + 2600, 0.6) : view.page(GARAGE.x + GARAGE.w * 0.72, GARAGE.y + GARAGE.h, 1.6)
             // off the page there is the button
             if (at.x > innerWidth - 40) hand.toggleAttribute('hidden', true)
             hand.style.transform = `translate(${at.x - 20}px, ${at.y + Math.abs(Math.sin(time * 4)) * 14}px)`
@@ -690,32 +716,28 @@ async function init() {
         // everybody's name and cash; and one of them speaks: who you tapped, else who is in the yard for a computer
         const heard = time * 1000 < askedUntil ? asked : -1, speaks = heard >= 0 && talk(game.npcs[heard], true) ? heard : placing ? -1 : AT_STAND.map(d => game.npcs.findIndex(n => n.doing === d)).sort((a, b) => b - a)[0]
         game.npcs.forEach((n, i) => {
-            write(tags[i], n.doing === 'sleeps' ? `${n.name} sleeps` : n.name + purse(n))
-            tags[i].hidden = i === speaks
             const p = view.over(i, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7)
+            tags[i].hidden = i === speaks || n.doing === 'works' || view.zoom > NEAR || p.x < -80 || p.y < -20 || p.x > innerWidth + 80 || p.y > innerHeight + 60
+            if (tags[i].hidden) return
+            write(tags[i], n.doing === 'sleeps' ? `${n.name} sleeps` : n.name + purse(n))
             tags[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
-        })
-        guests.forEach((el, i) => {
-            const v = game.visitors[i]
-            el.hidden = !v
-            if (!v) return
-            const p = view.over(v, 2.7), who = v.doing === 'leaves' ? 'Back to town' : 'From town'
-            write(el, who + purse(v, false))
-            el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
         crewTags.forEach((el, i) => {
             const w = game.workers.filter(o => !o.away)[i]
             el.hidden = !w
             if (!w) return
-            write(el, w.hired ? w.name + (w.task ? icon(SKILLS.find(([k]) => jobOf[k] === w.task!.job)![0]) : ' ?') : 'Looks for work')
-            el.classList.toggle('guest', !w.hired)
+            write(el, w.name + (w.task ? icon(SKILLS.find(([k]) => jobOf[k] === w.task!.job)![0]) : ' ?'))
+            el.classList.add('crew')
             el.classList.toggle('chosen', w.id === chosen)
             const p = view.over(w, 2.7)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
-        const scrap = scrapOf(game), h = view.page(HEAP.x + HEAP.w / 2, HEAP.y + HEAP.h / 2, 2.3), lies = `${PLACES.heap.name}${icon('tv')}${scrap}`
-        write(heapTag, lies)
-        heapTag.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
+        heapTags.forEach((el, k) => {
+            const o = HEAPS[k], h = view.page(o.x + o.w / 2, o.y + o.h / 2, 2.6), n = count(game.places.heap.slice(k * EACH, (k + 1) * EACH))
+            write(el, `Scrap heap${icon('tv')}${n}`)
+            el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
+            el.hidden = view.zoom > NEAR
+        })
         bubble.hidden = speaks < 0
         if (speaks < 0) return
         const n = game.npcs[speaks], friend = game.npcs[n.goal?.who ?? -1], words = talk(n, speaks === heard, !!friend && owns(friend, 'computers')), now = day(n, game), nowEl = $('day')
@@ -776,7 +798,7 @@ async function init() {
         else if (e === 'away') {
             say(away())
         } else if (e === 'awake') sound.play('hire')
-        else if (!['empty', 'ate', 'visitor', 'left'].includes(e)) sound.play('click')
+        else if (!['empty', 'ate', 'left'].includes(e)) sound.play('click')
     }
     const fresh = () => {
         // another day, other walks

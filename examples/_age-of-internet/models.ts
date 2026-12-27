@@ -1,9 +1,9 @@
 /** The people, the garage and the house with what is in and around them, from simple shapes: one geometry with vertex colours each */
 import {
-    BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
+    BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BED, BENCH, DOOR, FOOD_BOX, GARAGE, GARDENS, HOMES, PIECES, ResourceId, STAND, WALL, DESK, isA} from './sim.js'
+import {BED, BENCH, DOOR, FOOD_BOX, GARAGE, Garden, GARDENS, HOMES, Point, TradeId, PIECES, ResourceId, STAND, WALL, DESK, isA} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -39,25 +39,18 @@ function merge(parts: Part[]): BufferGeometry {
 
 interface Look {shirt: string, trousers: string, shoes: string, skin: string, hair: string, long?: boolean}
 export const YOU: Look = {shirt: '#0f8a8d', trousers: '#40586b', shoes: '#f4f1e6', skin: '#d9a077', hair: '#4a2c1a'}
-const LOOKS: Record<string, Look> = {
-    Rosa: {shirt: '#e2603f', trousers: '#6a3b52', shoes: '#33434d', skin: '#b67a50', hair: '#241a18', long: true},
-    Omar: {shirt: '#e0a02e', trousers: '#4d5b34', shoes: '#5a3a22', skin: '#8f5d3b', hair: '#1c1512'},
-    Kenji: {shirt: '#5a6fc0', trousers: '#33383f', shoes: '#f4f1e6', skin: '#e3b890', hair: '#17181c'},
-    Ada: {shirt: '#8a5aa8', trousers: '#2f3f5c', shoes: '#f4f1e6', skin: '#edc3a2', hair: '#c9c4ba', long: true},
+const pick = <T>(a: T[], i: number) => a[i % a.length]
+/** How somebody looks, by their place in the list. Not each their own: people share what they wear */
+export const lookOf = (i: number): Look => {
+    const [skin, hair] = pick([['#b67a50', '#241a18'], ['#8f5d3b', '#1c1512'], ['#e3b890', '#17181c'], ['#edc3a2', '#c9c4ba'], ['#7d4f33', '#1c1512'], ['#f0c9a0', '#b5642c'], ['#d9a077', '#6b4a2a'], ['#f0c9a0', '#d9b25a']], i)
+    const [shirt, trousers, shoes] = pick([['#e2603f', '#6a3b52', '#33434d'], ['#e0a02e', '#4d5b34', '#5a3a22'], ['#5a6fc0', '#33383f', '#f4f1e6'], ['#8a5aa8', '#2f3f5c', '#f4f1e6'], ['#4f8f6b', '#5d5446', '#33434d'], ['#b0604a', '#40586b', '#5a3a22'], ['#c98aa0', '#4a3f38', '#22292c'], ['#e9e2d0', '#51615c', '#33434d']], (i * 3 + (i >> 3)) % 8)
+    return {skin, hair, shirt, trousers, shoes, long: (i * 5 >> 2) % 2 === 0}
 }
-/** Somebody without a look of their own gets one of these, by their place in the list */
-export const lookOf = (name: string, i: number): Look => LOOKS[name] ?? {...Object.values(LOOKS)[i % 4], shirt: ['#4f8f6b', '#b0604a', '#4a7fc0', '#a08a3a'][i % 4]}
-const paintOf = (name: string): [string, string, string] => PAINT[name] ?? ['#6f8f7a', '#577362', '#8a5a33']
-/** People from the town, in their coats */
-export const TOWNSPEOPLE: Look[] = [
-    {shirt: '#6f7a83', trousers: '#33383f', shoes: '#22292c', skin: '#d9a077', hair: '#7a3f22'},
-    {shirt: '#a7937a', trousers: '#4a3f38', shoes: '#22292c', skin: '#7d4f33', hair: '#1c1512', long: true},
-]
-/** Those who work for you: all in your colour */
-export const WORKPEOPLE: Look[] = [['#7d4f33', '#1c1512'], ['#f0c9a0', '#b5642c'], ['#d9a077', '#2b1d14'], ['#a56a43', '#1c1512'], ['#f0c9a0', '#d9b25a'], ['#c68a5e', '#5a3420']]
-    .map(([skin, hair], i) => ({...YOU, trousers: '#5d5446', skin, hair, long: i % 2 === 0}))
+/** The same person in your colour: they work for you */
+export const inYours = (look: Look): Look => ({...look, shirt: YOU.shirt, trousers: '#5d5446'})
+const paintOf = (i: number): [string, string, string] => PAINT[i % PAINT.length]
 /** Roof, its darker side, and door */
-const PAINT: Record<string, [string, string, string]> = {Rosa: ['#d9593c', '#b5452c', '#2d6f74'], Omar: ['#d79a2b', '#b57f1f', '#6b7d3a'], Kenji: ['#4f67b8', '#3f5297', '#c9764f'], Ada: ['#7d5299', '#66417f', '#e0a02e']}
+const PAINT: [string, string, string][] = [['#d9593c', '#b5452c', '#2d6f74'], ['#4f67b8', '#3f5297', '#c9764f'], ['#d79a2b', '#b57f1f', '#6b7d3a'], ['#7d5299', '#66417f', '#e0a02e'], ['#8a5a45', '#704736', '#4f7f8a'], ['#5f8f6a', '#4b7455', '#a83a1f'], ['#a65a78', '#874660', '#2d6f74']]
 export type Pose = 'stand' | 'stepLeft' | 'stepRight' | 'carry' | 'carryLeft' | 'carryRight' | 'workLeft' | 'workRight' | 'sitLeft' | 'sitRight'
 const HANDS: Record<string, [V3, V3]> = {
     stand: [[-0.58, 1.12, 0.12], [0.58, 1.12, 0.12]], stepLeft: [[-0.55, 1.15, -0.25], [0.55, 1.15, 0.38]], stepRight: [[-0.55, 1.15, 0.38], [0.55, 1.15, -0.25]],
@@ -170,8 +163,8 @@ export const flowerGeometry = () => merge([tube(0.02, 0.02, 0.32, '#7d9a45', 0, 
 
 // ── the houses, and what is beside them ───────────────────────────────────────────────────────────────────────────────
 
-export function houseGeometry(name: string): BufferGeometry {
-    const {house} = HOMES[0], [roof, dark, door] = paintOf(name), w = house.w / 1000, d = house.h / 1000, high = 2.7, rise = 1.7, over = 0.4, half = d / 2 + over, slope = Math.atan2(rise, half), long = Math.hypot(half, rise), wall = '#f3ead6', frame = '#fffdf5'
+export function houseGeometry(id: number): BufferGeometry {
+    const {house} = HOMES[0], [roof, dark, door] = paintOf(id), w = house.w / 1000, d = house.h / 1000, high = 2.7, rise = 1.7, over = 0.4, half = d / 2 + over, slope = Math.atan2(rise, half), long = Math.hypot(half, rise), wall = '#f3ead6', frame = '#fffdf5'
     const pane = (x: number): Part[] => [box(1.3, 1.15, 0.08, frame, x, 0.95, d / 2 + 0.01), box(1.06, 0.9, 0.08, '#3d5f68', x, 1.08, d / 2 + 0.03), box(0.07, 0.9, 0.1, frame, x, 1.08, d / 2 + 0.04), box(1.4, 0.1, 0.22, dark, x, 0.85, d / 2 + 0.1)]
     return merge([
         box(w, high, d, wall), box(w + 0.1, 0.25, d + 0.1, '#cfc6b2'), box(w + 1.2, 0.06, 2.6, '#dccfb0', 0.4, 0, d / 2 + 1.2),
@@ -192,37 +185,42 @@ export const windowsGeometry = () => {
 }
 export const lampGeometry = () => merge([box(0.05, 0.42, 0.05, '#fff1b8'), ball(0.13, '#fff1b8', 0, 0.48, 0)])
 /** The table, and what stays beside it whatever happens */
-export function tableGeometry(name: string): BufferGeometry {
+export function tableGeometry(trade: TradeId): BufferGeometry {
     const w = HOMES[0].table.w / 1000, d = HOMES[0].table.h / 1000, table = [box(w, 0.1, d, '#c98f52', 0, 0.82, 0), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.1, 0.82, 0.1, '#8a5a33', x * (w / 2 - 0.08), 0, z * (d / 2 - 0.08))))]
-    if (name === 'Rosa') return merge([
+    if (trade === 'writer') return merge([
         // pages that went wrong
         ...table, ...chair(1.15, 1), ...[[1, 1], [1.35, 1.3], [1.6, 0.9], [1.05, 1.45], [1.9, 1.25], [0.85, 0.75]].map(([x, z], i) => part(new SphereGeometry(0.12, 5, 4), i % 2 ? '#fffdf5' : '#ece7d8', [x, 0.12, z], [i, i * 2, 0])),
         box(0.36, 0.1, 0.46, '#fffdf5', -0.1, 0.92, 0.47),
     ])
     // a stand under a cloth, and the tree the apples are from
-    if (name === 'Omar') return merge([
+    if (trade === 'grower') return merge([
         ...table, box(w + 0.06, 0.7, d + 0.06, '#f3ead6', 0, 0.2, 0), ...[-2, 0, 2].map(i => box(w + 0.1, 0.7, 0.24, '#c43a2c', 0, 0.2, i * 0.28)), box(w + 0.12, 0.05, d + 0.12, '#c98f52', 0, 0.9, 0),
         tube(0.16, 0.24, 1.5, '#7a5636', 2.5, 0.75, 0.3), ball(1.05, '#6d9c48', 2.5, 2.2, 0.3), ball(0.75, '#7aab52', 2.0, 1.9, 0.75), ball(0.7, '#5f8c3e', 3.05, 2.5, 0.05),
         ...[[1.75, 1.7, 1.42], [2.2, 2.35, 1.32], [2.75, 1.9, 1.3], [3.3, 2.2, 0.85], [2.6, 2.8, 1.05], [1.6, 2.2, 1.2]].map(([x, y, z]) => ball(0.13, '#c4372a', x, y, z)),
     ])
     // a chair for somebody to play with, and nobody in it
-    if (name === 'Kenji') return merge([...table, ...chair(1.15, 1), ...chair(-1.15, -1)])
-    if (name !== 'Ada') return merge([...table, ...chair(1.15, 1)])
+    // a stand with a cloth, for who runs a place
+    if (trade === 'cinema' || trade === 'cafe') return merge([...table, box(w + 0.06, 0.7, d + 0.06, trade === 'cafe' ? '#fffdf5' : '#7d2f4a', 0, 0.2, 0), box(w + 0.12, 0.05, d + 0.12, '#c98f52', 0, 0.9, 0), ...[-1, 1].map(z => box(0.07, 2.2, 0.07, '#8a5a33', -w / 2 + 0.1, 0, z * d / 2)), ...[-2, -1, 0, 1, 2].map(k => box(1.5, 0.05, 0.36, k % 2 ? '#fffdf5' : trade === 'cafe' ? '#4f8f6b' : '#d8567a', 0.1, 2.2, k * 0.36, [0, 0, -0.12]))])
+    if (trade === 'puzzler') return merge([...table, ...chair(1.15, 1), ...chair(-1.15, -1)])
+    if (trade !== 'mapper') return merge([...table, ...chair(1.15, 1)])
     return merge([
         ...table, ...chair(1.15, 1), ...[-1, 0, 1].map(i => limb([2.7, 1.3, 0.5], [2.7 + Math.sin(i * 2.1) * 0.6, 0, 0.5 + Math.cos(i * 2.1) * 0.6], 0.045, '#8a5a33')),
         limb([2.35, 1.05, 0.75], [3.15, 1.95, 0.1], 0.16, '#f4f1e6'), limb([3.1, 1.9, 0.14], [3.3, 2.12, -0.02], 0.2, '#c9a227'), limb([2.2, 0.88, 0.87], [2.4, 1.1, 0.71], 0.08, '#c9a227'),
     ])
 }
 /** What a computer takes the place of, looked at from +z */
-export function workGeometry(name: string): BufferGeometry {
-    if (name === 'Kenji') return merge([
+export function workGeometry(trade: TradeId): BufferGeometry {
+    if (trade === 'puzzler') return merge([
         box(0.76, 0.06, 0.76, '#5f3c20'), ...Array.from({length: 64}, (_, i) => i).filter(i => (i + (i >> 3)) % 2).map(i => box(0.085, 0.02, 0.085, '#efe4c8', (i % 8 - 3.5) * 0.085, 0.055, ((i >> 3) - 3.5) * 0.085)),
         ...[[-3, 3], [-1, 2], [1, 3], [2, 1], [3, 3]].map(([x, z]) => tube(0.02, 0.04, 0.16, '#fffdf5', (x + 0.5) * 0.085, 0.14, (z + 0.5) * 0.085, undefined, 8)),
         ...[[-3, -4], [-2, -2], [0, -4], [1, -3], [3, -4]].map(([x, z]) => tube(0.02, 0.04, 0.16, '#22292c', (x + 0.5) * 0.085, 0.14, (z + 0.5) * 0.085, undefined, 8)),
     ])
-    if (name === 'Ada') return merge([box(0.5, 0.02, 0.66, '#fffdf5', -0.32, 0, 0.05, [0, 0.2, 0]), box(0.5, 0.02, 0.66, '#f3ead6', 0.3, 0.01, 0, [0, -0.15, 0]), box(0.34, 0.16, 0.4, '#fffdf5', 0.05, 0, -0.3), ...[0, 1, 2, 3, 4].map(i => box(0.34, 0.01, 0.03, '#40586b', 0.3, 0.032, -0.2 + i * 0.1, [0, -0.15, 0]))])
-    // Omar's scraps of paper
-    if (name === 'Omar') return merge([[-0.3, 0.05, 0.4], [0, -0.2, -0.3], [0.25, 0.1, 0.8], [-0.05, 0.2, 1.4]].map(([x, z, a], i) => box(0.2, 0.012, 0.16, i % 2 ? '#fffdf5' : '#efe4c8', x, 0.02 + i * 0.004, z, [0, a, 0])))
+    if (trade === 'mapper') return merge([box(0.5, 0.02, 0.66, '#fffdf5', -0.32, 0, 0.05, [0, 0.2, 0]), box(0.5, 0.02, 0.66, '#f3ead6', 0.3, 0.01, 0, [0, -0.15, 0]), box(0.34, 0.16, 0.4, '#fffdf5', 0.05, 0, -0.3), ...[0, 1, 2, 3, 4].map(i => box(0.34, 0.01, 0.03, '#40586b', 0.3, 0.032, -0.2 + i * 0.1, [0, -0.15, 0]))])
+    // scraps of paper
+    // rolls of tickets, or a plate
+    if (trade === 'cinema') return merge([tube(0.13, 0.13, 0.12, '#d8567a', -0.15, 0.06, 0), tube(0.13, 0.13, 0.12, '#ffcf1a', 0.18, 0.06, 0.05), box(0.3, 0.02, 0.1, '#fffdf5', 0.05, 0, 0.25)])
+    if (trade === 'cafe') return merge([tube(0.24, 0.2, 0.03, '#fffdf5', 0, 0.015, 0), tube(0.1, 0.08, 0.16, '#fffdf5', 0.34, 0.08, 0.1)])
+    if (trade === 'grower' || trade === 'none') return merge([[-0.3, 0.05, 0.4], [0, -0.2, -0.3], [0.25, 0.1, 0.8], [-0.05, 0.2, 1.4]].map(([x, z, a], i) => box(0.2, 0.012, 0.16, i % 2 ? '#fffdf5' : '#efe4c8', x, 0.02 + i * 0.004, z, [0, a, 0])))
     return typewriterGeometry()
 }
 /** Words of little blocks: five rows of three */
@@ -264,6 +262,8 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'puzzles') return merge([box(0.42, 0.07, 0.5, '#fffdf5'), box(0.3, 0.01, 0.3, '#5a6fc0', 0, 0.07, 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => box(0.07, 0.012, 0.07, '#fffdf5', (i % 4 - 1.5) * 0.075, 0.071, (i % 2 + (i >> 2) * 2 - 1.5) * 0.075 + 0.04))])
     // a rolled map of the sky
     if (what === 'map') return merge([tube(0.085, 0.085, 0.62, '#2f3f7c', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.09, 0.09, 0.07, '#ffcf1a', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.06, 0.06, 0.63, '#fffdf5', 0, 0.09, 0, [0, 0, Math.PI / 2])])
+    if (what === 'ticket') return merge([box(0.34, 0.02, 0.17, '#d8567a'), box(0.2, 0.022, 0.1, '#fffdf5', 0.02, 0.002)])
+    if (what === 'cake') return merge([tube(0.17, 0.14, 0.02, '#fffdf5', 0, 0.01, 0), box(0.2, 0.11, 0.13, '#e9c98a', 0, 0.02), box(0.21, 0.04, 0.14, '#d8567a', 0, 0.11), ball(0.03, '#c4372a', 0, 0.17, 0)])
     // a sheet on a stick
     if (what === 'post') return merge([box(0.09, 1.7, 0.09, POST), box(0.95, 0.72, 0.05, '#fffdf5', 0, 0.98, 0.07), box(0.95, 0.12, 0.055, '#e08a2c', 0, 1.6, 0.07), ...words('JOB', 0.062, '#33434d', 1.2, 0.11)])
     // a disk in its paper sleeve, leaning back
@@ -277,26 +277,54 @@ export function deskGeometry(): BufferGeometry {
 }
 /** The box beside a table where finished pieces lie */
 export const crateGeometry = () => merge([box(1.16, 0.42, 0.56, '#c99250'), ...[0.04, 0.24].map(y => box(1.2, 0.13, 0.6, PLANK, 0, y)), box(1.24, 0.05, 0.64, '#8a5a33', 0, 0.42)])
-/** The way to the town, and a sign that says so */
-export const signpostGeometry = () => merge([box(0.13, 2.1, 0.13, POST), box(2.15, 0.72, 0.09, '#fffdf5', -0.15, 1.45, 0.08), ...words('TOWN', 0.105, '#33434d', 1.55, 0.14).map(p => ({...p, geometry: p.geometry.translate(-0.15, 0, 0)})), part(new CylinderGeometry(0.51, 0.51, 0.09, 3), '#fffdf5', [-1.4, 1.81, 0.08], [Math.PI / 2, -Math.PI / 6, 0])])
 const bench = (x: number, z: number, turn: number): Part[] => [
     box(1.2, 0.09, 0.42, '#b9804a', 0, 0.42), box(1.2, 0.4, 0.07, '#b9804a', 0, 0.6, -0.2), ...[-0.48, 0.48].map(i => box(0.09, 0.42, 0.38, '#5a6468', i)),
 ].map(p => ({...p, geometry: p.geometry.rotateY(turn).translate(x, 0, z)}))
 const bush = (x: number, z: number, r: number, color: string) => ball(r, color, x, r * 0.6, z, [1, 0.85, 1])
+/** Under the open sky: a screen, and three rows of chairs */
+function cinemaGeometry(g: Garden): BufferGeometry {
+    const w = g.w / 1000, d = g.h / 1000, at = (p: Point) => [(p.x - g.x) / 1000 - w / 2, (p.y - g.y) / 1000 - d / 2], out: Part[] = [box(w, 0.04, d, '#a98f86')], [sx, sz] = at({x: g.middle.x + g.middle.w / 2, y: g.middle.y + g.middle.h / 2}), high = 3.4, wide = 6.6
+    out.push(...[-1, 1].map(k => box(0.22, 4.7, 0.22, '#5f3c20', sx + k * (wide / 2 + 0.2), 0, sz)), box(wide + 0.4, high + 0.4, 0.16, '#33262c', sx, 1.1, sz), box(wide, high, 0.06, '#fffdf5', sx, 1.3, sz + 0.09))
+    // the film: a house, a hill and the sun
+    out.push(box(wide - 0.2, 1.1, 0.03, '#8aa84e', sx, 1.35, sz + 0.13), part(new CircleGeometry(0.55, 24), '#ffcf1a', [sx + 1.9, 3.8, sz + 0.14]), box(1.3, 1, 0.03, '#d9593c', sx - 1.2, 2.2, sz + 0.15), box(0.4, 0.6, 0.03, '#33262c', sx - 1.2, 2.2, sz + 0.17))
+    for (const b of g.benches) {
+        const [x, z] = at(b)
+        out.push(box(0.75, 0.09, 0.6, '#7d2f4a', x, 0.45, z + 0.5), box(0.75, 0.75, 0.09, '#94405c', x, 0.5, z + 0.82), ...[-1, 1].map(k => box(0.07, 0.45, 0.5, '#33262c', x + k * 0.33, 0, z + 0.5)))
+    }
+    for (const k of [-1, 1]) out.push(...[0, 1, 2, 3].map(i => bush(k * (w / 2 - 0.3), -d / 2 + 3 + i * 1.6, 0.42, i % 2 ? '#5f8c3e' : '#6d9c48')))
+    return merge(out)
+}
+/** Four tables under parasols, with two chairs each */
+function cafeGeometry(g: Garden): BufferGeometry {
+    const w = g.w / 1000, d = g.h / 1000, out: Part[] = [box(w, 0.04, d, '#d9c39a'), ...Array.from({length: 7}, (_, i) => box(w - 0.3, 0.045, 0.06, '#c4ab7c', 0, 0, (i - 3) * 1.25))]
+    for (let i = 0; i < g.benches.length; i += 2) {
+        const a = g.benches[i], b = g.benches[i + 1], x = ((a.x + b.x) / 2 - g.x) / 1000 - w / 2, z = (a.y - g.y) / 1000 - d / 2, stripe = i % 4 ? '#4f8f6b' : '#d8567a'
+        out.push(tube(0.55, 0.55, 0.06, '#fffdf5', x, 0.82, z, undefined, 20), tube(0.05, 0.05, 2.7, '#8a5a33', x, 1.35, z), part(new ConeGeometry(1.45, 0.55, 8), stripe, [x, 2.75, z]), ball(0.07, '#fffdf5', x, 3.05, z))
+        for (const [p, k] of [[a, -1], [b, 1]] as const) {
+            const cx = (p.x - g.x) / 1000 - w / 2 + k * 0.45
+            out.push(box(0.5, 0.07, 0.5, '#8a5a33', cx, 0.46, z), box(0.07, 0.6, 0.5, '#a9713c', cx + k * 0.24, 0.5, z), ...[-1, 1].flatMap(u => [-1, 1].map(v => box(0.06, 0.46, 0.06, '#5f3c20', cx + u * 0.2, 0, z + v * 0.2))))
+        }
+    }
+    for (const x of [-1, 1]) out.push(...[-1, 1].map(z => bush(x * (w / 2 - 0.4), z * (d / 2 - 0.4), 0.45, '#5f8c3e')))
+    return merge(out)
+}
 /** A garden, from its middle: a hedge with a way in on each side, benches, and a pond or flowers. The first has the pond */
 export function gardenGeometry(i: number): BufferGeometry {
-    const g = GARDENS[i], w = g.w / 1000, d = g.h / 1000, mw = g.middle.w / 2000, md = g.middle.h / 2000, out: Part[] = [], colors = ['#f0502f', '#ffcf1a', '#fffaf0', '#c45fb0']
+    const g = GARDENS[i]
+    if (g.what === 'cinema') return cinemaGeometry(g)
+    if (g.what === 'cafe') return cafeGeometry(g)
+    const w = g.w / 1000, d = g.h / 1000, mw = g.middle.w / 2000, md = g.middle.h / 2000, out: Part[] = [], colors = ['#f0502f', '#ffcf1a', '#fffaf0', '#c45fb0']
     out.push(box(w, 0.03, d, '#b9cc74'), part(new CylinderGeometry(1, 1, 0.03, 36), '#dfcf9d', [0, 0.03, 0], undefined, [mw + 1, 1, md + 1]))
     for (const s of [-1, 1]) for (let x = -w / 2; x <= w / 2; x += 0.55) if (Math.abs(x) > 1.1) out.push(bush(x, s * d / 2, 0.36, x * 7 % 2 > 1 ? '#5f8c3e' : '#6d9c48'))
     for (const s of [-1, 1]) for (let z = -d / 2 + 0.5; z < d / 2 - 0.3; z += 0.55) if (Math.abs(z) > 1.1) out.push(bush(s * w / 2, z, 0.36, z * 7 % 2 > 1 ? '#6d9c48' : '#5f8c3e'))
-    if (i === 0) {
+    if (g.what === 'pond') {
         out.push(part(new CylinderGeometry(1, 1.04, 0.16, 32), '#cfc6b2', [0, 0.08, 0], undefined, [mw + 0.1, 1, md + 0.1]), part(new CylinderGeometry(1, 1, 0.02, 32), '#5fb4cf', [0, 0.165, 0], undefined, [mw - 0.06, 1, md - 0.06]))
         for (const [x, z] of [[-0.6, 0.2], [0.5, -0.3], [0.2, 0.45]]) out.push(tube(0.2, 0.2, 0.02, '#6d9c48', x, 0.185, z), ball(0.07, '#fff0f5', x + 0.05, 0.22, z))
     } else {
         out.push(box(mw * 2, 0.24, md * 2, '#8a5a33'), box(mw * 2 - 0.16, 0.05, md * 2 - 0.16, '#5f4026', 0, 0.22))
-        for (let k = 0; k < 40; k++) {
-            const x = (k % 8 - 3.5) * 0.3, z = ((k >> 3) - 2) * 0.32
-            out.push(tube(0.02, 0.02, 0.3, '#5f8c3e', x, 0.4, z, undefined, 5), ball(0.11, colors[(k >> 3) % 4], x, 0.56 + k % 3 * 0.04, z))
+        for (let k = 0; k < 60; k++) {
+            const x = (k % 10 - 4.5) * 0.32, z = ((k / 10 | 0) - 2.5) * 0.36
+            out.push(tube(0.02, 0.02, 0.3, '#5f8c3e', x, 0.4, z, undefined, 5), ball(0.11, colors[(k / 10 | 0) % 4], x, 0.56 + k % 3 * 0.04, z))
         }
     }
     for (const b of g.benches) {

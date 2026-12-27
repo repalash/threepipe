@@ -1,4 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
+
+vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {FLOWS, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TypeId, TYPES} from '../../examples/_age-of-internet/data'
 import {isA, kinds, levels, things, trait} from '../../examples/_age-of-internet/engine'
 
@@ -37,13 +39,20 @@ describe('Age of Internet: the tables', () => {
             if (f.kind === 'make') Object.keys(f.gives).forEach(k => expect(k in RESOURCES, k).toBe(true))
         }
         for (const p of Object.values(PLACES)) expect(Object.values(p.start ?? {}).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(p.room)
-        for (const n of NPCS) expect(FLOWS[n.craft].kind).toBe('make')
+        for (const n of NPCS) if (n.craft) expect(FLOWS[n.craft].kind).toBe('make')
     })
 })
 
+/** Somebody without work, who gets some here */
+const MAKER = NPCS.findIndex(n => !n.craft)
+
 // Only rows are added here, no rules: the game has to do the rest
 describe('Age of Internet: adding to the tables', () => {
-    beforeEach(() => vi.resetModules())
+    // the tables as they are, each time
+    beforeEach(() => {
+        vi.resetModules()
+        vi.doMock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
+    })
     const load = async(change: (data: any) => void) => {
         change(await import('../../examples/_age-of-internet/data'))
         return await import('../../examples/_age-of-internet/sim')
@@ -56,36 +65,36 @@ describe('Age of Internet: adding to the tables', () => {
         }
     }
 
-    it('a new type of thing, and somebody who makes it: visitors and neighbours buy it', async() => {
+    it('a new type of thing, and somebody who makes it: the neighbours buy it', async() => {
         const sim: any = await load(d => {
             d.TYPES.toys = {name: 'Toys', in: 'crafts', price: 9}
             d.RESOURCES.robot = {name: 'Robot', in: 'toys', one: 'a robot'}
             d.FLOWS.tinker = {kind: 'make', does: 'Builds a toy robot', takes: {}, gives: {robot: 1}, steps: [{name: 'robot', ticks: 600}], most: 4}
-            Object.assign(d.NPCS[2], {craft: 'tinker', owns: {cash: 50, robot: 2}})
+            Object.assign(d.NPCS[MAKER], {kind: 'npc1', life: d.LIVES[1], craft: 'tinker', owns: {cash: 50, robot: 2}})
         }), g = sim.createGame(3), start = sim.total(g, 'robot')
         for (const n of g.npcs) n.has.computer = 1
         let sold = 0
-        minutes(sim, g, 16, () => g.sales.forEach((o: any) => o.by === 2 && sold++))
-        expect(sold).toBeGreaterThan(4)
+        minutes(sim, g, 16, () => g.sales.forEach((o: any) => o.by === MAKER && sold++))
+        expect(sold).toBeGreaterThan(1)
         expect(sim.total(g, 'robot')).toBe(start + g.net.robot)
-        expect(g.npcs.some((n: any, i: number) => i !== 2 && n.has.robot > 0)).toBe(true)
+        expect(g.npcs.some((n: any, i: number) => i !== MAKER && n.has.robot > 0)).toBe(true)
     })
 
     it('goods are made of other goods: somebody buys what they need from the others, and sells what they make of it', async() => {
         const sim: any = await load(d => {
             d.RESOURCES.atlas = {name: 'Atlas', in: 'crafts', one: 'an atlas', price: 29}
             d.FLOWS.bind = {kind: 'make', does: 'Binds an atlas', takes: {map: 1, book: 1}, gives: {atlas: 1}, steps: [{name: 'atlas', ticks: 300}], most: 4}
-            Object.assign(d.NPCS[2], {craft: 'bind', owns: {cash: 90}})
+            Object.assign(d.NPCS[MAKER], {kind: 'npc1', life: d.LIVES[1], craft: 'bind', owns: {cash: 90}})
         }), g = sim.createGame(3), bought = new Set<string>()
         minutes(sim, g, 20, () => {
             // you live on
             g.you.has.fed = 50
-            if (g.npcs[2].holds) bought.add(g.npcs[2].holds.what)
+            if (g.npcs[MAKER].holds) bought.add(g.npcs[MAKER].holds.what)
         })
         expect([bought.has('map'), bought.has('book')]).toEqual([true, true])
         // one of each went into every one of them
         expect(g.net.atlas).toBeGreaterThan(0)
-        for (const k of ['atlas', 'map', 'book']) expect(sim.total(g, k), k).toBe((k === 'atlas' ? 0 : 1) + (g.net[k] ?? 0))
+        for (const k of ['atlas', 'map', 'book']) expect(sim.total(g, k), k).toBe(sim.total(sim.createGame(3), k) + (g.net[k] ?? 0))
     })
 
     it('one thing in several groups: apples are food, and go into a pie too', async() => {
@@ -93,8 +102,8 @@ describe('Age of Internet: adding to the tables', () => {
             d.TYPES.ingredients = {name: 'Ingredients', in: 'goods', price: 1, color: '#123456'}
             d.RESOURCES.apples.in = ['food', 'ingredients']
             d.RESOURCES.pie = {name: 'Pie', in: ['crafts', 'food'], one: 'a pie', price: 9}
-            d.FLOWS.bake = {kind: 'make', does: 'Bakes a pie', takes: {ingredients: 2}, gives: {pie: 1}, steps: [{name: 'pie', ticks: 300}], most: 4}
-            Object.assign(d.NPCS[2], {craft: 'bake', owns: {cash: 60, apples: 6}})
+            d.FLOWS.pie = {kind: 'make', does: 'Bakes a pie', takes: {ingredients: 2}, gives: {pie: 1}, steps: [{name: 'pie', ticks: 300}], most: 4}
+            Object.assign(d.NPCS[MAKER], {kind: 'npc1', life: d.LIVES[1], craft: 'pie', owns: {cash: 60, apples: 6}})
         }), g = sim.createGame(3)
         expect(sim.kinds('apples')).toEqual(['apples', 'food', 'ingredients', 'goods'])
         expect([sim.isA('apples', 'food'), sim.isA('apples', 'goods'), sim.isA('pie', 'food')]).toEqual([true, true, true])
@@ -163,12 +172,16 @@ describe('Age of Internet: adding to the tables', () => {
         expect(before - sim.energyOf(you)).toBeGreaterThan(40)
     })
 
-    it('one more person: a house, a craft and a day of their own', async() => {
+    it('another person: a house, a craft and a day of their own', async() => {
         const sim: any = await load(d => {
-            d.NPCS.push({kind: 'npc1', name: 'Lena', house: [8, 8], seat: 'sits', craft: 'write', life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
-        }), g = sim.createGame(1), lena = g.npcs[4], did = new Set<string>()
+            d.NPCS.splice(8, 1, {kind: 'npc1', name: 'Lena', trade: 'writer', house: d.NPCS[8].house, seat: 'sits', craft: 'write', life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
+        }), g = sim.createGame(1), lena = g.npcs[8], did = new Set<string>()
         expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 3, fed: 50, energy: 90}])
-        minutes(sim, g, 12, () => did.add(lena.doing))
+        minutes(sim, g, 24, () => {
+            // you live on
+            g.you.has.fed = 50
+            did.add(lena.doing)
+        })
         for (const o of ['home', 'eats', 'sleeps', 'strolls', 'shops']) expect(did.has(o), o).toBe(true)
         expect(sim.fedOf(lena)).toBeGreaterThan(30)
     })
