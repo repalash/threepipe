@@ -107,6 +107,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'ScreenSpaceDecalsPlugin', link: 'plugin/ScreenSpaceDecalsPlugin'},
               {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
@@ -172,6 +173,7 @@ export default defineConfig({
               {text: 'ClearcoatTintPlugin', link: 'plugin/ClearcoatTintPlugin'},
               {text: 'FragmentClippingExtensionPlugin', link: 'plugin/FragmentClippingExtensionPlugin'},
               {text: 'ParallaxMappingPlugin', link: 'plugin/ParallaxMappingPlugin'},
+              {text: 'ProjectedDecalsPlugin', link: 'plugin/ProjectedDecalsPlugin'},
             ],
           },
           {
@@ -195,6 +197,8 @@ export default defineConfig({
               {text: 'RuntimeGeneratorPlugin', link: 'plugin/RuntimeGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
               {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
+              {text: 'HotspotUVPlugin', link: 'plugin/HotspotUVPlugin'},
+              {text: 'DecalsPlugin', link: 'plugin/DecalsPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},
@@ -255,6 +259,7 @@ export default defineConfig({
           {text: 'React Three Fiber (r3f)', link: 'package/plugin-r3f'},
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
+          {text: 'MaterialX Plugin', link: 'package/plugin-materialx'},
           {text: 'Rapier Physics', link: 'package/rapier'},
           {text: 'Cannon Physics', link: 'package/cannon'},
         ]

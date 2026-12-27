@@ -1,5 +1,5 @@
 // Copied from ijewel-mono services/share-worker/src/markdown.js @ 1b5cd38e (ijewel3d/ijewel-mono PR 978), verbatim but
-// markdownDecidedByUserAgent (ours: the edge cache, src/files.ts).
+// markdownDecidedByUserAgent (ours: the edge cache, src/files.ts) and wantsVideoPage (from ijewel3d/ijewel-mono PR 1340).
 // Markdown rendering for browser viewers.
 //
 // A .md share opened in a browser is unreadable as plain text, but curl, wget
@@ -43,6 +43,15 @@ export function wantsRenderedMarkdown(request, url) {
 	const accept = request.headers.get('accept') || ''
 	if (!accept.includes('text/html')) return false
 	return /^mozilla\//i.test(request.headers.get('user-agent') || '')
+}
+
+// A video's player page (video.js) needs Sec-Fetch-Dest (or ?render): the Accept +
+// User-Agent guess above also matches the link crawlers of chat apps, which show a
+// player only when the link answers with the video itself (Discord's sends
+// Accept: text/html and a Mozilla user agent). A browser older than the header
+// (Safari before 16.4) plays the file itself.
+export function wantsVideoPage(request, url) {
+	return wantsRenderedMarkdown(request, url) && (request.headers.has('sec-fetch-dest') || flag(url, 'render'))
 }
 
 /** Whether wantsRenderedMarkdown's answer depends on the User-Agent (no flag, no Sec-Fetch-Dest, an HTML Accept) */

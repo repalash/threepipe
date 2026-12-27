@@ -271,6 +271,13 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // todo: add support to get cloned asset? if we want to import multiple times and everytime return a cloned asset
         asset.preImportedRaw = this._loadFile(path, typeof asset.file?.arrayBuffer === 'function' ? asset.file : undefined, options, onDownloadProgress, isInternal)
         result = await asset.preImportedRaw
+        // _loadFile resolves [] when the import failed (it reports the error). That isn't kept (in preImportedRaw or
+        // preImported): a cached [] counts as imported, so every later import of this path would return nothing without
+        // loading it, even once the file is there (it was missing, refused, or the device was offline).
+        if (Array.isArray(result) && !result.length) {
+            asset.preImportedRaw = undefined
+            return result as any
+        }
 
         if (!this.cacheImportedAssets) asset.preImportedRaw = undefined
 
@@ -377,6 +384,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
 
         this.dispatchEvent({type: 'importFile', path, state:'downloading', progress: 0})// todo state 'starting' here? as downloading also in itemStart
         let res: ImportResult | ImportResult[] | undefined
+        let noRootPath = false
         try {
             const loader = this.registerFile(path, file, options.fileExtension, options.fileHandler)
 
@@ -395,6 +403,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
 
             loader.importOptions = options
+            noRootPath = !!loader.noRootPath
             res = await loader.loadAsync(path + (options.queryString ? (path.includes('?') ? '&' : '?') + options.queryString : ''), (e)=>{
                 if (onDownloadProgress) onDownloadProgress(e)
                 const total = e.lengthComputable ? e.total : undefined
@@ -457,7 +466,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             if (options.fileHandler && !options.fileExtension) {
                 console.warn('AssetImporter - Pass fileExtension to options when using fileHandler to be able to use `rootPath`', options.fileHandler, path)
             }
-            if (!isInternal && !path.startsWith('blob:') && !path.startsWith('data:')) {
+            if (!isInternal && !noRootPath && !path.startsWith('blob:') && !path.startsWith('data:')) {
                 res.__rootPath = path
                 if (options) {
                     const ser = this._serializeOptions(options)
@@ -597,7 +606,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // special for zip files. ZipLoader gives this
         if ((<any>res) instanceof Map && options.autoImportZipContents !== false) {
             // todo: should we pass in onProgress from outside?
-            return [...(await this.importFiles<T>(<any>res, options)).values()].flat()
+            // fileExtension and fileHandler named the zip, the files in it are found by their own names
+            const {fileExtension: _, fileHandler: __, ...filesOptions} = options as ImportFilesOptions
+            return [...(await this.importFiles<T>(<any>res, filesOptions)).values()].flat()
         }
 
         return [res]

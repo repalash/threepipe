@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#15161a" />
+        <title>Shader Forms — Material playground</title>
+        <link rel="icon" href="data:," />
+        <link rel="help" type="text/plain" href="../llms.txt" />
+        <link rel="stylesheet" href="./style.css" />
+        <script type="importmap">
+            {
+                "imports": {
+                    "threepipe": "../../dist/index.mjs",
+                    "three": "../../dist/index.mjs",
+                    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three-modded@0.168.10010/examples/jsm/"
+                }
+            }
+        </script>
+        <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+    </head>
+    <body>
+        <noscript>
+            This example needs JavaScript.
+            <a href="../llms.txt">Example sources</a>
+        </noscript>
+        <!-- Icons from Lucide.
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+-->
+        <header>
+            <div class="brand">
+                <span class="mark"></span>
+                Shader Forms
+            </div>
+            <div class="modes" role="group" aria-label="Viewing mode">
+                <button id="single" aria-label="Studio" class="active" aria-pressed="true">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path
+                            d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                        ></path>
+                        <path d="m3.3 7 8.7 5 8.7-5"></path>
+                        <path d="M12 22V12"></path>
+                    </svg>
+                    <span>Studio</span>
+                </button>
+                <button id="compare" aria-label="Compare finishes" aria-pressed="false">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                        <path d="M12 3v18"></path>
+                    </svg>
+                    <span>Compare</span>
+                </button>
+            </div>
+            <div class="actions">
+                <a
+                    id="images"
+                    href="https://files.threepipe.org/p/shader-forms/images/"
+                    title="Image gallery"
+                    aria-label="Image gallery"
+                >
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M18 22H4a2 2 0 0 1-2-2V6"></path>
+                        <path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"></path>
+                        <circle cx="12" cy="8" r="2"></circle>
+                        <rect width="16" height="16" x="6" y="2" rx="2"></rect>
+                    </svg>
+                    <span>Gallery</span>
+                </a>
+                <button id="photo" title="Save a PNG of the current view" aria-label="Save PNG">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path
+                            d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"
+                        ></path>
+                        <circle cx="12" cy="13" r="3"></circle>
+                    </svg>
+                </button>
+                <button id="download" aria-label="Export GLB" disabled>
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" x2="12" y1="15" y2="3"></line>
+                    </svg>
+                    <span>Export GLB</span>
+                </button>
+            </div>
+        </header>
+        <main>
+            <div id="stage" aria-label="3D material preview"><canvas id="mcanvas"></canvas></div>
+            <div id="frame"></div>
+            <aside class="panel library" aria-label="Models">
+                <button class="onlyIcon" id="browse" title="Browse all 15 models" aria-label="Browse all models">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+                        <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+                        <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+                        <rect width="7" height="7" x="3" y="14" rx="1"></rect>
+                    </svg>
+                </button>
+                <div id="rail"></div>
+                <button class="onlyIcon" id="more" title="Scroll through models" aria-label="Scroll through models">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="m6 9 6 6 6-6"></path>
+                    </svg>
+                </button>
+            </aside>
+            <div id="heading">
+                <button id="choose" title="Choose model">
+                    <h1 id="title"></h1>
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="m6 9 6 6 6-6"></path>
+                    </svg>
+                </button>
+                <div class="caption">
+                    <span id="counts"></span>
+                    <button id="information" aria-label="Model details" aria-expanded="false">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M12 16v-4"></path>
+                            <path d="M12 8h.01"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div id="note" class="panel" hidden></div>
+            </div>
+            <div id="message" role="status"><span>Loading studio…</span></div>
+            <div id="pair" hidden></div>
+            <div id="bottom">
+                <div class="panel viewbar">
+                    <button id="rotate" title="Auto-rotate" aria-label="Auto-rotate" aria-pressed="false">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2"
+                            ></path>
+                            <path d="m15.194 13.707 3.814 1.86-1.86 3.814"></path>
+                            <path
+                                d="M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4"
+                            ></path>
+                        </svg>
+                    </button>
+                    <button id="reset" title="Reset camera" aria-label="Reset camera">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                            <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                            <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                            <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                        </svg>
+                    </button>
+                    <span class="rule"></span>
+                    <button id="less" title="Zoom out" aria-label="Zoom out">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 12h14"></path>
+                        </svg>
+                    </button>
+                    <button id="zoom" title="Reset zoom">100%</button>
+                    <button id="plus" title="Zoom in" aria-label="Zoom in">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 12h14"></path>
+                            <path d="M12 5v14"></path>
+                        </svg>
+                    </button>
+                    <span class="rule"></span>
+                    <button id="expand" title="Focus mode" aria-label="Focus mode">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <polyline points="9 21 3 21 3 15"></polyline>
+                            <line x1="21" x2="14" y1="3" y2="10"></line>
+                            <line x1="3" x2="10" y1="21" y2="14"></line>
+                        </svg>
+                    </button>
+                </div>
+                <section id="palette" class="panel" aria-label="Finishes">
+                    <div id="swatches"></div>
+                </section>
+            </div>
+            <button id="settings" class="panel" aria-label="Scene controls" title="Scene controls">
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <line x1="21" x2="14" y1="4" y2="4"></line>
+                    <line x1="10" x2="3" y1="4" y2="4"></line>
+                    <line x1="21" x2="12" y1="12" y2="12"></line>
+                    <line x1="8" x2="3" y1="12" y2="12"></line>
+                    <line x1="21" x2="16" y1="20" y2="20"></line>
+                    <line x1="12" x2="3" y1="20" y2="20"></line>
+                    <line x1="14" x2="14" y1="2" y2="6"></line>
+                    <line x1="8" x2="8" y1="10" y2="14"></line>
+                    <line x1="16" x2="16" y1="18" y2="22"></line>
+                </svg>
+            </button>
+            <div id="scrim" hidden></div>
+            <aside id="inspector" class="panel">
+                <div class="panelTitle">
+                    <span>
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <line x1="21" x2="14" y1="4" y2="4"></line>
+                            <line x1="10" x2="3" y1="4" y2="4"></line>
+                            <line x1="21" x2="12" y1="12" y2="12"></line>
+                            <line x1="8" x2="3" y1="12" y2="12"></line>
+                            <line x1="21" x2="16" y1="20" y2="20"></line>
+                            <line x1="12" x2="3" y1="20" y2="20"></line>
+                            <line x1="14" x2="14" y1="2" y2="6"></line>
+                            <line x1="8" x2="8" y1="10" y2="14"></line>
+                            <line x1="16" x2="16" y1="18" y2="22"></line>
+                        </svg>
+                        <select id="look" title="Lighting rig presets" aria-label="Lighting rig presets">
+                            <option value="studio">Three-point</option>
+                            <option value="pearl">Soft pearl</option>
+                            <option value="split">Split light</option>
+                            <option value="dusk">Neon dusk</option>
+                            <option value="edge">Rim light</option>
+                        </select>
+                    </span>
+                    <div class="segment">
+                        <button id="orbitView" aria-pressed="true">3D</button>
+                        <button id="topView" aria-pressed="false">Top</button>
+                    </div>
+                    <button id="homeRig" title="Reset rig view" aria-label="Reset rig view">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                            <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                            <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                            <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                        </svg>
+                    </button>
+                    <button id="close" title="Collapse scene controls" aria-label="Collapse scene controls">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                            <path d="M15 3v18"></path>
+                            <path d="m8 9 3 3-3 3"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div id="rigView" aria-label="Lighting set. Drag equipment to move it. Shift-drag to adjust light height.">
+                    <canvas id="rigCanvas"></canvas>
+                </div>
+                <div id="tabs">
+                    <button id="tabRig" aria-pressed="true">Lights</button>
+                    <button aria-pressed="false" id="tabLight">Scene</button>
+                    <button aria-pressed="false" id="tabModel">Model</button>
+                </div>
+                <section id="rigPanel" class="controlSection">
+                    <div id="devices">
+                        <button>Key</button>
+                        <button>Fill</button>
+                        <button>Rim</button>
+                        <button aria-label="Camera">
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path
+                                    d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"
+                                ></path>
+                                <circle cx="12" cy="13" r="3"></circle>
+                            </svg>
+                            Camera
+                        </button>
+                    </div>
+                    <div id="lampTools">
+                        <div class="lampBar">
+                            <button id="enabled" role="switch" class="switch" aria-checked="true">
+                                <i></i>
+                                Softbox
+                            </button>
+                            <button id="solo" aria-pressed="false">Solo</button>
+                            <button id="resetLamp" title="Reset selected light" aria-label="Reset selected light">
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                    <path d="M3 3v5h5"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="sliders">
+                            <div>
+                                <label for="power">
+                                    Power
+                                    <output id="powerOut"></output>
+                                </label>
+                                <input id="power" type="range" min="0" max="220" data-unit="%" />
+                            </div>
+                            <div>
+                                <label for="size">
+                                    Size
+                                    <output id="sizeOut"></output>
+                                </label>
+                                <input id="size" type="range" min="4" max="38" data-unit=" cm" />
+                            </div>
+                        </div>
+                        <div id="tints"><input aria-label="Custom light color" id="tint" type="color" /></div>
+                        <div class="sliders">
+                            <div>
+                                <label for="angle">
+                                    Angle
+                                    <output id="angleOut"></output>
+                                </label>
+                                <input id="angle" type="range" min="-180" max="180" data-unit="°" />
+                            </div>
+                            <div>
+                                <label for="height">
+                                    Height
+                                    <output id="heightOut"></output>
+                                </label>
+                                <input id="height" type="range" min="2" max="55" data-unit=" cm" />
+                            </div>
+                        </div>
+                        <div>
+                            <label for="distance">
+                                Distance
+                                <output id="distanceOut"></output>
+                            </label>
+                            <input id="distance" type="range" min="21" max="55" data-unit=" cm" />
+                        </div>
+                    </div>
+                    <div id="cameraTools" hidden>
+                        <div>
+                            <label for="azimuth">
+                                Orbit
+                                <output id="azimuthOut"></output>
+                            </label>
+                            <input id="azimuth" type="range" min="-180" max="180" data-unit="°" />
+                        </div>
+                        <div>
+                            <label for="elevation">
+                                Elevation
+                                <output id="elevationOut"></output>
+                            </label>
+                            <input id="elevation" type="range" min="-79" max="89" data-unit="°" />
+                        </div>
+                        <div>
+                            <label for="magnify">
+                                Zoom
+                                <output id="magnifyOut"></output>
+                            </label>
+                            <input id="magnify" type="range" min="50" max="600" data-unit="%" />
+                        </div>
+                        <button id="recenter">
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                            </svg>
+                            Reset camera
+                        </button>
+                    </div>
+                </section>
+                <section id="scenePanel" class="controlSection" hidden>
+                    <div class="sectionTitle">
+                        <h2>Lighting</h2>
+                        <button id="relight" title="Reset lighting" aria-label="Reset lighting">
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="lights">
+                        <button data-id="studio">
+                            <div>
+                                <img alt="" src="https://files.threepipe.org/a/1a2863a45b287b0c/assets/studio-scene.webp" />
+                            </div>
+                            Studio
+                        </button>
+                        <button data-id="daylight">
+                            <div>
+                                <img
+                                    alt=""
+                                    src="https://files.threepipe.org/a/1a2863a45b287b0c/assets/daylight-scene.webp"
+                                />
+                            </div>
+                            Daylight
+                        </button>
+                        <button data-id="sunset">
+                            <div>
+                                <img alt="" src="https://files.threepipe.org/a/1a2863a45b287b0c/assets/sunset-scene.webp" />
+                            </div>
+                            Sunset
+                        </button>
+                    </div>
+                    <div class="sliders">
+                        <div>
+                            <label for="exposure">
+                                Exposure
+                                <output id="ev"></output>
+                            </label>
+                            <input type="range" id="exposure" min="-200" max="200" value="0" step="5" />
+                        </div>
+                        <div>
+                            <label for="rotation">
+                                Light rotation
+                                <output id="degrees"></output>
+                            </label>
+                            <input type="range" id="rotation" min="0" max="360" value="0" />
+                        </div>
+                    </div>
+                    <div class="sliders">
+                        <div>
+                            <label for="ambient">
+                                Environment
+                                <output id="ambientOut"></output>
+                            </label>
+                            <input id="ambient" type="range" min="0" max="160" data-unit="%" />
+                        </div>
+                        <div>
+                            <label for="ao">
+                                SSAO
+                                <output id="aoOut"></output>
+                            </label>
+                            <input id="ao" type="range" min="0" max="200" data-unit="%" />
+                        </div>
+                    </div>
+                    <button id="soft" role="switch" aria-checked="true" class="switch">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="m16.02 12 5.48 3.13a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74L7.98 12"
+                            ></path>
+                            <path
+                                d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74Z"
+                            ></path>
+                        </svg>
+                        Soft shadows
+                        <i></i>
+                    </button>
+                </section>
+                <section id="modelPanel" class="controlSection" hidden>
+                    <div class="sectionTitle">
+                        <h2>Model</h2>
+                        <button id="restore" aria-label="Reset model controls" title="Reset model controls">
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="assembly">
+                        <label for="explode">
+                            Explode
+                            <output id="amount">0%</output>
+                        </label>
+                        <input aria-label="Explode assembly" id="explode" type="range" min="0" max="100" value="0" />
+                    </div>
+                    <button class="switch" id="wire" role="switch" aria-checked="false">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+                            ></path>
+                        </svg>
+                        Wireframe
+                        <i></i>
+                    </button>
+                    <button class="switch" id="grid" role="switch" aria-checked="true" hidden>
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M12 3v18"></path>
+                            <path d="M3 12h18"></path>
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                        </svg>
+                        Refraction grid
+                        <i></i>
+                    </button>
+                    <button class="switch" id="floorToggle" role="switch" aria-checked="true">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="m16.02 12 5.48 3.13a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74L7.98 12"
+                            ></path>
+                            <path
+                                d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74Z"
+                            ></path>
+                        </svg>
+                        Ground shadow
+                        <i></i>
+                    </button>
+                </section>
+            </aside>
+            <dialog id="collection">
+                <div class="dialogHead">
+                    <h2>Choose a form</h2>
+                    <button id="dismiss" aria-label="Close">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M18 6 6 18"></path>
+                            <path d="m6 6 12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div id="catalog"></div>
+            </dialog>
+        </main>
+    </body>
+</html>

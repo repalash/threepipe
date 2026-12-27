@@ -52,6 +52,15 @@ const MODEL = /\.(?:glb|gltf|vjson|usdz|fbx|obj|ply|stl|3dm|drc|3ds|dae)$/i
 const env = readEnv()
 const api = (env.TP_CLOUD_API || 'https://cloud.threepipe.org').replace(/\/+$/, '')
 const key = env.TP_CLOUD_KEY
+// who made the upload, kept with each file and shown to staff on /files (services/cloud/src/uploads.ts madeBy):
+// TP_UPLOAD_AGENT, TP_UPLOAD_SESSION (a link to the chat or transcript), TP_UPLOAD_NOTE; in Claude Code the agent and
+// the session link by default. Percent-encoded: a header value is Latin-1 only, a note may be any text
+const bridge = process.env.CLAUDE_CODE_BRIDGE_SESSION_ID
+const by = Object.fromEntries(Object.entries({
+    'x-upload-agent': process.env.TP_UPLOAD_AGENT || process.env.AI_AGENT,
+    'x-upload-session': process.env.TP_UPLOAD_SESSION || (bridge ? 'https://claude.ai/code/' + bridge : undefined),
+    'x-upload-note': process.env.TP_UPLOAD_NOTE,
+}).filter(([, v]) => v).map(([k, v]) => [k, encodeURIComponent(v)]))
 
 let files // [{local, remote, content?}]
 let drive // drive:/<folder>: {folder, name}, and the item's id once made
@@ -277,7 +286,7 @@ async function uploadMany(group) {
     // the part's name: the path under the scope (an a/ folder's files: their remote is that path)
     for (const f of group) form.append(folder ? f.remote : f.remote.slice(scope.length + 1), new Blob([f.content ?? fs.readFileSync(f.local)]), path.basename(f.remote))
     const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/`
-    const res = await withRetry(() => fetch(url, {method: 'POST', headers: {authorization: `Bearer ${key}`}, body: form}))
+    const res = await withRetry(() => fetch(url, {method: 'POST', headers: {authorization: `Bearer ${key}`, ...by}, body: form}))
     if (res.ok) return res.json()
     throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
 }
@@ -289,7 +298,7 @@ async function upload(f) {
     const url = drive ? `${api}/api/v1/drive/items/${drive.id}/${remote}`
         : folder ? `${api}/api/v1/uploads/a/${folder.id}/${remote}`
             : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
-    const headers = {authorization: `Bearer ${key}`}
+    const headers = {authorization: `Bearer ${key}`, ...by}
     if (staff || folder || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
     if (body.length > ONE_REQUEST_BYTES) return uploadParts(url, headers, body)
     const res = await withRetry(() => fetch(url, {method: 'PUT', headers, body}))

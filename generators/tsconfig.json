@@ -1,0 +1,21 @@
+{
+    "compilerOptions": {
+        "target": "ES2021",
+        "module": "es2020",
+        "moduleResolution": "bundler",
+        "lib": ["es2021", "dom"],
+        "rootDir": "./src",
+        "outDir": "./dist",
+        "declaration": false,
+        "sourceMap": false,
+        "strict": true,
+        "noImplicitAny": false,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "skipLibCheck": true,
+        "isolatedModules": true,
+        "verbatimModuleSyntax": true,
+        "paths": {"threepipe": ["../lib/index.d.ts"]}
+    },
+    "include": ["src/**/*.ts"]
+}

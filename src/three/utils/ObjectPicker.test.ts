@@ -92,3 +92,28 @@ describe('ObjectPicker.setSelected', () => {
         expect(record).toHaveBeenCalledTimes(2)
     })
 })
+
+describe('ObjectPicker hitObject', () => {
+    it('sends kind: select for a click, hover for a pointer move', () => {
+        const {picker} = setup(1)
+        const kinds: string[] = []
+        picker.addEventListener('hitObject', (e) => kinds.push(e.kind))
+        picker.selectHit(picker.checkIntersection())
+        picker.hoverEnabled = true
+        picker.hoverHit(picker.checkIntersection())
+        expect(kinds).toEqual(['select', 'hover'])
+    })
+
+    it('a listener that consumes a click on nothing keeps the selection', () => {
+        const {picker, meshes} = setup(1)
+        picker.setSelected(meshes[0] as any)
+        // a click on the selected object, alone under the pointer: cycling gives no hit
+        expect(picker.checkIntersection()).toBeNull()
+        const off = picker.addEventListener('hitObject', (e) => {
+            e.intersects.consumed = true
+        })
+        picker.selectHit(picker.checkIntersection())
+        expect(picker.selectedObject).toBe(meshes[0])
+        void off
+    })
+})
