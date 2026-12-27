@@ -14,8 +14,9 @@ describe('the table', () => {
         expect(t.level('grass')).toBe(1)
         expect(t.level('game')).toBeGreaterThan(t.level('world'))
         expect(t.usedIn('grass').map(i => i.id)).toContain('field')
+        // (sand and its border: not in the ground until they are out of scratch)
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['game', 'grass-tuft', 'lane', 'small-tree', 'stream'])
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['border', 'game', 'grass-tuft', 'lane', 'sand', 'small-tree', 'stream'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
@@ -32,7 +33,7 @@ describe('the table', () => {
     })
     test('a material says what it is made with', () => {
         const by = (s: string) => data.items.filter(i => i.surface === s).length
-        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 12])
+        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 13])
         expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
         expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
     })

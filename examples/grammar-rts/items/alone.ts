@@ -2,6 +2,7 @@ import {
     BoxGeometry, BufferGeometry, Color, DataUtils, DirectionalLight, DoubleSide, Float32BufferAttribute, HalfFloatType, HemisphereLight, type IMaterial, LinearFilter, type MaterialExtension, Mesh, Object3D,
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
 } from 'threepipe'
+import {borderOf, borderUniforms, both, box, circle, type Outline, Shares, way, without} from '../field/border.js'
 import {type Edge, Land, landLike} from '../field/land.js'
 import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
@@ -85,9 +86,9 @@ export class Alone {
         this._id = i.id
         if (!again) {
             // (a block of ground from the sunny side, an edge from its low side)
-            const land = ['ground', 'land', 'ground-cell'].includes(i.id)
+            const land = ['ground', 'land', 'ground-cell', 'border'].includes(i.id)
             this._turn = land || i.id.startsWith('edge-') ? -0.6 : 0.6
-            this._tilt = land ? 0.62 : 0.42
+            this._tilt = i.id === 'border' ? 0.95 : land ? 0.62 : 0.42
         }
         if (!this.tags.length) { const l = i.id === 'land' ? this.piece!.land : null; this.tags = placeNames(i.id, this._object, this._box, l ? (x, z) => l.surface(x, z)[0] * TALLER : undefined) }
         this._sun.intensity = i.id === 'sky' ? 0.0001 : this._table.number('sun', 'strength')
@@ -203,6 +204,35 @@ export class Alone {
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\nlabGrass = 0.0; labBare = vec3(${[c.r, c.g, c.b].map(v => v.toFixed(5)).join(', ')});`) },
         } as MaterialExtension)
     }
+    /** how much sand each cell of the border's picture has, along x first: a diagonal, until they are changed on the page */
+    cells = Float32Array.from({length: GROUND_PIECE ** 2}, (_, k) => k % GROUND_PIECE + Math.floor(k / GROUND_PIECE) < GROUND_PIECE - 1 ? 1 : 0)
+    /** exact shapes laid over the cells there, by name */
+    readonly exact = new Set<string>()
+    /** (in a square of 1 a side: places and sizes are times that) */
+    static readonly EXACT: Record<string, (s: number) => Outline> = {
+        'Circle': s => circle(s * 0.5, s * 0.5, s * 0.27),
+        'Ring': s => without(circle(s * 0.5, s * 0.5, s * 0.42), circle(s * 0.5, s * 0.5, s * 0.35)),
+        'Box': s => box(s * 0.3, s * 0.32, s * 0.36, s * 0.24),
+        'Path': s => way(Array.from({length: 33}, (_, k) => [s * k / 32, s * (0.5 + 0.16 * Math.sin(k / 32 * Math.PI * 2))]), s * 0.09),
+    }
+    private _border = borderUniforms()
+    private _sand() {
+        this._border.borderSand.value.set(this._table.colour('sand', 'colour'))
+        const map = this._lawn().map
+        return this._mat('border', {color: this._table.colour('meadow-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()}, borderOf(this._border))
+    }
+    /** the border by its cells, or sand all over */
+    private _meet(shares: Shares, over?: Outline) {
+        const t = this._table, u = this._border, side = shares.n * shares.cell
+        u.borderMap.value?.dispose()
+        u.borderMap.value = shares.texture(shares.cell > 2 ? 6 : 8, over)
+        u.borderFrom.value.setScalar(-side / 2)
+        u.borderSize.value = side
+        u.borderFade.value = t.number('border', 'fade')
+        u.borderRough.value = t.number('border', 'rough')
+        u.borderWave.value = t.number('border', 'wave')
+        return this._sand()
+    }
     private _lawn() {
         const f = this._field, map = f.soilMap
         // (the field's own image: it is given the same when it is next shown)
@@ -211,7 +241,7 @@ export class Alone {
     }
 
     /** a block cut out of a land: its top lawn, its steep parts and its sides earth */
-    private _block(land: Land, x0: number, z0: number, x1: number, z1: number, n: number, under: number, up = 1) {
+    private _block(land: Land, x0: number, z0: number, x1: number, z1: number, n: number, under: number, up = 1, top = this._lawn()) {
         const p: number[] = [], uv: number[] = [], tops: number[] = [], sides: number[] = [], h = (x: number, z: number) => land.surface(x, z)[0] * up, at = (i: number, j: number) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * j / n]
         let low = Infinity
         for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const [x, z] = at(i, j), y = h(x, z); low = Math.min(low, y); p.push(x, y, z); uv.push(x, z) }
@@ -223,7 +253,7 @@ export class Alone {
         const wall = (i0: number, j0: number, i1: number, j1: number) => { const b = p.length / 3; for (const [i, j] of [[i0, j0], [i1, j1]]) { const [x, z] = at(i, j), y = p[q(j, i) * 3 + 1]; p.push(x, y, z, x, low - under, z); uv.push(x + z, y, x + z, low - under) } sides.push(b, b + 1, b + 2, b + 2, b + 1, b + 3) }
         for (let k = 0; k < n; k++) { /* (each facing out) */ wall(k + 1, 0, k, 0); wall(k, n, k + 1, n); wall(0, k, 0, k + 1); wall(n, k + 1, n, k) }
         const o = new Object3D()
-        for (const [idx, m] of [[tops, this._lawn()], [sides, this._earth()]] as const) {
+        for (const [idx, m] of [[tops, top], [sides, this._earth()]] as const) {
             if (!idx.length) continue
             const g = new BufferGeometry()
             g.setAttribute('position', new Float32BufferAttribute(p, 3))
@@ -244,7 +274,7 @@ export class Alone {
     }
 
     /** the cells of a piece of ground as thin lines on it, one cell marked */
-    private _lines(l: Land, half: number) {
+    private _lines(l: Land, half: number, mark = true) {
         const p: number[] = [], c = l.like.cell, w = c * 0.018, lift = c * 0.02, up = (x: number, z: number) => l.surface(x, z)[0] + lift
         const line = (x0: number, z0: number, x1: number, z1: number, wide: number) => {
             const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / c * 10), ax = x1 === x0 ? wide : 0, az = x1 === x0 ? 0 : wide
@@ -256,7 +286,7 @@ export class Alone {
         }
         for (let v = -half + c; v < half - c / 2; v += c) { line(v, -half, v, half, w); line(-half, v, half, v, w) }
         const [x, z] = [-2 * c, -4 * c]
-        for (const [a, b, d, e] of [[x, z, x + c, z], [x, z + c, x + c, z + c], [x, z, x, z + c], [x + c, z, x + c, z + c]]) line(a, b, d, e, w * 4)
+        if (mark) for (const [a, b, d, e] of [[x, z, x + c, z], [x, z + c, x + c, z + c], [x, z, x, z + c], [x + c, z, x + c, z + c]]) line(a, b, d, e, w * 4)
         const g = new BufferGeometry()
         g.setAttribute('position', new Float32BufferAttribute(p, 3))
         g.setAttribute('normal', new Float32BufferAttribute(p.map((_, k) => k % 3 === 1 ? 1 : 0), 3))
@@ -269,6 +299,20 @@ export class Alone {
         switch (i.id) {
         case 'meadow-soil': return this._swatch(this._lawn(), 3.2)
         case 'bare-earth': return this._swatch(this._earth())
+        case 'sand': return this._swatch(this._meet(new Shares([1, 1, 1, 1], 2, 2)))
+        case 'border': {
+            const c = t.number('ground-cell', 'size'), half = GROUND_PIECE / 2 * c, l = new Land({...landLike(t), size: 20 * c, rolling: 0, hill: 0, terrace: 0, hollow: 0}, false)
+            const shares = new Shares(this.cells, GROUND_PIECE, c), over = this.exact.size ? [...this.exact].map(k => Alone.EXACT[k](GROUND_PIECE * c)).reduce(both) : undefined, top = this._meet(shares, over), o = this._block(l, -half, -half, half, half, 20, c * 0.2, 1, top)
+            o.add(this._lines(l, half, false))
+            // (each named well inside its own side; not at all where there is none of it)
+            const inside = {'sand': {far: 0.1, at: new Vector3()}, 'meadow-soil': {far: 0.1, at: new Vector3()}}
+            for (let z = 1; z < GROUND_PIECE; z++) for (let x = 1; x < GROUND_PIECE; x++) {
+                const m = Math.max(shares.at(x * c, z * c)[1], over?.(x * c, z * c) ?? -Infinity), rim = Math.min(x, z, GROUND_PIECE - x, GROUND_PIECE - z) * c, s = inside[m > 0 ? 'sand' : 'meadow-soil'], far = Math.min(Math.abs(m), rim)
+                if (far > s.far) { s.far = far; s.at.set(x * c - half, 0, z * c - half) }
+            }
+            for (const [id, s] of Object.entries(inside)) if (s.far > 0.1) this.tags.push({id, at: s.at})
+            return o
+        }
         case 'grass-green': return this._swatch(this._mat('green', {color: '#6a7d4c'}, {kind: KIND.green, ref: 0.17, greens: this._greens()}))
         case 'blade': return this._blades(0, 1)
         case 'grass': return this._blades(1, Math.round(t.number('grass', 'perMetre')))

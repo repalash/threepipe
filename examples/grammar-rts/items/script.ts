@@ -214,6 +214,25 @@ async function init() {
     /** ground is a grid of numbers: they are shown, lying as the picture does (its far corner on top, seen from the sunny side) */
     function values() {
         const g = alone.piece, box = el('values')
+        if (at.id === 'border') {
+            // the shares of its cells: a tap changes one, and the line with it
+            const n = GROUND_PIECE, set = (f: (x: number, z: number) => number) => { alone.cells.forEach((_, k) => { alone.cells[k] = f(k % n, Math.floor(k / n)) }); itself() }
+            const grid = make('div', 'cells'), shapes: [string, (x: number, z: number) => number][] = [
+                ['All grass', () => 0], ['Diagonal', (x, z) => x + z < n - 1 ? 1 : 0], ['Straight', x => x < n / 2 ? 1 : 0], ['Arc', (x, z) => Math.hypot(x + 0.5, z + 0.5) < n * 0.62 ? 1 : 0], ['Corner', (x, z) => x < n / 2 && z < n / 2 ? 1 : 0], ['Pond', (x, z) => Math.hypot(x - 4.5, (z - 4.5) * 1.5) + Math.sin(x * 1.3) < 3.2 ? 1 : 0]]
+            grid.style.gridTemplateColumns = `repeat(${n}, 1fr)`
+            for (let r = 0; r < n; r++) for (let a = 0; a < n; a++) {
+                const k = (n - 1 - r) * n + n - 1 - a, v = alone.cells[k], b = make('button', '', v === 1 ? 'S' : v === 0 ? 'G' : '½')
+                b.style.background = v === 1 ? '#f0dcae' : v === 0 ? '#b9d8a0' : '#d6daa7'
+                b.setAttribute('aria-label', v === 1 ? 'Sand' : v === 0 ? 'Grass' : 'Half sand')
+                b.onclick = () => { alone.cells[k] = v === 0 ? 0.5 : v === 1 ? 0 : 1; itself() }
+                grid.append(b)
+            }
+            box.replaceChildren(make('h2', '', 'As it is kept: what each cell has'), make('div', 'choice', ...shapes.map(([name, f]) => { const b = make('button', '', name); b.onclick = () => set(f); return b })), grid,
+                make('p', '', 'G grass, S sand, ½ half of each. Tap a cell to change it and see the line move. The line itself is kept nowhere: it is where the two are half and half.'))
+            box.append(make('h2', '', 'Exact shapes, over the cells'), make('div', 'choice', ...Object.keys(Alone.EXACT).map(name => { const b = make('button', '', name); b.setAttribute('aria-pressed', String(alone.exact.has(name))); b.onclick = () => { if (!alone.exact.delete(name)) alone.exact.add(name); itself() }; return b })),
+                make('p', '', 'Kept as what they are, a middle and a radius, not in cells. Press more than one: they join, with each other and with the cells. Blend and roughness work on all of them.'))
+            return
+        }
         if (!g) { box.replaceChildren(); return }
         const {land, from: first, cells, mark} = g, cell = (down: number, along: number): [number, number] => [first + cells - 1 - along, first + cells - 1 - down], of = (x: number, z: number) => land.level[z * land.n + x]
         if (cells > 16) {

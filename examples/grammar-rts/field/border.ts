@@ -1,0 +1,95 @@
+import {ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, type MaterialExtension, RedFormat, Vector2} from 'threepipe'
+
+// Where two materials of the ground meet. Each cell says how much of the second one it has (0 … 1). Nothing draws the squares:
+// the shares are evened out between the cells, and the border is where they are half and half: a line that is straight
+// along a straight row of cells, a curve where they turn, and never has a corner. What is kept of it is the distance to that line,
+// in metres, so that how it looks is a matter of its own: how wide it fades, how much it wanders.
+
+/** A shape kept as what it is (a middle and a radius …), not in cells: how far a place is inside it, in metres (under 0: outside).
+ *  Shapes and the cells' own line are put together by these numbers: the greater of two is both of them, a hole is the lesser
+ *  of one and the other turned round. */
+export type Outline = (x: number, z: number) => number
+export const circle = (cx: number, cz: number, r: number): Outline => (x, z) => r - Math.hypot(x - cx, z - cz)
+export const box = (cx: number, cz: number, w: number, d: number): Outline => (x, z) => { const a = Math.abs(x - cx) - w / 2, b = Math.abs(z - cz) - d / 2; return -(Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b))) }
+/** a way along points, so wide */
+export const way = (points: [number, number][], wide: number): Outline => (x, z) => {
+    let near = Infinity
+    for (let k = 1; k < points.length; k++) { const [ax, az] = points[k - 1], dx = points[k][0] - ax, dz = points[k][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t)) }
+    return wide / 2 - near
+}
+export const both = (a: Outline, b: Outline): Outline => (x, z) => Math.max(a(x, z), b(x, z))
+export const without = (a: Outline, b: Outline): Outline => (x, z) => Math.min(a(x, z), -b(x, z))
+
+export class Shares {
+    private _even: Float32Array
+
+    /** `cells`: n × n shares, along x first */
+    constructor(readonly cells: ArrayLike<number>, readonly n: number, readonly cell: number) {
+        const w = [1, 2, 1], c = (v: number) => Math.min(n - 1, Math.max(0, v))
+        this._even = new Float32Array(n * n)
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            let s = 0
+            for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) s += w[a] * w[b] * cells[c(j + b - 1) * n + c(i + a - 1)]
+            this._even[j * n + i] = s / 16
+        }
+    }
+
+    /** at a place, in metres from the first cell's corner: the share there, and how far it is to the border (over 0 on the second's side) */
+    at(x: number, z: number): [share: number, metres: number] {
+        const {n, cell} = this, fx = x / cell - 0.5, fz = z / cell - 0.5, i = Math.round(fx), j = Math.round(fz), u = fx - i, v = fz - j
+        const wx = [0.5 * (0.5 - u) ** 2, 0.75 - u * u, 0.5 * (0.5 + u) ** 2], wz = [0.5 * (0.5 - v) ** 2, 0.75 - v * v, 0.5 * (0.5 + v) ** 2], dx = [u - 0.5, -2 * u, 0.5 + u], dz = [v - 0.5, -2 * v, 0.5 + v]
+        let share = 0, gx = 0, gz = 0
+        for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) {
+            const s = this._even[Math.min(n - 1, Math.max(0, j + b - 1)) * n + Math.min(n - 1, Math.max(0, i + a - 1))]
+            share += wx[a] * wz[b] * s
+            gx += dx[a] * wz[b] * s
+            gz += wx[a] * dz[b] * s
+        }
+        // (by how fast the share changes; far from any border it hardly does: far enough)
+        return [share, Math.max(-9, Math.min(9, (share - 0.5) / Math.max(0.01, Math.hypot(gx, gz) / cell)))]
+    }
+
+    /** the distances as a texture, so many to a metre; with exact shapes over what the cells say */
+    texture(fine = 8, over?: Outline): DataTexture {
+        const side = Math.round(this.n * this.cell * fine), d = new Uint16Array(side * side)
+        const line: Outline = (x, z) => this.at(x, z)[1], all = over ? both(line, over) : line
+        for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) d[j * side + i] = DataUtils.toHalfFloat(all((i + 0.5) / fine, (j + 0.5) / fine))
+        const t = new DataTexture(d, side, side, RedFormat, HalfFloatType)
+        t.minFilter = t.magFilter = LinearFilter
+        t.wrapS = t.wrapT = ClampToEdgeWrapping
+        t.needsUpdate = true
+        return t
+    }
+}
+
+export interface BorderUniforms {
+    borderMap: {value: DataTexture | null}
+    /** the first cell's corner, and the metres of a side */
+    borderFrom: {value: Vector2}
+    borderSize: {value: number}
+    /** metres: how wide it fades, how far it wanders, over what length */
+    borderFade: {value: number}
+    borderRough: {value: number}
+    borderWave: {value: number}
+    borderSand: {value: Color}
+}
+export const borderUniforms = (): BorderUniforms => ({borderMap: {value: null}, borderFrom: {value: new Vector2()}, borderSize: {value: 1}, borderFade: {value: 0}, borderRough: {value: 0}, borderWave: {value: 1}, borderSand: {value: new Color()}})
+
+/** a lawn material with sand on the other side of the border (looklab/style.ts paints both) */
+export const borderOf = (uniforms: BorderUniforms): MaterialExtension => ({
+    extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-border-1', priority: -10,
+    parsFragmentSnippet: 'uniform sampler2D borderMap; uniform vec2 borderFrom; uniform float borderSize, borderFade, borderRough, borderWave; uniform vec3 borderSand;',
+    shaderExtender: (s: {fragmentShader: string}) => {
+        s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{
+    vec2 at = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
+    float metres = texture2D(borderMap, (at - borderFrom) / borderSize).r;
+    metres += borderRough * ((labNoise(at / borderWave) - 0.5) * 1.5 + (labNoise(at / borderWave * 2.7 + 7.0) - 0.5) * 0.7);
+    // (never narrower than a pixel: no steps in the line)
+    float fade = max(borderFade, fwidth(metres) * 1.5) * 0.5;
+    labGrass = 1.0 - smoothstep(-fade, fade, metres);
+    labBare = borderSand;
+    labSand = 1.0;
+}`)
+    },
+} as unknown as MaterialExtension)

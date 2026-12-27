@@ -49,6 +49,25 @@
    }
   },
   {
+   "id": "sand",
+   "name": "Sand",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "Pale and dry, with low ripples.",
+   "settings": {
+    "colour": {
+     "value": "#e3c58c",
+     "label": "Colour"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "One colour, painted by the ground's shader on the other side of a border: not an object of its own",
+    "file": "field/border.ts"
+   }
+  },
+  {
    "id": "grass-green",
    "name": "Grass green",
    "kind": "material",
@@ -674,6 +693,45 @@
     "type": "Rule",
     "is": "A rule: how the height goes from one cell to a lower one",
     "file": "field/land.ts"
+   }
+  },
+  {
+   "id": "border",
+   "name": "Border",
+   "kind": "shape",
+   "from": "table",
+   "says": "Where two ground materials meet: the line where they are half and half.",
+   "see": "Grass on one side, sand on the other. The white lines show the cells. Change the cells below, or lay exact shapes over them.",
+   "settings": {
+    "fade": {
+     "value": 0.1,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "label": "Blend: how wide it fades",
+     "unit": "m"
+    },
+    "rough": {
+     "value": 0,
+     "min": 0,
+     "max": 1.5,
+     "step": 0.05,
+     "label": "Roughness: how far it wobbles",
+     "unit": "m"
+    },
+    "wave": {
+     "value": 1.2,
+     "min": 0.3,
+     "max": 4,
+     "step": 0.1,
+     "label": "Size of its wobbles",
+     "unit": "m"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A rule: how far each spot is from the line, in metres, and what is painted there",
+    "file": "field/border.ts"
    }
   },
   {

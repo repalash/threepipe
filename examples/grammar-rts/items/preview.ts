@@ -30,6 +30,7 @@ export interface Shown {
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
     'blade': {far: 2.2}, 'grass-green': {far: 16}, 'grass': {far: 7}, 'meadow-soil': {far: 9, bare: true}, 'field': {far: 60, at: [60, 32], tilt: 30}, 'world': {far: 185, at: [38, 40], tilt: 24}, 'view': {far: 37}, 'game': {far: 185, at: [38, 40], tilt: 24},
+    'sand': {far: 40, note: 'Not in the field yet'}, 'border': {far: 40, note: 'Not in the field yet'},
     'edge-smooth': {far: 70, at: [-40, 40], tilt: 20}, 'edge-bank': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'edge-step': {far: 24, at: [53, 30], tilt: 28}, 'bare-earth': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'land': {far: 185, at: [0, 0]},
 }
 
