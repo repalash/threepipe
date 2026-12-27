@@ -47,14 +47,23 @@ type Part = HallPart
 const STAGES = {base: 0, frame: 0.16, wall: 0.4, roof: 0.7, done: 1} as const
 
 class Carpenter {
-    private _of = new Map<string, {p: number[], n: number[], c: number[], uv: number[]}>()
+    private _of = new Map<string, {p: number[], n: number[], c: number[], uv: number[], /** where each piece begins, what it is of (motion/pieces.ts) */ pieces: {at: number, stage: keyof typeof STAGES, group: number}[]}>()
+    private _stage: keyof typeof STAGES = 'done'
+    private _group = 0
+    private _next = 0
     private _m = new Matrix4()
     private _part: Part = 'wall'
     private _there = true
     rand: () => number
     constructor(private _progress: number, readonly dull: number, seed: number) { this.rand = random(seed * 97 + 11) }
     /** what follows is of this part, there from this stage on */
-    of(part: Part, stage: keyof typeof STAGES = 'done') { this._part = part; this._there = this._progress >= STAGES[stage] }
+    of(part: Part, stage: keyof typeof STAGES = 'done') {
+        this._part = part
+        this._stage = stage
+        this._there = this._progress >= STAGES[stage]
+        // (a window or a door comes as one: all that is laid until the next is spoken of)
+        this._group = (part === 'window' || part === 'door') && stage === 'done' ? ++this._next : 0
+    }
     /** in a frame of its own: moved, then turned */
     at(x: number, y: number, z: number, f: () => void, ry = 0, rx = 0, rz = 0) {
         const was = this._m
@@ -68,7 +77,8 @@ class Carpenter {
         if (!this._there) return
         const key = this._part + '|' + mat
         let d = this._of.get(key)
-        if (!d) this._of.set(key, d = {p: [], n: [], c: [], uv: []})
+        if (!d) this._of.set(key, d = {p: [], n: [], c: [], uv: [], pieces: []})
+        d.pieces.push({at: d.p.length / 3, stage: this._stage, group: this._group || ++this._next})
         const v = corners.map(c => new Vector3(...c).applyMatrix4(this._m)), mid = v.reduce((a, b) => a.add(b), new Vector3()).multiplyScalar(1 / v.length), e = new Vector3(), f = new Vector3(), n = new Vector3()
         for (const face of faces) {
             n.set(0, 0, 0)
@@ -141,6 +151,7 @@ class Carpenter {
         for (const [key, d] of this._of) {
             const [part, mat] = key.split('|') as [Part, string], g = new BufferGeometry()
             for (const [name, list, size] of [['position', d.p, 3], ['normal', d.n, 3], ['color', d.c, 3], ['uv', d.uv, 2], ['weather', new Array(d.uv.length).fill(0), 2]] as const) g.setAttribute(name, new Float32BufferAttribute(list, size))
+            g.userData.pieces = d.pieces
             const m = new Mesh(g, of(mat))
             m.name = mat
             m.castShadow = m.receiveShadow = true
