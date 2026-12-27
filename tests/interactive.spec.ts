@@ -2957,8 +2957,8 @@ test('render-batching', async({page}, testInfo) => {
     expect(await state()).toMatchObject({batches: 0, batched: 0, drawnBy: 0})
 })
 
-test('render-batching-world', async({page}, testInfo) => {
-    test.slow() // thousands of objects and software WebGL
+// thousands of objects and software WebGL: too heavy for the default timeout (the tag triples it, the load hook included)
+test('render-batching-world', {tag: '@slow'}, async({page}, testInfo) => {
     await expect(page).toHaveTitle('Render Batching: Open World')
     // the small world in the test (window.TESTING), without post-processing: thousands of separate copies of catalog models
     const state = () => page.evaluate(() => {
@@ -3014,8 +3014,8 @@ test('render-batching-world', async({page}, testInfo) => {
     await screenshotMatch(page, testInfo, 'valley', {waitConvergence: true})
 })
 
-test('render-batching-showcase', async({page}, testInfo) => {
-    test.slow() // scans of millions of triangles and software WebGL
+// scans of millions of triangles and software WebGL: too heavy for the default timeout (the tag triples it, the load hook included)
+test('render-batching-showcase', {tag: '@slow'}, async({page}, testInfo) => {
     await expect(page).toHaveTitle('Render Batching: Scanned Worlds')
     // the cove at a low density (window.TESTING), without post-processing: the cliff walls, ships and a share of the rocks
     const s = await page.evaluate(() => {
