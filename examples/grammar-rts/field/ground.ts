@@ -64,7 +64,7 @@ export class GroundMesh {
     }
 
     /** the part of the samples that changed: [i0, j0, i1, j1] */
-    update([i0, j0, i1, j1]: [number, number, number, number]) {
+    update([i0, j0, i1, j1]: [number, number, number, number], heights = true) {
         const {land, _data: d} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
         // (a sample's slope is of its neighbours too: one more all round)
         for (let j = c(j0 - 1); j <= c(j1 + 1); j++) for (let i = c(i0 - 1); i <= c(i1 + 1); i++) {
@@ -75,7 +75,9 @@ export class GroundMesh {
             d[k * 2 + 3] = half((at(i, j + 1) - at(i, j - 1)) * F / 2)
             this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i])
         }
-        this.map.needsUpdate = this.sand.needsUpdate = true
+        this.sand.needsUpdate = true
+        if (!heights) return
+        this.map.needsUpdate = true
         const t = 4 * F
         for (let b = Math.floor(c(j0) / t); b <= Math.min(this._tiles - 1, Math.floor(c(j1) / t)); b++) for (let a = Math.floor(c(i0) / t); a <= Math.min(this._tiles - 1, Math.floor(c(i1) / t)); a++) {
             let lo = Infinity, hi = -Infinity

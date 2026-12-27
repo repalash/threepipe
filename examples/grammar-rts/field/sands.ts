@@ -26,7 +26,9 @@ export interface SandLike {
     grass: string
 }
 const NUMBERS = ['hues', 'streaks', 'crust', 'ripple', 'apart', 'rippled', 'pebbles', 'stones', 'tufts', 'shells', 'dune', 'duneApart'] as const
-export const sandLike = (t: Table, id: string): SandLike => ({colour: t.colour(id, 'colour'), grass: t.colour(id, 'grass'), ...Object.fromEntries(NUMBERS.map(k => [k, t.number(id, k)]))} as unknown as SandLike)
+/** (the dry sand's colour and ripples are those of its soil, the item *Sand soil*: one place to change them) */
+export const sandLike = (t: Table, id: string): SandLike => ({...numbersOf(t, id), ...id === 'dry-sand' ? {colour: t.colour('sand-soil', 'colour'), ripple: t.number('sand-soil', 'ripple'), apart: t.number('sand-soil', 'apart')} : {}})
+const numbersOf = (t: Table, id: string): SandLike => ({colour: t.colour(id, 'colour'), grass: t.colour(id, 'grass'), ...Object.fromEntries(NUMBERS.map(k => [k, t.number(id, k)]))} as unknown as SandLike)
 
 /** where the wind goes (the ripples and the streaks lie by it too: border.ts, looklab/style.ts) */
 export const WIND: [x: number, z: number] = [0.8, 0.6]

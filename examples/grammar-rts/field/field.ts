@@ -7,6 +7,8 @@ import {GroundMesh} from './ground.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
 import {grainLike, SandGrains} from './sand.js'
+import {GroundState, type Stroke, type Tool} from './state.js'
+import {carve, course, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
@@ -38,6 +40,12 @@ export class Field {
     sandKind = 'dry-sand'
     /** a beach along one side of it, and the sea */
     coast: Coast | null = null
+    /** what was done to it, in order; and how it is now for that */
+    readonly strokes: Stroke[] = []
+    state!: GroundState
+    streams!: Streams
+    private _changed: {rect: [number, number, number, number], heights: boolean} | null = null
+    private _then = 0
     /** stones and dry grass on its sand */
     readonly dry = new Dry()
     /** a sheet of water, where the land has any */
@@ -130,6 +138,14 @@ export class Field {
     }
 
     private _ground() {
+        this.state?.map.dispose()
+        this.state = new GroundState(this.land)
+        this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any)
+        this.streams.clear()
+        for (const s of this.strokes) this._do(s, false)
+        this._changed = null
+        this.grass.uniforms.stateMap.value = this.state.map
+        this.grass.uniforms.streamAge.value = 999
         this.ground?.dispose()
         this.ground = new GroundMesh(this.land, this._soil)
         this._v.viewer.scene.addObject(this.ground.root, {addToRoot: true})
@@ -141,15 +157,15 @@ export class Field {
         u.borderSize.value = this.land.side / Land.FINE
         u.landSize.value.set(this.land.like.size, this.land.side, u.landSize.value.z)
         u.landCell.value = this.land.like.cell
+        this._wet.waterBed.value = this.ground.map
+        this._wet.waterFrom.value.copy(u.borderFrom.value)
+        this._wet.waterSize.value = u.borderSize.value
         this.ground.clear(this._stood)
         this.water?.removeFromParent()
         this.water?.geometry.dispose()
         this.water = null
         if (this.land.water) {
             const {at: [x, z], side, level} = this.land.water, w = this._wet
-            w.waterBed.value = this.ground.map
-            w.waterFrom.value.copy(u.borderFrom.value)
-            w.waterSize.value = u.borderSize.value
             w.waterLevel.value = level
             this.water = new Mesh(new BoxGeometry(side, 0.001, side), this._waterMat ??= waterMaterial(w))
             // (as high as a wave runs up: what is dry of it is left out, water.ts)
@@ -159,22 +175,74 @@ export class Field {
             this.water.userData.__keepShadowDef = true
             this.ground.root.add(this.water)
         }
-        this.dry.root.removeFromParent()
-        const {sand, coast, size} = this.land.like, own = sandLike(this.table, this.sandKind), like = {...DRY, rocky: own.stones, tufts: own.tufts, shells: own.shells, grass: [own.grass, own.grass === DRY.grass[0] ? DRY.grass[1] : own.grass] as [string, string]}
-        if (coast) {
-            // (nothing stands where the tide comes, but shells: those lie along its lines)
-            const far = inland(coast), at: [number, number] = [0, coast.z + coast.wide / 2]
-            this.dry.set(like, this.land, at, Math.min(70, size / 2), (x, z) => { const d = far(x, z); return d > 1 ? coast.wide - d : -1 }, (x, z) => { const up = this.land.height(x, z) - sea(coast) - RUN; return up > -0.03 && up < 0.3 }, (x, z) => far(x, z) > coast.wide * 0.5)
-            this.ground.root.add(this.dry.root)
-        } else if (sand > 0) {
-            this.dry.set(like, this.land, SAND_AT, sand, (x, z) => sand - Math.hypot(x - SAND_AT[0], z - SAND_AT[1]))
-            this.ground.root.add(this.dry.root)
-        }
+        this.ground.root.add(this.streams.root)
+        this._stands()
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
         this.grains.refresh()
     }
+
+    /** what stands on its sand, where there is sand now, and dry */
+    private _stands() {
+        this.dry.root.removeFromParent()
+        const {sand, coast, size} = this.land.like, own = sandLike(this.table, this.sandKind), like = {...DRY, rocky: own.stones, tufts: own.tufts, shells: own.shells, grass: [own.grass, own.grass === DRY.grass[0] ? DRY.grass[1] : own.grass] as [string, string]}
+        if (coast) {
+            // (nothing stands where the tide comes, but shells: those lie along its lines)
+            const far = inland(coast), at: [number, number] = [0, coast.z + coast.wide / 2]
+            this.dry.set(like, this.land, at, Math.min(70, size / 2), (x, z) => { const d = far(x, z); return d > 1 ? coast.wide - d : -1 }, (x, z) => { const up = this.land.height(x, z) - sea(coast) - RUN; return up > -0.03 && up < 0.3 }, (x, z) => far(x, z) > coast.wide * 0.5 && this._dryAt(x, z))
+            this.ground.root.add(this.dry.root)
+        } else if (sand > 0) {
+            this.dry.set(like, this.land, SAND_AT, sand, (x, z) => sand - Math.hypot(x - SAND_AT[0], z - SAND_AT[1]), undefined, (x, z) => this._dryAt(x, z))
+            this.ground.root.add(this.dry.root)
+        }
+    }
+
+    private _stateUniforms() { const {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} = this.grass.uniforms; return {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} }
+
+    /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
+    private _do(s: Stroke, fresh: boolean): boolean {
+        if (s.tool !== 'stream') { for (const [x, z] of GroundState.dabs(s)) this._mark(this.state.dab(s.tool, x, z, s.wide)); return true }
+        const c = course(s.at, s.wide, (x, z) => this.land.height(x, z))
+        if (!c) return false
+        if (fresh) this.state.settle()
+        const stones = rocks(c), rect = carve(c, this.state, stones)
+        if (!fresh) this.state.settle()
+        this.streams.add(c, stones, this.state, fresh)
+        this._mark({rect, heights: true})
+        return true
+    }
+    private _mark({rect: [a, b, c, d], heights}: {rect: [number, number, number, number], heights: boolean}) {
+        const o = this._changed
+        this._changed = o ? {rect: [Math.min(a, o.rect[0]), Math.min(b, o.rect[1]), Math.max(c, o.rect[2]), Math.max(d, o.rect[3])], heights: heights || o.heights} : {rect: [a, b, c, d], heights}
+    }
+    /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
+    paint(tool: Exclude<Tool, 'stream'>, wide: number, x: number, z: number) {
+        const s = this._going
+        if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide)) } else {
+            const dabs = GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
+            for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide)); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
+        }
+        this._v.viewer.setDirty()
+    }
+    private _going: Stroke | null = null
+    private _last: [number, number] = [0, 0]
+    /** the brush is lifted: that stroke is kept */
+    lift() { if (this._going) this.strokes.push(this._going); this._going = null; this._stands(); this._v.viewer.renderManager.resetShadows() }
+    /** a whole stroke at once; whether it could be done */
+    stroke(s: Stroke, fresh = true): boolean {
+        if (!this._do(s, fresh)) return false
+        this.strokes.push(s)
+        this._stands()
+        this._v.viewer.renderManager.resetShadows()
+        this._v.viewer.setDirty()
+        return true
+    }
+    /** the last stroke (or all of them) taken back: the land made again without it */
+    back(all = false) { if (all) this.strokes.length = 0; else this.strokes.pop(); this.land = new Land(this._like()); this._ground(); this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+
+    /** sand is there, no path, and no water near */
+    private _dryAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return this.land.sand[k] > 0.3 && d[k * 4 + 2] < 60 && d[k * 4] < 190 }
 
     /** Cells changed by hand */
     change(cells: Parameters<Land['change']>[0]) {
@@ -251,6 +319,17 @@ export class Field {
     /** Each frame: the grass where the camera looks, and the waves on a beach (`now`: seconds) */
     update(now = performance.now() / 1000) {
         if (this.land.like.coast) { this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
+        const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
+        this._then = now
+        if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        // (what the brush did since the last frame, at once)
+        if (this._changed) {
+            this.ground.update(this._changed.rect, this._changed.heights)
+            if (this._changed.heights) { this.grass.lowest = this.ground.lowest; this._v.viewer.renderManager.resetShadows() }
+            this.grass.refresh()
+            this.grains.refresh()
+            this._changed = null
+        }
         const m = this._v.viewer.renderManager
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
         if (this.grains.update(cam, plain, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()

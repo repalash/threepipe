@@ -39,7 +39,7 @@ export const GIVEN = /* glsl */`
 #ifndef LAB_GIVEN
 #define LAB_GIVEN
 // (what a material's own shader may say first: view/terrain.ts)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; float labSand = 0.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; vec4 labFlow = vec4(0.0); float labSand = 0.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
 #endif
 `
 const PARS = /* glsl */`
@@ -255,8 +255,27 @@ vec3 labShadeAlbedo;
             water += vec3(0.55, 0.62, 0.62) * seen * smoothstep(0.80, 0.90, labNoise(at * vec2(3.0, 7.0) - go * 3.0)) * smoothstep(0.55, 0.65, wave);
             water *= 1.0 - 0.22 * labSwell;
         }
+        vec3 under = labSandy * mix(vec3(1.0), labWaterPale * 2.0, 0.45);
+        if (labFlow.w > 0.0) {
+            // running water: drawn out along its way, quick in the middle; a pale band of sky here and there; through it the
+            // stones of its bed, each a colour of its own
+            float s = labFlow.x, a = labFlow.y, t = labFlow.z, quick = labFlow.w;
+            float bend = 0.9 * labNoise(vec2(s * 0.30 - t * 0.35, a * 0.7)), l1 = labNoise(vec2(s * 0.42 - t * 0.95 * quick, a * 1.9 + bend)), l2 = labNoise(vec2(s * 0.95 - t * 1.7 * quick, a * 4.6 + bend * 1.6));
+            float line = 0.6 * l1 + 0.4 * l2, sky = smoothstep(0.50, 0.68, labNoise(vec2(s * 0.13 - t * 0.10, a * 0.55 + 4.0)));
+            float deep = smoothstep(0.05, 0.55, labDepth);
+            water = mix(mix(labWaterPale, labWaterDeep, 0.35), labWaterDeep, deep) * (0.80 + 0.42 * smoothstep(0.34, 0.66, line));
+            water = mix(water, labWaterPale * 1.25, 0.42 * sky * smoothstep(0.42, 0.60, line));
+            water += vec3(0.50, 0.58, 0.58) * smoothstep(0.735, 0.80, l2 * 0.75 + l1 * 0.25);
+            vec2 g = labWorld.xz * 2.7 + 0.10 * vec2(l2, l1), i = floor(g), f = fract(g);
+            float near = 9.0; vec2 who = vec2(0.0);
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), h = o + 0.15 + 0.7 * vec2(labHash(i + o), labHash(i + o + 57.0)) - f; float d = dot(h, h) * (0.8 + 0.7 * labHash(i + o + 11.0)); if (d < near) { near = d; who = i + o; } }
+            float tone = labHash(who + 5.0), pebble = 1.0 - smoothstep(0.10, 0.17, near);
+            vec3 stone = mix(vec3(0.20, 0.23, 0.17), mix(vec3(0.33, 0.29, 0.20), vec3(0.30, 0.34, 0.33), step(0.5, tone)), tone) * (0.55 + 0.35 * (1.0 - smoothstep(0.0, 0.14, near)));
+            under = mix(under * 0.75, stone, pebble * 0.7);
+            labWet = max(labWet, 0.40 * (1.0 - smoothstep(0.15, 0.65, labDepth)));
+        }
         // (shallow and clear: what is under it)
-        water = mix(water, labSandy * mix(vec3(1.0), labWaterPale * 2.0, 0.45), labWet);
+        water = mix(water, under, labWet);
         water = mix(water, vec3(0.80, 0.88, 0.90), labFoam);
         base = mix(base, water, labSimple);
         labShadeAlbedo = base;
@@ -342,7 +361,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-28',
+        computeCacheKey: 'look-lab-30',
         isCompatible: () => true,
     } as MaterialExtension])
 }

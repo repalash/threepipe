@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gablecrown: the ground</title>
+    <link rel="help" type="text/plain" href="../../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../../plugins/webgi-plugins/dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #7fa860; }
+        #mcanvas { touch-action: none; display: block; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { font: 15px/1.35 system-ui, sans-serif; color: #1d3a30; }
+        #busy { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; background: #fffdf5; }
+        button { font: inherit; font-weight: 600; min-height: 42px; border: 0; border-radius: 12px; background: #eeeadb; color: inherit; cursor: pointer; padding: 0 14px; }
+        button:disabled { opacity: .4; cursor: default; }
+        button:focus-visible, input:focus-visible { outline: 3px solid #2f7d5f; outline-offset: 1px; }
+        button[aria-pressed=true] { background: #1d4a3b; color: #fffdf5; }
+        #bar { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; padding: 12px 14px; border-radius: 18px; background: #fffdf5; max-width: calc(100vw - 16px); }
+        .row { display: flex; gap: 7px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+        .row > * { flex: none; }
+        label { display: flex; gap: 8px; align-items: center; }
+        input[type=range] { width: 110px; accent-color: #1d4a3b; }
+        #ring { position: fixed; border: 2px solid #fffdf5; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
+        body.clean #bar, body.clean #busy, body.clean #ring { display: none; }
+    </style>
+</head>
+<body>
+<div id="canvas-container"><canvas id="mcanvas"></canvas></div>
+<div id="busy" role="status">Growing the grass…</div>
+<div id="ring" hidden></div>
+<div id="bar">
+    <div class="row" id="lands" role="group" aria-label="Land"></div>
+    <div class="row"><span class="row" id="tools" role="group" aria-label="Tool"></span><label>Width <input id="wide" type="range" min="1" max="10" step="0.5" value="3"></label><button id="back" disabled>Undo</button><button id="clear" disabled>Clear</button></div>
+</div>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;../field/field.ts;../field/state.ts;../field/stream.ts;../field/sands.ts;../field/land.ts;../items/items.json;../looklab/style.ts"></script>
+</body>
+</html>

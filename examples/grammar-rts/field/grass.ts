@@ -5,6 +5,7 @@ import {
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {BORDER, borderUniforms, RIPPLES} from './border.js'
+import {STATE, streamUniforms} from './stream.js'
 
 // The field's grass: the look lab's turf (looklab/scene.ts: a triangle a blade, dark at the foot and light at the tip,
 // longer in the lush patches) over a whole map. Blades grow in tiles where the camera looks. Each knows its rank: far
@@ -34,7 +35,7 @@ export interface GrassLike {
 const SHARES = [1, 0.8, 0.62, 0.48, 0.36, 0.27, 0.2, 0.15, 0.1]
 
 /** how much of the close-up grass stands at a place, by the pixels a metre has there; the ground reckons with it too */
-export const SHARE = BORDER + /* glsl */`
+export const SHARE = BORDER + STATE + /* glsl */`
 uniform float grassPixels; // pixels a metre has at one metre from the camera
 uniform float grassDense;
 uniform vec4 grassLike; // the lush patches' extra height, the lean, and a round place without grass: its radius
@@ -51,6 +52,15 @@ vec2 landRise(vec2 p) { return landAll(p).ba; }
 /* grass keeps to what is grown over and not too steep */
 float landGrown(vec2 p, vec2 rise, float cover) { float ragged = 0.16 * sin(p.x * 2.3 + 1.9 * sin(p.y * 1.7)) + 0.12 * sin(p.y * 4.1 + 1.3 * sin(p.x * 3.3)); return smoothstep(0.42, 0.58, cover + ragged * (1.0 - abs(cover * 2.0 - 1.0))) * (1.0 - smoothstep(1.05, 1.4, length(rise))); }
 float landGrown(vec2 p, vec2 rise) { return landGrown(p, rise, landAt(p).y); }
+/* and what the ground's state takes away: a trodden path, a stream's bed (state.ts) */
+float landWorn(vec2 p, vec4 s) { return smoothstep(0.32, 0.62, s.b + 0.30 * (borderNoise(p * 1.9) - 0.5) + 0.22 * (borderNoise(p * 5.3) - 0.5)); }
+float landBed(vec4 s) { return smoothstep(0.975, 0.992, s.r); }
+/* sand by a stream turns green, from the bank outwards, some way and no further: metres of sand left of it */
+float landGreens(vec2 p, vec4 s, float metres) {
+    if (s.r <= 0.02) return metres;
+    float up = smoothstep(1.2, 8.0, streamSince(s)), far = (1.0 - s.r) * 9.0;
+    return min(metres, far + 2.2 - up * (3.2 + 2.6 * borderNoise(p / 5.0 + 3.0)));
+}
 /* the cells, when asked for: their lines, those picked lighter */
 vec3 landLines(vec3 c, vec2 p, float px) {
     vec2 f = abs(fract((p + landSize.x * 0.5) / landCell + 0.5) - 0.5) * landCell;
@@ -72,7 +82,9 @@ const EARTH = /* glsl */`
 {
     vec2 p = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz, rise = landRise(p);
     bool off = max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
-    float grown = off ? 1.0 : landGrown(p, rise), metres = borderMetres(p);
+    vec4 state = off ? vec4(0.0) : stateAt(p);
+    float worn = landWorn(p, state), bed = landBed(state), wet = step(0.0, streamSince(state)) * step(0.02, state.r);
+    float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed), metres = landGreens(p, state, borderMetres(p));
     // (sand lies on the level: a step's face stays earth)
     float sandy = off ? 0.0 : (1.0 - borderGrass(p, metres, fwidth(metres) * 1.5)) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
     labGrass = grown * (1.0 - sandy);
@@ -85,6 +97,10 @@ const EARTH = /* glsl */`
         labSandWet = 1.0 - smoothstep(sandWet.y, sandWet.y + sandWet.z, above);
         labSandTide = above - sandWet.y;
     }
+    // (trodden sand lies closer; by water the earth is dark)
+    float damp = wet * smoothstep(0.86, 0.97, state.r + 0.05 * (borderNoise(p * 1.3) - 0.5));
+    labSandWet = max(labSandWet, max(damp, 0.22 * worn));
+    labBare *= 1.0 - 0.45 * damp;
     labSand = sandy / max(0.001, sandy + (1.0 - sandy) * (1.0 - grown));
 }
 `
@@ -107,16 +123,19 @@ const PLACE = /* glsl */`
 {
     vec3 at = grassAt;
     float ground = grassLand.x;
+    vec4 state = stateAt(at.xz);
     at.y = ground;
     float share = grassShare(grassPixels / max(1.0, distance(at, cameraPosition)));
     // it goes over the last tenth of its rank
-    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * smoothstep(0.0, 0.12, borderGrass(at.xz, borderMetres(at.xz), 0.08) - 0.94 * borderHash(at.xz * 7.3)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
+    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * smoothstep(0.0, 0.12, borderGrass(at.xz, landGreens(at.xz, state, borderMetres(at.xz)), 0.08) - 0.94 * borderHash(at.xz * 7.3)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
+    stands *= (1.0 - landWorn(at.xz, state)) * (1.0 - landBed(state));
     vGrassAt = at;
     float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
     float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
     // (its rhythm, every few metres, would be a quilt from far off)
     lush = mix(0.55, lush, smoothstep(0.22, 0.75, share / max(0.05, grassDense)));
-    float tall = (blade.z + lush * lush * grassLike.x) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
+    // (by water it grows higher)
+    float tall = (blade.z + lush * lush * grassLike.x) * (1.0 + 0.75 * smoothstep(0.55, 0.95, state.r) * smoothstep(2.0, 7.0, streamSince(state))) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
     vec2 turned = blade.w > 0.5 ? blade.xy * tall * grassLike.y : blade.xy * wide;
     vGrassUp = blade.w * mix(0.75, 1.0, smoothstep(0.06, 0.16, tall));
     transformed = position + vec3(turned.x, ground + blade.w * tall, turned.y);
@@ -203,7 +222,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, ...borderUniforms()}
+        landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...borderUniforms()}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
@@ -219,7 +238,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-17', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-19', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -284,7 +303,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-15', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-17', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }
