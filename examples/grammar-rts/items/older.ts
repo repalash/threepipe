@@ -50,6 +50,15 @@ export async function townBuilding(t: Table, id: string, show = 'full'): Promise
     }
     return grammar(type, type === 'farm' ? {...p, Growth: t.get(id).settings!.growth ? t.number(id, 'growth') : 1} : p, seed, show)
 }
+/**
+ * A building as it is in the game: how it is to be made, and a key that is the same for all that look alike. The game says how far
+ * it is built up, its age and how ripe its field is (`looks`), its health how worn it is; the rest its item says.
+ */
+export function buildingNow(t: Table, id: string, looks: Record<string, number>, health: number, seed: number): {key: string, make(): Promise<Object3D>} {
+    const own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + seed % 3
+    if (type === 'farm') p.Growth = Math.round((looks.Growth ?? 1) * 4) / 4
+    return {key: [type, which, ...Object.values(p)].join(), make: async() => grammar(type, p, which)}
+}
 export const siegeEngine = async(t: Table, id: string, show = 'full') => grammar(t.choice(id, 'plan') === 'battering-ram' ? 'ram' : 'caster', {Age: AGES.indexOf(t.choice(id, 'age')), Wear: t.number(id, 'wear')}, 3, show)
 /** a people or an age: a family house of theirs */
 const houseOf = async(more: Record<string, number>) => grammar('house', {Age: 0, Culture: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Stone: 0.4, Grass: 0, ...more}, 5)

@@ -1240,8 +1240,12 @@ export class World {
     whyOf(u: Unit): string {
         const o = u.order
         if (!o) return u.why ?? ''
-        if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
         if (o.kind === 'drop' && !this.life?.on('delivery-rule')) return ''
+        const t = o.target !== undefined ? this.entities.get(o.target) : undefined
+        if (o.kind === 'build') return t?.kind === 'building' && t.done ? 'repairing-rule.1' : 'building-rule.2'
+        if (t?.kind === 'node' && t.type === 'deer') return o.kind === 'attack' ? 'hunting-rule.1' : 'hunting-rule.2'
+        if (t?.kind === 'building' && t.type === 'farm') return u.anim === 'gather' ? 'farming-rule.2' : 'farming-rule.1'
+        if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
         return o.why ?? (o.kind === 'gather' ? 'gathering-rule.1' : o.kind === 'drop' ? 'delivery-rule.1' : o.kind === 'move' ? 'sending-rule.1' : '')
     }
 
@@ -1431,6 +1435,8 @@ export class World {
     private _onBuilt(b: Building, silent = false) {
         b.done = true
         b.progress = 1
+        // (whole, not a hair less that someone would mend)
+        if (this.life && b.hp > b.maxHp * 0.99) b.hp = b.maxHp
         b.builtAt = this.time
         const p = this.players[b.owner]
         if (b.type === 'farm') { b.food = this.farmFood(b.owner, b); b.ripen = 0 }
@@ -1460,7 +1466,7 @@ export class World {
     }
 
     private _reseed(b: Building) {
-        const cost = {wood: 40}
+        const cost = {wood: this.life?.num('farming-rule', 'seed') ?? 40}
         if (!this.canAfford(b.owner, cost)) return false
         this._pay(b.owner, cost)
         b.food = this.farmFood(b.owner, b)
@@ -2103,7 +2109,7 @@ export class World {
         if (!b || b.owner !== u.owner || (b.done && b.hp >= b.maxHp)) {
             // done: the next foundation near, else work by it (a drop site: its resource; a field: farm it)
             if (b && b.done && !u.queue.length) {
-                if (b.type === 'farm') return this._setOrder(u, {kind: 'gather', target: b.id})
+                if (b.type === 'farm' && (this.life?.on('farming-rule') ?? true)) return this._setOrder(u, {kind: 'gather', target: b.id})
                 const near = this._nearbyFoundation(u)
                 if (near) return this._setOrder(u, {kind: 'build', target: near.id})
                 const drop = this.numbers.BUILDINGS[b.type].drop

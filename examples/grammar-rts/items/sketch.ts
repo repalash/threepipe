@@ -19,7 +19,7 @@ const GROWS = /^(leaf|leaves|bush|bloom|blossom|stems|moss|garden leaves)/i
 const v = new Vector3(), m4 = new Matrix4(), at = new Matrix4()
 
 /** What keeps its colour in a sketch: the cloth of whoever a thing belongs to, and what tells what can be gathered */
-const COLOURED: [RegExp, string | null][] = [[/^(banner|flag cloth|hall cloth|engine pennant)/i, null], [/^berries/i, '#e0364f'], [/^ore/i, '#d98a6c']]
+const COLOURED: [RegExp, string | null][] = [[/^(banner|flag cloth|hall cloth|engine pennant)/i, null], [/^berries/i, '#e0364f'], [/^ore/i, '#d98a6c'], [/^cropgreen|^crop$/i, '#a6cf6a'], [/^(crop|ears|grain)/i, '#f0cd6c']]
 /** the player's colour, for what is in it (game.ts) */
 export const team = {colour: '#4f8cf0'}
 const papers = new Map<string, T.Material>()

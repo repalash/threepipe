@@ -22,6 +22,9 @@ import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
+import {BUILT, type Fit, ITEM_OF} from '../play/match.js'
+import type {BuildingType} from '../sim/defs.js'
+import {faceRot} from '../sim/world.js'
 import {readJson, writeJson} from '../storage.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
@@ -112,7 +115,8 @@ async function init() {
         },
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
         look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) },
-        restart: () => game.begin(),
+        restart: () => { chooseSite(null); game.begin() },
+        place: type => chooseSite(type), placing: () => site && {type: site.type, fit: site.fit}, turn: () => turnSite(), here: () => buildHere(),
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
@@ -360,19 +364,39 @@ async function init() {
             return
         }
         if (give && play.chosen.length) { play.gather(give.o.id); done(); return }
-        if (s.town) {
-            // (its walls stand before the ground behind them: the ray against its box)
-            const t = s.town, from = cam.getWorldPosition(new Vector3()), to = new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize(), box = new Box3(new Vector3(t.x - t.wide / 2, 0, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, 11, t.z + t.deep / 2))
-            if (new Ray(from, to).intersectBox(box, new Vector3())) { play.pickTown(); done(); return }
-        }
+        // (walls stand before the ground behind them: the ray against each building's box, the nearest first)
+        const from = cam.getWorldPosition(new Vector3()), to = new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize(), hit = new Vector3()
+        const house = s.houses.map(o => { const t = o.type === 'hall' && s.town ? s.town : o, y = h(t.x, t.z), up = o.type === 'hall' ? 11 : o.type === 'farm' ? 1 : 1 + 4.5 * o.progress; return {o, d: new Ray(from, to).intersectBox(new Box3(new Vector3(t.x - t.wide / 2, y, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, y + up, t.z + t.deep / 2)), hit) ? hit.distanceTo(from) : Infinity} }).filter(u => u.d < Infinity).sort((a, b) => a.d - b.d)[0]?.o
+        if (house) { if (!play.help(house.id)) play.pickHouse(house.id); done(); return }
         if (ground && play.chosen.length) play.send(ground.x, ground.z)
         else play.pick([])
         done()
     }
+    // ── a building chosen: where it goes. With a mouse it goes along and a click builds it; a finger puts it somewhere, a button builds
+    let site: {type: BuildingType, x: number, z: number, rot: number, turned: boolean, fit: Fit} | null = null
+    const siteAt = (x: number, z: number) => {
+        if (!site) return
+        const t = game.play.state.town, rot = site.turned || !t ? site.rot : faceRot(x, z, t.x, t.z)
+        Object.assign(site, {x, z, rot, fit: game.play.fit(site.type, x, z, rot)})
+        game.site(site.type, site.fit, rot)
+        viewer.renderManager.resetShadows()
+        viewer.setDirty()
+    }
+    const chooseSite = (type: BuildingType | null) => {
+        site = type && {type, x: 0, z: 0, rot: 0, turned: false, fit: {x: 0, z: 0, wide: 0, deep: 0, no: null}}
+        if (site) siteAt(controls.goal.x, controls.goal.z)
+        else { game.site(null); viewer.renderManager.resetShadows(); viewer.setDirty() }
+    }
+    const turnSite = () => { if (site) { site.turned = true; site.rot = (site.rot + 1) % 4; siteAt(site.x, site.z) } }
+    const buildHere = (more = false) => { if (site && game.play.build(site.type, site.x, site.z, site.rot)) { if (more) siteAt(site.x, site.z); else chooseSite(null) } face.draw() }
+    const groundAt = (e: PointerEvent) => { const c = canvas.getBoundingClientRect(); return field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2) }
+    canvas.addEventListener('pointermove', e => { if (!site || e.pointerType !== 'mouse' || e.buttons) return; const p = groundAt(e); if (p) { siteAt(p.x, p.z); face.draw() } })
+    addEventListener('keydown', e => { if (!site || (e.target as HTMLElement).matches('textarea, input, select')) return; if (e.key === 'Escape') chooseSite(null); else if (e.key.toLowerCase() === 'r') turnSite(); else return; face.draw() })
     let press = {x: 0, y: 0}
     canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY} })
     canvas.addEventListener('pointerup', e => {
         if (!inGame || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        if (site) { const p = groundAt(e); if (p) { siteAt(p.x, p.z); if (e.pointerType === 'mouse') buildHere(e.shiftKey); else face.draw() } return }
         if (placing === null) { tapped(e.clientX, e.clientY); return }
         const c = canvas.getBoundingClientRect(), p = field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), half = field.land.like.size / 2 - 2
         if (!p || Math.abs(p.x) > half || Math.abs(p.z) > half) return
@@ -399,6 +423,7 @@ async function init() {
         const s = game.seenIn(at.id)
         if (s === at.id) return ''
         if (s) return `In the game as a part of: ${table.get(s).name}`
+        if (BUILT.some(t => ITEM_OF[t] === at.id)) return game.has('building-rule') ? 'None stands yet: press Build, and choose a place for one' : 'Out of scratch: it is built once the Building rule is out of scratch too'
         if (at.from === 'older') return NOWHERE.includes(at.id) ? 'Out of scratch: it comes into the game with the step that needs it' : 'Out of scratch: it comes with what is made of it'
         if (at.from === 'later') return 'Out of scratch: it counts once its step of the game is made'
         const waiting = table.usedIn(at.id).filter(u => stage(u) === 'scratch').map(u => u.name)
@@ -662,7 +687,7 @@ async function init() {
     const idle = () => {
         for (const [key, list] of scales) {
             const s = setting(key)!, [id, k] = key.split('.'), i = table.get(id)
-            const why = s.waits ? s.waits : s.unless && table.choice(id, s.unless.key) === s.unless.is ? s.unless.why : (i.of ?? id) === 'home' ? idleNow(table, id, k) : olderIdle(table, id, k)
+            const why = s.waits ? s.waits : s.in === 'game' && i.kind === 'general' ? 'Each kind has a number of its own for this, on its own page' : s.unless && table.choice(id, s.unless.key) === s.unless.is ? s.unless.why : (i.of ?? id) === 'home' ? idleNow(table, id, k) : olderIdle(table, id, k)
             for (const o of list) { o.off(!!why || i.from === 'scene' || 'with' in s && !!s.with && table.number(id, s.with) === 0 || s.in === 'game' && !inGame); o.root.title = why ?? '' }
         }
     }
