@@ -245,9 +245,9 @@ function weather(tp: Threepipe, material: Material | undefined, data: GrammarWea
     ;(material as any).registerMaterialExtensions?.([weatherExtension(tp, data)])
 }
 
-/** The registry's catalog materials, loaded through the viewer and scaled for it, by material id */
-async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undefined, data: GrammarRegistryData): Promise<Map<string, Material>> {
-    const entries = Object.entries(data.materials ?? {}).filter((e): e is [string, GrammarCatalogMaterialData] => isCatalogMaterial(e[1]))
+/** The registry's catalog materials that a model uses (`used`, ids), loaded through the viewer and scaled for it, by material id */
+async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undefined, data: GrammarRegistryData, used: ReadonlySet<string>): Promise<Map<string, Material>> {
+    const entries = Object.entries(data.materials ?? {}).filter((e): e is [string, GrammarCatalogMaterialData] => used.has(e[0]) && isCatalogMaterial(e[1]))
     if (!entries.length) return new Map()
     if (!viewer?.import) throw new Error('grammar: its catalog materials load through the viewer (ctx.viewer.import), and there is none')
     // a material that does not load (offline, a phone out of memory for its images): left out, the building stands in
@@ -304,7 +304,6 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const attrsOf = () => Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
     const show = resolveShow(params.show, data.final, attrsOf())
     if (show !== 'full') return buildSketch(tp, grammar, params, seed, root, name, withAttrs, show, attrsOf())
-    const [pieces, catalogMaterials] = await Promise.all([loadPieces(tp, viewer, data), loadCatalogMaterials(tp, viewer, data)])
     const interp = grammarInterpreter(grammar)
     if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
@@ -313,6 +312,10 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const width = lot.size[0], depth = lot.size[2]
     const model = interp.derive(lot, root)
     const stages = grammarStages(data)
+    // only what this model draws: a palette names dozens of materials (each five 2k images), a building uses a few
+    const used = new Set(model.terminals.flatMap(t => t.material ? [t.material.id] : []))
+    for (const {stage, options} of stages) for (const role of Object.keys(stage.materials)) used.add(roleMaterialId(options, role))
+    const [pieces, catalogMaterials] = await Promise.all([loadPieces(tp, viewer, data), loadCatalogMaterials(tp, viewer, data, used)])
     const {registry, material: plain} = grammarRegistry<Object3D, Material>(data, tp, new Map([...pieces].map(([id, p]) => [id, p.object])), catalogMaterials)
     // a plain material (a colour), weathered, shared by the builds as the catalog ones are: one per threepipe and
     // spec, kept on the GPU (a new one per build made the renderer set up its programs again: ~50 ms a rebuild)

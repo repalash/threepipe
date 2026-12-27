@@ -71,6 +71,31 @@ async function init() {
         o.traverse(c => { if ((c as any).isBatchedMesh && !(c as any).userData.at) (c as Mesh).geometry.dispose() })
     }
 
+    const open = (p: Piece) => p.group.section === 'People' || p.group.section === 'Nature' || p.item.w < 5.5
+    let garden: Object3D | null = null
+    /** the garden in the scene, the one before it gone */
+    async function place(lot: ReturnType<Stages['for']>) {
+        const {root} = await lot
+        if (root === garden) return
+        viewer.scene.addObject(root as any, {addToRoot: true})
+        garden?.removeFromParent()
+        garden?.traverse(c => { (c as Mesh).geometry?.dispose() })
+        garden = root
+    }
+    const swap = (o: Object3D) => { drop(shown); shown = o; viewer.scene.addObject(o as any, {addToRoot: true}) }
+    /** the camera, the light and the blur on what is shown; the camera stays where it is for the same piece */
+    let aimed = ''
+    const aim = (objects: Object3D[]) => {
+        box.makeEmpty()
+        for (const o of objects) box.expandByObject(o)
+        box.getSize(size)
+        box.getCenter(centre)
+        reach = Math.max(size.x, size.z, size.y) / 2
+        setLook(look, centre, reach)
+        if (aimed !== pieces[at].id) frame()
+        aimed = pieces[at].id
+    }
+
     async function show() {
         const p = pieces[at], me = ++turn, n = notes.of(p.id)
         where.value = p.id
@@ -81,26 +106,31 @@ async function init() {
         el('busy').classList.remove('off')
         history.replaceState(null, '', '?' + new URLSearchParams({...Object.fromEntries(q), piece: p.id}))
         try {
-            await p.item.load()
-            const garden = await stages.for(p.item.w, p.item.d, p.group.section === 'People' || p.group.section === 'Nature' || p.item.w < 5.5)
-            if (garden.fresh) { viewer.scene.addObject(garden.root as any, {addToRoot: true}); garden.old?.removeFromParent(); garden.old?.traverse(c => { (c as Mesh).geometry?.dispose() }) }
+            // while its materials come: the garden, and the building as a sketch in it
+            const ready = p.item.load(), lot = stages.for(p.item.w, p.item.d, open(p))
+            ready.catch(() => undefined)
+            if (p.item.quick && await Promise.race([ready.then(() => false, () => false), new Promise(r => setTimeout(() => r(true), 350))])) {
+                const [o] = await Promise.all([p.item.quick(), lot])
+                if (me !== turn) return
+                await place(lot)
+                if (!p.item.full.length) {
+                    swap(batched([o], () => undefined))
+                    aim([o])
+                    ;(window as any).__review.first ??= performance.now()
+                }
+            }
+            await ready
+            const garden = lot
             if (me !== turn) return
-            drop(shown)
+            await place(Promise.resolve(garden))
             // people and horses are drawn by their crowd: this one only (or none)
             if (p.item.place && !sketch) p.item.place(new Matrix4())
             for (const c of made.crowds as any[]) {
                 if (c.isMesh && !c.parent) { c.castShadow = c.receiveShadow = true; viewer.scene.addObject(c, {addToRoot: true}) }
                 c.flush?.()
             }
-            shown = batched(sketch ? p.item.sketch : p.item.full, m => { if (m.name !== 'Sketch') dress(m) })
-            viewer.scene.addObject(shown as any, {addToRoot: true})
-            box.makeEmpty()
-            for (const o of sketch || !p.item.full.length ? p.item.sketch : p.item.full) box.expandByObject(o)
-            box.getSize(size)
-            box.getCenter(centre)
-            reach = Math.max(size.x, size.z, size.y) / 2
-            setLook(look, centre, reach)
-            frame()
+            swap(batched(sketch ? p.item.sketch : p.item.full, m => { if (m.name !== 'Sketch') dress(m) }))
+            aim(sketch || !p.item.full.length ? p.item.sketch : p.item.full)
             el('busy').classList.add('off')
             seen = window.setTimeout(() => { if (me === turn && ledger.look(p.id)) facts() }, 2000)
             // the next one ready before it is asked for

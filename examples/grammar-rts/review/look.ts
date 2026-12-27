@@ -20,7 +20,7 @@ export async function makeViewer(canvas: HTMLCanvasElement, phone: boolean, fram
     if (matchMedia('(pointer: coarse)').matches) caps.maxTextureSize = Math.min(1024, caps.maxTextureSize)
     viewer.scene.setBackgroundColor('#abb9c5')
     viewer.addPluginSync(RuntimeGeneratorPlugin).trustedUrls.push(new URL('../../../generators/dist/', import.meta.url).href)
-    await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(e => console.warn('environment', e))
+    void viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(e => console.warn('environment', e))
     const ssao = viewer.getPlugin(SSAOPlugin)!, bloom = viewer.getPlugin(BloomPlugin)!, dof = viewer.getPlugin(DepthOfFieldPlugin)!, tonemap = viewer.getPlugin(TonemapPlugin)!
     viewer.getPlugin(ProgressivePlugin)!.maxFrameCount = frames
     tonemap.toneMapping = ACESFilmicToneMapping

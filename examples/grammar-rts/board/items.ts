@@ -33,6 +33,8 @@ export interface Item {
     place?: (at: Matrix4) => void
     /** makes it: fills in what is above (once; the board makes them all, the review page one at a time) */
     load: () => Promise<void>
+    /** a sketch of it at once, before its materials are there (the buildings) */
+    quick?: () => Promise<Object3D>
 }
 function item(name: string, w: number, d: number, h: number, make: (i: Item) => Promise<void> | void, place?: Item['place']): Item {
     let made: Promise<void> | undefined
@@ -103,10 +105,14 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
             : [[def.name, {}, AGES.map((_, a) => a).filter(a => a >= def.age)]]
         for (const [name, extra, ages] of rows) {
             const items: Item[] = []
-            const add = (label: string, params: Record<string, number>, seed: number) => items.push(item(label, w, d, 0, async i => {
-                const b = await build(grammar, {...base, ...extra, ...params}, seed)
-                Object.assign(i, {final: b.final, full: [b.full], sketch: [b.sketch]})
-            }))
+            const add = (label: string, params: Record<string, number>, seed: number) => {
+                const i = item(label, w, d, 0, async x => {
+                    const b = await build(grammar, {...base, ...extra, ...params}, seed)
+                    Object.assign(x, {final: b.final, full: [b.full], sketch: [b.sketch]})
+                })
+                i.quick = async() => (await viewer.import(GENERATORS + 'model-grammar-rts-' + grammar + '.js', {fileExtension: 'tpgen', params: {...base, ...extra, ...params, show: 'sketch'}, seed} as any)) as unknown as Object3D
+                items.push(i)
+            }
             if (type === 'farm') for (const [label, Growth] of [['Tilled', 0], ['Growing', 0.4], ['Ripening', 0.8], ['Ripe', 1]] as const) add(label, {Age: 1, Growth}, 5)
             else if (type === 'wall') {
                 // a run of three pieces and a corner, at each age

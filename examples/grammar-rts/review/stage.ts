@@ -13,7 +13,7 @@ const {sin, cos, PI, min, max, abs} = Math, tau = PI * 2
 
 export class Stages {
     private _maps?: Promise<Texture[]>
-    private _made: {key: string, root: Object3D} | null = null
+    private _made: {key: string, root: Promise<Object3D>} | null = null
     private _mats = new Map<string, PhysicalMaterial>()
 
     constructor(private _phone: boolean) {}
@@ -31,13 +31,13 @@ export class Stages {
     }
 
     /** the garden round a lot of w × d metres (its front at -z), or round something that stands in the grass (`open`); the same one while the lot's size is much the same */
-    async for(w: number, d: number, open: boolean): Promise<{root: Object3D, fresh: boolean, old: Object3D | null}> {
+    async for(w: number, d: number, open: boolean): Promise<{root: Object3D}> {
         // (lots in steps of two metres)
         const small = open, W = small ? 0.5 : Math.ceil(w / 2) * 2, D = small ? 0.5 : Math.ceil(d / 2) * 2, key = W + 'x' + D
-        if (this._made?.key === key) return {root: this._made.root, fresh: false, old: null}
-        const root = await this._build(W, D, small), old = this._made?.root ?? null
+        if (this._made?.key === key) return {root: await this._made.root}
+        const root = this._build(W, D, small)
         this._made = {key, root}
-        return {root, fresh: true, old}
+        return {root: await root}
     }
 
     private async _build(W: number, D: number, small: boolean) {
