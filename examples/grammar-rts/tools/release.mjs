@@ -55,6 +55,14 @@ for (let todo = listed(); todo.length;) {
     }
     todo = more
 }
+// (the libraries a page's import map names: inside the copy; on a local server a path too high up still finds them)
+for (const f of readdirSync(join(out, 'examples'), {recursive: true}).filter(x => x.endsWith('.html'))) {
+    const page = join(out, 'examples', f), map = /<script type="importmap">([^]*?)<\/script>/.exec(readFileSync(page, 'utf8'))?.[1]
+    for (const to of Object.values(map ? JSON.parse(map).imports : {})) {
+        const file = resolve(dirname(page), to)
+        if (to.startsWith('.') && (relative(out, file).startsWith('..') || !existsSync(file))) throw new Error(`${f}: its import map's ${to} is not in the copy`)
+    }
+}
 // short addresses: the game at the version's own, its asset browser at board/
 const to = (where, dir) => { mkdirSync(join(out, dir), {recursive: true}); writeFileSync(join(out, dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Gablecrown</title><script>location.replace(new URL(${JSON.stringify(where)}, location.href).href + location.search + location.hash)</script>\n`) }
 to('examples/grammar-rts/index.html', '.')
