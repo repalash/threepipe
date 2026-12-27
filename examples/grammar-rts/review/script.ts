@@ -25,7 +25,9 @@ async function init() {
 
     const pieces: Piece[] = made.groups.flatMap((group, n) => group.items.map((item, i) => ({group, item, id: slug(group.name) + '/' + slug(item.name), code: `${n + 1}${'abcdefghijkl'[i]}`})))
     const where = el<HTMLSelectElement>('where')
-    const optionText = (p: Piece) => `${p.group.name}: ${p.item.name}${notes.of(p.id).finished ? ' ✓' : ''}${notes.of(p.id).text ? ' ✎' : ''}`
+    // (his word on the page over the grammar's own)
+    const finished = (p: Piece) => notes.of(p.id).finished ?? p.item.final
+    const optionText = (p: Piece) => `${p.group.name}: ${p.item.name}${finished(p) ? ' ✓' : ''}${notes.of(p.id).text ? ' ✎' : ''}`
     const options = new Map<string, HTMLOptionElement>()
     for (const g of made.groups) {
         const og = document.createElement('optgroup')
@@ -57,10 +59,10 @@ async function init() {
     }
 
     const facts = () => {
-        const p = pieces[at], e = ledger.of(p.id), n = notes.of(p.id)
+        const p = pieces[at], e = ledger.of(p.id), done = finished(p)
         el('facts').textContent = `${p.code} · ${e.passes} ${e.passes === 1 ? 'pass' : 'passes'} · seen ${e.you}× by you, ${e.agents}× by agents`
-        el('finished').setAttribute('aria-pressed', String(!!n.finished))
-        el('finished').textContent = n.finished ? 'Finished ✓' : 'Finished?'
+        el('finished').setAttribute('aria-pressed', String(done))
+        el('finished').textContent = done ? 'Finished ✓' : 'Finished?'
         options.get(p.id)!.textContent = optionText(p)
     }
 
@@ -120,9 +122,10 @@ async function init() {
                 }
             }
             await ready
-            const garden = lot
+            await lot
             if (me !== turn) return
-            await place(Promise.resolve(garden))
+            await place(lot)
+            facts()
             // people and horses are drawn by their crowd: this one only (or none)
             if (p.item.place && !sketch) p.item.place(new Matrix4())
             for (const c of made.crowds as any[]) {
@@ -185,7 +188,7 @@ async function init() {
     where.onchange = () => { at = pieces.findIndex(p => p.id === where.value); go(0) }
     el('look').onclick = () => { look = !look; el('look').setAttribute('aria-pressed', String(look)); el('look').textContent = look ? 'New look' : 'Old look'; setLook(look, centre, reach) }
     el('sketch').onclick = () => { sketch = !sketch; el('sketch').setAttribute('aria-pressed', String(sketch)); void show() }
-    el('finished').onclick = () => { const p = pieces[at]; notes.set(p.id, {finished: !notes.of(p.id).finished}); facts() }
+    el('finished').onclick = () => { const p = pieces[at]; notes.set(p.id, {finished: !finished(p)}); facts() }
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set(pieces[at].id, {text: text.value})
     text.onblur = () => { facts(); void notes.flush() }

@@ -135,7 +135,7 @@ async function init() {
         const across = aspect < 1 ? Math.min(s.x, 26) : s.x
         if (across < s.x) target.x = b.max.x - across / 2
         const dist = Math.max(across / (2 * t * aspect) * 1.08, (s.z * 0.75 + s.y) / (2 * t) * 1.15, 18), yaw = 0.18
-        target.z -= dist * 0.06
+        target.z -= dist * (pitch > 0.8 ? -0.03 : 0.06)
         map.flyTo({x: target.x, z: target.z, dist, yaw, pitch}, first)
         first = false
     }
