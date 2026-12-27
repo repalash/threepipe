@@ -71,8 +71,9 @@ day shots (long shadows, warm), not the midday 50-60°.
 - **Land beyond the map** (terrain.ts `skirt`, in the game too): rings of ground from the map's edge out to 560 m,
   the edge's height easing into low rolling country and far hills; a river leaving the map runs on out. Before, the map
   ended in a flat sea that a low view showed.
-- **Woods beyond the map** (`woodsBeyond` → nature.ts `addBeyond`, in the game too): 2400 tries on high quality, 900
-  otherwise, kept where a slow noise makes woodland, out to 320 m.
+- **Woods beyond the map** (`woodsBeyond` → nature.ts `addBeyond`, in the game too): 1400 tries, high quality on a
+  computer only, kept where a slow noise makes woodland, out to 320 m; oaks and pines in 512 m chunks, no shadows cast
+  (276-340 draw calls in the game; ~+2.5 M triangles: tree cards for the far woods are the fix).
 - **Banks**: narrower and darker (sand weight 1.3 / 0.35 within 1.6 / 3 tiles of water, was 2.5 / 0.9; colour
   `#a99b7c`, was `#cdb88f`): a muddy margin, not a beach.
 - **Water**: shallow (0.15, 0.20, 0.15), deep (0.026, 0.06, 0.066) (was a turquoise pool), environment ×2 (was ×3);
@@ -94,6 +95,14 @@ day shots (long shadows, warm), not the midday 50-60°.
   play (TemporalAAPlugin is the in-game way to the same clean edges and occlusion: not measured yet); the light,
   palette, grade, haze and the land beyond cost nothing per frame but the woods' triangles and draws (measured below
   in DESIGN.md); stronger SSAO showed speckle flicker without accumulation (pass 9), so the game keeps its SSAO.
+
+## For Palash to decide
+- **Flags on every house and every wall pier/post.** They read as a toy (a 5 m pole and a 1.3 × 0.8 m flag in every
+  yard; a banner on each pier). The key art suggests the owner's colour on shutters, doors and people (already dyed),
+  banners on gates, towers and the hall only. The grammar tests hold "a banner of the owner's colour at every age"
+  (grammars-civic, grammars-works), so they stay until you decide.
+- **The woods' triangles** (~+2.5 M over the budget) until tree cards exist; or fewer.
+- **The lower pitch curve** for the game's camera (a gameplay change: more of the horizon, less of the map at once).
 
 ## Short of the bar (next, in order)
 1. Ground: the lawns are still one even green with evenly sprinkled tufts; needs macro patches (dry, lush, worn),
