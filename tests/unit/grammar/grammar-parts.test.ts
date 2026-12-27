@@ -1,7 +1,7 @@
 /** The parts of a grammar's building (lib/grammar/parts.ts): names, the tree's sums, one part built on its own. */
 import {beforeAll, describe, expect, test} from 'vitest'
 import {grammarModule} from '../../../generators/src/model-grammar.js'
-import {ruleName} from '../../../generators/src/lib/grammar/index.js'
+import {explainRules, plainName, ruleName, ruleTexts} from '../../../generators/src/lib/grammar/index.js'
 // @ts-expect-error a script without types
 import {grammarNames, readGrammar} from '../../../generators/build-grammars.mjs'
 
@@ -48,5 +48,33 @@ describe('parts', () => {
         expect(info.parts).toHaveLength(0)
         expect(info.mesh).toBeTruthy()
         expect(info.material).toBeTruthy()
+    })
+    test('the rules of a part: those that ran, by the variant they took, with their text', async() => {
+        const {rules} = (await build('rts-house', {part: '/long-wall'})).extras.part, of = (n: string) => rules.find((r: any) => r.name === n)
+        expect(of('Tiers').says).toEqual(['Split bottom to top: 16 cm Beam, the rest Tier low, 16 cm Beam'])
+        expect(of('Tiers').choices).toBe(2)
+        expect(of('Tiers').text).toMatch(/^CTiers.*-->[^]*\n\s+\| else:/)
+        expect(rules.some((r: any) => r.name === 'Roof base')).toBe(false)
+        // another age takes another cover
+        const cover = async(Age: number) => (await build('rts-smithy', {Age, part: '/ground'})).extras.part.rules.at(-1).says[0]
+        expect(await cover(1)).toContain('in earth')
+        expect(await cover(3)).toContain('in paving')
+    })
+    test('every part of every building says how it is made', async() => {
+        for (const name of grammarNames().filter((n: string) => n.startsWith('rts-'))) for (const p of (await build(name, {part: '/'})).extras.part.parts) {
+            const {rules} = (await build(name, {part: p.path})).extras.part
+            expect(rules.length, name + p.path).toBeGreaterThan(0)
+            for (const r of rules) { expect(r.says.length, name + p.path + ' ' + r.rule).toBeGreaterThan(0); expect(r.says.join(), r.rule).not.toMatch(/undefined|NaN/) }
+        }
+    }, 60_000)
+    test('rules in words', () => {
+        const text = 'const W = 0.2\nA --> Split(X) { W: Post | ~1: NIL | 1.5: Door }\nB(t) --> when(t > 1): Roof(Gable, 30) { Slope: Tiles | GableEnd: C }\n     | else: Mat("Oak") I("Beam")\n// a note\nD --> 60% A | 40% B(1)\n'
+        expect([...ruleTexts(text).keys()]).toEqual(['A', 'B', 'D'])
+        const say = (rule: string, branch: number) => explainRules(text, [{rule, branch}])[0].says
+        expect(say('A', 0)).toEqual(['Split side to side: 20 cm Post, a gap, 1.5 m Door'])
+        expect(say('B', 1)).toEqual(['Draw beam in oak'])
+        expect(say('B', -1)).toEqual(['If t > 1: put a gable roof on it, slope: Tiles, gable end: C', 'Otherwise: draw beam in oak'])
+        expect(say('D', -1)).toEqual(['60% of the time: make A', '40% of the time: make B'])
+        expect(plainName('CChimneyBody_2')).toBe('Chimney body')
     })
 })

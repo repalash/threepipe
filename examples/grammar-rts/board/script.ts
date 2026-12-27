@@ -1,5 +1,5 @@
 import {
-    _testFinish, _testStart, ACESFilmicToneMapping, Box3, Color, DirectionalLight2, GBufferPlugin, GLTFMeshOptDecodePlugin, HemisphereLight2, type IMaterial, Matrix4, Mesh, Object3D, PCFSoftShadowMap, PhysicalMaterial,
+    _testFinish, _testStart, ACESFilmicToneMapping, Box3, Color, DirectionalLight2, GBufferPlugin, GLTFMeshOptDecodePlugin, HemisphereLight2, type IMaterial, type Material, Matrix4, Mesh, Object3D, PCFSoftShadowMap, PhysicalMaterial,
     PlaneGeometry, ProgressivePlugin, RuntimeGeneratorPlugin, SSAAPlugin, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
 import {BloomPlugin} from '@threepipe/webgi-plugins'
@@ -7,6 +7,7 @@ import {curve} from '../looklab/picture.js'
 import {dressMaterial, KIND, STRENGTH, SUN} from '../looklab/style.js'
 import {dress} from './dress.js'
 import {Ledger, slug} from './ledger.js'
+import {lighten, release} from './lighten.js'
 import {MapControls} from './map-controls.js'
 import {Store} from './store.js'
 import {calm, Crew, Rise, type Site, Work} from './show.js'
@@ -28,9 +29,8 @@ async function init() {
         plugins: [GLTFMeshOptDecodePlugin, GBufferPlugin, SSAOPlugin, ProgressivePlugin, SSAAPlugin, BloomPlugin],
     })
     viewer.renderManager.stableNoise = true
-    // a phone: images over 1024 px scaled down on upload (a board of 2k maps ran phones out of memory: script.ts)
-    const texCap = Number(q.get('textures')) || (matchMedia('(pointer: coarse)').matches ? 1024 : 0), caps = viewer.renderManager.webglRenderer.capabilities
-    if (texCap) caps.maxTextureSize = Math.min(texCap, caps.maxTextureSize)
+    // a phone or a tablet: small images (a board of 2k maps ran phones out of memory: lighten.ts)
+    const texCap = Number(q.get('textures')) || (matchMedia('(pointer: coarse)').matches ? 512 : 0)
     viewer.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
     viewer.scene.setBackgroundColor('#bfdcf6')
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
@@ -58,7 +58,8 @@ async function init() {
     viewer.scene.addObject(sky, {addToRoot: true})
 
     const store = new Store(), ledger = await new Ledger(store).load()
-    const made = await makeItems(viewer, culture, () => { /* shown as it is built, below */ }, true)
+    const made = await makeItems(viewer, culture, () => { /* shown as it is built, below */ }, true, !!texCap)
+    const ink = (m: Material) => { if (m.name === 'Sketch') return; if (texCap) lighten(m, texCap); dress(m) }
 
     // ── laid out: a section a band, its groups in rows of up to about 95 m, from the front (-z) back; +x is left
     interface Placed {item: Item, group: Group, at: Matrix4, section: string, id: string, code: string, x: number, z: number, h: number, tag: HTMLElement}
@@ -153,7 +154,7 @@ async function init() {
         rises.push({rise: r, from: performance.now(), ms, end: () => { if (!down) r.done(); end?.() }})
     }
     const add = (o: Object3D) => { viewer.scene.addObject(o as any, {addToRoot: true}); return o }
-    const drop = (o: Object3D | undefined) => { o?.removeFromParent(); o?.traverse(c => { if ((c as any).isBatchedMesh && !c.userData.at) (c as Mesh).geometry.dispose() }) }
+    const drop = release
     /** people and horses in their places, the builders in theirs */
     const crowd = (now: number) => {
         for (const c of made.crowds as any[]) if (c.isMesh && !c.parent) { c.castShadow = c.receiveShadow = true; people.add(c) }
@@ -185,7 +186,7 @@ async function init() {
         ssao.enabled = bloom.enabled = false
         // what stands is drawn together, a dozen pieces at a time (each on its own is a dozen draws)
         const up: Placed[] = [], gather = () => {
-            const some = up.splice(0), o = add(batched(some.flatMap(p => p.item.full), m => { if (m.name !== 'Sketch') dress(m) }))
+            const some = up.splice(0), o = add(batched(some.flatMap(p => p.item.full), ink))
             for (const p of some) { drop(standing.get(p)); standing.set(p, o) }
         }
         // from the section in view outward
@@ -219,7 +220,7 @@ async function init() {
                 if (item.full.length) p.h = box.setFromObject(item.full[0]).max.y - p.at.elements[13]
                 const old = standing.get(p)
                 if (item.place) { here.push(p); drop(old) } else {
-                    const o = add(batched(item.full, m => { if (m.name !== 'Sketch') dress(m) }))
+                    const o = add(batched(item.full, ink))
                     standing.set(p, o)
                     rise(o, 850, false, () => { up.push(p!); if (up.length >= 12) gather() })
                     if (lively) rise(old!, 850, true, () => drop(old)) ; else drop(old)
@@ -243,15 +244,15 @@ async function init() {
         info.style.setProperty('--done', '0%')
     }
 
-    let layers = {} as Record<'final' | 'open' | 'sketch' | 'people', Object3D>, done: Placed[] = [], open: Placed[] = []
+    let layers = {} as Record<'final' | 'open' | 'people', Object3D> & {/** made when first shown */ sketch: Object3D | null}, done: Placed[] = [], open: Placed[] = []
     /** all of it as a few batches, by what is shown when: the finished, the unfinished as made, the unfinished as sketches */
     const settle = () => {
         done = placed.filter(p => p.item.final)
         open = placed.filter(p => !p.item.final)
         const single = new Set(standing.values())
         layers = {
-            final: add(batched(done.flatMap(p => p.item.full), dress)), open: add(batched(open.flatMap(p => p.item.full), m => { if (m.name !== 'Sketch') dress(m) })),
-            sketch: add(batched(open.flatMap(p => p.item.sketch), () => { /* paper and ink */ })), people,
+            final: add(batched(done.flatMap(p => p.item.full), ink)), open: add(batched(open.flatMap(p => p.item.full), ink)),
+            sketch: null, people,
         }
         for (const o of single) drop(o)
         standing.clear()
@@ -264,7 +265,8 @@ async function init() {
     const setShow = (s: Show) => {
         show = s
         layers.open.visible = layers.people.visible = s === 'full'
-        layers.sketch.visible = s !== 'full'
+        if (s !== 'full') layers.sketch ??= add(batched(open.flatMap(p => p.item.sketch), () => { /* paper and ink */ }))
+        if (layers.sketch) layers.sketch.visible = s !== 'full'
         for (const p of placed) {
             const full = s === 'full' || p.item.final
             p.tag.className = 'item' + (full ? '' : ' sketch')
@@ -346,7 +348,7 @@ async function init() {
     setShow(q.get('show') === 'auto' ? 'auto' : 'full')
     let draws = 0
     const count = (o: Object3D) => { if ((o as any).isMesh) draws++ }
-    for (const l of Object.values(layers)) l.traverse(count)
+    for (const l of Object.values(layers)) l?.traverse(count)
     ;(window as any).__board = {viewer, fit: (s: string) => fit(sections.get(s) ?? all), setShow, next, map, ledger, ids: placed.map(p => p.id), kinds: made.groups.map(g => [slug(g.name), g.section, g.items.map(i => slug(i.name))]), pieces: placed.length, final: done.length, draws, groups: heads.length,
         get progress() { return {frame: viewer.renderManager.frameCount} }}
 }

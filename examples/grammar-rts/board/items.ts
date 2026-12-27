@@ -12,6 +12,7 @@ import {modelParts} from '../view/instances.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {HORSE} from '../view/units.js'
 import {dress} from './dress.js'
+import {kitRules} from './kit-rules.js'
 import {type Apart, byMaterial, materialWords} from './parts.js'
 import {cottage, GARDEN, gardenPiece, LOT} from './garden.js'
 
@@ -45,7 +46,13 @@ export interface Item {
 function item(name: string, w: number, d: number, h: number, make: (i: Item) => Promise<void> | void, quick: Item['quick'], place?: Item['place']): Item {
     let made: Promise<void> | undefined
     const i: Item = {name, w, d, h, final: false, full: [], sketch: [], place, quick, load: () => made ??= Promise.resolve(make(i)).catch(e => { made = undefined; throw e }),
-        apart: async() => { await i.load(); return byMaterial(i.full, name, materialWords) }}
+        apart: async() => {
+            await i.load()
+            const a = byMaterial(i.full, name, materialWords), note = 'No grammar rules here: it is a model, or drawn by code.'
+            Object.assign(a.info, {note})
+            for (const p of a.info.parts) p.note = note
+            return a
+        }}
     return i
 }
 export interface Group {section: string, name: string, items: Item[]}
@@ -58,7 +65,7 @@ const SECTIONS: [string, BuildingType[]][] = [
     ['Army', ['barracks', 'range', 'workshop']], ['Defence', ['tower', 'wall', 'gate']],
 ]
 
-export async function makeItems(viewer: ThreeViewer, culture: number, progress: (s: string) => void, lazy = false): Promise<Made> {
+export async function makeItems(viewer: ThreeViewer, culture: number, progress: (s: string) => void, lazy = false, light = false): Promise<Made> {
     const lib = await import(/* @vite-ignore */ GENERATORS + 'lib/grammar/index.js')
     const paper = (o: Object3D): Object3D => lib.sketchObject(T, o)
     const solid = (parts: [BufferGeometry, number, number, number][]) => {
@@ -174,12 +181,17 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
 
     // ── the architecture kit's families (ChatGPT's, on our grammar engine)
     const kitItems: Item[] = [], kitHouses: Item[] = []
-    const kitOf = (into: Item[], label: string, params: Record<string, string | number>, w: number, d: number, h: number) => into.push(item(label, w, d, h, async i => {
-        const family = params.family, kit = await import(/* @vite-ignore */ KIT + 'building.js')
-        const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: false, buildings: [{params: {lod: 3, era: 1500, owner: '#3f6fd8', ...params}, seed: 7, matrix: new Matrix4()}]})
-        const box = new T.Box3().setFromObject(object), s = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3())
-        Object.assign(i, {h: s.y, final: family === 'house' && !params.Age, full: [object], sketch: [solid([[new BoxGeometry(s.x * 0.9, s.y, s.z * 0.9), c.x, s.y / 2, c.z]])]})
-    }, () => solid([[new BoxGeometry((w - 1) * 0.9, h, (d - 1) * 0.9), 0, h / 2, 0]])))
+    const kitOf = (into: Item[], label: string, params: Record<string, string | number>, w: number, d: number, h: number) => {
+        const made_ = item(label, w, d, h, async i => {
+            const family = params.family, kit = await import(/* @vite-ignore */ KIT + 'building.js')
+            const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: light, buildings: [{params: {lod: 3, era: 1500, owner: '#3f6fd8', ...params}, seed: 7, matrix: new Matrix4()}]})
+            const box = new T.Box3().setFromObject(object), s = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3())
+            Object.assign(i, {h: s.y, final: family === 'house' && !params.Age, full: [object], sketch: [solid([[new BoxGeometry(s.x * 0.9, s.y, s.z * 0.9), c.x, s.y / 2, c.z]])]})
+        }, () => solid([[new BoxGeometry((w - 1) * 0.9, h, (d - 1) * 0.9), 0, h / 2, 0]]))
+        const apart = made_.apart
+        made_.apart = async path => { const a = await apart(path); await kitRules(a, KIT + 'building.js', String(params.family)).catch(e => console.warn('kit rules:', e)); return a }
+        into.push(made_)
+    }
     for (const [a, age] of AGES.entries()) kitOf(kitHouses, age.short, {family: 'house', Age: a, ...a > 1 ? {floors: 2} : {}}, 10.6, 9.7, a > 1 ? 11.3 : 8.6)
     // (their sizes measured: the board is laid out before they are made)
     for (const [f, w, d, h] of [['hall', 22.9, 14.7, 22.3], ['barracks', 18.9, 10.5, 8.1], ['stable', 14.9, 9.4, 6.4], ['workshop', 11.3, 8.8, 6.8], ['smithy', 10.9, 8.1, 8.8], ['market', 14.7, 9.7, 6.5], ['granary', 10.2, 10, 9.7],

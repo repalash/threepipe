@@ -49,6 +49,8 @@ export interface Trace {
     rule: string
     scope: Scope
     up: Trace | null
+    /** which of the rule's variants it took (-1: none) */
+    branch?: number
 }
 
 /** A first-in first-out queue (Rust's `VecDeque` as the interpreter uses it): O(1) push and pop. */

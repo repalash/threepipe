@@ -9,6 +9,9 @@
 import type {ShapeModel, Terminal} from './model.js'
 import type {Trace} from './work.js'
 
+/** A rule and which of its variants was taken */
+export interface RuleUse {rule: string, branch: number}
+
 export interface GrammarPart {
     /** its place in the tree: `/` the whole, `/roof/gable` */
     path: string
@@ -20,6 +23,8 @@ export interface GrammarPart {
     /** of each of the others alike */
     others: number[][]
     parts: GrammarPart[]
+    /** the rules that make it, from its own down to those of its parts (theirs are with them) */
+    rules: RuleUse[]
     /** a part that is one shape: its mesh id and material id */
     mesh?: string
     material?: string
@@ -39,6 +44,12 @@ const WORDS: Record<string, string> = {
     'Drill r': 'Practice yard', 'Gate way': 'Gateway', 'Opening': 'Open front', 'Ridge line': 'Ridge and chimney', 'Front feature': 'Yard piece', 'Win frame': 'Window frame', 'Glass': 'Window glass',
 }
 
+/** A rule's name as words, all of it: `CChimneyBody_2` → `Chimney body` */
+export function plainName(rule: string): string {
+    const s = rule.replace(/_\d+$/, '').replace(/^C(?=[A-Z])/, '').replace(/^Win(?=[A-Z])/, 'Window').replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    return s[0].toUpperCase() + s.slice(1).toLowerCase()
+}
+
 /** A rule's name for people: `CChimneyBody_2` → `Chimney` */
 export function ruleName(rule: string): string {
     let s = rule.replace(/_\d+$/, '').replace(/^C(?=[A-Z])/, '')
@@ -55,34 +66,37 @@ function volume(t: Terminal): number {
     return a * b * c
 }
 
+const once = (uses: RuleUse[]) => [...new Map(uses.map(u => [u.rule + ' ' + u.branch, u])).values()]
+
 /** The tree of a model's parts, from where each terminal came (`traces`, in the terminals' order) */
 export function modelParts(model: ShapeModel, traces: readonly Trace[], name = 'Building'): GrammarPart {
-    interface Node {rule: string, kids: Map<Trace, Node>, own: number[]}
+    interface Node {rule: string, use: RuleUse, kids: Map<Trace, Node>, own: number[]}
     const nodes = new Map<Trace, Node>()
     let top: Node | undefined
     const nodeOf = (t: Trace): Node => {
         let n = nodes.get(t)
         if (n) return n
-        nodes.set(t, n = {rule: t.rule, kids: new Map(), own: []})
+        nodes.set(t, n = {rule: t.rule, use: {rule: t.rule, branch: t.branch ?? 0}, kids: new Map(), own: []})
         if (t.up) nodeOf(t.up).kids.set(t, n)
         else top = n
         return n
     }
     traces.forEach((t, i) => nodeOf(t).own.push(i))
 
-    const leaf = (i: number, called: string): GrammarPart => {
+    const leaf = (i: number, called: string, rule: RuleUse): GrammarPart => {
         const t = model.terminals[i]
-        return {path: '', name: called, count: 1, terminals: [i], others: [], parts: [], mesh: t.mesh_id, ...t.material ? {material: t.material.id} : {}}
+        return {path: '', name: called, count: 1, terminals: [i], others: [], parts: [], rules: [rule], mesh: t.mesh_id, ...t.material ? {material: t.material.id} : {}}
     }
     const all = (p: GrammarPart): number[] => p.terminals
     /** a node as the parts it gives to what it is in: itself, or (dividing space only) its own */
-    const partsOf = (n: Node): GrammarPart[] => {
-        const label = ruleName(n.rule), inner = [...n.own.map(i => leaf(i, LAYOUT.test(label) ? ruleName(model.terminals[i].mesh_id) : label)), ...[...n.kids.values()].flatMap(partsOf)]
-        if (LAYOUT.test(label) || !inner.length) return inner
-        if (inner.length === 1) return [{...inner[0], name: label}]
+    interface Made {parts: GrammarPart[], /** the rules that only divided space on the way to them */ via: RuleUse[]}
+    const partsOf = (n: Node): Made => {
+        const label = ruleName(n.rule), made = [...n.kids.values()].map(partsOf), inner = [...n.own.map(i => leaf(i, LAYOUT.test(label) ? ruleName(model.terminals[i].mesh_id) : label, n.use)), ...made.flatMap(m => m.parts)], via = once([n.use, ...made.flatMap(m => m.via)])
+        if (LAYOUT.test(label) || !inner.length) return {parts: inner, via}
+        if (inner.length === 1) return {parts: [{...inner[0], name: label, rules: once([...via, ...inner[0].rules])}], via: []}
         // (a rule that goes on in one of its own name: one thing)
-        const flat = inner.flatMap(p => p.name === label && p.parts.length ? p.parts : [p])
-        return [{path: '', name: label, count: 1, terminals: flat.flatMap(all), others: [], parts: flat}]
+        const same = (p: GrammarPart) => p.name === label && p.parts.length > 0, flat = inner.flatMap(p => same(p) ? p.parts : [p])
+        return {parts: [{path: '', name: label, count: 1, terminals: flat.flatMap(all), others: [], parts: flat, rules: once([...via, ...inner.filter(same).flatMap(p => p.rules)])}], via: []}
     }
 
     /** the same things together, the largest for all; a name used for different things numbered */
@@ -103,10 +117,10 @@ export function modelParts(model: ShapeModel, traces: readonly Trace[], name = '
             return {...p, name: called, path: at, count: g.length, others: others.map(o => o.terminals), parts: sorted(p.parts, at)}
         })
     }
-    const parts = top ? partsOf(top) : []
+    const {parts, via} = top ? partsOf(top) : {parts: [], via: []}
     // (a whole that is one named thing is that thing)
-    const inner = parts.length === 1 && parts[0].parts.length ? parts[0].parts : parts
-    return {path: '/', name, count: 1, terminals: model.terminals.map((_, i) => i), others: [], parts: sorted(inner, '/')}
+    const one = parts.length === 1 && parts[0].parts.length > 0, inner = one ? parts[0].parts : parts
+    return {path: '/', name, count: 1, terminals: model.terminals.map((_, i) => i), others: [], parts: sorted(inner, '/'), rules: one ? once([...via, ...parts[0].rules]) : via}
 }
 
 /** The part at a path (undefined: none there) */

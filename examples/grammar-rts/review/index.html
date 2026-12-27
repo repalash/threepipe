@@ -43,6 +43,19 @@
         #parts .apart { background: #fff; border-color: #3b4488; color: #3b4488; }
         #parts .apart[aria-pressed=true] { background: #3b4488; color: #fff; }
         #parts i { width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+        #rules { font-size: 14px; border: 1px solid #dfe2f0; border-radius: 11px; padding: 0 12px; }
+        #rules[hidden] { display: none; }
+        #panel { grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; }
+        #panel > * { min-width: 0; }
+        #rules summary { cursor: pointer; }
+        #rules > summary { font-weight: 600; min-height: 40px; line-height: 40px; }
+        #rules p { margin: 0 0 10px; color: #5b6080; }
+        #rules ol { list-style: none; margin: 0; padding: 0 0 6px; }
+        #rules li { border-top: 1px solid #eceef7; padding: 8px 0; line-height: 1.4; }
+        #rules > button { width: 100%; margin-bottom: 10px; min-height: 40px; font-size: 14px; }
+        #rules li b { display: block; }
+        #rules li summary { color: #3b4488; font-size: 13px; padding: 5px 0; }
+        #rules pre { margin: 4px 0; padding: 8px 10px; border-radius: 8px; background: #f3f4fb; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
         #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
         #labels button { position: absolute; left: 0; top: 0; min-height: 34px; padding: 0 11px; font-size: 13px; border: 0; border-radius: 9px; background: rgba(35, 38, 58, .85); color: #fff; pointer-events: auto; white-space: nowrap; }
         #tip { position: absolute; left: 0; top: 0; z-index: 3; padding: 5px 10px; border-radius: 8px; background: rgba(35, 38, 58, .88); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; white-space: nowrap; }
@@ -59,6 +72,7 @@
         #menu { position: fixed; inset: auto 14px calc(76px + env(safe-area-inset-bottom)) auto; z-index: 5; display: grid; gap: 6px; padding: 8px; border-radius: 14px; background: #fff; box-shadow: 0 6px 30px rgba(30, 34, 70, .32); width: 230px; }
         #menu[hidden] { display: none; }
         /* an iPad on its side, a computer: the panel at the right */
+        @media (max-width: 600px) { #labels button { min-height: 24px; padding: 0 7px; font-size: 11px; border-radius: 7px; background: rgba(35, 38, 58, .72); } }
         @media (min-width: 900px) and (orientation: landscape) {
             body { flex-direction: row; }
             #panel { width: 380px; max-height: none; align-content: start; padding: 18px; gap: 13px; box-shadow: -2px 0 14px rgba(30, 34, 70, .13); }
@@ -76,6 +90,7 @@
     <div id="crumbs" hidden></div>
     <div id="facts"></div>
     <div id="parts" hidden></div>
+    <details id="rules" hidden></details>
     <div class="bar"><button id="look" aria-pressed="true">New look</button><button id="sketch" aria-pressed="false">Sketch</button><button id="finished" aria-pressed="false">Finished</button></div>
     <textarea id="text" aria-label="Notes" placeholder="Notes: what should change?"></textarea>
     <div id="files"></div>

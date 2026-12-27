@@ -9,7 +9,7 @@ import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D}
 import {
     buildObject, type GenPieceCache, genPiecePlacement, type GenPieceSpec, type GrammarCatalogMaterialData, grammarInterpreter,
     grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, isImageUrl, parseGrammarRegistry, parseGrammarText,
-    blockObject, type GrammarPart, GRAMMAR_SHOWS, modelParts, partAt, type GrammarWeatherData, type PieceSpec, piecePlacements, resolveShow, scopeFromFootprint, scopeNew, ShapeRegistry,
+    blockObject, drawnAs, explainRules, type GrammarPart, GRAMMAR_SHOWS, modelParts, partAt, type GrammarWeatherData, type PieceSpec, piecePlacements, resolveShow, scopeFromFootprint, scopeNew, ShapeRegistry,
     sketchObject, sketchTerminals, weatherExtension,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
@@ -282,6 +282,12 @@ export function grammarStages(data: GrammarRegistryData): {stage: GrammarStage, 
     })
 }
 
+/** A part's rules in words and as the grammar has them (explain.ts), in place of their names */
+function withRules<T extends {extras: Record<string, any>}>(made: T, text: string, data: GrammarRegistryData): T {
+    if (made.extras.part) made.extras.part.rules = explainRules(text, made.extras.part.rules, drawnAs(data.pieces))
+    return made
+}
+
 /** A part for the extras: itself and what it is made of, a level down (each with its own number of parts) */
 function partInfo(p: GrammarPart, of: number) {
     const one = (x: GrammarPart) => ({path: x.path, name: x.name, count: x.count, inner: x.parts.length, ...x.mesh ? {mesh: x.mesh, material: x.material} : {}})
@@ -397,7 +403,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     // a rectangle is centred; a polygon stands where its points are
     if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
     const attrs = attrsOf()
-    return {object, extras: {grammar: name, show, attrs, ...part ? {part: partInfo(part, whole.terminals.length)} : {}, root, terminals: model.terminals.length, ...built !== model ? {dropped: model.terminals.length - built.terminals.length} : {}, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
+    return {object, extras: {grammar: name, show, attrs, ...part ? {part: {...partInfo(part, whole.terminals.length), rules: part.rules}} : {}, root, terminals: model.terminals.length, ...built !== model ? {dropped: model.terminals.length - built.terminals.length} : {}, ...footprint ? {lot: {width, depth, points: footprint.length}} : {}, pieces: Object.fromEntries(Object.entries(data.pieces ?? {}).map(([id, p]) => [id, isGenPiece(p) ? `gen:${p.gen}` : (p as PieceSpec).key ?? (p as PieceSpec).url])),
         materials: Object.fromEntries(Object.entries(data.materials ?? {}).flatMap(([id, m]) => isCatalogMaterial(m) ? [[id, m.catalog]] : []))}}
 }
 
@@ -427,8 +433,8 @@ export function grammarModule(text: string, registryJson: string | object, info:
     }
     return {
         generator,
-        generate: ({params, seed, viewer, provided}: GenerateContext) =>
-            build(provided.threepipe as Threepipe, viewer, grammar, registryJson, params, seed, root, info.name, true),
+        generate: async({params, seed, viewer, provided}: GenerateContext) =>
+            withRules(await build(provided.threepipe as Threepipe, viewer, grammar, registryJson, params, seed, root, info.name, true), text, data),
     }
 }
 
@@ -454,10 +460,11 @@ export const generator: GeneratorInfo = {
 /** The last text parsed (a change of another parameter builds again without parsing) */
 let parsed: {text: string, grammar: GrammarText} | undefined
 
-export function generate({params, seed, viewer, provided}: GenerateContext) {
+export async function generate({params, seed, viewer, provided}: GenerateContext) {
     const text: string = params.grammar
     const grammar = parsed?.text === text ? parsed.grammar : parseGrammarText(text)
     parsed = {text, grammar}
     // the grammar's own attrs take their declared values (the generic module has no parameters for them)
-    return build(provided.threepipe as Threepipe, viewer, grammar, params.registry, params, seed, params.root, 'model-grammar', false)
+    const made = await build(provided.threepipe as Threepipe, viewer, grammar, params.registry, params, seed, params.root, 'model-grammar', false)
+    return params.part ? withRules(made, text, parseGrammarRegistry(params.registry)) : made
 }

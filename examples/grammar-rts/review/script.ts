@@ -2,6 +2,7 @@ import {_testFinish, _testStart, Box3, BoxGeometry, type Material, Matrix4, Mesh
 import {batched, type Group, type Item, makeItems} from '../board/items.js'
 import {dress, lookColour} from '../board/dress.js'
 import {Ledger, slug} from '../board/ledger.js'
+import {release} from '../board/lighten.js'
 import {type Apart, colourOf, materialWords, type PartInfo, SHAPES, split, type Split, swatch} from '../board/parts.js'
 import {calm, Crew, Rise, type Site, Work} from '../board/show.js'
 import {Store} from '../board/store.js'
@@ -79,18 +80,41 @@ async function init() {
     const centre = new Vector3(), box = new Box3(), size = new Vector3(), cam = viewer.scene.mainCamera
     cam.autoNearFar = false
     cam.fov = 20
-    let reach = 5, corners: Box3[] = []
+    let reach = 5, moved = false
+
+    /** how far back from the target, that way, for all the boxes to be in sight with a little garden round them */
+    const distance = (boxes: Box3[], target: Vector3, back: Vector3) => {
+        const c = viewer.canvas, aspect = Math.max(0.3, c.clientWidth / Math.max(1, c.clientHeight)), t = Math.tan(10 * Math.PI / 180)
+        const right = new Vector3(0, 1, 0).cross(back).normalize(), up = back.clone().cross(right), v = new Vector3()
+        let d = 0
+        for (const b of boxes) for (let k = 0; k < 8; k++) {
+            v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).sub(target)
+            d = Math.max(d, v.dot(back) + Math.max((Math.abs(v.dot(right)) + 0.15) / (t * aspect), (Math.abs(v.dot(up)) + 0.15) / t) * 1.14)
+        }
+        return d
+    }
+    // the view before a piece was taken apart, and the way to another view
+    interface View {position: Vector3, target: Vector3}
+    let home: View | null = null, flight: {from: View, to: View, since: number} | null = null
+    const view = (): View => ({position: cam.position.clone(), target: cam.target.clone()})
+    const flyTo = (to: View) => { flight = {from: view(), to, since: calm() ? -Infinity : performance.now()}; viewer.setDirty() }
+    const flying = () => {
+        if (!flight) return
+        const t = Math.min(1, (performance.now() - flight.since) / 650), k = t * t * (3 - 2 * t), {from, to} = flight
+        const a = from.position.clone().sub(from.target), b = to.position.clone().sub(to.target), d = a.length() + (b.length() - a.length()) * k
+        cam.target.lerpVectors(from.target, to.target, k)
+        // (round the target, not through it)
+        if (t < 1) cam.position.copy(a.normalize().lerp(b.normalize(), k).normalize().multiplyScalar(d).add(cam.target))
+        else { cam.position.copy(to.position); flight = null }
+        cam.setDirty()
+        viewer.setDirty()
+    }
 
     const frame = () => {
         if (box.isEmpty()) return
-        const c = viewer.canvas, aspect = Math.max(0.3, c.clientWidth / Math.max(1, c.clientHeight)), t = Math.tan(10 * Math.PI / 180), p = 34 * Math.PI / 180, yaw = 0.6
-        // all its corners in sight, a little garden round them
-        const back = new Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)), right = new Vector3(0, 1, 0).cross(back).normalize(), up = back.clone().cross(right), v = new Vector3()
-        let d = 0
-        for (const b of corners.length ? corners : [box]) for (let k = 0; k < 8; k++) {
-            v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).sub(centre)
-            d = Math.max(d, v.dot(back) + Math.max((Math.abs(v.dot(right)) + 0.15) / (t * aspect), (Math.abs(v.dot(up)) + 0.15) / t) * 1.14)
-        }
+        const p = 34 * Math.PI / 180, yaw = 0.6, d = distance([box], centre, new Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), -Math.cos(yaw) * Math.cos(p)))
+        flight = null
+        moved = false
         cam.near = Math.max(0.5, d * 0.1)
         cam.far = d + 160
         cam.target.copy(centre)
@@ -131,9 +155,8 @@ async function init() {
 
     function drop(o: Object3D | null) {
         if (!o) return
-        o.removeFromParent()
         // (its geometries and materials are shared; a batch's own buffers are not)
-        o.traverse(c => { if ((c as any).isBatchedMesh && !(c as any).userData.at) (c as Mesh).geometry.dispose() })
+        release(o)
     }
 
     const open = (p: Piece) => p.group.section === 'People' || p.group.section === 'Nature' || p.item.w < 5.5
@@ -151,7 +174,6 @@ async function init() {
     /** the camera, the light and the blur on what is shown; the camera stays where it is for the same piece */
     let aimed = ''
     const aim = (objects: Object3D[]) => {
-        corners = []
         box.makeEmpty()
         for (const o of objects) {
             box.expandByObject(o)
@@ -188,9 +210,34 @@ async function init() {
         if (!path) for (const id of p.item.madeOf ?? []) { const i = pieces.findIndex(x => x.id === id); if (i >= 0) chip(pieces[i].group.name === 'Kit house' ? 'House' : pieces[i].item.name, () => visit(i)) }
         for (const t of parts) chip(t.name + (t.count > 1 ? ` ×${t.count}` : ''), () => void enter(t.path), t.material && !t.inner ? lookColour(t.material) ?? colourOf(materialOf(t.material)) : undefined)
         if (path && apart && !parts.length && apart.info.material && !path.includes('@')) chip('Made of ' + materialWords(apart.info.material).toLowerCase(), () => void enter(path + '@' + apart!.info.material), lookColour(apart.info.material) ?? colourOf(materialOf(apart.info.material)))
+        rules_()
         row.replaceChildren(...chips)
         row.hidden = !chips.length
         row.scrollLeft = 0
+    }
+    /** how it is made: the rules that ran for it, in words, each with its own text a tap away */
+    function rules_() {
+        const box_ = el<HTMLDetailsElement>('rules'), info = apart && !path.includes('@') ? apart.info : null
+        // (a rule that only hands on to the next says nothing by itself)
+        const all = info?.rules ?? [], rules = all.some(r => !r.passes) ? all.filter(r => !r.passes) : all
+        box_.hidden = !rules.length && !info?.note
+        if (box_.hidden) return
+        const make = (t: string, text: string, ...inner: Node[]) => { const x = document.createElement(t); x.append(text, ...inner); return x }
+        const steps = rules.map(r => {
+            const d = make('details', '', make('summary', r.choices > 1 ? `Rule, with its ${r.choices} choices` : 'Rule'), make('pre', r.text))
+            return make('li', '', make('b', r.name), make('span', r.says.join(' / ')), d)
+        })
+        box_.replaceChildren(make('summary', rules.length ? `How it is made: ${rules.length} ${rules.length === 1 ? 'rule' : 'rules'}` : 'How it is made'), ...info!.note ? [make('p', info!.note)] : [], ...steps.length ? [make('ol', '', ...steps)] : [])
+        // (on a phone the first two, so that the notes stay near)
+        if (steps.length > 3 && innerWidth < 600) {
+            const more = document.createElement('button')
+            more.textContent = `Show all ${steps.length} rules`
+            for (const s of steps.slice(2)) s.hidden = true
+            more.onclick = () => { for (const s of steps) s.hidden = false; more.remove() }
+            box_.append(more)
+        }
+        // (a part's are read, a whole building's are many)
+        box_.open = !!path
     }
     const materialOf = (id: string): Material | undefined => {
         let m: Material | undefined
@@ -254,7 +301,7 @@ async function init() {
             still()
             const on = table(o)
             swap(batched([on], dress))
-            if (!calm()) { const r = new Rise(shown!); r.set(0); pops.push({r, from: performance.now()}) }
+            if (!calm() && aimed !== key()) { const r = new Rise(shown!); r.set(0); pops.push({r, from: performance.now()}) }
             aim([on])
             el<HTMLTextAreaElement>('text').value = notes.of(key()).text ?? ''
             facts()
@@ -274,19 +321,31 @@ async function init() {
     addEventListener('popstate', e => { if (e.state && e.state.at !== undefined) { const same = at === e.state.at; at = e.state.at; if (same && e.state.path) void enter(e.state.path, false); else { path = ''; aimed = ''; void (e.state.path ? enter(e.state.path, false) : show(same)) } } })
 
     /** nothing pulled apart */
-    const still = () => { pulled = false; pull = {k: 0, to: 0}; for (const g of groups) g.tag?.remove(); groups = [] }
-    /** every part moved out from the middle, with its name; and back */
+    const still = () => { pulled = false; pull = {k: 0, to: 0}; for (const g of groups) g.tag?.remove(); groups = []; home = null }
+    const backOff = () => {
+        const boxes = groups.map(g => g.s.box.clone().translate(g.by).translate(g.o.parent!.position)), to = home!.target.clone(), back = home!.position.clone().sub(to), was = back.length()
+        const d = Math.max(was, distance(boxes, to, back.normalize())), all = boxes.reduce((a, b) => a.union(b), new Box3())
+        setLook(look, centre, Math.max(reach, centre.distanceTo(all.min), centre.distanceTo(all.max)) * 0.8)
+        cam.far = Math.max(cam.far, d + 160)
+        cam.updateProjectionMatrix()
+        const o = cam.controls as any
+        if (o) o.maxDistance = Math.max(o.maxDistance, d * 1.6)
+        flyTo({target: to, position: back.multiplyScalar(d).add(to)})
+    }
+    /** every part moved up and out, with its name; and back */
     function takeApart(on: boolean) {
         pulled = on
         if (on && !groups.length) {
             const all = new Box3()
             for (const s of splits) all.union(s.box)
-            const mid = all.getCenter(new Vector3()), span = all.getSize(new Vector3()).length(), root = new Object3D()
+            const mid = all.getCenter(new Vector3()), span = all.getSize(new Vector3()).length(), tall = all.max.y - all.min.y, root = new Object3D()
             root.position.copy(path ? shift : new Vector3())
             let same = 0
             groups = splits.map(s => {
                 const o = batched([s.object], dress), out = s.centre.clone().sub(mid), flat = s.box.max.y - all.min.y < span * 0.03
-                const by = new Vector3(out.x * 0.75, flat ? 0 : (s.centre.y - all.min.y) * 0.8, out.z * 0.75)
+                // up, more than out: what stands on the ground beside it (a fence, the yard) stays where it is
+                const low = !path && s.box.min.y - all.min.y < 0.25 && s.centre.y - all.min.y < tall * 0.3
+                const by = new Vector3(low ? 0 : out.x * (path ? 0.5 : 0.2), flat || low ? 0 : (s.centre.y - all.min.y) * 1.05, low ? 0 : out.z * 0.2)
                 // (things one behind the other, as a frame and its glass: to the front, one after another)
                 if (out.length() < span * 0.1 && !flat) by.z -= span * 0.22 * same++
                 root.add(o)
@@ -295,15 +354,12 @@ async function init() {
                 return g
             })
             swap(root)
-            const wide = new Box3()
-            corners = groups.map(g => g.s.box.clone().translate(g.by).translate(root.position))
-            for (const c of corners) wide.union(c)
-            wide.getSize(size)
-            wide.getCenter(centre)
-            reach = Math.max(size.x, size.y, size.z) / 2
-            setLook(look, centre, reach)
-            frame()
+            home = view()
+            moved = false
         }
+        // the camera keeps looking where it did, only further off when they would not fit; and goes back to where it was
+        if (on) backOff()
+        else if (home) flyTo(home)
         pull.to = on ? 1 : 0
         if (calm()) pull.k = pull.to
         parts_()
@@ -311,6 +367,7 @@ async function init() {
     viewer.addEventListener('preFrame', () => {
         const now = performance.now()
         for (const x of [...pops]) { const t = (now - x.from) / 520; x.r.set(t); if (t >= 1.13) { x.r.done(); pops.splice(pops.indexOf(x), 1) } viewer.renderManager.resetShadows(); viewer.setDirty() }
+        flying()
         if (!groups.length) return
         if (Math.abs(pull.to - pull.k) > 0.001) {
             pull.k += (pull.to - pull.k) * 0.13
@@ -322,17 +379,22 @@ async function init() {
     viewer.addEventListener('postFrame', () => {
         const v = new Vector3(), c = viewer.canvas, tags = groups.filter(g => g.tag).map(g => {
             v.copy(g.s.centre).setY(g.s.box.max.y).add(g.o.position).add(g.o.parent!.position).project(cam as any)
-            return {tag: g.tag!, x: (v.x + 1) / 2 * c.clientWidth, y: (1 - v.y) / 2 * c.clientHeight, w: g.tag!.offsetWidth / 2 + 3}
+            return {tag: g.tag!, x: (v.x + 1) / 2 * c.clientWidth, y: (1 - v.y) / 2 * c.clientHeight, w: g.tag!.offsetWidth / 2 + 3, h: g.tag!.offsetHeight + 3}
         }).sort((a, b) => b.y - a.y)
         // (from the lowest up, each clear of those under it)
         for (const [i, a] of tags.entries()) {
             a.x = Math.min(c.clientWidth - a.w, Math.max(a.w, a.x))
-            for (let k = 0, moved = true; moved && k < tags.length; k++) {
-                moved = false
-                for (const b of tags.slice(0, i)) if (Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < 37) { a.y = b.y - 37; moved = true }
+            const was = a.y = Math.max(a.h * 1.15, a.y)
+            for (let k = 0, again = true; again && k < tags.length; k++) {
+                again = false
+                for (const b of tags.slice(0, i)) if (Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h) { a.y = b.y - a.h; again = true }
             }
+            // (pushed far from its part it says nothing: its name is in the row below too)
+            const lost = was - a.y > a.h * 2.5 || a.y < a.h * 1.1
+            if (lost) a.y = 1e5
+            a.tag.style.visibility = lost ? 'hidden' : ''
             a.tag.style.opacity = String(Math.max(0, pull.k * 1.6 - 0.6))
-            a.tag.style.transform = `translate(${a.x.toFixed(1)}px, ${Math.max(40, a.y).toFixed(1)}px) translate(-50%, -110%)`
+            a.tag.style.transform = `translate(${a.x.toFixed(1)}px, ${Math.max(a.h * 1.15, a.y).toFixed(1)}px) translate(-50%, -110%)`
         }
     })
     // a tap on the model goes into the part that is there; a mouse over it says its name
@@ -350,6 +412,10 @@ async function init() {
         return best
     }
     let press = {x: 0, y: 0, t: 0}, hover = 0
+    // (a view of theirs is left alone: by a flight under way, by the page changing size)
+    const theirs = () => { moved = true; flight = null }
+    viewer.canvas.addEventListener('wheel', theirs, {passive: true})
+    viewer.canvas.addEventListener('pointermove', e => { if (e.buttons && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) theirs() })
     viewer.canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY, t: performance.now()}; el('tip').hidden = true })
     viewer.canvas.addEventListener('pointerup', e => {
         if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8 || performance.now() - press.t > 450 || e.button) return
@@ -531,7 +597,7 @@ async function init() {
         await save(new File([blob], name() + '.glb', {type: 'model/gltf-binary'}))
     })
     addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, select')) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1) })
-    new ResizeObserver(() => { if (shown) frame() }).observe(el('stage'))
+    new ResizeObserver(() => { if (!shown || moved) return; if (!groups.length) frame(); else if (pulled) backOff() }).observe(el('stage'))
 
     ;(window as any).__review = {viewer, pieces: pieces.map(p => p.id), apart: (id: string, at_ = '/') => pieces.find(p => p.id === id)!.item.apart(at_), split, go, notes, shown: '', get progress() { return viewer.renderManager.frameCount }}
     const first = q.get('part')

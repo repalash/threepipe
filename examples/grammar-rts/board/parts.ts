@@ -4,7 +4,9 @@ import {instancesOf, rangeOf} from './batch.js'
 // Taking a piece apart: a building made by a grammar into the parts its rules name (generators/src/lib/grammar/parts.ts),
 // anything else into its materials; each part an object of its own, for showing apart, for tapping, for going into.
 
-export interface PartInfo {path: string, name: string, count: number, /** how many parts it has itself */ inner: number, /** one shape: its mesh id and material */ mesh?: string, material?: string}
+/** A rule of a grammar in words and as it is written (generators/src/lib/grammar/explain.ts) */
+export interface RuleText {rule: string, name: string, says: string[], choices: number, passes: boolean, text: string}
+export interface PartInfo {/** the grammar rules that make it */ rules?: RuleText[], /** how it is made, where rules do not say (all of) it */ note?: string, path: string, name: string, count: number, /** how many parts it has itself */ inner: number, /** one shape: its mesh id and material */ mesh?: string, material?: string}
 interface Listed extends PartInfo {terminals?: number[], others?: number[][]}
 export interface Part extends PartInfo {parts: Listed[]}
 /** A piece (or a part of it) taken into what it is made of */
