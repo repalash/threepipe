@@ -77,6 +77,12 @@
         #moves .final { background: var(--final); border-color: var(--final-line); color: var(--final-ink); }
         #pick[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
         .tag { display: inline-block; padding: 1px 9px; border-radius: 99px; background: #e3e6f8; color: #2c3472; font-weight: 600; font-size: 13px; }
+        #type { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 12px; }
+        #type code { background: #eef0f7; padding: 2px 8px; border-radius: 7px; font-size: 14px; overflow-wrap: anywhere; }
+        #waits { font-size: 14px; color: #5b3a00; background: #fff4d9; border-radius: 10px; padding: 8px 12px; margin: 0 0 8px; }
+        .card small.class { font-family: ui-monospace, Menlo, monospace; font-size: 10px; overflow-wrap: anywhere; }
+        .card small.wait { font-weight: 600; opacity: 1; color: #6b4a08; }
+        .card.waiting img, .card.waiting .none { opacity: .45; filter: grayscale(.75); }
         .key { font-size: 14px; color: #5b6080; margin-top: 10px; }
         .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #3b4488; }
         .count { min-height: 40px; border-radius: 99px; font-size: 15px; }
@@ -108,7 +114,9 @@
 <div id="panel">
     <div class="bar"><button id="prev" aria-label="The item before">‹</button><h1 id="name"></h1><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>
+    <div id="type"></div>
     <div id="stages" role="group" aria-label="Where it stands"></div>
+    <p id="waits" role="status" hidden></p>
     <p id="from"></p>
     <div id="itself" hidden><h2>The item alone</h2><canvas id="alone" aria-label="The item by itself. Drag to turn it."></canvas></div>
     <div id="inside"></div>

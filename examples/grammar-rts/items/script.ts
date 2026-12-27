@@ -124,6 +124,17 @@ async function init() {
 
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
     const stage = (i: Item): Stage => { const s = notes.of('item:' + i.id).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
+    /** its parts in scratch, but for those that go along */
+    const waits = (i: Item, along: ReadonlySet<string> = new Set()) => table.waitsFor(i.id, stage).filter(p => !along.has(p.id))
+    /** items moved: up only when no part of theirs stays in scratch; what a thing gone back to scratch is in goes back with it */
+    function moveAll(ids: string[], to: Stage) {
+        const along = new Set(ids)
+        if (to !== 'scratch') for (let n = -1; n !== along.size;) { n = along.size; for (const id of along) if (waits(table.get(id), along).length) along.delete(id) }
+        const back = to === 'scratch' ? [...new Set(ids.flatMap(id => [...table.above(id)]))].filter(id => !along.has(id) && stage(table.get(id)) !== 'scratch') : []
+        for (const id of [...along, ...back]) notes.set('item:' + id, {stage: to})
+        said = back.length ? `Back in scratch too, as made of it: ${back.map(id => table.get(id).name).join(', ')}.` : ''
+    }
+    let said = ''
     const chip = (i: Item, count?: number) => { const b = make('button', `chip ${stage(i)}${table.leaf(i.id) ? ' leaf' : ''}`, i.name + (count ? ` ×${count}` : '')); b.onclick = () => go(i); return b }
     const step = (d: number) => go(items[(items.indexOf(at) + d + items.length) % items.length])
     el('prev').onclick = () => step(-1)
@@ -136,6 +147,12 @@ async function init() {
         el('name').className = stage(at)
         el('says').textContent = at.says
         for (const b of el('stages').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.stage === stage(at)))
+        const w = waits(at)
+        for (const b of el('stages').children) (b as HTMLButtonElement).disabled = !!w.length && (b as HTMLElement).dataset.stage !== 'scratch'
+        el('waits').textContent = said || (w.length ? `Waits for its parts to leave scratch: ${w.map(i => i.name).join(', ')}.` : '')
+        el('waits').hidden = !el('waits').textContent
+        said = ''
+        el('type').replaceChildren(make('span', 'tag', at.code?.type ?? 'Not made yet'), ...at.code?.object && at.code.object !== at.code.type ? [make('code', '', at.code.object)] : [])
         el('from').textContent = FROM[at.from]
         el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
         el('used').replaceChildren(...users.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...users.map(u => chip(u)))] : [])
@@ -173,8 +190,8 @@ async function init() {
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set('item:' + at.id, {text: text.value})
     text.onblur = () => void notes.flush()
-    const move = (to: string) => { notes.set('item:' + at.id, {stage: to}); panel() }
-    for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => move(s); el('stages').append(b) }
+    const move = (to: Stage) => { moveAll([at.id], to); panel() }
+    for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => move(s as Stage); el('stages').append(b) }
 
     // ── all of them, from the base up
     // (tools/pictures.mjs takes them)
@@ -182,9 +199,11 @@ async function init() {
     const card = (i: Item) => {
         const b = make('button', `card ${stage(i)}${table.leaf(i.id) ? ' leaf' : ''}`)
         if (pictures.has(i.id)) { const m = document.createElement('img'); m.src = new URL(`./pictures/${i.id}.jpg`, import.meta.url).href; m.alt = ''; m.loading = 'lazy'; b.append(m) } else b.append(make('span', 'none', 'No picture yet'))
-        b.append(make('span', 'label', i.name, ...i.surface ? [make('small', '', SURFACES[i.surface])] : []))
-        if (picking) b.setAttribute('aria-pressed', String(picked.has(i.id)))
-        b.onclick = () => { if (!picking) { go(i); return } if (!picked.delete(i.id)) picked.add(i.id); b.setAttribute('aria-pressed', String(picked.has(i.id))); tray() }
+        const w = waits(i, picking ? picked : undefined)
+        b.append(make('span', 'label', i.name, make('small', '', i.code?.type ?? 'Not made yet'), ...i.code?.object && i.code.object !== i.code.type ? [make('small', 'class', i.code.object)] : [], ...w.length ? [make('small', 'wait', `Waits for ${w.length} ${w.length === 1 ? 'part' : 'parts'}`)] : []))
+        if (w.length) b.classList.add('waiting')
+        if (picking) { b.setAttribute('aria-pressed', String(picked.has(i.id))); (b as HTMLButtonElement).disabled = !!w.length && !picked.has(i.id) }
+        b.onclick = () => { if (!picking) { go(i); return } if (!picked.delete(i.id)) picked.add(i.id); for (const id of picked) if (waits(table.get(id), picked).length) picked.delete(id); const y = el('all').scrollTop; sheet(); el('all').scrollTop = y; tray() }
         return b
     }
     // ── several at once: picked in the grid, moved together
@@ -197,8 +216,8 @@ async function init() {
         el('picked').textContent = picked.size ? `Move ${picked.size} to:` : 'Tap the items to move.'
         for (const b of el('moves').children) (b as HTMLButtonElement).disabled = !picked.size
     }
-    for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => together(s); el('moves').append(b) }
-    const together = (to: string) => { for (const id of picked) notes.set('item:' + id, {stage: to}); picked.clear(); sheet(); tray(); panel() }
+    for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => together(s as Stage); el('moves').append(b) }
+    const together = (to: Stage) => { moveAll([...picked], to); picked.clear(); sheet(); tray(); panel() }
     el('pick').onclick = () => { picking = !picking; picked.clear(); tray(); sheet() }
 
     let only: Stage | Surface | 'leaf' | null = null

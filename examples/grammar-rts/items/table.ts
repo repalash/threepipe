@@ -8,6 +8,8 @@ export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Fin
 /** what draws it for now */
 export const FROM = {table: 'Built from this table', scene: 'Still drawn by the cottage scene\'s own code', none: 'Not made yet'} as const
 export type Kind = keyof typeof KINDS
+/** the types of what there is in the code */
+export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Data', 'Group', 'Page'] as const
 /** what a material is made with */
 export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Painted'} as const
 export type Stage = keyof typeof STAGES
@@ -30,7 +32,7 @@ export interface Item {
     made?: {item: string, count?: number}[]
     settings?: Record<string, Setting>
     /** what it is in the code: in words, the class if it is one object, and the file that makes it (from examples/grammar-rts, or an address) */
-    code?: {is: string, object?: string, file: string}
+    code?: {type: typeof TYPES[number], is: string, object?: string, file: string}
     /** where it is in the cottage scene's code, until it is built from here */
     scene?: {material?: string, thing?: string, cottage?: 'house' | 'all'}
 }
@@ -52,6 +54,7 @@ export class Table {
                 if (typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
             }
             if (!i.code !== (i.from === 'none')) fail(`${i.id}: what is made says what it is in the code`)
+            if (i.code && !TYPES.includes(i.code.type)) fail(`${i.id}: no type ${i.code.type}`)
             this.items.set(i.id, i)
             this._users.set(i.id, [])
         }
@@ -67,6 +70,17 @@ export class Table {
 
     /** made of nothing else: a primitive, where taking things apart ends */
     leaf(id: string): boolean { return !this.get(id).made?.length }
+
+    /** its parts that are still scratch: with any, it stays scratch too. `stage` says where an item stands now */
+    waitsFor(id: string, stage: (i: Item) => Stage = i => i.stage ?? 'scratch'): Item[] {
+        return (this.get(id).made ?? []).map(m => this.get(m.item)).filter(i => stage(i) === 'scratch')
+    }
+
+    /** all that it is in, all the way up */
+    above(id: string, out = new Set<string>()): Set<string> {
+        for (const u of this.usedIn(id)) if (!out.has(u.id)) { out.add(u.id); this.above(u.id, out) }
+        return out
+    }
 
     /** what it is a part of */
     usedIn(id: string): Item[] { return this._users.get(id) ?? [] }

@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 const data = JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]}
-const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', code: {is: 'A thing', file: 'x.ts'}, ...more})
+const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', code: {type: 'Mesh', is: 'A thing', file: 'x.ts'}, ...more})
 
 describe('the table', () => {
     const t = new Table(data)
@@ -34,6 +34,15 @@ describe('the table', () => {
         expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 12])
         expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
         expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
+    })
+    test('an item with a part in scratch stays in scratch', () => {
+        for (const i of data.items) if (i.stage && i.stage !== 'scratch') expect(t.waitsFor(i.id), i.id).toEqual([])
+        expect(t.waitsFor('bench').map(i => i.id)).toEqual(['board', 'blue-paint'])
+        expect(t.waitsFor('bench', i => i.id === 'board' ? 'not-ready' : 'scratch').map(i => i.id)).toEqual(['blue-paint'])
+        expect(t.waitsFor('oak')).toEqual([])
+        // what goes back with a part
+        expect([...t.above('blade')]).toEqual(expect.arrayContaining(['grass', 'grass-tuft', 'field', 'world', 'game']))
+        expect(t.above('game').size).toBe(0)
     })
     test('only Palash moves an item on: so far the materials with a full set of photos', () => {
         expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['oak', 'lime-plaster', 'thatch', 'house-stone', 'brick'].map(i => i + ' not-ready'))
