@@ -169,7 +169,7 @@ describe('the grammar modules', () => {
         // Homestead the Meadow Cottage study's rules and images)
         const rts = /^threepipe \(MIT\); (the cottage's rules .*; )?materials: .*\(CC0\)/
         expect(info.extras?.credit).toMatch(credits[name] ?? (name.startsWith('rts-') ? rts : /MIT, TheJanusStream/))
-        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint'])
+        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint', 'show'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
         expect(info.params.depth.default).toBe(grammar.lot![1])
@@ -405,7 +405,7 @@ describe('the generic module (model-grammar)', () => {
     test('builds a text and a registry; by default symbios-shape\'s simple building', async() => {
         const plugin = setup()
         const module = await plugin.module(trusted + 'model-grammar.mjs')
-        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint'])
+        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint', 'show'])
         const simple = await load(plugin, trusted + 'model-grammar.mjs')
         // 2 columns and a shop front, 6 windows on each of 2 floors, a roof
         expect(terminalsOf(simple)).toBe(16)
@@ -440,7 +440,7 @@ describe('the asset: the registry and the text, checked', () => {
     }
 
     test('registry errors name the field', () => {
-        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces, post)')
+        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces, post, final)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#12345"}}}'))).toBe('registry.materials.Brick.color: "#12345" is not a \'#rrggbb\' colour')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity, weather)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "roughness": 2}}}'))).toBe('registry.materials.Brick.roughness: 2 is not a number from 0 to 1')
