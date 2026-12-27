@@ -6,7 +6,7 @@ export type Place = [x: number, z: number, turn?: number]
 /** the first ones; Palash moves them on an item's page (kept with his settings, game.ts) */
 export const PLACES: Record<string, Place[]> = {
     // the start: the town centre on the flat of the land, what there is to gather round it
-    'town-centre': [[26, 24]], 'tree-grove': [[40, 37]], 'berry-bush': [[13, 12.5], [15.6, 11.1, 1], [14.7, 14.6, 2], [11.3, 10.6, 3], [17.1, 13.4, 4]], 'stone-outcrop': [[41.5, 21.5]],
+    'town-centre': [[26, 24]], 'tree-grove': [[40, 37]], 'berry-bush': [[7.4, 13.5], [10, 12.1, 1], [9.1, 15.6, 2], [5.7, 11.6, 3], [11.4, 14.4, 4]], 'stone-outcrop': [[41.5, 21.5]],
     'round-bush': [[34.9, 17], [35.4, 23], [35, 31], [16.6, 28.4], [36.8, 26.4, 1], [17, 19, 2]], 'small-tree': [[14, 21.5], [37, 29.4, 1], [15, 33, 2]],
     'villager': [[26, 11]], 'scout': [[11, 9]], 'pond': [POND_AT],
     // the cottage and its garden, as in the approved scene, beside it

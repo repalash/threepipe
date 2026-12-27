@@ -29,6 +29,9 @@ const GIVES: Record<string, {what: What, amount: string, wide: number, parts?: [
 /** a square of the map one has seen or not: so many metres */
 const SQUARE = 2
 
+/** how much of its corner of a plot a thing itself takes (metres): one walks round it, not round the corner */
+const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.5, 'Wood pile': 2.2}
+
 export class Game {
     readonly root = new Object3D()
     /** those moved by hand, over the first ones */
@@ -148,7 +151,7 @@ export class Game {
         const s = this.play.state, boxes = s.sources.filter(o => o.left > 0).map(o => ({x: o.x, z: o.z, wide: o.wide, deep: o.wide})), w = this._field.land.water
         // (what stands on the plots: a fence is walked round, to its gate)
         for (const [id, pieces] of this._plots) if (this.has(id)) for (const [x, z, turn = 0] of this.places(id)) for (const p of pieces) if (!['Path', 'Flag', 'Bush'].includes(p.name) && !(p.name === 'House' && id === 'town-centre')) {
-            const c = Math.cos(turn), n = Math.sin(turn), across = Math.abs(n) > 0.7, pw = p.name === 'Tree' ? 0.9 : p.wide, pd = p.name === 'Tree' ? 0.9 : p.deep
+            const c = Math.cos(turn), n = Math.sin(turn), across = Math.abs(n) > 0.7, own = STANDS[p.name], pw = own ? Math.min(own, p.wide) : p.wide, pd = own ? Math.min(own, p.deep) : p.deep
             boxes.push({x: x + c * p.x + n * p.z, z: z - n * p.x + c * p.z, wide: across ? pd : pw, deep: across ? pw : pd})
         }
         if (s.town) boxes.push({x: s.town.x, z: s.town.z, wide: s.town.wide, deep: s.town.deep})

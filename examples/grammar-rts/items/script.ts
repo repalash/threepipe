@@ -8,6 +8,7 @@ import {Alone, GROUND_PIECE} from './alone.js'
 import {icon} from '../ui/icons.js'
 import {Game} from './game.js'
 import {Blend} from './blend.js'
+import {HALL_GRAMMAR} from './hall.js'
 import {Handles} from './handles.js'
 import {AS_MADE, idleNow, release, rulesOf} from './homes.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
@@ -618,7 +619,7 @@ async function init() {
         const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
         placesOf()
         el('steps').replaceChildren(...at.steps ? [make('h2', '', 'Its steps'), steps(at)] : [])
-        const grammar = (at.of ?? at.id) === 'plot' ? PLOT_GRAMMAR : at.kind === 'style' || (at.of ?? at.id) === 'home' ? rulesOf(table, at.id) : null
+        const grammar = (at.of ?? at.id) === 'plot' ? PLOT_GRAMMAR : at.settings?.plan && (at.of ?? at.id) === 'timber-building' ? table.choice(at.id, 'plan') === 'hall' ? HALL_GRAMMAR : null : at.kind === 'style' || (at.of ?? at.id) === 'home' ? rulesOf(table, at.id) : null
         el('rules').replaceChildren(...grammar ? [make('details', '', make('summary', '', 'Its grammar: the rules that lay it out'), make('pre', '', grammar.trim()))] : [])
         represented()
         el('partly').replaceChildren(...parts.length ? [make('details', '', make('summary', '', `Settings of its parts (${parts.length})`), make('p', '', 'A change here changes the part everywhere it is used.'),

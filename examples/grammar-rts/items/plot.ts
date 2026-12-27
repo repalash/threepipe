@@ -10,22 +10,26 @@ attr HouseD = 6
 attr PathW = 1.2
 attr Front = 1
 attr FenceOn = 1
+attr Gates = 1
 attr Beds = 0.5
 attr Work = 0.5
 attr Green = 0.5
 attr FlagOn = 0
 const Edge = 0.3
 const Gate = 1.8
+const SideGate = 3
 
-// the plot: a fence round it, open at the gate; inside it the yards
+// the plot: a fence round it, open at the gate, or at one on each side; inside it the yards
 Plot       --> Split(Z) { Edge: FrontEdge | ~1: Body | Edge: BackEdge }
 FrontEdge  --> when(FenceOn > 0.5): Split(X) { ~1: Run | Gate: NIL | ~1: Run }
              | else: NIL
-BackEdge   --> when(FenceOn > 0.5): Run
-             | else: NIL
+BackEdge   --> when(FenceOn < 0.5): NIL
+             | when(Gates > 1.5): Split(X) { ~1: Run | SideGate: NIL | ~1: Run }
+             | else: Run
 Body       --> Split(X) { Edge: SideEdge | ~1: Inside | Edge: SideEdge }
-SideEdge   --> when(FenceOn > 0.5): Run
-             | else: NIL
+SideEdge   --> when(FenceOn < 0.5): NIL
+             | when(Gates > 1.5): Split(Z) { ~1: Run | SideGate: NIL | ~1: Run }
+             | else: Run
 Run        --> I("Fence")
 
 // the house in the middle, a yard before, behind and on each side of it
@@ -38,8 +42,8 @@ FrontYard  --> Split(X) { ~1: FrontGreen(0) | max(PathW, 0.1): Path | ~1: FrontG
 Path       --> when(PathW > 0.4): I("Path")
              | else: NIL
 FrontGreen(r) --> when(scope.x < 1.6): NIL
-             | when(r == 1): Split(X) { 2.2: FlagSpot | ~1: Corner }
-             | else: Split(X) { ~1: Corner | 1.6: NIL }
+             | when(r == 0): Split(X) { ~1: Corner | 2.2: FlagSpot }
+             | else: Split(X) { 1.6: NIL | ~1: Corner }
 FlagSpot   --> when(FlagOn > 0.5): I("Flag")
              | else: NIL
 Corner     --> when(min(scope.x, scope.z) < 1.5): NIL

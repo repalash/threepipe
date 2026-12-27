@@ -52,7 +52,7 @@ const ICONS = {
 const FOOT = 0.55
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 /** the numbers that change its shape: blocks show them */
-const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'front', 'path', 'fence', 'flag', 'green', 'beds', 'work', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
+const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'front', 'path', 'fence', 'gates', 'flag', 'green', 'beds', 'work', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
 /** the general item it is or is a variant of */
 export const sort = (i: Item) => i.set ? i.of! : i.kind === 'general' || i.id === 'sun-light' ? i.id : ''
 
@@ -112,8 +112,33 @@ const mats = new Map<string, PhysicalMaterial>()
 const mat = (color: string) => { let m = mats.get(color); if (!m) { mats.set(color, m = new PhysicalMaterial({color, roughness: 0.95, metalness: 0})); m.side = DoubleSide } return m }
 const BOX = new BoxGeometry(1, 1, 1)
 const box = (o: Object3D, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new Mesh(BOX, mat(color) as any); m.position.set(x, y, z); m.scale.set(w, h, d); m.castShadow = m.receiveShadow = true; o.add(m) }
+/** the great hall (hall.ts): its range, its wing before that, its tower */
+function hallBlocks(t: Table, id: string): Object3D {
+    const n = (k: string) => t.number(id, k), W = n('width'), D = n('depth'), f = n('floors'), H = n('height'), rise = n('rise'), top = FOOT + H * f, o = new Object3D(), slate = '#7d84a0', oak = '#ae8062', stone = '#b3aab4', lime = '#f3e6cc'
+    const T = Math.min(3.7, W * 0.25), back = D * 0.62, zf = D / 2 - back, Ww = Math.min(W - T - 2.6, Math.max(4.6, W * 0.4)), wx = 0.02 * W, front = -D / 2 + 1.25, pitch = rise / (back / 2), up = Ww / 2 * pitch, tx = wx - Ww / 2 - T / 2 + 0.12, tz = zf - T * 0.2, zr = D / 2 - back / 2
+    const solid = (color: string, p: number[]) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(p, 3)); g.computeVertexNormals(); const m = new Mesh(g, mat(color) as any); m.castShadow = m.receiveShadow = true; m.userData.own = true; o.add(m) }
+    for (const [x, z, w, d] of [[0, zr, W, back], [wx, (front + zf) / 2, Ww, zf - front]]) { box(o, stone, x, (FOOT + H) / 2, z, w, FOOT + H, d); if (f > 1) { box(o, lime, x, (FOOT + H + top) / 2, z, w - 0.02, top - FOOT - H, d); for (let k = 1; k <= f; k++) box(o, oak, x, FOOT + H * k, z, w + 0.12, 0.22, d + 0.12) } }
+    for (const s of [-1, 1]) {
+        const e = 0.55, x = W / 2 + 0.4, z = zr + s * (back / 2 + e), low = top - e * pitch
+        solid(slate, [-x, low, z, x, low, z, x, top + rise, zr, -x, low, z, x, top + rise, zr, -x, top + rise, zr])
+        solid(lime, [s * W / 2, top, zr - back / 2, s * W / 2, top, zr + back / 2, s * W / 2, top + rise, zr])
+        const q = wx + s * (Ww / 2 + e), a = front - 0.8
+        solid(slate, [q, low, a, q, low, zr, wx, top + up, zr, q, low, a, wx, top + up, zr, wx, top + up, a])
+    }
+    solid(lime, [wx - Ww / 2, top, front, wx + Ww / 2, top, front, wx, top + up, front])
+    box(o, '#f27f66', wx, FOOT + 1.3, front, 2.1, 2.6, 0.2)
+    if (f > 1) box(o, '#55688c', wx, FOOT + H * 1.53, front - 0.2, Ww * 0.54, H * 0.5, 0.4)
+    const shaft = Math.max(top + 1.1, top + up * 0.42), y = shaft + 4.46
+    box(o, stone, tx, shaft / 2, tz, T, shaft, T)
+    box(o, lime, tx, shaft + 1.1, tz, T + 0.4, 2.2, T + 0.4)
+    box(o, oak, tx, shaft + 3.3, tz, T * 0.9, 2.2, T * 0.9)
+    const e = T / 2 + 0.6, tip = y + T * 1.75
+    for (const [a, b, c, d] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) solid(slate, [tx + a * e, y, tz + b * e, tx + c * e, y, tz + d * e, tx, tip, tz])
+    return o
+}
 function houseBlocks(t: Table, id: string): Object3D {
-    const n = (k: string) => t.number(id, k), w = n('width'), d = n('depth'), f = n('floors'), h = n('height') * f, r = n('rise'), top = FOOT + h, o = new Object3D(), hall = t.choice(id, 'plan') === 'hall', roof = hall ? '#7d84a0' : '#e9c878', oak = '#ae8062', over = 0.45
+    if (t.choice(id, 'plan') === 'hall') return hallBlocks(t, id)
+    const n = (k: string) => t.number(id, k), w = n('width'), d = n('depth'), f = n('floors'), h = n('height') * f, r = n('rise'), top = FOOT + h, o = new Object3D(), roof = '#e9c878', oak = '#ae8062', over = 0.45
     box(o, '#b3aab4', 0, FOOT / 2, 0, w + 0.3, FOOT, d + 0.3)
     box(o, '#f3e6cc', 0, FOOT + h / 2, 0, w, h, d)
     // the ends under the roof, and its two sides
@@ -130,7 +155,6 @@ function houseBlocks(t: Table, id: string): Object3D {
     box(o, roof, 0, top + r, 0, w + over * 2, 0.16, 0.3)
     box(o, '#f27f66', -w / 2 + w * (Math.floor(Math.max(2, Math.round(w / 1.7)) / 2) + 0.5) / Math.max(2, Math.round(w / 1.7)), FOOT + 1, -d / 2, 1, 2, 0.14)
     box(o, '#b4614a', w * 0.3, top + r * 0.75 + 0.4, 0.4, 0.8, r * 0.5 + 1.4, 0.8)
-    if (hall) { box(o, '#a98a6b', 0, top + r + 0.7, 0, 2, 2, 2); box(o, roof, 0, top + r + 2, 0, 2.5, 0.6, 2.5) }
     return o
 }
 function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {

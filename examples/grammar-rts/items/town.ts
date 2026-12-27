@@ -1,5 +1,6 @@
 import {Mesh, Object3D} from 'threepipe'
-import {type HallPart, hallParts, house, type HouseLike} from '../looklab/hall.js'
+import {type HallPart, house, type HouseLike} from '../looklab/hall.js'
+import {hall} from './hall.js'
 import type {Table} from './table.js'
 
 // What the game starts with beside the people: the town centre with its flag, and what there is to gather.
@@ -14,10 +15,10 @@ export const houseLike = (t: Table, id: House): HouseLike => ({
 /** the last few built of each, by what they were built by: no need to build one twice */
 const built = new Map<string, Promise<Object3D>>()
 function build(t: Table, id: House, on = ''): Promise<Object3D> {
-    const like = houseLike(t, id), key = on + JSON.stringify(like)
+    const like = {...houseLike(t, id), player: t.colour('coat-fabric', 'player')}, key = on + JSON.stringify(like)
     let o = built.get(key)
     if (!o) {
-        built.set(key, o = house(like))
+        built.set(key, o = like.family === 'hall' ? hall(like).then(h => h.whole) : house(like))
         o.catch(() => built.delete(key))
         if (built.size > 6) { const [old, was] = built.entries().next().value!; built.delete(old); void was.then((h: Object3D) => { if (!h.parent) h.traverse((c: Object3D) => { if ((c as any).isBatchedMesh) (c as any).dispose(); else (c as Mesh).geometry?.dispose() }) }) }
     }
@@ -25,23 +26,12 @@ function build(t: Table, id: House, on = ''): Promise<Object3D> {
 }
 /** `on`: which plot it is for (each has one of its own; none: by itself) */
 export const timberBuilding = (t: Table, id: House, on = '') => build(t, id, on)
-let parts: {key: string, of: ReturnType<typeof hallParts>} | undefined
-/** one part of a timber building by itself, planned as a hall (a house has no tower); of windows and chimneys, one */
+let parts: {key: string, of: Partial<Record<HallPart, Object3D>>} | undefined
+/** one part of a timber building by itself, planned as a hall (a house has no tower) */
 export async function townPart(k: HallPart, t: Table): Promise<Object3D> {
-    const like: HouseLike = {...houseLike(t, 'timber-building'), family: 'hall'}, key = JSON.stringify(like)
-    if (parts?.key !== key) parts = {key, of: hallParts(await house(like), like)}
-    const o = parts.of[k === 'window' ? 'oneWindow' : k].clone()
-    if (k !== 'chimney') return o
-    const out = new Object3D()
-    o.children.forEach(c => {
-        const m = c as Mesh, p = m.geometry.attributes.position, ix: number[] = []
-        for (let i = 0; i < p.count; i += 3) if (p.getX(i) > 0) ix.push(i, i + 1, i + 2)
-        if (!ix.length) return
-        const g = m.geometry.clone()
-        g.setIndex(ix)
-        out.add(new Mesh(g.toNonIndexed(), m.material))
-    })
-    return out
+    const like = {...houseLike(t, 'town-hall'), player: t.colour('coat-fabric', 'player')}, key = JSON.stringify(like)
+    if (parts?.key !== key) parts = {key, of: (await hall(like)).parts}
+    return parts.of[k]?.clone() ?? new Object3D()
 }
 
 /** where the trees of a grove stand about its middle, how large and turned */

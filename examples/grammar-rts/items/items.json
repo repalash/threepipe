@@ -323,6 +323,34 @@
    }
   },
   {
+   "id": "house-gold",
+   "name": "House gold",
+   "kind": "material",
+   "surface": "painted",
+   "says": "Crowns, the rims of clocks, a bell.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "A painted colour over the light",
+    "object": "gold",
+    "file": "items/hall.ts"
+   }
+  },
+  {
+   "id": "lantern-glow",
+   "name": "Lantern glow",
+   "kind": "material",
+   "surface": "painted",
+   "says": "The light in a lantern: it shines by itself.",
+   "from": "table",
+   "code": {
+    "type": "Painted material",
+    "is": "A painted colour over the light",
+    "object": "glow",
+    "file": "items/hall.ts"
+   }
+  },
+  {
    "id": "door-paint",
    "name": "Door paint",
    "kind": "material",
@@ -1614,7 +1642,7 @@
    "name": "Timber building",
    "kind": "general",
    "from": "table",
-   "says": "A building of oak frame and plaster, by a grammar: a small house or a great hall, by its numbers.",
+   "says": "A building of oak frame and plaster, by a grammar: a small house, or a great hall with a stone floor, a wing and a clock tower.",
    "see": "A timber building with the numbers below. Change them: anything from a cottage to a hall. The game uses its variants.",
    "made": [
     {
@@ -1637,6 +1665,12 @@
     },
     {
      "item": "building-tower"
+    },
+    {
+     "item": "flowering-bush"
+    },
+    {
+     "item": "round-bush"
     }
    ],
    "settings": {
@@ -1836,6 +1870,20 @@
       "no"
      ],
      "label": "A fence round it",
+     "group": "Lot"
+    },
+    "gates": {
+     "value": "front",
+     "options": [
+      "front",
+      "every-side"
+     ],
+     "label": "Gates in the fence",
+     "unless": {
+      "key": "fence",
+      "is": "no",
+      "why": "There is no fence"
+     },
      "group": "Lot"
     },
     "flag": {
@@ -2287,8 +2335,7 @@
    "was": "town-centre-base",
    "kind": "part",
    "from": "scene",
-   "says": "The stone foot the walls stand on.",
-   "see": "The foot of a hall: a low wall of house stone all round.",
+   "says": "The stone foot it stands on.",
    "made": [
     {
      "item": "house-stone"
@@ -2296,10 +2343,11 @@
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'base'",
+    "file": "items/hall.ts"
+   },
+   "see": "The stone foot it stands on."
   },
   {
    "id": "building-wall",
@@ -2307,22 +2355,31 @@
    "was": "town-centre-wall",
    "kind": "part",
    "from": "scene",
-   "says": "Floors of oak frame, the panels between plastered.",
-   "see": "The walls by themselves: house timber, and house plaster between.",
+   "says": "Stone below, an oak frame above with plaster between, bent braces, carved brackets.",
    "made": [
     {
      "item": "house-timber"
     },
     {
      "item": "house-plaster"
+    },
+    {
+     "item": "house-stone"
+    },
+    {
+     "item": "house-gold"
+    },
+    {
+     "item": "coat-fabric"
     }
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'wall'",
+    "file": "items/hall.ts"
+   },
+   "see": "Stone below, an oak frame above with plaster between, bent braces, carved brackets."
   },
   {
    "id": "building-window",
@@ -2330,8 +2387,7 @@
    "was": "town-centre-window",
    "kind": "part",
    "from": "scene",
-   "says": "A frame, a sill, panes, and shutters on some.",
-   "see": "One of its windows.",
+   "says": "Small panes in lead, a frame of oak, shutters; arched in the stone; one great one over the door.",
    "made": [
     {
      "item": "house-timber"
@@ -2347,14 +2403,18 @@
     },
     {
      "item": "house-iron"
+    },
+    {
+     "item": "house-slate"
     }
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'window'",
+    "file": "items/hall.ts"
+   },
+   "see": "Small panes in lead, a frame of oak, shutters; arched in the stone; one great one over the door."
   },
   {
    "id": "building-door",
@@ -2362,8 +2422,7 @@
    "was": "town-centre-door",
    "kind": "part",
    "from": "scene",
-   "says": "A boarded door on iron hinges.",
-   "see": "The door: boards in door paint, iron hinges and a latch.",
+   "says": "The way in: steps, two rings of stones, a double door, lanterns, banners, a board for news.",
    "made": [
     {
      "item": "door-paint"
@@ -2373,14 +2432,33 @@
     },
     {
      "item": "house-timber"
+    },
+    {
+     "item": "house-stone"
+    },
+    {
+     "item": "house-gold"
+    },
+    {
+     "item": "coat-fabric"
+    },
+    {
+     "item": "lantern-glow"
+    },
+    {
+     "item": "house-slate"
+    },
+    {
+     "item": "house-plaster"
     }
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'door'",
+    "file": "items/hall.ts"
+   },
+   "see": "The way in: steps, two rings of stones, a double door, lanterns, banners, a board for news."
   },
   {
    "id": "building-roof",
@@ -2388,8 +2466,7 @@
    "was": "town-centre-roof",
    "kind": "part",
    "from": "scene",
-   "says": "A steep roof: thatch on a house, slate on a hall.",
-   "see": "The roof of a hall by itself: rows of house slate, and the timber under its ends. A house has house thatch in its place.",
+   "says": "Slates, each its own, carved boards at its ends, small windows in it.",
    "made": [
     {
      "item": "house-slate"
@@ -2399,14 +2476,18 @@
     },
     {
      "item": "house-timber"
+    },
+    {
+     "item": "house-plaster"
     }
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'roof'",
+    "file": "items/hall.ts"
+   },
+   "see": "Slates, each its own, carved boards at its ends, small windows in it."
   },
   {
    "id": "building-chimney",
@@ -2414,25 +2495,22 @@
    "was": "town-centre-chimney",
    "kind": "part",
    "from": "scene",
-   "says": "Brick, with a stone cap, two pots and iron round it.",
-   "see": "One of its two chimneys.",
+   "says": "One up the side, broad below; one through the ridge.",
    "made": [
     {
      "item": "house-brick"
     },
     {
      "item": "house-stone"
-    },
-    {
-     "item": "house-iron"
     }
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'chimney'",
+    "file": "items/hall.ts"
+   },
+   "see": "One up the side, broad below; one through the ridge."
   },
   {
    "id": "building-tower",
@@ -2440,8 +2518,7 @@
    "was": "town-centre-tower",
    "kind": "part",
    "from": "scene",
-   "says": "A small bell tower on the ridge of a hall. A house has none.",
-   "see": "The bell tower: a stone foot, slatted sides, a slate cap.",
+   "says": "Stone, a clock on each side, a bell under open arches, a high roof with a golden cock.",
    "made": [
     {
      "item": "house-stone"
@@ -2453,18 +2530,28 @@
      "item": "house-slate"
     },
     {
-     "item": "door-paint"
+     "item": "house-plaster"
+    },
+    {
+     "item": "house-gold"
     },
     {
      "item": "house-iron"
+    },
+    {
+     "item": "window-glass"
+    },
+    {
+     "item": "door-paint"
     }
    ],
    "code": {
     "type": "Mesh",
-    "is": "The hall is one piece from the kit; this part is found by where it is",
-    "object": "Mesh",
-    "file": "looklab/hall.ts"
-   }
+    "is": "A part of the great hall, built piece by piece",
+    "object": "'tower'",
+    "file": "items/hall.ts"
+   },
+   "see": "Stone, a clock on each side, a bell under open arches, a high roof with a golden cock."
   },
   {
    "id": "player-flag",
@@ -2656,7 +2743,7 @@
    "name": "Town hall",
    "kind": "thing",
    "from": "table",
-   "says": "A timber building planned as a great hall: two floors, a slate roof, a bell tower.",
+   "says": "A timber building planned as a great hall: a stone floor, a framed one over it, a wing with the door, a clock tower with a bell.",
    "see": "The town hall: a variant of the timber building.",
    "made": [
     {
@@ -2689,8 +2776,8 @@
    "name": "Town centre",
    "kind": "thing",
    "from": "table",
-   "says": "The main place: the town hall on its plot. New villagers come from here, and what is gathered goes in.",
-   "see": "The town centre: a variant of the plot, with the town hall on it, its flag, and room to work.",
+   "says": "The main place: the town hall on its plot, a gate on every side. New villagers come from here, and what is gathered goes in.",
+   "see": "The town centre: a variant of the plot, with the town hall on it, its flag, and room to work. A gate on each side: villagers come from everywhere.",
    "made": [
     {
      "item": "plot"
@@ -2709,12 +2796,13 @@
     "deep": 24,
     "front": 1.9,
     "path": 2.4,
-    "fence": "no",
+    "fence": "yes",
     "flag": "yes",
     "beds": 0,
     "work": 1,
     "green": 0.45,
-    "seed": 5
+    "seed": 5,
+    "gates": "every-side"
    },
    "code": {
     "type": "Group",

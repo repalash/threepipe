@@ -33,7 +33,7 @@ describe('the table', () => {
     })
     test('a material says what it is made with', () => {
         const by = (s: string) => data.items.filter(i => i.surface === s).length
-        expect([by('pbr'), by('photo'), by('painted')]).toEqual([6, 28, 37])
+        expect([by('pbr'), by('photo'), by('painted')]).toEqual([6, 28, 39])
         expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
         expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
     })
@@ -64,7 +64,7 @@ describe('the table', () => {
         }
     })
     test('a name says what it is: the last word by its kind, no two alike, the id the same words', () => {
-        const material = /^(soil|colour|timber|plaster|thatch|stone|brick|iron|paint|glass|slate|wood|bark|clay|glaze|fabric|water|thatch|cedar|copper|verdigris|zinc|steel|ceramic|titanium|limestone|tile|cloth|glow|picture|oak|trim|brass)$/
+        const material = /^(soil|colour|timber|plaster|thatch|stone|brick|iron|paint|glass|slate|wood|bark|clay|glaze|fabric|water|thatch|cedar|copper|verdigris|zinc|steel|ceramic|titanium|limestone|tile|cloth|glow|picture|oak|trim|brass|gold)$/
         for (const i of data.items) {
             expect(i.id).toBe(i.name.toLowerCase().replace(/ /g, '-'))
             const last = i.id.split('-').pop()!

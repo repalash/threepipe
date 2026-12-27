@@ -7,6 +7,7 @@ import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
 import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rocksOf, treeOf} from './general.js'
+import {glow, gold} from './hall.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
 import {grammarEngine, layout, type PlotLike} from './plot.js'
 import {GROVE, type House, timberBuilding, townPart} from './town.js'
@@ -89,7 +90,7 @@ const but = (t: Table, over: Record<string, number | string>) => ({number: (id: 
 /** what a plot is planned with */
 export function plotLike(t: Table, id: string): PlotLike {
     const house = t.choice(id, 'house'), yes = (k: string) => t.choice(id, k) === 'yes' ? 1 : 0
-    return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green')}}
+    return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green')}}
 }
 export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
 /** plot: its pieces, as its grammar lays them out, each an item of its own */
@@ -125,6 +126,7 @@ const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
     'building-chimney': async t => ({object: await townPart('chimney', t), far: 40}),
     'building-tower': async t => ({object: await townPart('tower', t), far: 40}),
     'flag-shape': t => ({object: flagOf(t, 'flag'), far: 18}),
+    'house-gold': () => ({object: swatch(gold()), far: 10}), 'lantern-glow': () => ({object: swatch(glow()), far: 10}),
     'house-slate': async t => { let m: PhysicalMaterial | undefined; (await timberBuilding(t, 'town-hall')).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
     'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(boulder(1, 1).material as PhysicalMaterial), far: 10}),
     'berry-shape': () => { const b = berry(0.5); b.position.y = 0.5; return {object: group(b), far: 6} }, 'boulder-shape': () => { const b = boulder(1.8, 2); b.position.y = 0.4; return {object: group(b), far: 9} },
