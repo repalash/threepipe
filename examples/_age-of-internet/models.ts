@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BENCH, DOOR, GARAGE, HOMES, Name, PIECES, STAND, WALL} from './sim.js'
+import {BENCH, DOOR, GARAGE, Goods, HOMES, Name, PIECES, STAND, WALL} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -45,6 +45,11 @@ export const LOOKS: Record<Name, Look> = {
     Kenji: {shirt: '#5a6fc0', trousers: '#33383f', shoes: '#f4f1e6', skin: '#e3b890', hair: '#17181c'},
     Ada: {shirt: '#8a5aa8', trousers: '#2f3f5c', shoes: '#f4f1e6', skin: '#edc3a2', hair: '#c9c4ba', long: true},
 }
+/** People from the town, in their coats */
+export const TOWNSPEOPLE: Look[] = [
+    {shirt: '#6f7a83', trousers: '#33383f', shoes: '#22292c', skin: '#d9a077', hair: '#7a3f22'},
+    {shirt: '#a7937a', trousers: '#4a3f38', shoes: '#22292c', skin: '#7d4f33', hair: '#1c1512', long: true},
+]
 /** Roof, its darker side, and door */
 const PAINT: Record<Name, [string, string, string]> = {Rosa: ['#d9593c', '#b5452c', '#2d6f74'], Omar: ['#d79a2b', '#b57f1f', '#6b7d3a'], Kenji: ['#4f67b8', '#3f5297', '#c9764f'], Ada: ['#7d5299', '#66417f', '#e0a02e']}
 export type Pose = 'stand' | 'stepLeft' | 'stepRight' | 'carry' | 'carryLeft' | 'carryRight' | 'workLeft' | 'workRight' | 'sitLeft' | 'sitRight'
@@ -171,7 +176,7 @@ export function tableGeometry(name: Name): BufferGeometry {
     const w = HOMES[0].table.w / 1000, d = HOMES[0].table.h / 1000, table = [box(w, 0.1, d, '#c98f52', 0, 0.82, 0), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.1, 0.82, 0.1, '#8a5a33', x * (w / 2 - 0.08), 0, z * (d / 2 - 0.08))))]
     if (name === 'Rosa') return merge([
         // pages that went wrong
-        ...table, ...chair(1.15, 1), ...[[0.75, 1.1], [1.15, 1.3], [1.6, 1], [0.45, 1.35], [1.9, 1.35], [0.2, 1]].map(([x, z], i) => part(new SphereGeometry(0.12, 5, 4), i % 2 ? '#fffdf5' : '#ece7d8', [x, 0.12, z], [i, i * 2, 0])),
+        ...table, ...chair(1.15, 1), ...[[1, 1], [1.35, 1.3], [1.6, 0.9], [1.05, 1.45], [1.9, 1.25], [0.85, 0.75]].map(([x, z], i) => part(new SphereGeometry(0.12, 5, 4), i % 2 ? '#fffdf5' : '#ece7d8', [x, 0.12, z], [i, i * 2, 0])),
         box(0.36, 0.1, 0.46, '#fffdf5', -0.1, 0.92, 0.47),
     ])
     // a stand under a cloth, and the tree the apples are from
@@ -200,7 +205,7 @@ export function workGeometry(name: Name): BufferGeometry {
     return typewriterGeometry()
 }
 /** Words of little blocks: five rows of three */
-const LETTERS: Record<string, string> = {F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', E: '111100110100111'}
+const LETTERS: Record<string, string> = {F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
 const words = (text: string, k: number, color: string, y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
     on === '1' ? [box(k * 0.98, k * 0.98, 0.06, color, (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
 const PLANK = '#d3a062', POST = '#8a5a33'
@@ -225,6 +230,19 @@ export const heapGeometry = () => merge([
     box(0.6, 0.45, 0.45, '#8f9a94', 1.2, 0.05, 0.7, [0, 0.5, 0.15]), box(0.5, 0.3, 0.35, '#a86f3c', 0.6, 0.05, 1.05, [0, -0.3, 0]), box(0.9, 0.05, 0.5, '#7d8f8c', 0.1, 0.09, 1.1, [0.1, 0.2, 0]),
     limb([1.3, 0.1, -0.6], [0.7, 1.5, -0.9], 0.05, '#5a6468'), limb([-1.4, 0.1, -0.3], [-0.6, 0.9, -1], 0.05, '#8a5a33'),
 ])
+/** What people make, one piece of each */
+export const goodsGeometry = (what: Goods): BufferGeometry => {
+    if (what === 'apples') return bagGeometry()
+    if (what === 'book') return merge([box(0.36, 0.11, 0.46, '#fffdf5', 0.01, 0.015), box(0.4, 0.03, 0.5, '#c43a2c'), box(0.4, 0.03, 0.5, '#c43a2c', 0, 0.115), box(0.03, 0.14, 0.5, '#a02c20', -0.19), box(0.22, 0.01, 0.1, '#ffcf1a', 0.02, 0.146, -0.08)])
+    // a sheet with a little board on it
+    if (what === 'puzzles') return merge([box(0.42, 0.07, 0.5, '#fffdf5'), box(0.3, 0.01, 0.3, '#5a6fc0', 0, 0.07, 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => box(0.07, 0.012, 0.07, '#fffdf5', (i % 4 - 1.5) * 0.075, 0.071, (i % 2 + (i >> 2) * 2 - 1.5) * 0.075 + 0.04))])
+    // a rolled map of the sky
+    return merge([tube(0.085, 0.085, 0.62, '#2f3f7c', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.09, 0.09, 0.07, '#ffcf1a', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.06, 0.06, 0.63, '#fffdf5', 0, 0.09, 0, [0, 0, Math.PI / 2])])
+}
+/** The box beside a table where finished pieces lie */
+export const crateGeometry = () => merge([box(1.16, 0.42, 0.56, '#c99250'), ...[0.04, 0.24].map(y => box(1.2, 0.13, 0.6, PLANK, 0, y)), box(1.24, 0.05, 0.64, '#8a5a33', 0, 0.42)])
+/** The way to the town, and a sign that says so */
+export const signpostGeometry = () => merge([box(0.13, 2.1, 0.13, POST), box(2.15, 0.72, 0.09, '#fffdf5', -0.15, 1.45, 0.08), ...words('TOWN', 0.105, '#33434d', 1.55, 0.14).map(p => ({...p, geometry: p.geometry.translate(-0.15, 0, 0)})), part(new CylinderGeometry(0.51, 0.51, 0.09, 3), '#fffdf5', [-1.4, 1.81, 0.08], [Math.PI / 2, -Math.PI / 6, 0])])
 export const appleGeometry = () => merge([ball(0.1, '#c4372a', 0, 0.1, 0), box(0.02, 0.07, 0.02, '#5f3c20', 0, 0.18, 0)])
 export const bagGeometry = () => merge([box(0.5, 0.5, 0.34, '#d9b98a'), ball(0.13, '#c4372a', -0.12, 0.54, 0.02), ball(0.13, '#c4372a', 0.12, 0.55, -0.03), ball(0.12, '#b8c94a', 0, 0.6, 0.06)])
 /** Looked at from +z */

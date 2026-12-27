@@ -27,24 +27,30 @@ export const TV_SPOTS: Point[] = [-3200, -1800, -400].map(x => ({x: MID.x + x, y
 /** Where finished computers are put, in front of the garage */
 export const YARD: Point[] = [-300, -1900, -3500].map(x => ({x: MID.x + x, y: MID.y + 4700}))
 
-/** What a computer costs, and a bag of apples */
-export const PRICE = 40, APPLES_PRICE = 5
+/** What a computer costs */
+export const PRICE = 40
+/** What people here make and sell. A piece takes `by hand` or `with` a computer so many ticks of work; `most` fit beside the table */
+export type Goods = 'book' | 'apples' | 'puzzles' | 'map'
+export interface Craft {what: Goods, price: number, byHand: number, with: number, most: number, /** there from the start */ first: number}
 export type Name = 'Rosa' | 'Omar' | 'Kenji' | 'Ada'
 export interface Home {name: Name, house: Rect, /** the table beside it, where they do what they do */ table: Rect, seat: Point, /** the way they look there */ looks: Point, savings: number
     /** How long they work between two walks, and before the first one (ticks) */
     works: number, first: number
     /** How often they look at a computer before they are sure that they want it */
-    sure: number}
-const home = (name: Name, x: number, y: number, savings: number, works: number, first: number, sure: number, behind = false): Home => ({
-    name, savings, works: works * TICKS, first: first * TICKS, sure, house: {x, y, w: 6000, h: 5000}, table: {x: x + 3450, y: y + 5900, w: 900, h: 1400},
+    sure: number
+    craft: Craft}
+const craft = (what: Goods, price: number, byHand: number, fast: number, most = 4, first = 1): Craft => ({what, price, byHand: byHand * TICKS, with: fast * TICKS, most, first})
+const home = (name: Name, x: number, y: number, savings: number, works: number, first: number, sure: number, does: Craft, behind = false): Home => ({
+    name, savings, craft: does, works: works * TICKS, first: first * TICKS, sure, house: {x, y, w: 6000, h: 5000}, table: {x: x + 3450, y: y + 5900, w: 900, h: 1400},
     seat: behind ? {x: x + 3900, y: y + 5450} : {x: x + 5000, y: y + 6600}, looks: behind ? {x: 0, y: 1000} : {x: -1000, y: 0},
 })
 /** Rosa writes, Omar sells apples, Kenji plays chess, Ada counts stars */
-export const HOMES: Home[] = [home('Rosa', 9500, 22000, 60, 32, 14, 1), home('Omar', 34000, 25500, 25, 55, 38, 1, true), home('Kenji', 18000, 32500, 50, 28, 4, 2), home('Ada', 30000, 8500, 70, 36, 24, 2)]
-const OMAR = 1
-/** Bags of apples Omar has, and where one stands to buy them */
-export const APPLES = 12
-const AT_STAND: Point = {x: HOMES[OMAR].table.x + 450, y: HOMES[OMAR].table.y + 2300}
+export const HOMES: Home[] = [home('Rosa', 9500, 22000, 60, 32, 14, 1, craft('book', 12, 55, 22)), home('Omar', 34000, 25500, 25, 55, 38, 1, craft('apples', 5, 24, 15, 12, 8), true), home('Kenji', 18000, 32500, 50, 28, 4, 2, craft('puzzles', 8, 38, 15)), home('Ada', 30000, 8500, 70, 36, 24, 2, craft('map', 14, 62, 25))]
+/** Where one stands to buy from somebody: before their table */
+const counter = (h: Home): Point => ({x: h.table.x + 450, y: h.table.y + 2300})
+/** Where the path from the town comes in. Visitors bring what cash they want to spend */
+export const TOWN: Point = {x: 1500, y: 31500}
+export const VISITORS = 2, VISITOR_CASH = 30
 
 /** Planks beside the garage, enough for a stand */
 export const WOOD: Point = {x: 29300, y: 21500}
@@ -61,7 +67,7 @@ export const SIGHT = 7500
 /** What a computer is made of, in the order it goes in. All of it was in the television */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 /** How long things take (ticks) */
-export const TIME = {lift: 12, apart: 56, piece: 38, on: 26, pay: 22, look: 60, answer: 80, rest: 24, stand: 170}
+export const TIME = {lift: 12, apart: 56, piece: 38, on: 26, pay: 22, look: 60, answer: 80, rest: 24, stand: 170, visit: 28 * TICKS, patience: 160}
 
 export interface Bench {
     /** What lies on it: a television, its pieces with the computer they become, or a computer that works */
@@ -74,7 +80,7 @@ export interface Bench {
 export interface Person extends Point {
     /** Points still to walk to, the next one first */
     path: Point[]
-    carries?: 'tv' | 'computer' | 'apples' | 'wood'
+    carries?: 'tv' | 'computer' | 'wood' | Goods
     /** Ticks into lifting something, or putting it down */
     lift: number
     faceX: number
@@ -93,7 +99,7 @@ export interface Neighbour extends Person {
     name: Name
     /**
      * `home`: works at the table. `strolls`: free time. Who sees the stand `comes` over and `looks`; then goes on with the
-     * walk, or `waits` for you, `pays`, `fetches` the computer and `brings` it home. For apples: `shops`, then `buys`. `back`: on the way home
+     * walk, or `waits` for you, `pays`, `fetches` the computer and `brings` it home. With cash to spare: `shops` at a neighbour's, then `buys`. `back`: on the way home
      */
     doing: 'home' | 'strolls' | 'comes' | 'looks' | 'waits' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
     /** Ticks into what takes a while on the spot */
@@ -108,6 +114,22 @@ export interface Neighbour extends Person {
     visits: number
     /** Owns a computer */
     has: boolean
+    /** Finished pieces beside the table, and ticks of work in the next one */
+    goods: number
+    made: number
+    /** Whose goods this one wants: a place in `neighbours` */
+    to: number
+    /** Went shopping last time: now a walk */
+    shopped: boolean
+}
+/** Somebody from the town: comes to buy something or two, and goes again */
+export interface Visitor extends Person {
+    id: number
+    doing: 'comes' | 'buys' | 'leaves'
+    to: number
+    wait: number
+    /** Where they have been, as places in `neighbours` */
+    been: number[]
 }
 export interface Stand extends Point {
     /** The planks are there */
@@ -121,8 +143,11 @@ export interface Game {
     tick: number
     you: You
     neighbours: Neighbour[]
-    /** Bags of apples left at Omar's stand */
-    apples: number
+    visitors: Visitor[]
+    /** All the cash that visitors have spent here: the only cash that comes in */
+    fromTown: number
+    /** What was sold between people in this tick: by whom, and for how much */
+    sales: {by: number, cash: number}[]
     /** Old televisions in the garage, and on the scrap heap */
     tvs: number
     scrap: number
@@ -134,15 +159,15 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'apples' | 'wood' | 'stand' | 'shelf' | 'stored'
+export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'trade' | 'visitor' | 'wood' | 'stand' | 'shelf' | 'stored'
 export type Order = {type: 'go', x: number, y: number} | {type: 'make'} | {type: 'sell', to: number} | {type: 'stand', x?: number, y?: number} | {type: 'stock'} | {type: 'scrap'}
 
 export const createGame = (seed = 1): Game => ({
     seed,
     tick: 0, tvs: TV_SPOTS.length, scrap: SCRAP, yard: YARD.map(() => false), events: [], bench: {has: 'nothing', pieces: 0, done: 0},
     you: {x: MID.x + 2300, y: MID.y + 6200, path: [], lift: 0, busy: false, faceX: 0, faceY: 1000, cash: 0, to: 0},
-    apples: APPLES,
-    neighbours: HOMES.map(({name, seat, looks, savings, works, first}) => ({...seat, name, path: [], lift: 0, faceX: looks.x, faceY: looks.y, cash: savings, doing: 'home', wait: works - first, route: [], spot: -1, seen: false, visits: 0, has: false})),
+    visitors: [], fromTown: 0, sales: [],
+    neighbours: HOMES.map(({name, seat, looks, savings, works, first, craft: c}) => ({...seat, name, path: [], lift: 0, faceX: looks.x, faceY: looks.y, cash: savings, doing: 'home', wait: works - first, route: [], spot: -1, seen: false, visits: 0, has: false, goods: c.first, made: 0, to: -1, shopped: false})),
 })
 
 const within = (p: Point, r: Rect, by = 0) => p.x > r.x - by && p.x < r.x + r.w + by && p.y > r.y - by && p.y < r.y + r.h + by
@@ -320,7 +345,7 @@ function unload(g: Game): boolean {
         if (!lifted(u)) return false
         s!.wood = true
         // from now on one walks around it
-        for (const p of [u, ...g.neighbours]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
+        for (const p of [u, ...g.neighbours, ...g.visitors]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
         g.events.push('laid')
     } else if (u.job === 'scrap' || g.bench.has !== 'nothing') {
         // to the others at the back wall
@@ -477,6 +502,58 @@ function walkAbout(g: Game): Point[] {
     return out
 }
 
+/** Who has something to sell that `p` can pay, is at home, and has nobody else there: the one with the most of it */
+function seller(g: Game, p: Person, not: number[]): number {
+    let best = -1, most = 0
+    g.neighbours.forEach((n, i) => {
+        const {price} = HOMES[i].craft, taken = g.neighbours.some(o => o !== p && (o.doing === 'shops' || o.doing === 'buys') && o.to === i) || g.visitors.some(v => v !== p && v.doing !== 'leaves' && v.to === i)
+        if (n.doing !== 'home' || !n.goods || p.cash < price || taken || not.includes(i) || n.goods * price <= most) return
+        most = n.goods * price
+        best = i
+    })
+    return best
+}
+
+/** Cash for goods */
+function trade(g: Game, p: Person, by: number) {
+    const {what, price} = HOMES[by].craft
+    p.cash -= price
+    g.neighbours[by].cash += price
+    g.neighbours[by].goods--
+    p.carries = what
+    g.sales.push({by, cash: price})
+    g.events.push('trade')
+}
+
+/** Somebody from the town: true when they are gone again */
+function visit(g: Game, v: Visitor): boolean {
+    if (v.path.length) {
+        walk(v, 125)
+        return false
+    }
+    if (v.doing === 'leaves') return isAt(g, v, TOWN)
+    if (v.to < 0) {
+        v.to = v.been.length < 2 ? seller(g, v, v.been) : -1
+        v.doing = v.to < 0 ? 'leaves' : 'comes'
+        return false
+    }
+    if (!isAt(g, v, counter(HOMES[v.to]))) return false
+    face(v, v.x, v.y - 1)
+    const n = g.neighbours[v.to], there = n.doing === 'home' && n.goods > 0
+    v.doing = there ? 'buys' : 'comes'
+    // nobody there: waits a while, then tries somebody else
+    if (++v.wait < (there ? TIME.pay : TIME.patience)) return false
+    if (there) {
+        const {price} = HOMES[v.to].craft
+        trade(g, v, v.to)
+        g.fromTown += price
+    }
+    v.wait = 0
+    v.been.push(v.to)
+    v.to = -1
+    return false
+}
+
 /** Somebody who lives here */
 function live(g: Game, n: Neighbour, at: Home) {
     const took = (ticks: number) => {
@@ -503,11 +580,19 @@ function live(g: Game, n: Neighbour, at: Home) {
     if (n.path.length) return walk(n, n.doing === 'comes' ? 125 : SPEED)
     const spot = n.spot < 0 ? n : placeOf(g.stand!, n.spot)
     if (n.doing === 'home') {
+        // a piece now and then, while there is room beside the table
+        if (n.goods < at.craft.most && ++n.made >= (n.has ? at.craft.with : at.craft.byHand)) {
+            n.made = 0
+            n.goods++
+        }
         if (!took(at.works)) return
-        const omar = g.neighbours[OMAR]
-        // no need to save any more: apples, when Omar is there and nobody else is
-        if (n.has && n !== omar && n.cash >= APPLES_PRICE && g.apples && omar.doing === 'home' && !g.neighbours.some(o => o.doing === 'shops' || o.doing === 'buys')) n.doing = 'shops'
-        else {
+        // no need to save any more: something from a neighbour every other time, else a walk
+        const from = n.has && !n.shopped ? seller(g, n, [g.neighbours.indexOf(n), n.to]) : -1
+        n.shopped = from >= 0
+        if (from >= 0) {
+            n.to = from
+            n.doing = 'shops'
+        } else {
             n.doing = 'strolls'
             n.seen = false
             n.route = walkAbout(g)
@@ -534,23 +619,16 @@ function live(g: Game, n: Neighbour, at: Home) {
         n.carries = 'computer'
         n.doing = 'brings'
     } else if (n.doing === 'shops') {
-        if (!isAt(g, n, AT_STAND)) return
+        if (!isAt(g, n, counter(HOMES[n.to]))) return
         face(n, n.x, n.y - 1)
         n.doing = 'buys'
     } else if (n.doing === 'buys') {
-        // Omar may have left for a computer: then another time
-        if (g.neighbours[OMAR].doing !== 'home') {
-            n.wait = 0
-            n.doing = 'back'
-            return
-        }
-        if (!took(TIME.pay)) return
-        n.cash -= APPLES_PRICE
-        g.neighbours[OMAR].cash += APPLES_PRICE
-        g.apples--
-        n.carries = 'apples'
+        // the neighbour may have left: then another time
+        const there = g.neighbours[n.to].doing === 'home' && g.neighbours[n.to].goods > 0
+        if (there && !took(TIME.pay)) return
+        if (there) trade(g, n, n.to)
+        n.wait = 0
         n.doing = 'back'
-        g.events.push('apples')
     } else if (n.doing === 'brings' || n.doing === 'back') {
         if (!isAt(g, n, at.seat)) return
         face(n, n.x + at.looks.x, n.y + at.looks.y)
@@ -569,6 +647,7 @@ export function step(g: Game, orders: Order[] = []): Game {
     const u = g.you
     g.tick++
     g.events = []
+    g.sales = []
     // while somebody counts out the cash, you stay
     for (const o of g.neighbours.some(n => n.doing === 'pays') ? [] : orders) {
         if (o.type === 'go') {
@@ -593,5 +672,15 @@ export function step(g: Game, orders: Order[] = []): Game {
     else if (u.job === 'stock') stock(g)
     else if (u.job === 'scrap') fetch(g)
     g.neighbours.forEach((n, i) => live(g, n, HOMES[i]))
+    // word gets around in the town: when there is something to buy, somebody comes
+    if (g.tick % TIME.visit === 0 && g.visitors.length < VISITORS) {
+        const v: Visitor = {...TOWN, id: g.tick / TIME.visit, path: [], lift: 0, faceX: 1000, faceY: 0, cash: VISITOR_CASH, doing: 'comes', to: -1, wait: 0, been: []}
+        v.to = seller(g, v, [])
+        if (v.to >= 0) {
+            g.visitors.push(v)
+            g.events.push('visitor')
+        }
+    }
+    g.visitors = g.visitors.filter(v => !visit(g, v))
     return g
 }

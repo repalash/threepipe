@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
-    APPLES, canMake, canPlace, createGame, DOOR, findPath, Game, GameEvent, GARAGE, HOMES, isInside, isOpen, onGrass, onStand, Order, PIECES, PRICE, progress, SIZE, step,
-    SCRAP, TICKS, TV_SPOTS, waiting, WALL, YARD,
+    canMake, canPlace, createGame, DOOR, findPath, Game, GameEvent, GARAGE, HOMES, isInside, isOpen, onGrass, onStand, Order, PIECES, PRICE, progress, SIZE, step,
+    SCRAP, TICKS, TV_SPOTS, VISITORS, waiting, WALL, YARD,
 } from '../../examples/_age-of-internet/sim'
 
 const computers = (g: Game) => onGrass(g) + onStand(g)
@@ -10,7 +10,8 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     const events: GameEvent[] = []
     for (let i = 0; i < most * TICKS; i++) {
         step(g, i ? [] : orders)
-        events.push(...g.events)
+        // what the others do among themselves goes on all the time
+        events.push(...g.events.filter(e => e !== 'visitor' && e !== 'trade'))
         if (stop(g)) return events
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
@@ -111,7 +112,7 @@ describe('Age of Internet: you and a garage', () => {
     it('a computer on the grass is not for sale: nobody comes for it', () => {
         const g = createGame()
         run(g, o => computers(o) === 1, make)
-        for (let i = 0; i < 300 * TICKS; i++) for (const n of step(g).neighbours) expect(['home', 'strolls', 'back']).toContain(n.doing)
+        for (let i = 0; i < 300 * TICKS; i++) if (step(g).neighbours.some(n => !['home', 'strolls', 'back'].includes(n.doing))) throw new Error('after ' + i)
     })
 
     it('you build the stand from the wood beside the garage, and put the computer on it', () => {
@@ -167,7 +168,11 @@ describe('Age of Internet: you and a garage', () => {
             const g = opened(), n = g.neighbours.find(o => o.name === name)!
             // only this one is ever free
             for (const o of g.neighbours) if (o !== n) Object.assign(o, {wait: -1e9, doing: 'home', path: [], spot: -1})
-            for (let i = 0; i < 900 * TICKS && n.doing !== 'waits'; i++) step(g)
+            for (let i = 0; i < 900 * TICKS && n.doing !== 'waits'; i++) {
+                // nobody buys apples
+                g.neighbours[1].goods = 0
+                step(g)
+            }
             if (visits === Infinity) {
                 expect(n.visits).toBeGreaterThan(1)
                 expect(n.doing).not.toBe('waits')
@@ -202,13 +207,13 @@ describe('Age of Internet: you and a garage', () => {
     it('everything sells within some minutes, for any walks and any place; no cash is made or lost, nobody walks through a wall', () => {
         const solid = [GARAGE, ...HOMES.flatMap(h => [h.house, h.table])], times: number[] = []
         for (let seed = 1; seed <= 12; seed++) {
-            const g = createGame(seed), all = () => g.you.cash + g.neighbours.reduce((a, n) => a + n.cash, 0), start = all()
+            const g = createGame(seed), all = () => g.you.cash + g.neighbours.reduce((a, n) => a + n.cash, 0) - g.fromTown, start = all()
             const at = seed % 3 ? HERE : {x: 36000, y: 20000}
             while (g.you.cash < 3 * PRICE && g.tick < 1500 * TICKS) {
                 const who = g.neighbours.findIndex(n => n.doing === 'waits')
                 step(g, g.tick % 20 || g.you.job ? [] : who >= 0 ? sell(who) : onGrass(g) && !g.stand ? [{type: 'stand', ...at}] : make)
                 if (all() !== start || g.neighbours.some(n => n.cash < 0)) throw new Error(`cash, map ${seed}, tick ${g.tick}`)
-                for (const {x, y, name} of g.neighbours) if (solid.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)) throw new Error(`${name} at ${x}, ${y}, map ${seed}`)
+                for (const {x, y} of [...g.neighbours, ...g.visitors]) if (solid.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)) throw new Error(`somebody at ${x}, ${y}, map ${seed}`)
             }
             times.push(Math.round(g.tick / TICKS))
             expect(g.you.cash, `map ${seed}`).toBe(3 * PRICE)
@@ -217,13 +222,33 @@ describe('Age of Internet: you and a garage', () => {
         expect(times.reduce((a, b) => a + b) / times.length, times.join()).toBeLessThan(420)
     })
 
-    it('who has a computer buys apples from Omar with what is left', () => {
-        const g = createGame(3)
-        for (let i = 0; i < 1200 * TICKS; i++) {
-            const who = g.neighbours.findIndex(n => n.doing === 'waits')
-            step(g, i % 20 || g.you.job ? [] : who >= 0 ? sell(who) : onGrass(g) && !g.stand ? stand : make)
+    it('people make things, and visitors from the town pay for them: everybody earns, each more with a computer', () => {
+        const earned = (has: boolean) => {
+            const g = createGame(3), start = g.neighbours.map(n => n.cash), sold = [0, 0, 0, 0]
+            for (const n of g.neighbours) n.has = has
+            let most = 0
+            for (let i = 0; i < 900 * TICKS; i++) {
+                for (const {by, cash} of step(g).sales) sold[by] += cash
+                most = Math.max(most, g.visitors.length)
+                if (g.neighbours.some((n, k) => n.goods < 0 || n.goods > HOMES[k].craft.most || n.cash < 0)) throw new Error('after ' + i)
+            }
+            expect(most).toBeGreaterThan(0)
+            expect(most).toBeLessThanOrEqual(VISITORS)
+            expect(g.neighbours.reduce((a, n) => a + n.cash, 0) - start.reduce((a, b) => a + b)).toBe(g.fromTown)
+            return sold
         }
-        expect(g.apples).toBeLessThan(APPLES)
+        const hand = earned(false), computer = earned(true)
+        hand.forEach((cash, i) => {
+            expect(cash, HOMES[i].name).toBeGreaterThan(20)
+            expect(computer[i], `${HOMES[i].name}: ${hand.join()} by hand, ${computer.join()} with a computer`).toBeGreaterThan(cash * 1.25)
+        })
+    })
+
+    it('who has a computer buys from the neighbours too, and carries it home', () => {
+        const g = createGame(3), carried = new Set<string>()
+        for (const n of g.neighbours) n.has = true
+        for (let i = 0; i < 600 * TICKS; i++) for (const n of step(g).neighbours) if (n.carries) carried.add(n.carries)
+        expect(carried.size).toBeGreaterThan(1)
     })
 
     it('you bring old televisions from the scrap heap, one by one, until the garage is full', () => {
@@ -255,7 +280,7 @@ describe('Age of Internet: you and a garage', () => {
         }
     })
 
-    it('with the scrap everybody gets a computer, Omar too, from what the others pay him', () => {
+    it('with the scrap everybody gets a computer, Omar too, from the apples he sells', () => {
         const times: number[] = []
         for (let seed = 1; seed <= 8; seed++) {
             const g = createGame(seed)

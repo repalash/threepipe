@@ -39,6 +39,8 @@
         #bubble { position: fixed; left: 0; top: 0; width: min(330px, calc(100vw - 28px)); padding: 11px 17px 13px; pointer-events: none; line-height: 1.32; } #bubble b { display: block; color: #a83a1f; } #bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -10px; border: 10px solid transparent; border-top-color: var(--paper); border-bottom: 0; }
         #bubble small { display: block; font-size: 14px; color: #56665f; margin: 1px 0 5px; font-variant-numeric: tabular-nums; }
         #bubble.below::after { bottom: auto; top: -9px; border-top: 0; border-bottom: 10px solid var(--paper); }
+        .plus { position: absolute; transform: translate(-50%, -100%); font-size: 24px; font-weight: 850; color: #fff; -webkit-text-stroke: 5px #10201f; paint-order: stroke fill; animation: rise 1.5s ease-out forwards; } @keyframes rise { to { transform: translate(-50%, -230%); opacity: 0; } }
+        #tags .guest { background: #fffdf5; color: var(--ink); }
         #tags .tag { font-size: 15px; padding: 2px 9px 3px; } #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
         @media (max-width: 760px) { #right { flex-direction: column-reverse; align-items: flex-end; } #have { gap: 14px; padding: 9px 14px; } #have b { font-size: 23px; } #have span { font-size: 13px; } #speed { width: 100px; } #time { padding: 8px 14px 6px; } }
         @media (prefers-reduced-motion: reduce) { #have .got b { animation: none; } }
