@@ -448,6 +448,15 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(b.defines).toMatchObject({USE_BUMPMAP: 1, BUMPMAP_UV: 'uv'})
         expect(b.bumpScale).toBe(-2)
         expect(b.normalScale).toEqual([-1, -1])
+        // a legacy bump scale (legacyBumpScale): the define of the patched bumpmap_pars_fragment, in its own variant
+        const legacy = opaque({bumpMap: new tp.Texture(), bumpScale: 2})
+        legacy.legacyBumpScale = true
+        expect(legacy.defines.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        const l = drawSource(mesh(legacy))
+        const modern = drawSource(mesh(opaque({bumpMap: new tp.Texture(), bumpScale: 2})))
+        expect(l.defines.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        expect(modern.defines.BUMP_MAP_SCALE_LEGACY).toBeUndefined()
+        expect(l.v).not.toBe(modern.v)
         // a displacement map on uv2
         const uv2 = new tp.Texture()
         uv2.channel = 2

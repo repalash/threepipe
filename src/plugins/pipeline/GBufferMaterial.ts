@@ -220,6 +220,8 @@ export class GBufferMaterial extends ShaderMaterial2 {
             ['USE_NORMALMAP_OBJECTSPACE']: normalMap && this.normalMapType === ObjectSpaceNormalMap ? 1 : undefined,
             ['USE_BUMPMAP']: bumpMap ? 1 : undefined,
             ['BUMPMAP_UV']: bumpMap ? uvName(channel(bumpMap)) : undefined,
+            // the legacy bump scale of the source (`legacyBumpScale`): bumpmap_pars_fragment is patched for it (MaterialManager)
+            ['BUMP_MAP_SCALE_LEGACY']: bumpMap && material.defines?.BUMP_MAP_SCALE_LEGACY !== undefined ? '1' : undefined,
             ['USE_DISPLACEMENTMAP']: displacementMap ? 1 : undefined,
             ['DISPLACEMENTMAP_UV']: displacementMap ? uvName(channel(displacementMap)) : undefined,
             ['USE_UV1']: uses(1),

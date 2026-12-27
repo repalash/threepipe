@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- `GBufferMaterial` (GBufferPlugin) draws the normal map and the bump map of a material into the G-buffer normal: it copied them into its uniforms, but three.js compiles their chunks only for a material with its own maps, so the G-buffer had the smooth geometry normal and SSAO, SSR and depth of field missed a material's surface detail. The normal, bump and displacement maps are defined as `map` and `alphaMap` were (`USE_NORMALMAP` with the tangent or object space define, `USE_BUMPMAP`, with each map's uv set), the normal and bump scales are negated for back side materials as three.js does, and the uv sets of these maps are in the `GBufferPlugin` variant key. With a tangent attribute the G-buffer still uses the derivative frame for the normal map, the render the tangents
+- `GBufferMaterial` (GBufferPlugin) draws the normal map and the bump map of a material into the G-buffer normal: it copied them into its uniforms, but three.js compiles their chunks only for a material with its own maps, so the G-buffer had the smooth geometry normal and SSAO, SSR and depth of field missed a material's surface detail. The normal, bump and displacement maps are defined as `map` and `alphaMap` were (`USE_NORMALMAP` with the tangent or object space define, `USE_BUMPMAP`, with each map's uv set), the normal and bump scales are negated for back side materials as three.js does, a legacy bump scale (`legacyBumpScale`, `BUMP_MAP_SCALE_LEGACY`) is kept, and the uv sets of these maps are in the `GBufferPlugin` variant key. With a tangent attribute the G-buffer still uses the derivative frame for the normal map, the render the tangents
 
 ## [0.8.0] - 2026-12-27
 
