@@ -92,6 +92,8 @@ const PLACE = /* glsl */`
     // (in the drifts of field/sand.ts \`scatter\`, by the place and not by the tile)
     float drift = borderNoise(at * 1.9 + 40.0) * 0.65 + borderNoise(at * 5.3) * 0.35;
     float stands = step(grainKeep, 1.0 - grainGather + grainGather * max(0.0, drift - 0.38) * 4.0);
+    // (and those in a few large places, with clean sand between)
+    stands *= step(grainKeep * 0.9 + 0.1, 0.10 + 1.1 * smoothstep(0.50, 0.74, borderNoise(at / 4.6 + 13.0) * 0.75 + borderNoise(at / 1.9) * 0.25));
     stands *= smoothstep(0.02, 0.12, borderMetres(at) - borderFade * 0.35) * (1.0 - smoothstep(0.7, 1.0, length(landRise(at))));
     vec3 ground = vec3(at.x, landAt(at).x, at.y);
     stands *= smoothstep(1.5, 2.6, grain.w * grassPixels / max(1.0, distance(ground, cameraPosition)));
@@ -118,7 +120,7 @@ export class SandGrains {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-3', isCompatible: () => true,
+            extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-4', isCompatible: () => true,
             parsVertexSnippet: SHARE + 'attribute vec4 grain; attribute float grainKeep; uniform float grainGather;', parsFragmentSnippet: '',
             shaderExtender: (s: {vertexShader: string}) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', PLACE) },
         } as MaterialExtension])

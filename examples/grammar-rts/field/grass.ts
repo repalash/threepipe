@@ -74,7 +74,7 @@ const EARTH = /* glsl */`
     bool off = max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
     float grown = off ? 1.0 : landGrown(p, rise), metres = borderMetres(p);
     // (sand lies on the level: a step's face stays earth)
-    float sandy = off ? 0.0 : borderShare(metres, fwidth(metres) * 1.5) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
+    float sandy = off ? 0.0 : (1.0 - borderGrass(p, metres, fwidth(metres) * 1.5)) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
     labGrass = grown * (1.0 - sandy);
     labBare = landEarth;
     labSandy = borderSand;
@@ -103,7 +103,7 @@ const PLACE = /* glsl */`
     at.y = ground;
     float share = grassShare(grassPixels / max(1.0, distance(at, cameraPosition)));
     // it goes over the last tenth of its rank
-    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * (1.0 - borderShare(borderMetres(at.xz), 0.08)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
+    float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * smoothstep(0.0, 0.12, borderGrass(at.xz, borderMetres(at.xz), 0.08) - 0.94 * borderHash(at.xz * 7.3)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
     vGrassAt = at;
     float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
     float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
@@ -212,7 +212,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-15', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-16', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -277,7 +277,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-13', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-14', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

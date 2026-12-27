@@ -7,7 +7,7 @@ import {Color, type IMaterial, type MaterialExtension, Vector3} from 'threepipe'
 // What a surface is (KIND) picks its part: greens turn blue-green in shade and a little yellow in the sun, pale walls
 // and paving go near white, the rest take one clean colour with soft patches in place of their photographed texture.
 
-export const KIND = {plain: 0, green: 1, leaf: 2, plaster: 3, paving: 4, painted: 5, flower: 6, water: 7, figure: 8, thatch: 9, ground: 10, glass: 11, tuft: 12} as const
+export const KIND = {plain: 0, green: 1, leaf: 2, plaster: 3, paving: 4, painted: 5, flower: 6, water: 7, figure: 8, thatch: 9, ground: 10, glass: 11, tuft: 12, rock: 13} as const
 export interface Surface {
     kind: number
     /** the clean colour the surface simplifies to (sRGB) */
@@ -72,6 +72,40 @@ float labTones(float d) {
     float n = clamp((d - 0.5) / 1.1, 0.0, 0.999) * 4.0, f = floor(n);
     return 0.5 + 1.1 * (f + smoothstep(0.25, 0.75, n - f)) / 4.0;
 }
+/* sand: large quiet patches that change their hue slowly (ochre, rose, pale, lilac where it lies low), long streaks as the wind
+   draws them, and in a few places a dry crust, cracked. at: metres; pixel: how many of them one dot covers */
+vec3 labSandAt(vec2 at, vec3 sand, float pixel) {
+    vec2 w = vec2(dot(at, vec2(0.6, -0.8)), dot(at, vec2(0.8, 0.6)));
+    vec2 bent = vec2(w.x / 11.0, w.y / 6.5) + 1.1 * vec2(labNoise(at / 9.0 + 3.0), labNoise(at / 9.0 + 17.0));
+    float a = labNoise(bent), b = labNoise(bent * 1.7 + 31.0), c = labNoise(bent * 0.8 + 57.0);
+    // (a patch ends in the wind's strokes, not in a mist)
+    float ragged = 0.20 * (labNoise(vec2(w.x * 0.45, w.y * 5.0 + labNoise(at * 0.5) * 2.0)) - 0.5) + 0.10 * (labNoise(vec2(w.x * 1.2, w.y * 15.0)) - 0.5);
+    vec3 tint = vec3(1.0);
+    tint = mix(tint, vec3(0.99, 0.88, 0.66), smoothstep(0.46, 0.66, a + ragged));
+    tint = mix(tint, vec3(0.94, 0.77, 0.84), 0.9 * smoothstep(0.52, 0.70, b + ragged));
+    tint = mix(tint, vec3(1.07, 1.13, 1.28), 0.8 * smoothstep(0.56, 0.72, c + ragged));
+    tint = mix(tint, vec3(0.80, 0.74, 1.00), 0.6 * smoothstep(0.58, 0.74, labNoise(bent * 1.3 + 83.0) + ragged));
+    // the streaks: long along the wind, at three widths, each in its own places
+    float s1 = labNoise(vec2(w.x * 0.28, w.y * 2.6 + labNoise(at * 0.35) * 2.0)), s2 = labNoise(vec2(w.x * 0.7 + 9.0, w.y * 8.0 + labNoise(at * 0.6) * 3.0)), s3 = labNoise(vec2(w.x * 1.6, w.y * 24.0));
+    float streak = 0.55 * labTones(0.5 + s1) + 0.30 * labTones(0.5 + s2) * (1.0 - smoothstep(0.03, 0.10, pixel)) + 0.15 * (0.6 + s3);
+    float where = 0.45 + 0.55 * smoothstep(0.3, 0.7, labNoise(at / 5.0 + 41.0));
+    vec3 lit = sand * tint * (1.0 + 0.55 * where * (streak - 1.0));
+    // the crust: cells as wide as a hand is long, dark thin cracks between them
+    float dry = smoothstep(0.70, 0.80, labNoise(at / 6.0 + 71.0) * 0.8 + 0.2 * labNoise(at * 1.3)) * (1.0 - smoothstep(0.010, 0.030, pixel));
+    if (dry > 0.0) {
+        vec2 g = at * 2.6 + 0.5 * vec2(labNoise(at * 3.0), labNoise(at * 3.0 + 9.0)), i = floor(g), f = fract(g);
+        float near = 9.0, next = 9.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y)), h = o + 0.15 + 0.7 * vec2(labHash(i + o), labHash(i + o + 57.0)) - f;
+            float d = dot(h, h);
+            if (d < near) { next = near; near = d; } else if (d < next) next = d;
+        }
+        float gap = sqrt(next) - sqrt(near);
+        lit = mix(lit, lit * vec3(1.06, 1.05, 1.08), dry * 0.6);
+        lit = mix(lit, lit * vec3(0.52, 0.40, 0.46), dry * (1.0 - smoothstep(0.02, 0.055 + pixel * 2.0, gap)));
+    }
+    return lit * (0.985 + 0.05 * (labNoise(at * 38.0) - 0.5));
+}
 /* reed thatch as strokes: courses lapping down the slope, a shadow under each lap, four straws' colours in long
    strokes along the reed, pale at the cut ends of the eave and over the ridge. m: metres along the eave and up it */
 vec3 labThatch(vec2 m, float up) {
@@ -123,6 +157,23 @@ vec3 labShadeAlbedo;
         float k = clamp(dot(base, LAB_LUMA) / labRef, 0.80, 1.40);
         base = mix(base, green * mix(1.0, k, 0.75), labGreens);
         labShadeAlbedo = mix(base, vec3(0.016, 0.200, 0.125) * k, labGreens);
+    } else if (labKind == 13) {
+        // rock: straight layers through the whole of it, a little tilted; a few deep cracks across them; pale where the sun
+        // and the rain have been at it, on top
+        vec3 at = labWorld;
+        vec2 cell = floor(at.xz / 7.0);
+        float lean = dot(at.xz, vec2(labHash(cell + 3.0), labHash(cell + 9.0)) - 0.5) * 0.5, y = at.y + lean + 0.035 * labNoise(at.xz * 3.0 + at.y);
+        float broad = labNoise(vec2(y * 5.5, 3.0)), fine = labNoise(vec2(y * 21.0, 7.0 + 0.6 * labNoise(at.xz * 2.0)));
+        float up = abs(normalize(cross(dFdx(at), dFdy(at))).y), side = 1.0 - smoothstep(0.55, 0.85, up);
+        float tone = mix(0.94 + 0.16 * labNoise(at.xz * 2.3) + 0.10 * labTones(labNoise(at.xz * 7.0)), 0.70 + 0.36 * labTones(broad) + 0.16 * (fine - 0.5), side);
+        // a seam where one layer has worn back under the next
+        tone *= 1.0 - 0.38 * side * smoothstep(0.80, 0.93, 1.0 - abs(2.0 * labNoise(vec2(y * 9.0, 21.0)) - 1.0)) * smoothstep(0.35, 0.6, labNoise(vec2((at.x - at.z) * 1.4, y * 3.0)));
+        vec2 f = mix(at.xz * 1.6, vec2((at.x - at.z) * 1.5, y * 0.8), side) + 0.35 * vec2(labNoise(at.xz * 4.0 + y), labNoise(at.zx * 4.0 + 5.0));
+        float crack = 1.0 - smoothstep(0.006, 0.030, abs(labNoise(f) - 0.5));
+        tone *= 1.0 - 0.45 * crack * smoothstep(0.45, 0.65, labNoise(f * 0.6 + 40.0));
+        base = mix(base, base * tone * mix(vec3(1.08, 1.05, 1.02), mix(vec3(1.0, 0.90, 0.84), vec3(1.02, 1.0, 1.04), broad), side), labSimple);
+        // (its shade keeps the layers: lighter than its colour, which the shade's violet would swallow)
+        labShadeAlbedo = mix(base, base * vec3(1.75, 1.70, 1.45) * mix(1.0, tone, 0.6 * side), labShade);
     } else if (labKind == 11) {
         // window glass: the sky in it, a bright band or two leaning across each pane
         float lean = dot(labWorld.xz, vec2(0.83, 0.56)) + labWorld.y * 0.8;
@@ -157,8 +208,8 @@ vec3 labShadeAlbedo;
             vec3 earth = labBare * (0.62 + 0.62 * labTones(0.5 + 1.0 * layer) * (0.75 + 0.35 * brush) - 0.12);
             earth = mix(earth, vec3(0.255, 0.225, 0.275) * (0.75 + 0.45 * labNoise(face * 3.0)), stone * 0.9);
             earth *= mix(1.0, 0.42, smoothstep(0.02, 0.55, labGrass));
-            // sand: broad soft tones, low ripples, a fine grain
-            if (labSand > 0.0) earth = mix(earth, labSandy * (0.90 + 0.14 * labNoise(labWorld.xz * 0.7) + 0.08 * smoothstep(0.35, 0.65, labNoise(vec2(dot(labWorld.xz, vec2(0.8, 0.6)) * 5.0, dot(labWorld.xz, vec2(-0.6, 0.8)) * 0.9))) + 0.05 * (labNoise(labWorld.xz * 38.0) - 0.5)), labSand);
+            // sand: patches of hue, the wind's streaks, a crust with cracks here and there (labSandAt)
+            if (labSand > 0.0) earth = mix(earth, labSandAt(labWorld.xz, labSandy, max(fwidth(labWorld.x), fwidth(labWorld.z))), labSand);
             base = mix(earth, base, labGrass);
             labShadeAlbedo = mix(earth, labShadeAlbedo, labGrass);
         }
@@ -263,7 +314,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-17',
+        computeCacheKey: 'look-lab-21',
         isCompatible: () => true,
     } as MaterialExtension])
 }

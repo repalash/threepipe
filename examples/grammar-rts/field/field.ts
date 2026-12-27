@@ -4,7 +4,8 @@ import {dressMaterial, KIND, SUN} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
-import {type Change, Land, landLike} from './land.js'
+import {Dry, DRY} from './dry.js'
+import {type Change, Land, landLike, SAND_AT} from './land.js'
 import {grainLike, SandGrains} from './sand.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
@@ -19,6 +20,9 @@ const grassLike = (t: Table): GrassLike => ({
     greens: [t.colour('grass-colour', 'deep'), t.colour('grass-colour', 'sunny'), t.colour('grass-colour', 'shade')],
 })
 
+/** how many metres of its edge the grass thins out over, into sand */
+const THIN = 1.3
+
 export class Field {
     land!: Land
     ground!: GroundMesh
@@ -27,6 +31,8 @@ export class Field {
     private _soil!: PhysicalMaterial
     private _in: {sand: boolean, pond: [x: number, z: number] | null} = {sand: true, pond: null}
     private _stood: Parameters<GroundMesh['clear']>[0] = []
+    /** stones and dry grass on its sand */
+    readonly dry = new Dry()
     /** a sheet of water, where the land has any */
     water: Mesh | null = null
     private _wet = waterUniforms()
@@ -107,6 +113,7 @@ export class Field {
         u.borderFade.value = t.number('soil-border', 'fade')
         u.borderRough.value = t.number('soil-border', 'rough')
         u.borderWave.value = t.number('soil-border', 'wave')
+        u.borderThin.value = THIN
         this._light()
         this._v.viewer.setDirty()
     }
@@ -137,6 +144,11 @@ export class Field {
             this.water.position.set(x, level, z)
             this.water.receiveShadow = true
             this.ground.root.add(this.water)
+        }
+        this.dry.root.removeFromParent()
+        if (this.land.like.sand > 0) {
+            this.dry.set(DRY, this.land, SAND_AT, this.land.like.sand, (x, z) => this.land.like.sand - Math.hypot(x - SAND_AT[0], z - SAND_AT[1]))
+            this.ground.root.add(this.dry.root)
         }
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
