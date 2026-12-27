@@ -5,7 +5,7 @@ import {CameraView, ICameraView} from '../camera/CameraView'
 import {Box3B} from '../../three/math/Box3B'
 import {getFittingDistance} from '../../three/utils/camera'
 import {worldToLocalQuaternion} from '../../three/utils/misc'
-import {cameraLooksAtTargetOnDirty} from '../camera/cameraLooksAtTarget'
+import {cameraControlsActive, cameraLooksAtTargetOnDirty} from '../camera/cameraLooksAtTarget'
 
 /** The distance of a camera's target while controls without a target move it, and the target last put there */
 interface TargetAhead {distance: number, target: Vector3}
@@ -33,7 +33,7 @@ export const iCameraCommons = {
         this.getWorldPosition(this._positionWorld)
         // console.log('target', target, this._controls, this._camera)
         // noinspection PointlessBooleanExpressionJS
-        if (this.controls && this.controls.target && this.controls.enabled !== false && this.target !== this.controls.target) {
+        if (this.controls?.target && cameraControlsActive(this) && this.target !== this.controls.target) {
             this.controls.target.copy(this.target)
             // this.controls.update() // this should be done automatically postFrame
         }
@@ -131,7 +131,7 @@ export const iCameraCommons = {
     },
 
     refreshTarget: function(this: ICamera, distanceFromTarget = 4, setDirty = true) {
-        if (this.controls?.enabled && this.controls.target) {
+        if (this.controls?.target && cameraControlsActive(this)) {
             if (this.controls.target !== this.target) this.target.copy(this.controls.target)
         } else {
             // this.cameraObject.updateWorldMatrix(true, false)

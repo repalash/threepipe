@@ -15,6 +15,7 @@ import {
 import {Class, createCanvasElement, downloadBlob, onChange, serialize, ValOrArr} from 'ts-browser-helpers'
 import {TViewerScreenShader} from '../postprocessing'
 import {
+    cameraControlsActive,
     AddObjectOptions,
     IAnimationLoopEvent,
     ICamera,
@@ -1329,18 +1330,17 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
      * Updates the controls of the main camera after a frame, if the user can interact with it.
      * Disabled controls are skipped: their target is not synced with the camera target (see setDirty), so update() would
      * turn the camera toward a stale target every frame and progressive rendering would never converge.
-     * Not with autoRotate: a turntable that the user cannot move keeps turning.
+     * Not with autoRotate: a turntable that the user cannot move keeps turning, see {@link cameraControlsActive}.
      */
     protected _updateCameraControls() {
         const cam = this._scene.mainCamera
-        const controls = cam?.controls as (ICamera['controls'] & {autoRotate?: boolean}) | undefined
-        if (!cam?.canUserInteract || controls?.enabled === false && !controls.autoRotate) return
+        if (!cam?.canUserInteract || !cameraControlsActive(cam)) return
         const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
         // if (d && d > 0) delta = d
         if (d !== undefined && d === 0) return // not converged yet.
         // if d < 0 or undefined: not recording, do nothing
 
-        if (typeof controls?.update === 'function') controls.update()
+        if (typeof cam.controls?.update === 'function') cam.controls.update()
     }
 
     /**

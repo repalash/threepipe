@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, describe, expect, onTestFinished, test, vi} from 'vitest'
 import {BoxGeometry, EventDispatcher, Group, Mesh, Quaternion, Vector3} from 'three'
-import {animateCameraToViewSpherical, CameraView, CameraViewPlugin, FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
+import {animateCameraToViewSpherical, cameraControlsActive, CameraView, CameraViewPlugin, FirstPersonControls2, OrthographicCamera2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
 
 /** Controls without a target that turn the camera, as FirstPersonControls2 and PointerLockControls2 do */
 class TurnControls extends EventDispatcher<any> {
@@ -325,5 +325,73 @@ describe('PointerLockControls2', () => {
         controls.moveForward(1)
         expect(cam.position.toArray().map((x: number) => +x.toFixed(6))).toEqual([0, 0, 8])
         expect(cam.target.toArray().map((x: number) => +x.toFixed(6))).toEqual([0, 0, -2]) // still 10 ahead
+    })
+})
+
+describe('a turntable with locked controls (enabled = false, autoRotate) shares its target with the camera', () => {
+    /** Controls with a target that turn the camera around it, as OrbitControls3 does */
+    class OrbitLike extends EventDispatcher<any> {
+        enabled = true
+        autoRotate = false
+        target = new Vector3()
+        constructor(readonly object: PerspectiveCamera2) {
+            super()
+        }
+        update() {
+            if (this.autoRotate) this.object.position.sub(this.target).applyAxisAngle(new Vector3(0, 1, 0), 0.3).add(this.target)
+            this.object.lookAt(this.target)
+            this.dispatchEvent({type: 'change'})
+        }
+        dispose() {}
+    }
+    const turntable = (Cam: any) => {
+        const cam = new Cam('')
+        cam.setControlsCtor('orbitlike', (object: any) => new OrbitLike(object))
+        cam.userData.autoLookAtTarget = true
+        cam.userData.__isMainCamera = true
+        cam.position.set(0, 0, 10)
+        cam.target.set(1, 0, 0)
+        cam.controlsMode = 'orbitlike'
+        cam.setDirty()
+        cam.controls.enabled = false
+        return cam
+    }
+
+    test.each([['PerspectiveCamera2', PerspectiveCamera2], ['OrthographicCamera2', OrthographicCamera2]])('%s: turning keeps the target, and it is the pivot when unlocked', (_, Cam) => {
+        const cam = turntable(Cam)
+        cam.controls.autoRotate = true
+        expect(cameraControlsActive(cam)).toBe(true)
+        for (let i = 0; i < 4; i++) cam.controls.update()
+        expect(cam.target.toArray()).toEqual([1, 0, 0])
+        expect(cam.position.distanceTo(cam.target)).toBeCloseTo(Math.sqrt(101), 6)
+        cam.controls.enabled = true
+        cam.setDirty()
+        expect(cam.controls.target.toArray()).toEqual([1, 0, 0])
+    })
+
+    test('a target set while it is locked (fitToView, another model) becomes the pivot', () => {
+        const cam = turntable(PerspectiveCamera2)
+        cam.controls.autoRotate = true
+        cam.target.set(0, 2, 0)
+        cam.setDirty()
+        expect(cam.controls.target.toArray()).toEqual([0, 2, 0])
+        cam.controls.update()
+        expect(cam.target.toArray()).toEqual([0, 2, 0])
+    })
+
+    test('without autoRotate, or while interactions are off, the camera looks at its target itself', () => {
+        const cam = turntable(PerspectiveCamera2)
+        const looks = (x: number) => {
+            cam.target.set(x, 0, 0)
+            cam.setDirty()
+            expect(cam.controls.target.toArray()).toEqual([1, 0, 0]) // not given to the controls
+            expect(cam.getWorldDirection(new Vector3()).angleTo(cam.target.clone().sub(cam.position))).toBeLessThan(1e-6)
+        }
+        expect(cameraControlsActive(cam)).toBe(false)
+        looks(3)
+        cam.controls.autoRotate = true
+        cam.setInteractions(false, 'animation') // a camera animation of a page with a turntable
+        expect(cameraControlsActive(cam)).toBe(false)
+        looks(-4)
     })
 })
