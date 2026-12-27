@@ -14,8 +14,8 @@ export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Col
 export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Painted'} as const
 export type Stage = keyof typeof STAGES
 export type Surface = keyof typeof SURFACES
-/** a number with its range, or a colour */
-export type Setting = {value: number, min: number, max: number, step: number, label: string, unit?: string} | {value: string, label: string}
+/** a number with its range, one of a few choices, or a colour */
+export type Setting = {value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string} | {value: string, label: string}
 export interface Item {
     id: string
     name: string
@@ -51,7 +51,7 @@ export class Table {
             if (i.kind === 'material' ? !SURFACES[i.surface!] || (i.surface === 'painted') !== !i.photo : i.surface || i.photo) fail(`${i.id}: a material says what it is made with, and where its photos are from`)
             if (i.stage && !STAGES[i.stage]) fail(`${i.id}: no stage ${i.stage}`)
             for (const [k, s] of Object.entries(i.settings ?? {})) {
-                if (typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
+                if ('options' in s ? !s.options.includes(s.value) : typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
             }
             if (!i.code !== (i.from === 'none')) fail(`${i.id}: what is made says what it is in the code`)
             if (i.code && !TYPES.includes(i.code.type)) fail(`${i.id}: no type ${i.code.type}`)
@@ -99,6 +99,7 @@ export class Table {
 
     number(id: string, key: string): number { return this._value(id, key, 'number') as number }
     colour(id: string, key: string): string { return this._value(id, key, 'string') as string }
+    choice(id: string, key: string): string { return this._value(id, key, 'string') as string }
     private _value(id: string, key: string, type: string) {
         const v = this.get(id).settings?.[key]?.value
         if (typeof v !== type) throw new Error(`items: ${id} has no ${key}`)

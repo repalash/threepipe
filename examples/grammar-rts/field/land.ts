@@ -11,10 +11,13 @@ export type Edge = typeof EDGES[number]
 export const COVERS = ['grass', 'bare'] as const
 export type Cover = typeof COVERS[number]
 export interface Cell {x: number, z: number, height: number, edge: Edge, cover: Cover}
+const shapeOf = (s: string): 'square' => { if (s !== 'square') throw new Error(`land: no ${s} cells yet`); return s }
 /** What was changed by hand: a cell's place in the grid, its height, edge and cover */
 export type Change = [x: number, z: number, height: number, edge: number, cover: number]
 
 export interface LandLike {
+    /** the cells' outline: only squares so far */
+    shape: 'square'
     size: number
     cell: number
     /** the height of one step or bank */
@@ -29,6 +32,7 @@ export interface LandLike {
     hollow: number
 }
 export const landLike = (t: Table): LandLike => ({
+    shape: shapeOf(t.choice('ground-cell', 'shape')),
     size: t.number('ground', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
     rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'),
 })

@@ -92,6 +92,8 @@
         .chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .chip { min-height: 40px; border-radius: 99px; font-size: 15px; font-weight: 500; }
         .row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 8px; margin-bottom: 10px; }
+        .choice { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; }
+        .choice button[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
         .row output { font-variant-numeric: tabular-nums; color: #5b6080; font-size: 15px; }
         .row .back { min-height: 32px; padding: 0 10px; }
         .row input { grid-column: 1 / -1; width: 100%; height: 34px; margin: 0; accent-color: #3b4488; }

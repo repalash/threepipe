@@ -25,7 +25,7 @@ async function init() {
     const own = new Map(items.flatMap(i => Object.entries(i.settings ?? {}).map(([k, s]) => [i.id + '.' + k, s.value] as const))), SLOT = 'items-settings'
     const tried: Record<string, number | string> = JSON.parse(await store.get(SLOT).catch(() => null) ?? '{}')
     const setting = (key: string): Setting | undefined => { const [id, k] = key.split('.'); return table.items.get(id)?.settings?.[k] }
-    for (const [key, v] of Object.entries(tried)) { const s = setting(key); if (s && typeof s.value === typeof v) s.value = v as never; else delete tried[key] }
+    for (const [key, v] of Object.entries(tried)) { const s = setting(key); if (s && typeof s.value === typeof v && (!('options' in s) || s.options.includes(v as string))) s.value = v as never; else delete tried[key] }
     let keep = 0
     const kept = () => { status('Saving…'); clearTimeout(keep); keep = window.setTimeout(() => void store.put(SLOT, JSON.stringify(tried), 'Items: settings tried', true).then(() => status(store.key ? 'Saved' : 'Saved on this device only'), e => status('Not saved: ' + e.message)), 800) }
 
@@ -170,6 +170,13 @@ async function init() {
         el('panel').scrollTop = 0
     }
     function row(key: string, s: Setting) {
+        if ('options' in s) {
+            // a choice: a button each
+            const set = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1)); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; apply(); kept(); panel() }; return b }))
+            set.setAttribute('role', 'group')
+            set.setAttribute('aria-label', s.label)
+            return make('div', 'row', make('span', '', s.label), set)
+        }
         const input = document.createElement('input'), out = make('output'), was = own.get(key)!, back = make('button', 'back', '↺')
         input.id = 's-' + key
         input.disabled = at.from !== 'table'

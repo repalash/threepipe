@@ -56,6 +56,8 @@ describe('the table', () => {
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]}), base('b', {made: [{item: 'a'}]})]})).toThrow(/ring: a > b > a/)
         expect(() => new Table({items: [base('a'), base('a')]})).toThrow(/twice/)
         expect(() => new Table({items: [base('a', {settings: {x: {value: 5, min: 0, max: 1, step: 0.1, label: 'X'}}})]})).toThrow(/a\.x/)
+        expect(t.choice('ground-cell', 'shape')).toBe('square')
+        expect(() => new Table({items: [base('a', {settings: {x: {value: 'round', options: ['square'], label: 'X'}}})]})).toThrow(/a\.x/)
         expect(() => t.number('grass', 'colour')).toThrow(/no colour/)
     })
 })

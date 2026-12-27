@@ -1400,7 +1400,7 @@
    "name": "Ground cell",
    "kind": "place",
    "from": "table",
-   "says": "A square of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
+   "says": "A piece of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
    "made": [
     {
      "item": "meadow-soil"
@@ -1419,6 +1419,13 @@
     }
    ],
    "settings": {
+    "shape": {
+     "value": "square",
+     "options": [
+      "square"
+     ],
+     "label": "Shape"
+    },
     "size": {
      "value": 2,
      "min": 1,

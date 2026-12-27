@@ -2,7 +2,7 @@
 import {describe, expect, test} from 'vitest'
 import {Land, type LandLike} from '../../../examples/grammar-rts/field/land.js'
 
-const FLAT: LandLike = {size: 64, cell: 2, step: 1, bank: 1.4, upright: 0.3, rolling: 0, hill: 0, terrace: 0, hollow: 0}
+const FLAT: LandLike = {shape: 'square', size: 64, cell: 2, step: 1, bank: 1.4, upright: 0.3, rolling: 0, hill: 0, terrace: 0, hollow: 0}
 /** a block of cells raised to one level */
 const raised = (edge: 'smooth' | 'bank' | 'step', height = 1) => {
     const l = new Land(FLAT), cells = []
