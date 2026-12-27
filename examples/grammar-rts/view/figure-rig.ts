@@ -598,10 +598,11 @@ function head(b: FigureBuilder, o: {dress: boolean}) {
 /** The body below the head: port-life.js's doublet, belt, neck, collar, buttons, legs, feet, arms and hands */
 function body(b: FigureBuilder, o: {dress: boolean, coatSlot: Paint, sleeves: Paint, legs: Paint, buttons?: boolean}) {
     b.joint = J.chest
-    b.wear('doublet', o.dress ? 0x493730 : o.coatSlot)
+    // (the owner's colour on the upper body, to read from afar: a woman's bodice in her coat, her skirt in her cloth)
+    b.wear('doublet', o.dress ? {slot: SLOT.coat, shade: 0.8} : o.coatSlot)
     if (o.dress) {
         b.joint = J.base
-        b.wear('skirt', coat)
+        b.wear('skirt', cloth)
         b.item = ITEM.apron
         b.wear('tabard', 0xf9ebd2)
         b.item = 0

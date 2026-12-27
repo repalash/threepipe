@@ -159,7 +159,7 @@ describe('the grammar modules', () => {
         expect(info.label).toBe(grammar.label)
         const credits: Record<string, RegExp> = {
             'ruins': /^threepipe \(MIT\)$/, 'facade-street': /^threepipe \(MIT\)$/,
-            'cottage': /^threepipe \(MIT\); rule changes and the details stage from the Meadow Cottage study \(Palash Bansal, Apache-2\.0\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
+            'cottage': /^threepipe \(MIT\); rule changes and the details stage from the Meadow Cottage study \(Palash Bansal, MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
             'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
             'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
             'draw-cart': /^threepipe \(MIT\); materials: ShareTextures \(CC0\)$/, 'draw-wall': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/,

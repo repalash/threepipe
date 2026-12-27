@@ -585,10 +585,10 @@ export class Menus {
         const trees = [...NATURE_ASSETS.trees, ...NATURE_ASSETS.lightTrees, ...NATURE_ASSETS.stone, ...NATURE_ASSETS.ore, ...NATURE_ASSETS.berry].map(a => a.key.split('/')[1]).join(', ')
         this._show(`<h2>Credits</h2><div class="help">
             <p><b>Gablecrown</b>: an original game made with <a href="https://threepipe.org" target="_blank">threepipe</a>. Its buildings are shape grammars (generators/grammars, the CGA dialect of symbios-shape, MIT, TheJanusStream; meshed as bevy_symbios_shape, MIT) built live by RuntimeGeneratorPlugin.</p>
-            <p><b>Characters, weapons and shields:</b> ${UNIT_CREDITS}. Horses, deer and siege engines: procedural.</p>
+            <p><b>People and animals:</b> ${UNIT_CREDITS}. Deer: procedural. Siege engines: shape grammars (generators/grammars/rts-ram, rts-caster).</p>
             <p><b>Trees and rocks:</b> treegen by SamG-Coder (MIT): ${trees}.</p>
             <p><b>Materials:</b> Poly Haven (CC0): rough wood, weathered planks, plasters, rock, reed and thatch, clay roof tiles, grass, dirt, cobblestone; ShareTextures and cgbookcase (CC0).</p>
-            <p><b>Meadow (river port, cottage)</b>: Palash Bansal's studies (MIT): the clover and meadow grass of the ground, the tall grass and flowering bush cards and their drawing.</p>
+            <p><b>Meadow (river port, cottage)</b>: Palash Bansal's studies (MIT): the people (their clothes, joints and movements), the cottage (its rules, details, reed and meadow), the clover and meadow grass of the ground, the worn soil of the lanes, the tall grass and flowering bush cards and their drawing.</p>
             <p><b>Sound:</b> synthesised in the browser (WebAudio); no recordings.</p>
             <p><b>Fonts:</b> the system's.</p>
             </div><div class="row"><button data-go="goBack">Back</button></div>`)

@@ -37,6 +37,15 @@ flicker fix, waterfront light and haze, European trees, card bushes, painterly f
 Hearth and Kiln Ages (the study's rules, the details stage, the study's reed and meadow images), side-by-side in
 tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
 
+**Share (s/) paths the game loads** (Palash moves them all to permanent paths at once when final; keep them until then):
+- https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png — the study's reed: the palette's `Reed`,
+  `ReedOld` (generators/grammars/palettes/rts.json) and cottage.json's reed;
+- https://files.threepipe.org/s/cottage-meadow-01/meadow.png — the study's meadow: the palette's `Grass` (house lawns) and
+  cottage.json's lawn.
+(Everything else is on a/ catalog paths or in examples/grammar-rts/textures.)
+
+**Licence** (Palash, pass 11): his Meadow work, the cottage study and the rp18 study are MIT; the credits say so.
+
 **Next, in this order** (approved by the coordinator):
 1. ~~Houses on the cottage grammar~~ (pass 10). Left of it: the garden stage (the study's garden.js: a lawn mesh,
    site-aware grass and flowers, procedural trees) is not ported (the game has its own meadow cards and trees; port it
@@ -117,8 +126,8 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
   (ridge roll 0.86 m, a shrub corner where a tree cell is under 4.4 m, a stone sill under every casement, the eave
   capped at `min(Eave, WallH · min(x, z) / (8 · RoofH))`, a taller ground tier, the door nearer the head beam, a
   gable truss of tie, king post and braces), cottage.json its pieces, the `details` stage and the study's reed and
-  meadow images. Credit: the study's work/LICENSE is Apache-2.0 (threepipe's own licence text, Palash Bansal); the
-  catalog rows of the same files say MIT. Palash decides; the credit line says Apache-2.0 as the file does.
+  meadow images. Credit: MIT, Palash Bansal (his decision, pass 11: his Meadow work, the cottage study and the rp18
+  study are MIT, whatever LICENSE file their packages carry).
 - **Post stages on grammar modules** (generators/src/stages, the generator library, not threepipe core): a
   registry's `post` names stages run after buildObject on the derived terminals; a stage may leave terminals out (it
   replaces them), draws with registry materials (a role's id from its options, else its own default colour) and shares

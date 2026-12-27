@@ -10,7 +10,7 @@
  *   flashing and slates;
  * - a path (a Ground of `Cobbles`): laid as single pavers in courses (the slab left out of the build).
  *
- * Ported from the Meadow Cottage study's details.js (Palash Bansal, threepipe's Grammar Edit preview, Apache-2.0).
+ * Ported from the Meadow Cottage study's details.js (Palash Bansal, threepipe's Grammar Edit preview, MIT).
  * Changed: the reed ends are instanced tiles of fibres (one shared geometry for every house) instead of one mesh a house,
  * and every geometry is shared across builds, so a host pooling instances by geometry draws a town's fittings in a few
  * draws.

@@ -141,6 +141,7 @@ export class Game {
         const start = hall ? [hall.x, hall.z + 6] : [size / 2, size / 2]
         this.camera = new RtsCamera(v.scene.mainCamera, v.canvas, size, start[0], start[1])
         this.camera.groundAt = (x, z) => Math.max(w.map.waterLevel, heightAt(w.map, x, z))
+        this.units.zoom = () => this.camera.distance
         this.camera.edgePan = this.settings.edgePan && !this.demo
         if (this.demo) { this.camera.goal.distance = this.camera.distance = 72 }
         this.camera.jump(start[0], start[1])

@@ -40,8 +40,8 @@ const ITEMS: Record<string, string> = {
     shieldRound: KENNEY + '79152484946d3411/shield-round.glb',
     shieldRect: KENNEY + 'e2816816f607b9fc/shield-rectangle.glb',
 }
-export const UNIT_CREDITS = 'People: the period figures of Palash Bansal\'s Meadow study (its clothes and joints, ported); the horse: Mesh2Motion (CC0); ' +
-    'fallback characters, weapons and shields: Kenney, Mini Characters (CC0)'
+export const UNIT_CREDITS = 'people: the period figures of Palash Bansal\'s Meadow study (MIT; its clothes and joints, ported); the horse: Mesh2Motion (CC0); ' +
+    'fallback characters, weapons, shields and engines: Kenney, Mini Characters and Castle Kit (CC0)'
 
 /** The period figures (figure-rig.ts): their size (1.73 m figures a little larger than life, to read from above, as the Kenney ones were), a rider's */
 const FIG = 1.13, RIDER = 1.0
@@ -73,8 +73,8 @@ const SIEGE = {ram: KENNEY + 'e0f1459b41a83b2f/siege-ram.glb', caster: KENNEY + 
 /** The siege engines as rts grammars (generators/grammars/rts-ram.cga, rts-caster.cga): built once an age, their wheels, log and arm known by id */
 const GENERATORS = new URL('../../../generators/dist/', import.meta.url).href
 const ENGINE_GRAMMARS = {ram: 'rts-ram', caster: 'rts-caster'} as const
-/** the grammars' engines a little under life size (a unit's footprint is 2.2 m across) */
-const ENGINE_SCALE = 0.9
+/** the grammars' engines at life size (Palash's decision; larger than a unit's 2.2 m footprint) */
+const ENGINE_SCALE = 1
 /** A siege engine's piece: its mesh in the model's rest frame, what moves it */
 interface SiegePart {batch: PartBatch, rest: Matrix4, kind: 'frame' | 'wheel' | 'ram' | 'arm', pivot?: Matrix4, pivotInv?: Matrix4, grammar?: boolean, banner?: boolean}
 
@@ -263,6 +263,11 @@ export class UnitsView {
     private _team: Color[] = TEAM_COLOURS.map(c => new Color(c))
     private _tints = new Map<string, Color>()
     ready = false
+    /** the camera's distance (game.ts sets it): people and horses are drawn larger as it pulls back, to read from afar */
+    zoom: () => number = () => 16
+    /** the size people and horses are drawn at: 1 at the closest zoom (16 m), up to 1.35 from 60 m */
+    private _upscale = 1
+
     /** units drawn last frame (for the stats) */
     drawn = 0
 
@@ -445,6 +450,7 @@ export class UnitsView {
         if (!this.ready) return
         const w = this._world
         this.drawn = 0
+        this._upscale = 1 + 0.35 * Math.min(1, Math.max(0, (this.zoom() - 16) / 44))
         for (const u of w.units.values()) {
             if (u.inside !== undefined) continue
             const x = u.px + (u.x - u.px) * alpha, z = u.pz + (u.z - u.pz) * alpha
@@ -501,9 +507,12 @@ export class UnitsView {
     private _drawUnit(u: Unit, x: number, z: number, angle: number, time: number) {
         const look = LOOKS[u.type]
         const y = heightAt(this._world.map, x, z)
-        // a disc of the owner's colour under every unit: who is whose, at a glance from the game's camera
-        const r = UNITS[u.type].radius + (UNITS[u.type].cls === 'villager' ? 0.25 : 0.4)
-        this._proc.get('disc')!.push(_m.compose(_v.set(x, y + 0.06, z), _q.identity(), _s.set(r, 1, r)), this._tint(u.owner, 1))
+        // (no disc under every unit: the owner's colour is on the figures' coats and tabards; rings only round the selected, fx.ts;
+        // Kenney's fallback keeps its disc)
+        if (!this._figures) {
+            const r = UNITS[u.type].radius + (UNITS[u.type].cls === 'villager' ? 0.25 : 0.4)
+            this._proc.get('disc')!.push(_m.compose(_v.set(x, y + 0.06, z), _q.identity(), _s.set(r, 1, r)), this._tint(u.owner, 1))
+        }
         if (look.engine) return this._drawEngine(u, x, y, z, angle, time)
         if (this._figures) return this._drawFigure(u, x, y, z, angle, time)
         const modelKey = look.models[u.id % look.models.length]
@@ -567,7 +576,7 @@ export class UnitsView {
             else base = bit(h(3) < 0.35 ? ITEM.beard : 0)
             l = {kind, base, type: u.type, owner: u.owner, mask: base, coat: new Color(), skin: new Color(SKINS[Math.floor(h(6) * 5)]), hair: new Color(HAIRS[Math.floor(h(7) * 5)]),
                 cloth: new Color(folk ? SLACKS[Math.floor(h(8) * 5)] : AGE_CLOTH[0])}
-            teamCoat(team, WOOLS[Math.floor(h(9) * WOOLS.length)], folk ? 0.45 : 0.82, l.coat)
+            teamCoat(team, WOOLS[Math.floor(h(9) * WOOLS.length)], folk ? 0.66 : 0.92, l.coat)
             this._looks.set(u.id, l)
         }
         // (the Hearth Age's levies wear their coats in the owner's colour; tabards over quilted coats and mail from the Kiln Age)
@@ -593,7 +602,7 @@ export class UnitsView {
             const seat = this._drawHorse(u.owner, x, y, z, angle, moving ? (UNITS[u.type].speed > 3 ? 2 : 1) : 0, time + u.id * 0.37, u.anim === 'attack')
             // astride: the hips on the saddle
             base = seat.multiply(_m2.makeTranslation(0, -0.8 * RIDER, -0.05)).multiply(_m.makeScale(RIDER, RIDER, RIDER))
-        } else base = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(FIG, FIG, FIG))
+        } else base = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.setScalar(FIG * this._upscale))
         F.push(l.kind, base, F.row(clip, ct), l)
     }
 
@@ -606,7 +615,7 @@ export class UnitsView {
         if (H) {
             // the clip by the gait; a horse standing now and then grazes (by its own time, not in step with the others)
             const clip = rearing ? 'rear' : gait === 2 ? 'run' : gait === 1 ? 'trot' : (Math.floor(time / 9) % 3 === 2 ? 'eat' : 'idle')
-            const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(1, 1, 1))
+            const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.setScalar(this._figures ? this._upscale : 1))
             H.push(root, clip, time)
             const seat = H.seat(clip, time)
             void owner
@@ -834,7 +843,7 @@ export class UnitsView {
         if (look.engine) return
         if (this._figures) {
             const l = this._lookOf(c)
-            const base = new Matrix4().compose(_v.set(c.x, y, c.z), _q.setFromAxisAngle(UP, c.angle), _s.set(FIG, FIG, FIG))
+            const base = new Matrix4().compose(_v.set(c.x, y, c.z), _q.setFromAxisAngle(UP, c.angle), _s.setScalar(FIG * this._upscale))
             if (c.type === 'folk') l.mask = l.base
             this._figures.push(l.kind, base, this._figures.row('die', c.t), l)
             if (look.mount) this._proc.get('horse-body')!.push(new Matrix4().compose(_v.set(c.x + Math.cos(c.angle) * 1.2, y + 0.35, c.z - Math.sin(c.angle) * 1.2), _q.setFromAxisAngle(UP, c.angle).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)), _s.set(1, 1, 1)))
