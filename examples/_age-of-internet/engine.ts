@@ -11,7 +11,7 @@ export interface Person extends Point {
     /** What they own, and what is part of them (energy) */
     has: Amounts
     /** What they hold in their hands */
-    holds?: {what: ResourceId, n: number}
+    holds?: {what: ResourceId, n: number, /** where it lay */ from?: PlaceId}
     /** Points still to walk to, the next one first */
     path: Point[]
     /** Ticks into lifting something, putting it down, paying or eating */
@@ -23,6 +23,8 @@ export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat'
 export interface You extends Person {
     job?: Job
     asleep: boolean
+    /** Goes on with the job when it is done, for as long as it can be done */
+    again: boolean
     /** Has opened the stand, and is still there */
     opened: boolean
     /** At work now */
@@ -98,7 +100,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'stopped' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

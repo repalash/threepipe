@@ -95,8 +95,8 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     energy: {name: 'Energy', in: 'person', one: 'energy', level: 'Energy', most: 100, perHour: {awake: -2, carrying: -6, resting: 4, asleep: 11}, restsTo: 30, walkAt: [[0, 0.4], [30, 1]], low: 30},
     canBuild: {name: 'Build a computer', in: 'skills', one: 'building computers'},
     canStand: {name: 'Build a stand', in: 'skills', one: 'building stands'},
-    canStock: {name: 'Fill the stand', in: 'skills', one: 'filling stands'},
-    canFetch: {name: 'Get old TVs', in: 'skills', one: 'getting old TVs'},
+    canStock: {name: 'Put on the stand', in: 'skills', one: 'filling stands'},
+    canFetch: {name: 'Get an old TV', in: 'skills', one: 'getting old TVs'},
     canTend: {name: 'Open the stand', in: 'skills', one: 'keeping a stand'},
     canBuy: {name: 'Buy food', in: 'skills', one: 'buying food', inborn: true},
     canEat: {name: 'Eat', in: 'skills', one: 'eating', inborn: true},
@@ -125,9 +125,9 @@ export const PLACES: Table<PlaceId, Place> = {
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Work: takes some things, one or many, and makes others out of them. What it takes of a body goes bit by bit; the rest when it begins. It goes step by step. How long it takes depends on who does it */
-export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId}
-/** Carries things from one place to another, one by one */
-export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId}
+export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId, /** you can do it again and again with one order */ repeats?: boolean}
+/** Carries one thing from one place to another */
+export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId, repeats?: boolean}
 /** Something else that somebody does, for as long as they like or until it is done. What it changes happens on the way */
 export interface Act {kind: 'act', does: string, takes: Needs, gives: Amounts, /** how long, in words */ time: string, teaches?: ResourceId}
 export type Flow = Make | Move | Act
@@ -135,15 +135,15 @@ const step = (name: string, seconds: number) => ({name, ticks: Math.round(second
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Make => ({kind: 'make', does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild'} as Make,
+    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild', repeats: true} as Make,
     stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7)), teaches: 'canStand'} as Make,
     write: craft('Writes a book', {book: 1}, 55, 10),
     puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38, 7),
     draw: craft('Draws a star map', {map: 1}, 62, 11),
     grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
-    fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch'} as Move,
-    stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock'} as Move,
+    fetch: {kind: 'move', does: 'Gets an old TV', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch', repeats: true} as Move,
+    stock: {kind: 'move', does: 'Puts a computer on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock', repeats: true} as Move,
     tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend'} as Act,
     buy: {kind: 'act', does: 'Buys food', takes: {cash: RESOURCES.apples.price}, gives: {apples: TYPES.food.pack}, time: 'A bag', teaches: 'canBuy'} as Act,
     sleep: {kind: 'act', does: 'Sleeps', takes: {}, gives: {energy: 11}, time: 'Every hour'} as Act,

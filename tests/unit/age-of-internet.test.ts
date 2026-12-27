@@ -20,7 +20,7 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
 }
-const make: Order[] = [{type: 'build'}], scrap: Order[] = [{type: 'fetch'}], tend: Order[] = [{type: 'tend'}], stock: Order[] = [{type: 'stock'}], someoneAsks = (g: Game) => asking(g).length > 0
+const make: Order[] = [{type: 'build'}], scrap: Order[] = [{type: 'fetch'}], tend: Order[] = [{type: 'tend'}], stock: Order[] = [{type: 'stock'}], fillUp: Order[] = [{type: 'stock', again: true}], someoneAsks = (g: Game) => asking(g).length > 0
 /** Your answer to the first who asks: the good one, or a poor one */
 const answer = (g: Game, good = true): Order[] => asking(g).slice(0, 1).map(n => ({type: 'answer', to: n.id, choice: good ? questionOf(n)!.good : (questionOf(n)!.good + 1) % 3}))
 const HERE = {x: 28000, y: 29500}, stand: Order[] = [{type: 'stand', ...HERE}]
@@ -380,7 +380,12 @@ describe('Age of Internet: you and a garage', () => {
         run(g, o => !o.you.job, make)
         still()
         expect([onGrass(g), onStand(g)]).toEqual([2, 0])
-        expect(run(g, o => !o.you.job, stock)).toEqual(['took', 'put', 'took', 'put'])
+        // one of the two, and then the other
+        for (let i = 1; i <= 2; i++) {
+            expect(run(g, o => !o.you.job, stock)).toEqual(['took', 'put'])
+            expect(onStand(g)).toBe(i)
+            still()
+        }
         still()
         expect([onGrass(g), onStand(g)]).toEqual([0, 2])
         run(g, isOpen, tend)
@@ -436,6 +441,39 @@ describe('Age of Internet: you and a garage', () => {
         expect(seen('sleep')).toEqual([0, 1])
     })
 
+    it('with again you go on until something stops you; another order ends it, and without it you finish the one you are at', () => {
+        const again: Order[] = [{type: 'build', again: true}]
+        // until the grass is full
+        const g = createGame(), all = run(g, o => !o.you.job, again, 200)
+        expect([onGrass(g), all.filter(e => e === 'made').length, all.filter(e => e === 'stopped').length, g.you.again]).toEqual([3, 3, 1, false])
+        // until all the old televisions are used up
+        const few = createGame()
+        few.places.garage[0] = undefined
+        run(few, o => !o.you.job, again, 200)
+        expect([onGrass(few), tvs(few)]).toEqual([2, 0])
+        // until you are too tired
+        const o = createGame()
+        give(o.you, 'energy', 19)
+        run(o, a => !a.you.job, again, 200)
+        expect([onGrass(o), isTired(o.you), o.you.again]).toEqual([1, true, false])
+        // turned off on the way: this one, and no more
+        const off = createGame()
+        run(off, a => !!a.bench.work, again)
+        step(off, make)
+        expect([off.you.job, off.you.again]).toEqual(['build', false])
+        expect(run(off, a => !a.you.job)).not.toContain('stopped')
+        expect(onGrass(off)).toBe(1)
+        // something else in between: that is done, and then you wait
+        const eats = createGame()
+        run(eats, a => !!a.bench.work, again)
+        run(eats, a => !a.you.job, [{type: 'eat'}])
+        for (let i = 0; i < HOUR; i++) step(eats)
+        expect([eats.you.job, eats.you.again, onGrass(eats)]).toEqual([undefined, false, 0])
+        // not everything can be repeated
+        step(eats, [{type: 'sleep', again: true}])
+        expect([eats.you.job, eats.you.again]).toEqual(['sleep', false])
+    })
+
     it('with no room left on the grass you cannot build another computer, until some are on the stand', () => {
         const g = createGame()
         for (let i = 1; i <= g.places.grass.length; i++) run(g, o => !o.you.job, make)
@@ -443,7 +481,7 @@ describe('Age of Internet: you and a garage', () => {
         expect([onGrass(g), tvs(g) > 0, canMake(g), step(g, make).events.includes('empty')]).toEqual([3, true, false, true])
         give(g.you, 'energy', 100)
         run(g, o => !o.you.job, stand)
-        run(g, o => !o.you.job, stock)
+        run(g, o => !o.you.job, fillUp)
         expect([onStand(g), canMake(g)]).toEqual([3, true])
         run(g, o => onGrass(o) === 1, make)
     })
@@ -467,7 +505,7 @@ describe('Age of Internet: you and a garage', () => {
             run(g, o => !o.you.job && !o.you.path.length)
             const n = computers(g) + (g.you.holds?.what === 'computer' ? 1 : 0)
             if (!isBuilt(g)) run(g, isBuilt, [{type: 'stand'}])
-            run(g, o => !o.you.job, stock)
+            if (onGrass(g) || g.you.holds) run(g, o => !o.you.job, fillUp)
             expect([isBuilt(g), onGrass(g), onStand(g)], `after ${after}`).toEqual([true, 0, n])
         }
     })
@@ -630,7 +668,8 @@ describe('Age of Internet: you and a garage', () => {
         // no room yet
         expect(step(g, scrap).you.job).toBeUndefined()
         for (let i = 1; i <= TV_SPOTS.length; i++) run(g, o => computers(o) === i, make)
-        expect(run(g, o => !o.you.job, scrap)).toEqual(['took', 'put', 'took', 'put', 'took', 'put'])
+        expect(run(g, o => !o.you.job, scrap)).toEqual(['took', 'put'])
+        expect(run(g, o => !o.you.job, [{type: 'fetch', again: true}])).toEqual(['took', 'put', 'took', 'put', 'stopped'])
         expect([tvs(g), count(g.places.heap)]).toEqual([TV_SPOTS.length, SCRAP - TV_SPOTS.length])
         run(g, o => !o.you.job, stand)
         run(g, o => !o.you.job, stock)
@@ -649,7 +688,7 @@ describe('Age of Internet: you and a garage', () => {
             step(g, other)
             run(g, o => !o.you.job && !o.you.path.length)
             expect(lost(g, createGame()), `after ${after}, ${half}, ${other[0].type}`).toEqual([])
-            step(g, scrap)
+            step(g, [{type: 'fetch', again: true}])
             run(g, o => !o.you.job)
             expect([lost(g, createGame()), tvs(g)], `after ${after}, ${half}, ${other[0].type}`).toEqual([[], TV_SPOTS.length])
         }

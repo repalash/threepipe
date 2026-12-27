@@ -24,3 +24,5 @@ const PICTURES: Partial<Record<ResourceId, string>> = {
     canBuy: '<circle cx="17" cy="17" r="7" fill="#c4372a"/><circle cx="30" cy="16" r="7" fill="#a9bf3a"/><path d="M8 19h32l-3 23H11z" fill="#d9b98a"/><path d="M8 19h32l-1 5H9z" fill="#c19f6d"/>',
 }
 export const icon = (what: ResourceId) => `<svg viewBox="0 0 48 48" aria-hidden="true">${PICTURES[what] ?? `<rect x="7" y="7" width="34" height="34" rx="7" fill="${trait(what, 'color')}"/>`}</svg>`
+/** Again and again */
+export const AGAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 2.500v6.500h-6.500z" fill="currentColor"/></svg>'

@@ -19,7 +19,7 @@ export * from './data.js'
 export * from './engine.js'
 export * from './map.js'
 
-export type Order = {type: 'go', x: number, y: number} | /** the answer to somebody's question, as they are shown */ {type: 'answer', to: number, choice: number} | {type: 'stand', x?: number, y?: number} | {type: Exclude<Job, 'stand'>}
+export type Order = {type: 'go', x: number, y: number} | /** the answer to somebody's question, as they are shown */ {type: 'answer', to: number, choice: number} | {type: 'stand', x?: number, y?: number} | {type: Exclude<Job, 'stand'>, /** and again, until something stops you */ again?: boolean}
 
 // ── what one can ask about the game ──────────────────────────────────────────────────────────────────────────────────
 
@@ -81,7 +81,7 @@ const PECKISH = FULL - MEAL / 2
 export function createGame(seed = 1): Game {
     return {
         seed, tick: 0, places: newPlaces(), bench: {lies: {}}, net: {}, sales: [], events: [], visitors: [],
-        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, opened: false, asleep: false},
+        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, again: false, opened: false, asleep: false},
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
@@ -142,7 +142,7 @@ function take(g: Game, u: Person, place: PlaceId, what: What, i = find(g, place,
     const s = spotOf(g, place, i)
     face(u, s.x, s.y)
     if (!took(u)) return false
-    u.holds = {what: g.places[place][i]!, n: 1}
+    u.holds = {what: g.places[place][i]!, n: 1, from: place}
     g.places[place][i] = undefined
     if (u === g.you) g.events.push('took')
     return true
@@ -206,16 +206,27 @@ function works(g: Game, u: You, w: Work): boolean {
     return done === 'made'
 }
 
-/** Carries things from one place to another, while there are some and there is room */
+/** A job is done. With `again` you go on with the next one, while that can be done */
+function finish(g: Game, u: You) {
+    if (u.again && can(g, {type: u.job!} as Order)) return
+    if (u.again) g.events.push('stopped')
+    u.job = undefined
+    u.again = false
+}
+/** Holds something on the way to where this flow brings it: from anywhere but there */
+const isBringing = (u: You, {what, to}: Move) => !!u.holds && isA(u.holds.what, what) && u.holds.from !== to
+/** There is one to carry, or already in your hands, and room for it */
+const canCarry = (g: Game, id: 'fetch' | 'stock') => canMove(g, id) || isBringing(g.you, FLOWS[id] as Move) && room(g, (FLOWS[id] as Move).to) >= 0
+/** Carries one thing from one place to another */
 const carries = (id: 'fetch' | 'stock') => (g: Game, u: You) => {
-    const {what, from, teaches} = FLOWS[id] as Move
+    const flow = FLOWS[id] as Move
     if (u.holds) {
-        const right = isA(u.holds.what, what)
-        if (!unload(g, u)) return
-        if (right && teaches) gain(g, u, teaches, 1)
-        if (!canMove(g, id)) u.job = undefined
-    } else if (canMove(g, id)) take(g, u, from, what)
-    else u.job = undefined
+        const right = isBringing(u, flow)
+        if (!unload(g, u) || !right) return
+        if (flow.teaches) gain(g, u, flow.teaches, 1)
+        finish(g, u)
+    } else if (canMove(g, id)) take(g, u, flow.from, flow.what)
+    else finish(g, u)
 }
 
 /** Has done one of these: that is how one learns */
@@ -227,14 +238,14 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
     build: {
         can: canMake,
         run(g, u) {
-            const b = g.bench, held = u.holds?.what
+            const b = g.bench, held = u.holds
             if (held) {
-                // the finished one is out: done
-                if (unload(g, u) && isA(held, 'computers')) u.job = undefined
+                // the finished one is out: done. Not so with one that you had taken from the grass
+                if (unload(g, u) && isA(held.what, 'computers') && !held.from) finish(g, u)
             } else if (!b.work && !b.ready) {
                 const what = toBench(g)
                 if (what) take(g, u, 'garage', what)
-                else u.job = undefined
+                else finish(g, u)
             } else if (isAt(g, u, AT_BENCH)) {
                 face(u, u.x, u.y + 1)
                 if (b.work) {
@@ -266,8 +277,8 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             }
         },
     },
-    fetch: {can: g => canMove(g, 'fetch') || g.you.job === 'fetch', run: carries('fetch')},
-    stock: {can: g => isBuilt(g) && (canMove(g, 'stock') || !!g.you.holds && isA(g.you.holds.what, 'computers') && room(g, 'stand') >= 0), run: carries('stock')},
+    fetch: {can: g => canCarry(g, 'fetch'), run: carries('fetch')},
+    stock: {can: g => isBuilt(g) && canCarry(g, 'stock'), run: carries('stock')},
     // at your place beside the stand, until you want something else. The rest is up to who comes
     tend: {
         can: g => isBuilt(g) && onStand(g) > 0,
@@ -387,6 +398,7 @@ function obey(g: Game, u: You, o: Order) {
     if (!can(g, o)) return void g.events.push('empty')
     if (o.type === 'answer') return hear(g, g.npcs[o.to], o.choice)
     u.asleep = false
+    u.again = 'again' in o && !!o.again && !!(FLOWS[o.type as keyof typeof FLOWS] as Make).repeats
     if (o.type === u.job) return
     if (o.type === 'stand') g.stand ??= {x: Math.round(o.x!), y: Math.round(o.y!), open: false}
     u.job = o.type === 'go' ? undefined : o.type
@@ -676,6 +688,7 @@ export function step(g: Game, orders: Order[] = []): Game {
         // nothing left in the middle of it: that is it for now
         if (HARD.includes(u.job!) && energyOf(u) <= 0) {
             u.job = undefined
+            u.again = false
             g.events.push('tired')
         }
     }

@@ -6,7 +6,7 @@ import {
     wantsMeal, waresOf, workSpeed, yours,
 } from './sim.js'
 import {GameView} from './view.js'
-import {icon} from './icons.js'
+import {AGAIN, icon} from './icons.js'
 
 /**
  * Age of Internet, from scratch: an empty field, a garage, and you. Tap the garage: you go in, take an old television
@@ -348,8 +348,9 @@ async function init() {
             if (job) noteUntil = 0
             const skill = SKILLS.find(([id]) => jobOf[id] === job)?.[0]
             card.className = job ? '' : 'idle'
-            card.innerHTML = job && skill ? `<div>${icon(skill)}<b>${RESOURCES[skill].name}</b><span>${flowOf(job)}</span></div><ol>${PLANS[job].map(([name]) => `<li>${name}</li>`).join('')}</ol>` : '<div><b></b></div>'
+            card.innerHTML = job && skill ? `<div>${icon(skill)}<b>${RESOURCES[skill].name}</b><span>${flowOf(job)}</span><strong>${AGAIN} Again and again</strong></div><ol>${PLANS[job].map(([name]) => `<li>${name}</li>`).join('')}</ol>` : '<div><b></b></div>'
         }
+        card.classList.toggle('again', !!job && game.you.again)
         if (job) card.querySelectorAll('li').forEach((el, i) => {
             const at = stepOf(game, job), is = i < at ? 'done' : i === at ? 'at' : ''
             if (el.className !== is) el.className = is
@@ -359,33 +360,45 @@ async function init() {
             if (card.textContent !== idle) card.querySelector('b')!.textContent = idle
         }
     }
+    const button = (className: string, id: string, html: string, onclick: () => void) => Object.assign(document.createElement('button'), {type: 'button', className, id, innerHTML: html, onclick})
     const skillButtons = SKILLS.map(([id, now, why, run]) => {
-        const {name} = RESOURCES[id], el = $('skills').appendChild(Object.assign(document.createElement('button'), {type: 'button', className: 'paper', hidden: true, id: 'do-' + jobOf[id]}))
-        el.innerHTML = `${icon(id)}<span>${name}</span><b></b>`
-        el.onclick = () => {
+        const {name} = RESOURCES[id], job = jobOf[id]!, box = $('skills').appendChild(Object.assign(document.createElement('div'), {hidden: true}))
+        const press = (doIt: () => void) => {
             sound.play('select')
             tapped = true
             own = false
             place()
             noteUntil = 0
-            if (now()) run()
-            else say(why())
+            doIt()
         }
-        return el
+        const main = button('paper', 'do-' + job, `${icon(id)}<span>${name}</span>`, () => press(() => now() || game.you.job === job ? run() : say(why()))), times = document.createElement('b')
+        box.append(main, times)
+        // for as long as it goes. Off: this one, and then you stop
+        const more = (FLOWS[job] as Make).repeats ? button('again', 'again-' + job, AGAIN, () => press(() => {
+            const on = game.you.job === job && game.you.again
+            if (on || now() || game.you.job === job) {
+                if (!tired(job as 'build')) queue.push({type: job, again: !on} as Order)
+            } else say(why())
+        })) : undefined
+        if (more) {
+            more.setAttribute('aria-label', `${name}, again and again`)
+            box.append(more)
+        }
+        return {box, main, times, more}
     })
-    /** Tells of a new one, and shows which can be used now */
+    /** Tells of a new one, and shows which can be used now, and which one your body asks for */
     const showSkills = (due?: ResourceId) => SKILLS.forEach(([id, now], i) => {
-        const el = skillButtons[i], n = amount(game.you.has, id), inborn = trait(id, 'inborn')
-        if (el.hidden && n && !inborn) {
+        const {box, main, times, more} = skillButtons[i], n = amount(game.you.has, id), inborn = trait(id, 'inborn'), on = game.you.job === jobOf[id], label = n ? String(n) : ''
+        if (box.hidden && n && !inborn) {
             say(`New skill: ${RESOURCES[id].name.toLowerCase()}. Tap its picture on the left to do it again.`)
             sound.play('won')
         }
-        el.hidden = !n && !inborn
-        el.classList.toggle('due', id === due)
-        el.classList.toggle('off', !now())
-        el.classList.toggle('on', game.you.job === jobOf[id])
-        const times = n ? String(n) : ''
-        if (el.lastElementChild!.textContent !== times) el.lastElementChild!.textContent = times
+        box.hidden = !n && !inborn
+        main.classList.toggle('due', id === due)
+        main.classList.toggle('off', !on && !now())
+        main.classList.toggle('on', on)
+        more?.setAttribute('aria-pressed', String(on && game.you.again))
+        if (times.textContent !== label) times.textContent = label
     })
     const fill = $('fill')
     fill.onclick = () => {
@@ -549,7 +562,11 @@ async function init() {
         else if (e === 'good') sound.play('hire')
         else if (e === 'poor') sound.play('lost')
         else if (e === 'tired') sound.play('lost')
-        else if (e === 'sold') {
+        else if (e === 'stopped') {
+            // why it did not go on: too tired, or what the picture says
+            const skill = SKILLS.find(([id]) => jobOf[id] === shownJob)
+            if (skill) say('You stopped. ' + (isTired(game.you) ? 'You are too tired. Rest a while, or go to sleep.' : skill[2]()))
+        } else if (e === 'sold') {
             sound.play('sale')
             rise('you', `+${PRICE}`)
             have[0][1].classList.add('got')
@@ -572,7 +589,7 @@ async function init() {
         tapped = own = false
         asked = -1
         askedUntil = noteUntil = 0
-        for (const el of skillButtons) el.hidden = true
+        for (const o of skillButtons) o.box.hidden = true
         view.reset(game)
     }
     again.onclick = fresh
