@@ -56,11 +56,15 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
    the fallback (a rig that does not load). units.ts hard-codes Kenney's bone indices (armR 5, armL 4, torso 3).
 3. ~~**Siege engines as rts grammars**~~ (pass 11) (planks, logs, frame, post pieces; catalog rough_wood, an iron, a rope
    material), posed by the code in units.ts `_drawEngine` (wheels, ram, arm by node names).
-4. **Ground cover** (flowers, stones as meadow card kinds; mud and wear by paths and lots in the terrain splat),
-   **tree LODs** (treegen lod0/1/2 by distance per chunk) and **wind** (a sway extension like meadow.ts's).
+4. Ground cover: ~~flowers, pebbles, mud and wear by paths and lots, wind, furrows~~ (pass 11). Left: **tree LODs**
+   (the trees are treegen's lod2 everywhere; nearer chunks on lod1/lod0 would need those GLBs in the catalog and a
+   draw a species a chunk more: measure first), the deer (procedural; no animated catalog deer).
+5. Open from pass 11: people's triangles (4-6.8k a figure with every item, ~3-4.5k drawn; LOD for far figures if the
+   budget needs it), a Folk's attack shows a knife only, riders do not dismount, the siege crews are not drawn, the
+   draw calls of the river shot (345) at the budget's top.
 - Open smaller items: deer stay procedural (no animated catalog deer); the waterfront's planar mirror not ported;
-  intermittent WebKit misses of the one-finger field draw (mobile.mjs logs its state when it happens) and, once, of
-  the drag from a selected Folk (it had walked off the touch point); the draw calls over budget (pass 10).
+  the one-finger field draw's intermittent WebKit miss not seen in pass 11's runs (mobile.mjs still logs its state if it
+  happens); the drag from a selected Folk fixed in the game (input.ts `pickSelected`).
 
 **Pass 11 (people, siege engines)** — 2026-12-27 (in progress; see the list above for what is left)
 
@@ -81,8 +85,10 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
   Age), the log (`post` gens, iron head and bands) on ropes, a pennant; the caster's A-frame trestles, iron axle, arm with
   a crate of stones and a sling, shot, a winch. Built once an age (2 and 3) in view/units.ts `_grammarEngine`; wheels
   (Wheel*, Hub) roll, the log (Ram*) is driven, the arm (Arm*) turns about the ArmAxle. Kenney's stay as the fallback.
-- **GPU** (M4 Pro, visual.mjs FRAMES 24, tmp/visual-figures; the people before the engines): still flicker 0-0.001 %,
-  60 fps, 246-299 draw calls (pass 10: 343-409; Kenney's units were ~50 draws of parts), 4.74-5.07 M triangles. Units
+- **GPU** (M4 Pro, visual.mjs FRAMES 24): the people alone (tmp/visual-figures): still flicker 0-0.001 %, 60 fps,
+  246-299 draw calls (pass 10, tmp/visual-cottage3: 343-409; Kenney's units were ~50 draws of parts), 4.74-5.07 M
+  triangles; with the engines and the ground (tmp/visual-ground): still flicker 0-0.001 %, 60 fps, 261-345 draw calls,
+  4.82-5.26 M triangles. Before/after pictures: tmp/pass11 (units close and mid, the siege shot, the town at 58 m). Units
   close and mid (tools: /tmp/gcs/units-shot.cjs): tmp/units-before (Kenney) vs tmp/units-after2, tmp/units-engines.
 - Tests: tests/unit/grammar-rts/figures.test.ts (budgets, attributes, finite rigid clips, feet on the ground, the fall),
   grammars-engines.test.ts; the palette and module lists know the two engines.
