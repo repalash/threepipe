@@ -48,6 +48,9 @@ const AT_STAND: Point = {x: HOMES[OMAR].table.x + 450, y: HOMES[OMAR].table.y + 
 
 /** Planks beside the garage, enough for a stand */
 export const WOOD: Point = {x: 29300, y: 21500}
+/** The scrap heap: people throw their old televisions there. That many lie on it */
+export const HEAP: Rect = {x: 40300, y: 21000, w: 3400, h: 2600}
+export const SCRAP = 6
 /** The stand where things are for sale: a table with a sign over it. Its middle is where you want it */
 export const STAND = {w: 4300, h: 1000}
 /** Its three places for a computer, from its middle */
@@ -79,8 +82,8 @@ export interface Person extends Point {
     cash: number
 }
 export interface You extends Person {
-    /** Building a computer until it stands outside, selling one, building the stand, or bringing computers to it */
-    job?: 'make' | 'sell' | 'stand' | 'stock'
+    /** Building a computer until it stands outside, selling one, building the stand, bringing computers to it, or getting old televisions */
+    job?: 'make' | 'sell' | 'stand' | 'stock' | 'scrap'
     /** Who it is sold to: a place in `neighbours` */
     to: number
     /** At work on the bench now */
@@ -120,8 +123,9 @@ export interface Game {
     neighbours: Neighbour[]
     /** Bags of apples left at Omar's stand */
     apples: number
-    /** Old televisions left in the garage */
+    /** Old televisions in the garage, and on the scrap heap */
     tvs: number
+    scrap: number
     bench: Bench
     /** The places on the grass before the garage: a computer stands there, or not */
     yard: boolean[]
@@ -130,12 +134,12 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'apples' | 'wood' | 'stand' | 'shelf'
-export type Order = {type: 'go', x: number, y: number} | {type: 'make'} | {type: 'sell', to: number} | {type: 'stand', x?: number, y?: number} | {type: 'stock'}
+export type GameEvent = 'took' | 'laid' | 'apart' | 'piece' | 'on' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'apples' | 'wood' | 'stand' | 'shelf' | 'stored'
+export type Order = {type: 'go', x: number, y: number} | {type: 'make'} | {type: 'sell', to: number} | {type: 'stand', x?: number, y?: number} | {type: 'stock'} | {type: 'scrap'}
 
 export const createGame = (seed = 1): Game => ({
     seed,
-    tick: 0, tvs: TV_SPOTS.length, yard: YARD.map(() => false), events: [], bench: {has: 'nothing', pieces: 0, done: 0},
+    tick: 0, tvs: TV_SPOTS.length, scrap: SCRAP, yard: YARD.map(() => false), events: [], bench: {has: 'nothing', pieces: 0, done: 0},
     you: {x: MID.x + 2300, y: MID.y + 6200, path: [], lift: 0, busy: false, faceX: 0, faceY: 1000, cash: 0, to: 0},
     apples: APPLES,
     neighbours: HOMES.map(({name, seat, looks, savings, works, first}) => ({...seat, name, path: [], lift: 0, faceX: looks.x, faceY: looks.y, cash: savings, doing: 'home', wait: works - first, route: [], spot: -1, seen: false, visits: 0, has: false})),
@@ -150,6 +154,8 @@ export const onStand = (g: Game) => count(g.stand?.shelf)
 export const isOpen = (g: Game) => !!g.stand && g.stand.built >= TIME.stand
 /** Those who stand at the stand and want to buy */
 export const waiting = (g: Game) => g.neighbours.filter(n => n.doing === 'waits')
+/** The garage has room for another television, and there is one to get */
+export const canFetch = (g: Game) => g.scrap > 0 && g.tvs < TV_SPOTS.length
 /** Would buy it, now that they look at it: it is not too much, and they have thought about it */
 export const likes = (n: Neighbour) => n.cash >= PRICE && n.visits + 1 >= HOMES.find(h => h.name === n.name)!.sure
 const placeOf = (s: Point, i: number): Point => ({x: s.x + PLACES[i], y: s.y})
@@ -165,7 +171,7 @@ export function progress({has, pieces, done}: Bench): number {
 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SOLID = [BENCH, ...HOMES.flatMap(h => [h.house, h.table]), {x: WOOD.x - 350, y: WOOD.y - 1300, w: 700, h: 2600}]
+const SOLID = [BENCH, HEAP, ...HOMES.flatMap(h => [h.house, h.table]), {x: WOOD.x - 350, y: WOOD.y - 1300, w: 700, h: 2600}]
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
 /** The stand fits there: not on or right before anything, with room for people in front of it */
 export function canPlace(x: number, y: number): boolean {
@@ -174,36 +180,47 @@ export function canPlace(x: number, y: number): boolean {
     if (room.x < 3 * MM || room.y < 3 * MM || room.x + room.w > (SIZE - 3) * MM || room.y + room.h > (SIZE - 3) * MM) return false
     return !others.some(b => room.x < b.x + b.w && b.x < room.x + room.w && room.y < b.y + b.h && b.y < room.y + room.h)
 }
-/** Nobody walks through a wall, the bench, or what stands about */
-function blocked(g: Game, p: Point): boolean {
-    const by = 250
+const APART = 250
+/** What never moves is in the way: walls, houses, tables, the edge of the field */
+function fixed(p: Point): boolean {
     if (p.x < MM || p.y < MM || p.x > (SIZE - 1) * MM || p.y > (SIZE - 1) * MM) return true
-    if (within(p, GARAGE, by)) {
+    if (within(p, GARAGE, APART)) {
         const inner = {x: GARAGE.x + WALL, y: GARAGE.y + WALL, w: GARAGE.w - 2 * WALL, h: GARAGE.h - 2 * WALL}
-        const inDoor = p.x > DOOR.x + by && p.x < DOOR.x + DOOR.w - by && p.y > MID.y
-        if (!within(p, inner, -by) && !inDoor) return true
+        const inDoor = p.x > DOOR.x + APART && p.x < DOOR.x + DOOR.w - APART && p.y > MID.y
+        if (!within(p, inner, -APART) && !inDoor) return true
     }
+    return SOLID.some(o => within(p, o, APART))
+}
+const middleOf = (cell: number): Point => ({x: (cell % CELLS + 0.5) * CELL, y: (Math.floor(cell / CELLS) + 0.5) * CELL})
+/** The same for the middle of every cell, worked out once */
+const FIXED = Array.from({length: CELLS * CELLS}, (_, i) => fixed(middleOf(i)))
+/** What comes and goes is in the way: televisions, computers, the stand */
+function inTheWay(g: Game): (p: Point) => boolean {
     // so wide that there is no way between them and the wall behind them
-    const near = (s: Point) => Math.abs(s.x - p.x) < 800 && Math.abs(s.y - p.y) < 1000
-    if (g.stand?.wood && within(p, standRect(g.stand), by)) return true
-    return SOLID.some(o => within(p, o, by)) || TV_SPOTS.slice(0, g.tvs).some(near) || YARD.some((s, i) => g.yard[i] && near(s))
+    const spots = [...TV_SPOTS.slice(0, g.tvs), ...YARD.filter((_, i) => g.yard[i])], stand = g.stand?.wood ? standRect(g.stand) : undefined
+    return p => !!stand && within(p, stand, APART) || spots.some(s => Math.abs(s.x - p.x) < 800 && Math.abs(s.y - p.y) < 1000)
 }
-
-function clear(g: Game, a: Point, b: Point): boolean {
-    const n = Math.ceil(Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) / 100)
-    for (let i = 1; i <= n; i++) if (blocked(g, {x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n})) return false
-    return true
-}
+const blocked = (g: Game, p: Point) => fixed(p) || inTheWay(g)(p)
 
 /** The shortest way over free cells, then with the corners cut that one can walk past. To the nearest free point if `to` is not free */
 export function findPath(g: Game, from: Point, to: Point): Point[] {
-    const mid = (i: number): Point => ({x: (i % CELLS + 0.5) * CELL, y: (Math.floor(i / CELLS) + 0.5) * CELL})
-    const free = Array.from({length: CELLS * CELLS}, (_, i) => !blocked(g, mid(i)))
+    const things = inTheWay(g), mid = middleOf, stops = (p: Point) => fixed(p) || things(p)
+    const clear = (a: Point, b: Point) => {
+        const n = Math.ceil(Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) / 100)
+        for (let i = 1; i <= n; i++) if (stops({x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n})) return false
+        return true
+    }
+    // most ways are straight
+    if (!stops(to) && clear(from, to)) return [{...to}]
+    const free = FIXED.map((no, i) => !no && !things(mid(i)))
     const nearest = (p: Point) => {
+        const own = Math.floor(p.y / CELL) * CELLS + Math.floor(p.x / CELL)
+        if (p.x >= 0 && p.x < SIZE * MM && free[own]) return own
         let best = 0, d = Infinity
         for (let i = 0; i < free.length; i++) {
+            if (!free[i]) continue
             const m = mid(i), e = (m.x - p.x) ** 2 + (m.y - p.y) ** 2
-            if (free[i] && e < d) {
+            if (e < d) {
                 d = e
                 best = i
             }
@@ -228,13 +245,13 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
             ;(rings[v] ??= []).push(n)
         }
     }
-    const way = [blocked(g, to) ? mid(end) : to]
+    const way = [stops(to) ? mid(end) : to]
     for (let i = before[end]; i >= 0 && i !== start; i = before[i]) way.unshift(mid(i))
     const out: Point[] = []
     let at = from
     for (let i = 0; i < way.length;) {
         let k = way.length - 1
-        while (k > i && !clear(g, at, way[k])) k--
+        while (k > i && !clear(at, way[k])) k--
         out.push(at = way[k])
         i = k + 1
     }
@@ -305,6 +322,14 @@ function unload(g: Game): boolean {
         // from now on one walks around it
         for (const p of [u, ...g.neighbours]) if (p.path.length) p.path = findPath(g, p, p.path[p.path.length - 1])
         g.events.push('laid')
+    } else if (u.job === 'scrap' || g.bench.has !== 'nothing') {
+        // to the others at the back wall
+        const spot = TV_SPOTS[g.tvs]
+        if (!isAt(g, u, frontOf(spot))) return false
+        face(u, spot.x, spot.y)
+        if (!lifted(u)) return false
+        g.tvs++
+        g.events.push('stored')
     } else {
         if (!isAt(g, u, AT_BENCH)) return false
         face(u, u.x, u.y + 1)
@@ -337,6 +362,22 @@ function build(g: Game) {
     face(u, s.x, s.y)
     u.busy = true
     if (++s.built >= TIME.stand) g.events.push('stand')
+}
+
+/** Old televisions from the scrap heap to the garage, one at a time, while there is room */
+function fetch(g: Game) {
+    const u = g.you
+    if (u.carries) return void unload(g)
+    if (!canFetch(g)) {
+        u.job = undefined
+        return
+    }
+    if (!isAt(g, u, {x: HEAP.x - 700, y: HEAP.y + HEAP.h / 2})) return
+    face(u, HEAP.x, u.y)
+    if (!lifted(u)) return
+    g.scrap--
+    u.carries = 'tv'
+    g.events.push('took')
 }
 
 /** Computers from the grass to the stand */
@@ -536,7 +577,7 @@ export function step(g: Game, orders: Order[] = []): Game {
             u.path = findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)})
         } else if (o.type === 'make' && !canMake(g)) g.events.push('empty')
         else if (o.type === 'stand' && !g.stand && o.x !== undefined && o.y !== undefined && !canPlace(o.x, o.y)) g.events.push('empty')
-        else if (o.type === 'make' ? u.job !== 'make' : o.type === 'sell' ? g.neighbours[o.to]?.doing === 'waits' : o.type === 'stock' ? isOpen(g) : g.stand ? !isOpen(g) : o.x !== undefined && o.y !== undefined) {
+        else if (o.type === 'make' ? u.job !== 'make' : o.type === 'sell' ? g.neighbours[o.to]?.doing === 'waits' : o.type === 'stock' ? isOpen(g) : o.type === 'scrap' ? u.job !== 'scrap' && (canFetch(g) || !!u.carries) : g.stand ? !isOpen(g) : o.x !== undefined && o.y !== undefined) {
             if (o.type === 'sell') u.to = o.to
             if (o.type === 'stand') g.stand ??= {x: Math.round(o.x!), y: Math.round(o.y!), wood: false, built: 0, shelf: PLACES.map(() => false)}
             u.job = o.type
@@ -550,6 +591,7 @@ export function step(g: Game, orders: Order[] = []): Game {
     else if (u.job === 'sell') sell(g)
     else if (u.job === 'stand') build(g)
     else if (u.job === 'stock') stock(g)
+    else if (u.job === 'scrap') fetch(g)
     g.neighbours.forEach((n, i) => live(g, n, HOMES[i]))
     return g
 }

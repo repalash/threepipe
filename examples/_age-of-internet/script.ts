@@ -1,7 +1,7 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    canMake, canPlace, createGame, Game, GameEvent, GARAGE, HOMES, isInside, isOpen, likes, Name, Neighbour, onGrass, onStand, Order, PIECES, Point, PRICE, progress,
+    canFetch, canMake, canPlace, createGame, Game, GameEvent, GARAGE, HEAP, HOMES, isInside, isOpen, likes, Name, Neighbour, onGrass, onStand, Order, PIECES, Point, PRICE, progress,
     step, TICKS, TIME, waiting,
 } from './sim.js'
 import {GameView} from './view.js'
@@ -32,6 +32,7 @@ function says(g: Game): string {
         if (!u.busy) return 'You go to the stand.'
         return s!.built < TIME.stand * 0.4 ? 'You build a table.' : 'You put up a sign: for sale.'
     }
+    if (u.job === 'scrap') return u.carries === 'tv' ? 'You carry the old TV to your garage.' : u.path.length ? 'You walk to the scrap heap.' : 'You pull out an old TV.'
     if (u.job === 'stock') return u.carries ? 'You put the computer on the stand.' : 'You get the computer from the grass.'
     if (u.job === 'make') {
         if (u.carries === 'computer') return isOpen(g) ? 'It works! You bring it to your stand.' : 'It works! You carry it outside.'
@@ -53,13 +54,10 @@ function says(g: Game): string {
     if (b.has !== 'nothing') return 'Your computer is not finished. Tap the garage to go on.'
     if (s && !isOpen(g)) return 'Your stand is not finished. Tap it to go on.'
     if (grass) return s ? 'A computer still stands on the grass. Tap your stand to put it there.' : 'It works, and here it stands. But nobody knows that it is for sale.'
+    if (shops && g.neighbours.some(n => n.name === 'Omar' && !n.has)) return `${shops.name} buys apples from Omar. That is how Omar saves for a computer.`
     if (onStand(g)) return 'Your stand is open. People stroll about in their free time, and who walks past will see it.'
-    if (!g.tvs) {
-        const omar = g.neighbours.find(n => n.name === 'Omar')!
-        if (shops && !omar.has) return `${shops.name} buys apples from Omar. That is how Omar saves for a computer.`
-        const left = g.neighbours.find(n => !n.has)
-        return left ? `${left.name} ${left.cash >= PRICE ? `has ${left.cash} cash and wants a computer` : 'is still saving for a computer'}. But you have no old TVs left to build one.` : 'Everybody has a computer.'
-    }
+    if (sold === g.neighbours.length) return `Everybody here has a computer now, and you have ${u.cash} cash.`
+    if (!g.tvs) return g.scrap ? 'You have no old TVs left. People throw them on the scrap heap: tap it to get more.' : 'There are no old TVs left, not even on the scrap heap.'
     if (!sold) return 'This is you, and this is your garage. Tap the garage to build a computer.'
     return `${g.neighbours.length - sold} people here have no computer yet. Tap the garage to build the next one.`
 }
@@ -93,6 +91,13 @@ const TALK: Record<Name, {home: string, first: string, no?: string, wants: strin
         has: 'Forty stars since this morning, and every sum is right.',
     },
 }
+/** Where somebody is in their day */
+function day(n: Neighbour): string {
+    const h = HOMES.find(o => o.name === n.name)!, left = Math.ceil((h.works - n.wait) / TICKS)
+    if (n.doing === 'home') return `${n.name === 'Omar' ? 'Sells apples' : n.has ? 'Works on the computer' : 'Works at the table'}. Free time in ${left} s`
+    if (n.doing === 'strolls') return n.route.length ? `Free time: a walk, ${n.route.length} more ${n.route.length > 1 ? 'places' : 'place'} to go` : 'Free time: a walk, home after this'
+    return n.doing === 'shops' || n.doing === 'buys' ? 'Free time: goes to buy apples' : n.doing === 'back' ? 'On the way home, to work' : 'Free time: at your stand'
+}
 function talk(n: Neighbour, asked: boolean): string {
     const t = TALK[n.name]
     if (n.doing === 'waits') return t.wants
@@ -100,12 +105,14 @@ function talk(n: Neighbour, asked: boolean): string {
     if (n.doing === 'looks') return likes(n) || n.wait < TIME.look ? t.first : n.cash < PRICE ? `I would like it! But I have only ${n.cash}, and it costs ${PRICE}. I have to sell more apples first.` : t.no!
     if (!asked) return ''
     if (n.doing === 'strolls') return n.has ? 'I am just out for a walk.' : n.visits ? 'Out for a walk. I keep thinking about that computer of yours.' : 'It is my free time. I am just out for a walk.'
+    if (n.doing === 'shops' || n.doing === 'buys') return 'I have some cash left. Omar has good apples!'
+    if (n.doing === 'back') return n.carries ? 'Fresh apples!' : 'That was a nice walk. Now I have work to do.'
     return n.doing === 'home' ? n.has ? t.has : t.home + (n.visits && n.cash < PRICE ? ` I have saved ${n.cash} of ${PRICE} for a computer.` : '') : ''
 }
 
 async function init() {
     const view = new GameView($<HTMLCanvasElement>('mcanvas')), sound = new Sound(), canvas = view.viewer.canvas
-    let game = createGame(), queue: Order[] = [], tapped = false, asked = -1, askedUntil = 0, speed = 1
+    let game = createGame(), queue: Order[] = [], tapped = false, asked = -1, askedUntil = 0, speed = 1, note = '', noteUntil = 0
     /** The place for the stand while you choose it */
     let placing: Point | undefined
     const place = (at?: Point) => {
@@ -120,6 +127,7 @@ async function init() {
     const wanted = () => {
         const inside = isInside(game.you)
         if (inside) return {x: mid.x - 0.6, y: mid.y, zoom: tall() ? 17.5 : 12}
+        if (tall() && game.you.job === 'scrap') return {x: game.you.x / 1000, y: game.you.y / 1000 + 4, zoom: 23.5 * canvas.clientHeight / Math.max(1, canvas.clientWidth)}
         // all the houses; on a phone upright the garage and the nearest one, and the others are a drag away
         return tall() ? {x: mid.x - 4, y: mid.y + 5, zoom: 23.5 * canvas.clientHeight / Math.max(1, canvas.clientWidth)} : {x: mid.x + 4, y: mid.y + 4.4, zoom: Math.max(30, 36 * canvas.clientHeight / canvas.clientWidth)}
     }
@@ -136,6 +144,14 @@ async function init() {
         own = false
         queue.push({type: 'sell', to})
     }
+    const fetch = () => {
+        own = false
+        if (canFetch(game)) queue.push({type: 'scrap'})
+        else {
+            note = game.scrap ? 'There is no room for more old TVs in your garage. Build a computer first.' : 'There are no old TVs left on the heap.'
+            noteUntil = performance.now() + 4000
+        }
+    }
     const tap = (p: Point) => {
         tapped = true
         if (placing) {
@@ -148,6 +164,11 @@ async function init() {
             own = false
             sound.play('select')
             queue.push({type: isOpen(game) ? 'stock' : 'stand'})
+            return
+        }
+        if (view.onHeap(p.x, p.y)) {
+            sound.play('select')
+            fetch()
             return
         }
         if (view.onGarage(p.x, p.y)) {
@@ -217,6 +238,11 @@ async function init() {
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
     const line = $('line'), bar = $('bar'), hand = document.getElementById('hand')!, me = $('me'), again = $('again'), plan = $('plan'), offer = $('offer'), bubble = $('bubble')
     const tags = HOMES.map(() => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'})))
+    const heapTag = $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'}))
+    $('fetch').onclick = () => {
+        sound.play('select')
+        fetch()
+    }
     /** Who the button sells to: the one you tapped last, else the first who came */
     const buyer = () => game.neighbours[asked]?.doing === 'waits' ? asked : game.neighbours.findIndex(n => n.doing === 'waits')
     offer.onclick = () => {
@@ -238,7 +264,7 @@ async function init() {
         el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
     }
     const show = (time: number) => {
-        const fits = !!placing && canPlace(placing.x, placing.y), text = placing ? 'Where should your stand be? Tap a place. People see it when they walk past.' : speed ? says(game) : 'Paused. Move the slider to go on.'
+        const fits = !!placing && canPlace(placing.x, placing.y), text = placing ? 'Where should your stand be? Tap a place. People see it when they walk past.' : speed ? time * 1000 < noteUntil ? note : says(game) : 'Paused. Move the slider to go on.'
         if (line.textContent !== text) line.textContent = text
         $('tvs').textContent = String(game.tvs)
         $('computers').textContent = String(onGrass(game) + onStand(game))
@@ -246,7 +272,10 @@ async function init() {
         const part = game.you.job === 'stand' && game.stand ? Math.min(1, game.stand.built / TIME.stand) : progress(game.bench)
         bar.hidden = !part
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
-        const to = buyer()
+        const to = buyer(), all = game.neighbours.every(n => n.has)
+        // the way on when the garage is empty
+        const empty = !game.tvs && canFetch(game) && game.bench.has === 'nothing' && !game.you.job && !game.you.carries && !all && !placing
+        $('fetch').hidden = !empty
         offer.hidden = to < 0 || game.you.job === 'sell' || !!placing
         plan.hidden = !!game.stand || !!game.you.job || !onGrass(game)
         const does = !placing ? 'Build a stand' : fits ? 'Build it here' : 'It does not fit here'
@@ -255,13 +284,15 @@ async function init() {
         $('later').hidden = !placing
         const deal = to < 0 ? '' : `Sell it to ${game.neighbours[to].name} for ${PRICE} cash`
         if (to >= 0 && offer.textContent !== deal) offer.textContent = deal
-        again.hidden = canMake(game) || onGrass(game) + onStand(game) > 0 || game.neighbours.some(n => n.doing === 'pays')
+        again.hidden = !!game.you.job || !(all || !canMake(game) && !game.scrap && !(onGrass(game) + onStand(game)) && !game.neighbours.some(n => n.spot >= 0 || n.doing === 'brings'))
         // the hand taps the garage when that is what to do next
-        const next = !game.you.job && !game.you.path.length && canMake(game) && !onGrass(game) && !onStand(game) && !placing && !game.neighbours.some(n => n.doing === 'brings')
+        const next = !game.you.job && !game.you.path.length && (empty || canMake(game)) && !all && !onGrass(game) && !onStand(game) && !placing && !game.neighbours.some(n => n.doing === 'brings')
         hand.toggleAttribute('hidden', !next)
         if (next) {
-            const p = view.page(GARAGE.x + GARAGE.w * 0.72, GARAGE.y + GARAGE.h, 1.6)
-            hand.style.transform = `translate(${p.x - 20}px, ${p.y + Math.abs(Math.sin(time * 4)) * 14}px)`
+            const at = empty ? view.page(HEAP.x + HEAP.w / 2, HEAP.y + HEAP.h, 0.6) : view.page(GARAGE.x + GARAGE.w * 0.72, GARAGE.y + GARAGE.h, 1.6)
+            // off the page there is the button
+            if (at.x > innerWidth - 40) hand.toggleAttribute('hidden', true)
+            hand.style.transform = `translate(${at.x - 20}px, ${at.y + Math.abs(Math.sin(time * 4)) * 14}px)`
         }
         me.hidden = tapped
         if (!tapped) put(me, view.over('you', 2.7))
@@ -274,9 +305,13 @@ async function init() {
             const p = view.over(i, n.doing === 'home' && n.name !== 'Omar' ? 2.3 : 2.7)
             tags[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
+        const h = view.page(HEAP.x + HEAP.w / 2, HEAP.y + HEAP.h / 2, 2.3), lies = `Scrap heap: ${game.scrap} old TV${game.scrap === 1 ? '' : 's'}`
+        if (heapTag.textContent !== lies) heapTag.textContent = lies
+        heapTag.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
         bubble.hidden = speaks < 0
         if (speaks < 0) return
-        const n = game.neighbours[speaks], words = talk(n, speaks === heard)
+        const n = game.neighbours[speaks], words = talk(n, speaks === heard), now = day(n), nowEl = $('day')
+        if (nowEl.textContent !== now) nowEl.textContent = now
         if (bubble.lastElementChild!.textContent !== words) {
             bubble.firstElementChild!.textContent = `${n.name}, ${n.cash} cash`
             bubble.lastElementChild!.textContent = words
@@ -305,7 +340,7 @@ async function init() {
         queue = []
         tapped = own = false
         asked = -1
-        askedUntil = 0
+        askedUntil = noteUntil = 0
         view.reset(game)
     }
     again.onclick = fresh

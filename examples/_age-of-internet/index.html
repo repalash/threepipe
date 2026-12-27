@@ -37,6 +37,7 @@
         #right { display: flex; gap: 10px; align-items: flex-start; } #time { pointer-events: auto; padding: 8px 16px 6px; display: block; } #time span { display: flex; justify-content: space-between; font-size: 15px; } #time b { font-variant-numeric: tabular-nums; }
         #speed { display: block; width: 210px; height: 32px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: none; }
         #bubble { position: fixed; left: 0; top: 0; width: min(330px, calc(100vw - 28px)); padding: 11px 17px 13px; pointer-events: none; line-height: 1.32; } #bubble b { display: block; color: #a83a1f; } #bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -10px; border: 10px solid transparent; border-top-color: var(--paper); border-bottom: 0; }
+        #bubble small { display: block; font-size: 14px; color: #56665f; margin: 1px 0 5px; font-variant-numeric: tabular-nums; }
         #bubble.below::after { bottom: auto; top: -9px; border-top: 0; border-bottom: 10px solid var(--paper); }
         #tags .tag { font-size: 15px; padding: 2px 9px 3px; } #tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
         @media (max-width: 760px) { #right { flex-direction: column-reverse; align-items: flex-end; } #have { gap: 14px; padding: 9px 14px; } #have b { font-size: 23px; } #have span { font-size: 13px; } #speed { width: 100px; } #time { padding: 8px 14px 6px; } }
@@ -50,11 +51,11 @@
 <canvas id="mcanvas"></canvas>
 <div id="me" class="tag" aria-hidden="true">You</div>
 <div id="tags"></div>
-<div id="bubble" class="paper" role="status" hidden><b></b><span></span></div>
+<div id="bubble" class="paper" role="status" hidden><b></b><small id="day"></small><span></span></div>
 <svg id="hand" viewBox="0 0 48 48" aria-hidden="true" hidden><path d="M17 23V8a4 4 0 0 1 8 0v11l2-.6a4 4 0 0 1 5 1.6 4 4 0 0 1 5 1.4 4 4 0 0 1 5 3.800V33c0 7-5 12-12 12h-3c-4 0-7-1.500-9.500-4.500L7 28a3.600 3.600 0 0 1 5.500-4.700Z" fill="#fff" stroke="#10201f" stroke-width="2.500" stroke-linejoin="round"/></svg>
 <div id="top"><div id="have" class="paper"><div><b id="tvs">3</b><span>Old TVs</span></div><div><b id="computers">0</b><span>Computers</span></div><div><b id="cash">0</b><span>Your cash</span></div></div>
     <div id="right"><label id="time" class="paper"><span>Speed <b id="speedIs">1×</b></span><input id="speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="mute" class="paper" aria-pressed="false">Sound on</button></div></div>
-<div id="say" class="paper" role="status"><p id="line"></p><div id="bar" hidden><i></i></div><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="offer" class="big" hidden></button><button type="button" id="again" class="big" hidden>Start again</button></div>
+<div id="say" class="paper" role="status"><p id="line"></p><div id="bar" hidden><i></i></div><button type="button" id="fetch" class="big" hidden>Get old TVs</button><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="offer" class="big" hidden></button><button type="button" id="again" class="big" hidden>Start again</button></div>
 <div id="wait">Opening the garage…</div>
 </body>
 </html>

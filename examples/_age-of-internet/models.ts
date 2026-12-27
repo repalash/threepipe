@@ -1,7 +1,7 @@
 /** The people, the garage and the house with what is in and around them, from simple shapes: one geometry with vertex colours each */
 import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
-    Vector3,
+    TorusGeometry, Vector3,
 } from 'threepipe'
 import {BENCH, DOOR, GARAGE, HOMES, Name, PIECES, STAND, WALL} from './sim.js'
 
@@ -219,6 +219,12 @@ export const standGeometries = (): BufferGeometry[] => {
 /** Planks against the side of the garage */
 export const woodGeometry = () => merge([0, 1, 2, 3, 4, 5].map(i => part(new BoxGeometry(0.1, 2.2 + i % 3 * 0.15, 0.3), i % 2 ? PLANK : '#c99250', [0.1 - i % 2 * 0.1, 1.02, -0.95 + i * 0.36], [0, 0, 0.32])))
 export const planksGeometry = () => merge([0, 1, 2, 3, 4].map(i => box(2.3 - i % 2 * 0.2, 0.09, 0.28, i % 2 ? '#c99250' : PLANK, i % 2 * 0.06, (i >> 1) * 0.1, (i % 2 - 0.5) * 0.3)))
+/** The ground of the scrap heap, and what nobody can use */
+export const heapGeometry = () => merge([
+    part(new CylinderGeometry(1.75, 1.95, 0.08, 18), '#b09a6c', [0, 0.04, 0], undefined, [1, 1, 0.8]), part(new TorusGeometry(0.36, 0.15, 7, 16), '#2b3236', [-1.15, 0.2, 0.75], [Math.PI / 2, 0, 0]), part(new TorusGeometry(0.36, 0.15, 7, 16), '#33383f', [-1.05, 0.42, 0.7], [Math.PI / 2 - 0.2, 0, 0]),
+    box(0.6, 0.45, 0.45, '#8f9a94', 1.2, 0.05, 0.7, [0, 0.5, 0.15]), box(0.5, 0.3, 0.35, '#a86f3c', 0.6, 0.05, 1.05, [0, -0.3, 0]), box(0.9, 0.05, 0.5, '#7d8f8c', 0.1, 0.09, 1.1, [0.1, 0.2, 0]),
+    limb([1.3, 0.1, -0.6], [0.7, 1.5, -0.9], 0.05, '#5a6468'), limb([-1.4, 0.1, -0.3], [-0.6, 0.9, -1], 0.05, '#8a5a33'),
+])
 export const appleGeometry = () => merge([ball(0.1, '#c4372a', 0, 0.1, 0), box(0.02, 0.07, 0.02, '#5f3c20', 0, 0.18, 0)])
 export const bagGeometry = () => merge([box(0.5, 0.5, 0.34, '#d9b98a'), ball(0.13, '#c4372a', -0.12, 0.54, 0.02), ball(0.13, '#c4372a', 0.12, 0.55, -0.03), ball(0.12, '#b8c94a', 0, 0.6, 0.06)])
 /** Looked at from +z */

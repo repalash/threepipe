@@ -4,10 +4,10 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
 import {
-    appleGeometry, bagGeometry, benchGeometry, coinsGeometry, flowerGeometry, garageGeometry, glowGeometry, houseGeometry, lidGeometry, LOOKS, personGeometry,
+    appleGeometry, bagGeometry, benchGeometry, coinsGeometry, flowerGeometry, garageGeometry, glowGeometry, heapGeometry, houseGeometry, lidGeometry, LOOKS, personGeometry,
     pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, tuftGeometry, tvGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
-import {APPLES, BENCH, Game, GARAGE, HOMES, isInside, Name, Person, PIECES, PLACES, Point, SIZE, STAND, TIME, TV_SPOTS, WOOD, YARD} from './sim.js'
+import {APPLES, BENCH, Game, GARAGE, HEAP, HOMES, isInside, Name, Person, PIECES, PLACES, Point, SCRAP, SIZE, STAND, TIME, TV_SPOTS, WOOD, YARD} from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
 /** The camera looks from the south-east, down: it moves and zooms, and never turns */
@@ -43,6 +43,7 @@ export class GameView {
     private _neighbours: Shown[] = []
     private _apples: Mesh[] = []
     private _wood!: Mesh
+    private _scrap: Mesh[] = []
     private _stand = new Object3D()
     private _standParts: Mesh[] = []
     private _planks!: Mesh
@@ -135,7 +136,7 @@ export class GameView {
                 do {
                     x = -14 + rand() * (SIZE + 28)
                     z = -14 + rand() * (SIZE + 28)
-                } while (shadow && [GARAGE, ...HOMES.map(h => h.house)].some(b => x > b.x * mm - 0.8 && x < (b.x + b.w) * mm + 0.8 && z > b.y * mm - 0.8 && z < (b.y + b.h) * mm + 3))
+                } while (shadow && [GARAGE, HEAP, ...HOMES.map(h => h.house)].some(b => x > b.x * mm - 0.8 && x < (b.x + b.w) * mm + 0.8 && z > b.y * mm - 0.8 && z < (b.y + b.h) * mm + 3))
                 o.setMatrixAt(i, m.compose(new Vector3(x, y + i * 0.00002, z), q.setFromAxisAngle(up, rand() * 6.28), new Vector3(...size())))
             }
             o.frustumCulled = false
@@ -186,6 +187,17 @@ export class GameView {
             this._yard.push(c)
         }
 
+        const heap = new Object3D()
+        heap.position.set((HEAP.x + HEAP.w / 2) * mm, 0, (HEAP.y + HEAP.h / 2) * mm)
+        this._root.add(heap)
+        this._mesh(heapGeometry(), heap)
+        // the last of them lie on top, and go first
+        this._scrap = ([[-0.7, 0, -0.2, 0.5, 0], [0.55, 0, 0.15, -0.4, 0.1], [0, 0, -0.75, 0.1, 0], [-0.2, 0, 0.55, 0.9, -0.15], [-0.25, 0.85, -0.3, -0.3, 0.12], [0.55, 0.8, -0.35, 0.7, -0.2]] as const).slice(0, SCRAP).map(([x, y, z, turn, lean]) => {
+            const m = this._mesh(tvGeometry(), heap)
+            m.position.set(x, y + 0.06, z)
+            m.rotation.set(lean, turn, lean)
+            return m
+        })
         this._wood = this._mesh(woodGeometry())
         this._wood.position.set(WOOD.x * mm - 0.25, 0, WOOD.y * mm)
         // the stand, piece by piece, and the picture of it while you choose a place
@@ -287,6 +299,11 @@ export class GameView {
         return all.filter(o => o.on).sort((a, b) => b.front - a.front)[0]?.i ?? -1
     }
 
+    /** The scrap heap is under a point of the page */
+    onHeap(clientX: number, clientY: number): boolean {
+        return this._on(HEAP, 1.8, clientX, clientY)
+    }
+
     /** The stand is under a point of the page */
     onStand(s: Point | undefined, clientX: number, clientY: number): boolean {
         return !!s && this._on({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}, 3.5, clientX, clientY)
@@ -369,6 +386,7 @@ export class GameView {
 
         this._tvs.forEach((m, i) => m.visible = i < g.tvs)
         const s = g.stand
+        this._scrap.forEach((m, i) => m.visible = i < g.scrap)
         this._wood.visible = !s?.wood && u.carries !== 'wood'
         this._stand.visible = !!s?.wood
         if (s) {
