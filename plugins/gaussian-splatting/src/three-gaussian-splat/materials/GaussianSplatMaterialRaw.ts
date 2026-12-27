@@ -59,11 +59,10 @@ void main () {
         this.uniforms.viewport.value = new Vector2(width * dpr, height * dpr)
     }
 
-    dispose(force = true): this {
-        if (!force && this.userData?.disposeOnIdle === false) return this
+    dispose() {
         // todo: add again on added to mesh?
         window.removeEventListener('resize', this._refresh)
-        return super.dispose(force)
+        return super.dispose()
     }
 
     update(camera: PerspectiveCamera | Camera, renderer: WebGLRenderer): void {

@@ -18,9 +18,8 @@ export class GaussianSplatMaterialPhysical extends PhysicalMaterial {
         this.registerMaterialExtensions([this.gsplatExtension])
     }
 
-    dispose(force = true): this {
-        if (!force && this.userData?.disposeOnIdle === false) return this
+    dispose() {
         this.gsplatExtension.dispose()
-        return super.dispose(force)
+        return super.dispose()
     }
 }

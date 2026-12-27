@@ -57,7 +57,7 @@ export class ShaderMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
 
     readonly appliedMeshes: Set<any> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
-    dispose(force = true): this {return iMaterialCommons.dispose(super.dispose).call(this, force)}
+    dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}
     clone(track = false): this {return iMaterialCommons.clone(super.clone).call(this, track)}
 
     readonly isRawShaderMaterial: boolean

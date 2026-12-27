@@ -6,11 +6,9 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-## [0.2.7] - 2026-12-27
+### Added
 
-### Fixed
-
-- `GaussianSplatMaterialPhysical`, `GaussianSplatMaterialUnlit`, and `GaussianSplatMaterialRaw` now forward `force` in `dispose(force?)` and honor `userData.disposeOnIdle === false` when called with `force: false`.
+- NA
 
 ## [0.2.6] - 2026-10-23
 
