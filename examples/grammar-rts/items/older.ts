@@ -55,11 +55,15 @@ export const siegeEngine = async(t: Table, id: string, show = 'full') => grammar
 const houseOf = async(more: Record<string, number>) => grammar('house', {Age: 0, Culture: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Stone: 0.4, Grass: 0, ...more}, 5)
 
 const ORES = ['ironstone', 'banded-rock']
-async function ore(t: Table, id: string) {
-    const a = NATURE_ASSETS.ore[ORES.indexOf(t.choice(id, 'shown'))], o = await viewer!.import(a.url) as unknown as Object3D | undefined, root = new Object3D()
+const ore = async(t: Table, id: string) => oreRock(ORES.indexOf(t.choice(id, 'shown')))
+/** one of the older game's rocks with ore */
+export async function oreRock(shape: number) {
+    const a = NATURE_ASSETS.ore[shape % NATURE_ASSETS.ore.length], o = await viewer!.import(a.url) as unknown as Object3D | undefined, root = new Object3D()
     if (!o) throw new Error('older: no ' + a.url)
     for (const p of modelParts(o, a.height)) {
         const m = new Mesh(p.geometry, p.material)
+        // (the look knows what it is by its name: board/dress.ts)
+        p.material.name = 'Ore'
         ;(p.material as PhysicalMaterial).color.set('#c49a7a')
         m.matrixAutoUpdate = false
         m.matrix.copy(p.matrix)
@@ -68,13 +72,17 @@ async function ore(t: Table, id: string) {
     return inLook(root)
 }
 let hide: {coat: PhysicalMaterial, horn: PhysicalMaterial, shapes: ReturnType<typeof deerShapes>} | undefined
-function deer(t: Table, id: string): Object3D {
+/** a deer's coat and horn, and its parts */
+export function deerSkins() {
     if (!hide) {
         const of = (name: string, color: string) => { const m = new PhysicalMaterial({color, roughness: 0.8}); m.name = name; m.userData.disposeOnIdle = false; dress(m); return m }
         hide = {coat: of('Deer coat', '#9a6c44'), horn: of('Antler', '#d8c8a8'), shapes: deerShapes()}
         for (const g of Object.values(hide.shapes)) g.userData.disposeOnIdle = false
     }
-    const o = new Object3D(), does = t.choice(id, 'shown'), parts: Mesh[] = [], {coat, horn, shapes} = hide
+    return hide
+}
+function deer(t: Table, id: string): Object3D {
+    const o = new Object3D(), does = t.choice(id, 'shown'), parts: Mesh[] = [], {coat, horn, shapes} = deerSkins()
     const pose = (step: number | null) => {
         let k = 0
         poseDeer((part, at) => { const m = parts[k] ??= new Mesh(shapes[part], part === 'deer-antler' ? horn : coat); k++; if (!m.parent) { m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; o.add(m) } m.matrix.copy(at); m.matrixWorldNeedsUpdate = true }, new Matrix4().makeRotationY(Math.PI + 0.9), step, does === 'grazing', t.choice(id, 'antlers') === 'yes')

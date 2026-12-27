@@ -71,15 +71,22 @@ export function bushOf(t: Table, id: string): Object3D {
     return group(...o)
 }
 
-/** tree: a trunk so high, under so many round crowns so large */
-export function treeOf(t: Table, id: string): Object3D {
-    const height = t.number(id, 'height'), crowns = t.number(id, 'crowns'), size = t.number(id, 'crown'), thick = t.number(id, 'trunk'), r = random(t.number(id, 'seed')), leaf = new Tris(), k = height / 3, w = size / 0.95
-    const first = [[-0.4, 2.2, -0.4, 0.95], [0.6, 2.6, 0.1, 0.9], [-0.9, 2.8, 0.6, 0.95], [0, 3.4, 0, 0.9]]
-    for (let i = 0; i < crowns; i++) {
+/** where a tree's crowns are: each one's foot, and how large it is */
+function crownFeet(t: Table, id: string): [x: number, y: number, z: number, size: number][] {
+    const height = t.number(id, 'height'), size = t.number(id, 'crown'), k = height / 3, w = size / 0.95, first = [[-0.4, 2.2, -0.4, 0.95], [0.6, 2.6, 0.1, 0.9], [-0.9, 2.8, 0.6, 0.95], [0, 3.4, 0, 0.9]]
+    return Array.from({length: t.number(id, 'crowns')}, (_, i) => {
         // (the first four as they always were; more of them in a ring that rises)
         const a = i * 2.4, [x, y, z, q] = first[i] ?? [Math.cos(a) * (1.25 - i * 0.04), 2.5 + (i % 4) * 0.42, Math.sin(a) * (1.25 - i * 0.04), 0.86]
-        bush(leaf, new Tris(), r, 'round', x * w, y * k + (w - 1) * 0.2, z * w, q / 0.95 * size)
-    }
+        return [x * w, y * k + (w - 1) * 0.2, z * w, q / 0.95 * size]
+    })
+}
+/** each crown as a ball: its middle and how far it reaches (woods.ts) */
+export const crownsOf = (t: Table, id: string) => crownFeet(t, id).map(([x, y, z, s]) => [x, y + s * 0.62, z, s * 0.95])
+
+/** tree: a trunk so high, under so many round crowns so large */
+export function treeOf(t: Table, id: string): Object3D {
+    const height = t.number(id, 'height'), thick = t.number(id, 'trunk'), r = random(t.number(id, 'seed')), leaf = new Tris()
+    for (const [x, y, z, s] of crownFeet(t, id)) bush(leaf, new Tris(), r, 'round', x, y, z, s)
     const trunk = new Mesh(new CylinderGeometry(0.08 * thick, 0.15 * thick, height, 9).translate(0, height / 2, 0), bark())
     return group(leafy(leaf, 'Leaves', leaves()), trunk)
 }

@@ -23,7 +23,7 @@ export interface Around {
 
 const make = (tag: string, cls = '', ...of: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...of); return e }
 const sign = (name: string) => { const e = make('i', 'g-icon'); e.innerHTML = icon(name); return e }
-const NAMES: Record<What, string> = {food: 'Food', wood: 'Wood', stone: 'Stone'}
+const NAMES: Record<What, string> = {food: 'Food', wood: 'Wood', stone: 'Stone', ore: 'Ore'}
 const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', mime: 'Busy with nothing much', gather: 'Gathering'}
 /** what someone does, in words */
 export const doing = (p: Person, play: Match): string => {
@@ -109,9 +109,9 @@ export class Interface {
         g.drawImage(L.picture, 0, 0, W, W)
         if (this._around.on('sight-rule')) { const n = 52, k = W / n; g.fillStyle = 'rgba(24, 28, 48, .72)'; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!this._around.seen((0.5 - (i + 0.5) / n) * L.size, (0.5 - (j + 0.5) / n) * L.size)) g.fillRect(i * k - 0.3, j * k - 0.3, k + 0.6, k + 0.6) }
         const dot = (x: number, z: number, r: number, colour: string, square = false) => { const [a, b] = at(x, z); g.fillStyle = colour; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); if (square) g.rect(a - r, b - r, r * 2, r * 2); else g.arc(a, b, r, 0, 7); g.fill(); g.stroke() }
-        const colours: Record<What, string> = {wood: '#2f6b35', food: '#d8364f', stone: '#8d88a0'}
+        const colours: Record<string, string> = {tree: '#2f6b35', berry: '#d8364f', stone: '#a9a4bd', ore: '#b4633f', deer: '#7a4a28'}
         g.save()
-        for (const o of s.sources) if (o.left > 0) { const [a, b] = at(o.x, o.z); g.fillStyle = colours[o.what]; g.beginPath(); g.arc(a, b, 2.4, 0, 7); g.fill() }
+        for (const o of s.sources) if (o.left > 0) { const [a, b] = at(o.x, o.z); g.fillStyle = colours[o.kind]; if (o.index < 0 && o.kind === 'tree') g.fillRect(a - 1, b - 1, 2.2, 2.2); else { g.beginPath(); g.arc(a, b, 2.4, 0, 7); g.fill() } }
         g.restore()
         if (s.town) dot(s.town.x, s.town.z, 6, this._around.playerColour(), true)
         for (const p of s.people) dot(p.x, p.z, p.kind === 'scout' ? 4.5 : 3.4, s.picked.includes(p.id) ? '#ffd94a' : this._around.playerColour())

@@ -19,7 +19,7 @@ export const GEAR: Record<string, number> = {apron: ITEM.apron, satchel: ITEM.sa
 export const TOOLS: Record<string, number> = {axe: ITEM.axe, pickaxe: ITEM.pick, hammer: ITEM.hammer, hoe: ITEM.hoe, rod: ITEM.rod, knife: ITEM.knife, basket: ITEM.basket}
 export const LOADS: Record<string, number> = {food: ITEM.loadFood, wood: ITEM.loadWood, stone: ITEM.loadStone, ore: ITEM.loadOre}
 /** each work, its movement and its tool */
-export const WORKS: Record<string, [clip: string, tool: string]> = {chop: ['chop', 'axe'], mine: ['mine', 'pickaxe'], build: ['hammer', 'hammer'], hoe: ['hoe', 'hoe'], pick: ['gather', 'basket'], fish: ['fish', 'rod']}
+export const WORKS: Record<string, [clip: string, tool: string]> = {chop: ['chop', 'axe'], mine: ['mine', 'pickaxe'], build: ['hammer', 'hammer'], hoe: ['hoe', 'hoe'], pick: ['gather', 'basket'], cut: ['gather', 'knife'], fish: ['fish', 'rod']}
 
 export interface Person extends FigureLook {kind: FigureKind, woman: boolean, gear: number}
 

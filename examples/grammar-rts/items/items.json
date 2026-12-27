@@ -3943,6 +3943,67 @@
    }
   },
   {
+   "id": "made-map",
+   "name": "Made map",
+   "kind": "place",
+   "from": "table",
+   "says": "A land made from a seed: its hills, its woods, and berries, stone, ore and deer round the town. Out of scratch, the game is played on it.",
+   "see": "A land made from the numbers beside it, all of it, without a town.",
+   "made": [
+    {
+     "item": "ground"
+    },
+    {
+     "item": "grass-blades"
+    },
+    {
+     "item": "small-tree"
+    },
+    {
+     "item": "berry-bush"
+    },
+    {
+     "item": "stone-outcrop"
+    },
+    {
+     "item": "ore-outcrop"
+    },
+    {
+     "item": "deer"
+    }
+   ],
+   "settings": {
+    "seed": {
+     "value": 7,
+     "min": 1,
+     "max": 200,
+     "step": 1,
+     "label": "One of many: which"
+    },
+    "land": {
+     "value": "valley",
+     "options": [
+      "valley",
+      "hills"
+     ],
+     "label": "How it lies"
+    },
+    "woods": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Woods: a share"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A rule: heights and places worked out from one number, the same each time",
+    "object": "made",
+    "file": "play/made.ts"
+   }
+  },
+  {
    "id": "field",
    "name": "Field",
    "kind": "place",
@@ -11773,6 +11834,9 @@
    "made": [
     {
      "item": "world"
+    },
+    {
+     "item": "made-map"
     },
     {
      "item": "town-centre"

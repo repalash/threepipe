@@ -75,13 +75,13 @@ async function init() {
         if (tick) tick(now / 1000)
         else if (!orbit.on) field.update()
         // (what moves: a new picture each time, its shadows too)
-        if (tick || !orbit.on && !paperOn && game.move(now)) { viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
+        if (tick || !orbit.on && !paperOn && game.further(now)) { viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
         if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw() }
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
     /** those whose own picture is the land itself */
-    const SANDS = new Set(['sandy-ground', ...table.variants('sandy-ground').map(i => i.id)]), OUTDOORS = new Set(['field', 'world', 'camera-view', 'gablecrown', ...SANDS])
+    const SANDS = new Set(['sandy-ground', ...table.variants('sandy-ground').map(i => i.id)]), OUTDOORS = new Set(['made-map', 'field', 'world', 'camera-view', 'gablecrown', ...SANDS])
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
     const follow = (id: string) => { if (madeBy(id) && orbit.on) { rebuild(); return } if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
@@ -223,7 +223,7 @@ async function init() {
         ring()
         const has = !onPaper(at) && alone.show(at, shown), scratch = stage(at) === 'scratch', wide = OUTDOORS.has(at.id), was = orbit.on
         inGame = !just && !scratch
-        const on = has && !inGame, all = inGame || at.id === 'world' || at.id === 'gablecrown'
+        const on = has && !inGame, all = inGame || ['world', 'gablecrown', 'made-map'].includes(at.id)
         for (const b of el('views').children as Iterable<HTMLButtonElement>) {
             const mine = b.dataset.view === 'item'
             b.setAttribute('aria-pressed', String(mine !== inGame))
@@ -240,7 +240,7 @@ async function init() {
         field.ground.root.visible = !on
         game.root.visible = !on
         if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
-        else void inIt(all).then(() => { field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
+        else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }
         viewer.scene.setBackgroundColor(on ? '#ebeadd' : '#abb9c5')
         // what one sees: a made one's own words, else what the picture has to say
@@ -285,10 +285,12 @@ async function init() {
     }
     /** the game put together; the first time its things are loaded: said, if it takes a while */
     let everything = false
+    /** where the town was when the camera was last put: the land it is on is known only once the game is together */
+    let settled = '0,0'
     const inIt = async(all: boolean) => {
         everything = all
         const n = el('note'), was = n.textContent, wait = setTimeout(() => { n.textContent = 'Putting the game together…'; n.hidden = false }, 300)
-        await game.sync(all, !inGame && at.id === 'world')
+        await game.sync(all, !inGame && at.id === 'world', !inGame && at.id === 'made-map')
         grip()
         clearTimeout(wait)
         if (n.textContent === 'Putting the game together…' || inGame) n.textContent = inGame ? where() : was
@@ -315,11 +317,10 @@ async function init() {
     viewer.scene.addObject(marker as any, {addToRoot: true})
     const spotLight = () => { const p = inGame && PLACES[at.id] && !WALKERS.includes(at.id) ? game.places(at.id)[spotted] : undefined; marker.visible = !!p; if (p) { marker.position.set(p[0], field.land.height(p[0], p[1]) + 0.12, p[1]); marker.scale.setScalar(1.4) } if (inGame) { el('note').textContent = placing === null ? where() : 'Tap the ground where it should stand. Drag to look elsewhere first.'; el('note').hidden = false } viewer.setDirty() }
     const setPlaces = (list: Place[] | null) => {
-        if (list) game.moved[at.id] = list
-        else delete game.moved[at.id]
+        game.move(at.id, list)
         spotted = Math.max(0, Math.min(spotted, game.places(at.id).length - 1))
         panel()
-        void game.sync(everything, false).then(() => { spotLight(); looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
+        void game.sync(everything, false, !inGame && at.id === 'made-map').then(() => { spotLight(); looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         clearTimeout(keepPlaces)
         keepPlaces = window.setTimeout(() => void store.put(PLACED, JSON.stringify(game.moved), 'Items: where things stand', true).then(() => status(store.key ? 'Saved' : 'Kept in this browser only'), (e: Error) => status('Not saved: ' + e.message)), 700)
     }
@@ -483,9 +484,11 @@ async function init() {
         lens()
         place = () => {
             controls.touched = false
+            // (on a made land the hill and the sand of the one drawn by hand are not there: the town is looked at)
+            const [hx, hz] = game.home, home = (o: Shown): Shown => hx || hz ? {...o, at: at.id === 'made-map' ? [0, 0] : [27 + hx, 17 + hz], tilt: o.tilt ?? 34} : o
             // (a thing at its place in the game; a part where the thing made of it is)
             const s = game.seenIn(at.id), now = s ? game.where(s) : null, there = now ? [now] : s ? game.places(s).slice(spotted) : undefined
-            controls.flyTo(there?.length && s ? eye({...p, at: [there[0][0] + (LOOK[s]?.[0] ?? 0), there[0][1] + (LOOK[s]?.[1] ?? 0)], far: Math.max(p.far, s === at.id ? 0 : 16)}, shown ? tall : 1) : eye(p, shown ? tall : 1), true)
+            controls.flyTo(there?.length && s ? eye({...p, at: [there[0][0] + (LOOK[s]?.[0] ?? 0), there[0][1] + (LOOK[s]?.[1] ?? 0)], far: Math.max(p.far, s === at.id ? 0 : 16)}, shown ? tall : 1) : eye(home(p), shown ? tall : 1), true)
         }
         if (!again) from = null
         fresh = !again
@@ -785,7 +788,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
-    ;(window as any).__items = {viewer, table, field, alone, game, handles, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {viewer, table, field, alone, game, handles, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

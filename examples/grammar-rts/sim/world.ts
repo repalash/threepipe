@@ -492,7 +492,7 @@ export class World {
     // ── Entities
 
     /** `wide`: it stands just there, so wide, however many share its tile */
-    addNode(type: NodeType, x: number, z: number, amount: number, variant: number, wide: number) { return this._addNode(type, x, z, Math.floor(x / TILE), Math.floor(z / TILE), amount, variant, wide) }
+    addNode(type: NodeType, x: number, z: number, amount: number, variant: number, wide?: number) { return this._addNode(type, x, z, Math.floor(x / TILE), Math.floor(z / TILE), amount, variant, wide) }
     private _addNode(type: NodeType, x: number, z: number, tx: number, tz: number, amount: number, variant: number, wide?: number): ResourceNode {
         const n: ResourceNode = {id: this.nextId++, kind: 'node', type, x, z, tx, tz, amount, max: this.numbers.NODE_AMOUNT[type], variant, alive: type === 'deer' || type === 'tree',
             homeX: x, homeZ: z, px: x, pz: z, angle: (variant / 64) * Math.PI * 2, ...wide === undefined ? {} : {wide}}

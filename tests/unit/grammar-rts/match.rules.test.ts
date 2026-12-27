@@ -9,12 +9,12 @@ const NUM: Record<string, number> = {
     'housing-rule.room': 6, 'starting-stock-rule.food': 200, 'starting-stock-rule.wood': 100, 'starting-stock-rule.stone': 0,
 }
 const num = (a: string, b: string) => { const v = NUM[a + '.' + b]; if (v === undefined) throw new Error(`no number ${a}.${b}`); return v }
-const tree = (x: number, z: number, left = 12): Omit<Source, 'id'> => ({item: 'small-tree', index: 0, part: 0, x, z, what: 'wood', left, wide: 1})
+const tree = (x: number, z: number, left = 12): Omit<Source, 'id'> => ({item: 'small-tree', index: 0, part: 0, x, z, what: 'wood', kind: 'tree', left, wide: 1})
 const HOUSE = {x0: -5, z0: 6, x1: 5, z1: 14}
 const town = (solid: Standing['solid'] = [], lot = HOUSE): Standing => ({type: 'hall', turn: 0, lot, house: HOUSE, solid, door: [0, 5.1]})
 const game = (off: RuleId[] = [], villagers = 2, sources = [tree(8, -4), tree(11, -4)], stands = [town()]) => {
-    const p = new Match(num, r => !off.includes(r), {yard: {x: 0, z: 0}, round: [[-20, -20], [20, -20], [20, 30]]}, 128)
-    p.restart({villagers, scouts: 1, sources, buildings: stands})
+    const p = new Match(num, r => !off.includes(r), 128)
+    p.restart({yard: {x: 0, z: 0}, round: [[-20, -20], [20, -20], [20, 30]], villagers, scouts: 1, sources, buildings: stands})
     return p
 }
 const run = (p: Match, seconds: number, each?: () => void) => { for (let t = 0; t < seconds; t += 0.05) { p.step(0.05); each?.() } }
@@ -65,7 +65,7 @@ describe('the rules of the new game', () => {
         expect(p.state.said).toMatch(/no more wood/)
     })
     test('bushes side by side on one square: each gives its own, and opens its ground when it is gone', () => {
-        const p = game([], 3, [{...tree(8, -4, 4), what: 'food', wide: 1.7}, {...tree(8.9, -4.6, 4), what: 'food', wide: 1.7}])
+        const p = game([], 3, [{...tree(8, -4, 4), what: 'food', kind: 'berry', wide: 1.7}, {...tree(8.9, -4.6, 4), what: 'food', kind: 'berry', wide: 1.7}])
         p.pick([1, 2, 3])
         p.gather(p.state.sources[1].id)
         run(p, 60)
@@ -92,7 +92,7 @@ describe('the rules of the new game', () => {
         const s = game(['sending-rule', 'picking-rule', 'starting-stock-rule'])
         s.pick([1])
         expect(s.state.picked).toEqual([])
-        expect(s.state.stock).toEqual({food: 0, wood: 0, stone: 0})
+        expect(s.state.stock).toEqual({food: 0, wood: 0, stone: 0, ore: 0})
         expect(game(['training-rule']).cannot('villager')).toMatch(/Training rule/)
     })
     test('with no way rule they walk straight on, through the house', () => {

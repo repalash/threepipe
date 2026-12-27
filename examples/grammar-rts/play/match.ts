@@ -1,5 +1,6 @@
 import {NUMBERS, type Numbers, TICK_RATE, TILE, type UnitDef} from '../sim/defs.js'
 import {type GameMap, Ground} from '../sim/map.js'
+import type {Gives} from './made.js'
 import {type Box, type Building, type GameEvent, type Life, type Shapes, World} from '../sim/world.js'
 
 // The new game as it runs: a match of the one set of rules (sim/world.ts), by the numbers of the table and the rules that are
@@ -7,8 +8,8 @@ import {type Box, type Building, type GameEvent, type Life, type Shapes, World} 
 // one becomes the other. `state` is what the page reads: who is where and does what, between two steps of the rules; it
 // only shows them, and is made anew each time. Nothing here draws (items/game.ts, field/people.ts do).
 
-export type What = 'wood' | 'food' | 'stone'
-export const WHATS: What[] = ['food', 'wood', 'stone']
+export type What = 'wood' | 'food' | 'stone' | 'ore'
+export const WHATS: What[] = ['food', 'wood', 'stone', 'ore']
 export type Doing = 'stand' | 'walk' | 'gather' | 'mime'
 export type Kind = 'villager' | 'scout'
 export interface Person {
@@ -28,7 +29,12 @@ export interface Person {
     /** the rule and its step this is from */
     why: string
 }
-export interface Source {id: number, item: string, index: number, part: number, x: number, z: number, what: What, left: number, wide: number}
+/** something that gives: `item`'s `index`th one and which part of it; or one of the made land's (`index` -1, `part`: which of `Made.given`) */
+export interface Source {
+    id: number, item: string, index: number, part: number, x: number, z: number, what: What, kind: Gives, left: number, wide: number
+    /** a deer: where it looks, whether it walks, whether it lives */
+    angle?: number, moves?: boolean, alive?: boolean
+}
 export interface Town {x: number, z: number, wide: number, deep: number, turn: number, queue: {kind: Kind, left: number, of: number}[]}
 export interface State {
     time: number
@@ -46,14 +52,12 @@ export interface State {
 export type RuleId = 'wandering-rule' | 'patrol-rule' | 'path-rule' | 'picking-rule' | 'sending-rule' | 'gathering-rule' | 'delivery-rule' | 'training-rule' | 'housing-rule' | 'starting-stock-rule' | 'sight-rule'
 /** a number of an item's settings, as the table has it now */
 export type Num = (item: string, key: string) => number
-export interface Where {
-    /** where villagers stroll, and the scout's round */
-    yard: {x: number, z: number}
-    round: [number, number][]
-}
 /** A building that stands at the start: its lot, its house and what else of it is solid, its door (metres from the middle of the map) */
 export interface Standing {type: 'hall' | 'house', turn: number, lot: Box, house: Box, solid: Box[], door: [x: number, z: number]}
 export interface Start {
+    /** where villagers stroll, and the scout's round */
+    yard: {x: number, z: number}
+    round: [number, number][]
     villagers: number
     scouts: number
     sources: Omit<Source, 'id'>[]
@@ -63,11 +67,10 @@ export interface Start {
     shut?(x: number, z: number): boolean
 }
 
-const TOOL_OF: Record<What, string> = {wood: 'chop', food: 'pick', stone: 'mine'}
-const NODE_OF = {wood: 'tree', food: 'berry', stone: 'stone'} as const
+const TOOL_OF: Partial<Record<string, string>> = {tree: 'chop', berry: 'pick', stone: 'mine', ore: 'mine', deer: 'cut', farm: 'hoe'}
 const UNIT_OF = {villager: 'folk', scout: 'pathfinder'} as const
 const KIND_OF = (type: string): Kind => type === 'folk' ? 'villager' : 'scout'
-const EMPTY: Start = {villagers: 0, scouts: 0, sources: [], buildings: []}
+const EMPTY: Start = {yard: {x: 0, z: 0}, round: [], villagers: 0, scouts: 0, sources: [], buildings: []}
 const DT = 1 / TICK_RATE
 
 /** The older game's numbers with the table's in their place: read each time, so that a slider counts at once */
@@ -78,7 +81,7 @@ function numbersOf(n: Num, on: (r: RuleId) => boolean, half: () => number): Numb
         ...NUMBERS, MAX_POP: 9999,
         get CARRY() { return n('gathering-rule', 'carry') },
         START_RESOURCES: {get food() { return stock('food') }, get wood() { return stock('wood') }, get stone() { return stock('stone') }, ore: 0},
-        GATHER_RATE: {...NUMBERS.GATHER_RATE, get tree() { return 1 / n('gathering-rule', 'wood') }, get berry() { return 1 / n('gathering-rule', 'food') }, get stone() { return 1 / n('gathering-rule', 'stone') }},
+        GATHER_RATE: {...NUMBERS.GATHER_RATE, get tree() { return 1 / n('gathering-rule', 'wood') }, get berry() { return 1 / n('gathering-rule', 'food') }, get stone() { return 1 / n('gathering-rule', 'stone') }, get ore() { return 1 / n('ore-outcrop', 'seconds') }, get deer() { return 1 / n('deer', 'seconds') }},
         UNITS: {...NUMBERS.UNITS, folk: unit(NUMBERS.UNITS.folk, 'villager', 'Villager'), pathfinder: unit(NUMBERS.UNITS.pathfinder, 'scout', 'Scout')},
         BUILDINGS: {
             ...NUMBERS.BUILDINGS,
@@ -94,6 +97,7 @@ export class Match {
     world!: World
     private _half: number
     private _people = new Map<number, Person>()
+    private _begun = EMPTY
     /** seconds since the last step of the rules */
     private _left = 0
     /** what stands where, by the first tile of its lot (so a saved game finds it again) */
@@ -102,7 +106,7 @@ export class Match {
     /** whether a rule counts */
     private _on: (rule: RuleId) => boolean = () => false
 
-    constructor(private _num: Num, on: (rule: RuleId) => boolean, private _where: Where, private _size: number) {
+    constructor(private _num: Num, on: (rule: RuleId) => boolean, private _size: number) {
         this._half = _size / 2
         // (a page makes this before it knows what is out of scratch)
         this.restart(EMPTY)
@@ -116,17 +120,18 @@ export class Match {
         if (with_.height) for (let z = 0, k = 0; z <= tiles; z++) for (let x = 0; x <= tiles; x++, k++) map.heights[k] = with_.height(x * TILE - h, z * TILE - h)
         this._stands.clear()
         this._people.clear()
+        this._begun = with_
         const of = (b: Building) => this._stands.get(b.tx + ',' + b.tz), shapes: Shapes = {
             solid: b => { const s = of(b); return s ? [s.house, ...s.solid].map(off) : [this._lotOf(b)] }, house: b => { const s = of(b); return s ? off(s.house) : this._lotOf(b) },
             door: b => { const s = of(b); return s ? [s.door[0] + h, s.door[1] + h] : [b.x, b.tz * TILE - 1] }, shut: with_.shut && ((x, z) => with_.shut!(x - h, z - h)),
         }
-        const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: this._where.yard.x + h, z: this._where.yard.z + h}, round: this._where.round.map(([x, z]) => [x + h, z + h])}
+        const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: with_.yard.x + h, z: with_.yard.z + h}, round: with_.round.map(([x, z]) => [x + h, z + h])}
         const w = this.world = new World({seed: 77, size: tiles, walk: 2, peace: true, outlaws: false, players: [{name: 'You', folk: 'meadow'}]}, true, {map, shapes, life, numbers: numbersOf(this._num, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 })})
-        this.state = {time: 0, stock: {food: 0, wood: 0, stone: 0}, people: [], sources: [], town: null, picked: [], townPicked: false, said: '', saidAt: -99}
+        this.state = {time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], town: null, picked: [], townPicked: false, said: '', saidAt: -99}
         // (the people first: they are number one, two, three)
         for (let k = 0; k < with_.villagers; k++) this._add('villager')
         for (let k = 0; k < with_.scouts; k++) this._add('scout', k)
-        for (const s of with_.sources) this.state.sources.push({...s, id: w.addNode(NODE_OF[s.what], s.x + h, s.z + h, s.left, 0, s.wide).id})
+        with_.sources.forEach((s, k) => this.state.sources.push({...s, id: w.addNode(s.kind, s.x + h, s.z + h, s.left, k % 64, s.kind === 'deer' ? undefined : s.wide).id}))
         for (const b of with_.buildings) {
             const l = off(b.lot), tx = Math.max(0, Math.floor(l.x0 / TILE)), tz = Math.max(0, Math.floor(l.z0 / TILE))
             this._stands.set(tx + ',' + tz, b)
@@ -142,7 +147,7 @@ export class Match {
     private _lotOf(b: Building): Box { return {x0: b.tx * TILE, z0: b.tz * TILE, x1: (b.tx + b.w) * TILE, z1: (b.tz + b.h) * TILE} }
     private get _hall(): Building | undefined { if (this.world) for (const b of this.world.buildings.values()) if (b.type === 'hall') return b; return undefined }
     private _add(kind: Kind, k = 0) {
-        const r = this._where.round, w = this.world, wide = this._num('wandering-rule', 'wide'), y = this._where.yard, [x, z] = kind === 'scout' ? r[k * 2 % r.length] : [y.x + (w.rng.next() - 0.5) * 2 * wide, y.z + (w.rng.next() - 0.5) * wide]
+        const r = this._begun.round, w = this.world, wide = this._num('wandering-rule', 'wide'), y = this._begun.yard, [x, z] = kind === 'scout' ? r[k * 2 % r.length] : [y.x + (w.rng.next() - 0.5) * 2 * wide, y.z + (w.rng.next() - 0.5) * wide]
         const u = w.spawnUnit(0, UNIT_OF[kind], x + this._half, z + this._half)
         u.angle = w.rng.next() * 6.28
         if (kind === 'scout') u.turn = k * 2 % r.length
@@ -214,8 +219,12 @@ export class Match {
     private _show(dt: number) {
         const w = this.world, h = this._half, s = this.state, a = this._left / DT, whole = (v: number) => Math.floor(v + 1e-6), res = w.players[0].res
         s.time = w.time + this._left
-        s.stock = {food: whole(res.food), wood: whole(res.wood), stone: whole(res.stone)}
-        for (const o of s.sources) { const n = w.nodes.get(o.id); o.left = n ? Math.ceil(n.amount - 1e-6) : 0 }
+        s.stock = {food: whole(res.food), wood: whole(res.wood), stone: whole(res.stone), ore: whole(res.ore)}
+        for (const o of s.sources) {
+            const n = w.nodes.get(o.id)
+            o.left = n ? Math.ceil(n.amount - 1e-6) : 0
+            if (n?.type === 'deer') { o.moves = Math.hypot(n.x - n.px, n.z - n.pz) > 1e-4; o.x = n.px + (n.x - n.px) * a - h; o.z = n.pz + (n.z - n.pz) * a - h; o.angle = n.angle; o.alive = n.alive }
+        }
         const people: Person[] = []
         for (const u of w.units.values()) {
             const x = u.px + (u.x - u.px) * a - h, z = u.pz + (u.z - u.pz) * a - h
@@ -231,8 +240,8 @@ export class Match {
             p.doing = u.anim === 'walk' || u.anim === 'carry' ? 'walk' : u.anim === 'gather' ? 'gather' : u.mime ? 'mime' : 'stand'
             p.why = w.whyOf(u)
             p.job = source ? {source: source.id, what: source.what} : p.why.startsWith('sending-rule') ? 'stay' : null
-            p.carrying = u.carry && u.carry !== 'ore' && whole(u.carryN) > 0 ? {what: u.carry, amount: whole(u.carryN)} : null
-            p.work = p.doing === 'gather' && u.carry && u.carry !== 'ore' ? TOOL_OF[u.carry] : u.mime ?? null
+            p.carrying = u.carry && whole(u.carryN) > 0 ? {what: u.carry, amount: whole(u.carryN)} : null
+            p.work = p.doing === 'gather' && u.gatherType ? TOOL_OF[u.gatherType] ?? null : u.mime ?? null
             people.push(p)
         }
         if (people.length < this._people.size) for (const id of [...this._people.keys()]) if (!w.units.has(id)) this._people.delete(id)
