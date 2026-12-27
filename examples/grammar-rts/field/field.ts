@@ -219,7 +219,7 @@ export class Field {
     /** Each frame: the grass where the camera looks */
     update() {
         const m = this._v.viewer.renderManager
-        const cam = this._v.viewer.scene.mainCamera, high = m.renderSize.y * m.renderScale, blades = this.grass.update(cam, high)
-        if (this.grains.update(cam, high, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()
+        const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
+        if (this.grains.update(cam, plain, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()
     }
 }

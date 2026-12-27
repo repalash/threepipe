@@ -1,4 +1,4 @@
-import {BufferGeometry, Float32BufferAttribute, Mesh, type PhysicalMaterial, Vector3} from 'threepipe'
+import {BufferGeometry, Float32BufferAttribute, LOD, Mesh, type PhysicalMaterial, Vector3} from 'threepipe'
 
 // The look lab's planting as geometry: bushes of leaf sprigs in three kinds (round, tall, flowering), grass tufts and
 // flowers. A leaf is lit as the mass it belongs to (its normal leans to the bush's own), lighter toward its tip and in
@@ -52,8 +52,28 @@ export class Tris {
         mesh.name = name
         mesh.castShadow = shadows
         mesh.receiveShadow = true
+        mesh.userData.__keepShadowDef = true
         return mesh
     }
+}
+
+/** Leaves as they are, and from afar: there three of five, a little larger, each of two triangles. `far`: metres off it changes */
+export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34): LOD {
+    const near = t.mesh(name, m), CORNERS = 36, light = new Tris(), of = Math.floor(t.p.length / CORNERS), l = new LOD(), g = 1.3
+    // (a leaf's corners as leaf() lays them: its foot, its left and right, its tip)
+    const at = (from: number[], i: number, k: number): V3 => [from[i * CORNERS + k * 3], from[i * CORNERS + k * 3 + 1], from[i * CORNERS + k * 3 + 2]]
+    for (let i = 0; i < of; i++) {
+        if (i * 7 % 5 > 2) continue
+        const foot = at(t.p, i, 0), [right, left, tip] = [1, 2, 10].map(k => at(t.p, i, k).map((v, a) => foot[a] + (v - foot[a]) * g) as V3), n = at(t.n, i, 0)
+        light.tri(foot, right, left, at(t.c, i, 0), at(t.c, i, 1), at(t.c, i, 2), n)
+        light.tri(right, tip, left, at(t.c, i, 1), at(t.c, i, 10), at(t.c, i, 2), n)
+    }
+    const away = light.mesh(name, m)
+    away.visible = false
+    l.name = name
+    l.addLevel(near, 0)
+    l.addLevel(away, far, 0.08)
+    return l
 }
 
 const LEAF: V3 = [0.09, 0.24, 0.05]

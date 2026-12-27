@@ -12,6 +12,7 @@ import {HALL_GRAMMAR} from './hall.js'
 import {Handles} from './handles.js'
 import {AS_MADE, idleNow, release, rulesOf} from './homes.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
+import {Pace} from './pace.js'
 import {layoutNow, PLOT_GRAMMAR} from './plot.js'
 import {pulling} from './pull.js'
 import {represent} from './represent.js'
@@ -71,7 +72,7 @@ async function init() {
         if (tick) tick(now / 1000)
         else if (!orbit.on) field.update()
         // (what moves: a new picture each time, its shadows too)
-        if (tick || !orbit.on && !paperOn && game.move(now)) { if (tick || ++frames % 3 === 0) viewer.renderManager.resetShadows(); viewer.setDirty() }
+        if (tick || !orbit.on && !paperOn && game.move(now)) { viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
         if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw() }
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
@@ -90,10 +91,10 @@ async function init() {
     const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world').then(() => { grip(); viewer.renderManager.resetShadows(); viewer.setDirty() }) }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
-    const alone = new Alone(viewer, field, table), blend = new Blend(viewer)
+    const alone = new Alone(viewer, field, table), blend = new Blend(viewer), pace = new Pace(viewer)
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
-    let drawnAt = 0, frames = 0, paperOn = false, inGame = false
+    let drawnAt = 0, paperOn = false, inGame = false
     /** those with no shape to see: a rule is read, a panel is a piece of the page */
     const onPaper = (i: Item) => i.kind === 'rule' || i.kind === 'panel' || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
     const face = new Interface(game.play, table, {
@@ -765,7 +766,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
-    ;(window as any).__items = {viewer, table, field, alone, game, handles, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {viewer, table, field, alone, game, handles, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

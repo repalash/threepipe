@@ -4,6 +4,7 @@ import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
 import {Play, type Source, type What} from '../play/play.js'
 import {OF_GAME, type Place, PLACES, ROUND, THERE, WALKERS, YARD} from './places.js'
+import {hallFloor} from './hall.js'
 import type {Piece} from './plot.js'
 import {hold, plotPieces, preview} from './preview.js'
 import type {Item, Table} from './table.js'
@@ -144,7 +145,7 @@ export class Game {
 
     /** the ground a house stands on: its walls and a little more */
     private _floor(id: 'town-hall' | 'cottage') { return {wide: this._table.number(id, 'width') + 0.75, deep: this._table.number(id, 'depth') + 0.75} }
-    private _clearing(id: string): [Outline, number] | undefined { if (this._table.get(id).of === 'paving') { const w = this._table.number(id, 'wide') + 0.1, l = this._table.number(id, 'long') + 0.1; return [box(0, 0, w, l), Math.hypot(w, l) / 2 + 0.2] } const plot = this._plots.get(id); if (plot) { const flat = plot.filter(p => ['House', 'Path', 'Bed', 'Wood pile', 'Barrels'].includes(p.name)); return [flat.map(p => box(p.x, p.z, p.wide - (p.name === 'House' ? 0.3 : 0), p.deep - (p.name === 'House' ? 0.3 : 0))).reduce(both), Math.hypot(this._table.number(id, 'wide'), this._table.number(id, 'deep')) / 2] } if (id !== 'cottage') return CLEAR[id]; const {wide, deep} = this._floor(id); return [box(0, 0, wide, deep), Math.hypot(wide, deep) / 2 + 0.3] }
+    private _clearing(id: string): [Outline, number] | undefined { if (this._table.get(id).of === 'paving') { const w = this._table.number(id, 'wide') + 0.1, l = this._table.number(id, 'long') + 0.1; return [box(0, 0, w, l), Math.hypot(w, l) / 2 + 0.2] } const plot = this._plots.get(id); if (plot) { const flat = plot.filter(p => ['House', 'Path', 'Bed', 'Wood pile', 'Barrels'].includes(p.name)); const t = this._table, house = t.choice(id, 'house'), w = t.number(house, 'width'), d = t.number(house, 'depth'); return [flat.flatMap(p => p.name === 'House' ? (t.choice(house, 'plan') === 'hall' ? hallFloor(w, d) : [[0, 0, w + 0.7, d + 0.7]]).map(([x, z, a, b]) => box(p.x + x, p.z + z, a, b)) : [box(p.x, p.z, p.wide, p.deep)]).reduce(both), Math.hypot(this._table.number(id, 'wide'), this._table.number(id, 'deep')) / 2] } if (id !== 'cottage') return CLEAR[id]; const {wide, deep} = this._floor(id); return [box(0, 0, wide, deep), Math.hypot(wide, deep) / 2 + 0.3] }
 
     /** what one walks round */
     private _close() {
@@ -204,7 +205,7 @@ export class Game {
                 const one = (await preview(this._table.get(id), this._table)).object
                 if (!one) continue
                 if (!this._ones.has(id)) {
-                    one.traverse(c => { if ((c as any).isMesh) c.castShadow = c.receiveShadow = true })
+                    one.traverse(c => { if ((c as any).isMesh && !c.userData.__keepShadowDef) c.castShadow = c.receiveShadow = true })
                     this._ones.set(id, one)
                     if (!this._things.has(id)) {
                         const o = new Object3D()

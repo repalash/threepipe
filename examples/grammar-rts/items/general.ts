@@ -1,5 +1,5 @@
 import {BufferGeometry, CylinderGeometry, Float32BufferAttribute, DoubleSide, IcosahedronGeometry, type IMaterial, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
-import {bush, random, Tris} from '../looklab/plants.js'
+import {bush, leafy, random, Tris} from '../looklab/plants.js'
 import {board, flag as slab} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import type {Table} from './table.js'
@@ -57,7 +57,7 @@ export function bushOf(t: Table, id: string): Object3D {
     const tall = t.choice(id, 'form') === 'tall', size = t.number(id, 'size'), seed = t.number(id, 'seed'), flowers = t.number(id, 'flowers'), berries = t.number(id, 'berries')
     const leaf = new Tris(), all = new Tris(), r = random(seed)
     bush(leaf, all, r, tall ? 'tall' : flowers > 0 ? 'flowering' : 'round', 0, 0, 0, size)
-    const o: Object3D[] = [leaf.mesh('Leaves', leaves())]
+    const o: Object3D[] = [leafy(leaf, 'Leaves', leaves())]
     if (flowers > 0 && all.triangles) { const m = all.mesh('Blossom', blooms(), false); m.geometry.setDrawRange(0, Math.ceil(m.geometry.attributes.position.count / 3 * flowers) * 3); o.push(m) }
     if (berries > 0) {
         const rb = random(seed + 40), on: Mesh[] = []
@@ -81,7 +81,7 @@ export function treeOf(t: Table, id: string): Object3D {
         bush(leaf, new Tris(), r, 'round', x * w, y * k + (w - 1) * 0.2, z * w, q / 0.95 * size)
     }
     const trunk = new Mesh(new CylinderGeometry(0.08 * thick, 0.15 * thick, height, 9).translate(0, height / 2, 0), bark())
-    return group(leaf.mesh('Leaves', leaves()), trunk)
+    return group(leafy(leaf, 'Leaves', leaves()), trunk)
 }
 
 /** rock pile: so many boulders, so large, so far apart */

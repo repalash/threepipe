@@ -1,6 +1,6 @@
 import {BufferGeometry, Float32BufferAttribute, type Material, Matrix4, Mesh, Object3D, Quaternion, Vector3} from 'threepipe'
 import {type HallPart, house, type HouseLike} from '../looklab/hall.js'
-import {bush, random, Tris} from '../looklab/plants.js'
+import {bush, leafy, random, Tris} from '../looklab/plants.js'
 import {KIND} from '../looklab/style.js'
 import {blooms, leaves, paint} from './general.js'
 import {grammarEngine} from './plot.js'
@@ -166,13 +166,24 @@ export const gold = () => paint('gold', {kind: KIND.painted, accent: '#ffbe45'},
 export const glow = () => { const m = paint('glow', {kind: KIND.plain}, true); m.color.set('#ffe2a0'); m.emissive.set('#ffb648'); m.emissiveIntensity = 0.9; return m }
 const moss = () => paint('slate moss', {kind: KIND.painted, clean: '#8c86a8'}, true)
 
+/** what of its plot the hall stands on: its range, its wing with the steps, its tower; each its middle, how wide and deep */
+export function hallFloor(W: number, D: number): [x: number, z: number, wide: number, deep: number][] {
+    const {back, zf, Ww, wx, front, T, tx, tz} = hallPlan(W, D)
+    return [[0, D / 2 - back / 2, W + 0.5, back + 0.5], [wx, (front - 0.9 + zf) / 2, Ww + 0.5, zf - front + 0.9], [tx, tz, T + 0.5, T + 0.5]]
+}
+/** where its range, its wing and its tower are */
+function hallPlan(W: number, D: number) {
+    const T = min(3.7, W * 0.25), back = D * 0.62, zf = D / 2 - back, Ww = min(W - T - 2.6, max(4.6, W * 0.4)), wx = 0.02 * W, front = -D / 2 + 1.25
+    return {T, back, zf, zb: D / 2, Ww, wx, front, Lw: zf - front, tx: wx - Ww / 2 - T / 2 + 0.12, tz: zf - T * 0.2}
+}
+
 export async function hall(like: HouseLike & {player: string}): Promise<{whole: Object3D, parts: Partial<Record<Part, Object3D>>}> {
     const [mats, engine] = await Promise.all([kitMaterials(), grammarEngine()])
     const {width: W, depth: D, floors, height: H, rise, wealth, seed} = like, bad = ['new', 'worn', 'damaged', 'ruin'].indexOf(like.condition), ruin = bad === 3
     const c = new Carpenter(ruin ? 0.5 : like.progress, [1, 0.93, 0.86, 0.82][bad], seed), r = c.rand
     const foot = 0.55, top = foot + H * floors, framed = floors > 1
     // the range at the back, the wing before its middle, the tower in the corner between them
-    const T = min(3.7, W * 0.25), back = D * 0.62, zf = D / 2 - back, zb = D / 2, Ww = min(W - T - 2.6, max(4.6, W * 0.4)), wx = 0.02 * W, front = -D / 2 + 1.25, Lw = zf - front, tx = wx - Ww / 2 - T / 2 + 0.12, tz = zf - T * 0.2
+    const {T, back, zf, zb, Ww, wx, front, Lw, tx, tz} = hallPlan(W, D)
     const pitch = rise / (back / 2), wingRise = Ww / 2 * pitch, out = framed ? 0.36 : 0, over = 0.55
     // (the roof lies on the outer edge of the timbers, which stand out of the wall)
     const proud = 0.3, cap = top + proud * pitch
@@ -657,7 +668,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
     const extra: Record<string, () => Material> = {gold, glow, moss, cloth: () => cloth}
     const parts = c.parts(name => extra[name]?.() ?? mats.get(name) ?? mats.get('oak')!), whole = new Object3D()
     const plants = new Object3D()
-    if (leaf.triangles) plants.add(leaf.mesh('Leaves', leaves()))
+    if (leaf.triangles) plants.add(leafy(leaf, 'Leaves', leaves()))
     if (flowers.triangles) plants.add(flowers.mesh('Blossoms', blooms(), false))
     for (const o of Object.values(parts)) whole.add(o)
     whole.add(plants)

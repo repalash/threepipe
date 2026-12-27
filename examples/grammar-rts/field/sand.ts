@@ -143,7 +143,9 @@ export class SandGrains {
                 const mesh = new InstancedMesh(g, this.material, 400)
                 mesh.name = `Sand grains ${k} ${s}`
                 mesh.count = 0
+                mesh.castShadow = false
                 mesh.receiveShadow = true
+                mesh.userData.__keepShadowDef = true
                 mesh.frustumCulled = false
                 mesh.userData.userSelectable = false
                 this.root.add(mesh)

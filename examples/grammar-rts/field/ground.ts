@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGFormat} from 'threepipe'
+import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGBAFormat, RGFormat} from 'threepipe'
 import type {Outline} from './border.js'
 import {Land} from './land.js'
 
@@ -9,7 +9,7 @@ const PIECE = 32
 
 export class GroundMesh {
     readonly root = new Object3D()
-    /** height and cover, half floats */
+    /** height, cover, how much it rises a metre along x and along z; half floats */
     readonly map: DataTexture
     /** how far inside sand, and whether something stands there that no grass grows through; half floats */
     readonly sand: DataTexture
@@ -23,8 +23,8 @@ export class GroundMesh {
     constructor(readonly land: Land, private _material: PhysicalMaterial) {
         this.root.name = 'Ground'
         const n = land.side
-        this._data = new Uint16Array(n * n * 2)
-        this.map = new DataTexture(this._data, n, n, RGFormat, HalfFloatType)
+        this._data = new Uint16Array(n * n * 4)
+        this.map = new DataTexture(this._data, n, n, RGBAFormat, HalfFloatType)
         this._sandy = new Uint16Array(n * n * 2)
         this.sand = new DataTexture(this._sandy, n, n, RGFormat, HalfFloatType)
         for (const t of [this.map, this.sand]) {
@@ -66,7 +66,15 @@ export class GroundMesh {
     /** the part of the samples that changed: [i0, j0, i1, j1] */
     update([i0, j0, i1, j1]: [number, number, number, number]) {
         const {land, _data: d} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
-        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) { const k = (j * n + i) * 2; d[k] = DataUtils.toHalfFloat(s[k]); d[k + 1] = DataUtils.toHalfFloat(s[k + 1]); this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i]) }
+        // (a sample's slope is of its neighbours too: one more all round)
+        for (let j = c(j0 - 1); j <= c(j1 + 1); j++) for (let i = c(i0 - 1); i <= c(i1 + 1); i++) {
+            const k = (j * n + i) * 2, half = DataUtils.toHalfFloat, at = (a: number, b: number) => s[(c(b) * n + c(a)) * 2]
+            d[k * 2] = half(s[k])
+            d[k * 2 + 1] = half(s[k + 1])
+            d[k * 2 + 2] = half((at(i + 1, j) - at(i - 1, j)) * F / 2)
+            d[k * 2 + 3] = half((at(i, j + 1) - at(i, j - 1)) * F / 2)
+            this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i])
+        }
         this.map.needsUpdate = this.sand.needsUpdate = true
         const t = 4 * F
         for (let b = Math.floor(c(j0) / t); b <= Math.min(this._tiles - 1, Math.floor(c(j1) / t)); b++) for (let a = Math.floor(c(i0) / t); a <= Math.min(this._tiles - 1, Math.floor(c(i1) / t)); a++) {
