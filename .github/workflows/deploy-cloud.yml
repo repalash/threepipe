@@ -7,9 +7,10 @@ name: Deploy threepipe cloud
 on:
   push:
     branches: [cloud]
-    # services/cloud, and what the /catalog page's scripts are built from (services/cloud/scripts/build-samples.mjs)
+    # services/cloud, what the /catalog page's scripts are built from (services/cloud/scripts/build-samples.mjs), and the
+    # catalog's shared vocabulary the Worker imports (facets.mjs, kind-files.mjs)
     paths: ['services/cloud/**', '.github/workflows/deploy-cloud.yml', 'src/**', 'plugins/extra-importers/**', 'plugins/webgi-plugins/**',
-            'examples/_render-model/studio.ts', 'scripts/sample-assets/facets.mjs', 'package.json', 'package-lock.json']
+            'examples/_render-model/studio.ts', 'scripts/sample-assets/facets.mjs', 'scripts/sample-assets/kind-files.mjs', 'package.json', 'package-lock.json']
   workflow_dispatch:
 
 permissions:
