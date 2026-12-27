@@ -8,6 +8,7 @@ import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
 import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rocksOf, treeOf} from './general.js'
 import {glow, gold} from './hall.js'
+import {olderPiece} from './older.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
 import {grammarEngine, layout, type PlotLike} from './plot.js'
 import {GROVE, type House, timberBuilding, townPart} from './town.js'
@@ -172,6 +173,7 @@ export async function preview(i: Item, t: Table): Promise<Shown> {
         return {object: group(ball, post), far: 14, note: 'A ball and a post to see it by'}
     }
     if (ofHomes(i.id)) { const p = await homePiece(t, i.id); if (p.material) { const o = swatch(p.material); o.userData.asMade = true; return {object: o, far: 10} } return {object: p.object, far: 12} }
+    if (i.from === 'older') return {object: await olderPiece(t, i), far: 12}
     const own = await MADE[i.id]?.(t)
     const general = own ? undefined : GENERAL[i.of ?? i.id]
     if (general) return {object: await general(t, i.id), far: 12}

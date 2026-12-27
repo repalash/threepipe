@@ -21,6 +21,7 @@ try {
         await page.evaluate(i => window.__items.go(i), id)
         await page.waitForFunction(i => window.__items.shown === i, id, {timeout: 60000, polling: 50})
         // by itself; what is nothing by itself (a field, the view) as the page shows it
+        await page.evaluate(async() => { const r = window.__items.alone; if (r.ready && r.object?.userData.tick) { await r.ready; await new Promise(f => setTimeout(f, 250)) } })
         const own = await page.evaluate(() => window.__items.alonePicture())
         if (!own && !await page.evaluate(() => window.__items.pictured)) { have.delete(id); continue }
         if (!own) await page.waitForTimeout(550)

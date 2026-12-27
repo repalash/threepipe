@@ -48,6 +48,9 @@ export const NAMES: Record<string, Named[]> = {
     'ground-cell': [],
     'ground': [],
     'map-shape': [m('map-shape.hill', -46, 0, 52), m('map-shape.terrace', 78, 0, 44), m('map-shape.hollow', -6, 0, -46), m('map-shape.sand', 2, 0, 6), m('ground', 60, 0, -90)],
+    // the older game's: one name each, the general thing they are a variant of
+    ...Object.fromEntries(['family-house', 'farm-field', 'granary', 'sawmill', 'quarry', 'training-yard', 'watchtower', 'town-wall', 'town-gate', 'archery-range', 'forge', 'market', 'stable', 'siege-workshop', 'lantern-spire'].map(id => [id, [n('town-building', 0.6, 0.8, 0.4)]])),
+    'battering-ram': [n('siege-engine', 0.6, 0.9, 0.4)], 'stone-thrower': [n('siege-engine', 0.6, 0.9, 0.4)],
     'stream': [m('water', 0.6, 0.05, -0.4), n('river-stone-shape', 0.8, 1, 1, /River/), n('river-stone', 0.2, 1, 1, /River/)],
 }
 

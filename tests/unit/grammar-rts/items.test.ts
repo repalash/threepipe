@@ -16,11 +16,12 @@ describe('the table', () => {
         expect(t.level('gablecrown')).toBeGreaterThan(t.level('world'))
         expect(t.usedIn('grass-blades').map(i => i.id)).toContain('field')
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['clay-hall', 'copper-conservatory', 'cottage-plot', 'flower-pot', 'gablecrown', 'garden-fence', 'garden-path', 'glass-rotunda', 'grass-tuft', 'mansard-residence', 'octagonal-watch-lodge', 'paved-lane', 'pond', 'queen-anne-turret', 'reed-roundhouse', 'sky-garden', 'solar-house', 'stream', 'suburban-house', 'tall-bush', 'terrace-bungalow', 'terracotta-pavilion', 'timber-cottage', 'victorian-villa', 'washing-line', 'wave-house', 'zinc-barrel-house'])
+        // (and the older game's, which come in with the steps that need them)
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length && i.from !== 'older' && i.from !== 'later').map(i => i.id).sort()).toEqual(['clay-hall', 'copper-conservatory', 'cottage-plot', 'flower-pot', 'gablecrown', 'garden-fence', 'garden-path', 'glass-rotunda', 'grass-tuft', 'mansard-residence', 'octagonal-watch-lodge', 'paved-lane', 'pond', 'queen-anne-turret', 'reed-roundhouse', 'sky-garden', 'solar-house', 'stream', 'suburban-house', 'tall-bush', 'terrace-bungalow', 'terracotta-pavilion', 'timber-cottage', 'victorian-villa', 'washing-line', 'wave-house', 'zinc-barrel-house'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
-        expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'style', 'movement', 'light', 'rule']))
+        expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'style', 'movement', 'light', 'rule', 'technology', 'sound']))
         for (const i of data.items) if (['material', 'shape', 'light', 'rule'].includes(i.kind)) expect(t.leaf(i.id), i.id).toBe(true)
     })
     test('what an item is in the code is there: its file, and its class in it', () => {
@@ -56,7 +57,7 @@ describe('the table', () => {
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
-        const elsewhere = ['person', 'home', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
+        const elsewhere = ['person', 'home', 'soldier', 'axe-fighter', 'spear-fighter', 'archer', 'rider', ...data.items.filter(i => i.kind === 'panel').map(i => i.id), 'game-rules', 'game-interface', 'villager', 'scout', 'ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
         for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
             const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
             for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])
@@ -71,7 +72,7 @@ describe('the table', () => {
             if (i.kind === 'material') expect(last, i.name).toMatch(material)
             else if (i.code?.type === 'Shape' && !i.made) expect(last, i.name).toMatch(/^(shape|footprint|roof)$/)
             else if (i.kind === 'style') expect(last, i.name).toBe('style')
-            else if (i.kind === 'rule' || i.kind === 'panel') expect(last, i.name).toBe(i.kind)
+            else if (['rule', 'panel', 'technology', 'sound', 'age', 'people'].includes(i.kind)) expect(last, i.name).toBe(i.kind)
             else if (i.kind === 'movement') expect(last, i.name).toBe('movement')
             else if (i.kind === 'shape') expect(last, i.name).toMatch(/^(edge|border)$/)
             else expect(last, i.name).not.toMatch(/^(soil|colour|stone|paint|wood)$/)

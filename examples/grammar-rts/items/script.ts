@@ -11,13 +11,14 @@ import {Blend} from './blend.js'
 import {HALL_GRAMMAR} from './hall.js'
 import {Handles} from './handles.js'
 import {AS_MADE, idleNow, release, rulesOf} from './homes.js'
+import {olderIdle, olderIn, playSound, SOUND_IDS} from './older.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
 import {Pace} from './pace.js'
 import {layoutNow, PLOT_GRAMMAR} from './plot.js'
 import {pulling} from './pull.js'
 import {represent} from './represent.js'
 import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from './scales.js'
-import {LOOK, ONE, type Place, PLACES, WALKERS} from './places.js'
+import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
@@ -50,6 +51,7 @@ async function init() {
     let keep = 0
     const kept = () => { status('Saving…'); clearTimeout(keep); keep = window.setTimeout(() => void store.put(SLOT, JSON.stringify(tried), 'Items: settings tried', true).then(() => status(store.key ? 'Saved' : 'Saved on this device only'), e => status('Not saved: ' + e.message)), 800) }
 
+    olderIn(viewer)
     const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('map-shape', 'size')
     cam.autoNearFar = false
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
@@ -96,7 +98,7 @@ async function init() {
     const game = new Game(viewer, field, table, i => stage(i))
     let drawnAt = 0, paperOn = false, inGame = false
     /** those with no shape to see: a rule is read, a panel is a piece of the page */
-    const onPaper = (i: Item) => i.kind === 'rule' || i.kind === 'panel' || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
+    const onPaper = (i: Item) => ['rule', 'panel', 'technology', 'sound'].includes(i.kind) || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
     const face = new Interface(game.play, table, {
         land: () => {
             // the land from above: grass, sand, bare, water, lighter where it is higher (as the camera sees it: right is less x)
@@ -182,9 +184,10 @@ async function init() {
         box.hidden = !paperOn
         document.body.classList.toggle('gaming', inGame)
         if (inGame) { face.show(PANELS.filter(p => game.has(p))); return }
-        const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? [at.id as PanelId] : at.id === 'game-interface' ? [...PANELS] : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
+        const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? PANELS.filter(p => p === at.id) : at.id === 'game-interface' ? [...PANELS] : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
         face.show(only, true)
-        if (at.kind === 'rule') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), steps(at)))
+        if (at.kind === 'rule' || at.kind === 'technology') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), steps(at)))
+        else if (at.kind === 'sound') { const b = make('button', 'show', 'Play it') as HTMLButtonElement; b.disabled = !SOUND_IDS.includes(at.id); b.onclick = () => void playSound(table, at.id); box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), b)) } else if (at.kind === 'panel' && at.from === 'later') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), make('p', '', at.see!)))
         else if (at.id === 'game-rules') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', 'The rules'), make('ol', '', ...at.made!.map(m => { const i = table.get(m.item), b = make('button', `chip ${stage(i)}`, i.name); b.onclick = () => go(i); return make('li', '', b, ' ' + i.says) }))))
         else if (at.id === 'icon-shape') { const b = make('div', 'big-icon'); b.innerHTML = icon(table.choice('icon-shape', 'shown')); (b.firstElementChild as SVGElement).style.strokeWidth = String(table.number('icon-shape', 'line')); b.style.color = table.colour('panel-colour', 'ink'); b.style.background = table.colour('panel-colour', 'paper'); box.replaceChildren(b, make('p', '', `In the game: ${table.number('icon-shape', 'size')} px`)) } else box.replaceChildren()
     }
@@ -391,6 +394,8 @@ async function init() {
         const s = game.seenIn(at.id)
         if (s === at.id) return ''
         if (s) return `In the game as a part of: ${table.get(s).name}`
+        if (at.from === 'older') return NOWHERE.includes(at.id) ? 'Out of scratch: it comes into the game with the step that needs it' : 'Out of scratch: it comes with what is made of it'
+        if (at.from === 'later') return 'Out of scratch: it counts once its step of the game is made'
         const waiting = table.usedIn(at.id).filter(u => stage(u) === 'scratch').map(u => u.name)
         return waiting.length ? `Out of scratch, but not to be seen in the game yet: what is made of it is still in scratch (${waiting.join(', ')})` : 'Out of scratch, but it has no place in the game yet'
     }
@@ -594,7 +599,7 @@ async function init() {
         said = ''
         el('type').replaceChildren(make('span', 'tag', at.code?.type ?? 'Not made yet'), ...at.code?.object && at.code.object !== at.code.type ? [make('code', '', at.code.object)] : [])
         el('from').textContent = FROM[at.from]
-        el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
+        el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : at.from === 'older' ? 'Not taken apart: it is made anew later, of the items of this table.' : 'Nothing else: a leaf, where taking things apart ends.')])
         // a general thing and its variants
         const kinds = table.variants(at.id), of = at.of ? table.get(at.of) : null
         el('kin').replaceChildren(...kinds.length ? [make('h2', '', at.id === 'home' ? 'Its variants' : 'Its variants, used in the game'), make('div', 'chips', ...kinds.map(v => chip(v))), make('p', '', at.settings ? 'Each has a name and numbers of its own. The sliders here change only this picture.' : 'Each is this, and more.')] : of ? [make('h2', '', 'A variant of'), make('div', 'chips', chip(of)), make('p', '', at.set ? `It is the general ${of.name.toLowerCase()} with the numbers below. They change this variant only.` : `It is a ${of.name.toLowerCase()}, with more.`)] : [])
@@ -609,15 +614,15 @@ async function init() {
         const entry = {...at, settings: at.settings && Object.fromEntries(Object.entries(at.settings).map(([k, s]) => [k, s.value]))}
         el('code').replaceChildren(make('h2', '', 'In the code'),
             make('p', '', c ? c.is + '.' : 'Not made yet.', ...c?.object ? [' Its class: ', make('code', '', c.object), '.'] : []), ...file ? [make('p', '', 'Made in ', file)] : [],
-            make('p', '', table.leaf(at.id) ? 'A leaf: its entry has no “made” list.' : `Not a leaf: its entry is “made” of ${at.made!.length} ${at.made!.length === 1 ? 'item' : 'items'}.`),
+            make('p', '', at.from === 'older' && !at.made ? 'Its entry has no “made” list yet.' : table.leaf(at.id) ? 'A leaf: its entry has no “made” list.' : `Not a leaf: its entry is “made” of ${at.made!.length} ${at.made!.length === 1 ? 'item' : 'items'}.`),
             make('details', '', make('summary', '', 'Its entry in items.json'), make('pre', '', JSON.stringify(entry, null, 2))))
         scales.clear()
         const rows = headed(at)
-        el('settings').replaceChildren(...rows.length ? [...at.from === 'table' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
+        el('settings').replaceChildren(...rows.length ? [...at.from === 'scene' ? [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')] : [], ...rows] : [])
         // those of its parts, and of theirs: the same settings, wherever a part is used
         const below = (i: Item, out = new Map<string, Item>()): Map<string, Item> => { for (const m of i.made ?? []) if (!out.has(m.item) && !(i.set && m.item === i.of)) { const p = table.get(m.item); out.set(p.id, p); below(p, out) } return out }
         // (a variant has numbers of its own: those of its general thing do nothing to it)
-        const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
+        const parts = [...below(at).values()].filter(p => ['table', 'older'].includes(p.from) && Object.keys(p.settings ?? {}).length)
         placesOf()
         el('steps').replaceChildren(...at.steps ? [make('h2', '', 'Its steps'), steps(at)] : [])
         const grammar = (at.of ?? at.id) === 'plot' ? PLOT_GRAMMAR : at.settings?.plan && (at.of ?? at.id) === 'timber-building' ? table.choice(at.id, 'plan') === 'hall' ? HALL_GRAMMAR : null : at.kind === 'style' || (at.of ?? at.id) === 'home' ? rulesOf(table, at.id) : null
@@ -650,8 +655,8 @@ async function init() {
     const idle = () => {
         for (const [key, list] of scales) {
             const s = setting(key)!, [id, k] = key.split('.'), i = table.get(id)
-            const why = s.unless && table.choice(id, s.unless.key) === s.unless.is ? s.unless.why : (i.of ?? id) === 'home' ? idleNow(table, id, k) : null
-            for (const o of list) { o.off(!!why || i.from !== 'table' || 'with' in s && !!s.with && table.number(id, s.with) === 0 || s.in === 'game' && !inGame); o.root.title = why ?? '' }
+            const why = s.waits ? s.waits : s.unless && table.choice(id, s.unless.key) === s.unless.is ? s.unless.why : (i.of ?? id) === 'home' ? idleNow(table, id, k) : olderIdle(table, id, k)
+            for (const o of list) { o.off(!!why || i.from === 'scene' || 'with' in s && !!s.with && table.number(id, s.with) === 0 || s.in === 'game' && !inGame); o.root.title = why ?? '' }
         }
     }
     /** one setting: a scale, or for a colour its swatch */
@@ -660,7 +665,7 @@ async function init() {
         if (!('options' in s) && !('min' in s)) {
             const input = document.createElement('input'), out = make('b'), say = () => { input.value = String(s.value); out.textContent = String(s.value) }, root = make('label', 'control colour', make('div', 'read', make('span', '', name), out), input)
             input.type = 'color'
-            input.disabled = table.get(key.split('.')[0]).from !== 'table'
+            input.disabled = table.get(key.split('.')[0]).from === 'scene'
             input.oninput = () => { if (!before) begin(); put(key, input.value) }
             input.onchange = () => { ended(); settle() }
             say()
