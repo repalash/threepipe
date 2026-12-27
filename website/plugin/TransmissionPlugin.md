@@ -1,7 +1,7 @@
 ---
 prev: 
-    text: 'SSAOPlugin'
-    link: './SSAOPlugin'
+    text: 'ScreenSpaceDecalsPlugin'
+    link: './ScreenSpaceDecalsPlugin'
 
 next: 
     text: 'CascadedShadowsPlugin'

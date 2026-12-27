@@ -337,6 +337,40 @@ viewer.addPluginSync(new BaseGroundPlugin())
 - **Compatible**: `BloomPlugin`, `SSReflectionPlugin` (can be used together)
 - **Conflicts**: `SSAOPlugin` - SSGI automatically disables SSAO when enabled
 
+### Other GI Modules (GIComposer)
+
+GI modules register a provider with the `GIComposer` of the viewer, which combines them in one material patch. A
+provider gives the environment light of a material (lightmaps, environment shadows), the occlusion of the environment
+light (a sky visibility grid), or both.
+
+- Environment light: per pixel, the active provider with the highest priority that has a value replaces three.js's
+  environment irradiance. Where its light already holds the occlusion of the scene (`includesOcclusion`), SSGI applies
+  only the material's own AO map there; where it also holds the bounce light (`includesBounce`), SSGI adds no bounce
+  there (it would count part of it twice).
+- Occlusion: the minimum over the providers. With SSGI the darker of SSGI's occlusion and the providers' applies;
+  without SSGI the composer applies it after the material's AO map.
+
+```typescript
+import {GIComposer, GIEnvProvider} from '@threepipe/webgi-plugins'
+
+const provider: GIEnvProvider = {
+    id: 'myLight', // in the material cache key: letters, digits and _
+    priority: 1, // the highest priority with a value for a pixel gives its environment light
+    isActive: () => true,
+    includesOcclusion: () => true,
+    specularOcclusion: () => true, // scale the environment reflection by this light / the open environment
+    fragmentPars: 'uniform float myLightScale;',
+    fragmentSample: 'giEnvSample = vec4(iblIrradiance * myLightScale, 1.0);', // a > 0.01: this pixel has a value
+    // fragmentOcclusion: 'giOccSample = vec2(diffuseVisibility, specularVisibility);',
+    uniforms: {myLightScale: {value: 0.5}},
+    appliesTo: (material) => !material.transparent, // optional: only some materials
+}
+GIComposer.Get(viewer).register(provider)
+// GIComposer.Get(viewer).unregister(provider)
+```
+
+With no provider registered, the composer adds no code to the materials.
+
 ### Plugin Ordering
 
 The SSGI plugin should be added **before** ground and environment plugins to ensure proper rendering order:

@@ -3,7 +3,9 @@ import {
     ActionUndoCommand,
     AnyFunction,
     getUrlQueryParam,
+    IDialogToast,
     JSUndoManager,
+    JSUndoManagerChangeEvent,
     onChange,
     PrimitiveVal,
     recordUndoCommand,
@@ -49,6 +51,84 @@ export class UndoManagerPlugin extends AViewerPluginSync {
     ]
     private _unregisterActions?: () => void
 
+    /**
+     * Show a toast in the viewer's container while a step is still running after {@link busyToastDelay} ms, like a step
+     * that loads a file or waits for a frame: "Undoing…", "Redoing…", or "Working…" for a step that
+     * `undoManager.execute()` runs. It says how many more wait after it, and goes away when all of them are done. Steps
+     * that are done at once never show it. The toast options have `source: 'UndoManagerPlugin'`, for an app that wraps
+     * `toast` (`ThreeViewer.Dialog`) to change or hide it.
+     */
+    busyToast = true
+
+    /** How long, in ms, a step runs before the {@link busyToast} shows. */
+    busyToastDelay = 300
+
+    private _busyTimer?: ReturnType<typeof setTimeout>
+    private _busy?: {toast: IDialogToast | void, message: string}
+    private _busyUpdate = false
+    // What each step in the manager's queue is, in order: the first one runs now and names the toast. The manager runs
+    // them one after the other, so a step that ends is the first one.
+    private _queue: ('undo' | 'redo' | 'execute')[] = []
+    private _lastPending = 0
+    private _queued = false
+
+    private _undoChanged = (e: JSUndoManagerChangeEvent) => {
+        if (e.action === 'pending') {
+            const pending = e.manager.pending
+            // a step joined the queue: the 'undo', 'redo' or 'record' (execute) event right after this one says which
+            this._queued = pending > this._lastPending
+            // steps ended (or the manager was reset): they leave from the front
+            if (pending < this._lastPending) this._queue.splice(0, this._lastPending - pending)
+            if (!pending) this._queue.length = 0
+            this._lastPending = pending
+        } else if (e.action === 'undo' || e.action === 'redo' || e.action === 'record') {
+            // a step that does not join the queue (a sync one done at once, or record() of a done change) is not in it
+            if (this._queued) this._queue.push(e.action === 'record' ? 'execute' : e.action)
+            this._queued = false
+        } else return
+        if (!e.manager.pending) return this._hideBusy()
+        if (this._busy) {
+            // an undo tells 'pending' then 'undo': one new toast for both, in a microtask
+            if (!this._busyUpdate) {
+                this._busyUpdate = true
+                queueMicrotask(() => {
+                    this._busyUpdate = false
+                    if (this._busy) this._showBusy()
+                })
+            }
+            return
+        }
+        if (this._busyTimer === undefined && this.busyToast) this._busyTimer = setTimeout(() => {
+            this._busyTimer = undefined
+            this._showBusy()
+        }, this.busyToastDelay)
+    }
+
+    private _showBusy() {
+        const pending = this.undoManager?.pending ?? 0
+        const viewer = this._viewer
+        if (!pending || !viewer || !this.busyToast) return this._hideBusy()
+        const message = {undo: 'Undoing', redo: 'Redoing', execute: 'Working'}[this._queue[0] ?? 'undo'] + '…' + (pending > 1 ? ` (${pending - 1} more waiting)` : '')
+        if (this._busy?.message === message) return
+        // the same toast with the new text, so a count that goes down does not slide in a new toast each time; a toast
+        // that cannot change is closed and shown again
+        const toast = this._busy?.toast
+        if (toast && toast.update) {
+            toast.update(message)
+            this._busy!.message = message
+            return
+        }
+        toast?.close()
+        this._busy = {message, toast: viewer.dialog.toast?.(message, {duration: 0, container: viewer.container, source: UndoManagerPlugin.PluginType})}
+    }
+
+    private _hideBusy() {
+        clearTimeout(this._busyTimer)
+        this._busyTimer = undefined
+        this._busy?.toast?.close()
+        this._busy = undefined
+    }
+
     undo() {
         this.undoManager?.undo()
     }
@@ -71,6 +151,7 @@ export class UndoManagerPlugin extends AViewerPluginSync {
         super.onAdded(viewer)
         // the keys are the actions: the hot keys of JSUndoManager would also act in a text field
         this.undoManager = new JSUndoManager({bindHotKeys: false, limit: this.limit, debug: viewer.debug || getUrlQueryParam('debugUndo') !== null})
+        this.undoManager.addChangeListener(this._undoChanged)
         this._refresh()
         this._unregisterActions = viewer.actions.register(this.actions)
     }
@@ -78,6 +159,7 @@ export class UndoManagerPlugin extends AViewerPluginSync {
     onRemove(viewer: ThreeViewer) {
         this._unregisterActions?.()
         this._unregisterActions = undefined
+        this._hideBusy()
         this.undoManager?.dispose()
         this.undoManager = undefined
         super.onRemove(viewer)
@@ -156,7 +238,6 @@ export class UndoManagerPlugin extends AViewerPluginSync {
             }
             return {
                 undo: ()=>{
-                    console.log('undo', c.lastVal)
                     if (!c.binding) return
                     this.setValue(c.binding, c.lastVal, c.props, c.uid, undefined, false)
                     // .then(ref)
