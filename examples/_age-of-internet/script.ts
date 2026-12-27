@@ -1,7 +1,7 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    amount, asking, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, Flow, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isBuilt, isConvinced, isInside, isLow, isOpen, isOut,
+    amount, asking, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, Flow, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isBuilt, isConvinced, isInside, isLow, isOn, isOpen, isOut,
     isResting, isTired, isTooHard, Job, lifeOf, lasts, Make, Npc, NPCS, onGrass, onStand, Order, owns, packs, Person, PIECES, PLACES, planned, Point, priceOf, PLANS, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, things, TICKS, timeLeft, trait, TypeId, TYPES, VISITORS, walkSpeed, What, whenOf,
     wantsMeal, waresOf, workSpeed, yours,
 } from './sim.js'
@@ -49,12 +49,13 @@ function says(g: Game): string {
         if (!at) return 'You take the old TV apart. Its pieces will make a computer.'
         return at <= PIECES.length ? PIECE_SAYS[PIECES[at - 1]] : 'You switch it on…'
     }
-    const asks = asking(g)[0], pays = who('pays'), thinks = who('thinks'), looks = who('looks'), comes = who('comes'), takes = who('fetches', 'brings')
-    const said = (n: Npc) => !n.heard ? '' : `${n.heard.chosen ? 'You said' : 'You did not choose, so you said'}: “${n.heard.words}” `
+    const asks = isOn(g, 'answer') ? undefined : asking(g)[0], pays = who('pays'), thinks = who('thinks'), looks = who('looks'), comes = who('comes'), takes = who('fetches', 'brings')
+    // the talk; what they think of it they say themselves
+    const said = (n: Npc) => n.heard && `${n.name} asked: “${n.heard.asks}” You said: “${n.heard.words}”`
     if (asks) return `What do you tell ${asks.name}?`
-    if (pays) return `${said(pays)}${pays.name} takes it, and gets out ${PRICE} cash.`
+    if (pays) return said(pays) ?? `${pays.name} takes it, and gets out ${PRICE} cash.`
     if (looks) return `${looks.name} looks at what you sell.`
-    if (thinks) return isConvinced(thinks) ? `${thinks.name} wants one, but has too little cash.` : `${said(thinks)}${thinks.name} does not want it. Maybe another day.`
+    if (thinks) return said(thinks) ?? (isConvinced(thinks) ? `${thinks.name} wants one, but has too little cash.` : `${thinks.name} does not want it. Maybe another day.`)
     if (takes) return `Sold for ${PRICE} cash! ${takes.name} takes the computer home.`
     if (comes) return `${comes.name} was out for a walk, and has seen your stand.`
     if (u.job === 'tend') return isOpen(g) ? 'Your stand is open while you stand here. Who walks past will see it, and ask you things.' : 'You go to your stand, to open it.'
@@ -427,7 +428,7 @@ async function init() {
     /** What begins it and what you do then, as pictures and in words */
     const routineOf = (id: RoutineId) => {
         const o = ROUTINES[id], {when, does} = o, skill = SKILLS.find(([k]) => jobOf[k] === does)?.[0]
-        const [sign, short] = 'at' in when ? ['clock', `${when.at}:00`] as const : 'low' in when ? [things(when.low)[0], String(when.to)] as const : ['question', `${when.asked} h`] as const
+        const [sign, short] = 'at' in when ? ['clock', `${when.at}:00`] as const : 'low' in when ? [things(when.low)[0], String(when.to)] as const : ['question', ''] as const
         return {short: `${icon(sign)}<span>${short}</span>→${icon(skill ?? 'say')}`, when: whenOf(o), does: skill ? RESOURCES[skill].name : 'Say any answer'}
     }
     auto.onclick = () => {
@@ -473,7 +474,7 @@ async function init() {
     const answers = $('answers')
     let shown = ''
     const showAnswers = () => {
-        const n = placing ? undefined : asking(game)[0], q = n && questionOf(n), key = q ? n.name + q.answers.join() : ''
+        const n = placing || isOn(game, 'answer') ? undefined : asking(game)[0], q = n && questionOf(n), key = q ? n.name + q.answers.join() : ''
         answers.hidden = !q
         document.body.classList.toggle('asked', !!q)
         document.body.classList.toggle('talks', game.npcs.some(o => AT_STAND.includes(o.doing)))
@@ -526,11 +527,11 @@ async function init() {
         el.innerHTML = html
     }
     const show = (time: number) => {
-        const fits = !!placing && canPlace(placing.x, placing.y), text = placing ? 'Where should your stand be? Tap a place. People see it when they walk past, so near a path is good.' : speed ? time * 1000 < noteUntil ? note : !asking(game).length && lacks() || !game.you.job && !game.you.path.length && waitsFor() || says(game) : 'Paused. Move the slider to go on.'
+        const fits = !!placing && canPlace(placing.x, placing.y), text = placing ? 'Where should your stand be? Tap a place. People see it when they walk past, so near a path is good.' : speed ? time * 1000 < noteUntil ? note : !(asking(game).length && !isOn(game, 'answer')) && lacks() || !game.you.job && !game.you.path.length && waitsFor() || says(game) : 'Paused. Move the slider to go on.'
         if (line.textContent !== text) line.textContent = text
         showHave()
         // or how long somebody still waits for what you say
-        const asks = asking(game)[0], part = asks ? timeLeft(game, asks) : game.you.job === 'stand' ? progress(game.stand?.work) : game.you.job !== 'build' ? 0 : game.bench.ready ? 1 : progress(game.bench.work)
+        const asks = isOn(game, 'answer') ? undefined : asking(game)[0], part = asks ? timeLeft(asks) : game.you.job === 'stand' ? progress(game.stand?.work) : game.you.job !== 'build' ? 0 : game.bench.ready ? 1 : progress(game.bench.work)
         bar.hidden = !part
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
         showAnswers()

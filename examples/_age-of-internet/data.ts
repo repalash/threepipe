@@ -162,8 +162,8 @@ export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 
 
 /** What you can be told to do */
 export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
-/** When it is so late, when there is only so much of something in you, or when somebody has waited so many hours for what you say */
-export type Trigger = {at: number} | {low: What, to: number} | {asked: number}
+/** When it is so late, when there is only so much of something in you, or when somebody asks you something */
+export type Trigger = {at: number} | {low: What, to: number} | {asked: true}
 /** Something that you do by yourself when something happens, whatever you are doing: once, and then you go on. A job that lasts becomes your task. You can pause and remove it */
 export interface Routine {when: Trigger, /** a job, or you say any of the answers */ does: Job | 'answer', /** it is added once you have this skill: the first time you do it yourself */ after?: ResourceId}
 export type RoutineId = 'night' | 'morning' | 'hungry' | 'shopping' | 'tired' | 'answer'
@@ -173,7 +173,7 @@ export const ROUTINES: Table<RoutineId, Routine> = {
     hungry: {when: {low: 'fed', to: 0}, does: 'eat'},
     shopping: {when: {low: 'food', to: 0}, does: 'buy'},
     tired: {when: {low: 'energy', to: 0}, does: 'sleep'},
-    answer: {when: {asked: 2}, does: 'answer', after: 'canAnswer'},
+    answer: {when: {asked: true}, does: 'answer', after: 'canAnswer'},
 }
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────

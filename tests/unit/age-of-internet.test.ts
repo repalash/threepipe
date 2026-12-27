@@ -589,20 +589,17 @@ describe('Age of Internet: you and a garage', () => {
         expect(no).toEqual([])
     })
 
-    it('who walks past looks, and asks you something; with the routine for it you say any of the answers after two hours', () => {
+    it('who walks past looks, and asks you something; with the routine for it you say any of the answers at once', () => {
         const said = new Set<number>(), ends = new Set<string>()
         for (let seed = 1; seed <= 12; seed++) {
             const g = opened(seed, 'answer'), events = run(g, someoneAsks, [], 1200)
             expect(events).toContain('sees')
             expect(events[events.length - 1]).toBe('asks')
             const [n] = asking(g), q = questionOf(n)!
-            expect([q.answers.length, q.good >= 0, owns(n, 'computers'), onStand(g), cash(g.you), timeLeft(g, n)]).toEqual([3, true, false, 1, 0, 1])
-            for (let i = 0; i < 2 * HOUR; i++) step(g)
-            expect([n.doing, n.heard]).toEqual(['asks', undefined])
-            expect(timeLeft(g, n)).toBeCloseTo(0, 1)
-            expect(step(g).events).toContain('blurted')
+            expect([q.answers.length, q.good >= 0, owns(n, 'computers'), onStand(g), cash(g.you), n.heard]).toEqual([3, true, false, 1, 0, undefined])
+            step(g)
             const at = q.answers.indexOf(n.heard!.words)
-            expect([at >= 0, n.heard!.chosen]).toEqual([true, false])
+            expect([at >= 0, n.heard!.asks]).toEqual([true, q.asks])
             said.add(at)
             ends.add(at === q.good ? 'good' : 'poor')
             expect(n.doing).toBe(at !== q.good ? 'thinks' : isConvinced(n) ? cash(n) >= PRICE ? 'pays' : 'thinks' : 'asks')
@@ -615,8 +612,10 @@ describe('Age of Internet: you and a garage', () => {
         const g = opened()
         run(g, someoneAsks, [], 1200)
         const [n] = asking(g)
+        expect(timeLeft(n)).toBe(1)
         for (let i = 1; i < TIME.waits; i++) step(g)
         expect([n.doing, n.heard]).toEqual(['asks', undefined])
+        expect(timeLeft(n)).toBeCloseTo(0, 1)
         step(g)
         expect([n.doing, n.spot, onStand(g)]).toEqual(['strolls', -1, 1])
     })

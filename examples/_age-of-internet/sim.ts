@@ -6,7 +6,7 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {Act, Amounts, ASKS, ErrandId, FLOWS, HOUR, Job, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VISITORS, What} from './data.js'
+import {Act, Amounts, ASKS, ErrandId, FLOWS, Job, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VISITORS, What} from './data.js'
 import {
     add, age, amount, arrives, begin, count, Doing, find, gain, Game, Goal, hourOf, isSpent, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor, walkSpeed, Want,
     Work, work, You,
@@ -68,7 +68,7 @@ export const isTired = (p: Person) => energyOf(p) < 5
 export const canMake = (g: Game) => room(g, 'grass') >= 0 && (!!g.bench.work || !!g.bench.ready || !!g.you.holds || Object.entries(missing(g.bench.lies, MAKES)).every(([k, n]) => count(g.places.garage, k as What) >= n))
 export const isOn = (g: Game, id: RoutineId) => !!g.you.routines[id]?.on
 /** How much of the time for an answer is left, 1 to 0 */
-export const timeLeft = (g: Game, n: Npc) => 1 - n.wait / (isOn(g, 'answer') ? (ROUTINES.answer.when as {asked: number}).asked * HOUR : TIME.waits)
+export const timeLeft = (n: Npc) => 1 - n.wait / TIME.waits
 /** All that they wanted to know is answered */
 export const isConvinced = (n: Npc) => n.convinced >= questionsOf(n).length
 export const canPay = (n: Npc) => amount(n.has, 'money') >= priceOf('computers')
@@ -370,9 +370,9 @@ export function can(g: Game, o: Order): boolean {
 export const grower = (g: Game) => g.npcs.find(n => isA(waresOf(n), 'food'))!
 
 /** Somebody hears an answer of yours, and makes up their mind */
-function hear(g: Game, n: Npc, choice: number, chosen = true) {
+function hear(g: Game, n: Npc, choice: number) {
     const q = questionOf(n)!, good = q.good === choice
-    n.heard = {words: q.answers[choice], chosen}
+    n.heard = {asks: q.asks, words: q.answers[choice]}
     gain(g, g.you, 'canAnswer', 1)
     g.events.push(good ? 'good' : 'poor')
     n.answers = undefined
@@ -452,7 +452,7 @@ function choose(g: Game, u: You) {
 /** What begins a routine is so now */
 function isTime(g: Game, u: You, when: Trigger): boolean {
     if ('at' in when) return hourOf(g) === when.at
-    if ('asked' in when) return isOpen(g) && asking(g).some(n => n.wait >= when.asked * HOUR)
+    if ('asked' in when) return isOpen(g) && asking(g).length > 0
     // nobody gets up for it, and who is counting out the cash may finish that
     return !u.asleep && amount(u.has, when.low) <= when.to && !(isOpen(g) && g.npcs.some(n => n.doing === 'pays'))
 }
@@ -478,10 +478,8 @@ function follow(g: Game, u: You) {
         if (!mine?.on) continue
         const now = isTime(g, u, when)
         if (does === 'answer') {
-            const n = now && asking(g).find(o => o.wait >= (when as {asked: number}).asked * HOUR)
-            if (!n) continue
-            g.events.push('blurted')
-            hear(g, n, Math.floor(random(g) * questionOf(n)!.answers.length), false)
+            // any of the answers, at once
+            if (now) for (const n of asking(g)) hear(g, n, Math.floor(random(g) * questionOf(n)!.answers.length))
             continue
         }
         const due = now && can(g, {type: does} as Order)
@@ -698,6 +696,7 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         if (closed(g, n) || !waited(n, TIME.look)) return
         n.visits++
         n.seen = true
+        n.heard = undefined
         if (!isConvinced(n)) ask(g, n)
         else next(n, canPay(n) ? 'pays' : 'thinks')
     },
