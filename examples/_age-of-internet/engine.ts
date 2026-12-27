@@ -1,0 +1,268 @@
+/** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no attribute or flow by its name, and of the resources only that one pays with money */
+import {Amounts, AttributeId, ATTRIBUTES, FlowId, FLOWS, HOUR, KindId, Make, MakeId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, START, DAY, ErrandId, Traits, TypeId, TYPES, Use, What} from './data.js'
+import type {Point} from './map.js'
+
+/** Work that somebody has begun: which step, and how far in it (ticks at normal speed). It stays when they walk away */
+export interface Work {flow: MakeId, step: number, done: number}
+/** What lies in each spot of a place */
+export type Spots = (ResourceId | undefined)[]
+export interface Person extends Point {
+    kind: KindId
+    /** What they own */
+    has: Amounts
+    /** What they hold in their hands */
+    holds?: {what: ResourceId, n: number}
+    /** Their attributes: energy, and what will come */
+    is: Record<AttributeId, number>
+    /** Points still to walk to, the next one first */
+    path: Point[]
+    /** Ticks into lifting something, putting it down, paying or eating */
+    lift: number
+    faceX: number
+    faceY: number
+}
+export type Job = 'build' | 'sell' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
+export interface You extends Person {
+    job?: Job
+    asleep: boolean
+    /** Who it is sold to: a place in `npcs` */
+    to: number
+    /** At work now */
+    busy: boolean
+}
+export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'waits' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
+export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
+export interface Npc extends Person {
+    /** Their place in NPCS and HOMES */
+    id: number
+    name: string
+    /**
+     * `home`: works at the table, or rests. `eats` there. To `bed`, then `sleeps` in the house. `strolls`: free time. Who sees the stand `comes` over and `looks`; then goes
+     * on with the walk, or `waits` for you, `pays`, `fetches` the computer and `brings` it home. `shops` at a neighbour's, then `buys`. `back`: on the way home
+     */
+    doing: Doing
+    /** Ticks into what takes a while on the spot */
+    wait: number
+    /** The piece they work on */
+    work: Work
+    /** Where they go in their free time, and what for */
+    goal?: Goal
+    /** How many times they have gone out for something */
+    outings: number
+    /** The spot on the stand of what this is about, or -1 */
+    spot: number
+    /** Has been at the stand on this walk */
+    seen: boolean
+    /** How often they have looked at a computer, on the stand or at a neighbour's */
+    visits: number
+    /** Whose goods this one wants: a place in `npcs` */
+    to: number
+    /** Bought something for fun today */
+    shopped: boolean
+}
+/** Somebody from the town: comes to buy something or two, and goes again */
+export interface Visitor extends Person {
+    id: number
+    doing: 'comes' | 'buys' | 'leaves'
+    to: number
+    wait: number
+    /** Where they have been, as places in `npcs` */
+    been: number[]
+}
+export interface Stand extends Point {
+    /** The planks are there, and it is being built */
+    work?: Work
+    /** Finished */
+    open: boolean
+}
+export interface Game {
+    tick: number
+    you: You
+    npcs: Npc[]
+    visitors: Visitor[]
+    places: Record<PlaceId, Spots>
+    /** What is being made on your bench, or lies there finished */
+    bench: {work?: Work, ready?: ResourceId}
+    stand?: Stand
+    /** What came into the game since the start, less what went out of it: made and used up, or brought and taken away by visitors */
+    net: Amounts
+    /** What was sold in this tick: by whom, and for how much */
+    sales: {by: number, cash: number}[]
+    /** For the walks people take */
+    seed: number
+    events: GameEvent[]
+}
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'left' | 'awake'
+
+// ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Ticks since midnight before the first day */
+export const clock = (g: Game) => g.tick + START * HOUR
+/** The hour of the day, 0 to 24 */
+export const hourOf = (g: Game) => clock(g) % DAY / HOUR
+
+// ── types ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const isThing = (what: What): what is ResourceId => what in RESOURCES
+/** Remembers what was worked out: the tables do not change while the game runs */
+function remembered<K, V>(look: (k: K) => V): (k: K) => V {
+    const all = new Map<K, V>()
+    return k => {
+        let v = all.get(k)
+        if (v === undefined) all.set(k, v = look(k))
+        return v
+    }
+}
+/** The thing itself, the type it is in, the type that one is in, and so on to the top */
+export const kinds = remembered((what: What): What[] => {
+    const above = isThing(what) ? RESOURCES[what].in : TYPES[what].in
+    return above ? [what, ...kinds(above)] : [what]
+})
+/** An old television is one of the computer parts, and one of the parts */
+export const isA = (thing: ResourceId, what: What) => kinds(thing).includes(what)
+/** All things of a type */
+export const things = remembered((what: What) => (Object.keys(RESOURCES) as ResourceId[]).filter(o => isA(o, what)))
+/** What is said of a thing, or else of the nearest type it is in */
+export function trait<K extends keyof Traits>(what: What, key: K): Traits[K] {
+    for (const k of kinds(what)) {
+        const v = (isThing(k) ? RESOURCES[k] : TYPES[k as TypeId])[key]
+        if (v !== undefined) return v
+    }
+    return undefined
+}
+/** The row of a table for a thing, or else for the nearest type it is in */
+export const rowFor = <T>(table: Partial<Record<What, T>>, what: What): T | undefined => table[kinds(what).find(k => k in table)!]
+
+// ── who has what ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const each = <K extends What>(a: Partial<Record<K, number>>) => Object.entries(a) as [K, number][]
+/** How many of a thing, or of all things of a type */
+export const amount = (a: Amounts, what: What) => isThing(what) ? a[what] ?? 0 : things(what).reduce((n, k) => n + (a[k] ?? 0), 0)
+export const has = (p: Person, needs: Needs) => each(needs).every(([k, n]) => amount(p.has, k) >= n)
+/** Adds to what is there; `times` -1 takes away */
+export function add(to: Amounts, a: Amounts, times = 1) {
+    for (const [k, n] of each(a)) to[k] = (to[k] ?? 0) + n * times
+}
+/** Takes what is needed out of what is there, and says which things that were */
+export function spend(from: Amounts, needs: Needs): Amounts {
+    const out: Amounts = {}
+    for (const [what, n] of each(needs)) {
+        let left = n
+        for (const k of things(what)) {
+            const some = Math.min(left, from[k] ?? 0)
+            if (some > 0) add(out, {[k]: some})
+            left -= some
+        }
+    }
+    add(from, out, -1)
+    return out
+}
+export const count = (spots: Spots, what?: What) => spots.filter(o => o && (!what || isA(o, what))).length
+export const room = (g: Game, place: PlaceId) => g.places[place].indexOf(undefined)
+/** The spot of the last one: from a heap one takes what lies on top */
+export const find = (g: Game, place: PlaceId, what: What) => g.places[place].findLastIndex(o => o && isA(o, what))
+/** What there is of it in the whole game: with people, in their hands, in every place, and on the bench */
+export function total(g: Game, what: What): number {
+    const people: Person[] = [g.you, ...g.npcs, ...g.visitors]
+    return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
+        Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + (g.bench.ready && isA(g.bench.ready, what) ? 1 : 0)
+}
+/** From the hands to what they own */
+export function pocket(p: Person) {
+    if (p.holds) add(p.has, {[p.holds.what]: p.holds.n})
+    p.holds = undefined
+}
+
+// ── attributes ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const newPerson = (kind: KindId, at: Point, owns: Amounts = {}): Person => ({
+    x: at.x, y: at.y, kind, has: {...PEOPLE[kind].owns, ...owns}, path: [], lift: 0, faceX: 0, faceY: 1000,
+    is: Object.fromEntries(Object.entries(ATTRIBUTES).map(([k, a]) => [k, a.start])) as Person['is'],
+})
+export function change(p: Person, what: AttributeId, by: number) {
+    const {least, most} = ATTRIBUTES[what]
+    p.is[what] = Math.max(least, Math.min(most, p.is[what] + by))
+}
+/** What a tick does to everybody */
+export function age(p: Person) {
+    for (const k in ATTRIBUTES) change(p, k as AttributeId, ATTRIBUTES[k as AttributeId].perHour / HOUR)
+}
+export const isLow = (p: Person, what: AttributeId) => p.is[what] <= ATTRIBUTES[what].low
+/** The value on a line through points, and flat outside of them */
+function onLine(points: [number, number][], at: number): number {
+    let [x0, y0] = points[0]
+    for (const [x, y] of points) {
+        if (at < x) return x === x0 ? y : y0 + (y - y0) * (at - x0) / (x - x0)
+        x0 = x
+        y0 = y
+    }
+    return y0
+}
+/** How fast somebody works: 1 is normal. All their attributes, and all they own that helps, multiplied */
+export function workSpeed(p: Person): number {
+    let v = 1
+    for (const k in ATTRIBUTES) v *= onLine(ATTRIBUTES[k as AttributeId].speed, p.is[k as AttributeId])
+    for (const [k, n] of each(p.has)) if (n > 0) v *= trait(k, 'speeds') ?? 1
+    return v
+}
+
+// ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const made = (g: Game, a: Amounts, times = 1) => add(g.net, a, times)
+/** Puts what a flow needs into it, from the hands: from now on it is used up */
+export function begin(g: Game, p: Person, flow: MakeId): Work {
+    if (p.holds) made(g, {[p.holds.what]: p.holds.n}, -1)
+    p.holds = undefined
+    return {flow, step: 0, done: 0}
+}
+/** A tick of work. `step`: one is done, `made`: all of them. What it gives is counted; where it goes is up to who calls */
+export function work(g: Game, p: Person, w: Work): 'step' | 'made' | undefined {
+    const {steps, gives} = FLOWS[w.flow] as Make
+    w.done += workSpeed(p)
+    if (w.done < steps[w.step].ticks) return
+    w.done -= steps[w.step].ticks
+    if (++w.step < steps.length) return 'step'
+    w.step = 0
+    made(g, gives)
+    return 'made'
+}
+/** How far it is, 0 to 1 */
+export function progress(w?: Work): number {
+    if (!w) return 0
+    const {steps} = FLOWS[w.flow] as Make, sum = (n: number) => steps.slice(0, n).reduce((a, o) => a + o.ticks, 0)
+    return (sum(w.step) + w.done) / sum(steps.length)
+}
+/** A tick of eating, or whatever uses something up: true when it is done */
+export function use(g: Game, p: Person, flow: {[K in FlowId]: (typeof FLOWS)[K] extends Use ? K : never}[FlowId]): boolean {
+    const {takes, adds, ticks} = FLOWS[flow] as Use
+    if (++p.lift < ticks) return false
+    p.lift = 0
+    made(g, spend(p.has, takes), -1)
+    for (const k in adds) change(p, k as AttributeId, adds[k as AttributeId]!)
+    return true
+}
+
+// ── trade ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const priceOf = (what: What) => trait(what, 'price') ?? Infinity
+export const packOf = (what: What) => trait(what, 'pack') ?? 1
+/** Packs that somebody can sell of what they own */
+export const packs = (p: Person, what: ResourceId) => Math.max(0, Math.floor((amount(p.has, what) - (trait(what, 'keeps') ?? 0)) / packOf(what)))
+export function pay(from: Person, to: Person, cash: number) {
+    add(to.has, spend(from.has, {money: cash}))
+}
+/** A pack for its price: into the hands of who buys */
+export function trade(g: Game, seller: Npc, buyer: Person, what: ResourceId) {
+    pay(buyer, seller, priceOf(what))
+    add(seller.has, {[what]: -packOf(what)})
+    pocket(buyer)
+    buyer.holds = {what, n: packOf(what)}
+    g.sales.push({by: seller.id, cash: priceOf(what)})
+    g.events.push('trade')
+}
+/** Somebody comes into the game with what they own, or leaves with it */
+export const arrives = (g: Game, p: Person, times = 1) => made(g, p.has, times)
+export const newPlaces = (): Game['places'] => Object.fromEntries(Object.entries(PLACES).map(([k, {room: n, start = {}}]) => {
+    const lie = each(start).flatMap(([what, m]) => Array.from({length: m}, () => what))
+    return [k, Array.from({length: n}, (_, i) => lie[i])]
+})) as Game['places']

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Age of Internet: the tables</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex,nofollow">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+    <style>
+        * { box-sizing: border-box; } html { -webkit-text-size-adjust: 100%; }
+        body { margin: 0; background: #fffdf5; color: #10201f; font: 17px/1.42 Archivo, 'Helvetica Neue', Arial, sans-serif; }
+        main { max-width: 980px; margin: 0 auto; padding: 0 22px 72px; }
+        h1 { font-size: clamp(32px, 6vw, 50px); line-height: 1.02; font-weight: 850; font-stretch: 114%; letter-spacing: -.02em; margin: 44px 0 0; text-wrap: balance; }
+        h2 { font-size: 27px; font-weight: 800; margin: 50px 0 6px; } h3 { font-size: 20px; margin: 30px 0 4px; } p { margin: 4px 0 14px; max-width: 64ch; color: #51615c; }
+        .scroll { overflow-x: auto; margin: 0 -22px; padding: 0 22px; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } .wide { min-width: 820px; }
+        th, td { text-align: left; vertical-align: top; padding: 11px 16px 11px 0; border-bottom: 1px solid #ddd6c0; } thead th, thead td { border-bottom: 2px solid #10201f; font-weight: 800; } tbody th { font-weight: 650; width: 24%; } .wide tbody th { width: 17%; }
+        .pill { display: inline-block; border-radius: 99px; padding: 2px 13px 3px; font-weight: 700; font-size: 16px; white-space: nowrap; } .scale { background: #ece6d0; color: #10201f; } .none { color: #51615c; }
+        .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } i { font-style: normal; color: #51615c; }
+        .tree ul { list-style: none; margin: 0; padding: 0; } .tree > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 6px 34px; } .tree > ul > li > b { font-size: 21px; font-weight: 800; }
+        .tree li { padding: 6px 0; } .tree li ul { margin: 4px 0 0 9px; padding-left: 20px; border-left: 2px solid #ddd6c0; } .tree li li { position: relative; } .tree li li::before { content: ''; position: absolute; left: -20px; top: 20px; width: 13px; border-top: 2px solid #ddd6c0; } small { color: #51615c; font-size: 15px; }
+        @media (max-width: 620px) { body { font-size: 16px; } .tree > ul { grid-template-columns: 1fr; } tbody th { width: 30%; } }
+    </style>
+    <script type="module" src="./tables.js"></script>
+</head>
+<body><main><h1>The tables</h1><p>Everything the game knows about resources, people and flows, straight from its code.</p><div id="all"></div></main></body>
+</html>

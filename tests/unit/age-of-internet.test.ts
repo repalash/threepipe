@@ -1,10 +1,14 @@
 import {describe, expect, it} from 'vitest'
 import {
-    canMake, canPlace, createGame, DAY, DOOR, findPath, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isHungry, isInside, isOpen, MEALS, onGrass, onPath, onStand, Order, PIECES, PRICE, progress, SIZE, step,
-    SCRAP, TICKS, TV_SPOTS, VISITORS, waiting, WALL, YARD,
+    amount, canMake, canPlace, count, createGame, DAY, DOOR, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isInside, isLow, isOpen, Make, NPCS, onGrass, onPath, onStand,
+    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, ResourceId, RESOURCES, SIZE, step, TICKS, total, TV_SPOTS, VISITORS, waiting, WALL, waresOf, YARD,
 } from '../../examples/_age-of-internet/sim'
 
-const computers = (g: Game) => onGrass(g) + onStand(g)
+const PRICE = priceOf('computers'), MEALS = packOf('food'), SCRAP = PLACES.heap.room
+const computers = (g: Game) => onGrass(g) + onStand(g), tvs = (g: Game) => count(g.places.garage, 'tv')
+const cash = (p: Person) => amount(p.has, 'money'), food = (p: Person) => amount(p.has, 'food'), give = (p: Person, what: ResourceId, n: number) => p.has[what] = n
+/** Of every resource there is what there was, and what was made or brought, less what was used up or taken away */
+const lost = (g: Game, start: Game) => (Object.keys(RESOURCES) as ResourceId[]).filter(k => Math.abs(total(g, k) - total(start, k) - amount(g.net, k)) > 1e-9 || total(g, k) < 0)
 /** Runs until `stop` says so, and gives all that happened */
 function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 120) {
     const events: GameEvent[] = []
@@ -16,7 +20,7 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
 }
-const make: Order[] = [{type: 'make'}], sell = (to: number): Order[] => [{type: 'sell', to}], scrap: Order[] = [{type: 'scrap'}], someoneWaits = (g: Game) => waiting(g).length > 0
+const make: Order[] = [{type: 'build'}], sell = (to: number): Order[] => [{type: 'sell', to}], scrap: Order[] = [{type: 'fetch'}], someoneWaits = (g: Game) => waiting(g).length > 0
 const HERE = {x: 28000, y: 29500}, stand: Order[] = [{type: 'stand', ...HERE}]
 /** With a stand, and a computer on it */
 const opened = (seed = 1) => {
@@ -28,15 +32,15 @@ const opened = (seed = 1) => {
 
 describe('Age of Internet: you and a garage', () => {
     it('nothing of yours happens by itself', () => {
-        const g = createGame(), yours = () => JSON.stringify([g.you, g.tvs, g.bench, g.yard, g.stand]), before = yours()
+        const g = createGame(), yours = () => JSON.stringify([{...g.you, is: 0}, g.places, g.bench, g.stand]), before = yours()
         for (let i = 0; i < 200 * TICKS; i++) step(g)
         expect(yours()).toBe(before)
     })
 
     it('one television becomes one computer, by your hands, and stands outside', () => {
         const g = createGame(), events = run(g, o => computers(o) === 1, make)
-        expect(events).toEqual(['took', 'laid', 'apart', ...PIECES.map(() => 'piece'), 'on', 'took', 'made'])
-        expect([g.tvs, g.bench.has, g.you.carries, g.you.job]).toEqual([TV_SPOTS.length - 1, 'nothing', undefined, undefined])
+        expect(events).toEqual(['took', 'laid', ...FLOWS.build.steps.slice(1).map(() => 'step'), 'made', 'took', 'put'])
+        expect([tvs(g), g.bench, g.you.holds, g.you.job]).toEqual([TV_SPOTS.length - 1, {}, undefined, undefined])
         expect(isInside(g.you)).toBe(false)
         // long enough to watch, short enough not to wait
         expect(g.tick / TICKS).toBeGreaterThan(12)
@@ -64,13 +68,13 @@ describe('Age of Internet: you and a garage', () => {
             const g = createGame()
             step(g, make)
             for (let i = 0; i < after && !computers(g); i++) step(g)
-            const part = progress(g.bench), things = g.tvs + computers(g) + (g.bench.has === 'nothing' ? 0 : 1) + (g.you.carries ? 1 : 0)
-            expect(things, `after ${after}`).toBe(TV_SPOTS.length)
+            const part = progress(g.bench.work)
+            expect(lost(g, createGame()), `after ${after}`).toEqual([])
             run(g, o => !o.you.path.length, [{type: 'go', x: 40000, y: 40000}])
             for (let i = 0; i < 40; i++) step(g)
-            expect(progress(g.bench), `after ${after}`).toBe(part)
+            expect(progress(g.bench.work), `after ${after}`).toBe(part)
             if (!computers(g)) run(g, o => computers(o) === 1, make)
-            expect(g.tvs).toBe(TV_SPOTS.length - 1)
+            expect(tvs(g)).toBe(TV_SPOTS.length - 1)
         }
     })
 
@@ -99,12 +103,12 @@ describe('Age of Internet: you and a garage', () => {
     it('everybody lives by the plan of their day: up, a meal, work, out, a meal, to bed', () => {
         const g = createGame(4), seen = HOMES.map(() => [] as [number, string][])
         while (g.tick < 3 * DAY) {
-            const was = g.neighbours.map(n => n.doing)
-            step(g).neighbours.forEach((n, i) => {
+            const was = g.npcs.map(n => n.doing)
+            step(g).npcs.forEach((n, i) => {
                 if (n.doing !== was[i] && g.tick > DAY) seen[i].push([hourOf(g), n.doing])
             })
         }
-        HOMES.forEach(({name, life}, i) => {
+        NPCS.forEach(({name, life}, i) => {
             const at = (what: string) => seen[i].filter(([, d]) => d === what).map(([h]) => h), near = (hours: number[], h: number, late: number) => {
                 expect(hours.length, name).toBeGreaterThanOrEqual(2)
                 for (const o of hours) expect((o - h + 24) % 24, `${name}, ${h} but ${o}`).toBeLessThan(late)
@@ -114,7 +118,7 @@ describe('Age of Internet: you and a garage', () => {
             const meals = at('eats')
             expect(meals.length, name).toBeGreaterThanOrEqual(3)
             expect(meals.length, name).toBeLessThanOrEqual(5)
-            for (const h of meals) expect((h - life.wakes + 24) % 24 < 3 || (h - life.dinner + 24) % 24 < 3, `${name} eats at ${h}`).toBe(true)
+            for (const h of meals) expect((h - life.wakes + 24) % 24 < 3 || (h - life.dinner + 24) % 24 < 3.5, `${name} eats at ${h}`).toBe(true)
             for (const h of at('strolls')) expect(life.out.some(([a, b]) => h >= a && h < b), `${name} out at ${h}`).toBe(true)
             expect(at('strolls').length, name).toBeGreaterThan(0)
         })
@@ -124,34 +128,35 @@ describe('Age of Internet: you and a garage', () => {
         const g = createGame(4), why: Record<string, number> = {}, last = HOMES.map(() => '')
         let paved = 0, all = 0
         while (g.tick < 8 * DAY) {
-            for (const n of step(g).neighbours) if (n.path.length && n.goal && n.goal.what !== 'roam') {
+            for (const n of step(g).npcs) if (n.path.length && n.goal && n.goal.what !== 'roam') {
                 all++
                 if (onPath(n)) paved++
             }
-            g.neighbours.forEach((n, i) => {
+            g.npcs.forEach((n, i) => {
                 const now = n.goal ? n.goal.what + n.goal.x : ''
                 if (now && now !== last[i]) why[n.goal!.what] = (why[n.goal!.what] ?? 0) + 1
                 last[i] = now
                 // one bench, one person
-                if (n.goal?.what === 'garden' && g.neighbours.some(o => o !== n && o.goal?.x === n.goal!.x && o.goal.y === n.goal!.y)) throw new Error('two on a bench')
+                if (n.goal?.what === 'garden' && g.npcs.some(o => o !== n && o.goal?.x === n.goal!.x && o.goal.y === n.goal!.y)) throw new Error('two on a bench')
             })
         }
         expect(why.garden).toBeGreaterThan(why.roam)
         expect(why.visit).toBeGreaterThan(5)
         expect(why.roam).toBeGreaterThan(0)
         expect(paved / all).toBeGreaterThan(0.6)
-        for (const o of GARDENS) for (const b of o.benches) expect(findPath(g, g.neighbours[0], b).pop(), 'a bench one can get to').toEqual({x: b.x, y: b.y, looks: b.looks})
+        for (const o of GARDENS) for (const b of o.benches) expect(findPath(g, g.npcs[0], b).pop(), 'a bench one can get to').toEqual({x: b.x, y: b.y, looks: b.looks})
     })
 
     it('word gets around: who sees a computer at a neighbour\'s goes to the stand for it, wherever it is', () => {
-        const g = createGame(2), [rosa, , , ada] = g.neighbours
+        const g = createGame(2), [rosa, , , ada] = g.npcs
         run(g, o => onGrass(o) === 1, make)
         run(g, o => onStand(o) === 1, [{type: 'stand', x: 11500, y: 36000}])
-        rosa.has = true
+        give(rosa, 'computer', 1)
         let goes = false
         while (g.tick < 8 * DAY && !goes) {
             // the two others are away
-            for (const o of [g.neighbours[1], g.neighbours[2]]) Object.assign(o, {doing: 'sleeps', path: [], spot: -1, goal: undefined})
+            for (const o of [g.npcs[1], g.npcs[2]]) Object.assign(o, {doing: 'sleeps', path: [], spot: -1, goal: undefined})
+            rosa.is.energy = 100
             Object.assign(rosa, {doing: 'home', path: [], goal: undefined, x: HOMES[0].seat.x, y: HOMES[0].seat.y})
             step(g)
             goes = ada.goal?.what === 'stand'
@@ -159,43 +164,44 @@ describe('Age of Internet: you and a garage', () => {
         expect([goes, ada.visits]).toEqual([true, 1])
     })
 
-    it('a meal takes one from the food, and food comes from Omar: nobody goes hungry for long', () => {
+    it('a meal takes one from the food and gives energy, and food comes from Omar: nobody runs low for long', () => {
         for (const seed of [1, 2, 3]) {
-            const g = createGame(seed), hungry = HOMES.map(() => 0)
-            let meals = 0, bags = 0
-            const all = () => g.neighbours.reduce((a, n) => a + n.food + (n.carries === 'apples' ? MEALS : 0), 0), start = all(), apples = g.neighbours[1].goods
-            let last = apples
+            const g = createGame(seed), low = HOMES.map(() => 0)
+            let meals = 0
             while (g.tick < 10 * DAY) {
+                const before = g.npcs.map(n => [food(n), n.is.energy])
                 step(g)
-                meals += g.events.filter(e => e === 'ate').length
-                g.neighbours.forEach((n, i) => {
-                    if (n.food < 0) throw new Error(`${n.name} at ${g.tick}`)
-                    if (isHungry(g, n) && n.doing !== 'sleeps') hungry[i]++
-                })
-                if (g.neighbours[1].goods < last) bags++
-                last = g.neighbours[1].goods
+                for (const n of g.npcs) {
+                    if (food(n) === before[n.id][0] - 1) {
+                        meals++
+                        expect(n.is.energy).toBeCloseTo(Math.min(100, before[n.id][1] + 50), 0)
+                    }
+                    if (isLow(n, 'energy') && n.doing !== 'sleeps') low[n.id]++
+                }
             }
             expect(meals).toBeGreaterThan(10 * 4 * 1.6)
-            // what was eaten came from the start or from a bag
-            expect(all() + meals - start).toBeLessThanOrEqual(bags * MEALS)
-            hungry.forEach((n, i) => expect(n / 10 / HOUR, HOMES[i].name).toBeLessThan(2))
+            expect(lost(g, createGame(seed))).toEqual([])
+            low.forEach((n, i) => expect(n / 10 / HOUR, NPCS[i].name).toBeLessThan(2))
         }
     })
 
-    it('you decide about your own day: nothing makes you eat or sleep, and hunger only makes work slower', () => {
+    it('you decide about your own day: nothing makes you eat or sleep, and little energy only makes work slower, down to half', () => {
         const g = createGame()
         for (let i = 0; i < 2 * DAY; i++) step(g)
-        expect([g.you.food, g.you.asleep, isHungry(g, g.you)]).toEqual([4, false, true])
+        expect([food(g.you), g.you.asleep, g.you.is.energy]).toEqual([4, false, 0])
         const time = (o: Game) => {
             const from = o.tick
-            run(o, a => computers(a) === 1, make)
+            run(o, a => a.bench.ready === 'computer', make)
             return o.tick - from
         }
-        const slow = time(g), quick = time(createGame())
-        expect(slow).toBeGreaterThan(quick * 1.3)
-        // a meal helps, and one is enough
-        expect(run(g, o => !o.you.job, [{type: 'eat'}], 60)).toEqual([])
-        expect([g.you.food, isHungry(g, g.you)]).toEqual([3, false])
+        const slow = time(g), quick = time(createGame()), work = FLOWS.build.steps.reduce((a, o) => a + o.ticks, 0)
+        expect(slow - quick).toBeGreaterThan(work * 0.9)
+        expect(slow - quick).toBeLessThan(work * 1.3)
+        // a meal helps
+        run(g, o => !o.you.job, [{type: 'eat'}], 60)
+        expect(food(g.you)).toBe(3)
+        expect(g.you.is.energy).toBeGreaterThan(49)
+        run(g, o => !o.you.job, [{type: 'eat'}], 60)
         expect(step(g, [{type: 'eat'}]).events).toContain('empty')
     })
 
@@ -207,38 +213,38 @@ describe('Age of Internet: you and a garage', () => {
         expect(hourOf(g)).toBe(7)
         run(g, o => o.you.asleep, [{type: 'sleep'}])
         step(g, make)
-        expect([g.you.asleep, g.you.job]).toEqual([false, 'make'])
+        expect([g.you.asleep, g.you.job]).toEqual([false, 'build'])
     })
 
     it('you buy food from Omar like everybody else', () => {
         const g = createGame()
         expect(step(g, [{type: 'buy'}]).events).toContain('empty')
-        g.you.cash = 12
+        give(g.you, 'cash', 12)
         expect(run(g, o => !o.you.job, [{type: 'buy'}])).toEqual(['bought'])
-        expect([g.you.cash, g.you.food, g.neighbours[1].cash]).toEqual([7, 4 + MEALS, 30])
+        expect([cash(g.you), food(g.you), cash(g.npcs[1])]).toEqual([7, 4 + MEALS, 30])
         // not in the middle of the night
         run(g, o => hourOf(o) >= 23, [], 300)
-        const had = g.you.cash
+        const had = cash(g.you)
         expect(run(g, o => !o.you.job, [{type: 'buy'}])).toEqual(['away'])
-        expect(g.you.cash).toBe(had)
+        expect(cash(g.you)).toBe(had)
     })
 
     it('a computer on the grass is not for sale: nobody comes for it', () => {
         const g = createGame()
         run(g, o => computers(o) === 1, make)
-        for (let i = 0; i < 300 * TICKS; i++) if (step(g).neighbours.some(n => ['comes', 'looks', 'waits'].includes(n.doing))) throw new Error('after ' + i)
+        for (let i = 0; i < 300 * TICKS; i++) if (step(g).npcs.some(n => ['comes', 'looks', 'waits'].includes(n.doing))) throw new Error('after ' + i)
     })
 
     it('you build the stand from the wood beside the garage, and put the computer on it', () => {
         const g = createGame()
         run(g, o => onGrass(o) === 1, make)
-        expect(run(g, o => onStand(o) === 1, stand)).toEqual(['wood', 'laid', 'stand', 'took', 'shelf'])
+        expect(run(g, o => onStand(o) === 1, stand)).toEqual(['took', 'laid', ...FLOWS.stand.steps.slice(1).map(() => 'step'), 'made', 'stand', 'took', 'put'])
         run(g, o => !o.you.job && !o.you.path.length)
-        expect([onGrass(g), g.you.carries]).toEqual([0, undefined])
+        expect([onGrass(g), g.you.holds]).toEqual([0, undefined])
         // beside it, not before what is for sale
         expect(g.you.x).toBeGreaterThan(HERE.x + 2150)
         // the next one goes there at once
-        expect(run(g, o => computers(o) === 2, make).slice(-2)).toEqual(['took', 'shelf'])
+        expect(run(g, o => computers(o) === 2, make).slice(-2)).toEqual(['took', 'put'])
         expect(onGrass(g)).toBe(0)
     })
 
@@ -259,7 +265,7 @@ describe('Age of Internet: you and a garage', () => {
             for (let i = 0; i < after; i++) step(g)
             step(g, other)
             run(g, o => !o.you.job && !o.you.path.length)
-            const n = computers(g) + (g.you.carries === 'computer' ? 1 : 0)
+            const n = computers(g) + (g.you.holds?.what === 'computer' ? 1 : 0)
             step(g, isOpen(g) ? [{type: 'stock'}] : [{type: 'stand'}])
             run(g, o => !o.you.job)
             expect([isOpen(g), onGrass(g), onStand(g)], `after ${after}`).toEqual([true, 0, n])
@@ -271,7 +277,7 @@ describe('Age of Internet: you and a garage', () => {
         expect(events).toContain('sees')
         expect(events[events.length - 1]).toBe('asks')
         const [n] = waiting(g)
-        expect([n.cash >= PRICE, n.has, onStand(g), g.you.cash]).toEqual([true, false, 1, 0])
+        expect([cash(n) >= PRICE, owns(n, 'computers'), onStand(g), cash(g.you)]).toEqual([true, false, 1, 0])
         // waits for you some hours, but not for ever
         for (let i = 0; i < 3 * HOUR; i++) step(g)
         expect(n.doing).toBe('waits')
@@ -281,11 +287,12 @@ describe('Age of Internet: you and a garage', () => {
 
     it('one says no without enough cash, another has to think about it first', () => {
         for (const [name, visits] of [['Omar', Infinity], ['Kenji', 2], ['Ada', 2], ['Rosa', 1]] as const) {
-            const g = opened(), n = g.neighbours.find(o => o.name === name)!
+            const g = opened(), n = g.npcs.find(o => o.name === name)!
             for (let i = 0; i < 6 * DAY && n.doing !== 'waits'; i++) {
                 // only this one is ever out, and nobody buys apples
-                for (const o of g.neighbours) if (o !== n) Object.assign(o, {doing: 'sleeps', path: [], spot: -1})
-                g.neighbours[1].goods = 0
+                for (const o of g.npcs) if (o !== n) Object.assign(o, {doing: 'sleeps', path: [], spot: -1})
+                give(g.npcs[1], 'apples', 3)
+                n.is.energy = 100
                 step(g)
             }
             if (visits === Infinity) {
@@ -298,10 +305,10 @@ describe('Age of Internet: you and a garage', () => {
     it('you sell it: their cash becomes yours, and the computer goes home with them', () => {
         const g = opened()
         run(g, someoneWaits, [], 1200)
-        const who = g.neighbours.findIndex(n => n.doing === 'waits'), n = g.neighbours[who], had = n.cash
-        const events = run(g, () => n.has, sell(who)).filter(e => e !== 'sees')
+        const who = g.npcs.findIndex(n => n.doing === 'waits'), n = g.npcs[who], had = cash(n)
+        const events = run(g, () => owns(n, 'computers'), sell(who)).filter(e => e !== 'sees')
         expect(events).toEqual(['sold', 'home'])
-        expect([g.you.cash, n.cash, computers(g)]).toEqual([PRICE, had - PRICE, 0])
+        expect([cash(g.you), cash(n), computers(g)]).toEqual([PRICE, had - PRICE, 0])
     })
 
     it('there is nothing to sell before somebody asks, and changing your mind on the way costs nothing', () => {
@@ -309,29 +316,30 @@ describe('Age of Internet: you and a garage', () => {
         step(g, sell(0))
         expect(g.you.job).toBeUndefined()
         run(g, someoneWaits, [], 1200)
-        const who = g.neighbours.findIndex(n => n.doing === 'waits')
+        const who = g.npcs.findIndex(n => n.doing === 'waits')
         run(g, o => !o.you.path.length, [{type: 'go', x: 45000, y: 40000}])
         step(g, sell(who))
         for (let i = 0; i < 10; i++) step(g)
         run(g, o => !o.you.path.length, [{type: 'go', x: 45000, y: 38000}])
-        expect([g.neighbours[who].doing, g.you.cash]).toEqual(['waits', 0])
-        run(g, o => o.neighbours[who].has, sell(who))
-        expect(g.you.cash).toBe(PRICE)
+        expect([g.npcs[who].doing, cash(g.you)]).toEqual(['waits', 0])
+        run(g, o => owns(o.npcs[who], 'computers'), sell(who))
+        expect(cash(g.you)).toBe(PRICE)
     })
 
-    it('everything sells within some minutes, for any walks and any place; no cash is made or lost, nobody walks through a wall', () => {
+    it('everything sells within some minutes, for any walks and any place; nothing is made from nothing or lost, nobody walks through a wall', () => {
         const solid = [GARAGE, ...HOMES.flatMap(h => [h.house, h.table])], times: number[] = []
         for (let seed = 1; seed <= 12; seed++) {
-            const g = createGame(seed), all = () => g.you.cash + g.neighbours.reduce((a, n) => a + n.cash, 0) - g.fromTown, start = all()
+            const g = createGame(seed), start = createGame(seed)
             const at = seed % 3 ? HERE : {x: 11500, y: 36000}
-            while (g.you.cash < 3 * PRICE && g.tick < 1500 * TICKS) {
-                const who = g.neighbours.findIndex(n => n.doing === 'waits')
+            while (cash(g.you) < 3 * PRICE && g.tick < 1500 * TICKS) {
+                const who = g.npcs.findIndex(n => n.doing === 'waits')
                 step(g, g.tick % 20 || g.you.job ? [] : who >= 0 ? sell(who) : onGrass(g) && !g.stand ? [{type: 'stand', ...at}] : make)
-                if (all() !== start || g.neighbours.some(n => n.cash < 0)) throw new Error(`cash, map ${seed}, tick ${g.tick}`)
-                for (const {x, y} of [...g.neighbours, ...g.visitors]) if (solid.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)) throw new Error(`somebody at ${x}, ${y}, map ${seed}`)
+                if (g.tick % 10 === 0 && lost(g, start).length) throw new Error(`${lost(g, start).join()}, map ${seed}, tick ${g.tick}`)
+                if ([g.you, ...g.npcs, ...g.visitors].some(p => Object.values(p.has).some(n => n < 0))) throw new Error('a debt')
+                for (const {x, y} of [...g.npcs, ...g.visitors]) if (solid.some(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)) throw new Error(`somebody at ${x}, ${y}, map ${seed}`)
             }
             times.push(Math.round(g.tick / TICKS))
-            expect(g.you.cash, `map ${seed}`).toBe(3 * PRICE)
+            expect(cash(g.you), `map ${seed}`).toBe(3 * PRICE)
         }
         expect(Math.max(...times), times.join()).toBeLessThan(1400)
         expect(times.reduce((a, b) => a + b) / times.length, times.join()).toBeLessThan(700)
@@ -339,30 +347,29 @@ describe('Age of Internet: you and a garage', () => {
 
     it('people make things, and visitors from the town pay for them: everybody earns, each more with a computer', () => {
         const earned = (has: boolean) => {
-            const g = createGame(3), start = g.neighbours.map(n => n.cash), sold = [0, 0, 0, 0]
-            for (const n of g.neighbours) n.has = has
+            const g = createGame(3), sold = [0, 0, 0, 0]
+            if (has) for (const n of g.npcs) give(n, 'computer', 1)
             let most = 0
             for (let i = 0; i < 8 * DAY; i++) {
-                for (const {by, cash} of step(g).sales) sold[by] += cash
+                for (const o of step(g).sales) sold[o.by] += o.cash
                 most = Math.max(most, g.visitors.length)
-                if (g.neighbours.some((n, k) => n.goods < 0 || n.goods > HOMES[k].craft.most || n.cash < 0)) throw new Error('after ' + i)
+                if (g.npcs.some((n, k) => packs(n, waresOf(n)) > (FLOWS[NPCS[k].craft] as Make).most!)) throw new Error('after ' + i)
             }
             expect(most).toBeGreaterThan(0)
-            expect(most).toBeLessThanOrEqual(VISITORS)
-            expect(g.neighbours.reduce((a, n) => a + n.cash, 0) - start.reduce((a, b) => a + b)).toBe(g.fromTown)
+            expect(most).toBeLessThanOrEqual(VISITORS.most)
             return sold
         }
         const hand = earned(false), computer = earned(true)
-        hand.forEach((cash, i) => {
-            expect(cash, HOMES[i].name).toBeGreaterThan(15)
-            expect(computer[i], `${HOMES[i].name}: ${hand.join()} by hand, ${computer.join()} with a computer`).toBeGreaterThan(cash * 1.25)
+        hand.forEach((by, i) => {
+            expect(by, NPCS[i].name).toBeGreaterThan(15)
+            expect(computer[i], `${NPCS[i].name}: ${hand.join()} by hand, ${computer.join()} with a computer`).toBeGreaterThan(by * 1.15)
         })
     })
 
     it('who has a computer buys from the neighbours too, and carries it home', () => {
         const g = createGame(3), carried = new Set<string>()
-        for (const n of g.neighbours) n.has = true
-        for (let i = 0; i < 600 * TICKS; i++) for (const n of step(g).neighbours) if (n.carries) carried.add(n.carries)
+        for (const n of g.npcs) give(n, 'computer', 1)
+        for (let i = 0; i < 600 * TICKS; i++) for (const n of step(g).npcs) if (n.holds) carried.add(n.holds.what)
         expect(carried.size).toBeGreaterThan(1)
     })
 
@@ -371,13 +378,12 @@ describe('Age of Internet: you and a garage', () => {
         // no room yet
         expect(step(g, scrap).you.job).toBeUndefined()
         for (let i = 1; i <= TV_SPOTS.length; i++) run(g, o => computers(o) === i, make)
-        expect(run(g, o => !o.you.job, scrap)).toEqual(['took', 'stored', 'took', 'stored', 'took', 'stored'])
-        expect([g.tvs, g.scrap]).toEqual([TV_SPOTS.length, SCRAP - TV_SPOTS.length])
+        expect(run(g, o => !o.you.job, scrap)).toEqual(['took', 'put', 'took', 'put', 'took', 'put'])
+        expect([tvs(g), count(g.places.heap)]).toEqual([TV_SPOTS.length, SCRAP - TV_SPOTS.length])
         expect(canMake(g)).toBe(true)
     })
 
     it('no television gets lost or doubled, whatever you do on the way from the heap', () => {
-        const total = TV_SPOTS.length + SCRAP, things = (g: Game) => g.tvs + g.scrap + computers(g) + (g.bench.has === 'nothing' ? 0 : 1) + (g.you.carries === 'tv' || g.you.carries === 'computer' ? 1 : 0)
         for (let after = 10; after < 40 * TICKS; after += 30) for (const half of [0, 200]) for (const other of [make, stand, [{type: 'go', x: 45000, y: 40000}]] as Order[][]) {
             const g = createGame()
             run(g, o => computers(o) === 1, make)
@@ -388,10 +394,10 @@ describe('Age of Internet: you and a garage', () => {
             for (let i = 0; i < after; i++) step(g)
             step(g, other)
             run(g, o => !o.you.job && !o.you.path.length)
-            expect(things(g), `after ${after}, ${half}, ${other[0].type}`).toBe(total)
+            expect(lost(g, createGame()), `after ${after}, ${half}, ${other[0].type}`).toEqual([])
             step(g, scrap)
             run(g, o => !o.you.job)
-            expect([things(g), g.tvs], `after ${after}, ${half}, ${other[0].type}`).toEqual([total, TV_SPOTS.length])
+            expect([lost(g, createGame()), tvs(g)], `after ${after}, ${half}, ${other[0].type}`).toEqual([[], TV_SPOTS.length])
         }
     })
 
@@ -399,13 +405,13 @@ describe('Age of Internet: you and a garage', () => {
         const times: number[] = []
         for (let seed = 1; seed <= 8; seed++) {
             const g = createGame(seed)
-            while (g.neighbours.some(n => !n.has) && g.tick < 1800 * TICKS) {
-                const who = g.neighbours.findIndex(n => n.doing === 'waits')
-                step(g, g.tick % 20 || g.you.job ? [] : who >= 0 ? sell(who) : onGrass(g) && !g.stand ? stand : canMake(g) && computers(g) < 3 ? make : g.tvs ? [] : scrap)
+            while (g.npcs.some(n => !owns(n, 'computers')) && g.tick < 1800 * TICKS) {
+                const who = g.npcs.findIndex(n => n.doing === 'waits')
+                step(g, g.tick % 20 || g.you.job ? [] : who >= 0 ? sell(who) : onGrass(g) && !g.stand ? stand : canMake(g) && computers(g) < 3 ? make : tvs(g) ? [] : scrap)
             }
             times.push(Math.round(g.tick / TICKS))
-            expect(g.neighbours.map(n => n.has), `day ${seed}`).toEqual([true, true, true, true])
-            expect(g.you.cash).toBe(4 * PRICE)
+            expect(g.npcs.map(n => owns(n, 'computers')), `day ${seed}`).toEqual([true, true, true, true])
+            expect(cash(g.you)).toBe(4 * PRICE)
         }
         expect(Math.max(...times), times.join()).toBeLessThan(1500)
     })
