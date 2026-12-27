@@ -6,7 +6,7 @@ import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
-import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rocksOf, treeOf} from './general.js'
+import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rock, rocksOf, treeOf} from './general.js'
 import {glow, gold} from './hall.js'
 import {olderPiece} from './older.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
@@ -132,7 +132,7 @@ const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
     'flag-shape': t => ({object: flagOf(t, 'flag'), far: 18}),
     'house-gold': () => ({object: swatch(gold()), far: 10}), 'lantern-glow': () => ({object: swatch(glow()), far: 10}),
     'house-slate': async t => { let m: PhysicalMaterial | undefined; (await timberBuilding(t, 'town-hall')).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
-    'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(boulder(1, 1).material as PhysicalMaterial), far: 10}),
+    'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(rock() as PhysicalMaterial), far: 10}),
     'berry-shape': () => { const b = berry(0.5); b.position.y = 0.5; return {object: group(b), far: 6} }, 'boulder-shape': () => { const b = boulder(1.8, 2); b.position.y = 0.4; return {object: group(b), far: 9} },
     'tree-grove': async t => { const o = new Object3D(), one = treeOf(t, 'small-tree'); GROVE.forEach(([x, z, size, turn], k) => { const c = k ? one.clone() : one; c.position.set(x, 0, z); c.scale.setScalar(size); c.rotation.y = turn; c.userData.item = 'small-tree'; o.add(c) }); return {object: o, far: 40} },
     'leaf-shape': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },

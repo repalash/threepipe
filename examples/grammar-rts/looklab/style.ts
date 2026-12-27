@@ -222,14 +222,16 @@ vec3 labShadeAlbedo;
         // a seam where one layer has worn back under the next
         tone *= 1.0 - 0.20 * side * smoothstep(0.80, 0.93, 1.0 - abs(2.0 * labNoise(vec2(y * 9.0, 21.0)) - 1.0)) * smoothstep(0.35, 0.6, labNoise(vec2((at.x - at.z) * 1.4, y * 3.0)));
         vec2 f = mix(at.xz * 1.6, vec2((at.x - at.z) * 1.5, y * 0.8), side) + 0.35 * vec2(labNoise(at.xz * 4.0 + y), labNoise(at.zx * 4.0 + 5.0));
-        float crack = 1.0 - smoothstep(0.006, 0.030, abs(labNoise(f) - 0.5));
+        // (a crack runs through and never comes back to itself: a line, bent a little, here and there)
+        float line = f.x * 0.62 + f.y * 0.21 + 0.42 * labNoise(f * 0.7 + 3.0) + 0.10 * labNoise(f * 3.1);
+        float crack = 1.0 - smoothstep(0.004, 0.020, abs(fract(line) - 0.5));
         tone *= 1.0 - 0.30 * crack * smoothstep(0.45, 0.65, labNoise(f * 0.6 + 40.0));
         // (at the sea: dark and green as high as the waves wash it)
         float wash = labShore > -1e5 ? 1.0 - smoothstep(0.35, 1.7, at.y - labShore + 0.9 * (labNoise(at.xz * 0.9 + at.y) - 0.5)) : 0.0;
         tone *= mix(1.0, 0.94 + 0.12 * labTones(labNoise(at.xz * 1.1 + at.y * 1.7)), 0.8);
         base = mix(base, base * tone * mix(vec3(1.08, 1.05, 1.02), mix(vec3(1.0, 0.90, 0.84), vec3(1.02, 1.0, 1.04), broad), side), labSimple);
         // (its shade keeps the layers: lighter than its colour, which the shade's violet would swallow)
-        labShadeAlbedo = mix(base, base * vec3(1.75, 1.70, 1.45) * mix(1.0, tone, 0.6 * side), labShade);
+        labShadeAlbedo = mix(base, base * vec3(1.72, 1.60, 1.12) * mix(1.0, tone, 0.6 * side), labShade);
         base *= mix(vec3(1.0), vec3(0.30, 0.37, 0.30), wash);
         labShadeAlbedo *= mix(vec3(1.0), vec3(0.40, 0.48, 0.44), wash);
         // its ledges grown over: turf where earth could gather
@@ -465,7 +467,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
                 .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-35',
+        computeCacheKey: 'look-lab-36',
         isCompatible: () => true,
     } as MaterialExtension])
 }

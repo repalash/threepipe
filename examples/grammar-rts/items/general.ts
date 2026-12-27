@@ -1,4 +1,5 @@
 import {BufferGeometry, CylinderGeometry, Float32BufferAttribute, DoubleSide, IcosahedronGeometry, type IMaterial, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
+import {block} from '../field/block.js'
 import {bush, leafy, random, Tris} from '../looklab/plants.js'
 import {board, flag as slab} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
@@ -24,33 +25,31 @@ const group = (...o: Object3D[]) => { const g = new Object3D(); g.add(...o.filte
 
 /** many meshes of one material as one: drawn at once */
 function joined(of: Mesh[]): Mesh {
-    const p: number[] = [], n: number[] = []
+    const p: number[] = [], n: number[] = [], c: number[] = []
     for (const m of of) {
         m.updateMatrix()
         const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix)
         p.push(...g.attributes.position.array as Float32Array)
         n.push(...g.attributes.normal.array as Float32Array)
+        if (g.attributes.color) c.push(...g.attributes.color.array as Float32Array)
         g.dispose()
         m.geometry.dispose()
     }
     const g = new BufferGeometry()
     g.setAttribute('position', new Float32BufferAttribute(p, 3))
     g.setAttribute('normal', new Float32BufferAttribute(n, 3))
+    if (c.length) g.setAttribute('color', new Float32BufferAttribute(c, 3))
     return new Mesh(g, of[0].material)
 }
 
 export const berry = (size: number, fine = 3) => new Mesh(new IcosahedronGeometry(size, fine), paint('Berries', {kind: KIND.painted, accent: '#e0364f'}))
 
-/** one worn boulder, so wide */
-export function boulder(size: number, seed: number): Mesh {
-    const g = new IcosahedronGeometry(1, 4), p = g.attributes.position, r = random(seed), a = r() * 9, b = r() * 9
-    for (let k = 0; k < p.count; k++) {
-        const x = p.getX(k), y = p.getY(k), z = p.getZ(k), q = 0.84 + 0.13 * Math.sin(x * 2.9 + a) * Math.cos(z * 2.6 + b) + 0.07 * Math.sin(y * 5 + x * 3 + a)
-        // (broken faces: flat where it is pushed in)
-        p.setXYZ(k, Math.max(-0.82, Math.min(0.84, x * q)), Math.max(-0.5, y * q), Math.max(-0.8, Math.min(0.78, z * q)))
-    }
-    g.computeVertexNormals()
-    return new Mesh(g.scale(size * 0.62, size * 0.56, size * 0.55), paint('Boulders', {kind: KIND.painted, clean: '#aaa4b8'}))
+/** the rock of a boulder: painted as a cliff's is (looklab/style.ts), in the colour of the item *Boulder stone* */
+export const rock = (t?: Table) => { const m = paint('Boulders', {kind: KIND.rock}, true); m.color.set(t?.colour('boulder-stone', 'colour') ?? '#b9b0b4'); return m }
+/** one boulder, so wide: a block of a cliff, come down (field/block.ts) */
+export function boulder(size: number, seed: number, t?: Table): Mesh {
+    const r = random(seed * 7 + 3)
+    return new Mesh(block(401 + seed * 17).scale(size * (0.98 + r() * 0.3), size * (0.78 + r() * 0.26), size * (0.86 + r() * 0.24)), rock(t))
 }
 /** bush: round or tall, so large, with so many flowers and berries on it (shares) */
 export function bushOf(t: Table, id: string): Object3D {
@@ -89,8 +88,8 @@ export function rocksOf(t: Table, id: string): Object3D {
     const count = t.number(id, 'count'), size = t.number(id, 'size'), spread = t.number(id, 'spread'), seed = t.number(id, 'seed'), r = random(seed), all: Mesh[] = []
     const first = [[0, 0, 1.9], [1.15, 0.35, 1.25], [-1.05, 0.5, 1.35], [0.35, -0.95, 1.05], [-0.65, -0.8, 0.8], [1.5, -0.6, 0.6], [-1.6, -0.35, 0.55]]
     for (let k = 0; k < count; k++) {
-        const a = k * 2.4 + r(), far = 1.3 + Math.sqrt(k) * 0.35, [x, z, s] = first[k] ?? [Math.cos(a) * far, Math.sin(a) * far, 0.45 + r() * 0.5], b = boulder(s * size, k + seed)
-        b.position.set(x * size * spread, s * size * 0.2, z * size * spread)
+        const a = k * 2.4 + r(), far = 1.3 + Math.sqrt(k) * 0.35, [x, z, s] = first[k] ?? [Math.cos(a) * far, Math.sin(a) * far, 0.45 + r() * 0.5], b = boulder(s * size, k + seed, t)
+        b.position.set(x * size * spread, s * size * 0.27, z * size * spread)
         b.rotation.y = (k + 1) * 1.7
         all.push(b)
     }

@@ -923,11 +923,11 @@
    "name": "Boulder stone",
    "kind": "material",
    "surface": "painted",
-   "from": "scene",
-   "says": "Grey stone with a little violet in it.",
+   "from": "table",
+   "says": "Pale rock with a little violet in it: thin layers, flakes, a few cracks.",
    "settings": {
     "colour": {
-     "value": "#aaa4b8",
+     "value": "#b9b0b4",
      "label": "Colour"
     }
    },
@@ -1744,12 +1744,12 @@
    "name": "Boulder shape",
    "kind": "shape",
    "from": "table",
-   "says": "One boulder, its faces broken flat.",
+   "says": "One boulder: a block of rock, its faces broken flat, its edges worn.",
    "code": {
     "type": "Shape",
-    "is": "A ball pushed out of shape, flat where it broke",
-    "object": "IcosahedronGeometry",
-    "file": "items/general.ts"
+    "is": "What is left of a block when planes have cut it",
+    "object": "block",
+    "file": "field/block.ts"
    }
   },
   {

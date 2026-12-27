@@ -51,7 +51,9 @@ describe('a rocky coast', () => {
         expect(big.length).toBeGreaterThan(150)
         expect(all.length).toBeGreaterThan(big.length)
         expect(big.some(b => b.wide > 4) && big.some(b => b.wide < 1.6)).toBe(true)
-        for (const b of big) for (const o of big) if (b !== o) expect(Math.hypot(b.x - o.x, b.z - o.z)).toBeGreaterThan(0.25)
+        let near = Infinity
+        for (const b of big) for (const o of big) if (b !== o) near = Math.min(near, Math.hypot(b.x - o.x, b.z - o.z))
+        expect(near).toBeGreaterThan(0.25)
         expect(quarry(relief, [-50, -44, 50, 14])).toEqual(all)
     })
 })
