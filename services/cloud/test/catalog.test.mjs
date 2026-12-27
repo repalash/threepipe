@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {authorsProblem, CATALOG_KINDS, fileView, FRAMES_MAX, generatorProblem, httpUrl, kindFilesProblem, metadataUrlProblem, normTag, pickFile, spdxLicense, tagProblem} from '../src/catalogRules.ts'
+import {authorsProblem, CATALOG_KINDS, fileView, FRAMES_MAX, generatorProblem, httpUrl, kindFilesProblem, linkFileName, linkPath, metadataUrlProblem, normTag, pickFile, siblingUrl, spdxLicense, tagProblem} from '../src/catalogRules.ts'
 import {CATALOG_KINDS as SCRIPT_KINDS, assetProblems, toAsset, writeBatches} from '../../../scripts/sample-assets/catalog-tables.mjs'
 import fs from 'node:fs'
 import {FILE_VIEWS as SHARED_VIEWS, IMAGE_FORMATS as SHARED_IMAGES} from '../../../scripts/sample-assets/kind-files.mjs'
@@ -184,4 +184,24 @@ test('writeBatches (the catalog scripts): a request of at most 4,000 files, as t
     assert.deepEqual(batches.map(b => b.reduce((t, a) => t + a.files.length, 0)), [3000, 3000, 1000]) // 800 statements: 3 a request
     const small = Array.from({length: 100}, (_, n) => ({source: 'e2e', name: 's' + n, files: Array.from({length: 45}, () => ({})), tags: [], parts: []}))
     assert.ok(writeBatches(small).every(b => b.reduce((t, a) => t + a.files.length, 0) <= 4000))
+})
+
+test('linkPath: the asset by its name and a format it has, else a file next to it', () => {
+    const files = [f({format: 'glb', url: 'https://x.y/helmet-1a2b.glb'}), f({format: 'gltf', url: 'https://x.y/h.gltf'}), f({format: 'zip', url: null})]
+    assert.deepEqual(linkPath('Helmet', 'Helmet.glb', files), {format: 'glb'})
+    assert.deepEqual(linkPath('Helmet', 'Helmet.gltf', files), {format: 'gltf'})
+    for (const p of ['Helmet.bin', 'Helmet.zip', 'helmet-1a2b.glb', 'Textures/colormap.png', 'Textures/Helmet.glb', 'Helmet'])
+        assert.deepEqual(linkPath('Helmet', p, files), {sibling: p}, p)
+    assert.equal(linkFileName('cottage.zip', 'zip'), 'cottage.zip')
+    assert.deepEqual(linkPath('cottage.zip', 'cottage.zip', [f({format: 'zip'})]), {format: 'zip'})
+})
+
+test('siblingUrl: in the default file\'s folder, never out of it', () => {
+    const u = 'https://files.threepipe.org/a/f7cd/present-a.glb?v=1'
+    assert.equal(siblingUrl(u, 'Textures/colormap.png'), 'https://files.threepipe.org/a/f7cd/Textures/colormap.png')
+    assert.equal(siblingUrl(u, 'wood grain#1.png'), 'https://files.threepipe.org/a/f7cd/wood%20grain%231.png')
+    assert.equal(siblingUrl(u, '%2e%2e/x.png'), 'https://files.threepipe.org/a/f7cd/%252e%252e/x.png')
+    for (const p of ['', '..', '../x.png', 'a/../../x.png', './x.png', '/x.png', '//evil.example/x', 'a//b', 'a\\..\\b', 'a/', 'x\r\ny', 'x'.repeat(501)])
+        assert.equal(siblingUrl(u, p), undefined, p)
+    assert.equal(siblingUrl('https://evil.example/https:', 'https:/other.example/x'), 'https://evil.example/https%3A/other.example/x')
 })
