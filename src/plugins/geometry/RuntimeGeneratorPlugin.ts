@@ -1,8 +1,12 @@
-import {Loader, Object3D} from 'three'
+import {Loader, Material, Object3D, Texture} from 'three'
 import {UiObjectConfig} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {ILoader, ImportAddOptions, Importer} from '../../assetmanager'
 import {IObject3D, IObjectExtension} from '../../core/IObject'
+import type {IMaterial} from '../../core/IMaterial'
+import type {ITexture} from '../../core/ITexture'
+import type {MaterialExtension} from '../../materials/MaterialExtension'
+import {iMaterialCommons} from '../../core/material/iMaterialCommons'
 import type {Object3DGeneratorPlugin} from '../extras/Object3DGeneratorPlugin'
 // The app's threepipe, which generator modules use instead of bundling their own copy. A namespace import: it is read
 // only when a module is imported, after the whole library has loaded, so the cycle with the index is fine.
@@ -29,9 +33,23 @@ export interface GeneratorParam {
     group?: string
 }
 
+/**
+ * What a generator makes: an object (a model, a scene: the default), a texture (noise, a pattern, an image made from
+ * parameters) or a material (a material with the textures it makes)
+ */
+export type GeneratorOutput = 'object' | 'texture' | 'material'
+
+/** A generated asset: the object, texture or material a generator module made (its recipe in `userData.generator`) */
+export type GeneratedAsset = IObject3D | ITexture | IMaterial
+
 /** What a generator makes and its parameters: the `generator` export of a generator module (only `name` and `params` are required) */
 export interface GeneratorInfo {
     name: string
+    /**
+     * What it makes (default 'object'). A texture or a material stays the same instance from one build to the next: each
+     * new build is copied into the first one (a texture's image, a material's values), so what uses it follows a change
+     */
+    output?: GeneratorOutput
     /** The generated object's name (default: `name`) */
     label?: string
     /** Changes when the output changes for the same parameters and seed (default: `'1'`) */
@@ -59,13 +77,19 @@ export interface GenerateContext {
     provided: Record<string, any>
 }
 
-/** What `generate` returns, when it returns more than the object */
+/** What `generate` returns, when it returns more than the object, texture or material (the one its `output` names) */
 export interface GenerateResult {
-    object: Object3D
+    /** The object of an 'object' generator */
+    object?: Object3D
+    /** The texture of a 'texture' generator */
+    texture?: Texture
+    /** The material of a 'material' generator */
+    material?: Material
     /**
      * Gives back what the module changed outside its object (the viewer's environment, shared resources), when the
      * object is built again or removed. The object's own geometries and materials need nothing: removed from the
-     * scene, they are disposed by the viewer when nothing else uses them.
+     * scene, they are disposed by the viewer when nothing else uses them. A material generator frees the textures its
+     * build made here; without `dispose`, the plugin disposes the textures of the old build that the new one doesn't use.
      */
     dispose?(): void
     /**
@@ -84,21 +108,24 @@ export interface GenerateResult {
     extras?: Record<string, any>
 }
 
-/** A generator module: an ES module with these two exports. `generate` returns the object, or a {@link GenerateResult} (sync or async) */
+/**
+ * A generator module: an ES module with these two exports. `generate` returns the object (or the texture or material, by
+ * the generator's `output`), or a {@link GenerateResult} (sync or async)
+ */
 export interface GeneratorModule {
     generator: GeneratorInfo
-    generate(ctx: GenerateContext): Object3D | GenerateResult | Promise<Object3D | GenerateResult>
+    generate(ctx: GenerateContext): Object3D | Texture | Material | GenerateResult | Promise<Object3D | Texture | Material | GenerateResult>
 }
 
 /** A module as {@link RuntimeGeneratorPlugin.module} gives it: its `generator` with the defaults filled in */
 export interface ImportedGeneratorModule {
-    generator: GeneratorInfo & {label: string, version: string, seed: number}
+    generator: GeneratorInfo & {label: string, version: string, seed: number, output: GeneratorOutput}
     generate: GeneratorModule['generate']
 }
 
 /**
- * The recipe of a generated object, in `object.userData.generator`: enough to build it again. It is saved with the
- * object (glTF extras), next to the generated geometry.
+ * The recipe of a generated object, texture or material, in its `userData.generator`: enough to build it again. It is
+ * saved with it (glTF extras, a material's or texture's JSON), next to what was generated.
  */
 export interface GeneratorRecipe {
     /** The module's absolute URL */
@@ -117,8 +144,8 @@ export interface GeneratorImportOptions extends ImportAddOptions {
 }
 
 export interface RuntimeGeneratorPluginEventMap extends AViewerPluginEventMap {
-    /** A generated object was built, or built again after a change */
-    generate: {object: IObject3D, result: GenerateResult}
+    /** A generated object, texture or material was built, or built again after a change */
+    generate: {object: GeneratedAsset, result: GenerateResult}
 }
 
 interface Live {
@@ -205,27 +232,29 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
      */
     known: Record<string, string> = {}
 
-    private _live = new Map<IObject3D, Live>()
+    private _live = new Map<GeneratedAsset, Live>()
     /**
-     * Each object's Generator folder, refreshed after a build.
+     * Each asset's Generator folder, refreshed after a build.
      * todo: refreshing the object's UI reaches an extension's folder with uiconfig.js > 0.5.2 (repalash/uiconfig.js#30,
      *  bug log T61): when threepipe depends on that release, refresh the object's uiConfig instead and remove this.
      */
-    private _folders = new WeakMap<IObject3D, UiObjectConfig>()
+    private _folders = new WeakMap<GeneratedAsset, UiObjectConfig>()
     /** The module each folder shows the parameters of */
     private _folderModules = new WeakMap<UiObjectConfig, ImportedGeneratorModule>()
     private _modules = new Map<string, Promise<ImportedGeneratorModule>>()
     private _watched = new WeakSet<IObject3D>()
     /** Objects made by this plugin (load, create): their children before the first build are the app's, not saved output */
     private _made = new WeakSet<IObject3D>()
-    /** Objects whose module is being imported: cancelled when the object is removed meanwhile */
-    private _importing = new Map<IObject3D, {cancelled: boolean}>()
+    /** Assets whose module is being imported: cancelled when the asset is removed meanwhile */
+    private _importing = new Map<GeneratedAsset, {cancelled: boolean}>()
 
     private _importer = (() => {
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         const plugin = this
         return new Importer(class GeneratorLoader extends Loader implements ILoader {
             importOptions?: GeneratorImportOptions
+            // what a module makes is not the module's file: no rootPath (a texture's would be exported as its image URL)
+            noRootPath = true
             async loadAsync(url: string) {
                 return plugin._load(url, this.importOptions)
             }
@@ -235,17 +264,33 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
     private _extension: IObjectExtension = {
         uuid: 'RuntimeGeneratorPlugin',
         isCompatible: o => !!o.userData?.generator,
-        getUiConfig: o => this._uiConfig(o),
+        getUiConfig: o => [this.generatorUi(o)],
+    }
+
+    /** A generated material's Generator folder in its panel; no change to its shader (an empty cache key) */
+    private _materialExtension: MaterialExtension = {
+        uuid: 'RuntimeGeneratorPlugin',
+        computeCacheKey: '',
+        isCompatible: m => !!m.userData?.generator,
+        getUiConfig: m => this.generatorUi(m),
     }
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
         viewer.assetManager.importer.addImporter(this._importer)
         viewer.object3dManager.registerObjectExtension(this._extension)
-        // as GeometryGeneratorPlugin: objects added anywhere (loaded files too) come through object3dManager
+        viewer.materialManager?.registerMaterialExtension(this._materialExtension)
+        // as GeometryGeneratorPlugin: objects added anywhere (loaded files too) come through object3dManager, and so do
+        // the materials and textures the scene uses
         viewer.object3dManager.getObjects().forEach(object => this._objectAdd({object}))
+        viewer.object3dManager.getMaterials?.().forEach(material => this._assetAdd({material}))
+        viewer.object3dManager.getTextures?.().forEach(texture => this._assetAdd({texture}))
         viewer.object3dManager.addEventListener('objectAdd', this._objectAdd)
         viewer.object3dManager.addEventListener('objectRemove', this._objectRemove)
+        viewer.object3dManager.addEventListener('materialAdd', this._assetAdd)
+        viewer.object3dManager.addEventListener('materialRemove', this._assetRemove)
+        viewer.object3dManager.addEventListener('textureAdd', this._assetAdd)
+        viewer.object3dManager.addEventListener('textureRemove', this._assetRemove)
         viewer.forPlugin<Object3DGeneratorPlugin>('Object3DGeneratorPlugin', p => this.refreshAddMenu(p), p => p.removeObject3DGenerators('generator-'), this)
         viewer.addEventListener('preFrame', this._preFrame)
     }
@@ -254,7 +299,12 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         viewer.removeEventListener('preFrame', this._preFrame)
         viewer.object3dManager.removeEventListener('objectAdd', this._objectAdd)
         viewer.object3dManager.removeEventListener('objectRemove', this._objectRemove)
+        viewer.object3dManager.removeEventListener('materialAdd', this._assetAdd)
+        viewer.object3dManager.removeEventListener('materialRemove', this._assetRemove)
+        viewer.object3dManager.removeEventListener('textureAdd', this._assetAdd)
+        viewer.object3dManager.removeEventListener('textureRemove', this._assetRemove)
         viewer.object3dManager.unregisterObjectExtension(this._extension)
+        viewer.materialManager?.unregisterMaterialExtension(this._materialExtension)
         viewer.assetManager.importer.removeImporter(this._importer)
         for (const o of [...this._live.keys(), ...this._importing.keys()]) this._release(o)
         super.onRemove(viewer)
@@ -310,8 +360,10 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
                 const info = mod?.generator as GeneratorInfo | undefined
                 if (!info || typeof info.name !== 'string' || !info.params || typeof info.params !== 'object' || typeof mod.generate !== 'function')
                     throw new Error(`RuntimeGeneratorPlugin: ${href} is not a generator module (exports generator {name, params} and generate)`)
+                const output = info.output ?? 'object'
+                if (!OUTPUTS.includes(output)) throw new Error(`RuntimeGeneratorPlugin: ${href} makes ${String(output)}: one of ${OUTPUTS.join(', ')}`)
                 // the defaults of what a module may leave out; other fields are kept as they are (ignored here)
-                return {generator: {...info, label: info.label ?? info.name, version: info.version ?? '1', seed: info.seed ?? 0}, generate: mod.generate}
+                return {generator: {...info, label: info.label ?? info.name, version: info.version ?? '1', seed: info.seed ?? 0, output}, generate: mod.generate}
             })
             m.catch(() => this._modules.get(href) === m && this._modules.delete(href))
             this._modules.set(href, m)
@@ -340,11 +392,15 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         return out
     }
 
-    /** Builds the generator at `url` into a new object (what `viewer.load` returns for a `tpgen` file); not added to the scene */
-    protected async _load(url: string, options: GeneratorImportOptions = {}): Promise<IObject3D> {
+    /**
+     * Builds the generator at `url` (what `viewer.load` returns for a `tpgen` file): a new object, not added to the scene;
+     * or, for a texture or material generator, the texture or material its first build made
+     */
+    protected async _load(url: string, options: GeneratorImportOptions = {}): Promise<GeneratedAsset> {
         const module = await this.module(url)
         if (!this._viewer) throw new Error('RuntimeGeneratorPlugin: removed from the viewer while ' + url + ' was imported')
         const info = module.generator
+        if (info.output !== 'object') return this._loadAsset(this._resolveUrl(url), module, options)
         const root = this._root(this._resolveUrl(url), info.label, info.name, options)
         const live: Live = {module, time: 0}
         this._live.set(root, live)
@@ -359,6 +415,26 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
             throw e
         }
         return root
+    }
+
+    /** The first build of a texture or material generator: what it made is the asset, with the recipe; later builds are copied into it */
+    private async _loadAsset(url: string, module: ImportedGeneratorModule, options: GeneratorImportOptions): Promise<ITexture | IMaterial> {
+        const viewer = this._viewer!
+        const info = module.generator
+        const recipe: GeneratorRecipe = {url, name: info.name, version: info.version, params: this._resolveParams(info, options.params), seed: seedOf(options.seed, info.seed)}
+        const result = toResult(await module.generate({params: {...recipe.params}, seed: recipe.seed, viewer, provided: this.provided}), module)
+        if (!this._viewer) {
+            result.dispose?.()
+            throw new Error('RuntimeGeneratorPlugin: removed from the viewer while ' + url + ' was built')
+        }
+        const asset = outputOf(result) as ITexture | IMaterial
+        asset.userData.generator = recipe
+        if (!asset.name) asset.name = info.label
+        this._live.set(asset, {module, result, built: JSON.stringify([recipe.params, recipe.seed]), time: 0})
+        if ((asset as ITexture).isTexture) this.generatorUi(asset)
+        this._refreshUi(asset)
+        this.dispatchEvent({type: 'generate', object: asset, result})
+        return asset
     }
 
     /** A new object for the generator at `url`, returned at once and built when the module has loaded (the editor's Add menu) */
@@ -379,8 +455,8 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         return root
     }
 
-    /** Builds a generated object again, with changed parameters or seed (the others stay) */
-    async regenerate(object: IObject3D, changes: {params?: Record<string, any>, seed?: number} = {}) {
+    /** Builds a generated object, texture or material again, with changed parameters or seed (the others stay) */
+    async regenerate(object: GeneratedAsset, changes: {params?: Record<string, any>, seed?: number} = {}) {
         const recipe = object.userData.generator as GeneratorRecipe | undefined
         if (!recipe) return
         let live = this._live.get(object)
@@ -405,6 +481,10 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
                     recipe.name = info.name
                     object.name = info.label
                 }
+                if (info.output !== outputKind(object)) {
+                    this._live.delete(object)
+                    throw new Error(`RuntimeGeneratorPlugin: ${recipe.url} makes ${info.output}, not what its recipe is on (${outputKind(object)})`)
+                }
                 if (recipe.version && recipe.version !== info.version)
                     console.warn(`RuntimeGeneratorPlugin: ${recipe.url} is version ${info.version}, the object was made with version ${recipe.version}`)
                 recipe.version = info.version
@@ -417,12 +497,21 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         await this._build(object, live)
     }
 
-    /** What the generator returned for a generated object (its object, its `extras`), while it is live */
-    resultOf(object: IObject3D): GenerateResult | undefined {
+    /** What the generator returned for a generated object, texture or material (what it made, its `extras`), while it is live */
+    resultOf(object: GeneratedAsset): GenerateResult | undefined {
         return this._live.get(object)?.result
     }
 
-    private async _build(root: IObject3D, live: Live): Promise<void> {
+    /**
+     * Gives back what the generator of an asset holds (its result's `dispose`) and stops building it live; the asset and
+     * its recipe stay (built again by {@link regenerate}, or when it comes into the scene again). Objects, materials and
+     * textures leaving the scene are released by themselves; this is for a texture or material that never was in it.
+     */
+    release(object: GeneratedAsset) {
+        this._release(object)
+    }
+
+    private async _build(root: GeneratedAsset, live: Live): Promise<void> {
         // one build at a time per object. Changes while it runs (a dragged slider sends many) are folded into one more
         // build with the latest values, so a slow generator follows the slider instead of queueing a build per event
         if (live.running) {
@@ -443,7 +532,7 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         return run
     }
 
-    private async _buildOnce(root: IObject3D, live: Live) {
+    private async _buildOnce(root: GeneratedAsset, live: Live) {
         const viewer = this._viewer
         if (!viewer) return
         const recipe = root.userData.generator as GeneratorRecipe
@@ -459,8 +548,15 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
             if (!current()) return
             if (applied) {
                 live.built = key
-                // the scene changed in place: its bounds and shadows too, as after a new build
-                root.setDirty?.({refreshScene: true})
+                // a texture or material: what the module changed in place is copied into the asset (when it isn't it),
+                // and the shadows drawn again (an alpha or displacement map changes what casts them)
+                if (!isObject(root)) {
+                    copyOutput(root, live.result, undefined)
+                    viewer.renderManager.resetShadows()
+                }
+                // the scene changed in place: its bounds and shadows too, as after a new build (a material or texture:
+                // its own setDirty, done by copyOutput)
+                if (isObject(root)) root.setDirty?.({refreshScene: true})
                 viewer.setDirty()
                 this._refreshUi(root)
                 return
@@ -473,8 +569,24 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
             result.dispose?.()
             return
         }
+        if (!isObject(root)) {
+            // a texture or material stays the same instance: the old build is given back first (on the first rebuild its
+            // output is the asset itself, whose resources its dispose frees), then the new build is copied in
+            const old = live.result
+            old?.dispose?.()
+            copyOutput(root, result, old)
+            live.result = result
+            live.built = key
+            live.time = 0
+            // the shadows too: the renderer doesn't redraw them by itself, and an alpha or displacement map changes them
+            viewer.renderManager.resetShadows()
+            viewer.setDirty()
+            this._refreshUi(root)
+            this.dispatchEvent({type: 'generate', object: root, result})
+            return
+        }
         if (live.result) {
-            live.result.object.removeFromParent()
+            live.result.object?.removeFromParent()
             live.result.dispose?.()
         } else {
             // a loaded object: its saved output gives way to the live one (a file from before the output was marked:
@@ -486,15 +598,16 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         live.result = result
         live.built = key
         live.time = 0 // what moves starts at rest: the next frame moves it to the timeline time
-        result.object.userData[OUTPUT_KEY] = true
-        root.add(result.object)
+        const object = result.object!
+        object.userData[OUTPUT_KEY] = true
+        root.add(object)
         root.setDirty?.({refreshScene: true})
         this._refreshUi(root)
         this.dispatchEvent({type: 'generate', object: root, result})
     }
 
     /** The panel shows the current values (also after a change made in code), and the parameters of the module */
-    private _refreshUi(root: IObject3D) {
+    private _refreshUi(root: GeneratedAsset) {
         const folder = this._folders.get(root)
         const live = this._live.get(root)
         if (!folder) return
@@ -513,13 +626,15 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         if (!viewer || this.isDisabled()) return
         const time = viewer.timeline.time
         let moved = false
-        for (const live of this._live.values()) {
+        for (const [asset, live] of this._live) {
             const update = live.result?.update
             if (!update) continue
             const delta = time - live.time
             if (Math.abs(delta) < 1e-6) continue
             live.time = time
             update.call(live.result, delta, time)
+            // a texture or material the module moved: into the asset, when the module's isn't it
+            if (!isObject(asset)) copyOutput(asset, live.result, undefined)
             moved = true
         }
         if (!moved) return
@@ -534,7 +649,7 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         o.addEventListener('dispose', () => this._release(o))
     }
 
-    private _release(o: IObject3D) {
+    private _release(o: GeneratedAsset) {
         const pending = this._importing.get(o)
         if (pending) {
             pending.cancelled = true
@@ -571,15 +686,45 @@ export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPl
         if (o?.userData?.generator) this._release(o)
     }
 
-    private _uiConfig(o: IObject3D): UiObjectConfig[] {
-        const folder: UiObjectConfig = {type: 'folder', label: 'Generator', expanded: true, children: []}
-        this._folders.set(o, folder)
-        this._fillFolder(o, folder)
-        return [folder]
+    /**
+     * A material or texture with a recipe (a loaded file, or put back by an undo) that comes into the scene is built live
+     * again when its module may run; one already live is left as it is
+     */
+    private _assetAdd = (e: {material?: IMaterial, texture?: ITexture}) => {
+        const a = e.material ?? e.texture
+        const recipe = a?.userData?.generator as GeneratorRecipe | undefined
+        if (!a || !recipe || typeof recipe.url !== 'string') return
+        if (this._live.has(a) || this._importing.has(a)) return
+        if (!this.isTrusted(recipe.url)) {
+            console.warn(`RuntimeGeneratorPlugin: ${recipe.url} is not under a trusted URL (RuntimeGeneratorPlugin.trustedUrls): the saved ${outputKind(a)} stays`)
+            return
+        }
+        this.regenerate(a).catch(err => console.error('RuntimeGeneratorPlugin: could not build', recipe.url, err))
     }
 
-    /** The folder's controls, for the parameters of the object's module (none until the module has loaded) */
-    private _fillFolder(o: IObject3D, folder: UiObjectConfig) {
+    /** A generated material or texture no longer used in the scene gives its result back (built again when it comes back) */
+    private _assetRemove = (e: {material?: IMaterial, texture?: ITexture}) => {
+        const a = e.material ?? e.texture
+        if (a?.userData?.generator) this._release(a)
+    }
+
+    /**
+     * The Generator folder of a generated object, material or texture: a control per parameter of its module, in its
+     * sections, the presets, the seed, New seed and Reset (the object's and the material's panels show it; a texture's
+     * also gets it as its `uiConfig` when it has none)
+     */
+    generatorUi(o: GeneratedAsset): UiObjectConfig {
+        let folder = this._folders.get(o)
+        if (folder) return folder
+        folder = {type: 'folder', label: 'Generator', expanded: true, children: []}
+        this._folders.set(o, folder)
+        this._fillFolder(o, folder)
+        if ((o as ITexture).isTexture && !(o as ITexture).uiConfig) (o as ITexture).uiConfig = folder
+        return folder
+    }
+
+    /** The folder's controls, for the parameters of the asset's module (none until the module has loaded) */
+    private _fillFolder(o: GeneratedAsset, folder: UiObjectConfig) {
         const recipe = o.userData.generator as GeneratorRecipe
         const live = this._live.get(o)
         const info = live?.module.generator
@@ -638,11 +783,120 @@ function optionsOf(spec: GeneratorParam): {label: string, value: string}[] {
     return Array.isArray(o) ? o.map(v => ({label: String(v), value: String(v)})) : Object.entries(o).map(([label, value]) => ({label, value: String(value)}))
 }
 
-/** What `generate` returned, as a result: the object itself, or `{object, ...}` */
-function toResult(out: Object3D | GenerateResult, module: ImportedGeneratorModule): GenerateResult {
-    if ((out as Object3D)?.isObject3D) return {object: out as Object3D}
-    if ((out as GenerateResult)?.object?.isObject3D) return out as GenerateResult
-    throw new Error(`RuntimeGeneratorPlugin: generate of ${module.generator.name} returned neither an Object3D nor {object}`)
+const OUTPUTS: GeneratorOutput[] = ['object', 'texture', 'material']
+
+/** What `generate` returned, as a result: what it made itself, or `{object | texture | material, ...}`; the kind its `output` names */
+function toResult(out: Object3D | Texture | Material | GenerateResult, module: ImportedGeneratorModule): GenerateResult {
+    const output = module.generator.output
+    const made = (out as Object3D)?.isObject3D ? {object: out as Object3D} : (out as Texture)?.isTexture ? {texture: out as Texture}
+        : (out as Material)?.isMaterial ? {material: out as Material} : out as GenerateResult
+    const it = made?.[output]
+    const ok = output === 'object' ? (it as Object3D)?.isObject3D : output === 'texture' ? (it as Texture)?.isTexture : (it as Material)?.isMaterial
+    if (!ok) throw new Error(`RuntimeGeneratorPlugin: generate of ${module.generator.name} returned no ${output} (it makes a ${output}: return it, or {${output}, ...})`)
+    // the defines the first build made, as it made them: its material becomes the asset, where extensions add their own
+    const defines = (made.material as any)?.defines
+    if (defines && !publishedDefines.has(made.material as any)) publishedDefines.set(made.material as any, Object.keys(defines))
+    return made
+}
+
+/**
+ * The define names the generator last gave each material asset (not the ones extensions added): copyOutput removes those
+ * a newer build, or a change applied in place, no longer has
+ */
+const publishedDefines = new WeakMap<object, string[]>()
+
+/** The texture or material of a result */
+function outputOf(result: GenerateResult): Texture | Material {
+    return (result.texture ?? result.material)!
+}
+
+const isObject = (a: GeneratedAsset): a is IObject3D => !!(a as IObject3D).isObject3D
+const outputKind = (a: GeneratedAsset): GeneratorOutput => (a as IObject3D).isObject3D ? 'object' : (a as ITexture).isTexture ? 'texture' : 'material'
+
+/** What makes a texture's image as the generator made it (its placement on a surface, repeat, offset, rotation, stays the app's) */
+const TEXTURE_DATA = ['format', 'type', 'internalFormat', 'colorSpace', 'flipY', 'premultiplyAlpha', 'unpackAlignment', 'generateMipmaps',
+    'minFilter', 'magFilter', 'wrapS', 'wrapT', 'mipmaps'] as const
+/**
+ * The kind of a texture's image, which three's upload reads (`isDataTexture`: pixels in a typed array, else an image
+ * element): a saved generated texture loads back as a plain Texture (its PNG), and a DataTexture build must make it one
+ */
+const TEXTURE_KINDS = ['isDataTexture', 'isData3DTexture', 'isDataArrayTexture', 'isCompressedTexture', 'isCompressedArrayTexture',
+    'isCanvasTexture', 'isVideoTexture'] as const
+
+/** What identifies a material or is its runtime state, never copied from one build to the asset */
+const MATERIAL_IDENTITY = new Set(['uuid', 'id', 'name', 'type', 'userData', 'version', 'defines', 'needsUpdate'])
+
+/**
+ * A build's material as values for the asset's setValues: a threepipe material as it is (its class lists its properties,
+ * `MaterialProperties`); a plain three.js one (MeshStandardMaterial) as its parameters only: its uuid, id, type, name,
+ * userData and runtime fields (is*, listeners) left out, its getter-backed values (`_alphaTest`, `_clearcoat`...) by
+ * their names. Else the asset would take the build's uuid, which object3dManager has it under.
+ */
+function materialValues(n: Material): any {
+    if ((n.constructor as any).MaterialProperties) return n
+    const params: Record<string, any> = {}
+    for (const [k, v] of Object.entries(n)) {
+        if (typeof v === 'function' || MATERIAL_IDENTITY.has(k) || /^is[A-Z]/.test(k)) continue
+        if (k.startsWith('_')) {
+            const name = k.slice(1)
+            if (name in n && !MATERIAL_IDENTITY.has(name)) params[name] = (n as any)[name]
+            continue
+        }
+        params[k] = v
+    }
+    return params
+}
+
+/**
+ * A build's texture or material copied into the asset (the first build's), which stays the instance in use:
+ * - a texture takes the new image (its Source) and how it is stored. three keeps one GPU texture per source and
+ *   parameters, and reuses it when only the source changes (an upload into the old size): the asset is disposed first,
+ *   so the new image gets its own;
+ * - a material takes the new values (setValues, its userData and recipe kept). Without the old result's `dispose`, the
+ *   textures of the old build that the new one does not use are disposed.
+ */
+function copyOutput(root: ITexture | IMaterial, result: GenerateResult | undefined, old: GenerateResult | undefined) {
+    const next = result ? outputOf(result) : undefined
+    if (!next) return
+    // the module's own first texture or material, changed in place: published as changed (a new upload of the image; a
+    // material's shader and texture references)
+    if (next === root) {
+        if ((root as ITexture).isTexture) root.needsUpdate = true
+        else (root as IMaterial).setDirty?.()
+        return
+    }
+    if ((root as ITexture).isTexture) {
+        const t = root as ITexture, n = next as Texture
+        if (t.source !== n.source) {
+            t.dispose()
+            t.source = n.source
+        }
+        for (const k of TEXTURE_DATA) (t as any)[k] = (n as any)[k]
+        for (const k of TEXTURE_KINDS) if (!!(t as any)[k] !== !!(n as any)[k]) (t as any)[k] = !!(n as any)[k]
+        t.needsUpdate = true
+        return
+    }
+    const m = root as IMaterial, n = next as IMaterial
+    if (m.type !== n.type) console.warn(`RuntimeGeneratorPlugin: a build made a ${n.type} for the ${m.type} ${m.name}: its common values are copied`)
+    const before = old && !old.dispose ? [...(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])] : []
+    // the recipe stays whatever the material's setValues does with its userData (a class that drops the keep flag clears it)
+    const recipe = m.userData.generator
+    m.setValues(materialValues(n), true, false)
+    if (recipe && m.userData.generator !== recipe) m.userData.generator = recipe
+    // a plain material's defines (a ShaderMaterial's, from the parameters): merged, not replaced, so the ones extensions
+    // put on the asset stay; the old build's that the new one doesn't have are removed
+    if (!(n.constructor as any).MaterialProperties && (n as any).defines) {
+        const defines = (m as any).defines ??= {}
+        for (const k of publishedDefines.get(m) ?? []) if (!(k in (n as any).defines)) delete defines[k]
+        Object.assign(defines, (n as any).defines)
+        publishedDefines.set(m, Object.keys((n as any).defines))
+        m.needsUpdate = true
+    }
+    if (before.length) {
+        const now = new Set(iMaterialCommons.getMapsForMaterial.call(m)?.values() ?? [])
+        for (const tex of before) if (!now.has(tex) && !tex.userData?.generator) tex.dispose()
+    }
+    m.setDirty?.()
 }
 
 /** The parameters changed in place: the panel is bound to this object */

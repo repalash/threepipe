@@ -1251,8 +1251,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     private _removeColliderComponent(c: PhysicsColliderComponent) {
         if (!this._comps.remove(c)) return
         const r = this._recordOfCollider(c)
-        if (r) this._buildColliders(r)
-        else this._removeCollider(c)
+        if (r) {
+            if (!this._sceneStopping()) this._buildColliders(r)
+        } else this._removeCollider(c)
         this._colliders.delete(c)
         // its touches end now (not carried on: the collider is gone)
         const info = this._infos.get(c)
@@ -1260,6 +1261,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             this._infos.delete(c)
             if (!info.live) this._pairs.endInfo(info)
         }
+    }
+
+    /** The scene is stopping: every component stops in this pass, so a body's colliders are not rebuilt for one that
+     * stops before it (the body takes them out of the world as it stops). */
+    private _sceneStopping() {
+        return this._viewer?.getPlugin(EntityComponentPlugin)?.running === false
     }
 
     /** Rebuilds the collider after a change of its component's state. */

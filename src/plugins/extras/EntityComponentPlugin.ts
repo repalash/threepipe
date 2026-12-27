@@ -466,11 +466,11 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
                 if (comp.constructor.ComponentType !== state.type) {
                     console.warn(`EntityComponentPlugin: component with id ${id} type mismatch (${comp.constructor.ComponentType} != ${state.type}), removing previous component and creating new one`)
                     this.unregisterComponent(comp)
-                    // continue to create new component
+                    // continue to create new component (a placeholder of a type added later becomes that type)
                 } else {
                     comp.setState(state.state)
+                    return comp
                 }
-                return comp
             }
         }
         const cls = this.componentTypes.get(state.type)

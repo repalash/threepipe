@@ -58,8 +58,9 @@ export function primitiveIntact(geometry: BufferGeometry): boolean {
     case 'ConeGeometry':
         return near(size.y, p.height!) && near(size.x, size.z) && near(y0, size.y / 2)
     // the radius too: scaled evenly across (scale(2, 1, 2)) its height and its pole stay, its ends turn into ellipsoids
+    // the middle section: `length` in its parameters before three.js r180, `height` from r180
     case 'CapsuleGeometry':
-        return near(size.y, p.length! + 2 * p.radius!) && near(size.x, 2 * p.radius!) && near(size.z, 2 * p.radius!) && near(y0, -size.y / 2) &&
+        return near(size.y, (p.height ?? p.length)! + 2 * p.radius!) && near(size.x, 2 * p.radius!) && near(size.z, 2 * p.radius!) && near(y0, -size.y / 2) &&
             Math.abs(pos.getX(0) - c.x) <= 1e-4 * size.y && Math.abs(pos.getZ(0) - c.z) <= 1e-4 * size.y
     default: return false
     }

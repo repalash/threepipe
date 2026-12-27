@@ -32,6 +32,7 @@ Plugins configuring the rendering pipeline and providing resources for other plu
 - [NormalBufferPlugin](../plugin/NormalBufferPlugin) - Pre-rendering of normal buffer. The buffer can be used in materials and post-processing effects.
 - [GBufferPlugin](../plugin/GBufferPlugin) - Pre-rendering of depth-normal and flags buffers in a single pass. This is a dependency to several post-processing plugins.
 - [SSAOPlugin](../plugin/SSAOPlugin) - Extends the render pipeline to add SSAO(Screen Space Ambient Occlusion) for physical materials in the scene.
+- [ScreenSpaceDecalsPlugin](../plugin/ScreenSpaceDecalsPlugin) - Decals drawn over the lit image from the G-buffer depth and normals, on any opaque surface whatever its material (alpha or multiply blend, not lit); the projectors of ProjectedDecalsPlugin in screen mode.
 - [TransmissionPlugin](../plugin/TransmissionPlugin) - Rough and thick glass for physical materials with transmission: a Gaussian or depth-aware blur instead of mipmaps, and refraction through the back surface of the object.
 - [CascadedShadowsPlugin](../plugin/CascadedShadowsPlugin) - High-quality directional light shadows across large scenes using Cascaded Shadow Maps (CSM) technique with multiple cascade splitting modes.
 - [FrameFadePlugin](../plugin/FrameFadePlugin) - Post-render pass to smoothly fade to a new rendered frame over time. Used by the core and several plugins like configurators.
@@ -49,6 +50,9 @@ Advanced rendering plugins from the `@threepipe/webgi-plugins` package for high-
 - [DepthOfFieldPlugin](../plugin/DepthOfFieldPlugin) - Depth of Field effect with interactive focal point selection for realistic camera focus.
 - [SSGIPlugin](../plugin/SSGIPlugin) - Screen Space Global Illumination with color bleeding and ambient occlusion for realistic indirect lighting.
 - [AnisotropyPlugin](../plugin/AnisotropyPlugin) - Anisotropic material reflections for brushed metal, fabric, hair, and other directional surfaces.
+- [TriplanarUVMappingPlugin](../plugin/TriplanarUVMappingPlugin) - Textures projected from three axes, for models without UVs.
+- [ThinFilmLayerPlugin](../plugin/ThinFilmLayerPlugin) - A film of changing colours over a material, like oil or heat-treated metal.
+- [LayeredMaterialPlugin](../plugin/LayeredMaterialPlugin) - A second layer in the cavities of a surface, like patina, found from its curvature.
 - [AdvancedGroundPlugin](../plugin/AdvancedGroundPlugin) - Enhanced ground plane with planar reflections and baked soft shadows for professional presentations.
 - [OutlinePlugin](../plugin/OutlinePlugin) - Selection outlines and highlights that integrate with PickingPlugin for interactive feedback.
 - [WatchHandsPlugin](../plugin/WatchHandsPlugin) - Automatic watch hand animation based on real-time for watch visualizations and product configurators.
@@ -75,6 +79,7 @@ Check packages for more advanced post-processing effects.
 - [VignettePlugin](../plugin/VignettePlugin) - Add Vignette effect  by patching the final screen pass
 - [ChromaticAberrationPlugin](../plugin/ChromaticAberrationPlugin) - Add Chromatic Aberration effect  by patching the final screen pass
 - [FilmicGrainPlugin](../plugin/FilmicGrainPlugin) - Add Filmic Grain effect  by patching the final screen pass
+- [LUTPlugin](../plugin/LUTPlugin) - Apply color-grading via up to 3 `.cube` 3D LUTs with per-material slot selection; patches the final screen pass
 
 ## Interaction
 
@@ -115,6 +120,7 @@ Plugins to add support for custom materials and material extensions for existing
 - [CustomBumpMapPlugin](../plugin/CustomBumpMapPlugin) - Custom Bump Map material extension for PhysicalMaterial
 - [ClearcoatTintPlugin](../plugin/ClearcoatTintPlugin) - Clearcoat Tint material extension for PhysicalMaterial
 - [FragmentClippingExtensionPlugin](../plugin/FragmentClippingExtensionPlugin) - Fragment/SDF Clipping material extension for PhysicalMaterial
+- [ProjectedDecalsPlugin](../plugin/ProjectedDecalsPlugin) - Decals projected in the material by box projectors from a decal atlas, lit like the surface, moved for free, no decal geometry
 - [ParallaxMappingPlugin](../plugin/ParallaxMappingPlugin) - Relief Parallax Bump Mapping extension for PhysicalMaterial
 
 ## Export
@@ -137,6 +143,8 @@ Plugins to configure export options and methods for different file formats.
 - [RuntimeGeneratorPlugin](../plugin/RuntimeGeneratorPlugin) - Load procedural models from generator modules (like the asset catalog's), live: a control per parameter, presets and a seed, saved with their recipe.
 - [ShapeTubeExtrudePlugin](../plugin/ShapeTubeExtrudePlugin) - Interactive extrusion of flat geometry along a curve path, with configurable cross-sections and multi-material splits.
 - [PathToolPlugin](../plugin/PathToolPlugin) - Draw and edit 3D paths on the screen, like the vector edit of Figma: drag, add and remove points, and a pen that draws Bezier paths (an editable GeometryGenerator line), with undo.
+- [HotspotUVPlugin](../plugin/HotspotUVPlugin) - Automatic UV mapping of every flat face to the best fitting rectangle of a hotspot texture atlas, for edge detail on blockout geometry without unwrapping.
+- [DecalsPlugin](../plugin/DecalsPlugin) - Mesh decals: edge decals (leaks under top edges, dirt at the bottom) laid along a tiling row of a decal atlas around an object, and decals placed with a click, projected on the faces under them.
 - [GLTFKHRMaterialVariantsPlugin](../plugin/GLTFKHRMaterialVariantsPlugin) - Support using for variants from KHR_materials_variants extension in gltf models.
 - [SimplifyModifierPlugin](../plugin/SimplifyModifierPlugin) - Boilerplate for plugin to simplify geometries
 - [MeshOptSimplifyModifierPlugin](../plugin/MeshOptSimplifyModifierPlugin) - Simplify geometries using meshoptimizer library

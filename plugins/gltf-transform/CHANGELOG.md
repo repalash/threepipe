@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `GLTFDracoExportPlugin` keeps the material extensions of `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin` of `@threepipe/webgi-plugins` (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`)
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

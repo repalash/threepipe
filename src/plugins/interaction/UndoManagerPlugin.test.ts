@@ -109,11 +109,182 @@ describe('UndoManagerPlugin.performAction', () => {
         expect(p.undoManager.peek().type).toBe(p.undoCommandTypes.action)
 
         p.undo()
-        await Promise.resolve()
+        await p.undoManager.settled()
         expect(target.count).toBe(0)
         p.redo()
-        await Promise.resolve()
+        await p.undoManager.settled()
         expect(target.count).toBe(2)
         expect(undoRedo).toBe(2)
+    })
+})
+
+describe('UndoManagerPlugin busy toast', () => {
+    /** The plugin added to a viewer of the node setup: its dialog keeps the toasts that are open */
+    function added() {
+        const open: string[] = []
+        const toast = vi.fn((message: string, _options?: unknown) => {
+            open.push(message)
+            return {close: () => { const i = open.indexOf(message); if (i >= 0) open.splice(i, 1) }}
+        })
+        const target = new EventTarget()
+        const viewer: any = {
+            debug: false, container: {}, actions: new ViewerActions(), dialog: {toast},
+            addEventListener: target.addEventListener.bind(target), removeEventListener: target.removeEventListener.bind(target),
+            console: console,
+        }
+        const plugin = new UndoManagerPlugin()
+        plugin.onAdded(viewer)
+        const um = plugin.undoManager!
+        return {plugin, viewer, um, toast, open}
+    }
+    /** A step whose undo and redo finish when `finish` is called */
+    function slowStep(um: JSUndoManager) {
+        const waits: (() => void)[] = []
+        const wait = () => new Promise<void>(r => waits.push(r))
+        um.record({undo: wait, redo: wait})
+        return {finish: () => waits.shift()?.()}
+    }
+
+    /** Lets the promises of the steps go on */
+    const ticks = async(n = 10) => { for (let i = 0; i < n; i++) await Promise.resolve() }
+
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('shows "Undoing…" when a step runs longer than busyToastDelay, and closes it when it is done', async() => {
+        const {um, toast, open, plugin, viewer} = added()
+        const step = slowStep(um)
+        plugin.undo()
+        vi.advanceTimersByTime(plugin.busyToastDelay - 1)
+        expect(toast).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+        expect(open).toEqual(['Undoing…'])
+        expect(toast.mock.calls[0][1]).toEqual({duration: 0, container: viewer.container, source: 'UndoManagerPlugin'})
+        step.finish()
+        await um.settled()
+        expect(open).toEqual([])
+        plugin.onRemove(viewer)
+    })
+
+    it('a step done before busyToastDelay shows nothing; a sync step never does', async() => {
+        const {um, toast, plugin, viewer} = added()
+        const step = slowStep(um)
+        plugin.undo()
+        step.finish()
+        await um.settled()
+        vi.advanceTimersByTime(1000)
+        um.record({undo: () => undefined, redo: () => undefined})
+        plugin.undo()
+        vi.advanceTimersByTime(1000)
+        expect(toast).not.toHaveBeenCalled()
+        plugin.onRemove(viewer)
+    })
+
+    it('says how many more wait, and "Redoing…" when a redo runs', async() => {
+        const {um, open, plugin, viewer} = added()
+        const a = slowStep(um)
+        const b = slowStep(um)
+        plugin.undo() // b
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        expect(open).toEqual(['Undoing…'])
+        plugin.undo() // a, waits
+        await Promise.resolve()
+        expect(open).toEqual(['Undoing… (1 more waiting)'])
+        b.finish()
+        await ticks()
+        expect(open).toEqual(['Undoing…'])
+        plugin.redo() // a again, waits: the undo of a still runs
+        await Promise.resolve()
+        expect(open).toEqual(['Undoing… (1 more waiting)'])
+        a.finish()
+        await ticks()
+        expect(open).toEqual(['Redoing…']) // the redo of a runs now
+        a.finish()
+        await um.settled()
+        expect(open).toEqual([])
+        plugin.onRemove(viewer)
+    })
+
+    it('says "Working…" for a slow step that execute() runs, and keeps "Undoing…" when a sync step is recorded meanwhile', async() => {
+        const {um, open, plugin, viewer} = added()
+        let finish!: () => void
+        um.execute({undo: () => undefined, redo: () => new Promise<void>(r => { finish = r })})
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        expect(open).toEqual(['Working…'])
+        finish()
+        await um.settled()
+        expect(open).toEqual([])
+        const step = slowStep(um)
+        plugin.undo()
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        expect(open).toEqual(['Undoing…'])
+        um.record({undo: () => undefined, redo: () => undefined}) // a sync step: it does not run in the queue
+        await Promise.resolve()
+        expect(open).toEqual(['Undoing…'])
+        step.finish()
+        await um.settled()
+        expect(open).toEqual([])
+        plugin.onRemove(viewer)
+    })
+
+    it('names the step that runs now: five undos then two redos say "Undoing…" until the redos run', async() => {
+        const {um, open, plugin, viewer} = added()
+        const steps = [1, 2, 3, 4, 5].map(() => slowStep(um))
+        for (let i = 0; i < 5; i++) plugin.undo()
+        plugin.redo()
+        plugin.redo()
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        await Promise.resolve()
+        const seen = [open.join()]
+        // each step ends in turn: the undos of 5, 4, 3, 2, 1, then the redos of 1 and 2
+        for (const i of [4, 3, 2, 1, 0, 0, 1]) {
+            steps[i].finish()
+            await ticks()
+            seen.push(open.join())
+        }
+        expect(seen).toEqual([
+            'Undoing… (6 more waiting)', 'Undoing… (5 more waiting)', 'Undoing… (4 more waiting)', 'Undoing… (3 more waiting)',
+            'Undoing… (2 more waiting)', 'Redoing… (1 more waiting)', 'Redoing…', '',
+        ])
+        plugin.onRemove(viewer)
+    })
+
+    it('updates the open toast in place when its text changes (one toast for the whole run), when the toast can', async() => {
+        const {um, toast, plugin, viewer} = added()
+        const texts: string[] = []
+        let closed = 0
+        toast.mockImplementation((message: string) => {
+            texts.push(message)
+            return {close: () => { closed++ }, update: (m: string) => { texts.push(m) }}
+        })
+        const a = slowStep(um)
+        const b = slowStep(um)
+        plugin.undo()
+        plugin.undo()
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        b.finish()
+        await ticks()
+        a.finish()
+        await um.settled()
+        expect(toast).toHaveBeenCalledTimes(1)
+        expect(texts).toEqual(['Undoing… (1 more waiting)', 'Undoing…'])
+        expect(closed).toBe(1) // once, at the end
+        plugin.onRemove(viewer)
+    })
+
+    it('busyToast = false shows none; onRemove closes an open one', async() => {
+        const {um, toast, open, plugin, viewer} = added()
+        plugin.busyToast = false
+        slowStep(um)
+        plugin.undo()
+        vi.advanceTimersByTime(1000)
+        expect(toast).not.toHaveBeenCalled()
+        plugin.busyToast = true
+        slowStep(um)
+        plugin.undo() // waits after the first one: the count changes, the timer starts
+        vi.advanceTimersByTime(plugin.busyToastDelay)
+        expect(open).toEqual(['Undoing… (1 more waiting)'])
+        plugin.onRemove(viewer)
+        expect(open).toEqual([])
     })
 })

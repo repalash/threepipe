@@ -1,6 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
-// threejs r152 OBJLoader. Added auto material loading.
+// threejs r152 OBJLoader. Added auto material loading. With three.js's later changes up to r187: vertex colours to the
+// working colour space (#29448), l and p statements parsed as the format says (#35006), request priority and HTTP cache (#34936)
 import {
     BufferGeometry,
     Color,
@@ -15,7 +16,8 @@ import {
     MeshStandardMaterial,
     Points,
     PointsMaterial,
-    Vector3
+    Vector3,
+    SRGBColorSpace,
 } from 'three';
 import {MTLLoader2} from './MTLLoader2'
 import {ILoader} from '../IImporter'
@@ -245,19 +247,19 @@ function ParserState() {
 
         },
 
-        addVertexPoint: function ( a ) {
+        addVertexPoint: function ( a, geometry = this.object.geometry ) {
 
             const src = this.vertices;
-            const dst = this.object.geometry.vertices;
+            const dst = geometry.vertices;
 
             dst.push( src[ a + 0 ], src[ a + 1 ], src[ a + 2 ] );
 
         },
 
-        addVertexLine: function ( a ) {
+        addVertexLine: function ( a, geometry = this.object.geometry ) {
 
             const src = this.vertices;
-            const dst = this.object.geometry.vertices;
+            const dst = geometry.vertices;
 
             dst.push( src[ a + 0 ], src[ a + 1 ], src[ a + 2 ] );
 
@@ -295,10 +297,10 @@ function ParserState() {
 
         },
 
-        addColor: function ( a, b, c ) {
+        addColor: function ( a, b, c, geometry = this.object.geometry ) {
 
             const src = this.colors;
-            const dst = this.object.geometry.colors;
+            const dst = geometry.colors;
 
             if ( src[ a ] !== undefined ) dst.push( src[ a + 0 ], src[ a + 1 ], src[ a + 2 ] );
             if ( src[ b ] !== undefined ) dst.push( src[ b + 0 ], src[ b + 1 ], src[ b + 2 ] );
@@ -327,16 +329,18 @@ function ParserState() {
 
         },
 
-        addUVLine: function ( a ) {
+        addUVLine: function ( a, geometry = this.object.geometry ) {
 
             const src = this.uvs;
-            const dst = this.object.geometry.uvs;
+            const dst = geometry.uvs;
 
             dst.push( src[ a + 0 ], src[ a + 1 ] );
 
         },
 
         addFace: function ( a, b, c, ua, ub, uc, na, nb, nc ) {
+
+            this.facesAfterLines_();
 
             const vLen = this.vertices.length;
 
@@ -389,9 +393,67 @@ function ParserState() {
 
         },
 
+        /**
+         * threepipe: where an object's l (or p) statements go. An object of only lines (points) is a Line (Points) object, as
+         * in three.js; in an object that has faces, they are kept apart (geometry.lines, geometry.points) and become a
+         * LineSegments (Points) next to its Mesh, where three.js made the whole object a Line and its faces were drawn as
+         * lines (a Blender OBJ with one loose edge: a chair with 116 faces drew nothing).
+         */
+        sideGeometry_: function ( key, type ) {
+
+            const geometry = this.object.geometry;
+            const hasFaces = geometry.vertices.length > 0 && geometry.type !== 'Line' && geometry.type !== 'Points';
+            if ( ! hasFaces ) {
+
+                // lines and points in one object without faces: as three.js, the last kind wins
+                geometry.type = type;
+                return geometry;
+
+            }
+
+            const side = geometry[ key ] || ( geometry[ key ] = { vertices: [], uvs: [], colors: [], groups: [] } );
+            // the material of these lines (points): the usemtl active now, a group from the vertex it starts at
+            const material = this.object.currentMaterial();
+            const name = material ? material.name : '';
+            const last = side.groups[ side.groups.length - 1 ];
+            if ( ! last || last.name !== name ) side.groups.push( { name, start: side.vertices.length / 3 } );
+            return side;
+
+        },
+
+        /** threepipe: faces after an object's lines or points: those are moved aside (see sideGeometry_), the faces start the object's geometry */
+        facesAfterLines_: function () {
+
+            const geometry = this.object.geometry;
+            if ( ( geometry.type !== 'Line' && geometry.type !== 'Points' ) || geometry.vertices.length === 0 ) return;
+
+            // the materials they were declared with (the object's material groups so far, by name)
+            const count = geometry.vertices.length / 3;
+            const groups = this.object.materials
+                .map( m => ( { name: m.name, start: m.groupStart, end: m.groupEnd >= 0 ? m.groupEnd : count } ) )
+                .filter( g => g.end > g.start ).map( g => ( { name: g.name, start: g.start } ) );
+            geometry[ geometry.type === 'Line' ? 'lines' : 'points' ] = { vertices: geometry.vertices, uvs: geometry.uvs, colors: geometry.colors, groups: groups.length ? groups : [ { name: '', start: 0 } ] };
+            geometry.vertices = [];
+            geometry.normals = [];
+            geometry.colors = [];
+            geometry.uvs = [];
+            geometry.hasUVIndices = false;
+            delete geometry.type;
+            // the material groups counted the vertices moved aside: the faces start with the current material at 0
+            const material = this.object.currentMaterial();
+            this.object.materials = material ? [ material ] : [];
+            if ( material ) {
+
+                material.index = 0;
+                material.groupStart = 0;
+
+            }
+
+        },
+
         addPointGeometry: function ( vertices ) {
 
-            this.object.geometry.type = 'Points';
+            const geometry = this.sideGeometry_( 'points', 'Points' );
 
             const vLen = this.vertices.length;
 
@@ -399,8 +461,8 @@ function ParserState() {
 
                 const index = this.parseVertexIndex( vertices[ vi ], vLen );
 
-                this.addVertexPoint( index );
-                this.addColor( index );
+                this.addVertexPoint( index, geometry );
+                this.addColor( index, undefined, undefined, geometry );
 
             }
 
@@ -408,20 +470,24 @@ function ParserState() {
 
         addLineGeometry: function ( vertices, uvs ) {
 
-            this.object.geometry.type = 'Line';
+            const geometry = this.sideGeometry_( 'lines', 'Line' );
 
             const vLen = this.vertices.length;
             const uvLen = this.uvs.length;
 
-            for ( let vi = 0, l = vertices.length; vi < l; vi ++ ) {
+            // a line statement defines a polyline, so convert it to pairs of vertices for line segments
 
-                this.addVertexLine( this.parseVertexIndex( vertices[ vi ], vLen ) );
+            for ( let vi = 0, l = vertices.length - 1; vi < l; vi ++ ) {
+
+                this.addVertexLine( this.parseVertexIndex( vertices[ vi ], vLen ), geometry );
+                this.addVertexLine( this.parseVertexIndex( vertices[ vi + 1 ], vLen ), geometry );
 
             }
 
-            for ( let uvi = 0, l = uvs.length; uvi < l; uvi ++ ) {
+            for ( let uvi = 0, l = uvs.length - 1; uvi < l; uvi ++ ) {
 
-                this.addUVLine( this.parseUVIndex( uvs[ uvi ], uvLen ) );
+                this.addUVLine( this.parseUVIndex( uvs[ uvi ], uvLen ), geometry );
+                this.addUVLine( this.parseUVIndex( uvs[ uvi + 1 ], uvLen ), geometry );
 
             }
 
@@ -436,6 +502,32 @@ function ParserState() {
 }
 
 //
+
+/**
+ * A material for a line or points object from the one its MTL gives: kept when it is a LineBasicMaterial / PointsMaterial
+ * already, else a new one with its common properties (opacity, transparent, side, ...) and colour, a points material at
+ * size 10 (no attenuation) with its map. One conversion for a line/points object and for the lines and points next to an
+ * object's faces (sideGeometry_).
+ */
+function lineOrPointsMaterial( material, isLine ) {
+
+    if ( isLine ) {
+
+        if ( material instanceof LineBasicMaterial ) return material;
+        const line = new LineBasicMaterial();
+        Material.prototype.copy.call( line, material );
+        line.color.copy( material.color );
+        return line;
+
+    }
+    if ( material instanceof PointsMaterial ) return material;
+    const points = new PointsMaterial( { size: 10, sizeAttenuation: false } );
+    Material.prototype.copy.call( points, material );
+    points.color.copy( material.color );
+    points.map = material.map;
+    return points;
+
+}
 
 class OBJLoader2 extends Loader implements ILoader{
 
@@ -452,6 +544,8 @@ class OBJLoader2 extends Loader implements ILoader{
         const scope = this;
 
         const loader = new FileLoader( this.manager );
+        loader.setPriority( this.priority );
+        loader.setCache( this.cache );
         loader.setPath( this.path );
         loader.setRequestHeader( this.requestHeader );
         loader.setWithCredentials( this.withCredentials );
@@ -547,8 +641,9 @@ class OBJLoader2 extends Loader implements ILoader{
                             _color.setRGB(
                                 parseFloat( data[ 4 ] ),
                                 parseFloat( data[ 5 ] ),
-                                parseFloat( data[ 6 ] )
-                            ).convertSRGBToLinear();
+                                parseFloat( data[ 6 ] ),
+                                SRGBColorSpace
+                            );
 
                             state.colors.push( _color.r, _color.g, _color.b );
 
@@ -617,7 +712,7 @@ class OBJLoader2 extends Loader implements ILoader{
 
             } else if ( lineFirstChar === 'l' ) {
 
-                const lineParts = line.substring( 1 ).trim().split( ' ' );
+                const lineParts = line.substring( 1 ).trim().split( _face_vertex_data_separator_pattern );
                 let lineVertices = [];
                 const lineUVs = [];
 
@@ -643,7 +738,7 @@ class OBJLoader2 extends Loader implements ILoader{
             } else if ( lineFirstChar === 'p' ) {
 
                 const lineData = line.slice( 1 ).trim();
-                const pointData = lineData.split( ' ' );
+                const pointData = lineData.split( _face_vertex_data_separator_pattern );
 
                 state.addPointGeometry( pointData );
 
@@ -678,6 +773,8 @@ class OBJLoader2 extends Loader implements ILoader{
                     handler.setPath(this.path)
                     handler.setWithCredentials(this.withCredentials)
                     handler.setRequestHeader(this.requestHeader)
+                    handler.setPriority(this.priority)
+                    handler.setCache(this.cache)
                     handler.setResourcePath(this.resourcePath)
                     handler.setCrossOrigin(this.crossOrigin)
                 }
@@ -818,22 +915,7 @@ class OBJLoader2 extends Loader implements ILoader{
                         material = loadedMaterials[i][mi];
 
                         // mtl etc. loaders probably can't create line materials correctly, copy properties to a line material.
-                        if ( isLine && material && ! ( material instanceof LineBasicMaterial ) ) {
-
-                            const materialLine = new LineBasicMaterial();
-                            Material.prototype.copy.call( materialLine, material );
-                            materialLine.color.copy( material.color );
-                            material = materialLine;
-
-                        } else if ( isPoints && material && ! ( material instanceof PointsMaterial ) ) {
-
-                            const materialPoints = new PointsMaterial( { size: 10, sizeAttenuation: false } );
-                            Material.prototype.copy.call( materialPoints, material );
-                            materialPoints.color.copy( material.color );
-                            materialPoints.map = material.map;
-                            material = materialPoints;
-
-                        }
+                        if ( ( isLine || isPoints ) && material ) material = lineOrPointsMaterial( material, isLine );
 
                     }
 
@@ -913,6 +995,37 @@ class OBJLoader2 extends Loader implements ILoader{
                 mesh.name = object.name;
 
                 container.add( mesh );
+
+                // threepipe: an object's lines and points next to its faces (sideGeometry_), each with the material it was
+                // declared with (its usemtl), converted as a line/points object's material is above
+                for ( const [ key, Kind ] of [ [ 'lines', LineSegments ], [ 'points', Points ] ] ) {
+
+                    const side = geometry[ key ];
+                    if ( ! side || side.vertices.length === 0 ) continue;
+                    const sideGeometry = new BufferGeometry();
+                    sideGeometry.setAttribute( 'position', new Float32BufferAttribute( side.vertices, 3 ) );
+                    if ( side.colors.length > 0 ) sideGeometry.setAttribute( 'color', new Float32BufferAttribute( side.colors, 3 ) );
+                    const total = side.vertices.length / 3;
+                    const groups = side.groups.map( ( g, gi ) => ( { name: g.name, start: g.start, count: ( gi + 1 < side.groups.length ? side.groups[ gi + 1 ].start : total ) - g.start } ) )
+                        .filter( g => g.count > 0 );
+                    const sideMaterials = await Promise.all( groups.map( async g => {
+
+                        // the same as a line/points object's material above: the MTL's, converted (lineOrPointsMaterial), else a
+                        // plain one with the name
+                        const source = mtlMaterials ? await mtlMaterials.create( g.name ) : undefined;
+                        if ( source ) return lineOrPointsMaterial( source, Kind === LineSegments );
+                        const material = Kind === LineSegments ? new LineBasicMaterial() : new PointsMaterial( { size: 1, sizeAttenuation: false } );
+                        material.name = g.name;
+                        material.vertexColors = side.colors.length > 0;
+                        return material;
+
+                    } ) );
+                    if ( sideMaterials.length > 1 ) groups.forEach( ( g, gi ) => sideGeometry.addGroup( g.start, g.count, gi ) );
+                    const sideObject = new Kind( sideGeometry, sideMaterials.length > 1 ? sideMaterials : sideMaterials[ 0 ] );
+                    sideObject.name = object.name;
+                    container.add( sideObject );
+
+                }
 
             }
 

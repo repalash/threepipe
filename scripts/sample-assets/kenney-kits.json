@@ -1,0 +1,355 @@
+{
+ "about": "Kenney's 3D kits (CC0, https://kenney.nl): the zips Kenney posted on OpenGameArt (kenney.nl refuses scripts). The newest version of each kit; older versions on OpenGameArt (Platformer Kit 1, Modular (3D) buildings, Space Kit 1.0) are left out. Built by the kenney group of build-catalog.mjs: one row per model, tagged kit:kenney-<kit>.",
+ "kits": [
+  {
+   "kit": "animated-characters-1",
+   "label": "Animated Characters 1",
+   "oga": "https://opengameart.org/content/animated-characters-1",
+   "zip": "https://opengameart.org/sites/default/files/kenney_animated-characters-1.zip",
+   "kenney": "https://kenney.nl/assets/animated-characters-1"
+  },
+  {
+   "kit": "animated-characters-protagonists",
+   "label": "Animated Characters Protagonists",
+   "oga": "https://opengameart.org/content/animated-characters-protagonists",
+   "zip": "https://opengameart.org/sites/default/files/kenney_animated-characters-protanogists-1.2.zip",
+   "kenney": "https://kenney.nl/assets/animated-characters-protagonists"
+  },
+  {
+   "kit": "animated-characters-retro",
+   "label": "Animated Characters Retro",
+   "oga": "https://opengameart.org/content/animated-characters-retro",
+   "zip": "https://opengameart.org/sites/default/files/kenney_animated-characters-retro.zip",
+   "kenney": "https://kenney.nl/assets/animated-characters-retro"
+  },
+  {
+   "kit": "blaster-kit",
+   "label": "Blaster Kit",
+   "oga": "https://opengameart.org/content/blaster-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_blaster-kit_2.1.zip",
+   "kenney": "https://kenney.nl/assets/blaster-kit"
+  },
+  {
+   "kit": "blocky-characters",
+   "label": "Blocky Characters",
+   "oga": "https://opengameart.org/content/blocky-characters",
+   "zip": "https://opengameart.org/sites/default/files/kenney_blocky-characters_2.0.zip",
+   "kenney": "https://kenney.nl/assets/blocky-characters"
+  },
+  {
+   "kit": "brick-kit",
+   "label": "Brick Kit",
+   "oga": "https://opengameart.org/content/brick-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_brick-kit.zip",
+   "kenney": "https://kenney.nl/assets/brick-kit"
+  },
+  {
+   "kit": "building-kit",
+   "label": "Building Kit",
+   "oga": "https://opengameart.org/content/building-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_building-kit.zip",
+   "kenney": "https://kenney.nl/assets/building-kit"
+  },
+  {
+   "kit": "car-kit",
+   "label": "Car Kit",
+   "oga": "https://opengameart.org/content/car-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_car-kit_3.1.zip",
+   "kenney": "https://kenney.nl/assets/car-kit"
+  },
+  {
+   "kit": "castle-kit",
+   "label": "Castle Kit",
+   "oga": "https://opengameart.org/content/castle-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_castle-kit.zip",
+   "kenney": "https://kenney.nl/assets/castle-kit"
+  },
+  {
+   "kit": "city-kit-commercial",
+   "label": "City Kit (Commercial)",
+   "oga": "https://opengameart.org/content/city-kit-commercial",
+   "zip": "https://opengameart.org/sites/default/files/kenney_city-kit-commercial_2.1.zip",
+   "kenney": "https://kenney.nl/assets/city-kit-commercial"
+  },
+  {
+   "kit": "city-kit-industrial",
+   "label": "City Kit (Industrial)",
+   "oga": "https://opengameart.org/content/city-kit-industrial",
+   "zip": "https://opengameart.org/sites/default/files/kenney_city-kit-industrial_2.0.zip",
+   "kenney": "https://kenney.nl/assets/city-kit-industrial"
+  },
+  {
+   "kit": "city-kit-roads",
+   "label": "City Kit (Roads)",
+   "oga": "https://opengameart.org/content/city-kit-roads",
+   "zip": "https://opengameart.org/sites/default/files/kenney_city-kit-roads_2.2.zip",
+   "kenney": "https://kenney.nl/assets/city-kit-roads"
+  },
+  {
+   "kit": "city-kit-suburban",
+   "label": "City Kit (Suburban)",
+   "oga": "https://opengameart.org/content/city-kit-suburban",
+   "zip": "https://opengameart.org/sites/default/files/kenney_city-kit-suburban_2.0.zip",
+   "kenney": "https://kenney.nl/assets/city-kit-suburban"
+  },
+  {
+   "kit": "coaster-kit",
+   "label": "Coaster Kit",
+   "oga": "https://opengameart.org/content/coaster-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_coaster-kit.zip",
+   "kenney": "https://kenney.nl/assets/coaster-kit"
+  },
+  {
+   "kit": "cube-pets",
+   "label": "Cube Pets",
+   "oga": "https://opengameart.org/content/cube-pets",
+   "zip": "https://opengameart.org/sites/default/files/kenney_cube-pets_1.0_0.zip",
+   "kenney": "https://kenney.nl/assets/cube-pets"
+  },
+  {
+   "kit": "factory-kit",
+   "label": "Factory Kit",
+   "oga": "https://opengameart.org/content/factory-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_factory-kit_3.0.zip",
+   "kenney": "https://kenney.nl/assets/factory-kit"
+  },
+  {
+   "kit": "fantasy-town-kit",
+   "label": "Fantasy Town Kit",
+   "oga": "https://opengameart.org/content/fantasy-town-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_fantasy-town-kit_2.0.zip",
+   "kenney": "https://kenney.nl/assets/fantasy-town-kit"
+  },
+  {
+   "kit": "food-kit",
+   "label": "Food Kit",
+   "oga": "https://opengameart.org/content/food-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_food-kit.zip",
+   "kenney": "https://kenney.nl/assets/food-kit"
+  },
+  {
+   "kit": "furniture-kit",
+   "label": "Furniture Kit",
+   "oga": "https://opengameart.org/content/furniture-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_furniturePack.zip",
+   "kenney": "https://kenney.nl/assets/furniture-kit"
+  },
+  {
+   "kit": "graveyard-kit",
+   "label": "Graveyard Kit",
+   "oga": "https://opengameart.org/content/graveyard-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_graveyard-kit_5.0.zip",
+   "kenney": "https://kenney.nl/assets/graveyard-kit"
+  },
+  {
+   "kit": "hexagon-kit",
+   "label": "Hexagon Kit",
+   "oga": "https://opengameart.org/content/hexagon-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_hexagon-kit.zip",
+   "kenney": "https://kenney.nl/assets/hexagon-kit"
+  },
+  {
+   "kit": "holiday-kit",
+   "label": "Holiday Kit",
+   "oga": "https://opengameart.org/content/holiday-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_holiday-kit.zip",
+   "kenney": "https://kenney.nl/assets/holiday-kit"
+  },
+  {
+   "kit": "marble-kit",
+   "label": "Marble Kit",
+   "oga": "https://opengameart.org/content/marble-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_marble-kit.zip",
+   "kenney": "https://kenney.nl/assets/marble-kit"
+  },
+  {
+   "kit": "mini-arcade",
+   "label": "Mini Arcade",
+   "oga": "https://opengameart.org/content/mini-arcade",
+   "zip": "https://opengameart.org/sites/default/files/kenney_mini-arcade_1.zip",
+   "kenney": "https://kenney.nl/assets/mini-arcade"
+  },
+  {
+   "kit": "mini-arena",
+   "label": "Mini Arena",
+   "oga": "https://opengameart.org/content/mini-arena",
+   "zip": "https://opengameart.org/sites/default/files/mini-arena-1.0.zip",
+   "kenney": "https://kenney.nl/assets/mini-arena"
+  },
+  {
+   "kit": "mini-characters",
+   "label": "Mini Characters",
+   "oga": "https://opengameart.org/content/mini-characters",
+   "zip": "https://opengameart.org/sites/default/files/kenney_mini-characters_2.0.zip",
+   "kenney": "https://kenney.nl/assets/mini-characters"
+  },
+  {
+   "kit": "mini-dungeon",
+   "label": "Mini Dungeon",
+   "oga": "https://opengameart.org/content/mini-dungeon",
+   "zip": "https://opengameart.org/sites/default/files/kenney_mini-dungeon_2.0.zip",
+   "kenney": "https://kenney.nl/assets/mini-dungeon"
+  },
+  {
+   "kit": "mini-forest",
+   "label": "Mini Forest",
+   "oga": "https://opengameart.org/content/mini-forest",
+   "zip": "https://opengameart.org/sites/default/files/kenney_mini-forest_1.0.zip",
+   "kenney": "https://kenney.nl/assets/mini-forest"
+  },
+  {
+   "kit": "mini-shop",
+   "label": "Mini Shop",
+   "oga": "https://opengameart.org/content/mini-shop",
+   "zip": "https://opengameart.org/sites/default/files/kenney_mini-shop_2.1.zip",
+   "kenney": "https://kenney.nl/assets/mini-shop"
+  },
+  {
+   "kit": "mini-skate",
+   "label": "Mini Skate",
+   "oga": "https://opengameart.org/content/mini-skate",
+   "zip": "https://opengameart.org/sites/default/files/kenney_mini-skate_2.0.zip",
+   "kenney": "https://kenney.nl/assets/mini-skate"
+  },
+  {
+   "kit": "minigolf-kit",
+   "label": "Minigolf Kit",
+   "oga": "https://opengameart.org/content/minigolf-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_minigolf-kit_0.zip",
+   "kenney": "https://kenney.nl/assets/minigolf-kit"
+  },
+  {
+   "kit": "modular-buildings",
+   "label": "Modular Buildings",
+   "oga": "https://opengameart.org/content/modular-buildings",
+   "zip": "https://opengameart.org/sites/default/files/kenney_modular-buildings.zip",
+   "kenney": "https://kenney.nl/assets/modular-buildings"
+  },
+  {
+   "kit": "modular-cave-kit",
+   "label": "Modular Cave Kit",
+   "oga": "https://opengameart.org/content/modular-cave-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_modular-cave-kit_1.0.zip",
+   "kenney": "https://kenney.nl/assets/modular-cave-kit"
+  },
+  {
+   "kit": "modular-dungeon-kit",
+   "label": "Modular Dungeon Kit",
+   "oga": "https://opengameart.org/content/modular-dungeon-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_modular-dungeon-kit_2.0.zip",
+   "kenney": "https://kenney.nl/assets/modular-dungeon-kit"
+  },
+  {
+   "kit": "modular-space-kit",
+   "label": "Modular Space Kit",
+   "oga": "https://opengameart.org/content/modular-space-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_modular-space-kit_1.0.zip",
+   "kenney": "https://kenney.nl/assets/modular-space-kit"
+  },
+  {
+   "kit": "nature-kit",
+   "label": "Nature Kit",
+   "oga": "https://opengameart.org/content/nature-kit",
+   "zip": "https://opengameart.org/sites/default/files/Nature%20Kit%20%282.1%29.zip",
+   "kenney": "https://kenney.nl/assets/nature-kit"
+  },
+  {
+   "kit": "pirate-kit",
+   "label": "Pirate Kit",
+   "oga": "https://opengameart.org/content/pirate-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_pirate-kit_2.1.zip",
+   "kenney": "https://kenney.nl/assets/pirate-kit"
+  },
+  {
+   "kit": "platformer-kit",
+   "label": "Platformer Kit",
+   "oga": "https://opengameart.org/content/platformer-kit-0",
+   "zip": "https://opengameart.org/sites/default/files/kenney_platformer-kit_4.1.zip",
+   "kenney": "https://kenney.nl/assets/platformer-kit"
+  },
+  {
+   "kit": "prototype-kit",
+   "label": "Prototype Kit",
+   "oga": "https://opengameart.org/content/prototype-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_prototype-kit.zip",
+   "kenney": "https://kenney.nl/assets/prototype-kit"
+  },
+  {
+   "kit": "racing-kit",
+   "label": "Racing Kit",
+   "oga": "https://opengameart.org/content/racing-kit",
+   "zip": "https://opengameart.org/sites/default/files/Racing%20Kit%20%281.2%29.zip",
+   "kenney": "https://kenney.nl/assets/racing-kit"
+  },
+  {
+   "kit": "retro-medieval-kit",
+   "label": "Retro Medieval Kit",
+   "oga": "https://opengameart.org/content/retro-medieval-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_retro-medieval-kit.zip",
+   "kenney": "https://kenney.nl/assets/retro-medieval-kit"
+  },
+  {
+   "kit": "retro-urban-kit",
+   "label": "Retro Urban Kit",
+   "oga": "https://opengameart.org/content/retro-urban-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_retro-urban-kit.zip",
+   "kenney": "https://kenney.nl/assets/retro-urban-kit"
+  },
+  {
+   "kit": "road-block-kit",
+   "label": "Road Block Kit",
+   "oga": "https://opengameart.org/content/road-block-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_road-block-kit_2.0.zip",
+   "kenney": "https://kenney.nl/assets/road-block-kit"
+  },
+  {
+   "kit": "space-kit",
+   "label": "Space Kit",
+   "oga": "https://opengameart.org/content/space-kit-remade",
+   "zip": "https://opengameart.org/sites/default/files/spacekit_2.0.zip",
+   "kenney": "https://kenney.nl/assets/space-kit"
+  },
+  {
+   "kit": "space-station-kit",
+   "label": "Space Station Kit",
+   "oga": "https://opengameart.org/content/space-station-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_space-station-kit.zip",
+   "kenney": "https://kenney.nl/assets/space-station-kit"
+  },
+  {
+   "kit": "survival-kit",
+   "label": "Survival Kit",
+   "oga": "https://opengameart.org/content/survival-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_survival-kit.zip",
+   "kenney": "https://kenney.nl/assets/survival-kit"
+  },
+  {
+   "kit": "tower-defense-kit",
+   "label": "Tower Defense Kit",
+   "oga": "https://opengameart.org/content/tower-defense-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_tower-defense-kit_1.zip",
+   "kenney": "https://kenney.nl/assets/tower-defense-kit"
+  },
+  {
+   "kit": "toy-car-kit",
+   "label": "Toy Car Kit",
+   "oga": "https://opengameart.org/content/toy-car-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_toy-car-kit.zip",
+   "kenney": "https://kenney.nl/assets/toy-car-kit"
+  },
+  {
+   "kit": "train-kit",
+   "label": "Train Kit",
+   "oga": "https://opengameart.org/content/train-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_train-kit_0.zip",
+   "kenney": "https://kenney.nl/assets/train-kit"
+  },
+  {
+   "kit": "watercraft-kit",
+   "label": "Watercraft Kit",
+   "oga": "https://opengameart.org/content/watercraft-kit",
+   "zip": "https://opengameart.org/sites/default/files/kenney_watercraft_kit_0.zip",
+   "kenney": "https://kenney.nl/assets/watercraft-kit"
+  }
+ ]
+}
