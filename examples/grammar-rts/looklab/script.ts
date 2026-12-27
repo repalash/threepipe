@@ -1,10 +1,11 @@
 import {
-    _testFinish, _testStart, ACESFilmicToneMapping, Color, DirectionalLight2, GBufferPlugin, HemisphereLight2, NeutralToneMapping, PCFSoftShadowMap, ProgressivePlugin, RuntimeGeneratorPlugin,
+    _testFinish, _testStart, ACESFilmicToneMapping, Color, DirectionalLight2, GBufferPlugin, HemisphereLight2, PCFSoftShadowMap, ProgressivePlugin, RuntimeGeneratorPlugin,
     SSAAPlugin, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
 import {BloomPlugin, DepthOfFieldPlugin} from '@threepipe/webgi-plugins'
 import {buildScene, HOME} from './scene.js'
 import {STRENGTH, SUN} from './style.js'
+import {curve, sharpBand} from './picture.js'
 
 // Gablecrown's look lab: one small scene and the seven ingredients of a bright, painted, miniature look, each with its
 // own switch and strength, over the game's look as it was ("Before"). The light and the materials do the work
@@ -35,12 +36,14 @@ async function init() {
         ssao: viewer.getPlugin(SSAOPlugin)!, bloom: viewer.getPlugin(BloomPlugin)!, dof: viewer.getPlugin(DepthOfFieldPlugin)!, tonemap: viewer.getPlugin(TonemapPlugin)!,
         progressive: viewer.getPlugin(ProgressivePlugin)!,
     }
+    P.tonemap.toneMapping = ACESFilmicToneMapping
+    const tone = curve(viewer), band = sharpBand(P.dof as any)
     P.progressive.maxFrameCount = Number(q.get('frames')) || (phone ? 16 : 32)
 
     // the sun over the lane's far end: the cottage's front lit, its gable and the garden's near side in shade
     const target = new Vector3(HOME.x + 0.2, 1.2, HOME.z - 3.4)
     const sun = new DirectionalLight2(0xffe4bf, 4.6)
-    sun.position.copy(target).addScaledVector(new Vector3(-0.66, 0.74, -0.42).normalize(), 50)
+    sun.position.copy(target).addScaledVector(new Vector3(-0.6, 0.7, -0.52).normalize(), 50)
     sun.lookAt(target)
     sun.castShadow = true
     sun.shadowMapSize.setScalar(phone ? 2048 : 4096)
@@ -71,6 +74,18 @@ async function init() {
         cam.setDirty()
     }
     look()
+    /** the camera at a place of the scene, `d` metres off, for a close look (tools/looklab.mjs) */
+    const close = (x: number, y: number, z: number, d: number, yaw = 0.6, pitch = 30) => {
+        const p = pitch * Math.PI / 180
+        cam.near = 1
+        cam.fov = 36
+        cam.target.set(x, y, z)
+        cam.position.set(x + Math.sin(yaw) * Math.cos(p) * d, y + Math.sin(p) * d, z - Math.cos(yaw) * Math.cos(p) * d)
+        cam.updateProjectionMatrix()
+        cam.setDirty()
+        P.dof.enabled = false
+        viewer.setDirty()
+    }
 
     const value = Object.fromEntries(INGREDIENTS.map(([k]) => [k, 1])) as Record<Key, number>
     const on = Object.fromEntries(INGREDIENTS.map(([k]) => [k, true])) as Record<Key, boolean>
@@ -92,8 +107,8 @@ async function init() {
         sun.color.copy(mix('#ffe4bf', '#fff3e2', s.whites))
         sun.intensity = at(4.6, 5.0, s.whites)
         SUN.value = (sun.color.r * 0.2126 + sun.color.g * 0.7152 + sun.color.b * 0.0722) * sun.intensity
-        P.tonemap.toneMapping = s.whites > 0 ? NeutralToneMapping : ACESFilmicToneMapping
-        P.tonemap.exposure = s.whites > 0 ? at(0.95, 1.08, s.whites) : 1.05
+        tone.value = s.whites
+        P.tonemap.exposure = at(1.05, 1.08, s.whites)
         P.tonemap.saturation = 0.95
         P.tonemap.contrast = 1.04
         P.bloom.enabled = true
@@ -102,10 +117,11 @@ async function init() {
         Object.assign(P.ssao.pass!, {occlusionWorldRadius: 1.1, falloff: 1.3, numSamples: 11})
         lab.clothes(s.accents)
         lab.density(s.dense)
-        // 6: sharp round the lane and the front door only
+        // 6: sharp from the lane's people to the cottage's back wall, soft beyond the far fence and at the nearest corner
         P.dof.enabled = s.blur > 0
-        Object.assign(P.dof.pass, {depthRange: 3.4, nearBlurScale: 0.3 * s.blur, farBlurScale: 0.3 * s.blur})
-        P.dof.setFocalPoint(new Vector3(target.x + 0.3, 0.6, target.z - 2.2), false)
+        band.value = 5.7
+        Object.assign(P.dof.pass, {depthRange: 5, nearBlurScale: 0.9 * s.blur, farBlurScale: 0.3 * s.blur})
+        P.dof.setFocalPoint(target, false)
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         const n = INGREDIENTS.filter(([k]) => s[k] > 0).length
@@ -159,7 +175,7 @@ async function init() {
     addEventListener('resize', look)
     step(q.has('step') ? Number(q.get('step')) : INGREDIENTS.length)
 
-    ;(window as any).__lab = {viewer, plugins: P, sun, sky, lab, step, on, value, apply, INGREDIENTS, get progress() { return {frame: viewer.renderManager.frameCount, of: P.progressive.maxFrameCount} }}
+    ;(window as any).__lab = {viewer, plugins: P, sun, sky, lab, step, close, on, value, apply, INGREDIENTS, get progress() { return {frame: viewer.renderManager.frameCount, of: P.progressive.maxFrameCount} }}
 }
 
 _testStart()

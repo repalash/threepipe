@@ -118,7 +118,11 @@ tools/looklab.mjs (strip of eight, tmp/looklab). Seven ingredients of a bright, 
 with a strength: violet-blue shade, white pale surfaces, emerald greens, painted simple surfaces, pure accents,
 miniature blur, dense planting. The shade colour is put on the indirect light where the sun does not reach (the
 material extension compares the direct light with the sun's), so sunlit whites stay white; no core change, and the game
-is not touched. The key art stands as committed in 6620585b3.
+is not touched. Round two (Palash approved the direction; less blur, and the detail is the point): plants.ts (bushes in
+three kinds, tufts, blossoms), the thatch as painted strokes and courses (KIND.thatch), textures reduced to four tones
+instead of blurred, hewn fence boards and laid flagstones, picture.ts (the tone curve blends from ACES to Neutral with
+its slider; a depth band either side of the focus stays sharp: DepthOfFieldPlugin has none of its own). `CLOSE=1` on
+tools/looklab.mjs adds two close looks at 8 m. Renders: tmp/looklab2. The board (board/) shares style.ts. The key art stands as committed in 6620585b3.
 
 **Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
 follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts

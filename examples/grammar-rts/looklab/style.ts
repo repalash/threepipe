@@ -7,7 +7,7 @@ import {Color, type IMaterial, type MaterialExtension, Vector3} from 'threepipe'
 // What a surface is (KIND) picks its part: greens turn blue-green in shade and a little yellow in the sun, pale walls
 // and paving go near white, the rest take one clean colour with soft patches in place of their photographed texture.
 
-export const KIND = {plain: 0, green: 1, leaf: 2, plaster: 3, paving: 4, painted: 5, flower: 6, water: 7, figure: 8} as const
+export const KIND = {plain: 0, green: 1, leaf: 2, plaster: 3, paving: 4, painted: 5, flower: 6, water: 7, figure: 8, thatch: 9} as const
 export interface Surface {
     kind: number
     /** the clean colour the surface simplifies to (sRGB) */
@@ -16,6 +16,10 @@ export interface Surface {
     accent?: string
     /** a green's usual luminance (linear): its lights and darks are kept round the look's green */
     ref?: number
+    /** metres one repeat of the surface's texture covers (thatch: its strokes and courses are laid in metres) */
+    span?: number
+    /** the bank's line on the world's z, for water: the pale water is along it (none: open water) */
+    shore?: number
 }
 
 /** The ingredients' strengths, shared by every material */
@@ -34,6 +38,8 @@ uniform float labAccents;
 uniform float labSun;
 uniform int labKind;
 uniform float labRef;
+uniform float labSpan;
+uniform float labShore;
 uniform vec3 labClean;
 uniform vec3 labAccent;
 const vec3 LAB_LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -41,6 +47,25 @@ float labHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.
 float labNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(labHash(i), labHash(i + vec2(1.0, 0.0)), u.x), mix(labHash(i + vec2(0.0, 1.0)), labHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+/* a detail's lights and darks as four painted tones: the noise between them goes, the edges between them stay */
+float labTones(float d) {
+    float n = clamp((d - 0.5) / 1.1, 0.0, 0.999) * 4.0, f = floor(n);
+    return 0.5 + 1.1 * (f + smoothstep(0.25, 0.75, n - f)) / 4.0;
+}
+/* reed thatch as strokes: courses lapping down the slope, a shadow under each lap, four straws' colours in long
+   strokes along the reed, pale at the cut ends of the eave and over the ridge. m: metres along the eave and up it */
+vec3 labThatch(vec2 m, float up) {
+    float course = m.y / 0.74 + 0.22 * labNoise(vec2(m.x * 0.8, 3.0)) + 0.14 * labNoise(vec2(m.x * 11.0, 8.0)) + 0.20 * labNoise(vec2(m.x * 34.0, 5.0)) + 0.10 * labNoise(vec2(m.x * 90.0, 2.0));
+    float row = floor(course), lap = course - row;
+    float stroke = labNoise(vec2(m.x * 9.0 + row * 5.3, m.y * 1.3 + row * 3.1)) * 0.6 + labNoise(vec2(m.x * 27.0, m.y * 2.6 + row)) * 0.4;
+    float broad = labNoise(vec2(m.x * 1.1 + 2.0, m.y * 0.6)) - 0.5;
+    float t = stroke + broad * 0.3 + 0.17 * exp(-lap * 6.0) - 0.42 * exp(-(1.0 - lap) * 9.0);
+    vec3 c = mix(vec3(0.290, 0.160, 0.070), vec3(0.500, 0.300, 0.115), smoothstep(0.20, 0.27, t));
+    c = mix(c, vec3(0.665, 0.435, 0.170), smoothstep(0.38, 0.45, t));
+    c = mix(c, vec3(0.800, 0.590, 0.275), smoothstep(0.58, 0.65, t));
+    c *= 0.93 + 0.14 * labNoise(vec2(m.x * 130.0, m.y * 6.0));
+    return mix(c, vec3(0.900, 0.690, 0.360) * (0.74 + 0.40 * stroke), max(up, exp(-max(0.0, m.y - 0.06) * 5.0)) * 0.72);
 }
 `
 /** The surface's colour, before the light */
@@ -53,9 +78,10 @@ vec3 labShadeAlbedo;
     float brush = labNoise(labWorld.xz * 0.45 + labWorld.y * 0.6) * 0.5 + labNoise(labWorld.xz * 1.3 + labWorld.y * 1.7 + 7.0) * 0.32 + labNoise(labWorld.xz * 3.1 - labWorld.y * 2.3) * 0.18;
     float detail = 1.0;
 #ifdef USE_MAP
-    // the texture's broad lights and darks only, against its own average (its smallest mip)
-    detail = dot(texture2D(map, vMapUv, 2.4).rgb, LAB_LUMA) / max(0.01, dot(texture2D(map, vMapUv, 14.0).rgb, LAB_LUMA));
-    vec3 soft = base * dot(texture2D(map, vMapUv, 2.4).rgb, LAB_LUMA) / max(0.01, dot(texture2D(map, vMapUv).rgb, LAB_LUMA));
+    // the texture against its own average (its smallest mip), in painted tones
+    float mean = max(0.01, dot(texture2D(map, vMapUv, 14.0).rgb, LAB_LUMA));
+    detail = labTones(dot(texture2D(map, vMapUv, 0.8).rgb, LAB_LUMA) / mean);
+    vec3 soft = base * detail * mean / max(0.01, dot(texture2D(map, vMapUv).rgb, LAB_LUMA));
 #else
     vec3 soft = base;
 #endif
@@ -69,8 +95,10 @@ vec3 labShadeAlbedo;
         vec3 deep = labKind == 2 ? vec3(0.055, 0.215, 0.070) : vec3(0.080, 0.255, 0.065);
         vec3 warm = labKind == 2 ? vec3(0.135, 0.320, 0.085) : vec3(0.250, 0.360, 0.085);
         vec3 green = mix(deep, warm, smoothstep(0.38, 0.76, brush));
-        float k = clamp(dot(base, LAB_LUMA) / labRef, 0.45, 1.5);
-        base = mix(base, green * mix(k, 1.0, labSimple * 0.35), labGreens);
+        float k = clamp(dot(base, LAB_LUMA) / labRef, 0.35, 1.7);
+        // tips and young leaves (the lighter ones) are yellower too
+        green = mix(green, warm * 1.1, smoothstep(1.05, 1.6, k) * 0.75);
+        base = mix(base, green * k, labGreens);
         labShadeAlbedo = mix(base, vec3(0.016, 0.200, 0.125) * k, labGreens);
     } else if (labKind == 6) {
         // a flower's colour by its own patch of ground: yellow, coral, white, a little blue
@@ -80,16 +108,29 @@ vec3 labShadeAlbedo;
         labShadeAlbedo = base;
     } else if (labKind == 7) {
         // water: a turquoise glow at the bank, deeper blue out, a net of light on it
-        float shallow = smoothstep(-3.2, 0.1, labWorld.z - 14.2);
-        vec2 p = labWorld.xz * vec2(1.6, 3.4) + 1.2 * vec2(labNoise(labWorld.xz * 1.7), labNoise(labWorld.xz * 1.7 + 5.0));
-        float net = pow(1.0 - abs(labNoise(p) * 2.0 - 1.0), 14.0) * smoothstep(0.35, 0.75, labNoise(labWorld.xz * 0.9 + 3.0)) * 0.6;
-        vec3 water = mix(vec3(0.030, 0.140, 0.270), vec3(0.150, 0.430, 0.460), shallow) + net * vec3(0.25, 0.42, 0.45);
+        float from = labWorld.z - labShore + 0.5 * labNoise(labWorld.xz * vec2(0.8, 0.5));
+        float shallow = labShore > -1e5 ? smoothstep(-3.4, 0.5, from) : 0.35;
+        // soft bands lying along the stream, two sizes, their edges brushed
+        float band = labNoise(vec2(labWorld.x * 0.34, labWorld.z * 1.5 + 0.7 * labNoise(labWorld.xz * 0.6))) * 0.65 + labNoise(vec2(labWorld.x * 0.9 + 4.0, labWorld.z * 3.4)) * 0.35;
+        vec3 water = mix(vec3(0.030, 0.140, 0.270), vec3(0.150, 0.430, 0.460), clamp(shallow + (smoothstep(0.40, 0.62, band) - 0.5) * 0.30, 0.0, 1.0));
+        water += vec3(0.16, 0.24, 0.25) * smoothstep(0.62, 0.78, band) * (0.35 + 0.65 * shallow);
         base = mix(base, water, labSimple);
         labShadeAlbedo = base;
     } else {
-        if (labClean.r >= 0.0) base = mix(base, labClean * mix(1.0, clamp(detail, 0.45, 1.6), 0.8) * piece * (0.84 + 0.32 * brush), labSimple);
-        if (labAccent.r >= 0.0) base = mix(base, labAccent * (0.9 + 0.2 * brush), labAccents);
-        if (labKind == 3) base = mix(base, vec3(0.90, 0.86, 0.79) * mix(clamp(dot(base, LAB_LUMA) / 0.55, 0.7, 1.08), 1.0, labSimple), labWhites);
+        if (labClean.r >= 0.0 || labKind == 9) {
+            vec3 painted = labClean * detail * piece * (0.86 + 0.28 * brush);
+#ifdef USE_MAP
+            if (labKind == 9) painted = labThatch(vMapUv * labSpan, smoothstep(0.80, 0.95, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y))) * mix(1.0, piece, 0.6);
+#endif
+            base = mix(base, painted, labSimple);
+        }
+        if (labAccent.r >= 0.0) {
+            // painted boards and cloth: brush strokes down them
+            float side = dot(labWorld.xz, vec2(0.83, 0.56));
+            float strokes = labTones(0.55 + 0.9 * (labNoise(vec2(side * 15.0, labWorld.y * 1.6)) * 0.6 + labNoise(vec2(side * 43.0, labWorld.y * 4.0)) * 0.4));
+            base = mix(base, labAccent * mix(1.0, strokes, 0.38) * (0.94 + 0.12 * brush), labAccents);
+        }
+        if (labKind == 3) base = mix(base, vec3(0.90, 0.86, 0.79) * mix(clamp(dot(base, LAB_LUMA) / 0.55, 0.7, 1.08), mix(1.0, detail, 0.35) * (0.93 + 0.14 * brush), labSimple), labWhites);
         if (labKind == 4) base = mix(base, vec3(0.59, 0.57, 0.55) * clamp(dot(base, LAB_LUMA) / 0.34, 0.45, 1.45), labWhites);
         labShadeAlbedo = base;
     }
@@ -99,11 +140,11 @@ vec3 labShadeAlbedo;
 const SURFACE = /* glsl */`
 #ifdef DOUBLE_SIDED
 // a leaf or a blade is lit by the mass it belongs to, whichever side of it shows
-if ((labKind == 1 || labKind == 2) && labGreens > 0.0) { normal *= faceDirection; nonPerturbedNormal *= faceDirection; }
+if ((labKind == 1 || labKind == 2 || labKind == 6) && labGreens > 0.0) { normal *= faceDirection; nonPerturbedNormal *= faceDirection; }
 #endif
 if (labKind != 7) {
     roughnessFactor = mix(roughnessFactor, 0.82, labSimple);
-    normal = normalize(mix(normal, nonPerturbedNormal, labSimple * 0.5));
+    normal = normalize(mix(normal, nonPerturbedNormal, labSimple * 0.3));
 }
 `
 /** The light's sum: how much of the sun is here, and the shade's own colour where it is not */
@@ -113,8 +154,12 @@ const LIGHT = /* glsl */`
     float shaded = 1.0 - smoothstep(0.02, 0.30, reach);
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), labShadeAlbedo / max(vec3(0.004), diffuseColor.rgb), shaded);
     // violet-blue at the same brightness, and a floor of it, so no dark goes brown or black
-    reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.90, 0.92, 1.62), shaded * labShade);
-    reflectedLight.indirectDiffuse += shaded * labShade * vec3(0.0050, 0.0095, 0.0190);
+    // (walls and paving a greyer lilac than wood, straw and leaves)
+    float pale = labKind == 3 || labKind == 4 ? 1.0 : labKind == 5 || labKind == 8 ? 0.8 : 0.0;
+    bool leafy = labKind == 1 || labKind == 2;
+    vec3 cool = mix(leafy ? vec3(0.90, 1.06, 1.22) : vec3(0.90, 0.92, 1.62), labKind == 4 ? vec3(0.60, 0.72, 1.05) : vec3(0.90, 1.10, 1.04), pale);
+    reflectedLight.indirectDiffuse *= mix(vec3(1.0), cool, shaded * labShade);
+    reflectedLight.indirectDiffuse += shaded * labShade * mix(leafy ? vec3(0.0040, 0.0115, 0.0140) : vec3(0.0050, 0.0095, 0.0190), vec3(0.0080, 0.0095, 0.0140), pale);
     // (the meadow's own glow, which stood in for light through leaves, goes)
     totalEmissiveRadiance *= (1.0 - 0.6 * labShade) * (1.0 - labGreens);
 }
@@ -132,7 +177,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
     m.registerMaterialExtensions?.([{
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
         },
         parsFragmentSnippet: PARS,
         shaderExtender: (shader: {fragmentShader: string}) => {
@@ -141,7 +186,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-1',
+        computeCacheKey: 'look-lab-2',
         isCompatible: () => true,
     } as MaterialExtension])
 }
