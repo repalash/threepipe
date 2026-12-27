@@ -6,7 +6,7 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {Amounts, ASKS, ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, State, TICKS, TIME, VISITORS, What} from './data.js'
+import {Act, Amounts, ASKS, ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, State, TICKS, TIME, VISITORS, What} from './data.js'
 import {
     add, age, amount, arrives, begin, count, Doing, find, gain, Game, Goal, hourOf, isSpent, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor, walkSpeed,
     Work, work, You,
@@ -39,10 +39,10 @@ export const isBuilt = (g: Game) => !!g.stand?.open
 /** Your place at the stand: beside it, where people see you */
 const postAt = (s: Point): Point => ({x: Math.round(s.x + STAND.w / 2 + 750), y: s.y + 500})
 /** You are there: only then one can buy something */
-export function isOpen(g: Game): boolean {
-    const u = g.you, at = g.stand && postAt(g.stand)
-    return isBuilt(g) && u.job === 'tend' && u.x === at!.x && u.y === at!.y
-}
+export const isOpen = (g: Game) => g.you.job === 'tend' && g.you.opened
+/** How much of something is yours: in your pocket, in your hands, on your bench and on your ground */
+export const yours = (g: Game, what: ResourceId) => amount(g.you.has, what) + (g.you.holds?.what === what ? g.you.holds.n : 0) + (g.bench.ready === what ? 1 : 0) + amount(g.bench.lies, what) +
+    (['garage', 'grass', 'stand', 'woodpile'] as PlaceId[]).reduce((n, k) => n + count(g.places[k], what), 0)
 export const onGrass = (g: Game) => count(g.places.grass, 'computers')
 export const onStand = (g: Game) => count(g.places.stand, 'computers')
 /** Those who wait for an answer of yours */
@@ -66,6 +66,8 @@ const toBench = (g: Game) => (Object.keys(missing(g.bench.lies, MAKES)) as What[
 export const isTired = (p: Person) => energyOf(p) < 5
 /** There is a place on the grass for the next computer. All that is needed is in the garage or on the bench, or there is something to go on with */
 export const canMake = (g: Game) => room(g, 'grass') >= 0 && (!!g.bench.work || !!g.bench.ready || !!g.you.holds || Object.entries(missing(g.bench.lies, MAKES)).every(([k, n]) => count(g.places.garage, k as What) >= n))
+/** How much of the time for an answer is left, 1 to 0 */
+export const timeLeft = (n: Npc) => 1 - n.wait / TIME.answers
 /** All that they wanted to know is answered */
 export const isConvinced = (n: Npc) => n.convinced >= questionsOf(n).length
 export const canPay = (n: Npc) => amount(n.has, 'money') >= priceOf('computers')
@@ -79,7 +81,7 @@ const PECKISH = FULL - MEAL / 2
 export function createGame(seed = 1): Game {
     return {
         seed, tick: 0, places: newPlaces(), bench: {lies: {}}, net: {}, sales: [], events: [], visitors: [],
-        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, asleep: false},
+        you: {...newPerson('main', {x: MID.x + 2300, y: MID.y + 6200}), busy: false, opened: false, asleep: false},
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
@@ -216,6 +218,9 @@ const carries = (id: 'fetch' | 'stock') => (g: Game, u: You) => {
     else u.job = undefined
 }
 
+/** Has done one of these: that is how one learns */
+const learn = (g: Game, u: You, id: 'tend' | 'buy') => gain(g, u, (FLOWS[id] as Act).teaches!, 1)
+
 /** What you can be told to do: when that is possible, and a tick of it. One order is one job: at its end you have none, and wait
  * for the next order. You can leave anything and come back to it later */
 const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): void}> = {
@@ -271,6 +276,11 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             // all is sold: nothing to stand there for
             else if (!onStand(g)) u.job = undefined
             else if (isAt(g, u, postAt(g.stand!))) {
+                if (!u.opened) {
+                    u.opened = true
+                    learn(g, u, 'tend')
+                    g.events.push('stand')
+                }
                 const who = g.npcs.find(n => n.doing === 'asks' || n.doing === 'pays') ?? g.npcs.find(n => n.doing === 'looks' || n.doing === 'thinks')
                 if (who) face(u, who.x, who.y)
                 else face(u, u.x - 500, u.y + 1000)
@@ -293,7 +303,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             trade(g, n, u, what)
             pocket(u)
             u.holds = held
-            gain(g, u, 'canBuy', 1)
+            learn(g, u, 'buy')
             g.events.push('bought')
         },
     },
@@ -305,6 +315,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
                 face(u, u.x, u.y - 1)
                 if (!use(g, u, 'eat')) return
                 u.job = undefined
+                gain(g, u, 'canEat', 1)
                 g.events.push('ate')
             }
         },
@@ -320,6 +331,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
                 if (hour !== START && !(hour > START && hour < 20 && energyOf(u) >= 100)) return
                 u.asleep = false
                 u.job = undefined
+                gain(g, u, 'canSleep', 1)
                 g.events.push('awake')
             }
         },
@@ -353,8 +365,9 @@ export function can(g: Game, o: Order): boolean {
 export const grower = (g: Game) => g.npcs.find(n => isA(waresOf(n), 'food'))!
 
 /** Somebody hears an answer of yours, and makes up their mind */
-function hear(g: Game, n: Npc, choice: number) {
-    const good = questionOf(n)?.good === choice
+function hear(g: Game, n: Npc, choice: number, chosen = true) {
+    const q = questionOf(n)!, good = q.good === choice
+    n.heard = {words: q.answers[choice], chosen}
     g.events.push(good ? 'good' : 'poor')
     n.answers = undefined
     if (good) n.convinced++
@@ -378,6 +391,7 @@ function obey(g: Game, u: You, o: Order) {
     if (o.type === 'stand') g.stand ??= {x: Math.round(o.x!), y: Math.round(o.y!), open: false}
     u.job = o.type === 'go' ? undefined : o.type
     u.lift = 0
+    u.opened = false
     u.path = o.type === 'go' ? findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)}) : []
 }
 
@@ -587,11 +601,11 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         if (!isConvinced(n)) ask(g, n)
         else next(n, canPay(n) ? 'pays' : 'thinks')
     },
-    // not for ever
+    // they wait for what you say. When you do not choose, you say any of it
     asks(g, n) {
-        if (closed(g, n) || !waited(n, TIME.waits)) return
-        leaves(n)
-        g.events.push('left')
+        if (closed(g, n) || !waited(n, TIME.answers)) return
+        g.events.push('blurted')
+        hear(g, n, Math.floor(random(g) * questionOf(n)!.answers.length), false)
     },
     // says why not, and goes on
     thinks(_g, n) {
@@ -602,7 +616,6 @@ const DOES: Record<Doing, (g: Game, n: Npc) => void> = {
         face(n, g.you.x, g.you.y)
         if (!waited(n, TIME.decide)) return
         pay(n, g.you, priceOf('computers'))
-        gain(g, g.you, 'canSell', 1)
         next(n, 'fetches')
         g.events.push('sold')
     },

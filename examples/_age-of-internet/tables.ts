@@ -1,5 +1,5 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
-import {ASKS, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TypeId, TYPES, VISITORS, What} from './data.js'
+import {ASKS, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TIME, TypeId, TYPES, VISITORS, What} from './data.js'
 import {amount, groups, kinds, levels as levelsOf, trait} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
@@ -24,6 +24,7 @@ const also = (w: What) => groups(w).length > 1 && `also in ${groups(w).slice(1).
 const says = (w: What) => {
     const o = w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]
     if (w === 'skills') return 'one learns them by doing. The number is how often'
+    if ('inborn' in o && o.inborn) return 'nobody has to learn it'
     return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`, o.personal && 'what everybody has a level of'].filter(Boolean).join(', ')
 }
 /** A thing is shown in each of its groups. In people it goes by the name of its level */
@@ -43,7 +44,7 @@ function comesFrom(r: ResourceId): string {
     const places = Object.values(PLACES).filter(p => p.start?.[r]).map(p => `${p.start![r]} at the start: ${p.name.toLowerCase()}`), work = flows.filter(f => f.kind === 'make' && r in f.gives).map(f => f.does)
     return [...work, ...places, ...r === 'cash' ? ['Selling. New cash comes with visitors from the town'] : r === 'energy' ? ['Sleeping, and a little from resting'] : []].join('. ')
 }
-const usedFor = (r: ResourceId) => [...flows.filter(f => f.kind !== 'move' && asks(f.takes, r)).map(f => f.does), ...r === 'cash' ? ['Paying'] : trait(r, 'speedAt') ? ['Working fast'] : trait(r, 'walkAt') ? ['Walking fast'] : trait(r, 'price') ? ['Selling'] : []].join('. ')
+const usedFor = (r: ResourceId) => [...flows.filter(f => f.kind === 'make' && asks(f.takes, r)).map(f => f.does), ...r === 'cash' ? ['Paying'] : trait(r, 'speedAt') ? ['Working fast'] : trait(r, 'walkAt') ? ['Walking fast'] : trait(r, 'price') ? ['Selling'] : []].join('. ')
 
 // ── levels ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ const people = [
 const flowRows = (Object.entries(FLOWS) as [string, Flow][]).map(([id, f]) => {
     const learns = f.teaches ? `<br><i>Teaches: ${esc(nameOf(f.teaches))}</i>` : ''
     if (f.kind === 'move') return [esc(f.does), `<div class="flow">${pill(f.what)}<i>${esc(PLACES[f.from].name)} → ${esc(PLACES[f.to].name)}</i></div>${learns}`, 'One at a time']
+    if (f.kind === 'act') return [esc(f.does), `<div class="flow">${pills(f.takes)}<i>→</i>${pills(f.gives)}</div>${learns}`, esc(f.time)]
     return [esc(f.does), `<div class="flow">${pills(f.takes)}<i>→</i>${id === 'stand' ? '<span class="pill scale">The stand</span>' : pills(f.gives)}</div>${learns}`, seconds(f.steps.reduce((a, o) => a + o.ticks, 0))]
 })
 
@@ -91,5 +93,5 @@ document.getElementById('all')!.innerHTML = `
 <h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => !trait(r, 'personal') || trait(r, 'level') && groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns items into others, or carries them. For you, one tap is one of these: then you stop, and choose the next. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
-<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers.</p>${table(['', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.asks ?? ASKS).map((q, i) => [i ? '' : esc(n.name), esc(q.asks), esc(q.answers[0])])))}
+<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers. If you have not chosen after ${TIME.answers / HOUR} hours, you say any of them.</p>${table(['', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.asks ?? ASKS).map((q, i) => [i ? '' : esc(n.name), esc(q.asks), esc(q.answers[0])])))}
 <h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`

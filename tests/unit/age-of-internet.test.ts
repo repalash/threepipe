@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
     amount, asking, canMake, canMove, canPlace, clock, count, createGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isTired, Job, Make, NPCS, onGrass, onPath, onStand,
-    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, SIZE, step, stepOf, things, TICKS, total, TV_SPOTS, VISITORS, WALL, waresOf, YARD,
+    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, SIZE, step, stepOf, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, YARD, yours,
 } from '../../examples/_age-of-internet/sim'
 
 const PRICE = priceOf('computers'), MEALS = packOf('food'), SCRAP = PLACES.heap.room
@@ -15,7 +15,7 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     for (let i = 0; i < most * TICKS; i++) {
         step(g, i ? [] : orders)
         // what the others do among themselves goes on all the time
-        events.push(...g.events.filter(e => !['visitor', 'trade', 'ate', 'left'].includes(e)))
+        events.push(...g.events.filter(e => !['visitor', 'trade', 'ate'].includes(e)))
         if (stop(g)) return events
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
@@ -74,20 +74,27 @@ describe('Age of Internet: you and a garage', () => {
         expect([skills(), n('canFetch')]).toEqual([['canBuild', 'canStand', 'canStock', 'canFetch'], 1])
         run(g, o => computers(o) === 2, make)
         expect(n('canBuild')).toBe(2)
-        expect(n('canSell')).toBe(0)
+        expect(n('canTend')).toBe(0)
+        run(g, isOpen, tend)
+        expect(n('canTend')).toBe(1)
         sellOne(g)
-        expect(n('canSell')).toBe(1)
+        // one time at the stand is one time, however long
+        expect(n('canTend')).toBe(1)
         // he may have gone out when you get there
         for (let i = 0; i < 2 * DAY && !n('canBuy'); i++) step(g, g.you.job === 'buy' || g.npcs[1].doing !== 'home' ? [] : [{type: 'buy'}])
-        expect(skills()).toEqual(['canBuild', 'canStand', 'canStock', 'canFetch', 'canSell', 'canBuy'])
+        expect(skills()).toEqual(['canBuild', 'canStand', 'canStock', 'canFetch', 'canTend', 'canBuy'])
+        give(g.you, 'fed', 10)
+        run(g, o => !o.you.job, [{type: 'eat'}])
+        run(g, o => !o.you.job, [{type: 'sleep'}], 600)
+        expect([n('canEat'), n('canSleep')]).toEqual([1, 1])
         // they belong to you: nobody can buy them, and nobody else has them
         expect(g.npcs.some(o => things('skills').some(k => amount(o.has, k)))).toBe(false)
     })
 
     it('nothing of yours happens by itself', () => {
-        const g = createGame(), yours = () => JSON.stringify([{...g.you, has: [food(g.you), cash(g.you)]}, g.places, g.bench, g.stand]), before = yours()
+        const g = createGame(), mine = () => JSON.stringify([{...g.you, has: [food(g.you), cash(g.you)]}, g.places, g.bench, g.stand]), before = mine()
         for (let i = 0; i < 200 * TICKS; i++) step(g)
-        expect(yours()).toBe(before)
+        expect(mine()).toBe(before)
     })
 
     it('one television becomes one computer, by your hands, and stands outside', () => {
@@ -381,6 +388,30 @@ describe('Age of Internet: you and a garage', () => {
         expect(g.you.x).toBeGreaterThan(HERE.x + 2150)
     })
 
+    it('what is yours is counted wherever it is: a computer is one computer on the bench, in your hands, on the grass and on the stand', () => {
+        const g = createGame(), at = new Set<string>()
+        expect((['cash', 'apples', 'computer', 'tv', 'wood'] as const).map(k => yours(g, k))).toEqual([0, 4, 0, 3, 1])
+        const go = (order: Order[]) => {
+            step(g, order)
+            while (g.you.job) {
+                step(g)
+                const n = yours(g, 'computer'), ready = !!g.bench.ready || g.you.holds?.what === 'computer' || onGrass(g) + onStand(g) > 0
+                if (n !== (ready ? 1 : 0)) throw new Error(`${n} computers, tick ${g.tick}`)
+                if (g.bench.ready) at.add('bench')
+                if (g.you.holds?.what === 'computer') at.add('hands')
+                if (onGrass(g)) at.add('grass')
+                if (onStand(g)) at.add('stand')
+            }
+        }
+        go(make)
+        go(stand)
+        go(stock)
+        expect([...at].sort()).toEqual(['bench', 'grass', 'hands', 'stand'])
+        expect([yours(g, 'tv'), yours(g, 'wood')]).toEqual([2, 0])
+        // not what lies on the scrap heap
+        expect(count(g.places.heap)).toBe(SCRAP)
+    })
+
     it('one can see which step of a job you are at: each job goes through all of its steps, in order', () => {
         const g = createGame(), seen = (job: Job, most = 3 * DAY) => {
             const at: number[] = []
@@ -475,16 +506,26 @@ describe('Age of Internet: you and a garage', () => {
         expect(no).toEqual([])
     })
 
-    it('who walks past looks, and asks you something; they wait for an answer some hours, but not for ever', () => {
-        const g = opened(), events = run(g, someoneAsks, [], 1200)
-        expect(events).toContain('sees')
-        expect(events[events.length - 1]).toBe('asks')
-        const [n] = asking(g), q = questionOf(n)!
-        expect([q.answers.length, q.good >= 0, owns(n, 'computers'), onStand(g), cash(g.you)]).toEqual([3, true, false, 1, 0])
-        for (let i = 0; i < 3 * HOUR; i++) step(g)
-        expect(n.doing).toBe('asks')
-        for (let i = 0; i < 2 * HOUR; i++) step(g)
-        expect([n.doing === 'asks', n.spot, onStand(g)]).toEqual([false, -1, 1])
+    it('who walks past looks, and asks you something; if you do not choose for two hours, you say any of the answers', () => {
+        const said = new Set<number>(), ends = new Set<string>()
+        for (let seed = 1; seed <= 12; seed++) {
+            const g = opened(seed), events = run(g, someoneAsks, [], 1200)
+            expect(events).toContain('sees')
+            expect(events[events.length - 1]).toBe('asks')
+            const [n] = asking(g), q = questionOf(n)!
+            expect([q.answers.length, q.good >= 0, owns(n, 'computers'), onStand(g), cash(g.you), timeLeft(n)]).toEqual([3, true, false, 1, 0, 1])
+            for (let i = 1; i < TIME.answers; i++) step(g)
+            expect([n.doing, n.heard]).toEqual(['asks', undefined])
+            expect(timeLeft(n)).toBeCloseTo(0, 1)
+            expect(step(g).events).toContain('blurted')
+            const at = q.answers.indexOf(n.heard!.words)
+            expect([at >= 0, n.heard!.chosen]).toEqual([true, false])
+            said.add(at)
+            ends.add(at === q.good ? 'good' : 'poor')
+            expect(n.doing).toBe(at !== q.good ? 'thinks' : isConvinced(n) ? cash(n) >= PRICE ? 'pays' : 'thinks' : 'asks')
+        }
+        // any of them, good or poor
+        expect([said.size > 1, ends.size]).toEqual([true, 2])
     })
 
     it('good answers sell it: their cash becomes yours, and the computer goes home with them', () => {

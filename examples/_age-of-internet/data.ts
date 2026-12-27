@@ -38,6 +38,8 @@ export interface Traits {
     speeds?: number
     /** Is part of somebody: nobody can sell it or put it down */
     personal?: boolean
+    /** A skill that nobody has to learn */
+    inborn?: boolean
     /** What one calls how much of it a person has */
     level?: string
     /** Nobody can have more of it */
@@ -76,7 +78,7 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canFetch' | 'canSell' | 'canBuy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canFetch' | 'canTend' | 'canBuy' | 'canEat' | 'canSleep'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -95,8 +97,10 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     canStand: {name: 'Build a stand', in: 'skills', one: 'building stands'},
     canStock: {name: 'Fill the stand', in: 'skills', one: 'filling stands'},
     canFetch: {name: 'Get old TVs', in: 'skills', one: 'getting old TVs'},
-    canSell: {name: 'Sell', in: 'skills', one: 'selling'},
-    canBuy: {name: 'Buy food', in: 'skills', one: 'buying food'},
+    canTend: {name: 'Open the stand', in: 'skills', one: 'keeping a stand'},
+    canBuy: {name: 'Buy food', in: 'skills', one: 'buying food', inborn: true},
+    canEat: {name: 'Eat', in: 'skills', one: 'eating', inborn: true},
+    canSleep: {name: 'Sleep', in: 'skills', one: 'sleeping', inborn: true},
 }
 /** A thing, or any of a type */
 export type What = ResourceId | TypeId
@@ -124,7 +128,9 @@ export const PLACES: Table<PlaceId, Place> = {
 export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId}
 /** Carries things from one place to another, one by one */
 export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId}
-export type Flow = Make | Move
+/** Something else that somebody does, for as long as they like or until it is done. What it changes happens on the way */
+export interface Act {kind: 'act', does: string, takes: Needs, gives: Amounts, /** how long, in words */ time: string, teaches?: ResourceId}
+export type Flow = Make | Move | Act
 const step = (name: string, seconds: number) => ({name, ticks: Math.round(seconds * TICKS)})
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Make => ({kind: 'make', does, takes: {energy}, gives, steps: [step(does, seconds)], most})
@@ -138,6 +144,9 @@ export const FLOWS = {
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
     fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch'} as Move,
     stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand', teaches: 'canStock'} as Move,
+    tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend'} as Act,
+    buy: {kind: 'act', does: 'Buys food', takes: {cash: RESOURCES.apples.price}, gives: {apples: TYPES.food.pack}, time: 'A bag', teaches: 'canBuy'} as Act,
+    sleep: {kind: 'act', does: 'Sleeps', takes: {}, gives: {energy: 11}, time: 'Every hour'} as Act,
 }
 export type FlowId = keyof typeof FLOWS
 export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}[FlowId]
@@ -145,7 +154,7 @@ export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 
 /** How long other things take (ticks) */
-export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 24, visit: 28 * TICKS, patience: 160, waits: 4 * HOUR}
+export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 24, visit: 28 * TICKS, patience: 160, /** so long they wait for what you say. Then you just say something */ answers: 2 * HOUR}
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 

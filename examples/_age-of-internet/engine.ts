@@ -23,6 +23,8 @@ export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat'
 export interface You extends Person {
     job?: Job
     asleep: boolean
+    /** Has opened the stand, and is still there */
+    opened: boolean
     /** At work now */
     busy: boolean
 }
@@ -51,6 +53,8 @@ export interface Npc extends Person {
     seen: boolean
     /** How many of their questions you have answered well */
     convinced: number
+    /** What you said last, and whether you chose it */
+    heard?: {words: string, chosen: boolean}
     /** The answers to the present one, in the order they are shown in */
     answers?: number[]
     /** How often they have looked at a computer, on the stand or at a neighbour's */
@@ -94,7 +98,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'left' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'blurted' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
